@@ -661,13 +661,69 @@ static void edr_output_test(void)
     puts("EDR output: float drawable setup, UI white, highlight cap and SDR fallback passed");
 }
 
+/* Mode 6: two identical 7-bit endpoints per RGBA channel, zero
+ * p-bits and indices. Every texel is exactly twice the endpoint. */
+static void bc7_solid(uint8_t block[16], const uint8_t rgba[4])
+{
+    memset(block, 0, 16);
+    block[0] = 0x40;
+    unsigned bit = 7;
+    for (unsigned channel = 0; channel < 4; channel++)
+        for (unsigned endpoint = 0; endpoint < 2; endpoint++)
+            for (unsigned b = 0; b < 7; b++, bit++)
+                block[bit / 8] |= ((rgba[channel] >> b) & 1u) << (bit % 8);
+}
+
+static void bc7_sample_test(void)
+{
+    struct gpu_draw draw = make_draw();
+    struct gpu_texture_description storage = {
+        .type = GPU_TEXTURE_2D, .format = GPU_FORMAT_BC7, .usage = GPU_USAGE_UPLOAD,
+        .width = 8, .height = 8, .depth = 1, .levels = 4,
+    };
+    gpu_metal_texture_destroy(draw.stages[0].texture);
+    draw.stages[0].texture = gpu_metal_texture_create(&storage);
+    const uint8_t colors[][4] = {{127, 32, 16, 64}, {4, 110, 20, 127}, {16, 20, 120, 100}, {32, 32, 32, 127}};
+    uint8_t pixel[PROBE_WIDTH * PROBE_WIDTH * 4];
+    for (unsigned level = 0; level < 4; level++) {
+        uint8_t blocks[64];
+        unsigned count = level ? 1 : 4;
+        for (unsigned block = 0; block < count; block++)
+            bc7_solid(blocks + 16 * block, colors[level]);
+        gpu_metal_texture_upload(draw.stages[0].texture, 0, level, blocks, count * 16);
+    }
+    assert(texture_record(draw.stages[0].texture)->texture.pixelFormat == MTLPixelFormatBC7_RGBAUnorm);
+    for (unsigned level = 0; level < 4; level++) {
+        char shader[512];
+        snprintf(shader, sizeof(shader), "#include <metal_stdlib>\nusing namespace metal;\n"
+            "fragment float4 fragment_main(texture2d<float> t [[texture(0)]], sampler s [[sampler(0)]]) {"
+            " return t.sample(s, float2(0.5), level(%u.0)); }", level);
+        draw.pixel_shader = gpu_metal_shader_create(GPU_SHADER_PIXEL, shader);
+        assert(draw.pixel_shader);
+        draw.stages[0].sampler.mip_filter = GPU_FILTER_POINT;
+        assert(gpu_metal_draw(&draw, &constants, &uniforms));
+        assert(gpu_metal_texture_read(draw.color_target, pixel, sizeof(pixel)));
+        for (unsigned p = 0; p < sizeof(pixel); p += 4)
+            for (unsigned channel = 0; channel < 4; channel++)
+                assert(pixel[p + channel] == 2 * colors[level][channel == 3 ? 3 : 2 - channel]);
+    }
+    puts("BC7 upload and sampling passed (8x8 through 1x1)");
+}
+
 int main(int argc, const char **argv)
 {
     @autoreleasepool {
         if (!MTLCreateSystemDefaultDevice()) return 77;
         probe_layer = [CAMetalLayer layer];
         struct gpu_capabilities capabilities;
-        gpu_metal_initialize(GPU_INITIALIZE_NO_PIPELINE_ARCHIVE | GPU_INITIALIZE_NO_SPECIALIZE, &capabilities);
+        BOOL bc7 = argc == 2 && !strcmp(argv[1], "--bc7");
+        gpu_metal_initialize(GPU_INITIALIZE_NO_PIPELINE_ARCHIVE | GPU_INITIALIZE_NO_SPECIALIZE |
+            (bc7 ? GPU_INITIALIZE_COMPRESSED_TEXTURES : 0), &capabilities);
+        if (bc7) {
+            if (!capabilities.s3tc) return 77;
+            bc7_sample_test();
+            return 0;
+        }
         if (argc == 2 && !strcmp(argv[1], "--hdr")) {
             hdr_scene_test();
             edr_output_test();

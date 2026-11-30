@@ -82,6 +82,13 @@ void *mcc_texture_cache_get(struct bitmap_data const *bitmap,boolean load)
             (bitmap->type==2 ? D3DFORMAT_CUBEMAP : 0);
     }
     registered=mcc_texture_bridge_register(bitmap,format,size,pixels,bytes);
+#ifdef HALO_MACOS_METAL_EXPERIMENTAL
+    if (registered && !linear && !coverage) {
+        unsigned long bc7_bytes;
+        const void *bc7=mcc_cache_bitmap_bc7(bitmap,&bc7_bytes);
+        if (bc7) mcc_texture_bridge_set_bc7(bitmap,bc7,bc7_bytes);
+    }
+#endif
     if (registered && coverage) mcc_texture_bridge_meter(bitmap);
     if (registered) mcc_texture_base(bitmap,pixels);
     return registered;

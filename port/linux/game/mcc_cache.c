@@ -557,6 +557,16 @@ boolean mcc_cache_bitmap_source_crc(struct bitmap_data const *bitmap,unsigned lo
     return TRUE;
 }
 
+#ifdef HALO_MACOS_METAL_EXPERIMENTAL
+const void *mcc_cache_bitmap_bc7(const struct bitmap_data *bitmap, unsigned long *bytes)
+{
+    uint32_t size=0;
+    const void *pixels=mcc_loaded ? mcc_bitmaps_bc7(&mcc_loaded_cache,bitmap,&size) : NULL;
+    *bytes=size;
+    return pixels;
+}
+#endif
+
 void const *mcc_cache_bitmap_pixels(struct bitmap_data const *bitmap,unsigned long *bytes,int *coverage)
 {
     uint32_t size=0;

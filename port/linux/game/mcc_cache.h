@@ -27,6 +27,9 @@ boolean mcc_cache_bsp_load(struct scenario_structure_bsp_reference const *refere
 void mcc_cache_bsp_unload(void);
 boolean mcc_cache_bitmap_valid(struct bitmap_data *bitmap);
 void const *mcc_cache_bitmap_pixels(struct bitmap_data const *bitmap, unsigned long *bytes, int *coverage);
+#ifdef HALO_MACOS_METAL_EXPERIMENTAL
+const void *mcc_cache_bitmap_bc7(const struct bitmap_data *bitmap, unsigned long *bytes);
+#endif
 /* the CRC-32 of a HUD sheet's first mip level as the map stores it (the
 high-res HUD's: hud_hires_tags.c); FALSE for any other bitmap */
 boolean mcc_cache_bitmap_source_crc(struct bitmap_data const *bitmap, unsigned long *crc);

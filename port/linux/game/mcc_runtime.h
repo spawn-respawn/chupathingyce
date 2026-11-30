@@ -66,6 +66,9 @@ int mcc_bitmaps_group_valid(struct mcc_runtime *runtime, void *group);
 int mcc_bitmaps_source_crc(struct mcc_runtime *runtime, struct bitmap_data const *bitmap, uint32_t *crc);
 void const *mcc_bitmaps_pixels(struct mcc_runtime *runtime,
     struct bitmap_data const *bitmap, uint32_t *bytes, int *coverage);
+#ifdef HALO_MACOS_METAL_EXPERIMENTAL
+const void *mcc_bitmaps_bc7(struct mcc_runtime *runtime, const struct bitmap_data *bitmap, uint32_t *bytes);
+#endif
 void mcc_bitmaps_dispose(struct mcc_runtime *runtime);
 
 #endif

@@ -81,6 +81,7 @@ enum
 	GPU_FORMAT_BC3,
 	GPU_FORMAT_DEPTH_STENCIL,
 	GPU_FORMAT_RGBA16F, /* Metal render target; readback still returns BGRA8 */
+	GPU_FORMAT_BC7,
 };
 
 /* gpu_texture_description.usage */

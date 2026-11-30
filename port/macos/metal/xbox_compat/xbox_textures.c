@@ -955,6 +955,11 @@ static BOOL upload(gpu_texture texture, uint32_t type, const struct xgpu_texture
 }
 
 #if defined(HALO_MACOS_METAL_EXPERIMENTAL) && HALO_MCC
+BOOL xgpu_mcc_native_bc7(void)
+{
+	return device_capabilities.s3tc != 0;
+}
+
 gpu_texture xgpu_mcc_texture_upload(uint32_t type, const struct xgpu_texture_description *description,
 	const void *pixels, unsigned long bytes, const D3DCOLOR *palette)
 {
@@ -968,13 +973,14 @@ gpu_texture xgpu_mcc_texture_upload(uint32_t type, const struct xgpu_texture_des
 		(description->linear && !description->compressed && description->pitch < description->width * info.bytes))
 		return 0;
 
+	const BOOL native_bc7 = info.kind == _texel_bc7 && device_capabilities.s3tc && type != GPU_TEXTURE_3D;
 	const struct gpu_texture_description storage = {
-		.type = (uint8_t)type, .format = GPU_FORMAT_BGRA8, .usage = GPU_USAGE_UPLOAD,
+		.type = (uint8_t)type, .format = native_bc7 ? GPU_FORMAT_BC7 : GPU_FORMAT_BGRA8, .usage = GPU_USAGE_UPLOAD,
 		.width = (uint32_t)description->width, .height = (uint32_t)description->height,
 		.depth = (uint32_t)description->depth, .levels = (uint32_t)description->levels,
 	};
 	gpu_texture texture = gpu_texture_create(&storage);
-	if (texture && !upload(texture, type, description, pixels, palette, TRUE, _custom_edition_channels_xbox))
+	if (texture && !upload(texture, type, description, pixels, palette, !native_bc7, _custom_edition_channels_xbox))
 	{
 		gpu_texture_destroy(texture);
 		texture = 0;
@@ -1510,11 +1516,12 @@ static gpu_texture texture_get(const DWORD *resource, const D3DCOLOR *palette, u
 			struct format_information information = format_information(entry->description.format);
 
 			entry->decoded = entry->description.compressed &&
-				(!device_capabilities.s3tc || information.kind == _texel_bc7);
+				(!device_capabilities.s3tc || (information.kind == _texel_bc7 && entry->type == GPU_TEXTURE_3D));
 			texture.type = (uint8_t)entry->type;
 			texture.format = !entry->description.compressed || entry->decoded ? GPU_FORMAT_BGRA8 :
 				information.kind == _texel_dxt1 ? GPU_FORMAT_BC1 :
-				information.kind == _texel_dxt3 ? GPU_FORMAT_BC2 : GPU_FORMAT_BC3;
+				information.kind == _texel_dxt3 ? GPU_FORMAT_BC2 :
+				information.kind == _texel_bc7 ? GPU_FORMAT_BC7 : GPU_FORMAT_BC3;
 			texture.usage = GPU_USAGE_UPLOAD;
 			texture.width = (uint32_t)entry->description.width;
 			texture.height = (uint32_t)entry->description.height;

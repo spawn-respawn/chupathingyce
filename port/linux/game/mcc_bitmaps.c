@@ -43,6 +43,10 @@ struct mcc_texture {
     struct bitmap_data *bitmap;
     uint32_t handle, offset, size;
     unsigned char *pixels;
+#ifdef HALO_MACOS_METAL_EXPERIMENTAL
+    unsigned char *bc7;
+    uint32_t bc7_bytes;
+#endif
     unsigned channels;
     uint32_t resource_handle, resource_index;
     /* the HUD's sheets' first mip level as the map stores it, before its
@@ -59,6 +63,9 @@ struct mcc_textures {
     struct mcc_texture *items;
     struct mcc_bitmap_clone *clones;
     uint32_t count, end, capacity, clone_count, tag_capacity, stream_end;
+#ifdef HALO_MACOS_METAL_EXPERIMENTAL
+    uint32_t bc7_bytes;
+#endif
 };
 
 static void *mcc_bitmap_tag(struct mcc_runtime *runtime,uint32_t handle,uint32_t group,uint32_t size)
@@ -569,6 +576,18 @@ static int mcc_texture_prepare(struct mcc_runtime *runtime,struct mcc_textures *
         error(_error_silent,"mcc bitmap: storage limit (used %lu, requested %lu)",textures->end,allocation);
         return 0;
     }
+#ifdef HALO_MACOS_METAL_EXPERIMENTAL
+    /* Optional compressed copies must never make a later texture fail the
+     * CPU storage budget. Drop them if the normalized map needs that space. */
+    if (textures->bc7_bytes>MCC_BITMAP_STORAGE_LIMIT-textures->end-allocation) {
+        for (uint32_t index=0;index<textures->count;index++) {
+            free(textures->items[index].bc7);
+            textures->items[index].bc7=NULL;
+            textures->items[index].bc7_bytes=0;
+        }
+        textures->bc7_bytes=0;
+    }
+#endif
     raw=malloc((size_t)raw_size);
     if (!raw) goto out_of_memory;
     if (bitmap->flags&0x100) {
@@ -617,14 +636,32 @@ static int mcc_texture_prepare(struct mcc_runtime *runtime,struct mcc_textures *
         }
         free(bleed);
     } else {pixels=raw;raw=NULL;}
-    if (raw) free(raw);
-    raw=NULL;
+#ifdef HALO_MACOS_METAL_EXPERIMENTAL
+    /* CPU lighting and fallback need the normalized copy. Keep the raw
+     * blocks only for 2D textures whose channels were not transformed. */
+    int keep_bc7=raw && bitmap->format==18 && bitmap->type==0 &&
+        !(normalized.flags&16) && !non_power_two && texture->channels!=2 &&
+        texture->channels!=4 && !texture->meter && mcc_texture_bridge_native_bc7() &&
+        raw_size<=MCC_BITMAP_STORAGE_LIMIT-textures->end-allocation-textures->bc7_bytes;
+    if (!keep_bc7)
+#endif
+    {
+        free(raw);
+        raw=NULL;
+    }
     hardware=malloc(allocation);
     if (!hardware) goto out_of_memory;
     memset(hardware,0,allocation);
     if (!mcc_bitmap_pack(&normalized,pixels,(uint32_t)(convert ? decoded_size : raw_size),hardware,
         normalized.type==0 && (normalized.flags&2) ? allocation : hardware_size)) goto failed;
     free(pixels);pixels=hardware;hardware=NULL;
+#ifdef HALO_MACOS_METAL_EXPERIMENTAL
+    if (raw) {
+        texture->bc7=raw;
+        texture->bc7_bytes=(uint32_t)raw_size;
+        textures->bc7_bytes+=texture->bc7_bytes;
+    }
+#endif
     if (bitmap->mipmap_count!=normalized.mipmap_count)
         error(_error_silent,non_power_two ? "mcc bitmap: tag %08lx retained linear base level (omitted levels %d through %d)" :
             "mcc bitmap: tag %08lx omitted incomplete DXT1 mip tail (levels %d through %d)",
@@ -788,6 +825,23 @@ void const *mcc_bitmaps_pixels(struct mcc_runtime *runtime,struct bitmap_data co
     return NULL;
 }
 
+#ifdef HALO_MACOS_METAL_EXPERIMENTAL
+const void *mcc_bitmaps_bc7(struct mcc_runtime *runtime, const struct bitmap_data *bitmap, uint32_t *bytes)
+{
+    struct mcc_textures *textures=runtime->bitmaps;
+    *bytes=0;
+    for (uint32_t i=0;textures && i<textures->count;i++) {
+        const struct mcc_texture *texture=&textures->items[i];
+        if (texture->bitmap==bitmap && texture->offset==(uint32_t)bitmap->pixels_offset &&
+            texture->size==(uint32_t)bitmap->pixels_size) {
+            *bytes=texture->bc7_bytes;
+            return texture->bc7;
+        }
+    }
+    return NULL;
+}
+#endif
+
 int mcc_bitmaps_source_crc(struct mcc_runtime *runtime,struct bitmap_data const *bitmap,uint32_t *crc)
 {
     struct mcc_textures *textures=runtime ? runtime->bitmaps : NULL;
@@ -857,6 +911,9 @@ void mcc_bitmaps_dispose(struct mcc_runtime *runtime)
         if (texture->bitmap && xbox_pointer(texture->bitmap->base_address)==texture->pixels)
             texture->bitmap->base_address=XBOX_NULL;
         if (texture->pixels) free(texture->pixels);
+#ifdef HALO_MACOS_METAL_EXPERIMENTAL
+        free(texture->bc7);
+#endif
     }
     if (textures->items) free(textures->items);
     if (textures->clones) free(textures->clones);

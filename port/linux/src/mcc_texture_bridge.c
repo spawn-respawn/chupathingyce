@@ -34,6 +34,10 @@ struct mcc_gpu_texture {
     DWORD header[5];
     void const *pixels;
     unsigned long bytes;
+#ifdef HALO_MACOS_METAL_EXPERIMENTAL
+    const void *bc7;
+    unsigned long bc7_bytes;
+#endif
     mcc_texture_handle texture;
     D3DCOLOR palette[256];
     BOOL palette_present;
@@ -157,9 +161,35 @@ static void mcc_texture_destroy(mcc_texture_handle texture)
 #endif
 }
 
+#ifdef HALO_MACOS_METAL_EXPERIMENTAL
+int mcc_texture_bridge_native_bc7(void)
+{
+    return xgpu_mcc_native_bc7();
+}
+
+void mcc_texture_bridge_set_bc7(const void *bitmap, const void *pixels, unsigned long bytes)
+{
+    for (struct mcc_gpu_texture *entry=mcc_gpu_textures[mcc_texture_bucket(bitmap)];entry;entry=entry->next) {
+        if (entry->bitmap!=bitmap) continue;
+        if (entry->target!=GPU_TEXTURE_2D || entry->description.linear ||
+            entry->description.hires_coverage || entry->texture || !pixels || !bytes) return;
+        entry->bc7=pixels;
+        entry->bc7_bytes=bytes;
+        return;
+    }
+}
+#endif
+
 static mcc_texture_handle mcc_texture_upload(struct mcc_gpu_texture const *entry,D3DCOLOR const *palette)
 {
 #ifdef HALO_MACOS_METAL_EXPERIMENTAL
+    if (entry->bc7 && xgpu_mcc_native_bc7()) {
+        struct xgpu_texture_description description=entry->description;
+        description.format=D3DFMT_PORT_BC7;
+        description.compressed=TRUE;
+        gpu_texture texture=xgpu_mcc_texture_upload(entry->target,&description,entry->bc7,entry->bc7_bytes,NULL);
+        if (texture) return texture;
+    }
     return xgpu_mcc_texture_upload(entry->target,&entry->description,entry->pixels,entry->bytes,palette);
 #else
     GLuint created=0;

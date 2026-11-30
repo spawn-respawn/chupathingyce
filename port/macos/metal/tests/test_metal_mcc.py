@@ -19,6 +19,10 @@ typedef int BOOL;
 #define GPU_TEXTURE_3D 2
 #define GPU_TEXTURE_CUBE 3
 #define D3DFMT_LIN_A8R8G8B8 0x12
+#define D3DFMT_PORT_BC7 0x42
+static BOOL native_bc7, reject_bc7;
+static unsigned bc7_attempts;
+static BOOL xgpu_mcc_native_bc7(void) { return native_bc7; }
 #define D3DCOMMON_TYPE_TEXTURE 0x40000
 struct xgpu_texture_description {
     unsigned long format, width, height, depth, levels, pitch;
@@ -36,6 +40,11 @@ static gpu_texture xgpu_mcc_texture_upload(uint32_t type, const struct xgpu_text
     const void *pixels, unsigned long bytes, const D3DCOLOR *palette) {
     assert(type == GPU_TEXTURE_2D && d->width == 4 && pixels && bytes >= 16);
     if (d->format == 0x0b) assert(palette);
+    if (d->format == D3DFMT_PORT_BC7) {
+        assert(d->compressed && bytes == 16);
+        bc7_attempts++;
+        if (reject_bc7) return 0;
+    }
     return ++uploads;
 }
 static void gpu_texture_destroy(gpu_texture handle) { assert(handle && handle <= uploads); destroys++; }
@@ -86,6 +95,17 @@ int main(void) {
     assert(first && xgpu_mcc_texture_get(first, NULL, &handle, &type, &d) && handle == 5);
     mcc_texture_bridge_dispose();
     assert(destroys == 5 && unbinds == 4);
+    for (unsigned mode = 0; mode < 3; mode++) {
+        native_bc7 = mode != 0;
+        reject_bc7 = mode == 2;
+        first = mcc_texture_bridge_register(&bitmap_a, 6, 0, a, sizeof(a));
+        mcc_texture_bridge_set_bc7(&bitmap_a, pal, sizeof(pal));
+        unsigned previous = uploads;
+        assert(xgpu_mcc_texture_get(first, NULL, &handle, &type, &d));
+        assert(handle == previous + 1 && d.format == 6);
+        assert(bc7_attempts == mode);
+        mcc_texture_bridge_dispose();
+    }
     return 0;
 }
 '''

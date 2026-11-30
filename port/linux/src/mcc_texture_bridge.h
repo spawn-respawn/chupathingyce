@@ -8,6 +8,11 @@ void *mcc_texture_bridge_register(void const *bitmap, unsigned long format,
     unsigned long size, void const *pixels, unsigned long bytes);
 void *mcc_texture_bridge_register_linear(void const *bitmap, unsigned long format,
     unsigned long width, unsigned long height, unsigned long pitch, void const *pixels, unsigned long bytes);
+#ifdef HALO_MACOS_METAL_EXPERIMENTAL
+int mcc_texture_bridge_native_bc7(void);
+/* Borrow the optional compressed copy from the same map as the CPU pixels. */
+void mcc_texture_bridge_set_bc7(const void *bitmap, const void *pixels, unsigned long bytes);
+#endif
 void mcc_texture_bridge_dispose(void);
 /* Returns estimated GPU bytes charged, or zero when skipped/unsuccessful. */
 unsigned long mcc_texture_bridge_prepare(void const *bitmap, unsigned long budget);

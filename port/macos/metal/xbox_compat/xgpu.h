@@ -218,6 +218,7 @@ BOOL xgpu_mcc_texture_get(const DWORD *resource, const D3DCOLOR *palette, gpu_te
 	uint32_t *type, struct xgpu_texture_description *description);
 BOOL xgpu_mcc_texture_source(const DWORD *resource, struct xgpu_texture_description *description,
 	const void **pixels, unsigned long *bytes, long *hud_asset);
+BOOL xgpu_mcc_native_bc7(void);
 gpu_texture xgpu_mcc_texture_upload(uint32_t type, const struct xgpu_texture_description *description,
 	const void *pixels, unsigned long bytes, const D3DCOLOR *palette);
 void xgpu_mcc_texture_unbind(const DWORD *resource);

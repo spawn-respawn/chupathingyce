@@ -696,17 +696,19 @@ static MTLPixelFormat texture_format(const struct gpu_texture_description *descr
 			return MTLPixelFormatBC2_RGBA;
 		if (description->format == GPU_FORMAT_BC3)
 			return MTLPixelFormatBC3_RGBA;
+		if (description->format == GPU_FORMAT_BC7)
+			return MTLPixelFormatBC7_RGBAUnorm;
 	}
 	return MTLPixelFormatBGRA8Unorm;
 }
 
 /* a level's bytes per row and per image: 4x4 blocks of 8 bytes (BC1) or 16
-(BC2, BC3) for the compressed formats (gpu_capabilities.s3tc), else 4 bytes
+(BC2, BC3, BC7) for the compressed formats (gpu_capabilities.s3tc), else 4 bytes
 a texel */
 static void level_layout(uint32_t format, unsigned long width, unsigned long height,
 	unsigned long *row, unsigned long *image)
 {
-	if (format == GPU_FORMAT_BC1 || format == GPU_FORMAT_BC2 || format == GPU_FORMAT_BC3)
+	if (format == GPU_FORMAT_BC1 || format == GPU_FORMAT_BC2 || format == GPU_FORMAT_BC3 || format == GPU_FORMAT_BC7)
 	{
 		*row = (width + 3) / 4 * (format == GPU_FORMAT_BC1 ? 8 : 16);
 		*image = *row * ((height + 3) / 4);
@@ -799,7 +801,8 @@ static gpu_texture gpu_metal_texture_create(const struct gpu_texture_description
 			!(description->format == GPU_FORMAT_RGBA16F && description->usage == GPU_USAGE_RENDER_TARGET) &&
 			!(compressed_textures && description->usage != GPU_USAGE_RENDER_TARGET &&
 				(description->format == GPU_FORMAT_BC1 || description->format == GPU_FORMAT_BC2 ||
-				description->format == GPU_FORMAT_BC3)))
+				description->format == GPU_FORMAT_BC3 ||
+				(description->format == GPU_FORMAT_BC7 && description->type != GPU_TEXTURE_3D))))
 			platform_log("Metal: texture format %u is not supported; it samples black", description->format);
 		/* render targets have storage at once; upload textures get theirs
 		from their first upload, as under GL, and sample black until then */
@@ -4642,7 +4645,7 @@ static void gpu_metal_initialize(uint32_t flags, struct gpu_capabilities *capabi
 		{
 			if (@available(macOS 13.0, iOS 16.4, tvOS 16.4, visionOS 1.0, *))
 				compressed_textures = device.supportsBCTextureCompression;
-			platform_log("Metal: compressed textures %s", compressed_textures ? "upload as BC1-3" :
+			platform_log("Metal: compressed textures %s", compressed_textures ? "upload as BC1-3/BC7" :
 				"are decoded (this GPU has no BC formats)");
 		}
 
