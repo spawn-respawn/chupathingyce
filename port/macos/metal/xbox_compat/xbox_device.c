@@ -2038,6 +2038,15 @@ void WINAPI D3DDevice_SetTexture(DWORD stage, D3DBaseTexture *texture)
 		device.textures[stage] = texture;
 }
 
+#if defined(HALO_MACOS_METAL_EXPERIMENTAL) && HALO_MCC
+void xgpu_mcc_texture_unbind(const DWORD *resource)
+{
+	for (unsigned int stage = 0; stage < D3DTSS_MAXSTAGES; stage++)
+		if ((const DWORD *)device.textures[stage] == resource)
+			device.textures[stage] = NULL;
+}
+#endif
+
 void WINAPI D3DDevice_SetPalette(DWORD stage, D3DPalette *palette)
 {
 	if (stage < D3DTSS_MAXSTAGES)

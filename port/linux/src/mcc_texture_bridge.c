@@ -5,7 +5,21 @@
 #include "../include/halo_port_features.h"
 #endif
 #if !defined(HALO_MCC) || HALO_MCC /* Halo MCC maps (halo_port_features.h, above): a console builds this to nothing */
+#ifdef HALO_MACOS_METAL_EXPERIMENTAL
+#include <xgpu.h>
+typedef gpu_texture mcc_texture_handle;
+typedef uint32_t mcc_texture_target;
+#define MCC_TEXTURE_2D GPU_TEXTURE_2D
+#define MCC_TEXTURE_3D GPU_TEXTURE_3D
+#define MCC_TEXTURE_CUBE GPU_TEXTURE_CUBE
+#else
 #include "xgpu.h"
+typedef GLuint mcc_texture_handle;
+typedef GLenum mcc_texture_target;
+#define MCC_TEXTURE_2D GL_TEXTURE_2D
+#define MCC_TEXTURE_3D GL_TEXTURE_3D
+#define MCC_TEXTURE_CUBE GL_TEXTURE_CUBE_MAP
+#endif
 #include "mcc_texture_bridge.h"
 #include "hud_hires.h"
 #include "platform.h"
@@ -20,10 +34,10 @@ struct mcc_gpu_texture {
     DWORD header[5];
     void const *pixels;
     unsigned long bytes;
-    GLuint texture;
+    mcc_texture_handle texture;
     D3DCOLOR palette[256];
     BOOL palette_present;
-    GLenum target;
+    mcc_texture_target target;
     struct xgpu_texture_description description;
     long hud_asset;
     BOOL failed;
@@ -104,8 +118,8 @@ static void *mcc_texture_register(void const *bitmap,unsigned long format,
     entry->bitmap=bitmap;entry->pixels=pixels;entry->bytes=bytes;
     entry->description=description;
     entry->hud_asset=mcc_hud_texture_asset(bitmap);
-    entry->target=description.cube_map ? GL_TEXTURE_CUBE_MAP :
-        description.depth>1 ? GL_TEXTURE_3D : GL_TEXTURE_2D;
+    entry->target=description.cube_map ? MCC_TEXTURE_CUBE :
+        description.depth>1 ? MCC_TEXTURE_3D : MCC_TEXTURE_2D;
     entry->header[0]=D3DCOMMON_TYPE_TEXTURE|1;
     /* Outside the guest physical arena and never dereferenced. The device
      * requires nonzero Data; the exact header registry resolves this token. */
@@ -132,8 +146,33 @@ void *mcc_texture_bridge_register_linear(void const *bitmap,unsigned long format
     return mcc_texture_register(bitmap,format,0,pixels,bytes,width,height,pitch);
 }
 
+static void mcc_texture_destroy(mcc_texture_handle texture)
+{
+    if (!texture) return;
+#ifdef HALO_MACOS_METAL_EXPERIMENTAL
+    gpu_texture_destroy(texture);
+#else
+    glDeleteTextures(1,&texture);
+    xgpu_gl_state_invalidate();
+#endif
+}
+
+static mcc_texture_handle mcc_texture_upload(struct mcc_gpu_texture const *entry,D3DCOLOR const *palette)
+{
+#ifdef HALO_MACOS_METAL_EXPERIMENTAL
+    return xgpu_mcc_texture_upload(entry->target,&entry->description,entry->pixels,entry->bytes,palette);
+#else
+    GLuint created=0;
+    glGenTextures(1,&created);
+    if (created && xgpu_mcc_texture_upload(created,entry->target,
+        &entry->description,entry->pixels,entry->bytes,palette)) return created;
+    mcc_texture_destroy(created);
+    return 0;
+#endif
+}
+
 BOOL xgpu_mcc_texture_get(DWORD const *resource,D3DCOLOR const *palette,
-    GLuint *texture,GLenum *target,struct xgpu_texture_description *description)
+    mcc_texture_handle *texture,mcc_texture_target *target,struct xgpu_texture_description *description)
 {
     struct mcc_gpu_texture *entry;
     /* Resource identity is checked without dereferencing arbitrary addresses;
@@ -142,7 +181,7 @@ BOOL xgpu_mcc_texture_get(DWORD const *resource,D3DCOLOR const *palette,
         if (entry->header!=resource) continue;
         *description=entry->description;*target=entry->target;
         if (entry->hud_asset>=0 && config_boolean("display.high_res_hud")) {
-            GLuint replacement=hud_hires_override_texture(entry->hud_asset,&description->levels);
+            mcc_texture_handle replacement=hud_hires_override_texture(entry->hud_asset,&description->levels);
             if (replacement) {
                 description->hires=TRUE;*texture=replacement;
                 /* (a high-res meter: its coverage and exact segment
@@ -157,22 +196,18 @@ BOOL xgpu_mcc_texture_get(DWORD const *resource,D3DCOLOR const *palette,
         if (entry->texture && entry->description.format==0x0b &&
             (entry->palette_present!=(palette!=NULL) ||
              (palette && memcmp(entry->palette,palette,sizeof(entry->palette))))) {
-            glDeleteTextures(1,&entry->texture);entry->texture=0;xgpu_gl_state_invalidate();
+            mcc_texture_destroy(entry->texture);entry->texture=0;
         }
         if (!entry->texture && !entry->failed) {
-            GLuint created=0;
-            glGenTextures(1,&created); /* port: (GulchCE's xgpu_texture_name_new) */
-            if (created && xgpu_mcc_texture_upload(created,entry->target,
-                &entry->description,entry->pixels,entry->bytes,palette)) {
-                entry->texture=created;
+            entry->texture=mcc_texture_upload(entry,palette);
+            if (entry->texture) {
                 entry->palette_present=palette!=NULL;
                 if (palette && entry->description.format==0x0b)
                     memcpy(entry->palette,palette,sizeof(entry->palette));
             }
             else {
-                if (created) {glDeleteTextures(1,&created);xgpu_gl_state_invalidate();}
                 entry->failed=TRUE;
-                xgpu_mcc_texture_failed(&entry->description,created ? "OpenGL refused its upload" : "no OpenGL texture name");
+                xgpu_mcc_texture_failed(&entry->description,"renderer texture allocation or upload failed");
             }
         }
         *texture=entry->texture;
@@ -232,7 +267,7 @@ void mcc_texture_bridge_dispose(void)
         while (entry) {
             struct mcc_gpu_texture *next=entry->next;
             xgpu_mcc_texture_unbind(entry->header);
-            if (entry->texture) {glDeleteTextures(1,&entry->texture);xgpu_gl_state_invalidate();}
+            mcc_texture_destroy(entry->texture);
             free(entry);entry=next;
         }
     }
@@ -246,7 +281,6 @@ unsigned long mcc_texture_bridge_prepare(void const *bitmap, unsigned long budge
         struct xgpu_texture_description const *description=&entry->description;
         unsigned long long estimate=0;
         unsigned long width,height,depth,level;
-        GLuint created=0;
         if (entry->bitmap!=bitmap) continue;
 #ifdef HALO_BGFX
         /* (bgfx uploads its own copies as it draws: d3d8_bgfx.inl) */
@@ -262,8 +296,11 @@ unsigned long mcc_texture_bridge_prepare(void const *bitmap, unsigned long budge
             (entry->hud_asset>=0 && config_boolean("display.high_res_hud"))) return 0;
         width=description->width;height=description->height;depth=description->depth;
         if (!width || !height || !depth || !description->levels || description->levels>14) return 0;
+#ifndef HALO_MACOS_METAL_EXPERIMENTAL
         if (description->compressed) estimate=(unsigned long long)xgpu_texture_face_size(description)*(description->cube_map?6:1);
-        else {
+        else
+#endif
+        {
             for (level=0;level<description->levels;level++) {
                 estimate+=(unsigned long long)width*height*depth*4*(description->cube_map?6:1);
                 if (estimate>budget) return 0;
@@ -273,13 +310,11 @@ unsigned long mcc_texture_bridge_prepare(void const *bitmap, unsigned long budge
             }
         }
         if (estimate<256*1024 || estimate>budget) return 0;
-        glGenTextures(1,&created); /* port: (GulchCE's xgpu_texture_name_new) */
-        if (created && xgpu_mcc_texture_upload(created,entry->target,description,entry->pixels,entry->bytes,NULL)) {
-            entry->texture=created;entry->palette_present=FALSE;
+        entry->texture=mcc_texture_upload(entry,NULL);
+        if (entry->texture) {
+            entry->palette_present=FALSE;
             return (unsigned long)estimate;
         }
-        if (created) glDeleteTextures(1,&created);
-        xgpu_gl_state_invalidate();
         return 0;
     }
 #else

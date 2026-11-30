@@ -347,7 +347,7 @@ warthog-uwp). HALO_MCC is 1 or 0; at 0 the MCC headers turn the hooks the
 shared code calls into no-ops, and the MCC sources build to nothing */
 #ifndef HALO_MCC
 #if (defined(__linux__) || defined(__APPLE__) || defined(_WIN32) || defined(__FreeBSD__) || \
-	defined(HALO_ANDROID)) && !defined(HALO_MACOS_METAL_EXPERIMENTAL) && \
+	defined(HALO_ANDROID)) && \
 	!(defined(HALO_CONSOLE) || defined(HALO_SWITCH_CONSOLE) || defined(HALO_WIIU_CONSOLE) || \
 	defined(HALO_XBOX_CONSOLE) || defined(HALO_XBOX360_CONSOLE) || defined(HALO_CONSOLE_GL_LAYER)) && \
 	!(defined(WINAPI_FAMILY) && WINAPI_FAMILY != 100 /* WINAPI_FAMILY_DESKTOP_APP */)

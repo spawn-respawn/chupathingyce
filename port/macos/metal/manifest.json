@@ -302,8 +302,6 @@
     "halo_opensauce_pp_stage_begin": "OpenSauce post-processing is disabled until its effects are implemented natively.",
     "halo_opensauce_pp_stage_end": "OpenSauce post-processing is disabled until its effects are implemented natively.",
     "halo_opensauce_pp_unload": "OpenSauce post-processing is disabled until its effects are implemented natively.",
-    "xgpu_mcc_texture_unbind": "MCC is disabled pending a native Metal implementation of the immutable-pixel texture bridge.",
-    "xgpu_mcc_texture_upload": "MCC is disabled pending a native Metal implementation of the immutable-pixel texture bridge.",
     "hud_hires_title_font_cyborg": "Native Metal currently uses the classic title art.",
     "nv2a_pixel_shader_lod_bias": "Upstream GLSL LOD-bias helper; the native MSL translator does not use it.",
     "text_hires_atlas_fields": "Upstream host-atlas interface; native Metal owns its atlas and uploads.",

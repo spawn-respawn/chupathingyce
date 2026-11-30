@@ -213,6 +213,17 @@ void xgpu_texture_cache_begin_frame(void);
 *alpha set for one of at most 4096 texels (palettized ones excepted), else 0 */
 int xgpu_texture_mean_alpha(const DWORD *resource, float *alpha);
 
+#if defined(HALO_MACOS_METAL_EXPERIMENTAL) && HALO_MCC
+BOOL xgpu_mcc_texture_get(const DWORD *resource, const D3DCOLOR *palette, gpu_texture *texture,
+	uint32_t *type, struct xgpu_texture_description *description);
+BOOL xgpu_mcc_texture_source(const DWORD *resource, struct xgpu_texture_description *description,
+	const void **pixels, unsigned long *bytes, long *hud_asset);
+gpu_texture xgpu_mcc_texture_upload(uint32_t type, const struct xgpu_texture_description *description,
+	const void *pixels, unsigned long bytes, const D3DCOLOR *palette);
+void xgpu_mcc_texture_unbind(const DWORD *resource);
+void xgpu_mcc_texture_failed(const struct xgpu_texture_description *description, const char *reason);
+#endif
+
 /* ---------- render targets */
 
 struct xgpu_render_target

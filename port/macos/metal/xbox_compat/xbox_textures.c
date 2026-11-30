@@ -899,7 +899,7 @@ static void channels_reorder(unsigned long *texels, unsigned long count, unsigne
 
 /* decode: the texture is BGRA8 although its texels are DXT (no S3TC, or
 texels in another channel order) */
-static void upload(gpu_texture texture, uint32_t type, const struct xgpu_texture_description *description,
+static BOOL upload(gpu_texture texture, uint32_t type, const struct xgpu_texture_description *description,
 	const unsigned char *base, const D3DCOLOR *palette, BOOL decode, unsigned char channel_order)
 {
 	struct format_information information = format_information(description->format);
@@ -914,7 +914,7 @@ static void upload(gpu_texture texture, uint32_t type, const struct xgpu_texture
 	if (!converted && !(description->compressed && !decode_compressed))
 	{
 		texture_not_drawn("no memory to convert", description);
-		return;
+		return FALSE;
 	}
 	for (face = 0; face < face_count; face++)
 	{
@@ -942,7 +942,7 @@ static void upload(gpu_texture texture, uint32_t type, const struct xgpu_texture
 			{
 				texture_not_drawn("no memory to convert", description);
 				free(converted);
-				return;
+				return FALSE;
 			}
 			if (channel_order != _custom_edition_channels_xbox)
 				channels_reorder(converted, width * height * depth, channel_order);
@@ -951,7 +951,37 @@ static void upload(gpu_texture texture, uint32_t type, const struct xgpu_texture
 	}
 	free(converted);
 	texture_dump(texture, type, description);
+	return TRUE;
 }
+
+#if defined(HALO_MACOS_METAL_EXPERIMENTAL) && HALO_MCC
+gpu_texture xgpu_mcc_texture_upload(uint32_t type, const struct xgpu_texture_description *description,
+	const void *pixels, unsigned long bytes, const D3DCOLOR *palette)
+{
+	const unsigned long faces = description->cube_map ? 6 : 1;
+	const unsigned long face_bytes = xgpu_texture_face_size(description);
+	const unsigned long limit = device_capabilities.max_texture_size;
+	const struct format_information info = format_information(description->format);
+	if (!pixels || !face_bytes || face_bytes > bytes / faces ||
+		description->width > limit || description->height > limit ||
+		(description->cube_map && (description->width != description->height || description->depth != 1)) ||
+		(description->linear && !description->compressed && description->pitch < description->width * info.bytes))
+		return 0;
+
+	const struct gpu_texture_description storage = {
+		.type = (uint8_t)type, .format = GPU_FORMAT_BGRA8, .usage = GPU_USAGE_UPLOAD,
+		.width = (uint32_t)description->width, .height = (uint32_t)description->height,
+		.depth = (uint32_t)description->depth, .levels = (uint32_t)description->levels,
+	};
+	gpu_texture texture = gpu_texture_create(&storage);
+	if (texture && !upload(texture, type, description, pixels, palette, TRUE, _custom_edition_channels_xbox))
+	{
+		gpu_texture_destroy(texture);
+		texture = 0;
+	}
+	return texture;
+}
+#endif
 
 int xgpu_texture_mean_alpha(const DWORD *resource, float *alpha)
 {
@@ -962,21 +992,38 @@ int xgpu_texture_mean_alpha(const DWORD *resource, float *alpha)
 
 	if (!resource || !resource[1])
 		return 0;
-	xgpu_texture_describe(resource[3], resource[4], &description);
+	unsigned long bytes = 0;
+	BOOL immutable = FALSE;
+#if defined(HALO_MACOS_METAL_EXPERIMENTAL) && HALO_MCC
+	const void *pixels;
+	long hud_asset;
+	immutable = xgpu_mcc_texture_source(resource, &description, &pixels, &bytes, &hud_asset);
+	if (immutable)
+		source = pixels;
+#endif
+	if (!immutable)
+	{
+		xgpu_texture_describe(resource[3], resource[4], &description);
+		source = (const unsigned char *)PLATFORM_PHYSICAL_TO_VIRTUAL(resource[1]);
+	}
 	information = format_information(description.format);
 	count = description.width * description.height;
 	if (description.cube_map || description.depth != 1 || count == 0 || count > 4096 ||
 		((resource[3] & D3DFORMAT_FORMAT_MASK) >> D3DFORMAT_FORMAT_SHIFT) == 0x0b)
 		return 0;
-	source = (const unsigned char *)PLATFORM_PHYSICAL_TO_VIRTUAL(resource[1]);
+	if (immutable && level_bytes(&description, 0) > bytes)
+		return 0;
 	/* (whole 4x4 blocks) */
 	texels = malloc(((description.width + 3) & ~3ul) * ((description.height + 3) & ~3ul) * sizeof(unsigned long));
 	if (!texels)
 		return 0;
 	if (description.compressed)
 		compressed_decode_level(information.kind, source, description.width, description.height, 1, texels);
-	else
-		decode_level(&description, 0, source, NULL, texels);
+	else if (!decode_level(&description, 0, source, NULL, texels))
+	{
+		free(texels);
+		return 0;
+	}
 	for (index = 0; index < count; index++)
 		sum += texels[index] >> 24;
 	free(texels);
@@ -1355,6 +1402,11 @@ static gpu_texture texture_entry_result(struct texture_entry *entry, uint32_t *t
 static gpu_texture texture_get(const DWORD *resource, const D3DCOLOR *palette, uint32_t *type,
 	struct xgpu_texture_description *description, int stage)
 {
+#if defined(HALO_MACOS_METAL_EXPERIMENTAL) && HALO_MCC
+	gpu_texture immutable;
+	if (xgpu_mcc_texture_get(resource, palette, &immutable, type, description))
+		return immutable;
+#endif
 	DWORD data = resource[1], format_word = resource[3], size_word = resource[4];
 	struct texture_entry **bucket;
 	struct texture_entry *entry = NULL;

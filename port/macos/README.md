@@ -35,9 +35,11 @@ This also updates the application bundle to use Metal. Rebuild with
 `--no-macos-metal` to return to OpenGL. Other platforms are unaffected.
 See [the Metal renderer notes](metal/README.md) for validation evidence and
 current limitations. The native executable does not link OpenGL or bgfx.
-MCC maps and OpenSauce post-processing are disabled until their renderer
-interfaces are ported. Native Metal uses plain
-shading in place of the Guide's plasma and cellwall effects.
+The experimental [MCC map loader](../../docs/mcc_maps.md) is enabled. Its
+textures use CPU decoding before Metal upload; native BC7 sampling is not
+implemented. Real-map visual parity has not been verified.
+OpenSauce post-processing remains disabled. Native Metal uses plain shading
+in place of the Guide's plasma and cellwall effects.
 Online Games and Link Profile overlays now render through Metal. The offline
 launcher `tools/play_platform_macos.sh` also needs `--infection` at build time;
 it keeps Infection rules off and skips unsupported platform visuals on Metal.
