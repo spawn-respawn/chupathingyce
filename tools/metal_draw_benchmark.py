@@ -42,7 +42,8 @@ def build_probe(destination):
                "-Iport/macos/metal", "-Iport/macos/metal/renderer", "-Iport/macos/metal/platform",
                "-Iport/macos/metal/shaders", "-Iport/macos/metal/xbox_compat",
                "tools/metal_draw_probe.m", "port/macos/metal/renderer/metal_report.c", "-framework", "Metal", "-framework", "Foundation",
-               "-framework", "QuartzCore", "-framework", "MetalFX", "-Wl,-dead_strip", "-o", str(destination)]
+               "-framework", "QuartzCore", "-framework", "CoreGraphics", "-framework", "MetalFX",
+               "-Wl,-dead_strip", "-o", str(destination)]
     subprocess.run(command, cwd=ROOT, check=True)
     return command
 

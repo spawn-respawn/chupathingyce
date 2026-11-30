@@ -22,6 +22,8 @@ need not return to a Cocoa run loop between frames.
 #include "gpu.h"
 #include "macos_metal.h"
 #include "metal_msaa.h"
+#include "metal_hdr.h"
+#import <CoreGraphics/CoreGraphics.h>
 #include "metal_archive.h"
 #include "metal_state_cache.h"
 #include "metal_attribute_table.h"
@@ -681,6 +683,8 @@ static unsigned long level_dimension(uint32_t size, unsigned long level)
 
 static MTLPixelFormat texture_format(const struct gpu_texture_description *description)
 {
+	if (description->format == GPU_FORMAT_RGBA16F)
+		return MTLPixelFormatRGBA16Float;
 	if (description->format == GPU_FORMAT_DEPTH_STENCIL)
 		return MTLPixelFormatDepth32Float_Stencil8;
 	/* compressed_textures is set only where these exist */
@@ -792,6 +796,7 @@ static gpu_texture gpu_metal_texture_create(const struct gpu_texture_description
 		create them */
 		record->levels = description->levels < 1 ? 1 : description->levels > possible ? possible : description->levels;
 		if (description->format != GPU_FORMAT_BGRA8 && description->format != GPU_FORMAT_DEPTH_STENCIL &&
+			!(description->format == GPU_FORMAT_RGBA16F && description->usage == GPU_USAGE_RENDER_TARGET) &&
 			!(compressed_textures && description->usage != GPU_USAGE_RENDER_TARGET &&
 				(description->format == GPU_FORMAT_BC1 || description->format == GPU_FORMAT_BC2 ||
 				description->format == GPU_FORMAT_BC3)))
@@ -834,7 +839,8 @@ static void gpu_metal_texture_upload(gpu_texture texture, uint32_t face, uint32_
 		const struct gpu_texture_description *description;
 		unsigned long width, height, depth, row, image;
 
-		if (!record || record->description.format == GPU_FORMAT_DEPTH_STENCIL || level >= record->levels ||
+		if (!record || record->description.format == GPU_FORMAT_DEPTH_STENCIL ||
+			record->description.format == GPU_FORMAT_RGBA16F || level >= record->levels ||
 			(record->description.format != GPU_FORMAT_BGRA8 && !compressed_textures))
 			return;
 		description = &record->description;
@@ -920,7 +926,8 @@ static uint32_t gpu_metal_texture_read(gpu_texture texture, void *pixels, uint32
 		id<MTLBlitCommandEncoder> blit;
 
 		if (!record || !record->texture || description->type != GPU_TEXTURE_2D ||
-			(description->format != GPU_FORMAT_BGRA8 && description->format != GPU_FORMAT_DEPTH_STENCIL) ||
+			(description->format != GPU_FORMAT_BGRA8 && description->format != GPU_FORMAT_DEPTH_STENCIL &&
+				description->format != GPU_FORMAT_RGBA16F) ||
 			(description->format == GPU_FORMAT_DEPTH_STENCIL && description->usage != GPU_USAGE_RENDER_TARGET))
 			return 0;
 		width = description->width;
@@ -992,6 +999,32 @@ static uint32_t gpu_metal_texture_read(gpu_texture texture, void *pixels, uint32
 			memcpy(pixels, staging.contents, width * height * 4);
 			for (index = 0; index < width * height; index++)
 				depth[index] = reversed_depth(depth[index]);
+			return 1;
+		}
+		if (description->format == GPU_FORMAT_RGBA16F)
+		{
+			const unsigned long row = width * 4 * sizeof(_Float16);
+			unsigned char *out = pixels;
+			staging = [device newBufferWithLength:row * height options:MTLResourceStorageModeShared];
+			if (!staging)
+				return 0;
+			pass_end();
+			blit = [command_buffer() blitCommandEncoder];
+			[blit copyFromTexture:record->texture sourceSlice:0 sourceLevel:0 sourceOrigin:MTLOriginMake(0, 0, 0)
+				sourceSize:MTLSizeMake(width, height, 1) toBuffer:staging destinationOffset:0
+				destinationBytesPerRow:row destinationBytesPerImage:row * height];
+			[blit endEncoding];
+			use_texture(record);
+			id<MTLCommandBuffer> waited = commands;
+			commit(NO);
+			work_wait_readback(waited, row * height);
+			if (waited.status != MTLCommandBufferStatusCompleted)
+				return 0;
+			const _Float16 *rgba = staging.contents;
+			for (unsigned long i = 0; i < width * height; i++, rgba += 4, out += 4)
+				for (unsigned int channel = 0; channel < 4; channel++)
+					out[channel] = (unsigned char)(255.0f *
+						fminf(1.0f, fmaxf(0.0f, (float)rgba[channel == 3 ? 3 : 2 - channel])) + 0.5f);
 			return 1;
 		}
 		/* BGRA8Unorm is already the BGRA byte order gpu.h reads back, and row
@@ -1619,7 +1652,8 @@ static void pass_traffic_count(MTLRenderPassDescriptor *pass)
 {
 	pass_traffic.passes++;
 	pass_attachment_traffic(pass.colorAttachments[0].texture, pass.colorAttachments[0].loadAction,
-		pass.colorAttachments[0].storeAction, 4.0);
+		pass.colorAttachments[0].storeAction,
+		pass.colorAttachments[0].texture.pixelFormat == MTLPixelFormatRGBA16Float ? 8.0 : 4.0);
 	pass_attachment_traffic(pass.depthAttachment.texture, pass.depthAttachment.loadAction,
 		pass.depthAttachment.storeAction, 4.0);
 	pass_attachment_traffic(pass.stencilAttachment.texture, pass.stencilAttachment.loadAction,
@@ -1761,6 +1795,16 @@ static NSString *const utility_source =
 	"\tsampler linear [[sampler(0)]])\n"
 	"{\n"
 	"\treturn float4(picture.sample(linear, in.coordinates).rgb, 1.0);\n"
+	"}\n"
+	"fragment float4 edr_present_fragment(PresentOut in [[stage_in]], texture2d<float> picture [[texture(0)]],\n"
+	"    sampler linear [[sampler(0)]], constant float2 &white_peak [[buffer(0)]])\n"
+	"{\n"
+	"    float3 rgb = max(picture.sample(linear, in.coordinates).rgb, 0.0);\n"
+	"    if (white_peak.y <= 1.0) {\n"
+	"        rgb = min(rgb, 1.0);\n"
+	"        return float4(select(pow((rgb + 0.055) / 1.055, float3(2.4)), rgb / 12.92, rgb <= 0.04045), 1.0);\n"
+	"    }\n"
+	"    return float4(min(pow(rgb, float3(2.2)) * white_peak.x, white_peak.y), 1.0);\n"
 	"}\n";
 
 static id<MTLRenderPipelineState> clear_pipeline(MTLPixelFormat color, MTLPixelFormat depth, uint32_t mask)
@@ -1869,9 +1913,8 @@ static void gpu_metal_clear(const struct gpu_clear *clear, const struct gpu_rect
 		color_value[1] = (float)((clear->color >> 8) & 0xff) / 255.0f;
 		color_value[2] = (float)(clear->color & 0xff) / 255.0f;
 		color_value[3] = (float)(clear->color >> 24) / 255.0f;
-		/* every pass has a BGRA8 color attachment: a depth-only pass a scratch
-		one (pass_begin), which a clear leaves alone */
-		[encoder setRenderPipelineState:clear_pipeline(MTLPixelFormatBGRA8Unorm,
+		/* Depth-only passes have a scratch BGRA8 attachment (pass_begin). */
+		[encoder setRenderPipelineState:clear_pipeline(color ? color->texture.pixelFormat : MTLPixelFormatBGRA8Unorm,
 			depth && depth->texture ? depth->texture.pixelFormat : MTLPixelFormatInvalid, color ? mask : 0)];
 		[encoder setDepthStencilState:clear_depth_state((flags & GPU_CLEAR_DEPTH) != 0, (flags & GPU_CLEAR_STENCIL) != 0)];
 		[encoder setStencilReferenceValue:clear->stencil & 0xff];
@@ -2552,8 +2595,8 @@ static void pipeline_key_from_description(const struct gpu_pipeline_description 
 	}
 	key->write_mask = description->write_mask & 0xf;
 	key->exact_borders = description->exact_borders & 0xf;
-	/* every pass draws to BGRA8 (pass_begin's scratch color in a depth-only
-	one) and depth-stencil targets are Depth32Float_Stencil8 */
+	/* Existing warm lists describe BGRA8 draws. The RGBA16F variant is
+	compiled on demand and cached by its actual attachment format. */
 	key->color_format = (uint32_t)MTLPixelFormatBGRA8Unorm;
 	key->depth_format = (uint32_t)(description->depth ? MTLPixelFormatDepth32Float_Stencil8 : MTLPixelFormatInvalid);
 	memcpy(key->attribute_kinds, description->attribute_kinds, sizeof(key->attribute_kinds));
@@ -3299,7 +3342,9 @@ static uint32_t gpu_metal_draw_in_pool(const struct gpu_draw *draw,
 		/* Live attributes/attachment formats decide compatibility; only native
 	immutable object resolution is skipped on a prepared-state hit. */
 		draw_attributes_decide(draw, &attributes);
-		pipeline = draw_pipeline(draw, &attributes, exact, MTLPixelFormatBGRA8Unorm,
+		__unsafe_unretained MetalTexture *color = texture_record(draw->color_target);
+		pipeline = draw_pipeline(draw, &attributes, exact,
+			color && color->texture ? color->texture.pixelFormat : MTLPixelFormatBGRA8Unorm,
 			depth && depth->texture ? depth->texture.pixelFormat : MTLPixelFormatInvalid);
 		if (!pipeline)
 			return 0;
@@ -3788,7 +3833,8 @@ static id<MTLTexture> upscale(id<MTLTexture> back_buffer, long width, long heigh
 	{
 		if (!metalfx_wanted || (long)back_buffer.width >= width || (long)back_buffer.height >= height)
 			return back_buffer;
-		if (!upscaler || upscaler.inputWidth != back_buffer.width || upscaler.inputHeight != back_buffer.height ||
+		if (!upscaler || upscaled.pixelFormat != back_buffer.pixelFormat ||
+			upscaler.inputWidth != back_buffer.width || upscaler.inputHeight != back_buffer.height ||
 			upscaler.outputWidth != (NSUInteger)width || upscaler.outputHeight != (NSUInteger)height)
 		{
 			MTLFXSpatialScalerDescriptor *descriptor = [MTLFXSpatialScalerDescriptor new];
@@ -3987,6 +4033,7 @@ static id<MTLTexture> foveation_picture(MetalTexture *record)
 
 #include "metal_overlay.inc"
 #include "metal_post.inc"
+#include "metal_tone_map.inc"
 #include "metal_smaa.inc"
 
 static uint32_t gpu_metal_present(gpu_texture back_buffer)
@@ -4068,7 +4115,12 @@ static uint32_t gpu_metal_present(gpu_texture back_buffer)
 				width = window_height * (long)record->description.width / (long)record->description.height;
 			}
 			/* (debug.rate_map_test: the back buffer resolved first) */
-			picture = upscale(foveation_picture(record), width, height);
+			picture = foveation_picture(record);
+			BOOL edr = drawable.texture.pixelFormat == MTLPixelFormatRGBA16Float;
+			/* MetalFX's perceptual mode expects [0,1]. EDR uses bilinear
+			   sampling to preserve extended gamma-encoded values. */
+			if (!edr)
+				picture = upscale(picture, width, height);
 			pass.colorAttachments[0].texture = drawable.texture;
 			pass.colorAttachments[0].loadAction = MTLLoadActionClear;
 			pass.colorAttachments[0].storeAction = MTLStoreActionStore;
@@ -4080,7 +4132,12 @@ static uint32_t gpu_metal_present(gpu_texture back_buffer)
 				[pass_log appendFormat:@"\n  present: texture %u %lux%lu into %ldx%ld of drawable %ldx%ld %s/%s", back_buffer,
 					(unsigned long)picture.width, (unsigned long)picture.height, width, height, window_width, window_height,
 					load_name(pass.colorAttachments[0].loadAction), store_name(pass.colorAttachments[0].storeAction)];
-			[present setRenderPipelineState:present_pipeline];
+			[present setRenderPipelineState:edr ? edr_present_pipeline : present_pipeline];
+			if (edr)
+			{
+				float white_peak[2] = {hdr_display.ui_in_display_whites, hdr_display.peak_in_display_whites};
+				[present setFragmentBytes:white_peak length:sizeof(white_peak) atIndex:0];
+			}
 			[present setViewport:(MTLViewport){ (double)((window_width - width) / 2), (double)((window_height - height) / 2),
 				(double)width, (double)height, 0.0, 1.0 }];
 			[present setFragmentTexture:picture atIndex:0];

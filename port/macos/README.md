@@ -48,6 +48,24 @@ universal application, uploaded as `chupathingyce-macos-metal-debug` and
 on the network scoreboard with the mouse, the screenshot key, and the
 high-resolution controller-button icons in menu text (drawn as stock).
 
+### HDR scene rendering (experimental)
+
+Run `HALO_HDR=true build/macos/chupathingy` to keep blended scene highlights
+in a floating-point buffer. The game tone maps each view before drawing
+its HUD. `HALO_HDR_TONE_MAPPING` selects `neutral` (default), `aces`, or
+`reinhard`; `HALO_HDR_EXPOSURE` accepts 0.25–4.0. Restart to change
+`HALO_HDR`.
+
+Add `HALO_HDR_OUTPUT=true` at launch for native macOS Extended Dynamic
+Range (EDR). The renderer follows the active display's available headroom
+and falls back to SDR tone mapping when there is none. HDR boosts apply
+to eligible weapon glows, HUD effects, and world lights.
+
+`HALO_HDR_PAPER_WHITE`, `HALO_HDR_PEAK`, and `HALO_HDR_UI_NITS` control
+brightness relative to macOS display white, using the upstream 100-nit
+reference convention. Zero uses automatic values. HDR output currently
+uses bilinear scaling rather than MetalFX. BMP captures remain SDR.
+
 ## 64-bit
 
 The game was written for the Xbox's 32-bit CPU, and its data formats embed

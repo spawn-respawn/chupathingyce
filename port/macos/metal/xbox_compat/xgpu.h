@@ -154,6 +154,8 @@ struct nv2a_pixel_shader_key
 	(In the byte the key had spare, so its size and recorded shader lists
 	stay as they were.) */
 	unsigned char alpha_test_samples;
+	/* HDR glow tag. Fits in the trailing padding on LP64. */
+	unsigned char hdr_glow;
 };
 #define XGPU_COVERAGE_ALPHA 1
 #define XGPU_COVERAGE_POINT_THRESHOLD 2

@@ -320,7 +320,7 @@ def generate_macos_build(n: Writer, sln: Any) -> None:
         libraries = config.get("libraries", [])
         frameworks = [fw for fw in config.get("frameworks", []) if not metal or fw != "OpenGL"]
         if metal:
-            frameworks += ["QuartzCore", "Foundation", "MetalFX"]
+            frameworks += ["QuartzCore", "Foundation", "AppKit", "MetalFX"]
         # (Jolt's C++, and bgfx's: the system's libc++)
         bgfx_libs = ["-lc++"]
         if use_bgfx:

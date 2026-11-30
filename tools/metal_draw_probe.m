@@ -566,6 +566,101 @@ static void depth_transition_test(void)
     assert(metal_profile.depth_lookups == before + expected_lookup(0));
 }
 
+static void hdr_scene_test(void)
+{
+    struct gpu_draw draw = make_draw();
+    gpu_metal_texture_destroy(draw.color_target);
+    const int32_t left[4] = {0, 0, PROBE_WIDTH / 2, PROBE_WIDTH};
+    enum { HALF_WIDTH = PROBE_WIDTH / 2 };
+    unsigned char pixels[PROBE_WIDTH * PROBE_WIDTH * 4];
+    draw.blend.enable = 1;
+    draw.blend.source = draw.blend.destination = GPU_BLEND_ONE;
+    draw.blend.operation = GPU_BLEND_OP_ADD;
+    constants.c[0][0] = 0.75f;
+    constants.c[0][1] = 0.375f;
+    constants.c[0][2] = 0.1875f;
+    constants.c[0][3] = 0.25f;
+    constants.serial++;
+
+    for (uint8_t samples = 1; samples <= 4; samples *= 4) {
+        for (int curve = 0; curve < 3; curve++) {
+            struct gpu_texture_description target = {
+                .type = GPU_TEXTURE_2D, .format = GPU_FORMAT_RGBA16F, .usage = GPU_USAGE_RENDER_TARGET,
+                .width = PROBE_WIDTH, .height = PROBE_WIDTH, .depth = 1, .levels = 1, .sample_count = samples,
+            };
+            draw.color_target = gpu_metal_texture_create(&target);
+            assert(gpu_metal_draw(&draw, &constants, &uniforms));
+            assert(gpu_metal_draw(&draw, &constants, &uniforms));
+            macos_metal_tone_map(draw.color_target, left, (float)curve, 1.0f);
+            /* Reopen the attachment as a HUD pass would. The unchanged alpha
+               and mapped RGB must survive the second multisample resolve. */
+            assert(pass_begin(draw.color_target, 0, NULL));
+            pass_end();
+            assert(gpu_metal_texture_read(draw.color_target, pixels, sizeof(pixels)));
+            const float linear = powf(1.5f, 2.2f);
+            const float luma = 0.2126f * linear + 0.7152f * powf(0.75f, 2.2f) +
+                0.0722f * powf(0.375f, 2.2f);
+            const float x = (linear - 0.8f) / 0.2f;
+            const float mapped[] = {
+                0.8f + 0.2f * x * (1.0f + x / (36.0f * 36.0f)) / (1.0f + x),
+                linear * (2.51f * linear + 0.03f) / (linear * (2.43f * linear + 0.59f) + 0.14f),
+                linear * (1.0f + luma / 64.0f) / (1.0f + luma),
+            };
+            int expected = (int)lroundf(255.0f * powf(fminf(mapped[curve], 1.0f), 1.0f / 2.2f));
+            assert(abs(pixels[(HALF_WIDTH - 1) * 4 + 2] - expected) <= 1);
+            assert(pixels[HALF_WIDTH * 4 + 2] == 255);
+            assert(pixels[3] == 128 && pixels[HALF_WIDTH * 4 + 3] == 128);
+            gpu_metal_texture_destroy(draw.color_target);
+        }
+    }
+    puts("HDR scene: additive color, all three curves, scissor, alpha and MSAA passed");
+}
+
+static void edr_output_test(void)
+{
+    macos_metal_hdr_enable_output();
+    assert(layer.pixelFormat == MTLPixelFormatRGBA16Float && layer.wantsExtendedDynamicRangeContent);
+    assert(CFEqual(CGColorSpaceGetName(layer.colorspace), kCGColorSpaceExtendedLinearSRGB));
+
+    MTLTextureDescriptor *texture = [MTLTextureDescriptor texture2DDescriptorWithPixelFormat:MTLPixelFormatRGBA16Float
+        width:1 height:1 mipmapped:NO];
+    texture.usage = MTLTextureUsageShaderRead | MTLTextureUsageRenderTarget;
+    id<MTLTexture> source = [device newTextureWithDescriptor:texture];
+    id<MTLTexture> target = [device newTextureWithDescriptor:texture];
+    const _Float16 input[] = {1.0f, 1.5f, 0.5f, 0.0f}; /* UI white, a highlight, a midtone. */
+    [source replaceRegion:MTLRegionMake2D(0, 0, 1, 1) mipmapLevel:0 withBytes:input bytesPerRow:sizeof(input)];
+    const float headroom[] = {4.0f, 1.0f};
+    for (unsigned i = 0; i < 2; i++) {
+        macos_metal_hdr_display(headroom[i], 200, 400, 250);
+        assert(hdr_display.peak_in_paper_whites == (i == 0 ? 2.0f : 1.0f));
+        assert(hdr_display.ui_over_paper == (i == 0 ? 1.25f : 1.0f));
+
+        id<MTLCommandBuffer> frame = [queue commandBuffer];
+        MTLRenderPassDescriptor *pass = [MTLRenderPassDescriptor renderPassDescriptor];
+        pass.colorAttachments[0].texture = target;
+        pass.colorAttachments[0].loadAction = MTLLoadActionDontCare;
+        pass.colorAttachments[0].storeAction = MTLStoreActionStore;
+        id<MTLRenderCommandEncoder> draw = [frame renderCommandEncoderWithDescriptor:pass];
+        float white_peak[2] = {hdr_display.ui_in_display_whites, hdr_display.peak_in_display_whites};
+        [draw setRenderPipelineState:edr_present_pipeline];
+        [draw setFragmentTexture:source atIndex:0];
+        [draw setFragmentSamplerState:present_sampler atIndex:0];
+        [draw setFragmentBytes:white_peak length:sizeof(white_peak) atIndex:0];
+        [draw drawPrimitives:MTLPrimitiveTypeTriangleStrip vertexStart:0 vertexCount:4];
+        [draw endEncoding];
+        [frame commit];
+        [frame waitUntilCompleted];
+        assert(frame.status == MTLCommandBufferStatusCompleted);
+        _Float16 pixel[4];
+        [target getBytes:pixel bytesPerRow:sizeof(pixel) fromRegion:MTLRegionMake2D(0, 0, 1, 1) mipmapLevel:0];
+        assert(pixel[0] == (i == 0 ? 2.5f : 1.0f));
+        assert(pixel[1] == (i == 0 ? 4.0f : 1.0f));
+        assert(fabsf(pixel[2] - (i == 0 ? powf(0.5f, 2.2f) * 2.5f : 0.21404f)) < 0.001f);
+        assert(pixel[3] == 1.0f);
+    }
+    puts("EDR output: float drawable setup, UI white, highlight cap and SDR fallback passed");
+}
+
 int main(int argc, const char **argv)
 {
     @autoreleasepool {
@@ -573,6 +668,11 @@ int main(int argc, const char **argv)
         probe_layer = [CAMetalLayer layer];
         struct gpu_capabilities capabilities;
         gpu_metal_initialize(GPU_INITIALIZE_NO_PIPELINE_ARCHIVE | GPU_INITIALIZE_NO_SPECIALIZE, &capabilities);
+        if (argc == 2 && !strcmp(argv[1], "--hdr")) {
+            hdr_scene_test();
+            edr_output_test();
+            return 0;
+        }
         for (int argument = 1; argument < argc; argument++) {
             if (!strcmp(argv[argument], "--native-off"))
                 prepared_native_enabled = NO;

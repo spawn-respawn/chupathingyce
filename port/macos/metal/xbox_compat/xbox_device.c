@@ -31,6 +31,10 @@ Conventions carried over from the Xbox:
 #include "port_config.h"
 #include "halo_display.h"
 #include "metal_overlay.h"
+#include "metal_hdr.h"
+#ifdef HALO_MACOS_METAL_EXPERIMENTAL
+#include "xgpu_tone_map.h"
+#endif
 #include "aa_size.h"
 #include "metal_platform.h"
 #include "shader_list_learn.h"
@@ -740,6 +744,22 @@ static uint8_t screen_target_samples(void)
 	return samples;
 }
 
+static BOOL metal_hdr_scene;
+#ifdef HALO_MACOS_METAL_EXPERIMENTAL
+static BOOL metal_hdr_output;
+static int hdr_draw_kind;
+static BOOL target_hdr_scene;
+#endif
+
+#ifdef HALO_MACOS_METAL_EXPERIMENTAL
+static void hdr_display_update(void)
+{
+	if (metal_hdr_output)
+		macos_metal_hdr_display(macos_metal_hdr_headroom(), config_integer("display.hdr_paper_white"),
+			config_integer("display.hdr_peak"), config_integer("display.hdr_ui_nits"));
+}
+#endif
+
 static struct render_target_entry *render_target_get_layer(const D3DSurface *surface, int stereo_layer)
 {
 	struct render_target_entry *entry;
@@ -858,6 +878,9 @@ static struct render_target_entry *render_target_get_layer(const D3DSurface *sur
 
 		texture.type = GPU_TEXTURE_2D;
 		texture.format = depth ? GPU_FORMAT_DEPTH_STENCIL : GPU_FORMAT_BGRA8;
+		if (metal_hdr_scene && !depth && surface->Data == device.back_buffer.Data &&
+			layer == HALO_STEREO_LAYER_MONO && !foveated_eye)
+			texture.format = GPU_FORMAT_RGBA16F;
 		texture.usage = GPU_USAGE_RENDER_TARGET;
 		texture.sample_count = samples;
 		texture.foveated_eye = foveated_eye;
@@ -1127,6 +1150,10 @@ static BOOL draw_targets(gpu_texture *color_texture, gpu_texture *depth_texture)
 	target_scale[0] = color ? color->target.scale[0] : depth->target.scale[0];
 	target_scale[1] = color ? color->target.scale[1] : depth->target.scale[1];
 	target_color_samples = color && color->target.sample_count > 1 ? color->target.sample_count : 1;
+#ifdef HALO_MACOS_METAL_EXPERIMENTAL
+	target_hdr_scene = metal_hdr_scene && color && color->target.data == device.back_buffer.Data &&
+		color->layer == HALO_STEREO_LAYER_MONO && !color->target.foveated_eye;
+#endif
 	*color_texture = color ? color->target.texture : 0;
 	*depth_texture = depth ? depth->target.texture : 0;
 	return TRUE;
@@ -1326,6 +1353,11 @@ static void gl_initialize(void)
 	xbox_state_reset(&prepared_state);
 	metal_report_configure(config_boolean("debug.metal_strict"));
 	atexit(metal_report_summary);
+#ifdef HALO_MACOS_METAL_EXPERIMENTAL
+	/* Chosen before the first target allocation; changing it needs a restart. */
+	metal_hdr_scene = config_boolean("display.hdr");
+	metal_hdr_output = metal_hdr_scene && config_boolean("display.hdr_output");
+#endif
 
 	gpu_initialize((config_boolean("debug.gl_debug") ? GPU_INITIALIZE_DEBUG : 0) |
 		(platform_renderer_metal() ? GPU_INITIALIZE_METAL : 0) |
@@ -1338,6 +1370,15 @@ static void gl_initialize(void)
 		(config_boolean("debug.metal_specialize") ? 0 : GPU_INITIALIZE_NO_SPECIALIZE) |
 		(config_boolean("debug.metal_pipeline_archive") ? 0 : GPU_INITIALIZE_NO_PIPELINE_ARCHIVE) |
 		(config_boolean("debug.gpu_stats") ? GPU_INITIALIZE_DRAW_PROFILE : 0), &device_capabilities);
+#ifdef HALO_MACOS_METAL_EXPERIMENTAL
+	if (metal_hdr_output)
+	{
+		macos_metal_hdr_enable_output();
+		hdr_display_update();
+	}
+	else if (metal_hdr_scene)
+		platform_log("Metal: HDR scene rendering with SDR output");
+#endif
 	screen_maximum_texture_size = (int32_t)device_capabilities.max_texture_size;
 #ifdef HALO_ILP32
 	/* Select the real Retina drawable before allocating any screen targets. */
@@ -3311,6 +3352,32 @@ static gpu_shader prepared_fragment_shader(const struct nv2a_pixel_shader_key *k
 	return xbox_state_fragment(&prepared_state, &draw_profile, key, fragment_shader_get);
 }
 
+#ifdef HALO_MACOS_METAL_EXPERIMENTAL
+void halo_hdr_draw_kind(int kind)
+{
+	hdr_draw_kind = kind;
+}
+
+static unsigned char hdr_glow_tag(void)
+{
+	if (!target_hdr_scene || !hdr_draw_kind || !D3D__RenderState[D3DRS_ALPHABLENDENABLE])
+		return METAL_HDR_GLOW_NONE;
+
+	DWORD source = D3D__RenderState[D3DRS_SRCBLEND];
+	BOOL additive = D3D__RenderState[D3DRS_BLENDOP] == D3DBLENDOP_ADD &&
+		D3D__RenderState[D3DRS_DESTBLEND] == D3DBLEND_ONE &&
+		(source == D3DBLEND_ONE || source == D3DBLEND_SRCALPHA || source == D3DBLEND_SRCCOLOR);
+	if (hdr_draw_kind & HALO_HDR_KIND_HUD_GLOW)
+		return additive ? METAL_HDR_GLOW_HUD : METAL_HDR_GLOW_NONE;
+	if ((hdr_draw_kind & HALO_HDR_KIND_FIRST_PERSON) &&
+		((hdr_draw_kind & (HALO_HDR_KIND_NUMERIC | HALO_HDR_KIND_METER)) || additive))
+		return METAL_HDR_GLOW_WEAPON;
+	if ((hdr_draw_kind & HALO_HDR_KIND_LIGHT) && additive)
+		return METAL_HDR_GLOW_LIGHT;
+	return METAL_HDR_GLOW_NONE;
+}
+#endif
+
 static BOOL prepare_draw(struct gpu_draw *draw, BOOL immediate)
 {
 	struct vertex_shader_object *program = current_program();
@@ -3350,6 +3417,9 @@ static BOOL prepare_draw(struct gpu_draw *draw, BOOL immediate)
 	draw_profile_lap(&draw_profile, DRAW_PROFILE_RASTER, &key_started);
 
 	pixel_shader_base_key(&key);
+#ifdef HALO_MACOS_METAL_EXPERIMENTAL
+	key.hdr_glow = hdr_glow_tag();
+#endif
 	{
 		uint64_t fill_started = draw_profile_now(&draw_profile);
 
@@ -4577,23 +4647,14 @@ void WINAPI D3DDevice_Clear(DWORD count, CONST D3DRECT *rectangles, DWORD flags,
 	free(list);
 }
 
-/* ---------- anti-aliasing before the HUD */
+/* ---------- tone mapping and anti-aliasing before the HUD */
 
 void macos_metal_fxaa(gpu_texture handle, const int32_t corners[4]);
 void macos_metal_smaa(gpu_texture handle, const int32_t corners[4]);
 
-void halo_screen_anti_alias(short x0, short y0, short x1, short y1)
+static void scene_pixel_bounds(const struct render_target_entry *target, short x0, short y0,
+	short x1, short y1, int32_t corners[4])
 {
-	struct render_target_entry *target;
-	int32_t corners[4];
-
-	const char *mode = config_string("display.anti_aliasing");
-	BOOL smaa = !strcmp(mode, "smaa");
-	if (!device.gl_ready || (!smaa && strcmp(mode, "fxaa")))
-		return;
-	target = render_target_get(&device.back_buffer);
-	if (!target)
-		return;
 	corners[0] = (int32_t)floorf(x0 * target->target.scale[0] + 0.5f);
 	corners[1] = (int32_t)floorf(y0 * target->target.scale[1] + 0.5f);
 	corners[2] = (int32_t)floorf(x1 * target->target.scale[0] + 0.5f);
@@ -4602,6 +4663,38 @@ void halo_screen_anti_alias(short x0, short y0, short x1, short y1)
 	if (corners[1] < 0) corners[1] = 0;
 	if (corners[2] > (int32_t)target->target.gl_width) corners[2] = (int32_t)target->target.gl_width;
 	if (corners[3] > (int32_t)target->target.gl_height) corners[3] = (int32_t)target->target.gl_height;
+}
+
+#ifdef HALO_MACOS_METAL_EXPERIMENTAL
+void halo_screen_tone_map(short x0, short y0, short x1, short y1)
+{
+	if (!metal_hdr_scene || !device.gl_ready)
+		return;
+	struct render_target_entry *target = render_target_get(&device.back_buffer);
+	if (!target)
+		return;
+	int32_t corners[4];
+	const char *mode = config_string("display.hdr_tone_mapping");
+	float curve = !strcmp(mode, "aces") ? 1.0f : !strcmp(mode, "reinhard") ? 2.0f : 0.0f;
+	float exposure = (float)config_real("display.hdr_exposure");
+	if (!isfinite(exposure))
+		exposure = 1.0f;
+	scene_pixel_bounds(target, x0, y0, x1, y1, corners);
+	macos_metal_tone_map(target->target.texture, corners, curve, fminf(4.0f, fmaxf(0.25f, exposure)));
+}
+#endif
+
+void halo_screen_anti_alias(short x0, short y0, short x1, short y1)
+{
+	const char *mode = config_string("display.anti_aliasing");
+	BOOL smaa = !strcmp(mode, "smaa");
+	if (!device.gl_ready || (!smaa && strcmp(mode, "fxaa")))
+		return;
+	struct render_target_entry *target = render_target_get(&device.back_buffer);
+	if (!target)
+		return;
+	int32_t corners[4];
+	scene_pixel_bounds(target, x0, y0, x1, y1, corners);
 	if (smaa)
 		macos_metal_smaa(target->target.texture, corners);
 	else
@@ -5442,6 +5535,9 @@ void WINAPI D3DDevice_Present(CONST RECT *source_rectangle, CONST RECT *destinat
 				halo_shader_list_warm(loaded);
 		}
 	}
+#ifdef HALO_MACOS_METAL_EXPERIMENTAL
+	hdr_display_update();
+#endif
 	device.frame++;
 	atomic_store_explicit(&metal_report_frame, device.frame, memory_order_relaxed);
 	atomic_store_explicit(&metal_report_draw, 0, memory_order_relaxed);

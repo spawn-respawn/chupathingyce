@@ -1,6 +1,8 @@
 /* Native SDL/Metal boundary. No guest runtime or iOS lifecycle dependencies. */
 #import "macos_metal.h"
+#import <AppKit/AppKit.h>
 #import <QuartzCore/CAMetalLayer.h>
+#import "metal_hdr.h"
 #import "metal_vsync.h"
 #include <SDL3/SDL.h>
 #include <stdarg.h>
@@ -9,6 +11,7 @@
 #include <string.h>
 
 static SDL_MetalView metal_view;
+static SDL_Window *metal_window;
 void *host_sdl_metal_layer(void) { return metal_view ? SDL_Metal_GetLayer(metal_view) : NULL; }
 
 int macos_metal_attach(void *window)
@@ -18,7 +21,20 @@ int macos_metal_attach(void *window)
         fprintf(stderr, "SDL_Metal_CreateView failed: %s\n", SDL_GetError());
         return 0;
     }
+    metal_window = window;
     return 1;
+}
+
+float macos_metal_hdr_headroom(void)
+{
+    @autoreleasepool {
+        if (!metal_window)
+            return 1.0f;
+        NSWindow *window = (__bridge NSWindow *)SDL_GetPointerProperty(
+            SDL_GetWindowProperties(metal_window), SDL_PROP_WINDOW_COCOA_WINDOW_POINTER, NULL);
+        NSScreen *screen = window.screen;
+        return screen ? (float)screen.maximumExtendedDynamicRangeColorComponentValue : 1.0f;
+    }
 }
 
 /* display.vsync: at start-up and whenever Settings re-applies the display

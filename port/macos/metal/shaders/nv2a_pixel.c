@@ -16,6 +16,7 @@ Register values are clamped to [-1, 1] between stages, as on the hardware.
 */
 
 #include "xgpu.h"
+#include "metal_hdr.h"
 #include "gpu_uniforms.h"
 
 #include <stdio.h>
@@ -766,6 +767,17 @@ char *nv2a_pixel_shader_translate(const struct nv2a_dialect *dialect, const stru
 	if (dialect->es && key->count_samples)
 		xgpu_text_append(&text, "\tatomicCounterIncrement(visible_samples);\n");
 	xgpu_text_append(&text, "\tfragment_color = clamp(result, 0.0, 1.0);\n");
+	if (dialect->msl && key->hdr_glow >= METAL_HDR_GLOW_WEAPON && key->hdr_glow <= METAL_HDR_GLOW_LIGHT)
+	{
+		/* Match the upstream HDR curve. Only RGB is extended; the alpha
+		   test, coverage and blend alpha use the original values. */
+		static const char *const ceiling[] = { NULL, "1.2898", "1.2024", "1.6474" };
+		const char *knee = key->hdr_glow == METAL_HDR_GLOW_LIGHT ? "0.4" : "0.6";
+		xgpu_text_append(&text,
+			"\tfloat glow = max(fragment_color.r, max(fragment_color.g, fragment_color.b));\n"
+			"\tfragment_color.rgb *= 1.0 + (%s - 1.0) * smoothstep(%s, 1.0, glow);\n",
+			ceiling[key->hdr_glow], knee);
+	}
 	if (dialect->msl && key->alpha_test_samples)
 		xgpu_text_append(&text, "\tFragmentOut out;\n\tout.color = fragment_color;\n\tout.mask = alpha_test_mask;\n\treturn out;\n");
 	else if (dialect->msl)
