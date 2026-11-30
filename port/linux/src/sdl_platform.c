@@ -29,6 +29,9 @@ and the debug keyboard that the game's console reads.
 #include "launcher.h"
 #include "vrr.h"
 #include "map_pack_folders.h"
+#ifdef HALO_MACOS_METAL_EXPERIMENTAL
+#include "metal_platform.h"
+#endif
 
 #include <SDL3/SDL.h>
 #include <stdio.h>
@@ -2374,7 +2377,9 @@ BOOL platform_video_hdr(float *sdr_white, float *headroom)
 
 BOOL platform_video_initialize(unsigned long width, unsigned long height)
 {
+#ifndef HALO_MACOS_METAL_EXPERIMENTAL
 	int version;
+#endif
 	char title[64];
 
 	if (platform_window)
@@ -2395,6 +2400,7 @@ BOOL platform_video_initialize(unsigned long width, unsigned long height)
 	host_renderer_vulkan = xgpu_vulkan;
 #endif
 
+#ifndef HALO_MACOS_METAL_EXPERIMENTAL
 #if !defined(HALO_ANDROID) && !defined(HALO_CONSOLE_GLES2)
 	/* display.hdr_output's floating-point window (scRGB), for an OpenGL
 	window on an HDR display; bgfx has its own HDR10 swap chain */
@@ -2461,6 +2467,8 @@ BOOL platform_video_initialize(unsigned long width, unsigned long height)
 	setenv("mesa_glthread", "true", 0);
 #endif
 
+#endif /* !HALO_MACOS_METAL_EXPERIMENTAL */
+
 	/* "Chupathingy 0.5.0b" */
 	snprintf(title, sizeof(title), "Chupathingy %s", updater_version());
 #ifdef HALO_ANDROID
@@ -2489,7 +2497,9 @@ BOOL platform_video_initialize(unsigned long width, unsigned long height)
 	(void)height;
 	platform_window_size_setting(&platform_window_width, &platform_window_height);
 	platform_window = SDL_CreateWindow(title, (int)platform_window_width, (int)platform_window_height,
-#if defined(HALO_BGFX) && defined(__APPLE__)
+#if defined(HALO_MACOS_METAL_EXPERIMENTAL)
+		SDL_WINDOW_METAL | SDL_WINDOW_RESIZABLE | SDL_WINDOW_HIGH_PIXEL_DENSITY |
+#elif defined(HALO_BGFX) && defined(__APPLE__)
 		(xgpu_bgfx ? SDL_WINDOW_METAL : SDL_WINDOW_OPENGL) |
 		SDL_WINDOW_RESIZABLE | SDL_WINDOW_HIGH_PIXEL_DENSITY |
 #elif defined(HALO_BGFX)
@@ -2504,7 +2514,7 @@ BOOL platform_video_initialize(unsigned long width, unsigned long height)
 #endif
 	if (!platform_window)
 	{
-#if !defined(HALO_ANDROID) && !defined(HALO_CONSOLE_GLES2)
+#if !defined(HALO_ANDROID) && !defined(HALO_CONSOLE_GLES2) && !defined(HALO_MACOS_METAL_EXPERIMENTAL)
 		if (platform_float_window_refused())
 			return platform_video_initialize(width, height);
 #endif
@@ -2518,7 +2528,11 @@ BOOL platform_video_initialize(unsigned long width, unsigned long height)
 #ifdef HALO_BGFX
 		xgpu_bgfx ? "a bgfx" :
 #endif
+#ifdef HALO_MACOS_METAL_EXPERIMENTAL
+		"a native Metal");
+#else
 		"an OpenGL");
+#endif
 #ifndef HALO_ANDROID
 	platform_fullscreen_requested = platform_fullscreen_setting();
 	platform_window_mode = platform_display_mode();
@@ -2531,6 +2545,17 @@ BOOL platform_video_initialize(unsigned long width, unsigned long height)
 	window here */
 	SDL_SyncWindow(platform_window);
 #endif
+#ifdef HALO_MACOS_METAL_EXPERIMENTAL
+	if (!macos_metal_attach(platform_window))
+	{
+		SDL_DestroyWindow(platform_window);
+		platform_window = NULL;
+		return FALSE;
+	}
+	macos_metal_set_vsync(config_boolean("display.vsync"));
+	platform_event_thread = SDL_GetCurrentThreadID();
+	platform_mouse_capture(TRUE);
+#else
 #ifdef HALO_VULKAN
 	if (xgpu_vulkan)
 	{
@@ -2665,6 +2690,7 @@ BOOL platform_video_initialize(unsigned long width, unsigned long height)
 	asked for (--setup, a key held, the maps not right) */
 	launcher_at_start();
 #endif
+#endif /* HALO_MACOS_METAL_EXPERIMENTAL */
 	return TRUE;
 }
 
@@ -2745,7 +2771,9 @@ void platform_display_apply(void)
 	if (!platform_window)
 		return;
 #endif
-#if defined(__APPLE__) && !defined(HALO_IOS)
+#if defined(HALO_MACOS_METAL_EXPERIMENTAL)
+	macos_metal_set_vsync(config_boolean("display.vsync"));
+#elif defined(__APPLE__) && !defined(HALO_IOS)
 	{
 		/* (the context's own interval, as at start-up: SDL's stays off) */
 		void macos_set_swap_interval(int interval);
@@ -2801,6 +2829,7 @@ unsigned int platform_window_framebuffer(void)
 }
 #endif
 
+#ifndef HALO_MACOS_METAL_EXPERIMENTAL
 /* with vsync off, the time between frames display.max_fps asks for (0:
 twice the display's refresh rate), or 0 for no limit. A GPU never left idle
 can hang (Intel's Raptor Lake graphics, whose reset then takes the desktop
@@ -2959,6 +2988,8 @@ void platform_video_swap(void)
 	next_frame = now - next_frame > interval ? now + interval : next_frame + interval;
 }
 
+#endif /* !HALO_MACOS_METAL_EXPERIMENTAL */
+
 /* The quit event comes while a frame is presented (D3DDevice_Present pumps
 the events), and the game exited from there with its OpenGL context still
 current. Crash reports from 0.9.0c (game issue #829) then crashed in the
@@ -2973,6 +3004,7 @@ void platform_exit_window_closed(void)
 	quit_watchdog_stand_down();
 #endif
 	platform_log("window closed");
+#ifndef HALO_MACOS_METAL_EXPERIMENTAL
 #ifdef HALO_BGFX
 	if (xgpu_bgfx)
 		xgpu_bgfx_closing();
@@ -2994,6 +3026,7 @@ void platform_exit_window_closed(void)
 		SDL_DestroyWindow(platform_window);
 		platform_window = NULL;
 	}
+#endif /* Leave the native Metal view alive until process exit. */
 	exit(EXIT_SUCCESS);
 }
 

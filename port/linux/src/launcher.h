@@ -23,7 +23,7 @@ own for the start (HALO_CONSOLE_SETUP_SCREENS) has those.
 #define __HALO_LAUNCHER_H
 
 #if defined(HALO_GAME_BROWSER) && !defined(HALO_ANDROID) && !defined(HALO_SERVER) && \
-	!defined(HALO_CONSOLE_SETUP_SCREENS)
+	!defined(HALO_CONSOLE_SETUP_SCREENS) && !defined(HALO_MACOS_METAL_EXPERIMENTAL)
 #define HALO_LAUNCHER 1
 #endif
 

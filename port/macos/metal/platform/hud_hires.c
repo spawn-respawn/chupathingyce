@@ -33,7 +33,7 @@ the port's zlib (port/third_party/zlib: a menus folder's PNGs are anyone's).
 /* the game's (port/linux/game/hud_hires_tags.c) */
 long hud_hires_asset_at(unsigned long address, long width, long height);
 
-#define MAXIMUM_TEXTURES 128
+#define MAXIMUM_TEXTURES 256
 /* a PNG's inflated rows and its texels, which are held at once: 128 MB for
 a 4096 by 4096 sheet (the largest shipped, 2048 by 2048, takes 32 MB), and
 no more for a small file that names a large size (a menus folder's) */
@@ -70,6 +70,16 @@ long hud_hires_asset_fits(long asset, long width, long height)
 
 	return width > 0 && height > 0 && embedded->width % width == 0 && embedded->height % height == 0 &&
 		embedded->width / width == embedded->height / height && embedded->width / width > 1;
+}
+
+long hud_hires_asset_mcc(long asset)
+{
+	return asset >= 0 && asset < hud_hires_asset_count() && hud_hires_embedded[asset].mcc;
+}
+
+long hud_hires_asset_alternate(long asset)
+{
+	return asset >= 0 && asset < hud_hires_asset_count() && hud_hires_embedded[asset].title == 2;
 }
 
 static int hud_enabled, titles_enabled;
@@ -137,27 +147,11 @@ int hud_hires_override_point_threshold(long asset)
 	return asset >= 0 && asset < hud_hires_asset_count() && hud_hires_embedded[asset].point_threshold;
 }
 
-/* ---------- sprites */
-
-unsigned long hud_hires_asset_sprites(long asset)
-{
-	if (asset < 0 || asset >= hud_hires_asset_count())
-		return 0;
-	return hud_hires_embedded[asset].sprites;
-}
-
-int hud_hires_sprites_drawable(long asset, unsigned long address, unsigned long level0_size)
+/* MCC pause-menu placeholders do not use a native Metal replacement yet. */
+void hud_hires_register_placeholder(long asset, unsigned long const *texture)
 {
 	(void)asset;
-	(void)address;
-	(void)level0_size;
-	return 0;
-}
-
-void hud_hires_register_placeholder(long asset, unsigned long texture_data)
-{
-	(void)asset;
-	(void)texture_data;
+	(void)texture;
 }
 
 /* ---------- decoding */

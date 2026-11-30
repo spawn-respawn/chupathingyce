@@ -41,11 +41,17 @@ DEFAULT_MACRO = re.compile(r"^#define (DEFAULT_\w+) (.+)$", re.M)
 QUOTED_NAME = re.compile(r'"([a-z0-9_]+\.[a-z0-9_]+)"')
 # a console's macros (halo_console_features.h, the consoles' compile lines): never defined on the desktop
 CONSOLE_MACRO = re.compile(r"^HALO_(?:CONSOLE_\w+|\w+_CONSOLE)$")
+MACOS_PLATFORM_MACROS = {
+    "__APPLE__": True,
+    "HALO_ANDROID": False,
+    "HALO_CONSOLE_NATIVE_RENDERER": False,
+    "HALO_VULKAN": False,
+}
 CONDITIONAL = re.compile(r"^#\s*(?P<directive>ifdef|ifndef|if|else|elif|endif)\b\s*(?P<macro>\w*)")
 
 
 def desktop_lines(text: str, desktop_only: bool = False) -> str:
-    """the text with each #ifdef/#ifndef on a console macro that has an #else down to the desktop's
+    """Select known macOS platform guards and reduce console alternatives to the desktop's
     branch: an entry with a console default and a desktop one is one setting, not two. A console
     block without an #else keeps its lines too, unless desktop_only (then only what a desktop
     build compiles is left: a console's own settings are not the Mac's to carry). Every other
@@ -74,7 +80,11 @@ def desktop_lines(text: str, desktop_only: bool = False) -> str:
             if directive in ("ifdef", "ifndef", "if"):
                 console = (directive != "if" and (desktop_only or number in alternatives)
                            and bool(CONSOLE_MACRO.match(macro)))
-                stack.append((console, directive == "ifndef" if console else True))
+                if directive != "if" and macro in MACOS_PLATFORM_MACROS:
+                    enabled = MACOS_PLATFORM_MACROS[macro]
+                    stack.append((True, not enabled if directive == "ifndef" else enabled))
+                else:
+                    stack.append((console, directive == "ifndef" if console else True))
             elif directive in ("else", "elif") and stack:
                 console, active = stack[-1]
                 stack[-1] = (console, not active if console else True)
@@ -225,6 +235,14 @@ class SettingsParityTests(unittest.TestCase):
     def test_a_console_block_without_an_else_keeps_its_entries(self):
         values, duplicates = registry("#ifdef HALO_SWITCH_CONSOLE\n" + self.ENTRY_A + "#endif\n")
         self.assertEqual((list(values), duplicates), (["display.a"], []))
+
+    def test_platform_alternatives_select_macos_defaults(self):
+        alternative = self.ENTRY_A.replace('"true"', '"false"')
+        for macro, expected in (("__APPLE__", '"true"'), ("HALO_ANDROID", '"false"')):
+            text = f"#ifdef {macro}\n{self.ENTRY_A}#else\n{alternative}#endif\n"
+            values, duplicates = registry(text)
+            self.assertEqual(duplicates, [])
+            self.assertEqual(values["display.a"][1], expected)
 
     def test_a_non_console_conditional_keeps_every_entry(self):
         text = "#ifdef HALO_GAME_BROWSER\n" + self.ENTRY_A + "#else\n" + self.ENTRY_A + "#endif\n"

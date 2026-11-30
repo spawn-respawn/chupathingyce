@@ -191,7 +191,7 @@ class MetalLp64Build(Lp64Build):
                 name = original.name
                 if name == "d3d8_gl.c":
                     platform_flags = unit.cflags
-                if name in manifest.replaced or name in manifest.dropped:
+                if name in manifest.replaced or name in manifest.dropped or name == "sdl_platform.c":
                     self.contract_units.append(Lp64Unit(unit.source, unit.cflags, unit.native))
                 if name in manifest.dropped:
                     continue

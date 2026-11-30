@@ -2,6 +2,7 @@
    input, and interpolation continue to run on the game's normal thread. */
 #include "platform.h"
 #include "port_config.h"
+#include "metal_platform.h"
 #include <time.h>
 
 int platform_renderer_metal(void) { return 1; }

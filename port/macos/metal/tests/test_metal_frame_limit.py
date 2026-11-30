@@ -77,7 +77,7 @@ class FrameLimitWiringTests(TestCase):
                         present.index("platform_video_frame_limit();"))
 
     def test_limit_uses_shared_arithmetic_and_no_gl_swap(self):
-        source = self.source("sdl_platform.c")
+        source = self.source("metal_frame_limit.c")
         body = source[source.index("void platform_video_frame_limit(void)"):]
         body = body[:body.index("\n}\n")]
         self.assertIn("metal_frame_wait_ns(", body)
