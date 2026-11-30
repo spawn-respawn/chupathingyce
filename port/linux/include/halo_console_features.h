@@ -780,7 +780,7 @@ leaves it out */
 	!defined(HALO_CONSOLE_SHADER_PREP)
 #define HALO_CONSOLE_NO_SHADER_PREP 1
 #endif
-#if !defined(HALO_CONSOLE_NO_SHADER_PREP) && !defined(HALO_SERVER)
+#if !defined(HALO_CONSOLE_NO_SHADER_PREP) && !defined(HALO_SERVER) && !defined(HALO_MACOS_METAL_EXPERIMENTAL)
 #define HALO_SHADER_PREP 1
 #endif
 /* (the game's calls into a renderer as a map loads: d3d8_gl_map_loading,

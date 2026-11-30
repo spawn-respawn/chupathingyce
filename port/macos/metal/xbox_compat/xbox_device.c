@@ -490,6 +490,7 @@ struct gl_device
 	(render_target_get), which its count is divided by */
 	float query_area[GPU_VISIBILITY_SLOTS];
 	BOOL visibility_test_active;
+	uint32_t visibility_test_number;
 
 	unsigned long frame;
 	unsigned long next_vertex_shader_id;
@@ -1810,6 +1811,11 @@ void WINAPI D3DDevice_BeginVisibilityTest(void)
 	gpu_visibility_begin();
 }
 
+unsigned long d3d8_visibility_test_number(void)
+{
+	return device.visibility_test_number;
+}
+
 HRESULT WINAPI D3DDevice_EndVisibilityTest(DWORD index)
 {
 	if (!device.gl_ready || !device.visibility_test_active)
@@ -1824,7 +1830,9 @@ HRESULT WINAPI D3DDevice_EndVisibilityTest(DWORD index)
 	or the screen's alike */
 	device.query_area[index] = target_scale[0] * target_scale[1];
 	device.query_pending[index] = TRUE;
-	gpu_visibility_end((uint32_t)index);
+	if (++device.visibility_test_number == 0)
+		device.visibility_test_number = 1;
+	gpu_visibility_end((uint32_t)index, device.visibility_test_number);
 	return S_OK;
 }
 
@@ -1839,6 +1847,7 @@ static uint32_t visibility_unscaled(uint32_t samples, DWORD index)
 HRESULT WINAPI D3DDevice_GetVisibilityTestResult(DWORD index, UINT *result, ULONGLONG *time_stamp)
 {
 	uint32_t samples = 0;
+	uint32_t number = 0;
 
 	if (time_stamp)
 		*time_stamp = 0;
@@ -1851,7 +1860,7 @@ HRESULT WINAPI D3DDevice_GetVisibilityTestResult(DWORD index, UINT *result, ULON
 			*result = 0;
 		return S_OK;
 	}
-	if (!gpu_visibility_result((uint32_t)index, &samples))
+	if (!gpu_visibility_result((uint32_t)index, &samples, &number))
 		return D3DERR_TESTINCOMPLETE;
 	switch (device_capabilities.occlusion_mode)
 	{
@@ -1873,6 +1882,8 @@ HRESULT WINAPI D3DDevice_GetVisibilityTestResult(DWORD index, UINT *result, ULON
 	}
 	if (result)
 		*result = samples;
+	if (time_stamp)
+		*time_stamp = number;
 	return S_OK;
 }
 

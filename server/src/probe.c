@@ -219,6 +219,7 @@ static void report(
 		advertisement->has_teams ? "true" : "false", (unsigned int)advertisement->network_version,
 		advertisement->compatible ? "true" : "false", advertisement->machine_count, advertisement->score_limit,
 		advertisement->in_progress ? "true" : "false");
+#if !defined(HALO_MCC) || HALO_MCC
 	/* (an MCC map's Steam Workshop item: fields older readers ignore) */
 	{
 		struct mcc_workshop_item item;
@@ -232,6 +233,7 @@ static void report(
 				item.id, escaped_title);
 		}
 	}
+#endif
 	finish(json, 0);
 }
 

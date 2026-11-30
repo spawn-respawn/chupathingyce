@@ -28,13 +28,16 @@ The default build remains OpenGL. To build and play using native Metal:
 ```sh
 python3 configure.py --macos-metal
 ninja macos
-build/macos/halo
+build/macos/chupathingy
 ```
 
 This also updates the application bundle to use Metal. Rebuild with
 `--no-macos-metal` to return to OpenGL. Other platforms are unaffected.
 See [the Metal renderer notes](metal/README.md) for validation evidence and
-current limitations (notably custom Forge/platform meshes and rendering enhancements).
+current limitations. The native executable does not link OpenGL or bgfx.
+MCC maps and OpenSauce post-processing are disabled until their renderer
+interfaces are ported. Native Metal uses plain
+shading in place of the Guide's plasma and cellwall effects.
 Online Games and Link Profile overlays now render through Metal. The offline
 launcher `tools/play_platform_macos.sh` also needs `--infection` at build time;
 it keeps Infection rules off and skips unsupported platform visuals on Metal.

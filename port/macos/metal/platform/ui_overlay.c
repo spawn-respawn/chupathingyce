@@ -21,6 +21,7 @@ are the controller's button icons (a texture array, a layer each).
 #include "delta.h"
 #include "ui_font.h"
 #include "ui_overlay.h"
+#include "text_shown.h"
 
 #include <assert.h> /* IWYU pragma: keep (C11 static_assert) */
 #include <math.h>
@@ -325,6 +326,27 @@ static float measure(int font, float size, const char *text)
 	return width;
 }
 
+static int overlay_face_has(void *context, unsigned int codepoint)
+{
+	const int font = *(const int *)context;
+
+	return codepoint <= ' ' || posix_ui_font_has(glyph_font(font, codepoint), codepoint);
+}
+
+int ui_overlay_text_shown(int font, const char *text, char *out, int size)
+{
+	int face = posix_font(font);
+
+	return text_shown(text, overlay_face_has, &face, out, size);
+}
+
+void ui_overlay_name_shown(int font, const char *name, char *out, int size)
+{
+	int face = posix_font(font);
+
+	text_shown_name(name, overlay_face_has, &face, out, size);
+}
+
 float ui_overlay_text_width(int font, float size, const char *text)
 {
 	return text ? measure(posix_font(font), size, text) : 0.0f;
@@ -602,7 +624,7 @@ static float pill_width(const char *label, float size)
 	return width > size * 1.3f ? width : size * 1.3f;
 }
 
-float ui_overlay_button_width(int button, float size)
+static float button_width(int button, float size)
 {
 	int device = scheme();
 	char text[4];
@@ -625,7 +647,7 @@ float ui_overlay_button_width(int button, float size)
 	return pill_width(pill_labels[device][button], size);
 }
 
-float ui_overlay_button(int button, float size, float x, float y, unsigned int color)
+static float draw_button(int button, float size, float x, float y, unsigned int color)
 {
 	int device = scheme();
 	float share = (float)(color & 0xFF) / 255.0f;
@@ -680,6 +702,121 @@ float ui_overlay_button(int button, float size, float x, float y, unsigned int c
 			UI_ALIGN_CENTER, fade(key ? 0x1A2230FF : 0xFFFFFFFF, share), label);
 		return width;
 	}
+}
+
+static int confirm_swap;
+
+void ui_overlay_set_confirm_swap(int swap)
+{
+	confirm_swap = swap != 0;
+}
+
+int ui_overlay_keyboard(void)
+{
+	return scheme() == 0;
+}
+
+int ui_overlay_prompt_scheme(void)
+{
+	return scheme();
+}
+
+static int confirm_button(int button)
+{
+	if (!confirm_swap || ui_overlay_keyboard())
+		return button;
+	if (button == UI_BUTTON_A)
+		return UI_BUTTON_B;
+	return button == UI_BUTTON_B ? UI_BUTTON_A : button;
+}
+
+float ui_overlay_button_width(int button, float size)
+{
+	return button_width(confirm_button(button), size);
+}
+
+float ui_overlay_button(int button, float size, float x, float y, unsigned int color)
+{
+	return draw_button(confirm_button(button), size, x, y, color);
+}
+
+/* The native prompt art is used for HUD buttons without the menu's A/B swap. */
+float ui_overlay_hud_button_width(int button, float size)
+{
+	return button_width(button, size);
+}
+
+float ui_overlay_hud_button(int button, float size, float x, float y, unsigned int color)
+{
+	return draw_button(button, size, x, y, color);
+}
+
+float ui_overlay_key_width(const char *label, float size)
+{
+	return pill_width(label ? label : "", size);
+}
+
+float ui_overlay_key(const char *label, float size, float x, float y, unsigned int color)
+{
+	float share = (float)(color & 0xFF) / 255.0f;
+	float width = ui_overlay_key_width(label, size);
+	float height = size * 0.78f, top_y = y + (size - height) * 0.5f;
+	float label_size = pill_text_size(size);
+
+	ui_overlay_rect(x, top_y + size * 0.06f, width, height, height * 0.22f, fade(0x00000070, share));
+	ui_overlay_gradient(x, top_y, width, height, height * 0.22f, fade(0xF2F5FAFF, share), fade(0xA9B3C2FF, share));
+	ui_overlay_outline(x, top_y, width, height, height * 0.22f, 0.75f, fade(0x5F6B7DFF, share));
+	add_text(POSIX_UI_FONT_MENU, label_size, x + width * 0.5f, top_y + (height - label_size) * 0.5f + 0.2f,
+		UI_ALIGN_CENTER, fade(0x1A2230FF, share), label ? label : "");
+	return width;
+}
+
+/* Native Metal has no medal atlas or plasma-noise shader yet. The Guide
+   uses its text fallback for medals and ordinary shading for the wall. */
+int ui_overlay_medals_available(void)
+{
+	return 0;
+}
+
+void ui_overlay_medal(int medal, float x, float y, float size, unsigned int color)
+{
+	(void)medal;
+	(void)x;
+	(void)y;
+	(void)size;
+	(void)color;
+}
+
+int ui_overlay_plasma_from_texture(const void *hardware_format)
+{
+	(void)hardware_format;
+	return 0;
+}
+
+void ui_overlay_plasma_thread(unsigned int color)
+{
+	(void)color;
+}
+
+void ui_overlay_plasma(float x, float y, float width, float height, float radius, unsigned int color,
+	unsigned int time_ms)
+{
+	(void)time_ms;
+	ui_overlay_rect(x, y, width, height, radius, color);
+}
+
+int ui_overlay_cellwall(float x, float y, float width, float height, const float motion[4], unsigned int side,
+	unsigned int front, unsigned int edge)
+{
+	(void)x;
+	(void)y;
+	(void)width;
+	(void)height;
+	(void)motion;
+	(void)side;
+	(void)front;
+	(void)edge;
+	return 0;
 }
 
 /* ---------- the platforms' logos */

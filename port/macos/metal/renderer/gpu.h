@@ -428,9 +428,9 @@ enum { GPU_VISIBILITY_SLOTS = 4096 };
 /* the draws until gpu_visibility_end count their samples */
 void gpu_visibility_begin(void);
 /* the count goes to slot (1 to GPU_VISIBILITY_SLOTS - 1) */
-void gpu_visibility_end(uint32_t slot);
+void gpu_visibility_end(uint32_t slot, uint32_t number);
 /* 1 and the raw count (as occlusion_mode counts) once it is known, else 0 */
-uint32_t gpu_visibility_result(uint32_t slot, uint32_t *samples);
+uint32_t gpu_visibility_result(uint32_t slot, uint32_t *samples, uint32_t *number);
 
 /* ---------- frames */
 
@@ -619,8 +619,8 @@ its own functions. */
 	F(uint32_t, draw, (const struct gpu_draw *draw, const struct gpu_constant_store *constants, \
 		const struct gpu_uniforms *uniforms), (draw, constants, uniforms)) \
 	P(visibility_begin, (void), ()) \
-	P(visibility_end, (uint32_t slot), (slot)) \
-	F(uint32_t, visibility_result, (uint32_t slot, uint32_t *samples), (slot, samples)) \
+	P(visibility_end, (uint32_t slot, uint32_t number), (slot, number)) \
+	F(uint32_t, visibility_result, (uint32_t slot, uint32_t *samples, uint32_t *number), (slot, samples, number)) \
 	P(flush, (void), ()) \
 	F(uint32_t, present, (gpu_texture back_buffer), (back_buffer)) \
 	F(uint32_t, present_stereo, (const struct gpu_stereo_present *present), (present)) \

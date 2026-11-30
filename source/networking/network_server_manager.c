@@ -2133,6 +2133,7 @@ boolean network_game_server_idle(
 				roster[roster_count].team = game->variant.universal_variant.teams == TRUE ? (short)player->team_index : -1;
 				roster_count++;
 			}
+#if defined(HALO_MCC) && HALO_MCC
 			/* (an MCC map's Workshop item, for the listing) */
 			{
 				struct mcc_workshop_item item;
@@ -2153,6 +2154,7 @@ boolean network_game_server_idle(
 				else
 					browser_host_workshop("", "", "");
 			}
+#endif
 			/* (its game type's name, for the listing's "gametype"; a
 			built-in without a name of its own, as the engine and teams
 			name it: MCC Workshop playlists play "slayer" and "ctf") */

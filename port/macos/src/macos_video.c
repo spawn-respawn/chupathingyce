@@ -5,6 +5,7 @@ macOS-only parts of the platform layer's video, compiled with the host's own
 ABI and headers (like port/linux/src/posix_*.c).
 */
 
+#ifndef HALO_MACOS_METAL_EXPERIMENTAL
 /* (Apple deprecated OpenGL; it is still what macOS has for it) */
 #define GL_SILENCE_DEPRECATION
 #include <OpenGL/OpenGL.h>
@@ -22,6 +23,7 @@ void macos_set_swap_interval(int interval)
 	if (context)
 		CGLSetParameter(context, kCGLCPSwapInterval, &value);
 }
+#endif
 
 #include <objc/message.h>
 #include <stdio.h>

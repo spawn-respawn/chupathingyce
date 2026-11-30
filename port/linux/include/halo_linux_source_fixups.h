@@ -89,7 +89,7 @@ units see this header (the prefix headers include it without
 HALO_LINUX_PLATFORM_LAYER), so that define can't be the test here) */
 #if !defined(HALO_XBOX_CONSOLE) && !defined(HALO_SWITCH_CONSOLE) && !defined(HALO_CONSOLE) && \
 	!defined(HALO_CONSOLE_GL_LAYER) && !defined(HALO_WIIU_CONSOLE) && !defined(HALO_XBOX360_CONSOLE) && \
-	!defined(HALO_SERVER)
+	!defined(HALO_SERVER) && !defined(HALO_MACOS_METAL_EXPERIMENTAL)
 #define HALO_PORT_HDR 1
 #endif
 #ifdef HALO_PORT_HDR

@@ -53,7 +53,8 @@ enum
 };
 
 #if defined(HALO_CUSTOM_EDITION) && defined(HALO_MAP_LIST) && !defined(HALO_XBOX_CONSOLE) && \
-	!defined(HALO_SERVER) && !defined(HALO_CONSOLE) && !defined(HALO_SWITCH_CONSOLE)
+	!defined(HALO_SERVER) && !defined(HALO_CONSOLE) && !defined(HALO_SWITCH_CONSOLE) && \
+	!defined(HALO_MACOS_METAL_EXPERIMENTAL)
 #define OPENSAUCE_POSTPROCESS
 #endif
 

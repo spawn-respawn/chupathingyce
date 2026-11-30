@@ -276,6 +276,8 @@ def generate_macos_build(n: Writer, sln: Any) -> None:
         """the game for one architecture: its objects and its executable"""
         target = f"--target={arch}-apple-macos{MACOS_MINIMUM}"
         excluded = set(lp64_excluded()) | set(config.get("exclude_sources", []))
+        if metal:
+            excluded.update({"port/linux/src/gl_functions.c", "port/linux/src/plasma_occlusion_gl.c"})
         # the movies' FFmpeg, for this architecture: static, so the application
         # carries no library of Homebrew's (configure.py --without-ffmpeg: the
         # stubs, and the game skips the movies)
@@ -294,7 +296,7 @@ def generate_macos_build(n: Writer, sln: Any) -> None:
             jolt=getattr(sln, "with_ragdolls", True),
             target_flags=[target],
             game_flags=MACOS_GAME_FLAGS,
-            posix_flags=MACOS_POSIX_FLAGS,
+            posix_flags=[*MACOS_POSIX_FLAGS, *(["-DHALO_MACOS_METAL_EXPERIMENTAL=1"] if metal else [])],
             host_include=f"{sdl_include}-idirafter {HOMEBREW / 'include'}",
             excluded=excluded,
             # macOS-only platform units, with the host's ABI (port/macos/src)
@@ -316,7 +318,9 @@ def generate_macos_build(n: Writer, sln: Any) -> None:
                 metal_contract(n, lp64, name, build_dir, objects)
 
         libraries = config.get("libraries", [])
-        frameworks = [*config.get("frameworks", []), *(["QuartzCore", "Foundation", "MetalFX"] if metal else [])]
+        frameworks = [fw for fw in config.get("frameworks", []) if not metal or fw != "OpenGL"]
+        if metal:
+            frameworks += ["QuartzCore", "Foundation", "MetalFX"]
         # (Jolt's C++, and bgfx's: the system's libc++)
         bgfx_libs = ["-lc++"]
         if use_bgfx:

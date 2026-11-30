@@ -50,7 +50,9 @@ render_enumerating says whether the window being drawn is one of these.
 
 /* the platform layer's (port/linux/src/port_config.c, d3d8_shader_prep.inl) */
 int config_boolean(char const *name);
+#ifdef HALO_SHADER_PREP
 int halo_gpu_warm_draws(void);
+#endif
 void platform_log(char const *format, ...);
 
 /* (rasterizer_xbox.c's) */
@@ -142,7 +144,12 @@ boolean render_enumerate_begin(void)
 
 	if (setting < 0)
 		setting = config_boolean("debug.draw_every_shader");
-	if ((!setting && !halo_gpu_warm_draws()) || structure_bsp_index == NONE ||
+	int warm_draws = FALSE;
+
+#ifdef HALO_SHADER_PREP
+	warm_draws = halo_gpu_warm_draws();
+#endif
+	if ((!setting && !warm_draws) || structure_bsp_index == NONE ||
 		(!enumerate.new_map && structure_bsp_index == enumerate.structure_bsp_index))
 	{
 		return FALSE;

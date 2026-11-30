@@ -2861,6 +2861,7 @@ static void steam_update(
 			platform_log("Steam link: %s", error_word[0] ? error_word : "Failed");
 		}
 	}
+#if !defined(HALO_MCC) || HALO_MCC
 	for (index = 0; index < steam_server.watched_count; index++)
 	{
 		unsigned long long done = 0, total = 0;
@@ -2894,6 +2895,9 @@ static void steam_update(
 		steam_server.watched_count--;
 		index--;
 	}
+#else
+	(void)index;
+#endif
 }
 
 static void log_output(

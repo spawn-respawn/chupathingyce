@@ -367,7 +367,7 @@ frames later doesn't depend on a ring entry that has since been reused. */
 /* what a command buffer's completion handler resolves */
 struct visibility_pending
 {
-	uint32_t slot, first, count;
+	uint32_t slot, first, count, number;
 };
 
 static id<MTLBuffer> visibility_buffer;
@@ -376,6 +376,7 @@ static id<MTLBuffer> visibility_buffer;
 static os_unfair_lock visibility_answer_lock = OS_UNFAIR_LOCK_INIT;
 static uint64_t visibility_answer_serials[GPU_VISIBILITY_SLOTS];
 static uint32_t visibility_answers[GPU_VISIBILITY_SLOTS];
+static uint32_t visibility_answer_numbers[GPU_VISIBILITY_SLOTS];
 /* the serial of the command buffer each ring entry was last handed to */
 static uint64_t visibility_entry_serials[VISIBILITY_ENTRIES];
 static struct
@@ -389,6 +390,7 @@ static struct
 	{
 		unsigned long first, count;
 		uint64_t serial;
+		uint32_t number;
 	} slots[GPU_VISIBILITY_SLOTS];
 } visibility;
 
@@ -632,6 +634,7 @@ static void commit(BOOL frame_end)
 			if (serial >= visibility_answer_serials[slot])
 			{
 				visibility_answers[slot] = (uint32_t)answer;
+				visibility_answer_numbers[slot] = tests[test].number;
 				visibility_answer_serials[slot] = serial;
 			}
 			os_unfair_lock_unlock(&visibility_answer_lock);
@@ -3471,7 +3474,7 @@ static void gpu_metal_visibility_begin(void)
 	visibility.entry_open = 0;
 }
 
-static void gpu_metal_visibility_end(uint32_t slot)
+static void gpu_metal_visibility_end(uint32_t slot, uint32_t number)
 {
 	if (visibility.entry_open)
 		[encoder setVisibilityResultMode:MTLVisibilityResultModeDisabled offset:0];
@@ -3480,9 +3483,10 @@ static void gpu_metal_visibility_end(uint32_t slot)
 	visibility.slots[slot].first = visibility.first;
 	visibility.slots[slot].count = visibility.count;
 	visibility.slots[slot].serial = current_serial;
+	visibility.slots[slot].number = number;
 	if (visibility.count)
 	{
-		struct visibility_pending test = { slot, (uint32_t)visibility.first, (uint32_t)visibility.count };
+		struct visibility_pending test = { slot, (uint32_t)visibility.first, (uint32_t)visibility.count, number };
 
 		[visibility.pending appendBytes:&test length:sizeof(test)];
 	}
@@ -3496,17 +3500,21 @@ GL does. In real time that wait makes the CPU and the GPU take turns every
 frame, so the answer is the latest the GPU has written for the slot: this
 test's, or while the GPU is behind, an earlier one's (a flare fades a frame
 late), as desktop GL's persistent results do (gpu_gl.c) */
-static uint32_t gpu_metal_visibility_result(uint32_t slot, uint32_t *samples)
+static uint32_t gpu_metal_visibility_result(uint32_t slot, uint32_t *samples, uint32_t *number)
 {
 	@autoreleasepool
 	{
 		*samples = 0;
 		if (!visibility.slots[slot].count)
+		{
+			*number = visibility.slots[slot].number;
 			return 1;
+		}
 		if (!visibility_wait)
 		{
 			os_unfair_lock_lock(&visibility_answer_lock);
 			*samples = visibility_answers[slot];
+			*number = visibility_answer_numbers[slot];
 			os_unfair_lock_unlock(&visibility_answer_lock);
 			return 1;
 		}
@@ -3519,6 +3527,7 @@ static uint32_t gpu_metal_visibility_result(uint32_t slot, uint32_t *samples)
 			host_fatal("Metal: visibility completion timed out");
 		os_unfair_lock_lock(&visibility_answer_lock);
 		*samples = visibility_answers[slot];
+		*number = visibility_answer_numbers[slot];
 		os_unfair_lock_unlock(&visibility_answer_lock);
 		return 1;
 	}
