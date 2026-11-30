@@ -10,14 +10,23 @@ the steps it is given, in order, and prints what each did:
 	state         "state A MI MA serial S override O disabled D signed N"
 	following     "following TEXT" (delta_legacy_following)
 	start         delta_legacy_start: the cache, and the fetching thread
+	hold H        delta_legacy_hold(H): a hosted game under way (1) or not (0)
+	hosting       "hosting N pinned P" (delta_legacy_hosting_newest, _pinned)
+	floor P V     platform P's floor, and whether a HELLO of network version V
+	              is under it (delta_platform_floor, _floor_refuses):
+	              "floor P F refuses R"
 	layout V      network version V's layout, the table's facts applied
 	              (network_rules.c): "layout V settings S options O shield E
 	              dropped K,K learned L refused R facts F"
 	wait S        until the serial in use is S (up to ten seconds)
+	cached        until the cache holds the signed table in use (up to ten
+	              seconds; the loader writes it after it takes the table):
+	              "cached 1" if it does
 	sleep MS      that many milliseconds
 
 The save root (where the cache is) is $DELTA_CHECK_ROOT, the local override
-(network.legacy_table) $DELTA_CHECK_OVERRIDE, and the list server
+(network.legacy_table) $DELTA_CHECK_OVERRIDE, network.announce
+$DELTA_CHECK_ANNOUNCE, and the list server
 (network.browser_url) $DELTA_CHECK_URL. The requests are answered from
 files in the save root's "served" folder, named by the URL with every
 character but letters, digits and dots made "_"; a request without one is
@@ -61,7 +70,8 @@ const char *platform_save_root(void)
 const char *config_string(const char *name)
 {
 	const char *value = !strcmp(name, "network.legacy_table") ? getenv("DELTA_CHECK_OVERRIDE") :
-		!strcmp(name, "network.browser_url") ? getenv("DELTA_CHECK_URL") : NULL;
+		!strcmp(name, "network.browser_url") ? getenv("DELTA_CHECK_URL") :
+		!strcmp(name, "network.announce") ? getenv("DELTA_CHECK_ANNOUNCE") : NULL;
 
 	return value ? value : "";
 }
@@ -164,6 +174,22 @@ int main(int count, char **arguments)
 			delta_legacy_following(text, (int)sizeof(text));
 			printf("following %s\n", text);
 		}
+		else if (!strcmp(arguments[index], "hold") && index + 1 < count)
+			delta_legacy_hold(atoi(arguments[++index]));
+		else if (!strcmp(arguments[index], "hosting"))
+			printf("hosting %d pinned %d\n", delta_legacy_hosting_newest(), delta_legacy_pinned());
+		else if (!strcmp(arguments[index], "host_at") && index + 1 < count)
+			printf("host_at %d\n", delta_legacy_host_game_at(atoi(arguments[++index])));
+		else if (!strcmp(arguments[index], "floor") && index + 2 < count)
+		{
+			int platform = atoi(arguments[++index]);
+			int version = atoi(arguments[++index]);
+
+			printf("floor %d %d refuses %d\n", platform, delta_platform_floor(platform),
+				delta_platform_floor_refuses(platform, version));
+		}
+		else if (!strcmp(arguments[index], "mcc"))
+			printf("mcc %d\n", delta_legacy_mcc_version());
 		else if (!strcmp(arguments[index], "start"))
 			delta_legacy_start();
 		else if (!strcmp(arguments[index], "layout") && index + 1 < count)
@@ -186,8 +212,26 @@ int main(int count, char **arguments)
 					any = 1;
 				}
 			}
-			printf("%s learned %d refused %d facts %d\n", any ? "" : "-", layout.learned, layout.refused,
-				delta_legacy_layouts(facts, DELTA_LAYOUT_FACTS));
+			printf("%s learned %d refused %d facts %d join %d\n", any ? "" : "-", layout.learned, layout.refused,
+				delta_legacy_layouts(facts, DELTA_LAYOUT_FACTS), layout.join_request_extra);
+		}
+		else if (!strcmp(arguments[index], "layout43") && index + 1 < count)
+		{
+			/* (chupa-43a's facts of a version's layout) */
+			struct network_rules_layout layout;
+			unsigned version = (unsigned)strtoul(arguments[++index], NULL, 10);
+			int bit;
+
+			network_rules_set_layout_source(delta_legacy_layouts);
+			network_rules_layout(version, &layout);
+			printf("layout43 %u version_at %d header %d epoch %d ejection %d parts", version,
+				layout.join_request_version_at, layout.header_extra, layout.epoch_kind, layout.rider_ejection_up);
+			for (bit = 0; bit < 8; bit++)
+			{
+				if (layout.unit_part_size[bit])
+					printf(" %d:%d@%d", bit, layout.unit_part_size[bit], layout.unit_part_at[bit]);
+			}
+			printf(" refused %d\n", layout.refused);
 		}
 		else if (!strcmp(arguments[index], "wait") && index + 1 < count)
 		{
@@ -197,6 +241,27 @@ int main(int count, char **arguments)
 			for (tries = 0; tries < 1000 && delta_legacy_serial() != serial; tries++)
 				usleep(10000);
 			printf("wait %d\n", delta_legacy_serial() == serial);
+		}
+		else if (!strcmp(arguments[index], "cached"))
+		{
+			static char in_use[DELTA_LEGACY_SIGNED_SIZE];
+			char path[1100];
+			int tries, used, same = 0;
+
+			snprintf(path, sizeof(path), "%s/delta_legacy.signed", platform_save_root());
+			for (tries = 0; tries < 1000; tries++)
+			{
+				size_t size = 0;
+				char *file = config_file_read(path, &size);
+
+				used = delta_legacy_signed(in_use, (int)sizeof(in_use));
+				same = file && used > 0 && size == (size_t)used && !memcmp(file, in_use, size);
+				free(file);
+				if (same)
+					break;
+				usleep(10000);
+			}
+			printf("cached %d\n", same);
 		}
 		else if (!strcmp(arguments[index], "sleep") && index + 1 < count)
 			usleep((useconds_t)strtoul(arguments[++index], NULL, 10) * 1000);

@@ -25,6 +25,18 @@ int p2p_hand_off_invite(void);
 /* joins the game an invite link or code leads to; text may hold other
 words around it. Returns nonzero if it held an invite */
 int p2p_join_invite(const char *text);
+/* p2p_join_invite for the invite of a public game without a password (a
+listing's), which a player in it shares on Discord too (discord.show_join) */
+int p2p_join_listed_invite(const char *text);
+/* an invite link opened from outside the game (a link clicked while it was
+closed or running, Discord's Join): joined from the main menu through Online
+Games once the menus are up, in a game as p2p_join_invite (p2p.c) */
+void p2p_link_opened(const char *text, int public);
+#ifdef HALO_GAME_BROWSER
+/* the link p2p_link_opened holds for the menus, taken (invite_prompt.c):
+nonzero if there was one; public as p2p_join_listed_invite's */
+int p2p_take_link_join(char *text, int size, int *public);
+#endif
 #ifdef HALO_GAME_BROWSER
 /* the invite of the game this machine hosts on the internet (its 44 digits,
 without halo://join/); 0 when it hosts none (browser.c) */
@@ -37,6 +49,13 @@ int p2p_hosting_listable_invite(char *text, int size);
 public now, so going private or setting a password makes a new one; one
 that is no longer public is replaced at once */
 void p2p_hosting_invite_announced(const char *invite);
+/* whether the game this machine hosts has a password (Server Setup's
+PASSWORD: p2p_set_hosting_password): its host then takes joins from the
+internet only through the locked invite (network_server_manager.c) */
+int p2p_hosting_has_password(void);
+/* whether a game this machine hosts may be joined from the internet
+(p2p_set_hosting_allowed): not one hosted for the LAN alone */
+int p2p_hosting_internet(void);
 #ifdef HALO_GAME_BROWSER
 unsigned long p2p_peer_public_address(unsigned long game_address);
 unsigned long p2p_public_address(void);
@@ -44,6 +63,18 @@ int p2p_joined_invite(char *text, int size);
 void p2p_joining_host(const unsigned char *identifier);
 #endif
 #endif
+
+/* why the last invite joined has not reached its host, for a failed
+join's message: 0 it has (or none was joined); P2P_JOIN_NO_ANSWER the host
+never answered (it stopped hosting, or quit); P2P_JOIN_NO_CONNECTION it
+answered, but the tunnel could not get through (both networks' NATs too
+strict) */
+enum
+{
+	P2P_JOIN_NO_ANSWER = 1,
+	P2P_JOIN_NO_CONNECTION = 2,
+};
+int p2p_join_failure(void);
 
 /* this machine's identifier, which its XNADDR carries (6 bytes) */
 const unsigned char *p2p_identifier(void);
@@ -54,6 +85,12 @@ int p2p_peer_address(const unsigned char *identifier, unsigned long *address);
 is open, and network.ping_games), the hosts asked about may be probed; never
 when internet play is off */
 void p2p_probe_browse(int on);
+/* Delta's doorbell (browser.c; docs/delta/link.md, "The doorbell"): listened
+for over the signalling connections to our brokers, NULL or "" for none
+(0 while internet play is off: nothing taken); and the rings heard since
+the last call */
+int p2p_doorbell(const char *doorbell);
+int p2p_doorbell_rings(void);
 /* the round trip in milliseconds to the host of an invite (its code: the
 host's key hash and token in hexadecimal), as a probe measured it; -1 if
 none has. wanted: probe it (only a host that answers pings, as the list
@@ -72,6 +109,12 @@ int p2p_outgoing(int stream, int socket, unsigned long *address, unsigned short 
 /* a source the game received from, accepted from or is connected to: if
 it is one standing in for a peer, the peer's address */
 int p2p_incoming(int stream, unsigned long *address, unsigned short *port);
+/* whether a source the game received from or accepted from, as the system
+gave it (before p2p_incoming), is a peer's address, or one that was a
+peer's. A peer's traffic reaches the game only from the local addresses
+standing in for it, never from its address itself, so such a source is
+not the peer: the game drops what came from it */
+int p2p_spoofed_source(unsigned long address);
 /* the local addresses standing in for this port (a broadcast's) on every
 peer; returns their count */
 int p2p_broadcast_targets(unsigned short port, unsigned long *addresses, unsigned short *ports, int maximum_count);
@@ -98,6 +141,39 @@ void p2p_port_taken(int stream, unsigned short port);
 a stream's) */
 void p2p_socket_closed(int socket, unsigned short datagram_port);
 
+/* the host's reachability, in one or two short sentences for the menus
+(Server Setup, the lobby): whether the router forwards the tunnel's port
+(UPnP), whether this network's NAT lets most players in (the two STUN
+servers saw the same port), and what to forward if not. 0 (text empty)
+when internet play is off. check_network starts the STUN servers' look,
+which hosting does anyway, so the status is known before the game starts */
+int p2p_hosting_status(char *text, int size);
+void p2p_check_network(void);
+/* the same facts as fields, for the dedicated server's status (sv_status,
+its control panel): 0 when internet play is off (reach zeroed) */
+enum
+{
+	P2P_UPNP_NOT_ASKED,
+	P2P_UPNP_FORWARDED,
+	P2P_UPNP_NO_ROUTER,
+	P2P_UPNP_REFUSED,
+};
+struct p2p_reach
+{
+	/* the tunnel's UDP port, and whether it stays from run to run */
+	unsigned short port;
+	int port_fixed;
+	/* P2P_UPNP_*, and whether network.allow_upnp lets it ask */
+	int upnp;
+	int upnp_allowed;
+	/* the STUN servers that answered, whether two of them saw different
+	ports (a strict NAT), and whether the look is over */
+	int stun_answers;
+	int strict;
+	int settled;
+};
+int p2p_hosting_reach(struct p2p_reach *reach);
+
 /* text for the clipboard (a new invite link), once; NULL if none. Called
 from the main thread, which copies it only with network.copy_to_clipboard */
 const char *p2p_take_clipboard_text(void);
@@ -109,6 +185,20 @@ void p2p_set_hosting_allowed(int allowed);
 /* the invite link of the game this machine hosts (empty, 0: none, or LAN
 only) */
 int p2p_invite_link(char *link, int size);
+/* the site's join page, before an invite's digits: the link a copied invite
+is (p2p_invite_share_link), which opens halo://join/<digits> in the game */
+#define P2P_INVITE_PAGE "https://chupathingy.org/join/"
+/* the hosts (and the hosts under them) whose /join/<digits> pages are read
+as invites, as halo://join/ links are */
+#define P2P_INVITE_PAGE_HOSTS "chupathingy.org", "halo.milenko.org"
+/* where an invite's digits start in text: after its halo://join/, or after a
+join page's https://chupathingy.org/join/; NULL if text has neither */
+const char *p2p_invite_link_digits(const char *text);
+/* the link to share for an invite (a copy for the clipboard): a
+halo://join/ link as its join page (P2P_INVITE_PAGE), which Discord and
+chat programs make a link of, anything else as it is. 1, or 0 if it does
+not fit */
+int p2p_invite_share_link(const char *invite, char *link, int size);
 /* an invite (a link or a code, or any text holding one) as the log shows
 it: its first digits only, since players post their logs and an invite lets
 anyone join; the dedicated server's log, its operator's, has it whole */
@@ -129,10 +219,18 @@ was listed */
 void p2p_set_hosting_public(int public);
 /* the password of the game hosted for the internet (Server Setup's
 PASSWORD; NULL or empty: none): its listing lets only those who know it
-join from the server browser (its invite link still joins it). Setting or
-changing it makes a new invite, if the old one was listed. It takes a few
-milliseconds (the password's key) */
+join from the server browser, and its invite link is a locked one, which
+joins only with the password (p2p_locked_invite_unlock). Setting or
+changing it makes a new invite at once (the old link joins no more). It
+takes a few milliseconds (the password's keys) */
 void p2p_set_hosting_password(const char *password);
+/* a locked invite (a game with a password's link, from anywhere: the
+clipboard, a link opened, Discord) waits for its password: the menus ask
+for it (invite_prompt.c). Unlock joins the game if the password is the
+game's, else returns 0 (it takes a few milliseconds); cancel forgets it */
+int p2p_locked_invite_waiting(void);
+int p2p_locked_invite_unlock(const char *password);
+void p2p_locked_invite_cancel(void);
 /* whether a dedicated server hosts: its listing says so, for browsers that
 list dedicated servers apart (the next p2p_set_game_listing publishes it) */
 void p2p_set_hosting_dedicated(int dedicated);
@@ -167,6 +265,10 @@ struct p2p_listing
 	/* the host's (its XNADDR's abEnet once reached) */
 	unsigned char identifier[6];
 	char name[P2P_LISTING_NAME_SIZE + 1];
+	/* the name as the host sent it (UTF-8; control bytes as spaces), for
+	the blocked-names check: name is printable ASCII for the menus' font,
+	where a letter outside ASCII is '?', which the check can't see past */
+	char name_utf8[P2P_LISTING_NAME_SIZE + 1];
 	char map[P2P_LISTING_MAP_SIZE + 1];
 	char gametype[P2P_LISTING_GAMETYPE_SIZE + 1];
 	unsigned char player_count, maximum_player_count, engine_type;
@@ -186,6 +288,9 @@ struct p2p_listing
 	seven bits, Hardcore in bit 7; 0 for a stock game or an older host),
 	read from the listing's stamp; only a name for the list */
 	unsigned char kind;
+	/* an OpenCE dedicated server's game, by its flags
+	(delta_compat_opence_server_listing): only a label in the lists */
+	unsigned char opence_server;
 };
 /* a copy of the public games found, each once (p2p_listing_older_copy), in
 the order shown (the most players first; then those not failed, the open

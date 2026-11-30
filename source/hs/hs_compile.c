@@ -420,11 +420,18 @@ symbols in this file:
 #include "memory/data.h"
 #include "scenario/scenario.h"
 #include "scenario/scenario_definitions.h"
+#include "mcc_script_parameters.h"
+#include "mcc_scripts.h"
 #ifdef HALO_CUSTOM_EDITION
 #include "cseries/errors.h"
 
 extern boolean cache_file_tags_are_ce(void);
+/* (port/linux/game/stubbs_mode.c) */
+extern boolean stubbs_mode_active(void);
 #endif
+/* port: an OpenSauce map's log of what its scripts name that the game lacks
+(port/linux/game/opensauce_survey.c) */
+#include "opensauce_survey.h"
 
 /* ---------- constants */
 
@@ -1235,6 +1242,7 @@ static boolean hs_parse_variable(
 	}
 	else if (hs_compile_globals.variables_predetermined)
 	{
+		opensauce_survey_note_missing_global(hs_compile_globals.compiled_source + expression->source_offset);
 		hs_compile_globals.error = "this is not a valid variable name.";
 		hs_compile_globals.error_offset = expression->source_offset;
 		result = FALSE;
@@ -1524,6 +1532,46 @@ static boolean hs_parse_enum(
 		}
 	}
 
+#ifdef HALO_CUSTOM_EDITION
+	/* port: Stubbs the Zombie's teams by its own names, as the same
+	indices (Stubbs mode only: port/linux/game/stubbs_mode.c) */
+	if (value_index == enum_definition->count && expression->type == _hs_type_enum_team && stubbs_mode_active())
+	{
+		static char const *const stubbs_teams[] =
+		{
+			"default", "player", "civilian", "cop", "militia", "robot", "zombie", "security", "army", "possessed",
+			"scientist", "sheep",
+		};
+
+		for (value_index = 0; value_index < (short)NUMBEROF(stubbs_teams); value_index++)
+		{
+			if (!_stricmp(hs_compile_globals.compiled_source + expression->source_offset, stubbs_teams[value_index]))
+				break;
+		}
+		/* (Stubbs's last two teams have no room among Halo's ten: they read
+		as none, so an allegiance made or broken with one does nothing,
+		ai_scripting_allegiance and ai_scripting_allegiance_remove, and the
+		rest of its script runs) */
+		if (value_index >= enum_definition->count && value_index < (short)NUMBEROF(stubbs_teams))
+		{
+			expression->short_value = NONE;
+			return TRUE;
+		}
+		if (value_index >= (short)NUMBEROF(stubbs_teams))
+			value_index = enum_definition->count;
+	}
+	/* port: and its AI's one default state past Halo's, the zombies'
+	follow_player, which Halo's AI has no way to do: none, which
+	ai_set_current_state and ai_set_return_state leave alone (Stubbs mode
+	only) */
+	if (value_index == enum_definition->count && expression->type == _hs_type_enum_ai_default_state &&
+		stubbs_mode_active() &&
+		!_stricmp(hs_compile_globals.compiled_source + expression->source_offset, "follow_player"))
+	{
+		expression->short_value = NONE;
+		return TRUE;
+	}
+#endif
 	if (value_index == enum_definition->count)
 	{
 		sprintf(
@@ -2281,6 +2329,20 @@ static boolean hs_parse_primitive(
 	struct hs_syntax_node *expression = hs_syntax_get(expression_index);
 	boolean result = FALSE;
 
+	{
+		int mcc_result = mcc_script_parse_ai(expression,
+			hs_compile_globals.compiled_source);
+		if (mcc_result >= 0)
+		{
+			if (!mcc_result)
+			{
+				hs_compile_globals.error = "this is not a valid MCC AI encounter or squad.";
+				hs_compile_globals.error_offset = expression->source_offset;
+			}
+			return mcc_result != 0;
+		}
+	}
+
 	match_assert(
 		"c:\\halo\\SOURCE\\hs\\hs_compile.c",
 		0x4AF,
@@ -2627,6 +2689,7 @@ static boolean hs_compile_postprocess_drop_failed(
 		scenario->hs_scripts.count,
 		dropped_globals,
 		scenario->hs_globals.count);
+	opensauce_survey_scripts_summary(dropped_scripts, scenario->hs_scripts.count, dropped_globals, scenario->hs_globals.count);
 
 	return success;
 }
@@ -2635,6 +2698,8 @@ static boolean hs_compile_postprocess_drop_failed(
 
 /* (hs.c's function table's count) */
 extern long const hs_function_table_count;
+/* port: Halo's functions and Stubbs mode's (hs.c) */
+long hs_function_count(void);
 
 /* port: the argument nodes of a function call node, after its name: the
 first, and the one after `node` */
@@ -2664,7 +2729,7 @@ static boolean hs_postprocess_passthrough_arguments(
 		expression->data == NONE ||
 		!(predicate = datum_try_and_get(hs_syntax_data, expression->data)) ||
 		expression->function_index < 0 ||
-		expression->function_index >= hs_function_table_count ||
+		expression->function_index >= hs_function_count() ||
 		(function = hs_function_get(expression->function_index))->return_type != _hs_passthrough)
 	{
 		return TRUE;
@@ -2727,6 +2792,61 @@ static boolean hs_postprocess_passthrough_arguments(
 	}
 }
 
+#ifdef HALO_CUSTOM_EDITION
+/* port: Stubbs the Zombie's value types have two more than Halo's: image_effect
+after object_definition and disguise_type after hud_corner (the order of
+Stubbs's own type names). Its maps' nodes, scripts and globals are numbered
+so; here they are renumbered as Halo's, those two read as strings (Stubbs
+mode's functions take them so: port/linux/game/stubbs_functions.c) */
+static short hs_stubbs_type_to_halo(
+	short type)
+{
+	if (type <= _hs_type_object_definition)
+		return type;
+	if (type == _hs_type_object_definition + 1)
+		return _hs_type_string;
+	if (type <= _hs_type_enum_hud_corner + 1)
+		return type - 1;
+	if (type == _hs_type_enum_hud_corner + 2)
+		return _hs_type_string;
+	return type - 2 <= _hs_type_scenery_name ? type - 2 : _hs_type_void;
+}
+
+static void hs_stubbs_types_to_halo(
+	void)
+{
+	struct scenario *scenario = global_scenario_get();
+	long expression_index;
+	long nodes = 0;
+	short index;
+
+	for (expression_index = data_next_index(hs_syntax_data, NONE);
+		expression_index != NONE;
+		expression_index = data_next_index(hs_syntax_data, expression_index))
+	{
+		struct hs_syntax_node *expression = hs_syntax_get(expression_index);
+
+		expression->type = hs_stubbs_type_to_halo(expression->type);
+		if (TEST_FLAG(expression->flags, _hs_syntax_node_primitive_bit))
+			expression->constant_type = hs_stubbs_type_to_halo(expression->constant_type);
+		nodes++;
+	}
+	for (index = 0; index < scenario->hs_scripts.count; index++)
+	{
+		struct hs_script *script = TAG_BLOCK_GET_ELEMENT(&scenario->hs_scripts, index, struct hs_script);
+
+		script->return_type = hs_stubbs_type_to_halo(script->return_type);
+	}
+	for (index = 0; index < scenario->hs_globals.count; index++)
+	{
+		struct hs_global *global = TAG_BLOCK_GET_ELEMENT(&scenario->hs_globals, index, struct hs_global);
+
+		global->type = hs_stubbs_type_to_halo(global->type);
+	}
+	error(_error_silent, "stubbs mode: %ld script nodes' types renumbered as Halo's", nodes);
+}
+#endif
+
 boolean hs_compile_postprocess(
 	char const **error_message_pointer,
 	char const **error_source_pointer)
@@ -2736,8 +2856,14 @@ boolean hs_compile_postprocess(
 	short resolved_type;
 	struct hs_script *script;
 #ifdef HALO_CUSTOM_EDITION
-	boolean drop_failed = cache_file_tags_are_ce();
+	/* (and Stubbs the Zombie's, in Stubbs mode: port/linux/game/stubbs_mode.c) */
+	boolean drop_failed = cache_file_tags_are_ce() || stubbs_mode_active();
 	long failed_count = 0;
+
+	/* port: Stubbs the Zombie's value types in Halo's numbering, in Stubbs
+	mode only (port/linux/game/stubbs_mode.c) */
+	if (stubbs_mode_active())
+		hs_stubbs_types_to_halo();
 #endif
 
 	hs_compile_globals.compiled_source = xbox_pointer(global_scenario_get()->hs_string_constants.address);
@@ -2753,6 +2879,18 @@ boolean hs_compile_postprocess(
 		expression_index = data_next_index(hs_syntax_data, expression_index))
 	{
 		struct hs_syntax_node *expression = hs_syntax_get(expression_index);
+		{
+			int mcc_parameter = mcc_parameter_compile(expression);
+			if (mcc_parameter >= 0)
+			{
+				/* port: a script parameter no script owns, or of a type its
+				use can't take, is said once and left: a script that reaches it
+				is stopped (hs_syntax_error), never the map's load */
+				if (!mcc_parameter)
+					mcc_parameter_compile_skipped(expression, expression_index);
+				continue;
+			}
+		}
 
 #ifdef HALO_CUSTOM_EDITION
 		if (drop_failed)
@@ -2839,6 +2977,7 @@ boolean hs_compile_postprocess(
 					else
 					{
 						hs_compile_globals.error = "missing function (you need to recompile scripts.)";
+						opensauce_survey_note_missing_function(hs_compile_globals.compiled_source + predicate->source_offset);
 #ifdef HALO_CUSTOM_EDITION
 						/* (a Halo PC map's: its name, logged) */
 						if (drop_failed)

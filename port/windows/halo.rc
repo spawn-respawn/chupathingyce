@@ -31,8 +31,8 @@ BEGIN
             VALUE "CompanyName", "ChupathingyCE"
             VALUE "FileDescription", "Chupathingy"
             VALUE "FileVersion", HALO_RC_VERSION_STRING
-            VALUE "InternalName", "halo"
-            VALUE "OriginalFilename", "halo.exe"
+            VALUE "InternalName", "chupathingy"
+            VALUE "OriginalFilename", "chupathingy.exe"
             VALUE "ProductName", "Chupathingy"
             VALUE "ProductVersion", HALO_RC_VERSION_STRING
         END

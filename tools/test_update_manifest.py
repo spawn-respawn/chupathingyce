@@ -26,7 +26,7 @@ sys.path.insert(0, str(ROOT / "tools"))
 import delta_table  # noqa: E402
 import update_sign  # noqa: E402
 
-SOURCES = ["port/linux/src/update_manifest.c", "port/linux/src/update_signature.c", "tools/update_check.c"]
+SOURCES = ["port/linux/src/update_manifest.c", "port/linux/game/content_sha256.c", "port/linux/src/update_signature.c", "tools/update_check.c"]
 MONOCYPHER = ["port/third_party/monocypher/monocypher.c", "port/third_party/monocypher/monocypher-ed25519.c"]
 VERSION = "0.8.0"
 
@@ -255,11 +255,20 @@ def java_classes(tmp_path_factory):
     return classes
 
 
+# (the JVM's own log, off: with several tests starting Java at once it can
+# print "[0.001s][warning][perf,memops] Cannot use file .../hsperfdata_..."
+# to the standard output, which the answers are compared from. No
+# hsperfdata file (-XX:-UsePerfData) and no unified log (-Xlog:disable),
+# and any such line still printed is left out)
+JVM_LOG_LINE = re.compile(r"^\[[0-9.]+s\]\[(?:warning|error|info)\]")
+
+
 def java(classes, *arguments):
-    result = subprocess.run(["java", "-cp", str(classes), "com.halo.decomp.UpdateManifestTest", *map(str, arguments)],
+    result = subprocess.run(["java", "-XX:-UsePerfData", "-Xlog:disable", "-cp", str(classes),
+                             "com.halo.decomp.UpdateManifestTest", *map(str, arguments)],
                             capture_output=True, text=True, timeout=120)
     assert result.returncode == 0, result.stdout + result.stderr
-    return result.stdout.strip()
+    return "\n".join(line for line in result.stdout.splitlines() if not JVM_LOG_LINE.match(line)).strip()
 
 
 def test_android_reader(java_classes):
@@ -268,7 +277,10 @@ def test_android_reader(java_classes):
 
 def test_android_keys_are_the_games(java_classes):
     """the Android updater's keys are update_key.h's"""
-    listed = re.findall(r'"([0-9a-f]{64})"', ANDROID.read_text())
+    text = ANDROID.read_text()
+    # (the release keys' array; the prerelease key's is its own:
+    # tools/test_update_channels.py)
+    listed = re.findall(r'"([0-9a-f]{64})"', text[text.index("String[] KEYS"):].split("};", 1)[0])
     assert listed == [key.hex() for key in update_sign.header_keys()]
 
 
@@ -289,3 +301,25 @@ def test_android_and_desktop_agree_on_shapes(checker, java_classes, tmp_path, in
     path = tmp_path / "updates.json"
     path.write_text(text)
     assert java(java_classes, "find", path, VERSION, "linux64", "release", "zip").split(" ")[0] == answer
+
+
+def test_release_builds_need_an_update_key(tmp_path):
+    """A release's build updates itself, so it must check signatures: the
+    keys it is built with are set, configure.py refuses a release build
+    whose keys are all zero, and the updater of one made some other way
+    never looks for updates."""
+    assert update_sign.header_keys(), "update_key.h has no release key"
+    zero = tmp_path / "update_key.h"
+    zero.write_text("static const unsigned char update_public_keys[][32] =\n{\n\t{\n"
+                    + "\t\t" + ", ".join(["0x00"] * 32) + ",\n\t},\n};\n#else\n{ { 1 } }\n")
+    assert update_sign.header_keys(zero) == []
+    root = Path(__file__).resolve().parent.parent
+    configure = (root / "configure.py").read_text()
+    check = configure.index("if release_build() and not header_keys():")
+    assert configure.index("args = parser.parse_args()") < check < configure.index("sln = SimpleNamespace(")
+    updater = (root / "port/linux/src/updater.c").read_text()
+    # (a release's or a test build's or a nightly's, UPDATER_KEYLESS)
+    assert ("#define UPDATER_KEYLESS ((HALO_RELEASE_BUILD || UPDATER_PRERELEASE_BUILD) && !UPDATER_TEST && "
+            "!update_signature_required())") in updater
+    assert updater.index("if (UPDATER_KEYLESS)\n\t{") < updater.index("SDL_CreateThread(updater_check_thread")
+

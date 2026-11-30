@@ -5,6 +5,7 @@
     python tools/ci_build.py linux debug
     python tools/ci_build.py android release
     python tools/ci_build.py server-x64 release --alpine
+    python tools/ci_build.py freebsd64 release      (on FreeBSD)
     python3 tools/ci_build.py macos-metal release
 
 macos-metal is the macOS application with the Metal renderer
@@ -40,7 +41,10 @@ Alpine's Docker container of the server's architecture (an x86 one runs on
 an x86-64 machine, an arm64 one on an arm64 machine); it goes into
 dist/chupathingyce-server-linux-<arch> (-debug for a debug build), with
 its README and playlists. A release's server there is stripped of its debug
-information; a debug build's keeps it.
+information; a debug build's keeps it. The Windows server
+(server-windows64: tools/windows_build.py, on Windows) goes into
+dist/chupathingyce-server-windows-x64, with start-server.bat and its README
+(server/windows); its symbols are its PDB, apart.
 """
 
 import argparse
@@ -53,18 +57,25 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(ROOT))
 
+from tools import package_check, third_party_notices  # noqa: E402
 from tools.version import base_version, commit, release_build, version  # noqa: E402
 
 # what each port's build leaves, and what goes into dist/
 OUTPUTS = {
-    # (and the SDL3 each portable build brings, tools/linux_build.py, with its
-    # zlib license, as the release carries the other libraries')
-    "linux": ["build/linux/halo", "build/linux/libSDL3.so.0", "build/linux/SDL3-LICENSE.txt"],
+    # (and the SDL3 each portable build brings, tools/linux_build.py, its
+    # license in THIRD-PARTY-NOTICES.txt with the others'). The game is
+    # chupathingy (chupathingy.exe) from 0.9.0 (0.9.0 and 0.9.1 also had a
+    # small halo, halo.exe, that started it: port/linux/src/rename_stub.h)
+    "linux": ["build/linux/chupathingy", "build/linux/libSDL3.so.0"],
     # the native 64-bit build (ninja linux64; tools/linux64_build.py)
-    "linux64": ["build/linux64/halo", "build/linux64/libSDL3.so.0", "build/linux64/SDL3-LICENSE.txt"],
-    "windows": ["build/windows/halo.exe", "build/windows/SDL3.dll"],
+    "linux64": ["build/linux64/chupathingy", "build/linux64/libSDL3.so.0"],
+    # the native 64-bit FreeBSD build (ninja freebsd64; tools/unix64_build.py),
+    # built on FreeBSD: SDL3 is the system's package (pkg install sdl3), not
+    # brought along
+    "freebsd64": ["build/freebsd64/chupathingy"],
+    "windows": ["build/windows/chupathingy.exe", "build/windows/SDL3.dll"],
     # the native 64-bit build (ninja windows64; tools/windows_build.py)
-    "windows64": ["build/windows64/halo.exe", "build/windows64/SDL3.dll"],
+    "windows64": ["build/windows64/chupathingy.exe", "build/windows64/SDL3.dll"],
     "android": [],  # the APK, below
     # the native 64-bit app (ninja android64; tools/android64_build.py): the
     # same app, built with -Pnative64, its APK below
@@ -78,6 +89,8 @@ OUTPUTS = {
     "server-x86": ["build/server-x86/chupathingyce-server"],
     "server-x64": ["build/server-x64/chupathingyce-server"],
     "server-arm64": ["build/server-arm64/chupathingyce-server"],
+    # the Windows one (ninja server-windows64; tools/windows_build.py)
+    "server-windows64": ["build/server-windows64/chupathingyce-server.exe"],
 }
 # the ninja target of a platform whose name is not its own
 NINJA_TARGETS = {"macos-metal": "macos"}
@@ -105,6 +118,11 @@ def main() -> int:
     parser.add_argument("config", choices=["debug", "release"])
     parser.add_argument("--alpine", action="store_true",
                         help="a server: build it in Alpine Linux's Docker container (musl, static)")
+    parser.add_argument("--without-ragdolls", action="store_true",
+                        help="without ragdolls and their Jolt Physics (configure.py --without-ragdolls)")
+    parser.add_argument("--window-rebase", action="store_true",
+                        help="windows: the Xbox memory window wherever it fits (configure.py --window-rebase), "
+                        "as Chupathingy32's Windows build has it")
     args = parser.parse_args()
     server = args.platform.startswith("server-")
     if args.alpine:
@@ -126,6 +144,12 @@ def main() -> int:
     launcher = os.environ.get("CI_COMPILER_LAUNCHER")
     if launcher:
         configure += ["--compiler-launcher", launcher]
+    if args.without_ragdolls:
+        configure.append("--without-ragdolls")
+    if args.window_rebase:
+        if args.platform != "windows":
+            parser.error("--window-rebase builds the 32-bit Windows build only")
+        configure.append("--window-rebase")
     # a release is VERSION's, and nothing else is one
     if release_build() and version() != base_version():
         print(f"error: a release build of {version()}, but VERSION is {base_version()}", file=sys.stderr)
@@ -173,54 +197,86 @@ def main() -> int:
         else:
             shutil.copy2(ROOT / output, dist / apk_names.get(output, Path(output).name))
         print(f"{output} -> {dist.relative_to(ROOT)}", flush=True)
-    if args.platform in ("macos", "macos-metal"):
-        # (the SDL3 inside it, the build's own: zlib license)
-        shutil.copy2(ROOT / "build/macos/third_party/SDL3/LICENSE.txt", dist / "SDL3-LICENSE.txt")
     if args.platform in ("windows", "windows64"):
-        # the symbols of halo.exe and SDL3.dll, apart (players do not need
+        # the symbols of chupathingy.exe and SDL3.dll, apart (players do not need
         # them): tools/symbolize_crash.py reads debug.txt's crash lines and
         # the crash reports' calls (port/windows/src/win32_crash.c) with
-        # them, and a debugger the reports' minidumps; halo.map, the
+        # them, and a debugger the reports' minidumps; chupathingy.map, the
         # linker's map, names the functions without LLVM's tools
         symbols = ROOT / "dist" / f"chupathingyce-{args.platform}-{args.config}-symbols"
         sdl_arch = "x64" if args.platform == "windows64" else "x86"
         if symbols.exists():
             shutil.rmtree(symbols)
         symbols.mkdir(parents=True)
-        for pdb in [ROOT / f"build/{args.platform}/halo.pdb", ROOT / f"build/{args.platform}/halo.map",
+        # (and the program itself, which llvm-symbolizer reads the PDB
+        # through: the download's, so the symbols are whole on their own)
+        for pdb in [ROOT / f"build/{args.platform}/chupathingy.pdb", ROOT / f"build/{args.platform}/chupathingy.map",
+                    ROOT / f"build/{args.platform}/chupathingy.exe",
                     *sorted((ROOT / "build/windows/third_party").glob(f"SDL3-*/lib/{sdl_arch}/SDL3.pdb"))]:
             shutil.copy2(pdb, symbols)
             print(f"{pdb.relative_to(ROOT)} -> {symbols.relative_to(ROOT)}", flush=True)
-    # Chupathingy's own license (GPL-3.0-or-later), which asks every copy to
-    # carry it
-    shutil.copy2(ROOT / "LICENSE", dist / "LICENSE.txt")
-    # the game list's and the self-updater's TLS (port/third_party/mbedtls),
-    # in every build (HALO_GAME_BROWSER), whose Apache license asks the same
-    shutil.copy2(ROOT / "port/third_party/mbedtls/LICENSE", dist / "mbedtls-LICENSE.txt")
-    # internet play's UPnP (port/third_party/miniupnpc), in every build,
-    # whose BSD license asks binaries to carry its notice
-    shutil.copy2(ROOT / "port/third_party/miniupnpc/LICENSE", dist / "miniupnpc-LICENSE.txt")
-    # the text's fonts (port/assets/fonts), embedded in every build, whose
-    # SIL Open Font License asks each copy to carry it
-    shutil.copy2(ROOT / "port/assets/fonts/Overpass-OFL.txt", dist / "Overpass-OFL.txt")
-    shutil.copy2(ROOT / "port/assets/fonts/CyborgInterfaceGothic-OFL.txt", dist / "CyborgInterfaceGothic-OFL.txt")
-    # (OpenCE, the menus' titles' face, which Online Games draws its title in)
-    shutil.copy2(ROOT / "port/assets/fonts/OpenCE-OFL.txt", dist / "OpenCE-OFL.txt")
-    # the overlay's fonts (port/linux/ui/fonts), in every build: Noto Sans's
-    # license asks the same; Kenney's Input Prompts are CC0, credited all
-    # the same
-    shutil.copy2(ROOT / "port/linux/ui/fonts/OFL.txt", dist / "NotoSans-OFL.txt")
-    shutil.copy2(ROOT / "port/linux/ui/fonts/KENNEY-CC0.txt", dist / "Kenney-Input-Prompts-CC0.txt")
-    # the menus' XML parser (port/third_party/expat), in every build, whose
-    # MIT license asks copies to carry its notice
-    shutil.copy2(ROOT / "port/third_party/expat/COPYING", dist / "expat-COPYING.txt")
+        write_build_ids(symbols)
+    keep_native_symbols(args.platform, args.config)
+    write_licenses(dist, "game", game_features(args.platform))
     # internet play's MQTT brokers, a file beside the game (network.brokers_file;
     # Android's APK has its own copy; the macOS application reads its settings
     # folder in Application Support, never beside the app, so it uses the
     # game's built-in list)
     if args.platform not in ANDROID_BUILDS and args.platform != "macos":
         shutil.copy2(ROOT / "port/assets/network/brokers.txt", dist / "brokers.txt")
-    return 0
+    return no_player_files(dist)
+
+
+def no_player_files(dist: Path) -> int:
+    """1, with each named, if dist holds a player's own file (config.toml, a
+    log, a save: tools/package_check.py), which an update would put over the
+    player's (#2029)"""
+    found = package_check.check([dist])
+    for line in found:
+        print(f"error: a player's own file in a release package: {line}", file=sys.stderr)
+    return 1 if found else 0
+
+
+def game_features(platform: str) -> list:
+    """the parts only some games have (tools/third_party_notices.py): the
+    SDL3 library (every build but FreeBSD's, whose SDL3 is the system's
+    package), the movies' FFmpeg when the build made it (all but one
+    configured --without-ffmpeg: tools/ffmpeg_build.py), the bgfx renderer of
+    the 64-bit desktop builds when built, its Vulkan back end on Linux and
+    Windows, and its SPIRV-Cross on macOS and 64-bit Windows"""
+    features = [] if platform == "freebsd64" else ["sdl3"]
+    if ffmpeg_built(platform):
+        features.append("ffmpeg")
+    if (ROOT / "build" / platform / "bgfx").is_dir():
+        features.append("bgfx")
+        if platform in ("linux64", "windows64"):
+            features.append("vulkan")
+        if platform in ("macos", "windows64"):
+            features.append("spirv-cross")
+    return features
+
+
+def ffmpeg_built(platform: str) -> bool:
+    """whether this build linked the movies' FFmpeg: its libraries are in its
+    build folder (build/<platform>/ffmpeg, or ffmpeg-<arch> for each of the
+    macOS application's architectures)"""
+    folder = ROOT / "build" / platform
+    return any(path.is_file() for pattern in ("ffmpeg/build/libavcodec/libavcodec.a",
+                                              "third_party/ffmpeg-*/build/libavcodec/libavcodec.a")
+               for path in folder.glob(pattern))
+
+
+def write_licenses(dist: Path, package: str, features: list) -> None:
+    """the two license files every download carries: Chupathingy's own
+    (GPL-3.0-or-later), which asks every copy to carry it, and
+    THIRD-PARTY-NOTICES.txt, the notices and license texts of everything
+    else built in (tools/third_party_notices.py, port/notices)"""
+    shutil.copy2(ROOT / "LICENSE", dist / "LICENSE.txt")
+    third_party_notices.write(dist / third_party_notices.NAME, package, features)
+    for warning in third_party_notices.check_fetched():
+        print(f"warning: {warning}", flush=True)
+    print(f"LICENSE.txt, {third_party_notices.NAME} ({package}: {', '.join(features) or 'no extras'})"
+          f" -> {dist.relative_to(ROOT)}", flush=True)
 
 
 def alpine_build(platform: str, config: str) -> int:
@@ -241,9 +297,69 @@ def alpine_build(platform: str, config: str) -> int:
     # checkout's owner is another user there)
     environment += ["-e", f"HALO_COMMIT={commit()}"]
     script = f"apk add --no-cache -q {' '.join(ALPINE_PACKAGES)} && python3 tools/ci_build.py {platform} {config}"
-    run(["docker", "run", "--rm", "--platform", DOCKER_PLATFORMS[platform], "-v", f"{ROOT}:/src", "-w", "/src",
-         *environment, ALPINE_IMAGE, "sh", "-c", script])
+    # (--pull=always: the image is one tag for every architecture, and Docker
+    # runs one already there as it is, so after an x86 build the x64 one
+    # would build in the x86 container)
+    run(["docker", "run", "--rm", "--pull=always", "--platform", DOCKER_PLATFORMS[platform], "-v", f"{ROOT}:/src",
+         "-w", "/src", *environment, ALPINE_IMAGE, "sh", "-c", script])
     return 0
+
+
+def write_build_ids(symbols: Path) -> None:
+    """build-ids.txt in a build's kept symbols: each program's build ID, the
+    one its crash reports send (port/linux/src/crash_report.h), with the
+    version and commit, so a report finds its symbols by its build_id
+    (tools/symbolize_crash.py checks them against each other)"""
+    sys.path.insert(0, str(ROOT / "tools"))
+    import symbolize_crash  # noqa: E402
+
+    lines = [f"# {version()} {commit()}"]
+    for path in sorted(symbols.iterdir()):
+        identity = None
+        if path.suffix.lower() in (".exe", ".dll"):
+            identity = symbolize_crash.pe_codeview_id(path.read_bytes())
+        elif path.suffix.lower() == ".dsym":
+            for arch, uuid in sorted(symbolize_crash.macho_uuids(path).items()):
+                lines.append(f"{path.name} {arch} {uuid}")
+            continue
+        elif path.is_file() and path.read_bytes()[:4] == b"\x7fELF":
+            identity = symbolize_crash.elf_build_id(path.read_bytes())
+        if identity:
+            lines.append(f"{path.name} {identity}")
+    (symbols / "build-ids.txt").write_text("\n".join(lines) + "\n", encoding="utf-8")
+    print("\n".join(lines), flush=True)
+
+
+def keep_native_symbols(platform: str, config: str) -> None:
+    """dist/chupathingyce-<platform>-<config>-symbols for the builds that are
+    not Windows': the Linux programs with their debug information (the
+    download carries it too), the Mac application's .dSYM (its program holds
+    only a map to the objects, which are gone after the build), and the
+    Android app's native libraries before the APK strips them. Kept by the
+    release workflow for crash reports; never part of a download."""
+    symbols = ROOT / "dist" / f"chupathingyce-{platform}-{config}-symbols"
+    if platform in ("linux", "linux64", "freebsd64"):
+        files = [ROOT / f"build/{platform}/chupathingy"]
+    elif platform in ("android", "android64"):
+        files = sorted((ROOT / f"build/{platform}/jniLibs").glob("*/*.so"))
+    elif platform == "macos":
+        files = []
+    else:
+        return
+    if symbols.exists():
+        shutil.rmtree(symbols)
+    symbols.mkdir(parents=True)
+    for file in files:
+        shutil.copy2(file, symbols)
+        print(f"{file.relative_to(ROOT)} -> {symbols.relative_to(ROOT)}", flush=True)
+    if platform == "macos":
+        for program in sorted((ROOT / "build/macos/ChupathingyCE.app/Contents/MacOS").iterdir()):
+            if program.is_file():
+                # (a failure is a warning: the release does not wait on symbols)
+                result = subprocess.run(["dsymutil", str(program), "-o", str(symbols / f"{program.name}.dSYM")])
+                if result.returncode != 0:
+                    print(f"warning: dsymutil failed for {program.name}", flush=True)
+    write_build_ids(symbols)
 
 
 def strip_debug(program: Path) -> None:
@@ -260,36 +376,49 @@ def strip_debug(program: Path) -> None:
 
 def server_dist(platform: str, config: str, output: str) -> int:
     """dist/chupathingyce-server-linux-<arch>[-debug]: the server, its
-    README, its playlists, its blocked names list, its license and the notices
-    its parts' licenses ask for"""
-    arch = platform[len("server-"):]
-    dist = ROOT / "dist" / f"chupathingyce-server-linux-{arch}{'' if config == 'release' else '-debug'}"
+    README, its playlists, its blocked names list, its license and
+    THIRD-PARTY-NOTICES.txt. The Windows one,
+    dist/chupathingyce-server-windows-x64[-debug], also has start-server.bat
+    and its own README.txt (server/windows), and the server's README as
+    README-server.md"""
+    windows = platform == "server-windows64"
+    name = "chupathingyce-server-windows-x64" if windows else f"chupathingyce-server-linux-{platform[len('server-'):]}"
+    dist = ROOT / "dist" / f"{name}{'' if config == 'release' else '-debug'}"
     if dist.exists():
         shutil.rmtree(dist)
     (dist / "playlists").mkdir(parents=True)
     shutil.copy2(ROOT / output, dist)
-    if config == "release":
-        # a release's download without its debug information (about 20 MB
-        # of 33); build/server-<arch>/ keeps the full program, and a debug
-        # build ships it
-        strip_debug(dist / Path(output).name)
-    shutil.copy2(ROOT / "server/README.md", dist / "README.md")
+    # the full program (debug information and all), apart, for crash reports
+    # (Windows': its PDB and the linker's map)
+    symbols = ROOT / "dist" / f"{name}-{config}-symbols"
+    if symbols.exists():
+        shutil.rmtree(symbols)
+    symbols.mkdir(parents=True)
+    shutil.copy2(ROOT / output, symbols)
+    if windows:
+        for extra in (".pdb", ".map"):
+            shutil.copy2((ROOT / output).with_suffix(extra), symbols)
+        # (Windows' line ends, which cmd.exe's labels need)
+        for source, copy in (("server/windows/start-server.bat", "start-server.bat"),
+                             ("server/windows/README.txt", "README.txt")):
+            text = (ROOT / source).read_text(encoding="utf-8").replace("\r\n", "\n")
+            (dist / copy).write_bytes(text.replace("\n", "\r\n").encode("utf-8"))
+        shutil.copy2(ROOT / "server/README.md", dist / "README-server.md")
+    else:
+        if config == "release":
+            # a release's download without its debug information (about 20 MB
+            # of 33); build/server-<arch>/ keeps the full program, and a debug
+            # build ships it
+            strip_debug(dist / Path(output).name)
+        shutil.copy2(ROOT / "server/README.md", dist / "README.md")
     for playlist in sorted((ROOT / "server/playlists").glob("*.txt")):
         shutil.copy2(playlist, dist / "playlists")
     # (sv_name_filter's list, read from the data folder)
     shutil.copy2(ROOT / "server/blocked_names.txt", dist / "blocked_names.txt")
-    for source, name in (("LICENSE", "LICENSE.txt"),
-                         ("port/third_party/mbedtls/LICENSE", "mbedtls-LICENSE.txt"),
-                         ("port/third_party/miniupnpc/LICENSE", "miniupnpc-LICENSE.txt"),
-                         ("port/third_party/expat/COPYING", "expat-COPYING.txt"),
-                         ("port/assets/fonts/Overpass-OFL.txt", "Overpass-OFL.txt"),
-                         ("port/assets/fonts/CyborgInterfaceGothic-OFL.txt", "CyborgInterfaceGothic-OFL.txt"),
-                         ("port/assets/fonts/OpenCE-OFL.txt", "OpenCE-OFL.txt"),
-                         ("port/linux/ui/fonts/OFL.txt", "NotoSans-OFL.txt"),
-                         ("port/linux/ui/fonts/KENNEY-CC0.txt", "Kenney-Input-Prompts-CC0.txt")):
-        shutil.copy2(ROOT / source, dist / name)
+    write_build_ids(symbols)
+    write_licenses(dist, "server", [])
     print(f"{output} -> {dist.relative_to(ROOT)}", flush=True)
-    return 0
+    return no_player_files(dist)
 
 
 if __name__ == "__main__":

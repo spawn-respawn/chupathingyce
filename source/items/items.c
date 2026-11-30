@@ -61,6 +61,7 @@ symbols in this file:
 #include "cseries.h"
 
 #include "cseries/profile.h"
+#include "errors.h" /* port: the item at rest log */
 #include "effects/material_effects.h"
 #include "game/game.h"
 #include "effects/effects.h"
@@ -329,6 +330,19 @@ static void item_adjust_for_angular_velocity_change(
 	struct item_datum *item = item_get(item_index);
 	real angular_velocity_magnitude = magnitude3d(&item->object.angular_velocity);
 
+	/* port: a spin too small to divide by (a denormal: its axis infinite,
+	the item's rotation NaN, an assertion's halt - a host's message, fuzzed:
+	run_netns_online_test.sh hostfuzzh2), or not finite, is none */
+	if (!(angular_velocity_magnitude > 1.0e-6f && angular_velocity_magnitude < 1.0e6f))
+	{
+		if (angular_velocity_magnitude != 0.f)
+		{
+			item->object.angular_velocity.i = 0.f;
+			item->object.angular_velocity.j = 0.f;
+			item->object.angular_velocity.k = 0.f;
+		}
+		angular_velocity_magnitude = 0.f;
+	}
 	if (angular_velocity_magnitude != 0.f)
 	{
 		item->item.flags |= FLAG(_item_has_nonzero_angular_velocity_bit);
@@ -338,6 +352,15 @@ static void item_adjust_for_angular_velocity_change(
 				&item->object.angular_velocity,
 				1.f / angular_velocity_magnitude,
 				&item->item.rotation_axis);
+		}
+		/* port: an item at rest that never came to rest here has no surface
+		normal to spin about: a network client's copy of a spinning item the
+		host set down (an MCC map's powerup, as Aerial's mega shield), its
+		axis left zero, which gave no frame to align its ground point to. It
+		spins about up, the normal of the level ground it rests on */
+		else if (magnitude_squared3d(&item->item.rotation_axis) == 0.f)
+		{
+			item->item.rotation_axis = *global_up3d;
 		}
 
 		item->item.rotation_sine = sine(angular_velocity_magnitude);
@@ -928,10 +951,27 @@ boolean item_update(
 				normalize3d(&ground_point_matrix.forward);
 				normalize3d(&ground_point_matrix.left);
 				normalize3d(&ground_point_matrix.up);
-				object_align_marker_to_matrix(
-					object_get(item_index),
-					&marker,
-					&ground_point_matrix);
+				/* port: a rotation that leaves no frame keeps the item where it
+				lies, rather than halting in the align */
+				if (valid_real_matrix4x3(&ground_point_matrix))
+					object_align_marker_to_matrix(
+						object_get(item_index),
+						&marker,
+						&ground_point_matrix);
+				else
+				{
+					static boolean logged;
+
+					/* (a safety net: item_adjust_for_angular_velocity_change
+					gives every resting item an axis; said once) */
+					if (!logged)
+					{
+						logged = TRUE;
+						error(_error_silent, "item %s at rest with no frame to align to: axis (%f %f %f), left where it lies",
+							tag_get_name(item->definition_index),
+							item->item.rotation_axis.i, item->item.rotation_axis.j, item->item.rotation_axis.k);
+					}
+				}
 			}
 
 			normalize3d(&item->object.up);

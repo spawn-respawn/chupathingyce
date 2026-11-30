@@ -18,6 +18,11 @@ decoder, parser, filter and protocol is left out (--disable-everything), so
 the libraries cannot open anything but a Bink file on disk. No assembly, no
 network, no programs, and no threads: the movies decode synchronously.
 
+Clips (port/linux/src/capture_clips.c) add the MP4 muxer and two encoders,
+AAC and MPEG-4 Part 2 (FFmpeg's own, LGPL), and on macOS the hardware H.264
+encoder through VideoToolbox, which needs FFmpeg's threads there. Nothing
+GPL: no x264.
+
 The libraries are called from the game's own units, so they are built with the
 same ABI those units have (the build passes them with --flags): on 32-bit x86
 the port's flags change how structures are laid out and how they come back from
@@ -32,17 +37,22 @@ The defaults are the 32-bit Linux build's: --target-os linux --arch x86
 --target "--target=i686-linux-gnu -m32".
 """
 
-import hashlib
 import os
 import shutil
 import subprocess
 import sys
 import tarfile
-import urllib.request
 from pathlib import Path
 
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+import download  # noqa: E402
+
 FFMPEG_VERSION = "7.1"
-FFMPEG_URL = f"https://ffmpeg.org/releases/ffmpeg-{FFMPEG_VERSION}.tar.xz"
+FFMPEG_URLS = [
+    f"https://ffmpeg.org/releases/ffmpeg-{FFMPEG_VERSION}.tar.xz",
+    # (the same tarball on Beyond Linux From Scratch's mirror; the digest below decides)
+    f"https://ftp.osuosl.org/pub/blfs/conglomeration/ffmpeg/ffmpeg-{FFMPEG_VERSION}.tar.xz",
+]
 FFMPEG_SHA256 = "40973d44970dbc83ef302b0609f2e74982be2d85916dd2ee7472d30678a7abe6"
 # (the release's own tarball: this is the digest of the file signed by the
 # FFmpeg release signing key, B4322F04D67658D8)
@@ -82,18 +92,12 @@ def fetch(root):
     source = root / "src"
     if (source / "configure").is_file():
         return source
-    archive = root / f"ffmpeg-{FFMPEG_VERSION}.tar.xz"
-    print(f"{Path(__file__).name}: downloading FFmpeg {FFMPEG_VERSION}")
-    urllib.request.urlretrieve(FFMPEG_URL, archive)
-    digest = hashlib.sha256(archive.read_bytes()).hexdigest()
-    if digest != FFMPEG_SHA256:
-        archive.unlink()
-        raise SystemExit(f"{Path(__file__).name}: {archive.name}: SHA-256 {digest}, "
-                         f"expected {FFMPEG_SHA256}")
+    archive = download.DOWNLOADS / f"ffmpeg-{FFMPEG_VERSION}.tar.xz"
+    print(f"{Path(__file__).name}: FFmpeg {FFMPEG_VERSION} ({archive.name})")
+    download.fetch_file(FFMPEG_URLS, archive, FFMPEG_SHA256)
     with tarfile.open(archive) as tar:
         tar.extractall(root)
     (root / f"ffmpeg-{FFMPEG_VERSION}").rename(source)
-    archive.unlink()
     return source
 
 
@@ -127,6 +131,13 @@ def main():
     # (Windows: LLVM's archiver, and lld for configure's test programs, as the
     # game links)
     windows_tools = ["--ar=llvm-ar", "--nm=llvm-nm", "--ranlib=llvm-ranlib"] if windows else []
+    # (Android: the NDK's archiver, beside its clang. A Mac's own ar and
+    # ranlib take the ELF objects but write an empty archive, and the app's
+    # link then misses every av_* symbol)
+    if target_os == "android":
+        bin_dir = Path(compiler).resolve().parent
+        windows_tools = [f"--ar={bin_dir / 'llvm-ar'}", f"--nm={bin_dir / 'llvm-nm'}",
+                         f"--ranlib={bin_dir / 'llvm-ranlib'}", f"--strip={bin_dir / 'llvm-strip'}"]
     link_flags = ["-fuse-ld=lld"] if windows else []
     configure = [source / "configure",
                  f"--prefix={msys_path(root / 'out') if windows else root / 'out'}",
@@ -135,16 +146,26 @@ def main():
                  "--extra-cflags=" + " ".join(target + abi + sysroot_flags),
                  "--extra-ldflags=" + " ".join(target + link_flags + sysroot_flags),
                  *windows_tools,
+                 # (FreeBSD has no gcc: its own cc builds configure's host tools)
+                 *(["--host-cc=cc"] if target_os == "freebsd" else []),
                  "--disable-everything", "--disable-programs", "--disable-doc",
                  "--disable-network", "--disable-autodetect", "--disable-asm",
                  "--disable-shared", "--enable-static", "--disable-debug", "--enable-small",
                  "--disable-avfilter", "--disable-avdevice", "--disable-postproc",
-                 "--disable-linux-perf", "--disable-pthreads", "--disable-w32threads",
+                 "--disable-linux-perf", *([] if target_os == "darwin" else ["--disable-pthreads"]),
+                 "--disable-w32threads",
                  # (the video decoder's configure name is "bink": "binkvideo" is only its
                  # codec id)
                  "--enable-demuxer=bink",
                  "--enable-decoder=bink,binkaudio_dct,binkaudio_rdft",
                  "--enable-protocol=file", "--enable-swscale", "--enable-swresample",
+                 # (clips, port/linux/src/capture_clips.c: the MP4 muxer, AAC for
+                 # the sound and MPEG-4 Part 2 for the picture where the system
+                 # has no hardware encoder FFmpeg can drive; all LGPL)
+                 "--enable-muxer=mp4", "--enable-encoder=aac,mpeg4",
+                 # (macOS: the hardware's H.264 through VideoToolbox, which needs
+                 # FFmpeg's threads; the movies still decode on the caller's)
+                 *(["--enable-videotoolbox", "--enable-encoder=h264_videotoolbox"] if target_os == "darwin" else []),
                  # (a shared library's, the 64-bit Android app's: position independent)
                  *(["--enable-pic"] if "-fPIC" in target else [])]
     stamp = root / "configure.stamp"
@@ -159,9 +180,12 @@ def main():
         stamp.write_text("\n".join(str(part) for part in configure))
 
     print(f"ffmpeg_build.py: building with {compiler}")
+    # (FFmpeg's makefiles are GNU make's: on the BSDs, `make` is BSD make and
+    # GNU make is `gmake`)
+    make = "gmake" if sys.platform.startswith(("freebsd", "openbsd", "netbsd", "dragonfly")) else "make"
     with open(root / "build.log", "w") as log:
         try:
-            run(["make", "-j", str(os.cpu_count() or 4)], cwd=build, stdout=log, stderr=subprocess.STDOUT)
+            run([make, "-j", str(os.cpu_count() or 4)], cwd=build, stdout=log, stderr=subprocess.STDOUT)
         except subprocess.CalledProcessError:
             # (the compiler's own words are the only clue to a failure, and this
             # log is their only home: show the tail before giving up)

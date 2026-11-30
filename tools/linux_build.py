@@ -2,7 +2,7 @@
 
 It compiles the game sources with clang for 32-bit x86 Linux, adds the
 platform layer in ``port/linux/src``, and links an ELF executable at
-``build/linux/halo``. See port/linux/README.md for the design.
+``build/linux/chupathingy``. See port/linux/README.md for the design.
 """
 
 import json
@@ -121,6 +121,24 @@ TOML_DIR = Path("port/third_party/tomlc17")
 EXPAT_DIR = Path("port/third_party/expat")
 EXPAT_SOURCES = ("xmlparse.c", "xmlrole.c", "xmltok.c")
 KCP_DIR = Path("port/third_party/kcp")
+# mods' Lua scripts for Chimera's Lua API (port/linux/game/lua_scripting.c):
+# the desktop builds' (HALO_LUA), not the consoles', Android's or the
+# dedicated server's
+LUA_DIR = Path("port/third_party/lua")
+LUA_DEFINES = ["-DHALO_LUA"]
+# (after everything else, so that "../../" from it finds none of the game's
+# headers (#1702's review: mcc_vorbis.c on macOS). A system Lua's lua.h,
+# which may be another version, as Lua 5.5's in /usr/include, would come
+# first that way: the game's units include the bundled headers by their
+# path, port/linux/game/lua_internal.h, lua_scripting.c)
+LUA_INCLUDE = f"-idirafter {LUA_DIR}"
+
+
+def lua_sources() -> List[Path]:
+    """the Lua library's sources (port/third_party/lua, without an interpreter)"""
+    return sorted(LUA_DIR.glob("*.c"))
+
+
 # Link Profile's QR code (port/linux/src/browser.c)
 QRCODEGEN_DIR = Path("port/third_party/qrcodegen")
 MONOCYPHER_DIR = Path("port/third_party/monocypher")
@@ -133,9 +151,73 @@ ZLIB_SOURCES = ("adler32.c", "crc32.c", "inffast.c", "inflate.c", "inftrees.c", 
 # (its names prefixed, and the one Z_PREFIX leaves, its error messages, which
 # the game's zlib names the same)
 ZLIB_DEFINES = ("-DZ_PREFIX", "-Dz_errmsg=z_port_errmsg")
+# Zstandard's decoder (port/third_party/zstd): what expands the Halo PC maps
+# compressed with Chimera's chimera-compress (port/linux/src/map_compressed.c)
+ZSTD_DIR = Path("port/third_party/zstd")
+ZSTD_SOURCES = (
+    "lib/common/debug.c", "lib/common/entropy_common.c", "lib/common/error_private.c",
+    "lib/common/fse_decompress.c", "lib/common/xxhash.c", "lib/common/zstd_common.c",
+    "lib/decompress/huf_decompress.c", "lib/decompress/zstd_ddict.c", "lib/decompress/zstd_decompress.c",
+    "lib/decompress/zstd_decompress_block.c",
+)
+# (no assembly, no legacy formats, no multithreading, no tracing)
+ZSTD_DEFINES = ("-DZSTD_DISABLE_ASM=1", "-DZSTD_LEGACY_SUPPORT=0", "-DZSTD_TRACE=0", "-DDEBUGLEVEL=0")
+# the LZMA SDK's decoder (port/third_party/lzma, public domain): the Steam
+# content client's chunks (port/linux/src/steam_content, lp64_build.py)
+LZMA_DIR = Path("port/third_party/lzma")
 # the self-updater's TLS (port/linux/src/posix_update.c)
 MBEDTLS_DIR = Path("port/third_party/mbedtls")
 STB_DIR = Path("port/third_party/stb")
+# the ragdolls' physics (port/linux/game/ragdolls.c, display.ragdolls): Jolt
+# Physics (port/third_party/jolt, MIT, C++17) and its C face
+# (port/linux/game/physics_jolt.cpp), native objects with the host's own C++
+# ABI, the game's units built with HALO_JOLT. Every unit Jolt's own build lists
+# (Jolt/Jolt.cmake), with its defaults: no debug renderer, profiler, object
+# streams or asserts; one thread (JobSystemSingleThreaded, the C face's).
+# Left out: its thread pool and its state recorder, which nothing here uses
+# and which would link the C++ library's threads and streams (its locales
+# call glibc's wide character functions, which linux_link_check.py rejects)
+JOLT_DIR = Path("port/third_party/jolt")
+JOLT_LEFT_OUT = ("Core/JobSystemThreadPool.cpp", "Physics/StateRecorderImpl.cpp")
+JOLT_DEFINES = ["-DNDEBUG", "-DHALO_JOLT"]
+# (C++17, no exceptions or run-time types, as Jolt builds; the same floating
+# point as the rest, no fused multiply-adds; the C++ library's threads'
+# functions called, not weak: the link check rejects weak references no
+# object defines)
+JOLT_CXX_FLAGS = ["-std=c++17", OPTIMISATION, "-g", "-fno-rtti", "-fno-exceptions", "-ffp-contract=off",
+                  "-fno-strict-aliasing", "-D_GLIBCXX_GTHREAD_USE_WEAK=0", "-w"]
+
+
+# Project Ark (port/linux/game/ark_mode.c), an early mode: its units are
+# port/linux/game/ark's, built only with HALO_ARK (configure.py --ark, the
+# 32-bit Linux desktop build). Without it no unit of the game differs.
+ARK_DIR = PORT_DIR / "game" / "ark"
+# (what the mode's units, written for Project Ark's engine, take from this
+# one's in its place: force-included ahead of each of them)
+ARK_PORT_HEADER = ARK_DIR / "h2_port.h"
+
+
+def ark_sources() -> List[Path]:
+    """Project Ark's units (port/linux/game/ark)"""
+    return sorted(ARK_DIR.glob("*.c"))
+
+
+def jolt_sources() -> List[Path]:
+    """Jolt's units as its own build lists them (Jolt/Jolt.cmake's
+    JOLT_PHYSICS_SRC_FILES), and the C face"""
+    text = (JOLT_DIR / "Jolt" / "Jolt.cmake").read_text(encoding="utf-8")
+    block = text[text.index("set(JOLT_PHYSICS_SRC_FILES"):]
+    block = block[:block.index("\n)")]
+    units = [line.strip().replace("${JOLT_PHYSICS_ROOT}/", "") for line in block.splitlines()
+             if line.strip().endswith(".cpp")]
+    return [JOLT_DIR / "Jolt" / unit for unit in units if unit not in JOLT_LEFT_OUT] + [PORT_DIR / "game" / "physics_jolt.cpp"]
+
+
+def jolt_cflags(target: Sequence[str]) -> str:
+    """the flags Jolt and its C face build with, for the target's flags"""
+    return " ".join([*target, *JOLT_CXX_FLAGS, *JOLT_DEFINES, f"-I{JOLT_DIR}"])
+
+
 # internet play's UPnP (port/linux/src/posix_upnp.c)
 MINIUPNPC_DIR = Path("port/third_party/miniupnpc")
 # miniupnpc's own build's definitions (its Makefile), and a static library
@@ -197,9 +279,12 @@ PROFILE_USE_FLAGS = [
 ]
 
 
-# voice chat's codec (port/third_party/opus; network_voice.c): the
-# floating-point library in plain C, its files as sources.txt lists them
+# voice chat's codec (port/third_party/opus; voice.c): the floating-point
+# library in plain C, its files as sources.txt lists them. A build without
+# voice.c (the dedicated server, which relays voice without decoding it)
+# leaves it out too
 OPUS_DIR = Path("port/third_party/opus")
+VOICE_SOURCE = "port/linux/src/voice.c"
 # FFmpeg (LGPL) decodes the movies, which the port has no decoder for
 # (bink_ffmpeg.c implements the SDK's own entry points behind it, and
 # bink_null.c keeps the stubs). The build brings its own, for this target and
@@ -292,6 +377,16 @@ def musl_math_cflags(abi: str) -> str:
 # port/linux/game/ui_map_list.c, map_packs.c; HALO_MAP_LIST), which the
 # original Xbox's build has too (port/xbox/build.py).
 CUSTOM_EDITION_DEFINES = ["-DHALO_CUSTOM_EDITION", "-DHALO_MAP_LIST"]
+# ... and the mods folder (port/linux/game/mods.c, mod_sounds.c and
+# port/linux/src/port_mods.c, which need SDL3 and tomlc17): the desktop
+# builds and Android. A console port that takes CUSTOM_EDITION_DEFINES (the
+# Switch) leaves it out until it builds those units too
+MODS_DEFINES = ["-DHALO_MODS"]
+# ... and on the desktop builds alone (Linux, macOS, Windows and the
+# dedicated server), those maps compressed with Chimera's chimera-compress
+# (port/linux/src/map_compressed.c, with ZSTD_SOURCES). The consoles that
+# play Halo PC maps (the Switch) leave them out, and need no zstd
+COMPRESSED_MAP_DEFINES = ["-DHALO_COMPRESSED_MAPS"]
 
 
 def game_browser_defines(sln: Any) -> List[str]:
@@ -303,6 +398,10 @@ def game_browser_defines(sln: Any) -> List[str]:
     # on the desktop; never a build to ship
     if getattr(sln, "console_limits", False):
         defines.append("-DHALO_CONSOLE_LIMITS")
+    # configure.py --packaged: a package manager's build, which never
+    # updates itself (port/linux/src/packaged_install.h)
+    if getattr(sln, "packaged", False):
+        defines.append("-DHALO_PACKAGED")
     return defines
 
 
@@ -540,6 +639,9 @@ class Linux32Units:
     excluded: Set[str] = field(default_factory=set)
     # more platform units, with the platform layer's flags (after port/linux/src's)
     platform_sources: List[Path] = field(default_factory=list)
+    # more units that see the game as its own sources do, as port/linux/game's
+    # (a console port's own, after those)
+    game_unit_sources: List[Path] = field(default_factory=list)
     # more units with the host's ABI, as posix_*.c (after the platform units)
     native_sources: List[Path] = field(default_factory=list)
     # (the movies' FFmpeg: its compiler flags and its libraries, for the build
@@ -551,12 +653,33 @@ class Linux32Units:
     # the portable build's system root and SDL's headers, after the
     # instruction set, for every unit (PortableSdl.cflags)
     sysroot_flags: List[str] = field(default_factory=list)
+    # the instruction set, in place of march_flag's x86 one (a 32-bit ARM
+    # console's: the Steam Link's)
+    instruction_set: Optional[List[str]] = None
+    # mods' Lua scripts (LUA_DEFINES): the desktop build's, not the server's
+    lua: bool = False
+    # the ragdolls' Jolt Physics (JOLT_DEFINES): the desktop build's, not the
+    # server's
+    jolt: bool = False
+    # Project Ark's units (ARK_DIR, ark_sources): the 32-bit Linux desktop
+    # build's, unless configure.py --no-ark
+    ark: bool = False
+
+
+# the ABI flags only x86 has, which clang rejects for another target: the
+# 32-bit ARM ABI already aligns doubles as MSVC does, and returns a structure
+# of 4 bytes or less in r0
+X86_ABI_FLAGS = ("-malign-double", "-freg-struct-return")
 
 
 def _retarget(flags: List[str], target_flags: List[str]) -> List[str]:
     """flags (LINUX_ABI_FLAGS or POSIX_FLAGS) for another target"""
     assert flags[:len(LINUX_TARGET_FLAGS)] == LINUX_TARGET_FLAGS
-    return [*target_flags, *flags[len(LINUX_TARGET_FLAGS):]]
+    rest = flags[len(LINUX_TARGET_FLAGS):]
+    if not any(flag.startswith(("--target=i686", "--target=i386", "--target=x86")) or flag == "-m32"
+               for flag in target_flags):
+        rest = [flag for flag in rest if flag not in X86_ABI_FLAGS]
+    return [*target_flags, *rest]
 
 
 def linux32_objects(n: Writer, units: Linux32Units, obj_dir: Path, extra_cflags: List[str],
@@ -569,14 +692,17 @@ def linux32_objects(n: Writer, units: Linux32Units, obj_dir: Path, extra_cflags:
     platform_semantics_header = units.platform_semantics_header
     browser_defines = ["-DHALO_GAME_BROWSER"] if units.game_browser else []
     # the instruction set, and the portable build's system root
-    target = [march_flag(sln), *units.sysroot_flags]
+    target = [*(units.instruction_set if units.instruction_set is not None else [march_flag(sln)]),
+              *units.sysroot_flags]
     # (a debug build checks its stack frames, and stops at the first one
     # overrun, as it stops at the first failed assertion; a release build
     # does not, so that an overrun nobody has met cannot end a game)
     abi = " ".join(_retarget(LINUX_ABI_FLAGS, units.target_flags) + target
                    + (["-DHALO_RELEASE"] if getattr(sln, "port_release", False) else ["-fstack-protector-strong"])
-                   + browser_defines + CUSTOM_EDITION_DEFINES + units.extra_flags
-                   + units.ffmpeg[0])
+                   + browser_defines + CUSTOM_EDITION_DEFINES + MODS_DEFINES + COMPRESSED_MAP_DEFINES + units.extra_flags
+                   + units.ffmpeg[0]
+                   + ([*LUA_DEFINES, LUA_INCLUDE] if units.lua else [])
+                   + (["-DHALO_JOLT"] if units.jolt else []))
     port_include = PORT_DIR / "include"
     sdk_flags = f"-idirafter {XDK_INCLUDE}"
     posix_flags = _retarget(POSIX_FLAGS, units.target_flags)
@@ -610,6 +736,8 @@ def linux32_objects(n: Writer, units: Linux32Units, obj_dir: Path, extra_cflags:
         # the headers of the port's own game units (port/linux/game), for
         # the game sources that call them
         f"-iquote {Path(config['game_sources'])}",
+        # (and Project Ark's own, for the game sources' calls into it)
+        *([f"-iquote {ARK_DIR}"] if units.ark else []),
         game_defines_and_includes(config),
         " ".join(feature_defines(sln)),
         sdk_flags,
@@ -620,6 +748,12 @@ def linux32_objects(n: Writer, units: Linux32Units, obj_dir: Path, extra_cflags:
     # sources do (port/linux/game).
     for source in sorted(Path(config["game_sources"]).glob("*.c")):
         add_object(source, game_cflags)
+    for source in units.game_unit_sources:
+        add_object(source, game_cflags)
+    # Project Ark's units (port/linux/game/ark), as port/linux/game's
+    if units.ark:
+        for source in ark_sources():
+            add_object(source, f"{game_cflags} -include {ARK_PORT_HEADER}")
     # the dedicated server's director, with the game browser (server/)
     if units.game_browser:
         for source in sorted(Path("server/src").glob("*.c")):
@@ -640,6 +774,8 @@ def linux32_objects(n: Writer, units: Linux32Units, obj_dir: Path, extra_cflags:
         f"-I{QRCODEGEN_DIR}",
         f"-I{MONOCYPHER_DIR}",
         f"-I{ZLIB_DIR}",
+        f"-I{ZSTD_DIR / 'lib'}",
+        f"-I{OPUS_DIR / 'include'}",
         "-Isource -Isource/cseries",
         sdk_flags,
         *units.include_flags,
@@ -652,6 +788,9 @@ def linux32_objects(n: Writer, units: Linux32Units, obj_dir: Path, extra_cflags:
             continue
         if source.name in ("posix_update.c", "posix_browser.c"):
             add_object(source, f"{posix_cflags} {mbedtls_include}", posix=True)
+        elif source.name == "steam_bridge_pipe.c" and units.game_browser:
+            # (the built-in Steam download, with the game list's TLS: below)
+            add_object(source, f"{platform_cflags} -DHALO_STEAM_CONTENT")
         elif source.name == "posix_upnp.c":
             add_object(source, f"{posix_cflags} -I{MINIUPNPC_DIR / 'include'} -DMINIUPNP_STATICLIB", posix=True)
         elif source.name == "posix_ui_font.c":
@@ -678,6 +817,15 @@ def linux32_objects(n: Writer, units: Linux32Units, obj_dir: Path, extra_cflags:
         add_object(source, " ".join(posix_flags + target + [mbedtls_include,
                                                             f"-I{MBEDTLS_DIR / 'library'}", "-fno-builtin-wcslen",
                                                             "-w"]), posix=True)
+    # the Steam content client (port/linux/src/steam_content;
+    # steam_bridge_pipe.c), with the host's ABI as posix_browser.c, whose
+    # Mbed TLS it shares, and the LZMA SDK's decoder
+    if units.game_browser:
+        steam_content_flags = " ".join([posix_cflags, mbedtls_include, f"-I{ZLIB_DIR}", f"-I{ZSTD_DIR / 'lib'}",
+                                        f"-I{LZMA_DIR}", *ZLIB_DEFINES])
+        for source in sorted((platform_dir / "steam_content").glob("*.c")):
+            add_object(source, steam_content_flags, posix=True)
+        add_object(LZMA_DIR / "LzmaDec.c", " ".join(posix_flags + target + ["-w"]), posix=True)
     # internet play's UPnP (port/third_party/miniupnpc), with the host's
     # ABI as posix_upnp.c, which uses it
     for source in miniupnpc_sources():
@@ -693,6 +841,10 @@ def linux32_objects(n: Writer, units: Linux32Units, obj_dir: Path, extra_cflags:
         add_object(EXPAT_DIR / name, " ".join([abi, "-std=gnu11", f"-I{EXPAT_DIR}", "-w"]))
     # internet play's reliable streams (port/third_party/kcp; p2p.c)
     add_object(KCP_DIR / "ikcp.c", " ".join([abi, "-std=gnu11", "-w"]))
+    # mods' Lua scripts' Lua (port/third_party/lua; lua_scripting.c)
+    if units.lua:
+        for source in lua_sources():
+            add_object(source, " ".join([abi, "-std=gnu11", f"-I{LUA_DIR}", "-w"]))
     # Link Profile's QR code (port/third_party/qrcodegen; browser.c)
     add_object(QRCODEGEN_DIR / "qrcodegen.c", " ".join([abi, "-std=gnu11", "-w"]))
     # internet play's signatures, for public games' listings
@@ -702,10 +854,24 @@ def linux32_objects(n: Writer, units: Linux32Units, obj_dir: Path, extra_cflags:
     # the port's zlib
     for name in ZLIB_SOURCES:
         add_object(ZLIB_DIR / name, " ".join([abi, "-std=gnu11", *ZLIB_DEFINES, "-w"]))
+    # Zstandard's decoder, for compressed Halo PC maps (map_compressed.c)
+    for name in ZSTD_SOURCES:
+        add_object(ZSTD_DIR / name, " ".join([abi, "-std=gnu11", *ZSTD_DEFINES, "-w"]))
+    # voice chat's codec (voice.c)
+    if VOICE_SOURCE not in units.excluded:
+        for source in opus_sources():
+            add_object(source, opus_cflags(abi))
     # the game's sin, pow and the rest, the same on every port
     # (port/include/halo_math.h)
     for source in musl_math_sources():
         add_object(source, musl_math_cflags(abi))
+    # the ragdolls' Jolt Physics, with the host's ABI as the posix_*.c (no
+    # -malign-double, no short wchar_t): the C face takes no double, long or
+    # structure by value (physics_jolt.h)
+    if units.jolt:
+        jolt_flags = jolt_cflags([*units.target_flags, "-fno-pic", *target, "-msse2", "-mfpmath=sse"])
+        for source in jolt_sources():
+            add_object(source, jolt_flags, posix=True)
     return objects
 
 
@@ -716,7 +882,7 @@ def generate_linux_build(n: Writer, sln: Any) -> None:
     config = _load_port_config()
     build_dir: Path = sln.build_dir / "linux"
     obj_dir = build_dir / "obj"
-    output = build_dir / "halo"
+    output = build_dir / "chupathingy"
     cc = sln.linux_cc or "clang"
     prefix_header = PORT_DIR / "include" / "halo_linux_prefix.h"
     semantics_header = build_dir / "halo_msvc_semantics.h"
@@ -817,15 +983,26 @@ def generate_linux_build(n: Writer, sln: Any) -> None:
     sdl_outputs = [build_dir / sdl.libsdl.name, sdl.license] if sdl else []
 
     libs = " ".join(f"-l{lib}" for lib in config.get("libraries", []))
-    libs = " ".join([libs, *ffmpeg_libs]).strip()
+    # (Jolt's use of the C++ library linked in, from the system root's GCC
+    # 10 in a portable build: a player's system needs no 32-bit libstdc++)
+    libs = " ".join(["-l:libstdc++.a", libs, *ffmpeg_libs]).strip()
     units = Linux32Units(sln=sln, config=config, game_browser=getattr(sln, "game_browser", False),
                          semantics_header=semantics_header, platform_semantics_header=platform_semantics_header,
                          embedded_assets=embedded_assets, sysroot_flags=sysroot_cflags,
-                         ffmpeg=(ffmpeg_cflags, ffmpeg_libs),
+                         ffmpeg=(ffmpeg_cflags, ffmpeg_libs), lua=True,
+                         jolt=getattr(sln, "with_ragdolls", True),
+                         ark=getattr(sln, "ark", False),
                          # configure.py --window-rebase: the memory window wherever
                          # HALO_WINDOW_BASE puts it (source/cseries/xbox_address.h), to
                          # test on the desktop what the Switch needs; never a build to ship
-                         extra_flags=["-DHALO_WINDOW_REBASE"] if getattr(sln, "window_rebase", False) else [])
+                         extra_flags=(["-DHALO_WINDOW_REBASE"] if getattr(sln, "window_rebase", False) else [])
+                         # configure.py --packaged and --console-limits (game_browser_defines),
+                         # which the game's own units (source/) take too
+                         + (["-DHALO_PACKAGED"] if getattr(sln, "packaged", False) else [])
+                         + (["-DHALO_CONSOLE_LIMITS"] if getattr(sln, "console_limits", False) else [])
+                         # configure.py --ark: Project Ark, an early mode
+                         # (port/linux/game/ark_mode.c); this build only for now
+                         + (["-DHALO_ARK"] if getattr(sln, "ark", False) else []))
 
     def emit(obj_dir: Path, output: Path, extra_cflags: List[str], extra_ldflags: List[str],
              implicit_inputs: List[Path], validator: Optional[Path] = None) -> None:
@@ -884,7 +1061,7 @@ def generate_linux_build(n: Writer, sln: Any) -> None:
     # simply goes without, and deleting it trains a new one.
     profile = pgo_profile(sln, LINUX_PROFILE, [], cc)
     if pgo_mode(sln) == "train" and profile == LINUX_PROFILE:
-        instrumented = build_dir / "pgo-generate" / "halo"
+        instrumented = build_dir / "pgo-generate" / "chupathingy"
         emit(build_dir / "pgo-generate" / "obj", instrumented, ["-fprofile-generate"], ["-fprofile-generate"], [])
         n.build(
             outputs=profile,

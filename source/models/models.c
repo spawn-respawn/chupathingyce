@@ -73,6 +73,8 @@ symbols in this file:
 #include "game/game.h"
 #include "math/real_math.h"
 #include "objects/objects.h"
+#include "stubbs_mode.h" /* port: port/linux/game/stubbs_mode.c */
+#include "stubbs_regions.h" /* port: port/linux/game/stubbs_regions.c */
 #include "rasterizer/rasterizer.h"
 #include "rasterizer/rasterizer_geometry.h"
 #include "render/render.h"
@@ -87,6 +89,9 @@ symbols in this file:
 #include "items/equipment_definitions.h"
 #include <float.h>
 #include <xtl.h>
+/* port: model tags and static enclosure recognition at map initialization. */
+#include "cache/cache_files.h"
+#include "rasterizer/rasterizer_transparent_geometry.h"
 
 /* ---------- constants */
 
@@ -395,7 +400,8 @@ static void render_model_parts(
 									if (sort_filth_count<MAXIMUM_PARTS_PER_MODEL_GEOMETRY &&
 										sort_filth[sort_filth_count].group_index!=NONE &&
 										!immediate &&
-										(part->next_part_index>0 || part->previous_part_index>0))
+									/* port: part zero can be the head of a link to a nonzero part. */
+									(part->next_part_index>0 || part->previous_part_index>=0))
 									{
 										sort_filth[sort_filth_count].part_index = part_index;
 										sort_filth[sort_filth_count].next_part_index = part->next_part_index;
@@ -540,6 +546,85 @@ void models_fix_powerup_render_bounds(void)
 		{
 			/* Derived tag data only: leave physics, pickup radius and saves intact. */
 			equipment->object.render_bounding_radius = radius;
+		}
+	}
+}
+
+/* port: use native energy-before-glass links, without changing glass passes.
+   Keep authored links and ambiguous/skinned models as they are. */
+static void model_geometry_fix_transparent_part_links(
+	struct model const *model, struct model_geometry *geometry)
+{
+	short i, glass = NONE, energy = NONE, transparent_count = 0;
+	struct model_geometry_part *parts = XBOX_POINTER(struct model_geometry_part, geometry->parts.address);
+
+	if (model->nodes.count != 1 || geometry->parts.count < 2 ||
+		geometry->parts.count > MAXIMUM_PARTS_PER_MODEL_GEOMETRY || !parts)
+	{
+		return;
+	}
+	for (i = 0; i < geometry->parts.count; ++i)
+	{
+		struct shader *shader;
+		struct model_shader_reference const *reference;
+		if (parts[i].flags || parts[i].previous_part_index != NONE || parts[i].next_part_index != NONE ||
+			!VALID_INDEX(parts[i].shader_index, model->shaders.count))
+		{
+			return;
+		}
+		reference = TAG_BLOCK_GET_ELEMENT(&model->shaders, parts[i].shader_index, struct model_shader_reference);
+		shader = shader_definition_get(reference->shader.index);
+		if (shader_type_is_transparent(shader->base.type))
+		{
+			++transparent_count;
+			if (shader->base.type == _shader_type_transparent_glass)
+			{
+				glass = i;
+			}
+			else if (shader->base.type == _shader_type_transparent_generic)
+			{
+				energy = i;
+			}
+		}
+	}
+	if (transparent_count == 2 && glass != NONE && energy != NONE &&
+		rasterizer_transparent_geometry_is_enclosure(
+			shader_definition_get(TAG_BLOCK_GET_ELEMENT(&model->shaders, parts[glass].shader_index, struct model_shader_reference)->shader.index),
+			&parts[glass].vertex_buffer, &parts[glass].triangle_buffer,
+			shader_definition_get(TAG_BLOCK_GET_ELEMENT(&model->shaders, parts[energy].shader_index, struct model_shader_reference)->shader.index),
+			&parts[energy].vertex_buffer))
+	{
+		/* A native link cannot target part zero. These parts have no authored
+		   links; swap their complete descriptors only when glass is part zero. */
+		if (glass == 0)
+		{
+			struct model_geometry_part swap = parts[glass];
+			parts[glass] = parts[energy];
+			parts[energy] = swap;
+			glass = energy;
+			energy = 0;
+		}
+		parts[energy].next_part_index = (char)glass;
+		parts[glass].previous_part_index = (char)energy;
+	}
+}
+
+/* port: the meshes do not change between frames; their links need no cache
+   invalidation beyond loading fresh tags for the next map. */
+void models_fix_transparent_part_links(void)
+{
+	struct tag_iterator iterator;
+	long index;
+
+	tag_iterator_new(&iterator, MODELS_GROUP_TAG);
+	while ((index = tag_iterator_next(&iterator)) != NONE)
+	{
+		struct model *model = model_definition_get(index);
+		long geometry;
+		for (geometry = 0; geometry < model->geometries.count; ++geometry)
+		{
+			model_geometry_fix_transparent_part_links(model,
+				TAG_BLOCK_GET_ELEMENT(&model->geometries, geometry, struct model_geometry));
 		}
 	}
 }
@@ -757,6 +842,34 @@ void model_node_matrices_from_orientations(
 	return;
 }
 
+#ifdef HALO_CONSOLE_MARKER_LOOKUPS
+/* port: the last 128 answers of model_find_marker, by model and the name's
+address (the callers pass string literals and tag strings, whose addresses
+hold). A hit is returned only when the marker it names bears the name asked
+for, so an entry that is stale, torn (another thread asking at once: there
+is no lock) or shared by two lookups can only miss. Forgotten as a map's
+tags go (model_marker_lookups_forget), so a remembered index is always one
+this map's own search found */
+enum
+{
+	MODEL_MARKER_LOOKUPS = 128
+};
+static struct
+{
+	long model_index;
+	char const *name;
+	short marker_index;
+} model_marker_lookups[MODEL_MARKER_LOOKUPS];
+
+void model_marker_lookups_forget(
+	void)
+{
+	csmemset(model_marker_lookups, 0, sizeof(model_marker_lookups));
+
+	return;
+}
+#endif
+
 short model_find_marker(
 	long model_index,
 	char const *name)
@@ -766,6 +879,21 @@ short model_find_marker(
 		struct model *model = model_definition_get(model_index);
 		short lower_bound = 0;
 		short upper_bound = (short)model->markers.count - 1;
+#ifdef HALO_CONSOLE_MARKER_LOOKUPS
+		unsigned long slot = (((unsigned long)model_index * 2654435761UL) ^
+			((unsigned long)(size_t)name >> 2)) % MODEL_MARKER_LOOKUPS;
+
+		if (model_marker_lookups[slot].model_index == model_index && model_marker_lookups[slot].name == name)
+		{
+			short remembered = model_marker_lookups[slot].marker_index;
+
+			if (remembered >= 0 && remembered < model->markers.count &&
+				!_stricmp(name, TAG_BLOCK_GET_ELEMENT(&model->markers, remembered, struct model_marker)->name))
+			{
+				return remembered;
+			}
+		}
+#endif
 
 		while (lower_bound <= upper_bound)
 		{
@@ -778,6 +906,11 @@ short model_find_marker(
 
 			if (comparison == 0)
 			{
+#ifdef HALO_CONSOLE_MARKER_LOOKUPS
+				model_marker_lookups[slot].model_index = model_index;
+				model_marker_lookups[slot].name = name;
+				model_marker_lookups[slot].marker_index = marker_index;
+#endif
 				return marker_index;
 			}
 			if (comparison < 0)
@@ -861,7 +994,7 @@ short model_get_marker_by_name(
 			/* port: a marker on a region or node the model doesn't have is
 			skipped (a map's indices); the permutations passed in are an
 			object's (retail's markers are on regions 5 at most) */
-			if ((region_permutations && instance->region_index>=MAXIMUM_REGIONS_PER_OBJECT) ||
+			if ((region_permutations && instance->region_index>=(stubbs_mode_active() ? STUBBS_MAXIMUM_REGIONS_PER_OBJECT : MAXIMUM_REGIONS_PER_OBJECT)) ||
 				instance->node_index>=MIN(model->nodes.count, MAXIMUM_NODES_PER_MODEL))
 			{
 				model_data_error(model, "marker");
@@ -958,9 +1091,17 @@ static void model_data_error(
 int config_boolean(const char *name);
 unsigned long config_changes(void);
 
+#ifdef HALO_CONSOLE_PERFORMANCE_MODE
+/* port: what performance mode multiplies a model's size on the screen by, 1
+while it is off (halo_console_features.h) */
+real console_performance_model_detail(void);
+#endif
+
 /* port: display.full_model_detail, every model drawn with its most detailed
 geometry wherever it is, not the coarser ones the game swaps in as it gets
 smaller on the screen. Drawing only: the game's state never reads it. */
+#define FULL_MODEL_DETAIL_MAXIMUM_PIXELS 1000.0f
+
 static boolean full_model_detail(
 	void)
 {
@@ -1007,6 +1148,12 @@ void render_model(
 		rasterizer_model_cortana_hack = FALSE;
 	}
 
+#ifdef HALO_CONSOLE_PERFORMANCE_MODE
+	/* port: models count as smaller, so that they go to their coarser
+	geometry sooner and the smallest are not drawn at all */
+	level_of_detail_pixels *= console_performance_model_detail();
+#endif
+
 	if (level_of_detail_pixels>=model->detail_cutoff_pixels[0] || TEST_FLAG(flags, _render_model_shadow_bit))
 	{
 		real_matrix4x3 relative_node_matrices[MAXIMUM_NODES_PER_MODEL];
@@ -1016,7 +1163,7 @@ void render_model(
 		/* port: how many regions the permutations passed in hold (an
 		object's; the default's otherwise) */
 		short region_permutation_count = region_permutation_indices ?
-			MAXIMUM_REGIONS_PER_OBJECT :
+			(stubbs_mode_active() ? STUBBS_MAXIMUM_REGIONS_PER_OBJECT : MAXIMUM_REGIONS_PER_OBJECT) :
 			MAXIMUM_REGIONS_PER_MODEL;
 		/* port: no more nodes than relative_node_matrices holds (a map's count) */
 		short node_count = (short)MIN(model->nodes.count, MAXIMUM_NODES_PER_MODEL);
@@ -1070,7 +1217,21 @@ void render_model(
 		}
 		if (full_model_detail())
 		{
-			geometry_detail_level_index = NUMBER_OF_DETAIL_LEVELS_PER_MODEL-1;
+			/* port: the most detailed level a model gets when it is drawn
+			whole on the screen, not one the game keeps for a camera that is
+			inside or right against it: a cutoff past FULL_MODEL_DETAIL_MAXIMUM_PIXELS
+			marks one, as the cryo tube's on The Pillar of Autumn has (its
+			super high geometry has no Master Chief's head, so the camera in
+			the tube can see out). Such a level is still drawn when the model
+			is that big on the screen. */
+			short full_detail_level_index = NUMBER_OF_DETAIL_LEVELS_PER_MODEL-1;
+
+			while (full_detail_level_index>geometry_detail_level_index &&
+				model->detail_cutoff_pixels[full_detail_level_index]>FULL_MODEL_DETAIL_MAXIMUM_PIXELS)
+			{
+				full_detail_level_index--;
+			}
+			geometry_detail_level_index = full_detail_level_index;
 		}
 		if (rasterizer_debug_options.debug_model_lod!=NONE)
 		{

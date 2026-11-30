@@ -1,6 +1,6 @@
 # Building the server
 
-The releases are built by ChupathingyCE's release workflow; this is for
+The releases are built by Chupathingy's release workflow; this is for
 building one yourself, or working on it.
 
 ## Targets
@@ -13,6 +13,7 @@ On Linux, `configure.py` adds the server targets this machine can link:
 | `ninja server-x86` | `build/server-x86/chupathingyce-server` | a 32-bit x86 machine, or an x86-64 one with 32-bit glibc (as `ninja linux` needs) |
 | `ninja server-arm64` | `build/server-arm64/chupathingyce-server` | a 64-bit ARM machine |
 | `ninja server` | each of the above this machine can link | |
+| `ninja server-windows64` | `build/server-windows64/chupathingyce-server.exe` | Windows, with the 64-bit Windows build's tools (`port/windows/README.md`); not part of `ninja server` |
 
 ```sh
 python3 configure.py --portable --release
@@ -41,7 +42,7 @@ python3 tools/ci_build.py server-x64 release --alpine
 
 It runs Alpine's container of the server's architecture, builds there, and
 leaves the server in `dist/chupathingyce-server-linux-x64/` with its README,
-playlists and license notices. A release's server there is stripped of
+playlists, `LICENSE.txt` and `THIRD-PARTY-NOTICES.txt`. A release's server there is stripped of
 its debug information (about 20 MB instead of 33); a debug build's keeps
 it, and so does `build/server-x64/chupathingyce-server`, for reading a
 crash report's addresses. An x86 container runs on an x86-64 machine;

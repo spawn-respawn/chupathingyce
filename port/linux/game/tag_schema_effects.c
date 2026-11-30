@@ -4,7 +4,9 @@ TAG_SCHEMA_EFFECTS.C
 The schemas (tag_schema.h) of effects, damage, sounds, the interface and the
 globals: effe, jpt!, cdmg, foot, mgs2, trak; snd!, lsnd, snde; the hud's
 (grhi, unhi, wphi, hud#, hudg, hmt , metr); the menus' (DeLa, Soul, vcky),
-fonts and strings (font, str#, ustr); matg and mply.
+fonts and strings (font, str#, ustr); matg and mply. And two of Stubbs the
+Zombie's groups, which Stubbs mode reads: its image effects (imef) and
+vegetation (vege).
 */
 
 /* ---------- headers */
@@ -37,6 +39,9 @@ enum
 	/* periodic_functions.c */
 	NUMBER_OF_PERIODIC_FUNCTIONS = 12,
 
+	/* port/linux/game/stubbs_image_effects.c */
+	MAXIMUM_STUBBS_IMAGE_EFFECT_STAGES = 8,
+
 	/* effects.c */
 	NUMBER_OF_EFFECT_ENVIRONMENTS = 4,
 	NUMBER_OF_EFFECT_DISPOSITIONS = 3,
@@ -57,12 +62,6 @@ enum
 	_sound_compression_xbox_adpcm = 1,
 	/* (an xbox adpcm block, of each channel: sound_dsound_xbox.c) */
 	SOUND_COMPRESSED_BLOCK_SIZE = 36,
-	/* (a pitch range's played permutations are bits of a long:
-	sound_definitions.c, try_to_reset_permutations) */
-	MAXIMUM_PLAYED_PERMUTATIONS_PER_PITCH_RANGE = 32,
-	/* (the sound cache: sound_dsound_xbox.c's SOUND_CACHE_SIZE) */
-	SOUND_CACHE_SIZE = 0x400000,
-
 	/* damage.c */
 	NUMBER_OF_DAMAGE_SIDE_EFFECTS = 4,
 	NUMBER_OF_DAMAGE_CATEGORIES = 13,
@@ -133,7 +132,7 @@ enum
 
 	/* the tool's limits, where the game has none of its own */
 	MAXIMUM_MATERIAL_EFFECTS = 13,
-	MAXIMUM_MATERIALS_PER_MATERIAL_EFFECT = 33,
+	MAXIMUM_MATERIALS_PER_MATERIAL_EFFECT = NUMBER_OF_HALO_MATERIAL_TYPES,
 	MAXIMUM_CAMERA_TRACK_CONTROL_POINTS = 16,
 	MAXIMUM_LIGHT_VOLUME_FRAMES = 2,
 	MAXIMUM_MULTITEXTURE_OVERLAYS_PER_HUD_ELEMENT = 30,
@@ -233,6 +232,33 @@ struct camera_track_definition
 
 typedef char verify_camera_track_control_point_size[sizeof(struct camera_track_control_point) == 0x3C ? 1 : -1];
 typedef char verify_camera_track_definition_size[sizeof(struct camera_track_definition) == 0x30 ? 1 : -1];
+
+/* Stubbs the Zombie's image effects and vegetation, what Stubbs mode reads
+of them (port/linux/game/stubbs_image_effects.c, stubbs_vegetation.c: the
+layouts are theirs). Halo's maps have none */
+struct stubbs_image_effect_stage
+{
+	byte unused0[0x3C];
+	struct tag_reference bitmap;
+	byte unused1[0x58];
+};
+
+struct stubbs_image_effect
+{
+	byte unused0[0x1A0];
+	struct tag_block stages;
+};
+
+struct stubbs_vegetation
+{
+	byte unused0[0x40];
+	struct tag_reference model;
+	real_vector2d spacing;
+};
+
+typedef char verify_stubbs_image_effect_stage_size[sizeof(struct stubbs_image_effect_stage) == 0xA4 ? 1 : -1];
+typedef char verify_stubbs_image_effect_size[sizeof(struct stubbs_image_effect) == 0x1AC ? 1 : -1];
+typedef char verify_stubbs_vegetation_size[sizeof(struct stubbs_vegetation) == 0x58 ? 1 : -1];
 
 /* hud_draw.c's */
 struct number_hud_element_definition
@@ -912,6 +938,38 @@ static struct tag_schema_field const camera_track_fields[] =
 static struct tag_schema_definition const camera_track_schema =
 	TAG_SCHEMA_DEFINITION(camera_track, struct camera_track_definition, camera_track_fields);
 
+/* Stubbs's image effects: their stages (stubbs_image_effects.c draws at
+most 8) and each one's bitmap; its vegetation's model */
+
+static struct tag_schema_field const stubbs_image_effect_stage_fields[] =
+{
+	TAG_SCHEMA_REFERENCE(struct stubbs_image_effect_stage, bitmap, TAG_SCHEMA_GROUPS('bitm')),
+	TAG_SCHEMA_END
+};
+
+static struct tag_schema_definition const stubbs_image_effect_stage_schema =
+	TAG_SCHEMA_DEFINITION(stubbs_image_effect_stage, struct stubbs_image_effect_stage,
+		stubbs_image_effect_stage_fields);
+
+static struct tag_schema_field const stubbs_image_effect_fields[] =
+{
+	TAG_SCHEMA_BLOCK(struct stubbs_image_effect, stages, stubbs_image_effect_stage_schema,
+		MAXIMUM_STUBBS_IMAGE_EFFECT_STAGES),
+	TAG_SCHEMA_END
+};
+
+static struct tag_schema_definition const stubbs_image_effect_schema =
+	TAG_SCHEMA_DEFINITION(stubbs_image_effect, struct stubbs_image_effect, stubbs_image_effect_fields);
+
+static struct tag_schema_field const stubbs_vegetation_fields[] =
+{
+	TAG_SCHEMA_REFERENCE(struct stubbs_vegetation, model, TAG_SCHEMA_GROUPS('mode')),
+	TAG_SCHEMA_END
+};
+
+static struct tag_schema_definition const stubbs_vegetation_schema =
+	TAG_SCHEMA_DEFINITION(stubbs_vegetation, struct stubbs_vegetation, stubbs_vegetation_fields);
+
 /* sound environments (nothing but numbers) */
 
 static struct tag_schema_field const sound_environment_fields[] =
@@ -961,7 +1019,8 @@ static struct tag_schema_field const sound_permutation_fields[] =
 		offsetof(struct sound_pitch_range, permutations), FLAG(_tag_schema_none_bit)),
 	TAG_SCHEMA_RESET(struct sound_permutation, unknown0, NONE),
 	TAG_SCHEMA_RESET(struct sound_permutation, unknown1, 0),
-	TAG_SCHEMA_FILE_DATA(struct sound_permutation, samples, SOUND_CACHE_SIZE),
+	/* (the Xbox's sound cache, the most on every build: halo_port_capacity.h) */
+	TAG_SCHEMA_FILE_DATA(struct sound_permutation, samples, HALO_PORT_XBOX_SOUND_CACHE_SIZE),
 	TAG_SCHEMA_DATA(struct sound_permutation, mouth_data, MAXIMUM_SOUND_MOUTH_DATA_SIZE),
 	TAG_SCHEMA_DATA(struct sound_permutation, subtitle_data, MAXIMUM_SOUND_SUBTITLE_DATA_SIZE),
 	TAG_SCHEMA_END
@@ -1111,8 +1170,8 @@ static struct tag_schema_definition const optional_static_hud_element_schema =
 static struct tag_schema_field const meter_hud_element_fields[] =
 {
 	TAG_SCHEMA_REFERENCE(struct meter_hud_element_definition, meter_bitmap, TAG_SCHEMA_GROUPS('bitm')),
-	TAG_SCHEMA_BLOCK(struct meter_hud_element_definition, multitexture_overlays, multitexture_overlay_schema,
-		MAXIMUM_MULTITEXTURE_OVERLAYS_PER_HUD_ELEMENT),
+	/* (a meter has no multitexture overlays: its min alpha is where the
+	structure had them) */
 	TAG_SCHEMA_END
 };
 
@@ -1986,7 +2045,7 @@ static struct tag_schema_field const game_globals_fields[] =
 	TAG_SCHEMA_BLOCK(struct game_globals, player_information, game_globals_player_information_schema, 1),
 	TAG_SCHEMA_BLOCK(struct game_globals, first_person_interface, game_globals_first_person_interface_schema, 1),
 	TAG_SCHEMA_BLOCK(struct game_globals, falling_damage, game_globals_falling_damage_schema, 1),
-	TAG_SCHEMA_BLOCK(struct game_globals, materials, material_schema, NUMBER_OF_MATERIAL_TYPES),
+	TAG_SCHEMA_BLOCK(struct game_globals, materials, material_schema, NUMBER_OF_HALO_MATERIAL_TYPES),
 	TAG_SCHEMA_CHECK(game_globals_check),
 	TAG_SCHEMA_END
 };
@@ -2022,6 +2081,8 @@ struct tag_schema_group const tag_schema_effect_groups[] =
 	{ 'trak', { NONE, NONE }, &camera_track_schema },
 	{ 'matg', { NONE, NONE }, &game_globals_schema },
 	{ 'mply', { NONE, NONE }, &multiplayer_scenario_descriptions_schema },
+	{ 'imef', { NONE, NONE }, &stubbs_image_effect_schema },
+	{ 'vege', { NONE, NONE }, &stubbs_vegetation_schema },
 	{ 0 }
 };
 
@@ -2166,6 +2227,15 @@ static boolean sound_check(
 	long block_size = SOUND_COMPRESSED_BLOCK_SIZE * (definition->encoding == _sound_encoding_stereo ? 2 : 1);
 	long range_index;
 
+	/* (the flag the Custom Edition loader gives a sound it split, which an
+	impulse sound then plays through: no other map's, ce_resources.c clears
+	it on a Halo PC map's before it splits any) */
+	if (!TEST_FLAG(tag_validate_layout_flags(validation), _tag_schema_layout_pc_header_bit) &&
+		(definition->flags & SOUND_DEFINITION_SPLIT_BY_LOADER_FLAG))
+	{
+		tag_validate_correct(validation, "has the flag only the loader gives a sound it split: cleared");
+		definition->flags &= ~SOUND_DEFINITION_SPLIT_BY_LOADER_FLAG;
+	}
 	if (definition->promotion_sound.index != NONE &&
 		(definition->promotion_count < 0 || definition->longest_permutation_length < 0 ||
 			(definition->longest_permutation_length &&
@@ -2178,7 +2248,7 @@ static boolean sound_check(
 	for (range_index = 0; range_index < definition->pitch_ranges.count; range_index++)
 	{
 		struct sound_pitch_range *range = (struct sound_pitch_range *)xbox_pointer(definition->pitch_ranges.address) + range_index;
-		long most = MIN(range->permutations.count, MAXIMUM_PLAYED_PERMUTATIONS_PER_PITCH_RANGE);
+		long most = range->permutations.count;
 		long permutation_index;
 
 		if (range->permutations.count &&

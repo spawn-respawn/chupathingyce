@@ -74,9 +74,20 @@ int posix_make_directory(const char *path);
 /* whether path itself is a symbolic link (or, on Windows, a junction or
 another reparse point), not following it; 0 if it is not or isn't there */
 int posix_is_link(const char *path);
+/* (POSIX only: a folder's entry by name, from the folder's descriptor, as
+openat's; spv3_installer.c) */
+int posix_make_directory_at(int directory, const char *name);
+int posix_is_link_at(int directory, const char *name);
 /* renames the directory (or link) from to to, which must not exist: one
 move, never a copy; 0 on success */
 int posix_rename_directory(const char *from, const char *to);
+/* the file's data written through to the disk (fsync; F_FULLFSYNC on
+macOS, FlushFileBuffers on Windows); 0 on success */
+int posix_sync(int descriptor);
+/* renames the file from to to in one step, replacing a file there (rename;
+MoveFileExA with MOVEFILE_REPLACE_EXISTING on Windows, whose rename never
+replaces one); 0 on success */
+int posix_replace_file(const char *from, const char *to);
 
 /* directory enumeration; the handle is opaque */
 void *posix_directory_open(const char *path);
@@ -88,6 +99,10 @@ void posix_directory_close(void *directory);
 copies the on-disk spelling into result and returns nonzero if found */
 int posix_find_entry_case_insensitive(const char *directory, const char *name,
 	char *result, posix_ulong result_size);
+
+/* MCC-owned bounded package reads (posix_mcc_preview.c). Returns bytes read,
+ * or zero; metadata paths cannot escape root or traverse links. */
+int posix_mcc_preview_read(const char *root, const char *relative, void *buffer, posix_ulong capacity);
 
 /* ---------- sockets
 
@@ -109,6 +124,8 @@ int posix_socket_recv(int socket, void *buffer, int length, int flags);
 int posix_socket_recvfrom(int socket, void *buffer, int length, int flags,
 	void *address, int *address_length);
 int posix_socket_shutdown(int socket, int how);
+/* the bytes sent and received on every socket since the process started */
+void posix_socket_traffic(unsigned long long *sent, unsigned long long *received);
 int posix_socket_set_nonblocking(int socket, int nonblocking);
 int posix_socket_bytes_available(int socket, posix_ulong *count);
 /* a stream socket sends each write at once (no Nagle delay): the game's
@@ -158,10 +175,22 @@ void posix_upnp_stop_forwarding_udp(unsigned short external_port);
 returns 0 if there is none (always, on Android) */
 int posix_command_line_argument(int index, char *buffer, posix_ulong size);
 posix_ulong posix_process_id(void);
+/* whether a Shift key is held now, asked of the system (no window needed):
+1 or 0, or -1 where the system can't tell (the launcher then asks SDL once
+its window has the keyboard) */
+int posix_shift_key_held(void);
 /* registers this executable as the desktop's handler of links with this
-scheme (scheme://...); returns 0 where there is no such thing (Android,
-whose app declares its links in its manifest). May wait for a program */
+scheme (scheme://...: halo, link_register.h, on Windows, Linux and
+FreeBSD), never in place of another program's: 1 when it is (or already
+was) this game's, -1 when another program's handler was left as it is, 0
+where there is no such thing (Android, whose app declares its links in its
+manifest) or it failed. May wait for a program */
 int posix_register_url_scheme(const char *scheme, const char *description);
+/* registers how Discord starts this executable for a Join of the Discord
+application (digits): discord-<application>, as discord_register.h says
+for each system. Returns a DISCORD_REGISTER_* (DISCORD_REGISTER_NONE where
+there is no such thing: Android, iOS). May wait for a program */
+int posix_register_discord_launch(const char *application);
 /* a random secret of this user's, the same for all their processes, from a
 file that only they can read (made the first time); 1 on success, 0 where
 there is none (always, on Android) */

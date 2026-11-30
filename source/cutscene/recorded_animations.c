@@ -106,6 +106,7 @@ symbols in this file:
 #include "units/unit_control_data.h"
 #include "units/units.h"
 #include "units/vehicles.h"
+#include "mcc_recordings.h" /* port: port/linux/game/mcc_recording_control.c */
 
 /* ---------- constants */
 
@@ -672,7 +673,8 @@ static boolean recorded_animation_play_internal(
 	struct animation_thread_debug *debug;
 	struct animation_playback *playback;
 
-	if (unit_index != NONE)
+	/* port: a unit deleted since the script had it is none (#1861) */
+	if (object_try_and_get(unit_index))
 	{
 		/* port: and not below the block (a script's index) */
 		if (VALID_INDEX(animation_index, global_scenario_get()->recorded_animations.count))
@@ -745,6 +747,10 @@ static boolean recorded_animation_play_internal(
 						(byte const *)xbox_pointer(animation->event_stream.address) + animation->event_stream.size);
 
 					unit_set_actively_controlled(unit_index, TRUE);
+
+					/* port: MCC weapon-only recordings inherit the target's directions.
+					The private playback controller is only available here. */
+					mcc_recording_control_begin(unit_index, animation, &thread->controller);
 					SET_FLAG(
 						thread->flags,
 						_recording_thread_unit_was_controlled_bit,

@@ -37,6 +37,11 @@ boolean network_game_should_accept_remote_connections(
 	void);
 boolean network_game_is_splitscreen_local(
 	void);
+/* port: whether the game this machine hosts takes no remote connection
+(split screen), from before its server's sockets are made: the desktop
+builds bind that game's listeners to this machine alone (xnet.c) */
+boolean network_game_port_hosting_local(
+	void);
 void network_game_set_quickstart_local(
 	void);
 boolean network_game_is_quickstart_local(
@@ -59,6 +64,8 @@ boolean network_game_client_end_frame(
 	void);
 short network_game_client_get_local_machine_index(
 	void);
+boolean network_game_client_local_player_exists(
+	short controller_index);
 void network_game_client_local_player_quit(
 	short controller_index);
 long network_game_get_number_of_games_played(
@@ -76,6 +83,15 @@ boolean create_global_network_game_server(
 /* a client of the distributed netcode (port/linux/NETCODE.md), which
 decides nothing the host does */
 boolean network_game_distributed_client(
+	void);
+/* port: whether this machine hosts a public internet game (open to anyone
+by its invite, no password: what the game list lists) with another machine
+in it, and network.host_cheats is off: the host's console then changes
+nothing of the game (hs.c) and its cheats are put back each tick
+(cheats_network_client_enforce). A LAN game, a private one, a password one
+or one with no one else in it keeps the host's console as ever. FALSE on a
+build without internet hosting */
+boolean network_game_host_cheats_refused(
 	void);
 /**
  * @brief Whether game.start_with_one_player (or its older name,

@@ -217,7 +217,10 @@ struct rasterizer_meter_parameters
 	pixel32 flash_color;
 	boolean flash_color_is_negative;
 	boolean tint_mode_2;
-	byte pad12[2];
+	/* port: a Custom Edition meter's minimum alpha, as a byte (hud_draw.c,
+	hud_meter_custom_edition), or zero */
+	byte port_minimum_alpha;
+	byte pad13;
 	pixel32 tint_color;
 	real gradient;
 };
@@ -234,6 +237,19 @@ typedef char rasterizer_dynamic_geometry_camera_offset_assert[
 
 static void submit_screen_vertex(
 	struct dynamic_screen_vertex const *vertex);
+
+#if defined(HALO_CUSTOM_EDITION) && defined(HALO_CONSOLE_CE_BITMAPS)
+/* the port's: whether a Custom Edition HUD meter's bitmap still has Halo
+PC's channels (halo_port_features.h, HALO_CONSOLE_CE_BITMAPS) */
+boolean platform_ce_meter_in_pc_channels(
+	struct bitmap_data const *bitmap);
+#elif defined(HALO_CUSTOM_EDITION)
+/* every other build leaves a Custom Edition meter's bitmap in Halo PC's
+channels (ce_hud.c) */
+extern boolean ce_hud_bitmap_is_meter(
+	void const *bitmap);
+#define platform_ce_meter_in_pc_channels(bitmap) ce_hud_bitmap_is_meter(bitmap)
+#endif
 
 /* ---------- globals */
 
@@ -328,6 +344,13 @@ void _rasterizer_psuedo_dynamic_screen_quad_draw(
 		vertex_constants[1] = 0.0f;
 		vertex_constants[2] = 0.0f;
 		vertex_constants[3] = normalized_offset.i - (1.0f / width + 1.0f);
+#ifdef HALO_CONSOLE_ANAMORPHIC_SCREEN
+		/* port: the menus' columns centered, as their text is
+		(rasterizer_interface_begin): the menus' pictures, frames, fades and
+		button icons are drawn here, and without it they sat a sixth of the
+		screen left of their text */
+		vertex_constants[3] += 2.0f * rasterizer_interface_offset_x() / width;
+#endif
 		vertex_constants[4] = 0.0f;
 		vertex_constants[5] = -2.0f * (1.0f / height);
 		vertex_constants[6] = 0.0f;
@@ -394,12 +417,16 @@ void _rasterizer_psuedo_dynamic_screen_quad_draw(
 			global_d3d_device,
 			map_index,
 			D3DTSS_ADDRESSU,
-			parameters->map_wrapped[map_index] ? D3DTADDRESS_WRAP : D3DTADDRESS_CLAMP);
+			/* port: 2, mirrored across (a full-screen HUD bitmap carried
+			past its 4:3 edges: hud_draw.c) */
+			parameters->map_wrapped[map_index] == 2 ? D3DTADDRESS_MIRROR :
+				parameters->map_wrapped[map_index] ? D3DTADDRESS_WRAP : D3DTADDRESS_CLAMP);
 		IDirect3DDevice8_SetTextureStageState(
 			global_d3d_device,
 			map_index,
 			D3DTSS_ADDRESSV,
-			parameters->map_wrapped[map_index] ? D3DTADDRESS_WRAP : D3DTADDRESS_CLAMP);
+			parameters->map_wrapped[map_index] == 2 ? D3DTADDRESS_CLAMP :
+				parameters->map_wrapped[map_index] ? D3DTADDRESS_WRAP : D3DTADDRESS_CLAMP);
 		IDirect3DDevice8_SetTextureStageState(
 			global_d3d_device,
 			map_index,
@@ -482,6 +509,90 @@ void _rasterizer_psuedo_dynamic_screen_quad_draw(
 
 		pixel_shader.final_combiner_inputs_abcd = 0x0C180000;
 		pixel_shader.final_combiner_inputs_efg = 0x00001C00;
+
+#ifdef HALO_CUSTOM_EDITION
+		/* port: a Custom Edition map's meter whose bitmap is in Halo PC's
+		channels (platform_ce_meter_in_pc_channels: every Halo PC order
+		meter's on the desktop's builds, whose bitmaps are drawn as they
+		are, so a static element drawing the same bitmap keeps its colors;
+		on a console that swaps a 32-bit one's channels as it loads, a
+		compressed one's, as Custom Edition's own shield and health meters
+		are): the fill order is in its alpha and its shape in its color, so
+		the meter reads them from there. The fill order is compared where
+		the color was (stage 0) and makes the edge (stage 2); the shape,
+		where alpha was, darkens the color (the final combiner) and, as the
+		alpha kill no longer can, leaves the screen as it was outside the
+		meter: the alpha that scales what's behind goes from 1 where there's
+		no shape to the meter's where the shape reaches its minimum alpha
+		(hud_draw.c, hud_meter_custom_edition: as Chimera's meter shader
+		fades it; a fifth stage scales the shape by 1 over that, from a
+		quarter's 4 at most, and a sixth fades) */
+		if (platform_ce_meter_in_pc_channels(parameters->map[0]))
+		{
+			real minimum_alpha = meter->port_minimum_alpha ?
+				(real)meter->port_minimum_alpha / (real)UNSIGNED_CHAR_MAX : 1.0f;
+
+			IDirect3DDevice8_SetTextureStageState(
+				global_d3d_device,
+				0,
+				D3DTSS_ALPHAKILL,
+				D3DTALPHAKILL_DISABLE);
+
+			pixel_shader.combiner_count = 0x00011106;
+			pixel_shader.alpha_inputs[0] = 0x12181218;
+			pixel_shader.rgb_inputs[0] = 0x1120F820;
+			pixel_shader.alpha_inputs[2] = 0x1820B220;
+
+			/* r1.a = 4 * t0.b * c0.a (1 / minimum alpha), up to 1 */
+			pixel_shader.constant_0[4] =
+				real_alpha_to_pixel32(PIN(0.25f / MAX(minimum_alpha, 0.25f), 0.0f, 1.0f));
+			pixel_shader.alpha_inputs[4] = 0x08110000;
+			pixel_shader.alpha_outputs[4] = 0x000200D0;
+			pixel_shader.rgb_inputs[4] = 0x00000000;
+			pixel_shader.rgb_outputs[4] = 0x00000000;
+			/* r0.a = (1 - r1.a) * 1 + r1.a * r0.a */
+			pixel_shader.alpha_inputs[5] = 0x3D201D1C;
+			pixel_shader.alpha_outputs[5] = 0x00000C00;
+			pixel_shader.rgb_inputs[5] = 0x00000000;
+			pixel_shader.rgb_outputs[5] = 0x00000000;
+
+			pixel_shader.final_combiner_inputs_abcd = 0x0C080000;
+		}
+#endif
+#ifndef HALO_CONSOLE_NO_SMOOTH_METER_EDGES
+#ifdef HALO_CUSTOM_EDITION
+		else
+#endif
+		/* port: a filtered meter (hud_point_sampled, hud_draw.c: the HUD
+		drawn larger than the Xbox's 640x480) samples texels on its shape's
+		edges that are partly outside it, whose alpha is above 0, so the
+		alpha kill keeps them. The final combiner scales the meter's color by
+		that alpha, but the screen behind was scaled by the background's or
+		the tint's alpha (darker than 1) as much there as inside, so each
+		edge pixel darkened the screen without the color that goes with it,
+		and each health unit had a dark outline (#854). Two more stages fade
+		that darkening out over the edge: how much of the pixel is in the
+		shape is taken as four times its alpha, up to 1 (r1.a), and the screen
+		is scaled by 1 where none of it is and by the Xbox's alpha where all
+		of it is. A texel inside the shape (alpha a quarter or more) draws as
+		before; point sampled, every texel the alpha kill keeps is inside, and
+		the meter keeps the Xbox's four stages. A console's build keeps them
+		in every case (halo_port_features.h), as retail drew its meters. */
+		if (!parameters->point_sampled)
+		{
+			pixel_shader.combiner_count = 0x00011106;
+			/* r1.a = 4 * t0.a, up to 1 */
+			pixel_shader.alpha_inputs[4] = 0x18200000;
+			pixel_shader.alpha_outputs[4] = 0x000200D0;
+			pixel_shader.rgb_inputs[4] = 0x00000000;
+			pixel_shader.rgb_outputs[4] = 0x00000000;
+			/* r0.a = (1 - r1.a) * 1 + r1.a * r0.a */
+			pixel_shader.alpha_inputs[5] = 0x3D201D1C;
+			pixel_shader.alpha_outputs[5] = 0x00000C00;
+			pixel_shader.rgb_inputs[5] = 0x00000000;
+			pixel_shader.rgb_outputs[5] = 0x00000000;
+		}
+#endif
 	}
 	else if (parameters->map[0])
 	{
@@ -648,12 +759,35 @@ void _rasterizer_psuedo_dynamic_screen_quad_draw(
 		SCREEN_GEOMETRY_VERTEX_TYPE,
 		SCREEN_GEOMETRY_VERTEX_SHADER_PERMUTATION);
 
+	/* port: a meter flashing glows past paper white, with display.hdr
+	(port/linux/src/d3d8_gl.c, xgpu_tone_map.h) */
+	halo_hdr_draw_kind(meter && (meter->flash_color & 0x00FFFFFF) && !meter->flash_color_is_negative ?
+		HALO_HDR_KIND_HUD_GLOW : HALO_HDR_KIND_NONE);
 	IDirect3DDevice8_Begin(global_d3d_device, D3DPT_TRIANGLEFAN);
 	for (vertex_index = 0; vertex_index < NUMBER_OF_VERTICES_PER_QUADRILATERAL; vertex_index++)
 	{
 		submit_screen_vertex(&vertices[vertex_index]);
 	}
 	IDirect3DDevice8_End(global_d3d_device);
+	halo_hdr_draw_kind(HALO_HDR_KIND_NONE);
+
+	/* port: a meter's stages past the Xbox's four (the smoothed edges' and a
+	Halo PC meter's, above) taken back out of the shared pixel shader, which
+	the Xbox's four-stage meter left empty there. The model shader reuses it
+	and sets only the color half of stages 4 and 5 (rasterizer_xbox_models.c),
+	so a meter's alpha there went on into the next frame's models: r1.a, their
+	reflection mask, became four times the base map's alpha, and the models
+	were drawn as chrome */
+	if (meter)
+	{
+		for (combiner_index = 4; combiner_index < 6; combiner_index++)
+		{
+			pixel_shader.alpha_inputs[combiner_index] = 0;
+			pixel_shader.alpha_outputs[combiner_index] = 0;
+			pixel_shader.rgb_inputs[combiner_index] = 0;
+			pixel_shader.rgb_outputs[combiner_index] = 0;
+		}
+	}
 
 	IDirect3DDevice8_SetTextureStageState(
 		global_d3d_device,
@@ -662,6 +796,27 @@ void _rasterizer_psuedo_dynamic_screen_quad_draw(
 		D3DTALPHAKILL_DISABLE);
 
 	return;
+}
+
+/* port: the depth the transparent queue sorts a run of sprites of this
+shader at, its centroid there (the group's z_sort, below), so that
+render_particles can cut a run where the queue's other groups sort */
+real rasterizer_dynamic_unlit_geometry_z_sort(
+	struct shader const *shader,
+	real_point3d const *centroid)
+{
+	real_vector3d forward;
+	real z_sort;
+
+	vector_from_points3d(&global_window_parameters.camera.position, centroid, &forward);
+	z_sort = -dot_product3d(&global_window_parameters.camera.forward, &forward);
+	if (shader->base.type == _shader_type_effect &&
+		TEST_FLAG(SHADER_GET_EFFECT(shader)->flags, _shader_effect_sort_bias_bit))
+	{
+		z_sort += SHADER_EFFECT_SORT_BIAS;
+	}
+
+	return z_sort;
 }
 
 void _rasterizer_dynamic_unlit_geometry_draw(
@@ -675,7 +830,6 @@ void _rasterizer_dynamic_unlit_geometry_draw(
 	unsigned long geometry_flags)
 {
 	struct transparent_geometry_group *group;
-	real_vector3d forward;
 	real_plane3d zero_plane;
 	static boolean warned = FALSE;
 
@@ -704,8 +858,6 @@ void _rasterizer_dynamic_unlit_geometry_draw(
 		52,
 		centroid);
 
-	vector_from_points3d(&global_window_parameters.camera.position, centroid, &forward);
-
 	group = rasterizer_transparent_geometry_new_group();
 	if (group)
 	{
@@ -727,7 +879,9 @@ void _rasterizer_dynamic_unlit_geometry_draw(
 		group->dynamic_vertex_buffer_index = dynamic_vertex_buffer_index;
 		group->vertex_buffer = NULL;
 		group->lightmap = primary_map;
-		group->z_sort = -dot_product3d(&global_window_parameters.camera.forward, &forward);
+		/* port: (rasterizer_dynamic_unlit_geometry_z_sort, the bias below
+		with it) */
+		group->z_sort = rasterizer_dynamic_unlit_geometry_z_sort(shader, centroid);
 		group->centroid = *centroid;
 		group->plane = zero_plane;
 		group->model_base_map_scale.i = group->model_base_map_scale.j = 1.0f;
@@ -736,16 +890,16 @@ void _rasterizer_dynamic_unlit_geometry_draw(
 		group->active_camouflage_transparent_source_object_index = 0;
 		group->cortana_hack = FALSE;
 
-		if (shader->base.type == _shader_type_effect &&
-			TEST_FLAG(SHADER_GET_EFFECT(shader)->flags, _shader_effect_sort_bias_bit))
-		{
-			group->z_sort += SHADER_EFFECT_SORT_BIAS;
-		}
-
 		group->node_matrices = NULL;
 		group->node_matrix_count = 0;
 		group->lighting = NULL;
 		group->animation = NULL;
+		/* port: the radius the shader holds now, its run's (render_particles
+		and particle_systems set it before each run; the zsprite draw reads it
+		later, when the shader holds the last run's) */
+		rasterizer_transparent_geometry_group_set_secondary_map_radius(
+			group,
+			SHADER_GET_EFFECT(shader)->secondary_map_radius);
 
 		if (rasterizer_debug_options.statistics_mode == _rasterizer_statistics_mode_geometry)
 		{

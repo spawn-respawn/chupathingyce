@@ -28,12 +28,19 @@ A campaign or multiplayer map gets them too, for its in-game pause menu's
 SETTINGS (pause_patch): there the map's tags they name that it has not
 (ui.map's pictures, sounds and screens) are none, a missing picture drawn
 blank, and on a multiplayer map no screen pauses the game (a network game's
-clock runs on).
+clock runs on). On the desktop builds a frame of one of ui.map's pictures is
+made from ui.map's copy in the cache instead, as the main menu's build found
+it (ui_frame_make), so that the settings' pictures show in a game as they do
+from the main menu; also where the map has a picture of that name, as an MCC
+or Custom Edition map has (MCC's or Halo PC's own, a keyboard and a mouse).
 */
 
 #include "cseries.h"
+#include "cseries_windows.h"
 #include "bitmaps/bitmap_group.h"
+#include "bitmaps/bitmaps.h"
 #include "tag_files/tag_groups.h"
+#include "cache/cache_files.h"
 #include "text/text_group.h"
 #include "rasterizer/xbox/rasterizer_xbox_hardware_bitmaps.h"
 
@@ -55,11 +62,15 @@ clock runs on).
 void platform_log(char const *format, ...);
 char const *config_string(char const *name);
 int platform_display_resolutions(long *widths, long *heights, int maximum);
+int platform_display_native_size(long *width, long *height);
 int platform_window_sizes(long *widths, long *heights, int maximum);
 int platform_audio_device_names(char const **names, int maximum);
 
 /* the game's network server (this machine hosts: network_game_globals.c) */
 void *global_network_game_server_get(void);
+/* (game.c's, and its _game_connection_network_client: a joined machine) */
+short game_connection(void);
+enum { GAME_CONNECTION_NETWORK_CLIENT = 1, GAME_CONNECTION_NETWORK_SERVER = 2 };
 /* whether the pause menu has CHANGE TEAMS (team_change.c) */
 boolean team_change_pause_offered(void);
 int config_boolean(char const *name);
@@ -67,6 +78,11 @@ int config_boolean(char const *name);
 /* cache_files.c's (port) */
 void *cache_files_tag_instances(long *count);
 void cache_files_set_tag_instances(void *instances, long count);
+/* (the desktop builds: ui.map's pictures made in a game map from its copy
+in the cache, ui_frame_make) */
+#if !defined(HALO_CONSOLE) && !defined(HALO_XBOX_CONSOLE)
+#define UI_FRAMES_FROM_CACHE
+#endif
 
 /* the game's (port) */
 char *tag_get_name(long tag_index);
@@ -93,10 +109,17 @@ adds to */
 #define MULTIPLAYER_COLLECTION "ui\\shell\\multiplayer"
 /* a campaign map's pause screen, which pause_patch adds to */
 #define SOLO_PAUSE_SCREEN "ui\\shell\\solo_game\\pause_game\\pause_game"
-/* the tags pause_patch adds: four buttons and their texts, and the middle
+/* two players' campaign pause screen (a joined co-op game's loses its REVERT
+and RESTART: pause_patch) */
+#define SOLO_SPLIT_PAUSE_SCREEN "ui\\shell\\solo_game\\pause_game\\pause_game_split_screen"
+/* a Custom Edition map's CHANGE SETTINGS, which pause_row_replaced takes out
+(the Halo PC screen it opens is in no map) */
+#define CUSTOM_CHANGE_SETTINGS_BUTTON "ui\\shell\\multiplayer_game\\pause_game\\change_settings_button"
+/* the tags pause_patch adds: six buttons and their texts, and the middle
 and bottom parts of the stock box's pieces, a widget and a bitmap each (the
-campaign's has six pieces) */
-#define PAUSE_PATCH_TAGS (8 + 4 * 6)
+campaign's has six pieces); on a joined co-op machine, two players' screen's
+own copy of the box and its pieces (pause_box_unshare) and their parts too */
+#define PAUSE_PATCH_TAGS (12 + 4 * 6 + 1 + 6 + 4 * 6)
 /* what a frame of ui.map's is drawn as in a game map, which has not got it */
 #define BLANK_PNG "ce/port/blank__0.png"
 #define UI_WIDGET_DEFINITION_TAG 'DeLa'
@@ -112,7 +135,11 @@ enum
 {
 	_bitmap_type_2d = 0,
 	_bitmap_format_a8r8g8b8 = 11,
+	_bitmap_format_dxt1 = 14,
+	_bitmap_format_dxt5 = 16,
 	_bitmap_has_power_of_two_dimensions_bit = 0,
+	_bitmap_compressed_bit = 1,
+	_bitmap_allocated_bit = 6,
 };
 
 enum
@@ -151,17 +178,7 @@ enum
 
 /* ---------- structures */
 
-struct cache_file_tag_instance
-{
-	long group_tag;
-	long parent_group_tags[2];
-	long tag_index;
-	/* Xbox addresses (as in cache_files.c) */
-	XPTR(char) name;
-	XPTR(void) base_address;
-	unsigned long unused[2];
-};
-
+/* (struct cache_file_tag_instance: tag_groups.h) */
 typedef char verify_cache_file_tag_instance_size[
 	sizeof(struct cache_file_tag_instance) == 0x20 ? 1 : -1];
 
@@ -380,7 +397,8 @@ static char const *const port_function_names[] =
 	"port map list back",
 	"port pause end game",
 	"port pause change teams",
-	"port pause controls", "controller screen init", "controller screen defaults", "controller begin binding",
+	"port pause moderation",
+	"port pause controls", "port pause guide", "port about open", "port delta open", "controller screen init", "controller screen defaults", "controller begin binding",
 	"port coop begin", "port coop player 2 list initialize", "port coop player 2",
 	"port lobby open", "port lobby add player", "port lobby join", "port lobby leave",
 	"port lobby player list initialize", "port lobby player choose",
@@ -401,7 +419,7 @@ static char const *const port_function_names[] =
 	"port password init", "port password edit", "port password join", "port password back",
 	/* (the Chupathingy menus' GAME SETUP and game type editor) */
 	"port host init", "port host row a", "port host row left", "port host row right", "port host defaults",
-	"port host edit", "port host back",
+	"port host edit", "port host back", "port host page previous", "port host page next", "port host page",
 	/* (Delta Profile: its sections' A, B, Y and X, and Gearbox's Select
 	Profile's DELTA) */
 	"port delta profile choose", "port delta profile back", "port delta profile refresh", "port delta profile copies",
@@ -409,6 +427,10 @@ static char const *const port_function_names[] =
 	/* (the settings screens' nested lists, and Controls Setup's) */
 	"port settings views init", "port settings view", "port settings back", "port settings accept",
 	"port controls init", "port controls defaults", "port controls accept", "port controls closed",
+	/* (SETUP: menu_functions.c) */
+	"port setup open",
+	/* (Network Setup's INSTALL UPDATE: menu_functions.c) */
+	"port update install",
 };
 
 /* the PC version's game data functions that the Xbox's have not, from
@@ -438,6 +460,14 @@ static char const *const port_game_data_input_names[] =
 	"port delta profile update",
 	/* (Controls Setup's rows and help) */
 	"port controls update",
+	/* (the Chupathingy main menu's logo, taped over or not) */
+	"port duct tape logo",
+};
+
+struct menu_block_range
+{
+	unsigned long start;
+	unsigned long end;
 };
 
 static struct
@@ -445,6 +475,10 @@ static struct
 	/* what is let go when the map unloads */
 	void **blocks;
 	long block_count;
+	/* where they are (as tags address them) and how large, sorted by
+	where once pc_menu_owns asks (sorted_count of them) */
+	struct menu_block_range *ranges;
+	long sorted_count;
 	struct bitmap_data **bitmaps;
 	long bitmap_count;
 	struct menu_frame_placement *placements;
@@ -454,9 +488,18 @@ static struct
 	struct pc_menu_setting *settings;
 	long setting_count;
 	boolean loaded;
+	/* the Xbox's menus: only the pause menu's buttons added (pause_patch_xbox) */
+	boolean pause_buttons;
 	/* (display.menus "chupathingy": its main menu, the Xbox's screens after a
 	network game) */
 	boolean chupathingy;
+#ifdef HALO_GAME_BROWSER
+	/* System Link's list, which ends with a DIRECT IP row, and the screen
+	that row opens (system_link_direct_ip_patch) */
+	boolean system_link_direct_ip;
+	long system_link_list;
+	long system_link_direct_ip_screen;
+#endif
 	char root[300];
 #ifdef HALO_64BIT
 	/* the name of an empty reference, inside the Xbox address space as the
@@ -487,6 +530,39 @@ static struct
 	boolean campaign_map;
 } build;
 
+#ifdef UI_FRAMES_FROM_CACHE
+/* ui.map's frames that the menu files name, as the main menu's build found
+them (each picture's fields), and the ui.map they are of (its checksum): in
+a game map, which has not got them, each is made from ui.map's copy in the
+cache (ui_frame_make). Kept from one map to the next, found again at each
+main menu */
+#define MAXIMUM_UI_FRAMES 64
+#define UI_FRAME_NAME_SIZE 192
+/* (the most of a frame's pixels read: a 1024 square's 32 bits) */
+#define MAXIMUM_UI_FRAME_BYTES (4 * 1024 * 1024)
+/* ui.map's copy in the cache: the main menu's cache file, which no game map
+is copied into (cache_files_windows.c's cache_files_initialize and
+cached_map_file_get_path), and where its header says its length, name and
+checksum (the Xbox's cache file header) */
+#define UI_MAP_CACHE_FILE "z:\\cache002.map"
+#define UI_MAP_HEADER_SIZE 0x800
+#define UI_MAP_HEADER_LENGTH_OFFSET 0x08
+#define UI_MAP_HEADER_NAME_OFFSET 0x20
+#define UI_MAP_HEADER_NAME_SIZE 0x20
+#define UI_MAP_HEADER_CHECKSUM_OFFSET 0x64
+static struct
+{
+	unsigned long checksum;
+	long count;
+	struct ui_frame
+	{
+		char map[UI_FRAME_NAME_SIZE];
+		long index;
+		struct bitmap_data bitmap;
+	} frames[MAXIMUM_UI_FRAMES];
+} ui_frames;
+#endif
+
 /* ---------- private code */
 
 /* (the game's allocator, which malloc and free are here: cseries.h) */
@@ -510,6 +586,20 @@ static void *allocate(long size)
 			return NULL;
 		}
 		menu_tags.blocks = blocks;
+	}
+	{
+		struct menu_block_range *ranges = realloc(menu_tags.ranges,
+			(menu_tags.block_count + 1) * sizeof(*menu_tags.ranges));
+
+		if (!ranges)
+		{
+			free(block);
+			build.failed = TRUE;
+			return NULL;
+		}
+		menu_tags.ranges = ranges;
+		ranges[menu_tags.block_count].start = (unsigned long)XBOX_ADDRESS(block);
+		ranges[menu_tags.block_count].end = ranges[menu_tags.block_count].start + (unsigned long)(size > 0 ? size : 1);
 	}
 	menu_tags.blocks[menu_tags.block_count++] = block;
 	return block;
@@ -824,7 +914,23 @@ static long spinner_split(struct halo_menu_widget const *widget, boolean values,
 		return count;
 	}
 	if (widget->setting && !strcmp(widget->setting, "display.resolution"))
+	{
+#ifdef HALO_GUIDE
+		/* (NATIVE shown as the display's own size, as the sizes after it
+		are, so a display larger than they are shows as larger; the
+		spinner has no room for both) */
+		long native_width, native_height;
+		char *native;
+
+		if (!values && count >= 1 && platform_display_native_size(&native_width, &native_height) &&
+			(native = allocate(32)) != NULL)
+		{
+			snprintf(native, 32, "%ld x %ld", native_width, native_height);
+			pieces[0] = native;
+		}
+#endif
 		added = platform_display_resolutions(widths, heights, (int)(MAXIMUM_STRINGS - count));
+	}
 	else if (widget->setting && !strcmp(widget->setting, "display.window_size"))
 	{
 		added = platform_window_sizes(widths, heights, MAXIMUM_STRINGS);
@@ -847,6 +953,147 @@ static long spinner_split(struct halo_menu_widget const *widget, boolean values,
 	}
 	return count;
 }
+
+/* a frame of ui.map's scaled to a size of the file's: the texture stays
+ui.map's, drawn smaller or larger (ui_widget.c, pc_menu_frame_placement) */
+static void frame_placement_add(struct bitmap_data const *bitmap, struct halo_menu_frame const *data)
+{
+	if (data->width > 0 && data->height > 0 && data->width <= 2048 && data->height <= 2048)
+	{
+		struct menu_frame_placement *placements = realloc(menu_tags.placements,
+			(menu_tags.placement_count + 1) * sizeof(*menu_tags.placements));
+
+		if (placements)
+		{
+			menu_tags.placements = placements;
+			placements[menu_tags.placement_count].bitmap = bitmap;
+			placements[menu_tags.placement_count].x = (short)PIN(data->x, -2048, 2048);
+			placements[menu_tags.placement_count].y = (short)PIN(data->y, -2048, 2048);
+			placements[menu_tags.placement_count].width = (short)data->width;
+			placements[menu_tags.placement_count].height = (short)data->height;
+			placements[menu_tags.placement_count].texel_y = 0;
+			menu_tags.placement_count++;
+		}
+	}
+}
+
+#ifdef UI_FRAMES_FROM_CACHE
+/* size bytes at offset of ui.map's copy in the cache, if it is still the
+ui.map of that checksum, and they are all in it */
+static boolean ui_map_read(unsigned long checksum, long offset, long size, void *buffer)
+{
+	byte header[UI_MAP_HEADER_SIZE];
+	HANDLE file = CreateFileA(UI_MAP_CACHE_FILE, GENERIC_READ, FILE_SHARE_READ, NULL,
+		OPEN_EXISTING, 0, NULL);
+	unsigned long bytes_read = 0, header_checksum;
+	long length;
+	boolean result = FALSE;
+
+	if (file == INVALID_HANDLE_VALUE)
+		return FALSE;
+	if (ReadFile(file, header, sizeof(header), &bytes_read, NULL) && bytes_read == sizeof(header))
+	{
+		memcpy(&length, header + UI_MAP_HEADER_LENGTH_OFFSET, sizeof(length));
+		memcpy(&header_checksum, header + UI_MAP_HEADER_CHECKSUM_OFFSET, sizeof(header_checksum));
+		header[UI_MAP_HEADER_NAME_OFFSET + UI_MAP_HEADER_NAME_SIZE - 1] = 0;
+		if (!strcmp((char const *)header + UI_MAP_HEADER_NAME_OFFSET, "ui") && header_checksum == checksum &&
+			offset >= UI_MAP_HEADER_SIZE && size > 0 && length > 0 && offset <= length - size &&
+			SetFilePointer(file, offset, NULL, FILE_BEGIN) != INVALID_SET_FILE_POINTER &&
+			ReadFile(file, buffer, (unsigned long)size, &bytes_read, NULL) && bytes_read == (unsigned long)size)
+		{
+			result = TRUE;
+		}
+	}
+	CloseHandle(file);
+	return result;
+}
+
+/* the main menu's build: a frame of ui.map's, as it found it, noted for the
+game maps' builds (ui_frame_make) */
+static void ui_frame_note(struct halo_menu_frame const *data, struct bitmap_data const *bitmap)
+{
+	long index;
+
+	if (strlen(data->map) >= UI_FRAME_NAME_SIZE)
+		return;
+	for (index = 0; index < ui_frames.count; index++)
+	{
+		if (ui_frames.frames[index].index == data->index && !strcmp(ui_frames.frames[index].map, data->map))
+			return;
+	}
+	if (ui_frames.count >= MAXIMUM_UI_FRAMES)
+		return;
+	strcpy(ui_frames.frames[ui_frames.count].map, data->map);
+	ui_frames.frames[ui_frames.count].index = data->index;
+	memcpy(&ui_frames.frames[ui_frames.count].bitmap, bitmap, sizeof(*bitmap));
+	ui_frames.count++;
+}
+
+/* a game map's build: a frame of ui.map's, which the map has not got, made
+a texture of its own from ui.map's copy in the cache, as the main menu's
+build found it. Only a 2D picture of DXT blocks (ui.map's pictures are),
+which are stored as they are drawn; its fields are the cache's (ui.map's
+own data), so they are checked. FALSE if it can't be: drawn blank */
+static boolean ui_frame_make(struct bitmap_data *bitmap, struct halo_menu_frame const *data, long tag_index)
+{
+	struct ui_frame const *frame = NULL;
+	long index, size;
+	void *pixels;
+
+	for (index = 0; index < ui_frames.count && !frame; index++)
+	{
+		if (ui_frames.frames[index].index == data->index && !strcmp(ui_frames.frames[index].map, data->map))
+			frame = &ui_frames.frames[index];
+	}
+	if (!frame)
+		return FALSE;
+	memcpy(bitmap, &frame->bitmap, sizeof(*bitmap));
+	if (bitmap->type != _bitmap_type_2d || bitmap->depth != 1 ||
+		!TEST_FLAG(bitmap->flags, _bitmap_compressed_bit) ||
+		bitmap->format < _bitmap_format_dxt1 || bitmap->format > _bitmap_format_dxt5 ||
+		bitmap->width < 4 || bitmap->height < 4 || bitmap->width > 2048 || bitmap->height > 2048 ||
+		(bitmap->width & (bitmap->width - 1)) || (bitmap->height & (bitmap->height - 1)) ||
+		bitmap->mipmap_count < 0 || bitmap->mipmap_count > 11)
+	{
+		return FALSE;
+	}
+	/* (its pixels its own, not the texture cache's) */
+	bitmap->flags = (short)(FLAG(_bitmap_has_power_of_two_dimensions_bit) | FLAG(_bitmap_compressed_bit) |
+		FLAG(_bitmap_allocated_bit));
+	bitmap->tag_index = tag_index;
+	bitmap->cache_block_index = NONE;
+	bitmap->base_address = XBOX_NULL;
+	bitmap->hardware_format = XBOX_NULL;
+	size = bitmap_get_pixel_data_size(bitmap);
+	if (size <= 0 || size > MAXIMUM_UI_FRAME_BYTES || size > frame->bitmap.pixels_size ||
+		frame->bitmap.pixels_offset < 0)
+	{
+		return FALSE;
+	}
+	pixels = allocate(size);
+	if (!pixels || !ui_map_read(ui_frames.checksum, frame->bitmap.pixels_offset, size, pixels))
+		return FALSE;
+	bitmap->base_address = XBOX_ADDRESS(pixels);
+	if (!rasterizer_bitmap_new(bitmap))
+	{
+		bitmap->hardware_format = XBOX_NULL;
+		return FALSE;
+	}
+	rasterizer_bitmap_changed(bitmap);
+	{
+		struct bitmap_data **bitmaps = realloc(menu_tags.bitmaps, (menu_tags.bitmap_count + 1) * sizeof(*menu_tags.bitmaps));
+
+		if (!bitmaps)
+		{
+			rasterizer_bitmap_delete(bitmap);
+			return FALSE;
+		}
+		menu_tags.bitmaps = bitmaps;
+		menu_tags.bitmaps[menu_tags.bitmap_count++] = bitmap;
+	}
+	return TRUE;
+}
+#endif
 
 static void *bitmap_build(struct halo_menu_bitmap const *source, long tag_index)
 {
@@ -876,14 +1123,33 @@ static void *bitmap_build(struct halo_menu_bitmap const *source, long tag_index)
 		long width = data->width, height = data->height;
 
 		/* (a frame of the map's: a copy of its bitmap, which the texture cache
-		loads from the map as its own; in a game map that has not got it,
-		nothing) */
-		if (data->map && build.game_map && tag_loaded(BITMAP_GROUP_TAG, data->map) == NONE)
+		loads from the map as its own; in a game map, one made from ui.map's
+		copy in the cache, else the map's own if it has one, else nothing.
+		ui.map's first: an MCC or Custom Edition map has a bitmap of the same
+		name, MCC's or Halo PC's picture (a keyboard where ui.map's is the
+		on-screen keyboard, a mouse where it is the player colors)) */
+		boolean map_frame = data->map != NULL;
+
+		if (data->map && build.game_map)
 		{
-			png = BLANK_PNG;
-			width = height = PLACEHOLDER_SIZE;
+#ifdef UI_FRAMES_FROM_CACHE
+			if (ui_frame_make(bitmap, data, tag_index))
+			{
+				frame_placement_add(bitmap, data);
+				continue;
+			}
+			if (build.failed)
+				return group;
+			memset(bitmap, 0, sizeof(*bitmap));
+#endif
+			if (tag_loaded(BITMAP_GROUP_TAG, data->map) == NONE)
+			{
+				map_frame = FALSE;
+				png = BLANK_PNG;
+				width = height = PLACEHOLDER_SIZE;
+			}
 		}
-		else if (data->map)
+		if (map_frame)
 		{
 			long group_index = map_tag(BITMAP_GROUP_TAG, data->map, source->file, source->line);
 			struct bitmap_group *group_source;
@@ -897,27 +1163,13 @@ static void *bitmap_build(struct halo_menu_bitmap const *source, long tag_index)
 				return group;
 			}
 			memcpy(bitmap, XBOX_POINTER(struct bitmap_data, group_source->bitmaps.address) + data->index, sizeof(*bitmap));
+#ifdef UI_FRAMES_FROM_CACHE
+			if (!build.game_map)
+				ui_frame_note(data, bitmap);
+#endif
 			bitmap->cache_block_index = NONE;
 			bitmap->base_address = XBOX_NULL;
-			/* (scaled to a size of the file's: the texture stays the map's,
-			drawn smaller or larger, ui_widget.c) */
-			if (data->width > 0 && data->height > 0 && data->width <= 2048 && data->height <= 2048)
-			{
-				struct menu_frame_placement *placements = realloc(menu_tags.placements,
-					(menu_tags.placement_count + 1) * sizeof(*menu_tags.placements));
-
-				if (placements)
-				{
-					menu_tags.placements = placements;
-					placements[menu_tags.placement_count].bitmap = bitmap;
-					placements[menu_tags.placement_count].x = (short)PIN(data->x, -2048, 2048);
-					placements[menu_tags.placement_count].y = (short)PIN(data->y, -2048, 2048);
-					placements[menu_tags.placement_count].width = (short)data->width;
-					placements[menu_tags.placement_count].height = (short)data->height;
-					placements[menu_tags.placement_count].texel_y = 0;
-					menu_tags.placement_count++;
-				}
-			}
+			frame_placement_add(bitmap, data);
 			continue;
 		}
 
@@ -1094,6 +1346,30 @@ static long font_tag(char const *font, char const *file, long line)
 	return map_tag(FONT_TAG, path, file, line);
 }
 
+/* a child left out of its parent: SETUP (setup_entry, the way back to the
+setup screen) in a game's menus, where it would end the game, and where
+launcher.menu_entry turns it off */
+static boolean setup_left_out;
+
+static boolean child_left_out(struct halo_menu_child const *entry)
+{
+	extern boolean pc_menu_setup_offered(void);
+	char const *name = entry->nested != HALO_MENU_NONE ? build.menus->widgets[entry->nested].name : entry->widget;
+	char const *leaf = name && strrchr(name, '/') ? strrchr(name, '/') + 1 : name;
+
+	if (!leaf || strcmp(leaf, "setup_entry"))
+		return FALSE;
+	setup_left_out = build.game_map || !pc_menu_setup_offered();
+	return setup_left_out;
+}
+
+/* whether the menus built last have SETUP (menu_functions.c: the rows after
+it are a place higher without it) */
+boolean pc_menu_setup_shown(void)
+{
+	return !setup_left_out;
+}
+
 static void *widget_build(long widget_index)
 {
 	struct halo_menus const *menus = build.menus;
@@ -1265,29 +1541,52 @@ static void *widget_build(long widget_index)
 		reference_set(&definition->extended_description_widget, UI_WIDGET_DEFINITION_TAG,
 			tag_named(UI_WIDGET_DEFINITION_TAG, source->description, source->file, source->line));
 	}
-	/* the children */
+	/* the children (but SETUP, where it is left out: child_left_out) */
 	for (count = 0, child = source->first_child; child != HALO_MENU_NONE; child = menus->children[child].next)
-		count++;
+		count += !child_left_out(&menus->children[child]);
 	if (definition->type == _widget_type_spinner_list && count != 0 && count != 1 && count != 3)
 		problem(source->file, source->line, "a spinner has 0, 1 or 3 children:", source->name);
 	if (count)
 	{
 		struct ui_widget_child_reference *children = allocate(count * sizeof(*children));
+		/* (in a column list, the row after one left out takes its place, so
+		that no gap is left: ADVANCED SETUP's, ABOUT moving up into it; NONE
+		while there is no place to take) */
+		long left_out_top = NONE;
 
 		definition->child_widgets.count = count;
 		definition->child_widgets.address = XBOX_ADDRESS(children);
 		for (count = 0, child = source->first_child; children && child != HALO_MENU_NONE; child = menus->children[child].next)
 		{
 			struct halo_menu_child const *entry = &menus->children[child];
-			long tag_index = entry->nested != HALO_MENU_NONE ? build.widget_tags[entry->nested] :
+			long tag_index;
+			char const *name, *child_leaf;
+
+			if (child_left_out(entry))
+			{
+				long left = entry->nested != HALO_MENU_NONE ? entry->nested : widget_named(entry->widget);
+
+				if (definition->type == _widget_type_column_list && left != NONE)
+					left_out_top = menus->widgets[left].top + entry->y;
+				continue;
+			}
+			tag_index = entry->nested != HALO_MENU_NONE ? build.widget_tags[entry->nested] :
 				tag_named(UI_WIDGET_DEFINITION_TAG, entry->widget, entry->file, entry->line);
-			char const *name = entry->nested != HALO_MENU_NONE ? menus->widgets[entry->nested].name : entry->widget;
-			char const *child_leaf = strrchr(name, '/') ? strrchr(name, '/') + 1 : name;
+			name = entry->nested != HALO_MENU_NONE ? menus->widgets[entry->nested].name : entry->widget;
+			child_leaf = strrchr(name, '/') ? strrchr(name, '/') + 1 : name;
 
 			reference_set(&children[count].widget_tag, UI_WIDGET_DEFINITION_TAG, tag_index);
 			strncpy(children[count].name, child_leaf, sizeof(children[count].name) - 1);
 			children[count].horizontal_offset = (short)entry->x;
 			children[count].vertical_offset = (short)entry->y;
+			if (left_out_top != NONE)
+			{
+				long kept = entry->nested != HALO_MENU_NONE ? entry->nested : widget_named(name);
+
+				if (kept != NONE)
+					children[count].vertical_offset = (short)(left_out_top - menus->widgets[kept].top);
+				left_out_top = NONE;
+			}
 			if (entry->controller)
 			{
 				if (strlen(entry->controller) != 1 || entry->controller[0] < '1' || entry->controller[0] > '4')
@@ -1451,10 +1750,20 @@ static void instance_set(struct cache_file_tag_instance *instances, long group_t
 	instance->base_address = XBOX_ADDRESS(definition);
 }
 
+/* the pause menus' DELTA's text (its string list's tag), for the count
+of what waits in the Guide (guide_pause_label); NONE in a map without it */
+static long pause_guide_label = NONE;
+
+long pc_menu_pause_guide_label(void)
+{
+	return pause_guide_label;
+}
+
 static void menu_tags_release(void)
 {
 	long index;
 
+	pause_guide_label = NONE;
 	for (index = 0; index < menu_tags.bitmap_count; index++)
 	{
 		if (menu_tags.bitmaps[index]->hardware_format)
@@ -1468,6 +1777,8 @@ static void menu_tags_release(void)
 		free(menu_tags.blocks[index]);
 	if (menu_tags.blocks)
 		free(menu_tags.blocks);
+	if (menu_tags.ranges)
+		free(menu_tags.ranges);
 	if (menu_tags.bitmaps)
 		free(menu_tags.bitmaps);
 	if (menu_tags.placements)
@@ -1482,13 +1793,16 @@ static void menu_tags_release(void)
 /* ---------- the in-game pause menus (a campaign map's, a multiplayer map's)
 
 Their list gets SETTINGS after RESUME GAME, the menus' settings (as the
-main menu's SETTINGS opens them), and a multiplayer map's, for the host,
-END GAME after it, which ends the game as its time limit would: its players
-stay, and the host picks the next map after the carnage report. A team
-game's gets CHANGE TEAMS right after RESUME GAME, as Halo PC's had it: the
-player asks the host to put them on the other team, and the menu closes
-(team_change.c). They are
-copies of RESUME GAME (its look), the rows after them moved down. The map's
+main menu's SETTINGS opens them), CONTROLS, and DELTA (DELTA over the
+pause menu, delta.pause_menu); a multiplayer map's, for
+the host, MODERATION, the host's kick and ban of its players
+(moderation_screen.c, the builds with it), and END GAME, which ends the game
+as its time limit would: its players stay, and the host picks the next map
+after the carnage report. A team game's gets CHANGE TEAMS right after RESUME
+GAME, as Halo PC's had it: the player asks the host to put them on the other
+team, and the menu closes (team_change.c). Everyday rows come first, the
+map's own rows next, then the host's tools, and the map's quit row last
+(pause_list_patch). They are copies of RESUME GAME (its look). The map's
 pause screens grow to fit them: on the Xbox's own (its box of pausebox2
 pieces, and the campaign's objectives box beside it), the box is drawn as
 much taller, centred where it was, with what is in it, and what is below
@@ -1501,15 +1815,16 @@ the list moved down; on a custom map's, what is below the list moves down. */
 Gearbox menus' own */
 #define PAUSE_CONTROLS_SCREEN \
 	"main_menu/settings_select/player_setup/player_profile_edit/controls_setup/controls_settings_screen"
+/* (the Chupathingy menus': their own, in the Xbox's look) */
+#define PAUSE_CONTROLS_SCREEN_CHUPATHINGY "chupathingy/settings/controls_setup_screen"
 #define PAUSE_BUTTON_SPACING 35
 
-/* display.menus: the Xbox's menus, Gearbox's Halo PC menus, or Chupathingy's (the
+/* display.menus: the Xbox's menus or Chupathingy's (the
 Xbox's, with the PC version's screens that the Xbox has not, in its look:
 port/assets/menus/chupathingy) */
 enum
 {
 	_menus_xbox,
-	_menus_pc,
 	_menus_chupathingy,
 };
 
@@ -1623,42 +1938,199 @@ static void *pause_button(struct cache_file_tag_instance *instances, struct ui_w
 }
 
 /* whether the pause menus have CONTROLS (Controls Setup, or the Xbox
-menus' Controls screen: controls_screen.c), as display.pause_controls says;
-the Chupathingy menus' never have it (their SETTINGS opens Controls) */
+menus' Controls screen: controls_screen.c), as display.pause_controls says,
+in every menu set */
 static boolean pause_controls_offered(void)
 {
 #if defined(HALO_GAME_BROWSER) && !defined(HALO_CONSOLE_NO_CONTROLS)
-	return menus_chosen() != _menus_chupathingy && config_boolean("display.pause_controls") != 0;
+	return config_boolean("display.pause_controls") != 0;
 #else
 	return FALSE;
 #endif
 }
 
-/* the list's buttons: a team game's CHANGE TEAMS (change_teams), SETTINGS
-(Gearbox's menus: settings), CONTROLS (pause_controls_offered) and the
-host's END GAME (end_game) put after RESUME GAME (resume), the rows after
-them moved down; returns how far the list grew, 0 if it was not */
-static short pause_list_patch(struct cache_file_tag_instance *instances, struct ui_widget_definition *list, long resume,
-	boolean change_teams, boolean settings, boolean end_game)
+/* (a campaign map's pause menu played on this machine alone, alone or split
+screen; not a network co-op game's, hosted or joined: pause_patch) */
+static boolean pause_campaign;
+
+/* whether the pause menus have DELTA (DELTA over the pause menu,
+port/linux/game/guide.c), as delta.pause_menu says, in every menu set: a
+multiplayer map's and a network co-op game's (its invites and friends), not
+a campaign played on this machine alone, which has little use for it */
+static boolean pause_guide_offered(void)
 {
+#ifdef HALO_GUIDE
+	if (pause_campaign)
+		return FALSE;
+
+	/* (the Guide is the first player's: not with split screen, where the
+	row would be dead in the others' pause menus) */
+	extern unsigned char pc_menu_split_players(void);
+
+	return config_boolean("delta.pause_menu") != 0 && !pc_menu_split_players();
+#else
+	return FALSE;
+#endif
+}
+
+/* whether a multiplayer game's pause menus have the host's MODERATION (the
+Moderation screen over them, moderation_screen.c: kick and ban): a game
+this machine hosts, in a build with the screen */
+static boolean pause_moderation_offered(boolean host)
+{
+#ifdef HALO_GAME_BROWSER
+	/* (not in a split screen game of this machine's players alone, where
+	it has no one to act on and its row is one too many for the small
+	pause screens) */
+	extern unsigned char pc_menu_split_players(void);
+	extern boolean moderation_screen_others_in_game(void);
+
+	return host && (!pc_menu_split_players() || moderation_screen_others_in_game());
+#else
+	(void)host;
+	return FALSE;
+#endif
+}
+
+/* a Custom Edition map's stock row that this list replaces with its own:
+CHANGE SETTINGS (Halo PC's settings screen, which no map has: the menus'
+SETTINGS stands for it), and GAME OPTIONS while it opens Halo PC's stock
+list alone (CHOOSE TEAM, RESTART GAME, NEW GAME and BACK: CHANGE TEAMS and
+the host's END GAME stand for them, and Halo PC's functions behind them are
+not this engine's). A map's own rows are kept. */
+/* (a network co-op game this machine joined: its campaign pause screen has
+no REVERT or RESTART, which only the host's game does: pause_patch) */
+static boolean pause_coop_joined;
+/* (a screen whose list only loses those rows, gaining none of the menus':
+two players' split screen pause screen in a joined co-op game) */
+static boolean pause_rows_only;
+
+/* whether the button is one of the campaign's pause rows that restart:
+REVERT TO SAVED and RESTART LEVEL, one player's or two players' (split
+screen's coop_ ones). Each opens its confirmation, whose OK runs "pause game
+restart at checkpoint" or "pause game restart level" */
+static boolean pause_row_restarts(long button_tag)
+{
+	static char const *const rows[] = { "\\restart_at_save_point_button", "\\restart_level_button",
+		"\\coop_restart_at_save_point_button", "\\coop_restart_level_button" };
+	char const *name = button_tag == NONE ? NULL : tag_get_name(button_tag);
+	long row;
+
+	if (!name || !strstr(name, "\\solo_game\\pause_game\\"))
+		return FALSE;
+	for (row = 0; row < (long)NUMBEROF(rows); row++)
+	{
+		if (tag_name_ends(button_tag, rows[row]))
+			return TRUE;
+	}
+	return FALSE;
+}
+
+static boolean pause_row_replaced(long button_tag)
+{
+	static char const *const stock_options[] = { "\\choose_team_button", "\\restart_game_button",
+		"\\new_game_button", "\\back_button" };
+	struct ui_widget_definition const *button;
+	struct ui_widget_event_handler_reference const *handlers;
+	long handler;
+
+	if (button_tag == NONE)
+		return FALSE;
+	if (pause_coop_joined && pause_row_restarts(button_tag))
+		return TRUE;
+	if (tag_name_ends(button_tag, "\\pause_game\\change_settings_button"))
+		return TRUE;
+	if (!tag_name_ends(button_tag, "\\pause_game\\game_options_button"))
+		return FALSE;
+	button = tag_get(UI_WIDGET_DEFINITION_TAG, button_tag);
+	handlers = xbox_pointer(button->event_handlers.address);
+	for (handler = 0; handler < button->event_handlers.count; handler++)
+	{
+		struct ui_widget_definition const *options;
+		struct ui_widget_child_reference const *parts;
+		long part;
+
+		if (handlers[handler].widget_tag.index == NONE ||
+			!tag_name_ends(handlers[handler].widget_tag.index, "\\pause_game\\game_options"))
+		{
+			continue;
+		}
+		options = tag_get(UI_WIDGET_DEFINITION_TAG, handlers[handler].widget_tag.index);
+		parts = xbox_pointer(options->child_widgets.address);
+		for (part = 0; part < options->child_widgets.count; part++)
+		{
+			struct ui_widget_definition const *list;
+			struct ui_widget_child_reference const *rows;
+			long row, stock;
+
+			if (parts[part].widget_tag.index == NONE)
+				continue;
+			list = tag_get(UI_WIDGET_DEFINITION_TAG, parts[part].widget_tag.index);
+			if (list->type != _widget_type_column_list)
+				continue;
+			rows = xbox_pointer(list->child_widgets.address);
+			for (row = 0; row < list->child_widgets.count; row++)
+			{
+				for (stock = 0; stock < (long)NUMBEROF(stock_options); stock++)
+				{
+					if (rows[row].widget_tag.index != NONE && tag_name_ends(rows[row].widget_tag.index, stock_options[stock]))
+						break;
+				}
+				if (stock == (long)NUMBEROF(stock_options))
+					return FALSE;
+			}
+			return TRUE;
+		}
+	}
+	return FALSE;
+}
+
+/* the list's buttons, in the order every menu set has them: RESUME GAME,
+then the everyday rows (a team game's CHANGE TEAMS, change_teams; SETTINGS,
+settings; CONTROLS, pause_controls_offered), then the map's own rows (a
+custom map's extras among them, but those pause_row_replaced takes out),
+then the host's tools (MODERATION, pause_moderation_offered; END GAME,
+end_game, which ends the game for everyone), and the map's quit row (the one
+that runs quit_function) last. The rows are as far apart as the map's were.
+*grow is how far the list grew (less than 0 if it shrank); FALSE if it was
+not patched */
+static boolean pause_list_patch(struct cache_file_tag_instance *instances, struct ui_widget_definition *list, long resume,
+	long quit_function, boolean change_teams, boolean settings, boolean end_game, short *grow)
+{
+	boolean moderation = !pause_rows_only && pause_moderation_offered(end_game);
 	struct ui_widget_child_reference *children = xbox_pointer(list->child_widgets.address);
 	long count = list->child_widgets.count, child;
-	boolean controls = pause_controls_offered();
+	boolean controls = !pause_rows_only && pause_controls_offered();
 	/* (the Xbox's menus have none of ours: the Controls screen, by code) */
-	long controls_widget = !controls || !build.menus ? NONE : widget_named(PAUSE_CONTROLS_SCREEN);
-	long added = (change_teams != FALSE) + (settings != FALSE) + (controls != FALSE) + (end_game != FALSE);
+	long controls_widget = !controls || !build.menus ? NONE :
+		widget_named(menus_chosen() == _menus_chupathingy ? PAUSE_CONTROLS_SCREEN_CHUPATHINGY : PAUSE_CONTROLS_SCREEN);
+	boolean guide_row = !pause_rows_only && pause_guide_offered();
+	long everyday = (change_teams != FALSE) + (settings != FALSE) + (controls != FALSE) + (guide_row != FALSE);
+	long added = everyday + (end_game != FALSE) + (moderation != FALSE);
 	struct ui_widget_child_reference *grown = allocate((count + added) * sizeof(struct ui_widget_child_reference));
 	struct ui_widget_definition const *model = tag_get(UI_WIDGET_DEFINITION_TAG, children[resume].widget_tag.index);
 	long settings_widget = !settings ? NONE :
 		widget_named(menus_chosen() == _menus_chupathingy ? PAUSE_SETTINGS_SCREEN_CHUPATHINGY : PAUSE_SETTINGS_SCREEN);
 	short spacing = count >= 2 ? (short)(children[count - 1].vertical_offset - children[count - 2].vertical_offset) :
 		PAUSE_BUTTON_SPACING;
-	void *buttons[4];
-	long tags[4];
-	char const *names[4];
+	long quit = quit_function != NONE ? pause_quit_button(list, quit_function) : NONE;
+	long removed = 0, total;
+	void *buttons[6];
+	long tags[6];
+	char const *names[6];
 
-	if (!grown || !added || (settings && settings_widget == NONE) || spacing <= 0)
-		return 0;
+	*grow = 0;
+	for (child = resume + 1; child < count; child++)
+		removed += child != quit && pause_row_replaced(children[child].widget_tag.index);
+	if (!grown || (!added && !removed) || (settings && settings_widget == NONE) ||
+		(controls && build.menus && controls_widget == NONE) || spacing <= 0)
+	{
+		return FALSE;
+	}
+	/* (the quit row last, if it is not: a map's rows after it go before
+	the host's tools) */
+	if (quit <= resume)
+		quit = NONE;
 	added = 0;
 	if (change_teams)
 	{
@@ -1682,6 +2154,22 @@ static short pause_list_patch(struct cache_file_tag_instance *instances, struct 
 			function_index("port pause controls", "pause", 0),
 			controls_widget == NONE ? NONE : build.widget_tags[controls_widget], FALSE);
 	}
+	if (guide_row)
+	{
+		names[added] = "pause/guide_button";
+		tags[added] = next_tag();
+		buttons[added++] = pause_button(instances, model, "pause/guide_button", "DELTA",
+			function_index("port pause guide", "pause", 0), NONE, FALSE);
+		if (buttons[added - 1])
+			pause_guide_label = ((struct ui_widget_definition *)buttons[added - 1])->text_label_string_list.index;
+	}
+	if (moderation)
+	{
+		names[added] = "pause/moderation_button";
+		tags[added] = next_tag();
+		buttons[added++] = pause_button(instances, model, "pause/moderation_button", "MODERATION",
+			function_index("port pause moderation", "pause", 0), NONE, FALSE);
+	}
 	if (end_game)
 	{
 		names[added] = "pause/end_game_button";
@@ -1692,36 +2180,51 @@ static short pause_list_patch(struct cache_file_tag_instance *instances, struct 
 	for (child = 0; child < added; child++)
 	{
 		if (!buttons[child])
-			return 0;
+			return FALSE;
 	}
 	for (child = 0; child < added; child++)
 		instance_set(instances, UI_WIDGET_DEFINITION_TAG, tags[child], names[child], "", buttons[child]);
-	memcpy(grown, children, (resume + 1) * sizeof(*grown));
-	for (child = 0; child < added; child++)
+	/* RESUME GAME and what is above it, the everyday rows, the map's rows,
+	the host's tools, the quit row (and anything after it) */
+	total = 0;
+	for (child = 0; child <= resume; child++)
+		grown[total++] = children[child];
+	for (child = 0; child < everyday; child++)
 	{
-		grown[resume + 1 + child] = children[resume];
-		reference_set(&grown[resume + 1 + child].widget_tag, UI_WIDGET_DEFINITION_TAG, tags[child]);
-		grown[resume + 1 + child].vertical_offset = (short)(children[resume].vertical_offset + (child + 1) * spacing);
+		grown[total] = children[resume];
+		reference_set(&grown[total++].widget_tag, UI_WIDGET_DEFINITION_TAG, tags[child]);
 	}
 	for (child = resume + 1; child < count; child++)
 	{
-		grown[child + added] = children[child];
-		grown[child + added].vertical_offset = (short)(children[child].vertical_offset + added * spacing);
+		if (child != quit && !pause_row_replaced(children[child].widget_tag.index))
+			grown[total++] = children[child];
 	}
+	for (child = everyday; child < added; child++)
+	{
+		grown[total] = children[resume];
+		reference_set(&grown[total++].widget_tag, UI_WIDGET_DEFINITION_TAG, tags[child]);
+	}
+	if (quit != NONE)
+		grown[total++] = children[quit];
+	for (child = resume + 1; child < total; child++)
+		grown[child].vertical_offset = (short)(children[resume].vertical_offset + (child - resume) * spacing);
+	*grow = (short)((total - count) * spacing);
 	list->child_widgets.address = XBOX_ADDRESS(grown);
-	list->child_widgets.count = count + added;
+	list->child_widgets.count = total;
 	/* (the list draws within its bounds) */
-	list->bounds.y1 = (short)(list->bounds.y1 + added * spacing);
-	return (short)(added * spacing);
+	list->bounds.y1 = (short)(list->bounds.y1 + *grow);
+	return TRUE;
 }
 
 /* the Xbox's own box: a widget of pausebox2 pieces (and, the campaign's,
-the objectives box's pausebox pieces) */
+the objectives box's pausebox pieces), or Halo PC's of pausebox4 pieces (a
+Custom Edition map's) */
 static boolean pause_box_stock(struct ui_widget_definition const *box)
 {
 	struct ui_widget_child_reference const *pieces = xbox_pointer(box->child_widgets.address);
 
-	return box->child_widgets.count >= 3 && tag_name_ends(pieces[0].widget_tag.index, "\\pausebox2_left");
+	return box->child_widgets.count >= 3 && (tag_name_ends(pieces[0].widget_tag.index, "\\pausebox2_left") ||
+		tag_name_ends(pieces[0].widget_tag.index, "\\pausebox4_left"));
 }
 
 /* the stock box drawn taller, once in a map (the screens share it): each
@@ -1807,7 +2310,8 @@ static void pause_box_grow(struct cache_file_tag_instance *instances, struct ui_
 	struct ui_widget_child_reference *grown = allocate(3 * count * sizeof(struct ui_widget_child_reference));
 	short split = PAUSE_BOX_SPLIT, key = PAUSE_BOX_KEY;
 
-	if (!grown || count > 6)
+	/* (a shorter box keeps some of its plain middle) */
+	if (!grown || count > 6 || key - split + grow <= 0)
 		return;
 	/* (every piece tall enough first: all of them drawn taller, or none) */
 	for (piece = 0; piece < count; piece++)
@@ -1855,6 +2359,72 @@ static void pause_box_grow(struct cache_file_tag_instance *instances, struct ui_
 	box->bounds.y1 = (short)(box->bounds.y1 + grow);
 }
 
+/* the screen's stock box (pause_box_stock), its child index; NONE if it has none */
+static long pause_screen_box_child(long screen_tag)
+{
+	struct ui_widget_definition const *definition = tag_get(UI_WIDGET_DEFINITION_TAG, screen_tag);
+	struct ui_widget_child_reference const *children = xbox_pointer(definition->child_widgets.address);
+	long child;
+
+	for (child = definition->child_widgets.count - 1; child >= 0; child--)
+	{
+		if (children[child].widget_tag.index != NONE &&
+			tag_get(UI_WIDGET_DEFINITION_TAG, children[child].widget_tag.index) &&
+			pause_box_stock(tag_get(UI_WIDGET_DEFINITION_TAG, children[child].widget_tag.index)))
+		{
+			return child;
+		}
+	}
+	return NONE;
+}
+
+/* the screen's own copy of a stock box it shares with another screen (the
+campaign's one and two player pause screens share theirs), its pieces
+copied too: pause_box_grow cuts the pieces it draws taller, so each screen's
+list can make its own box taller or shorter. FALSE if it isn't copied */
+static boolean pause_box_unshare(struct cache_file_tag_instance *instances, long screen_tag, long shared_tag)
+{
+	struct ui_widget_definition *definition = tag_get(UI_WIDGET_DEFINITION_TAG, screen_tag);
+	struct ui_widget_child_reference *children = xbox_pointer(definition->child_widgets.address);
+	long box_child = pause_screen_box_child(screen_tag);
+	struct ui_widget_definition *box;
+	struct ui_widget_child_reference *pieces;
+	long piece, box_tag;
+
+	if (box_child == NONE || children[box_child].widget_tag.index != shared_tag)
+		return FALSE;
+	box = allocate(sizeof(*box));
+	if (!box)
+		return FALSE;
+	memcpy(box, tag_get(UI_WIDGET_DEFINITION_TAG, shared_tag), sizeof(*box));
+	pieces = allocate(box->child_widgets.count * (long)sizeof(*pieces));
+	if (!pieces)
+		return FALSE;
+	memcpy(pieces, xbox_pointer(box->child_widgets.address), box->child_widgets.count * sizeof(*pieces));
+	for (piece = 0; piece < box->child_widgets.count; piece++)
+	{
+		struct ui_widget_definition *copy;
+		long piece_tag;
+
+		if (pieces[piece].widget_tag.index == NONE)
+			continue;
+		copy = allocate(sizeof(*copy));
+		if (!copy)
+			return FALSE;
+		memcpy(copy, tag_get(UI_WIDGET_DEFINITION_TAG, pieces[piece].widget_tag.index), sizeof(*copy));
+		piece_tag = next_tag();
+		/* (by the piece's own name, which pause_box_stock knows it by) */
+		instance_set(instances, UI_WIDGET_DEFINITION_TAG, piece_tag, tag_get_name(pieces[piece].widget_tag.index), "",
+			copy);
+		reference_set(&pieces[piece].widget_tag, UI_WIDGET_DEFINITION_TAG, piece_tag);
+	}
+	box->child_widgets.address = XBOX_ADDRESS(pieces);
+	box_tag = next_tag();
+	instance_set(instances, UI_WIDGET_DEFINITION_TAG, box_tag, "pause/box", "", box);
+	reference_set(&children[box_child].widget_tag, UI_WIDGET_DEFINITION_TAG, box_tag);
+	return TRUE;
+}
+
 /* a screen's pause list, found by its RESUME GAME, else the button before
 the one running quit_function (a custom map's), patched
 once (the screens share it), and the screen moved to fit it */
@@ -1883,12 +2453,14 @@ static void pause_screen_patch(struct cache_file_tag_instance *instances, long s
 			continue;
 		}
 		resume = pause_button_named(candidate, "\\resume_game_button");
+		/* (two players' co-op pause screen's) */
+		if (resume == NONE)
+			resume = pause_button_named(candidate, "\\coop_resume_game_button");
 		if (resume == NONE && quit_function != NONE && (resume = pause_quit_button(candidate, quit_function)) != NONE)
 			resume--;
 		if (resume < 0 || resume == NONE || *patched_list != NONE)
 			continue;
-		*grow = pause_list_patch(instances, candidate, resume, change_teams, settings, end_game);
-		if (!*grow)
+		if (!pause_list_patch(instances, candidate, resume, quit_function, change_teams, settings, end_game, grow))
 			return;
 		*patched_list = children[child].widget_tag.index;
 		list_child = child;
@@ -1937,7 +2509,9 @@ static void pause_screen_patch(struct cache_file_tag_instance *instances, long s
 		else
 			children[child].vertical_offset -= *grow / 2;
 	}
-	if (box_child != NONE && !*box_grown)
+	/* (or shorter: a joined co-op machine's list loses REVERT and RESTART,
+	and its key would otherwise sit above an empty band of the box) */
+	if (box_child != NONE && !*box_grown && *grow != 0)
 	{
 		/* (trimmed first: the box's taller parts are copies of its pieces) */
 		pause_box_trim(tag_get(UI_WIDGET_DEFINITION_TAG, children[box_child].widget_tag.index));
@@ -1952,6 +2526,7 @@ static void pause_patch(struct cache_file_tag_instance *instances, boolean setti
 {
 	long collection = tag_loaded('Soul', MULTIPLAYER_COLLECTION);
 	long solo_screen = tag_loaded(UI_WIDGET_DEFINITION_TAG, SOLO_PAUSE_SCREEN);
+	long split_screen = tag_loaded(UI_WIDGET_DEFINITION_TAG, SOLO_SPLIT_PAUSE_SCREEN);
 	long quit_function = ui_function_named("mp game player quit");
 	boolean host = global_network_game_server_get() != NULL;
 	boolean change_teams = solo_screen == NONE && team_change_pause_offered();
@@ -1960,11 +2535,36 @@ static void pause_patch(struct cache_file_tag_instance *instances, boolean setti
 	short grow = 0;
 
 	/* the campaign's (a network co-op game's too): no END GAME, which is
-	the multiplayer game engine's */
+	the multiplayer game engine's; a joined co-op game's, no REVERT or
+	RESTART (pause_row_replaced) */
+	pause_coop_joined = solo_screen != NONE && game_connection() == GAME_CONNECTION_NETWORK_CLIENT;
+	pause_campaign = solo_screen != NONE && game_connection() != GAME_CONNECTION_NETWORK_CLIENT &&
+		game_connection() != GAME_CONNECTION_NETWORK_SERVER;
 	if (solo_screen != NONE)
 	{
-		if (settings || pause_controls_offered())
+		/* (two players' screen on a joined machine loses rows of its own:
+		its own box, before either screen's is made taller or shorter) */
+		if (pause_coop_joined && split_screen != NONE && pause_screen_box_child(solo_screen) != NONE)
+		{
+			struct ui_widget_definition const *solo = tag_get(UI_WIDGET_DEFINITION_TAG, solo_screen);
+
+			pause_box_unshare(instances, split_screen, XBOX_POINTER(struct ui_widget_child_reference const,
+				solo->child_widgets.address)[pause_screen_box_child(solo_screen)].widget_tag.index);
+		}
+		if (settings || pause_controls_offered() || pause_guide_offered() || pause_coop_joined)
 			pause_screen_patch(instances, solo_screen, NONE, FALSE, settings, FALSE, &patched_list, &grow, &box_grown);
+		/* (and two players' on a joined machine: only those rows out) */
+		if (pause_coop_joined && split_screen != NONE)
+		{
+			long split_list = NONE;
+			short split_grow = 0;
+			boolean split_box_grown = FALSE;
+
+			pause_rows_only = TRUE;
+			pause_screen_patch(instances, split_screen, NONE, FALSE, FALSE, FALSE, &split_list, &split_grow,
+				&split_box_grown);
+			pause_rows_only = FALSE;
+		}
 	}
 	else if (collection != NONE)
 	{
@@ -1984,8 +2584,11 @@ static void pause_patch(struct cache_file_tag_instance *instances, boolean setti
 	}
 	if (patched_list != NONE)
 	{
-		platform_log("menus: the pause menu has%s%s%s%s", change_teams ? " CHANGE TEAMS" : "", settings ? " SETTINGS" : "",
-			pause_controls_offered() ? " CONTROLS" : "", host && solo_screen == NONE ? " END GAME" : "");
+		platform_log("menus: the pause menu has%s%s%s%s%s%s", change_teams ? " CHANGE TEAMS" : "",
+			settings ? " SETTINGS" : "", pause_controls_offered() ? " CONTROLS" : "",
+			pause_guide_offered() ? " DELTA" : "",
+			solo_screen == NONE && pause_moderation_offered(host) ? " MODERATION" : "",
+			host && solo_screen == NONE ? " END GAME" : "");
 	}
 }
 
@@ -2028,14 +2631,106 @@ static void pause_patch_xbox(void)
 		menu_tags_release();
 	}
 	else
+	{
 		cache_files_set_tag_instances(instances, build.first_index + build.next);
+		/* (its buttons are the port's tags, which may run the port's
+		functions: pc_menu_tag) */
+		menu_tags.pause_buttons = TRUE;
+	}
 	memset(&build, 0, sizeof(build));
 }
 
 
-/* which display.menus asks for, in any case ("gearbox" or the older "pc"
-for Gearbox's; a value that is none of them is said once in the log, and is
-the Xbox's) */
+/* ---------- the main menus' DELTA (delta.menu_item, off by default: the
+main menu's note says how to open DELTA instead, guide.c)
+
+With it, each main menu has DELTA (DELTA over it, on PARTY: a party started, friends
+invited, the party brought to a game): the row in
+chupathingy/main_menu.xml put in the Chupathingy menus' main menu list
+before QUIT here. The list is patched as the menus load, so a change shows
+the next time they do. The Xbox's main menu stays the Xbox's (its
+rows are ui.map's pictures): there DELTA is the Multiplayer menu's row
+(ui_widget.c), the key and the Guide button. Not on the consoles (no DELTA
+there yet) nor with split screen's players (DELTA is the first player's). */
+
+#define DELTA_ROW "chupathingy/main_menu_delta"
+
+/* (delta.menu_item, as it is when the menus load: a change shows the
+next time they do) */
+static boolean main_menu_delta_offered(void)
+{
+#ifdef HALO_GUIDE
+	extern unsigned char pc_menu_split_players(void);
+
+	return config_boolean("delta.menu_item") != 0 && !pc_menu_split_players();
+#else
+	return FALSE;
+#endif
+}
+
+/* ui_widget.c's: whether the Multiplayer menu gets its DELTA row now */
+boolean pc_menu_delta_item_offered(void)
+{
+	return main_menu_delta_offered();
+}
+
+/* a row put in a list at "at" (the rows from there a row lower, the
+row's spacing the list's own) */
+static boolean list_row_insert(struct ui_widget_definition *list, long at, long row_tag)
+{
+	struct ui_widget_child_reference *children = xbox_pointer(list->child_widgets.address);
+	long count = list->child_widgets.count, child;
+	struct ui_widget_child_reference *grown;
+	short spacing;
+
+	if (count < 2 || at < 0 || at > count || row_tag == NONE)
+		return FALSE;
+	spacing = (short)(children[count - 1].vertical_offset - children[count - 2].vertical_offset);
+	grown = allocate((count + 1) * sizeof(*grown));
+	if (!grown || spacing <= 0)
+		return FALSE;
+	for (child = 0; child < at; child++)
+		grown[child] = children[child];
+	grown[at] = children[at < count ? at : count - 1];
+	reference_set(&grown[at].widget_tag, UI_WIDGET_DEFINITION_TAG, row_tag);
+	if (at == count)
+		grown[at].vertical_offset = (short)(children[count - 1].vertical_offset + spacing);
+	for (child = at; child < count; child++)
+	{
+		grown[child + 1] = children[child];
+		grown[child + 1].vertical_offset = (short)(grown[child + 1].vertical_offset + spacing);
+	}
+	list->child_widgets.address = XBOX_ADDRESS(grown);
+	list->child_widgets.count = count + 1;
+	return TRUE;
+}
+
+/* the Chupathingy menus' main menu list: the DELTA row before QUIT */
+#define CHUPATHINGY_MAIN_MENU_LIST "chupathingy/main_menu_list"
+
+static void main_menu_delta_patch(void)
+{
+	long list = widget_named(CHUPATHINGY_MAIN_MENU_LIST);
+	long row = widget_named(DELTA_ROW);
+	struct ui_widget_definition *definition;
+
+	if (!main_menu_delta_offered() || list == NONE || row == NONE)
+		return;
+	definition = tag_get(UI_WIDGET_DEFINITION_TAG, build.widget_tags[list]);
+	if (!definition || definition->type != _widget_type_column_list ||
+		!list_row_insert(definition, definition->child_widgets.count - 1, build.widget_tags[row]))
+	{
+		platform_log("menus: the main menu's DELTA not added");
+	}
+}
+
+/* which display.menus asks for, in any case; a value that is none of them
+is said once in the log, and is the Xbox's. Gearbox's menus ("gearbox", or
+the older "pc") are no longer a menu set to choose: those values are the
+Xbox's too, and the player is told once, in the main
+menu's note (guide.c's _toast_menus_retired). Their screens, built from port/assets/menus/ce, stay
+in the game: the Chupathingy menus are made of many of them, and the rest
+are kept for extra screens */
 static short menus_chosen(void)
 {
 	static boolean said;
@@ -2053,27 +2748,30 @@ static short menus_chosen(void)
 	lower[index] = 0;
 	if (value[index])
 		lower[0] = 0;
-	if (!strcmp(lower, "gearbox") || !strcmp(lower, "pc"))
-		return _menus_pc;
 	if (!strcmp(lower, "chupathingy"))
 		return _menus_chupathingy;
-	if (strcmp(lower, "xbox") && !said)
+	if (!said && (!strcmp(lower, "gearbox") || !strcmp(lower, "pc")))
 	{
-		platform_log("menus: display.menus \"%s\" is not \"xbox\", \"gearbox\" or \"chupathingy\": the Xbox's", value);
+		platform_log("menus: display.menus \"%s\": the Gearbox menus were retired; the Xbox's", value);
+		said = TRUE;
+	}
+	else if (strcmp(lower, "xbox") && !said)
+	{
+		platform_log("menus: display.menus \"%s\" is not \"chupathingy\" or \"xbox\": the Xbox's", value);
 		said = TRUE;
 	}
 	return _menus_xbox;
 }
 
-/* which menus display.menus asks for: 0 the Xbox's, 1 Gearbox's, 2 the
-Chupathingy menus (for what follows them outside the menus: the
+/* which menus display.menus asks for: 0 the Xbox's, 2 the Chupathingy
+menus (1 was Gearbox's, which nothing chooses now) (for what follows them outside the menus: the
 scoreboard's platform logos) */
 short pc_menus_set(
 	void)
 {
 	short menus = menus_chosen();
 
-	return menus == _menus_pc ? 1 : menus == _menus_chupathingy ? 2 : 0;
+	return menus == _menus_chupathingy ? 2 : 0;
 }
 
 /* whether the Chupathingy menus are up */
@@ -2115,6 +2813,469 @@ static void host_setup_patch(void)
 	}
 }
 
+#ifdef HALO_GAME_BROWSER
+/* ---------- the Chupathingy menus' System Link: DIRECT IP
+
+System Link's list ends with a DIRECT IP row, and X opens it too: the
+Custom Edition menus' DIRECT IP screen, a game joined by its address
+(port/linux/game/direct_join.c). X's prompt, "X =DIRECT IP"
+(chupathingy/prompts.xml), sits left of CREATE GAME's in the screen's
+button bar. A handler and a child are added to the Xbox's screen as it
+loads; the Xbox menus keep it as it is (display.menus "xbox"). The handler
+goes where the screen's Y (CREATE GAME) is handled. The row is the list's
+code, for the list pc_menus_direct_ip_list names: its text and place
+(ui_widget_game_data_input_functions.c, server_list_menu_update) and its A
+(ui_widget_event_handler_functions.c). */
+
+#define SYSTEM_LINK_SCREEN "ui\\shell\\main_menu\\multiplayer_type_select\\connected\\server_list\\server_list_screen"
+#define SYSTEM_LINK_DIRECT_IP PC_MENU_TAG_PREFIX "main_menu\\multiplayer_type_select\\direct_ip\\direct_ip_screen"
+#define SYSTEM_LINK_DIRECT_IP_PROMPT PC_MENU_TAG_PREFIX "chupathingy\\system_link\\direct_ip"
+/* (the event types' places: menu_tags' EVENTS, x and y) */
+#define SYSTEM_LINK_EVENT_X 2
+#define SYSTEM_LINK_EVENT_Y 3
+/* where the prompt goes (the menus' 640x480), left of CREATE GAME's */
+#define SYSTEM_LINK_PROMPT_X 40
+#define SYSTEM_LINK_PROMPT_Y 414
+/* the list's message while it looks for games, and how far apart its rows
+are */
+#define SYSTEM_LINK_MESSAGE "\\looking_for_servers_text"
+#define SYSTEM_LINK_ROW 32
+
+static boolean handles_event(struct ui_widget_definition const *definition, short event_type)
+{
+	struct ui_widget_event_handler_reference const *handlers = xbox_pointer(definition->event_handlers.address);
+	long index;
+
+	for (index = 0; index < definition->event_handlers.count; index++)
+	{
+		if (handlers[index].event_type == event_type)
+			return TRUE;
+	}
+	return FALSE;
+}
+
+static void system_link_direct_ip_patch(void)
+{
+	long screen_tag = tag_loaded(UI_WIDGET_DEFINITION_TAG, SYSTEM_LINK_SCREEN);
+	long direct_ip = tag_loaded(UI_WIDGET_DEFINITION_TAG, SYSTEM_LINK_DIRECT_IP);
+	long prompt = tag_loaded(UI_WIDGET_DEFINITION_TAG, SYSTEM_LINK_DIRECT_IP_PROMPT);
+	struct ui_widget_definition *screen, *handler_owner;
+	struct ui_widget_child_reference const *children;
+	struct ui_widget_child_reference *grown_children;
+	struct ui_widget_event_handler_reference const *handlers;
+	struct ui_widget_event_handler_reference *grown_handlers;
+	long index, list = NONE;
+
+	if (screen_tag == NONE || direct_ip == NONE || prompt == NONE)
+	{
+		platform_log("menus: System Link's DIRECT IP not added (its screens are not as expected)");
+		return;
+	}
+	screen = tag_get(UI_WIDGET_DEFINITION_TAG, screen_tag);
+	children = xbox_pointer(screen->child_widgets.address);
+	/* the handler beside Y's: the screen's, else its first child's that
+	has it (the list of games, which gets the DIRECT IP row) */
+	handler_owner = screen;
+	if (!handles_event(screen, SYSTEM_LINK_EVENT_Y))
+	{
+		for (index = 0; index < screen->child_widgets.count; index++)
+		{
+			struct ui_widget_definition *child;
+
+			if (children[index].widget_tag.index == NONE)
+				continue;
+			child = tag_get(UI_WIDGET_DEFINITION_TAG, children[index].widget_tag.index);
+			if (handles_event(child, SYSTEM_LINK_EVENT_Y))
+			{
+				handler_owner = child;
+				list = children[index].widget_tag.index;
+				break;
+			}
+		}
+	}
+	if (list != NONE && handler_owner->type == _widget_type_column_list)
+	{
+		menu_tags.system_link_direct_ip = TRUE;
+		menu_tags.system_link_list = list;
+		menu_tags.system_link_direct_ip_screen = direct_ip;
+	}
+	/* (added already: this map's tags were patched) */
+	for (index = 0; index < screen->child_widgets.count; index++)
+	{
+		if (children[index].widget_tag.index == prompt)
+			return;
+	}
+	/* "Looking for games..." a row lower, under the DIRECT IP row, which is
+	the list's first while no game is found */
+	if (menu_tags.system_link_direct_ip && handler_owner->extended_description_widget.index != NONE)
+	{
+		struct ui_widget_definition *description =
+			tag_get(UI_WIDGET_DEFINITION_TAG, handler_owner->extended_description_widget.index);
+		struct ui_widget_child_reference *parts = xbox_pointer(description->child_widgets.address);
+
+		for (index = 0; index < description->child_widgets.count; index++)
+		{
+			char const *name = parts[index].widget_tag.index != NONE ? tag_get_name(parts[index].widget_tag.index) : NULL;
+
+			if (name && strstr(name, SYSTEM_LINK_MESSAGE))
+				parts[index].vertical_offset += SYSTEM_LINK_ROW;
+		}
+	}
+	if (handles_event(handler_owner, SYSTEM_LINK_EVENT_X))
+	{
+		platform_log("menus: System Link's DIRECT IP not added (its X is taken)");
+		return;
+	}
+	handlers = xbox_pointer(handler_owner->event_handlers.address);
+	grown_handlers = allocate((handler_owner->event_handlers.count + 1) * (long)sizeof(*grown_handlers));
+	grown_children = allocate((screen->child_widgets.count + 1) * (long)sizeof(*grown_children));
+	if (!grown_handlers || !grown_children)
+		return;
+	if (handler_owner->event_handlers.count)
+		memcpy(grown_handlers, handlers, handler_owner->event_handlers.count * sizeof(*grown_handlers));
+	{
+		struct ui_widget_event_handler_reference *added = &grown_handlers[handler_owner->event_handlers.count];
+
+		memset(added, 0, sizeof(*added));
+		added->event_type = SYSTEM_LINK_EVENT_X;
+		SET_FLAG(added->flags, _event_handler_open_widget_bit, TRUE);
+		reference_set(&added->widget_tag, UI_WIDGET_DEFINITION_TAG, direct_ip);
+		reference_clear(&added->sound_effect, SOUND_TAG);
+	}
+	handler_owner->event_handlers.address = XBOX_ADDRESS(grown_handlers);
+	handler_owner->event_handlers.count++;
+	memcpy(grown_children, children, screen->child_widgets.count * sizeof(*grown_children));
+	{
+		struct ui_widget_child_reference *added = &grown_children[screen->child_widgets.count];
+
+		memset(added, 0, sizeof(*added));
+		reference_set(&added->widget_tag, UI_WIDGET_DEFINITION_TAG, prompt);
+		strncpy(added->name, "direct_ip", sizeof(added->name) - 1);
+		added->horizontal_offset = SYSTEM_LINK_PROMPT_X;
+		added->vertical_offset = SYSTEM_LINK_PROMPT_Y;
+	}
+	screen->child_widgets.address = XBOX_ADDRESS(grown_children);
+	screen->child_widgets.count++;
+	platform_log("menus: System Link has DIRECT IP (%s)", menu_tags.system_link_direct_ip ? "its row and X" : "X");
+}
+
+/* System Link's list that ends with a DIRECT IP row (the Chupathingy menus'),
+NONE for none */
+long pc_menus_direct_ip_list(
+	void)
+{
+	return menu_tags.loaded && menu_tags.system_link_direct_ip ? menu_tags.system_link_list : NONE;
+}
+
+/* the DIRECT IP screen that row opens */
+long pc_menus_direct_ip_screen(
+	void)
+{
+	return menu_tags.loaded && menu_tags.system_link_direct_ip ? menu_tags.system_link_direct_ip_screen : NONE;
+}
+#endif
+
+#ifdef HALO_GAME_BROWSER
+/* ---------- the Xbox's menus' game type editor: the game modes layer's rows
+
+The Xbox's Slayer rules screen gets MODE (NONE, SWAT) and its player
+options screen HARDCORE (OFF, ON) (docs/modes.md), each a row one past the
+list's last, as far below it as the list's rows are apart: a copy of the
+last row (its look), its label a copy of that row's with its own text, and a
+spinner copied from a row of the Xbox's whose spinner is as wide as the
+items want, where that row has it. The screens' own functions read and set
+them past their own rows (ui_widget_event_handler_functions.c,
+playlist_profile_mode_row). Player Options' help text and button key move
+down to make room, as the Chupathingy menus' do. Let go by
+menu_tags_unloaded, as the pause menu's buttons are. */
+
+#define EDITOR_XBOX "ui\\shell\\main_menu\\settings_select\\multiplayer_setup\\"
+#define EDITOR_ROWS_TAGS (2 * 6)
+/* (Player Options' help text and button key, lower by these) */
+#define EDITOR_HELP_DOWN 29
+#define EDITOR_KEY_DOWN 16
+/* the rows' helps, each value's */
+#define EDITOR_MODE_HELP_NONE "No mode. The game plays by the rules above."
+#define EDITOR_MODE_HELP_SWAT "SWAT. No shields, and one shot to the head kills."
+#define EDITOR_HARDCORE_HELP_OFF "The usual motion tracker and aim assist."
+#define EDITOR_HARDCORE_HELP_ON "No motion tracker and no aim assist. A kill brings\nyour health and shields back to full."
+
+/* a definition copied, the copy's own */
+static struct ui_widget_definition *widget_copy(long tag)
+{
+	struct ui_widget_definition *copy = allocate(sizeof(*copy));
+
+	if (copy)
+		memcpy(copy, tag_get(UI_WIDGET_DEFINITION_TAG, tag), sizeof(*copy));
+	return copy;
+}
+
+/* whether the string list's string ends with a colon (the screen's labels
+do, or not: the new one as they are) */
+static boolean strings_colon(long strings_tag, short index)
+{
+	struct string_list const *list;
+	struct string_list_entry const *entries;
+	unsigned short const *characters;
+	long length;
+
+	if (strings_tag == NONE)
+		return FALSE;
+	list = tag_get(UNICODE_STRING_LIST_TAG, strings_tag);
+	if (index < 0 || index >= list->strings.count)
+		return FALSE;
+	entries = xbox_pointer(list->strings.address);
+	characters = xbox_pointer(entries[index].string.address);
+	for (length = entries[index].string.size / (long)sizeof(unsigned short); length > 0 && !characters[length - 1];
+		length--)
+	{
+	}
+	return length > 0 && characters[length - 1] == ':';
+}
+
+/* the list's help text (its description's strings, each row's values'
+helps in turn: "game settings lists text update") with the new row's
+helps after the rows' own */
+static void editor_row_helps(struct cache_file_tag_instance *instances, struct ui_widget_definition const *list,
+	long rows, char const *name, char const *const *helps, long help_count)
+{
+	struct ui_widget_child_reference const *children = xbox_pointer(list->child_widgets.address);
+	struct ui_widget_definition *help;
+	struct string_list const *old;
+	struct string_list *strings;
+	struct string_list_entry *entries;
+	struct string_list_entry const *old_entries;
+	long row, total = 0, index, tag;
+	char help_name[96];
+
+	if (list->extended_description_widget.index == NONE)
+		return;
+	help = tag_get(UI_WIDGET_DEFINITION_TAG, list->extended_description_widget.index);
+	if (help->text_label_string_list.index == NONE)
+		return;
+	/* (the helps before the new row's: as many as the rows' values) */
+	for (row = 0; row < rows; row++)
+	{
+		struct ui_widget_definition const *definition;
+		struct ui_widget_child_reference const *parts;
+		long part;
+
+		if (children[row].widget_tag.index == NONE)
+			continue;
+		definition = tag_get(UI_WIDGET_DEFINITION_TAG, children[row].widget_tag.index);
+		parts = xbox_pointer(definition->child_widgets.address);
+		for (part = 0; part < definition->child_widgets.count; part++)
+		{
+			struct ui_widget_definition const *spinner;
+
+			if (parts[part].widget_tag.index == NONE)
+				continue;
+			spinner = tag_get(UI_WIDGET_DEFINITION_TAG, parts[part].widget_tag.index);
+			if (spinner->type == _widget_type_spinner_list && spinner->text_label_string_list.index != NONE)
+			{
+				total += ((struct string_list const *)tag_get(UNICODE_STRING_LIST_TAG,
+					spinner->text_label_string_list.index))->strings.count;
+			}
+		}
+	}
+	old = tag_get(UNICODE_STRING_LIST_TAG, help->text_label_string_list.index);
+	old_entries = xbox_pointer(old->strings.address);
+	strings = string_list_build(helps, help_count);
+	entries = allocate((total + help_count) * sizeof(*entries));
+	if (!strings || !entries || build.failed)
+		return;
+	/* (the old strings, or an empty one where there are fewer) */
+	for (index = 0; index < total; index++)
+	{
+		if (index < old->strings.count)
+			entries[index] = old_entries[index];
+		else
+		{
+			entries[index].string.size = 0;
+			entries[index].string.address = XBOX_NULL;
+		}
+	}
+	memcpy(entries + total, xbox_pointer(strings->strings.address), help_count * sizeof(*entries));
+	strings->strings.count = total + help_count;
+	strings->strings.address = XBOX_ADDRESS(entries);
+	tag = next_tag();
+	snprintf(help_name, sizeof(help_name), "xbox/%s/help", name);
+	instance_set(instances, UNICODE_STRING_LIST_TAG, tag, help_name, " text", strings);
+	reference_set(&help->text_label_string_list, UNICODE_STRING_LIST_TAG, tag);
+}
+
+/* the row put past the list's last: FALSE if the screen is not the Xbox's
+(not found, or not as the Xbox has it) */
+static boolean editor_row_xbox(struct cache_file_tag_instance *instances, char const *list_name,
+	char const *spinner_row_name, char const *name, char const *label, char const *const *items, char const *const *helps,
+	long item_count)
+{
+	long list_tag = tag_loaded(UI_WIDGET_DEFINITION_TAG, list_name);
+	long spinner_row_tag = tag_loaded(UI_WIDGET_DEFINITION_TAG, spinner_row_name);
+	struct ui_widget_definition *list;
+	struct ui_widget_child_reference const *children;
+	struct ui_widget_child_reference *grown, *parts;
+	struct ui_widget_definition const *model, *spinner_row;
+	struct ui_widget_child_reference const *model_parts, *spinner_parts;
+	struct ui_widget_definition *row, *text, *spinner;
+	long count, row_tag, text_tag, text_strings_tag, spinner_tag, spinner_strings_tag;
+	char row_name[96], text_name[96], spinner_name[96], label_text[32];
+	short spacing;
+
+	if (list_tag == NONE || spinner_row_tag == NONE)
+		return FALSE;
+	list = tag_get(UI_WIDGET_DEFINITION_TAG, list_tag);
+	children = xbox_pointer(list->child_widgets.address);
+	count = list->child_widgets.count;
+	if (list->type != _widget_type_column_list || count < 2 || children[count - 1].widget_tag.index == NONE)
+		return FALSE;
+	model = tag_get(UI_WIDGET_DEFINITION_TAG, children[count - 1].widget_tag.index);
+	model_parts = xbox_pointer(model->child_widgets.address);
+	spinner_row = tag_get(UI_WIDGET_DEFINITION_TAG, spinner_row_tag);
+	spinner_parts = xbox_pointer(spinner_row->child_widgets.address);
+	spacing = (short)(children[count - 1].vertical_offset - children[count - 2].vertical_offset);
+	/* (a row of a label and a spinner, the Xbox's: anything else is not
+	patched) */
+	if (model->child_widgets.count != 2 || spinner_row->child_widgets.count != 2 || spacing <= 0 ||
+		model_parts[0].widget_tag.index == NONE || spinner_parts[1].widget_tag.index == NONE ||
+		((struct ui_widget_definition const *)tag_get(UI_WIDGET_DEFINITION_TAG, spinner_parts[1].widget_tag.index))->type !=
+		_widget_type_spinner_list)
+	{
+		return FALSE;
+	}
+	row = widget_copy(children[count - 1].widget_tag.index);
+	text = widget_copy(model_parts[0].widget_tag.index);
+	spinner = widget_copy(spinner_parts[1].widget_tag.index);
+	parts = allocate(2 * sizeof(*parts));
+	grown = allocate((count + 1) * sizeof(*grown));
+	if (!row || !text || !spinner || !parts || !grown)
+		return FALSE;
+	snprintf(label_text, sizeof(label_text), "%s%s", label,
+		strings_colon(text->text_label_string_list.index, text->string_list_index) ? ":" : "");
+	snprintf(row_name, sizeof(row_name), "xbox/%s/op_%s", name, name);
+	snprintf(text_name, sizeof(text_name), "xbox/%s/%s_label", name, name);
+	snprintf(spinner_name, sizeof(spinner_name), "xbox/%s/%s_spinner", name, name);
+	row_tag = next_tag();
+	text_tag = next_tag();
+	text_strings_tag = next_tag();
+	spinner_tag = next_tag();
+	spinner_strings_tag = next_tag();
+	{
+		char const *label_strings[1];
+
+		label_strings[0] = label_text;
+		instance_set(instances, UNICODE_STRING_LIST_TAG, text_strings_tag, text_name, " text",
+			string_list_build(label_strings, 1));
+	}
+	instance_set(instances, UNICODE_STRING_LIST_TAG, spinner_strings_tag, spinner_name, " items",
+		string_list_build(items, item_count));
+	reference_set(&text->text_label_string_list, UNICODE_STRING_LIST_TAG, text_strings_tag);
+	text->string_list_index = 0;
+	reference_set(&spinner->text_label_string_list, UNICODE_STRING_LIST_TAG, spinner_strings_tag);
+	spinner->string_list_index = 0;
+	instance_set(instances, UI_WIDGET_DEFINITION_TAG, text_tag, text_name, "", text);
+	instance_set(instances, UI_WIDGET_DEFINITION_TAG, spinner_tag, spinner_name, "", spinner);
+	/* (the label where the model's is, the spinner where its own row has it) */
+	parts[0] = model_parts[0];
+	reference_set(&parts[0].widget_tag, UI_WIDGET_DEFINITION_TAG, text_tag);
+	parts[1] = spinner_parts[1];
+	reference_set(&parts[1].widget_tag, UI_WIDGET_DEFINITION_TAG, spinner_tag);
+	row->child_widgets.address = XBOX_ADDRESS(parts);
+	row->child_widgets.count = 2;
+	instance_set(instances, UI_WIDGET_DEFINITION_TAG, row_tag, row_name, "", row);
+	memcpy(grown, children, count * sizeof(*grown));
+	grown[count] = children[count - 1];
+	grown[count].vertical_offset = (short)(children[count - 1].vertical_offset + spacing);
+	reference_set(&grown[count].widget_tag, UI_WIDGET_DEFINITION_TAG, row_tag);
+	list->child_widgets.address = XBOX_ADDRESS(grown);
+	list->child_widgets.count = count + 1;
+	editor_row_helps(instances, list, count, name, helps, item_count);
+	return TRUE;
+}
+
+/* Player Options' help text and button key, lower (its ninth row sits
+where the help text was) */
+static void editor_player_options_room(void)
+{
+	long screen_tag = tag_loaded(UI_WIDGET_DEFINITION_TAG, EDITOR_XBOX "player_options_edit\\player_options_screen");
+	long help_tag = tag_loaded(UI_WIDGET_DEFINITION_TAG, EDITOR_XBOX "player_options_edit\\player_options_help");
+	long key_tag = tag_loaded(UI_WIDGET_DEFINITION_TAG, "ui\\shell\\main_menu\\button_key_options");
+
+	if (help_tag != NONE)
+	{
+		struct ui_widget_definition *help = tag_get(UI_WIDGET_DEFINITION_TAG, help_tag);
+
+		help->bounds.y0 = (short)(help->bounds.y0 + EDITOR_HELP_DOWN);
+		help->bounds.y1 = (short)(help->bounds.y1 + EDITOR_HELP_DOWN);
+	}
+	if (screen_tag != NONE && key_tag != NONE)
+	{
+		struct ui_widget_definition *screen = tag_get(UI_WIDGET_DEFINITION_TAG, screen_tag);
+		struct ui_widget_child_reference *parts = xbox_pointer(screen->child_widgets.address);
+		long part;
+
+		for (part = 0; part < screen->child_widgets.count; part++)
+		{
+			if (parts[part].widget_tag.index == key_tag)
+				parts[part].vertical_offset = (short)(parts[part].vertical_offset + EDITOR_KEY_DOWN);
+		}
+	}
+}
+
+static void editor_rows_xbox(void)
+{
+	static char const *const modes[] = { "NONE", "SWAT" };
+	static char const *const hardcore[] = { "OFF", "ON" };
+	/* (as the Chupathingy menus' are: port/assets/menus/ce/strings.xml) */
+	static char const *const mode_helps[] = { EDITOR_MODE_HELP_NONE, EDITOR_MODE_HELP_SWAT };
+	static char const *const hardcore_helps[] = { EDITOR_HARDCORE_HELP_OFF, EDITOR_HARDCORE_HELP_ON };
+	struct cache_file_tag_instance *instances;
+	long index;
+	boolean slayer, players;
+
+	memset(&build, 0, sizeof(build));
+	instances = instances_grow(EDITOR_ROWS_TAGS, &build.first_index, &build.first_salt);
+	if (!instances)
+	{
+		menu_tags_release();
+		memset(&build, 0, sizeof(build));
+		return;
+	}
+	for (index = build.first_index; index < build.first_index + EDITOR_ROWS_TAGS; index++)
+	{
+		instances[index].group_tag = NONE;
+		instances[index].tag_index = NONE;
+#ifdef HALO_64BIT
+		if (!menu_tags.empty_name)
+			menu_tags.empty_name = allocate(1);
+		instances[index].name = XBOX_ADDRESS(menu_tags.empty_name);
+#else
+		instances[index].name = "";
+#endif
+	}
+	cache_files_set_tag_instances(instances, build.first_index + EDITOR_ROWS_TAGS);
+	/* (MODE's spinner as wide as RESPAWN TIME's, HARDCORE's as SHIELDS') */
+	slayer = editor_row_xbox(instances, EDITOR_XBOX "playlist_edit\\slayer_edit\\slayer_options_menu",
+		EDITOR_XBOX "player_options_edit\\op_respawn_time", "mode", "MODE", modes, mode_helps, NUMBEROF(modes));
+	players = !build.failed && editor_row_xbox(instances, EDITOR_XBOX "player_options_edit\\player_options_menu",
+		EDITOR_XBOX "player_options_edit\\op_shields", "hardcore", "HARDCORE", hardcore, hardcore_helps,
+		NUMBEROF(hardcore));
+	if (build.failed)
+	{
+		platform_log("menus: the game type editor's MODE and HARDCORE not added");
+		menu_tags_release();
+	}
+	else
+	{
+		if (players)
+			editor_player_options_room();
+		cache_files_set_tag_instances(instances, build.first_index + build.next);
+		platform_log("menus: the game type editor has%s%s", slayer ? " MODE" : "", players ? " HARDCORE" : "");
+	}
+	memset(&build, 0, sizeof(build));
+}
+#endif
+
 void menu_tags_loaded(
 	char const *map_name)
 {
@@ -2124,6 +3285,7 @@ void menu_tags_loaded(
 
 	boolean game_map = strcmp(map_name, "ui") != 0;
 
+	pause_guide_label = NONE;
 #ifdef HALO_GAME_BROWSER
 	/* (the save folder's game type files, in every menus' gametype lists:
 	gametype_files.c) */
@@ -2138,11 +3300,21 @@ void menu_tags_loaded(
 		return;
 	}
 	/* the Xbox's menus: only a multiplayer game's CHANGE TEAMS and the host's
-	END GAME, and CONTROLS */
+	END GAME, and CONTROLS; and a Custom Edition map's dead CHANGE SETTINGS
+	taken out even with none of them (a console, which has no CONTROLS, kept
+	it in a client's game that was not a team game) */
 	if (menus_chosen() == _menus_xbox)
 	{
-		if (game_map && (pause_controls_offered() || (tag_loaded(UI_WIDGET_DEFINITION_TAG, SOLO_PAUSE_SCREEN) == NONE &&
-			(global_network_game_server_get() != NULL || team_change_pause_offered()))))
+#ifdef HALO_GAME_BROWSER
+		/* (ui.map: the game type editor's MODE and HARDCORE) */
+		if (!game_map)
+			editor_rows_xbox();
+#endif
+		if (game_map && (pause_controls_offered() || (tag_loaded(UI_WIDGET_DEFINITION_TAG, SOLO_PAUSE_SCREEN) != NONE &&
+			game_connection() == GAME_CONNECTION_NETWORK_CLIENT) ||
+			(tag_loaded(UI_WIDGET_DEFINITION_TAG, SOLO_PAUSE_SCREEN) == NONE &&
+			(global_network_game_server_get() != NULL || team_change_pause_offered() ||
+			tag_loaded(UI_WIDGET_DEFINITION_TAG, CUSTOM_CHANGE_SETTINGS_BUTTON) != NONE))))
 		{
 			pause_patch_xbox();
 		}
@@ -2154,6 +3326,14 @@ void menu_tags_loaded(
 	memset(&build, 0, sizeof(build));
 	build.menus = menus;
 	build.game_map = game_map;
+#ifdef UI_FRAMES_FROM_CACHE
+	/* (ui.map's frames found again, of this ui.map) */
+	if (!game_map)
+	{
+		ui_frames.count = 0;
+		ui_frames.checksum = cache_files_get_checksum();
+	}
+#endif
 	build.campaign_map = game_map && tag_loaded(UI_WIDGET_DEFINITION_TAG, SOLO_PAUSE_SCREEN) != NONE;
 	widget_count = menus->widget_count;
 	build.widget_tags = malloc((widget_count + 1) * sizeof(long));
@@ -2265,7 +3445,14 @@ void menu_tags_loaded(
 	menu_tags.loaded = TRUE;
 	menu_tags.chupathingy = menus_chosen() == _menus_chupathingy;
 	if (menu_tags.chupathingy && !game_map)
+	{
 		host_setup_patch();
+#ifdef HALO_GAME_BROWSER
+		system_link_direct_ip_patch();
+#endif
+	}
+	if (menus_chosen() == _menus_chupathingy && !game_map)
+		main_menu_delta_patch();
 	platform_log("menus: %ld widgets, %ld string lists and %ld bitmaps added to the map's %ld tags",
 		widget_count, own_lists + menus->string_list_count, menus->bitmap_count, build.first_index);
 	goto done;
@@ -2288,6 +3475,14 @@ void menu_tags_unloaded(
 {
 	if (menu_tags.loaded || menu_tags.block_count)
 		menu_tags_release();
+}
+
+/* the main menu of the menus up, by name (whatever debug.menu_open opens:
+the Guide's Workshop PLAY builds back's history down to it) */
+char const *pc_menus_main_menu_name(
+	void)
+{
+	return menu_tags.loaded && menu_tags.root[0] ? menu_tags.root : "ui\\shell\\main_menu\\main_menu";
 }
 
 char const *pc_menus_root_name(
@@ -2319,14 +3514,86 @@ char const *pc_menus_root_name(
 		}
 		platform_log("menus: debug.menu_open: there is no widget named %s", open);
 	}
+	/* (the Xbox's menus, and the Chupathingy menus' Xbox screens:
+	debug.menu_open names one of their screens, as "ui/shell/main_menu/...") */
+	if ((!menu_tags.loaded || menu_tags.chupathingy) && *open && !strncmp(open, "ui/", 3))
+	{
+		static char name[300];
+		long index;
+
+		snprintf(name, sizeof(name), "%s", open);
+		name[strcspn(name, "#")] = 0;
+		for (index = 0; name[index]; index++)
+		{
+			if (name[index] == '/')
+				name[index] = '\\';
+		}
+		if (tag_loaded(UI_WIDGET_DEFINITION_TAG, name) != NONE)
+			return name;
+		platform_log("menus: debug.menu_open: there is no widget named %s", open);
+		/* (the screens there are, to choose from) */
+		{
+			struct tag_iterator iterator;
+			long tag;
+
+			tag_iterator_new(&iterator, UI_WIDGET_DEFINITION_TAG);
+			while ((tag = tag_iterator_next(&iterator)) != NONE)
+			{
+				char const *tag_name = tag_get_name(tag);
+
+				if (strstr(tag_name, "_screen") || strstr(tag_name, "wrapper"))
+					platform_log("menus: debug.menu_open: a screen: %s", tag_name);
+			}
+		}
+	}
 	return menu_tags.loaded && menu_tags.root[0] ? menu_tags.root : "ui\\shell\\main_menu\\main_menu";
 }
 
 boolean pc_menu_tag(
 	long tag_index)
 {
-	return menu_tags.loaded && tag_index != NONE &&
+	return (menu_tags.loaded || menu_tags.pause_buttons) && tag_index != NONE &&
 		DATUM_INDEX_TO_ABSOLUTE_INDEX(tag_index) >= menu_tags.original_count;
+}
+
+static int menu_block_range_compare(void const *a, void const *b)
+{
+	unsigned long first = ((struct menu_block_range const *)a)->start;
+	unsigned long second = ((struct menu_block_range const *)b)->start;
+
+	return first < second ? -1 : first > second;
+}
+
+/* whether size bytes at an address (as tags address them) are within one
+of the menus' own tag blocks: a Custom Edition map's reads of its tags stay
+within its tag cache (ce_map_checks.c's ce_tags_pointer) or these */
+boolean pc_menu_owns(
+	unsigned long address,
+	long size)
+{
+	long low = 0, high;
+
+	if (size < 0 || !menu_tags.block_count)
+		return FALSE;
+	if (menu_tags.sorted_count != menu_tags.block_count)
+	{
+		qsort(menu_tags.ranges, (size_t)menu_tags.block_count, sizeof(*menu_tags.ranges), menu_block_range_compare);
+		menu_tags.sorted_count = menu_tags.block_count;
+	}
+	high = menu_tags.block_count - 1;
+	while (low <= high)
+	{
+		long middle = low + (high - low) / 2;
+		struct menu_block_range const *range = &menu_tags.ranges[middle];
+
+		if (address < range->start)
+			high = middle - 1;
+		else if (address >= range->end)
+			low = middle + 1;
+		else
+			return (unsigned long)size <= range->end - address;
+	}
+	return FALSE;
 }
 
 /* where in its widget, and how large, a frame of ui.map's that a menu file
@@ -2375,7 +3642,10 @@ short pc_menu_string_index(
 
 /* the screen the engine opens by name after a network game (the Xbox's),
 or ours where the PC version's menus are up: the host's map select, the
-lobby (the Chupathingy menus keep the Xbox's) */
+lobby. The Chupathingy menus keep the Xbox's pregame screen's name: their
+game lobby (port/linux/game/lobby_screen.c) is drawn over it whenever it is
+up, whichever way it was reached (a join, GAME SETUP's START GAME, System
+Link, the end of a game) */
 char const *pc_menus_screen(
 	char const *name)
 {
@@ -2495,9 +3765,14 @@ boolean pc_menu_button_key_cap(
 	float alpha)
 {
 #ifdef HALO_GAME_BROWSER
+	extern boolean moderation_screen_active(void);
 	int button = pc_menu_key_cap_button(bitmap_tag_index);
 
 	(void)x0;
+	/* (the Moderation screen over the menu: the menu's key caps hidden with
+	it, not drawn over the screen) */
+	if (button >= 0 && moderation_screen_active())
+		return TRUE;
 	if (button >= 0)
 	{
 		float size = (float)(y1 - y0) * 0.62f;
@@ -2517,6 +3792,98 @@ boolean pc_menu_button_key_cap(
 	(void)alpha;
 #endif
 	return FALSE;
+}
+
+/* a prompt in a picture of the menus' (the virtual keyboard's B and A,
+virtual_keyboard.c): which 0 for B, 1 for A, drawn as the footers' key cap
+or button, right-aligned in the bounds. TRUE when the menus' prompts stand
+for the pictures (which NONE: only whether they do, nothing drawn) */
+boolean pc_menu_keyboard_prompt(
+	long which,
+	short x0,
+	short y0,
+	short x1,
+	short y1)
+{
+#ifdef HALO_GAME_BROWSER
+	extern boolean moderation_screen_active(void);
+	/* (as pc_menu_key_cap_button: the keyboard's, and the Chupathingy
+	menus' for every device) */
+	boolean modern = menu_tags.loaded && menu_tags.chupathingy;
+	int button = which == 0 ? UI_BUTTON_B : UI_BUTTON_A;
+	float size;
+	float width;
+
+	(void)x0;
+	if (!halo_keyboard_prompts() && !modern)
+		return FALSE;
+	if (which == NONE || moderation_screen_active())
+		return TRUE;
+	size = (float)(y1 - y0) * 0.62f;
+	width = ui_overlay_button_width(button, size);
+	ui_overlay_button(button, size, (float)x1 - width, (float)y0 + ((float)(y1 - y0) - size) * 0.5f, 0xFFFFFFFF);
+	return TRUE;
+#else
+	(void)which;
+	(void)x0;
+	(void)y0;
+	(void)x1;
+	(void)y1;
+	return FALSE;
+#endif
+}
+
+/* the keyboard's key in a menu text's prompt ("Press [Enter] to Join",
+input_abstraction_port_icon_key's text) drawn as a key cap, as the footers'
+pictures are, at x on the line from y0 (its top) to y1 (its bottom), centered
+on its capital letters: its width, or 0 when it is written as text (no key
+caps here, or a name the menus' font may not have) */
+short pc_menu_text_key_cap(
+	wchar_t const *key_text,
+	short x,
+	short y0,
+	short y1,
+	float alpha)
+{
+#ifdef HALO_GAME_BROWSER
+	extern boolean moderation_screen_active(void);
+	char label[32];
+	int length = 0;
+	int index;
+	float height = (float)(y1 - y0);
+	float size;
+	float width;
+	unsigned int shade;
+
+	if (!key_text || key_text[0] != L'[' || height <= 0.f)
+		return 0;
+	for (index = 1; key_text[index] && key_text[index] != L']'; index++)
+	{
+		wchar_t character = key_text[index];
+
+		if (character < 0x20 || character > 0x7E || length >= (int)sizeof(label) - 1)
+			return 0;
+		label[length++] = (char)(character >= 'a' && character <= 'z' ? character - 'a' + 'A' : character);
+	}
+	label[length] = 0;
+	if (!length || key_text[index] != L']')
+		return 0;
+	size = height * 0.9f;
+	width = ui_overlay_key_width(label, size);
+	/* (hidden with the menu under the Moderation screen) */
+	if (moderation_screen_active())
+		return (short)ceilf(width);
+	shade = (unsigned int)(alpha < 0.f ? 0.f : alpha > 1.f ? 255.f : alpha * 255.f);
+	ui_overlay_key(label, size, (float)x, (float)y0 + height * 0.47f - size * 0.5f, 0xFFFFFF00 | shade);
+	return (short)ceilf(width);
+#else
+	(void)key_text;
+	(void)x;
+	(void)y0;
+	(void)y1;
+	(void)alpha;
+	return 0;
+#endif
 }
 
 /* the left edge of the key cap pc_menu_button_key_cap draws for a prompt

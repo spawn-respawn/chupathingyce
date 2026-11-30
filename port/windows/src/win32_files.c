@@ -213,6 +213,36 @@ int posix_rename_directory(const char *from, const char *to)
 	return MoveFileA(from, to) ? 0 : fail();
 }
 
+int posix_sync(int descriptor)
+{
+	/* (_commit is FlushFileBuffers on the descriptor's handle) */
+	return _commit(descriptor);
+}
+
+int posix_replace_file(const char *from, const char *to)
+{
+	int attempt;
+
+	/* (a virus scanner, the search indexer or a backup program can hold
+	either file open for a moment without sharing its deletion, and the
+	move is then refused: it is tried again for up to half a second) */
+	for (attempt = 0; ; attempt++)
+	{
+		DWORD error;
+
+		if (MoveFileExA(from, to, MOVEFILE_REPLACE_EXISTING | MOVEFILE_WRITE_THROUGH))
+			return 0;
+		error = GetLastError();
+		if (attempt >= 10 ||
+			(error != ERROR_ACCESS_DENIED && error != ERROR_SHARING_VIOLATION && error != ERROR_LOCK_VIOLATION))
+		{
+			break;
+		}
+		Sleep(50);
+	}
+	return fail();
+}
+
 int posix_make_directory(const char *path)
 {
 	return CreateDirectoryA(path, NULL) ? 0 : fail();
@@ -331,7 +361,7 @@ int posix_find_entry_case_insensitive(const char *directory, const char *name,
 
 /* Describe a code address as "module+offset" without allocating, for the
 64-bit game's stack dumps (source/cseries/stack_walk_windows.c): the
-offset into halo.exe is the build's own address, the same from run to run */
+offset into chupathingy.exe is the build's own address, the same from run to run */
 void posix_describe_address(void *address, char *buffer, posix_ulong size)
 {
 	HMODULE module;

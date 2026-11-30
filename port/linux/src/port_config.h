@@ -19,6 +19,8 @@ Settings are named "section.key", as in the file: "display.vsync".
 #include <stddef.h>
 
 int config_boolean(const char *name);
+/* whether config.toml has been read (the settings above read it first) */
+int config_loaded_yet(void);
 long config_integer(const char *name);
 double config_real(const char *name);
 /* never NULL; "" when unset */
@@ -38,8 +40,15 @@ void config_folder(char *path, size_t size);
 /* a whole file (a UTF-8 path), NUL terminated, or NULL; free() it (the Android
 guest has no SDL_LoadFile) */
 char *config_file_read(const char *path, size_t *size);
+/* whether config.toml (as a value, not commented out) or the environment
+gives a setting its value, rather than its default */
+int config_chosen(const char *name);
 /* a setting's default, as text; 0 if there is no such setting */
 int config_default(const char *name, char *text, size_t size);
+/* in a packaged install (platform_packaged), where update.auto is off: the
+value config.toml or HALO_UPDATE_AUTO gave it, whether the game still looks
+for a new version to say so (updater.c) */
+int config_packaged_update_check(void);
 /* The settings an existing config.toml has that a new version's defaults
 would change (display.anti_aliasing, display.shadow_resolution,
 display.menus, audio.buffer_frames on Android), until the player is asked:
@@ -52,8 +61,71 @@ version wrote beside the commented one is taken out), 0 to keep the old
 values, written into config.toml so that they stay. Either way
 game.defaults_answered is written, so the question does not come again */
 void config_new_defaults_answer(int use_new);
+/* whether display.menus names Gearbox's retired menus ("gearbox" or "pc"),
+which are the Xbox's now, the player not yet told */
+int config_menus_retired_pending(void);
+/* the player was told: display.menus written as "xbox" */
+void config_menus_retired_seen(void);
+/* the Mac's one question about Metal (#2028): 0.9.1's setup screen offered
+it as METAL, with no testing mark, so players who chose it are still on
+display.renderer = "bgfx". They are asked once whether to go back to
+OpenGL; display.metal_asked keeps the answer, so it is never asked again */
+#if defined(HALO_BGFX) && defined(__APPLE__) && !defined(HALO_IOS) && !defined(HALO_ANDROID) && \
+	!defined(HALO_METAL_ASK)
+#define HALO_METAL_ASK
+#endif
+#ifdef HALO_METAL_ASK
+/* whether to ask: display.renderer is "bgfx" and display.metal_asked unset */
+int config_metal_ask_pending(void);
+/* the answer: 1 writes display.renderer = "gl"; either way
+display.metal_asked is written */
+void config_metal_ask_answer(int use_opengl);
+#endif
 /* how many times config_write has changed a setting: what keeps one reads
 it again when this moves */
 unsigned long config_changes(void);
+/* (the tests') the first setting or environment variable named twice: 1
+and its name, else 0 */
+int config_duplicate_setting(char *name, size_t size);
+
+/* ---------- [tuning]: performance presets and knobs that change only what
+is drawn (port_config.c's config_tuning_apply) */
+
+/* every knob's value in one short line, the same in the log, the crash
+reports and Send my logs: "preset=potato lights=8(preset) particles=512(hand)
+present=vblank ...", a value followed by where it came from when that is not
+the default: (preset), (hand), (clamped) or (invalid). Its length */
+int config_tuning_summary(char *text, size_t size);
+/* the log's "tuning: at=<where> <summary>" line (at=map at each map's start) */
+void config_tuning_log(const char *where);
+/* the knobs' settings in order ("display.particle_limit", ...): NULL past
+the last, "" for one that is not this build's */
+const char *config_tuning_knob(int index);
+/* the value a preset ("lan-party", "potato") gives a knob, as text: NULL
+for none (it keeps its default) */
+const char *config_tuning_preset_value(const char *preset, const char *name);
+
+/* ---------- every setting, for the setup screen's Settings (launcher.c) */
+
+enum
+{
+	CONFIG_KIND_BOOLEAN,
+	CONFIG_KIND_INTEGER,
+	CONFIG_KIND_REAL,
+	CONFIG_KIND_STRING,
+};
+
+/* the table's setting at index, in its order: NULL past the end, "" for one
+that is not this build's */
+const char *config_setting_name(int index);
+/* a setting's kind (CONFIG_KIND_*), -1 for none of this build's */
+int config_setting_kind(const char *name);
+/* the words a setting takes (display.mode's "windowed", ...), as config.toml
+is checked against them: the one at index, NULL past the last or for a
+setting that takes any text */
+const char *config_setting_word(const char *name, int index);
+/* a setting back to its default: its line in config.toml commented out, so
+that it follows the version's default again; 1 on success */
+int config_reset(const char *name);
 
 #endif

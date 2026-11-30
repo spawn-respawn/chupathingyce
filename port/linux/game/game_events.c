@@ -1,7 +1,7 @@
 /*
 GAME_EVENTS.C
 
-Delta Stats' recorder (docs/delta.md, "Delta Stats"; port/linux/src/
+Delta Stats' recorder (docs/delta/stats.md, "Delta Stats"; port/linux/src/
 event_log.h): what happens in a game this machine hosts, when
 network.report_events is on (event_upload_enabled; on by default), for
 the game list's match pages, heatmaps and leaderboards. It watches the
@@ -61,7 +61,9 @@ Called each frame from game_stats_update (main.c).
 #include "../src/browser.h"
 #include "../src/event_log.h"
 #include "../src/delta_maps.h"
+#include "delta.h"
 #include "../src/map_report.h"
+#include "../src/posix.h"
 
 #include <stdio.h>
 #include <stdlib.h>
@@ -177,6 +179,9 @@ static struct
 	long frames;
 	double frame_sum;
 	double frame_most;
+	/* the sockets' totals at the last health sample (posix_socket_traffic) */
+	unsigned long long traffic_sent;
+	unsigned long long traffic_received;
 } game_events;
 
 /* ---------- private code */
@@ -642,13 +647,34 @@ static void send_game(boolean final, int reason)
 	}
 }
 
+/* a player's platform as Delta Stats counts them ("windows", "macos",
+"linux", "android", "xbox" or "other"), from delta.h's registry so every
+platform, a new one too, is counted; "" when the machine didn't say */
+char const *delta_peer_platform_name(int platform);
+static char const *stats_platform(int platform)
+{
+	char const *key = delta_peer_platform_name(platform);
+
+	if (platform <= 0 || platform >= NUMBER_OF_DELTA_PLATFORMS)
+		return "";
+	if (!strcmp(key, "pc_windows"))
+		return "windows";
+	if (!strcmp(key, "pc_macos"))
+		return "macos";
+	if (!strcmp(key, "pc_linux") || !strcmp(key, "steam_deck"))
+		return "linux";
+	if (!strcmp(key, "android"))
+		return "android";
+	if (!strncmp(key, "xbox", 4))
+		return "xbox";
+	return "other";
+}
+
 /* a player new to the game (or back in it) */
 static void track_player(struct tracked *tracked, struct player_datum *player, long player_index, long tick)
 {
 	struct event_log_player_identity identity;
 	int platform = delta_peer_player_platform((int)DATUM_INDEX_TO_ABSOLUTE_INDEX(player_index));
-	static char const *const platforms[] = { "", "windows", "macos", "linux", "android", "linux", "xbox", "xbox",
-		"other", "other" };
 	long index;
 
 	csmemset(tracked, 0, sizeof(*tracked));
@@ -664,8 +690,7 @@ static void track_player(struct tracked *tracked, struct player_datum *player, l
 	/* (this machine's own players are on Chupathingy whatever Delta Peer says) */
 	identity.client = platform > 0 || player->local_player_index != NONE ? EVENT_LOG_CLIENT_CHUPATHINGYCE :
 		EVENT_LOG_CLIENT_OTHER;
-	snprintf(identity.platform, sizeof(identity.platform), "%s",
-		platform > 0 && platform < (int)NUMBEROF(platforms) ? platforms[platform] : "");
+	snprintf(identity.platform, sizeof(identity.platform), "%s", stats_platform(platform));
 	identity.team = (int)player->team_index;
 	identity.bot = FALSE;
 	identity.color = player->network_player_data.primary_color_index;
@@ -978,12 +1003,17 @@ static void update_health(long tick)
 	}
 	game_events.frame_time = now;
 	if (!game_events.health_time)
+	{
 		game_events.health_time = now;
+		posix_socket_traffic(&game_events.traffic_sent, &game_events.traffic_received);
+	}
 	if (now - game_events.health_time >= HEALTH_MILLISECONDS && game_events.frames)
 	{
 		struct event_log_record record;
 		struct data_iterator iterator;
 		int cpu, resident, players = 0;
+		unsigned long long sent, received;
+		double kilobits = 8.0/(double)(now - game_events.health_time);
 
 		data_iterator_new(&iterator, player_data);
 		while (data_iterator_next(&iterator))
@@ -999,6 +1029,13 @@ static void update_health(long tick)
 		record.value[2] = (int)(100.0 * game_events.frame_most + 0.5);
 		record.value[3] = resident;
 		record.bits = (unsigned int)cpu;
+		/* (the sockets' traffic since the last sample, in kilobits a second:
+		bytes times 8 over milliseconds) */
+		posix_socket_traffic(&sent, &received);
+		record.position[0] = (float)((double)(received - game_events.traffic_received)*kilobits);
+		record.position[1] = (float)((double)(sent - game_events.traffic_sent)*kilobits);
+		game_events.traffic_sent = sent;
+		game_events.traffic_received = received;
 		event_log_add(&record);
 		game_events.health_time = now;
 		game_events.frames = 0;

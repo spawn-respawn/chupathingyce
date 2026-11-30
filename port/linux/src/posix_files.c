@@ -131,6 +131,18 @@ int posix_is_link(const char *path)
 	return lstat(path, &st) == 0 && S_ISLNK(st.st_mode);
 }
 
+int posix_make_directory_at(int directory, const char *name)
+{
+	return mkdirat(directory, name, 0755);
+}
+
+int posix_is_link_at(int directory, const char *name)
+{
+	struct stat st;
+
+	return fstatat(directory, name, &st, AT_SYMLINK_NOFOLLOW) == 0 && S_ISLNK(st.st_mode);
+}
+
 int posix_rename_directory(const char *from, const char *to)
 {
 	struct stat st;
@@ -138,6 +150,22 @@ int posix_rename_directory(const char *from, const char *to)
 	/* (rename replaces an empty directory: never one that is there) */
 	if (lstat(to, &st) == 0)
 		return -1;
+	return rename(from, to);
+}
+
+int posix_sync(int descriptor)
+{
+#ifdef __APPLE__
+	/* (fsync leaves the data in the drive's own cache on macOS; a file
+	system that has no F_FULLFSYNC still gets the fsync) */
+	if (fcntl(descriptor, F_FULLFSYNC) == 0)
+		return 0;
+#endif
+	return fsync(descriptor);
+}
+
+int posix_replace_file(const char *from, const char *to)
+{
 	return rename(from, to);
 }
 

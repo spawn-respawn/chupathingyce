@@ -82,10 +82,13 @@ public final class TouchControls extends View implements SensorEventListener, In
     private final SharedPreferences preferences;
     private boolean editing, optionsOpen;
     private final SensorManager sensors;
-    private final Sensor gyroscope;
+    private final Sensor gyroscope, accelerometer;
     private final Vibrator vibrator;
     private final GyroscopeAim gyroAim = new GyroscopeAim();
-    private final float[] gyroDelta = new float[2];
+    private final float[] gyroRates = new float[3];
+    /** the latest accelerometer reading (m/s^2, the sensor's axes), for the filter's still check */
+    private final float[] accel = new float[3];
+    private boolean hasAccel;
     private boolean deviceInputActive, gyroRegistered;
     private int lastAmplitude;
     private long lastVibration;
@@ -121,6 +124,9 @@ public final class TouchControls extends View implements SensorEventListener, In
     private float logicalWidth = 960, logicalHeight = 540;
     private static native void nativeLook(float dx, float dy);
     private static native void nativeLookReset();
+    /** a gyroscope sample in the display's axes (GyroscopeAim), filtered and added to the view swipe */
+    private static native void nativeGyro(long time, float x, float y, float z, float scale, int restart,
+        boolean hasAccel, float ax, float ay, float az);
     private int dragPointer = -1, dragControl = -1;
     private float dragOffsetX, dragOffsetY;
     private float scale = 1, offsetX, offsetY;
@@ -142,6 +148,7 @@ public final class TouchControls extends View implements SensorEventListener, In
         super(context);
         sensors = (SensorManager) context.getSystemService(Context.SENSOR_SERVICE);
         gyroscope = sensors == null ? null : sensors.getDefaultSensor(Sensor.TYPE_GYROSCOPE);
+        accelerometer = sensors == null ? null : sensors.getDefaultSensor(Sensor.TYPE_ACCELEROMETER);
         if (Build.VERSION.SDK_INT >= 31) {
             VibratorManager manager = (VibratorManager) context.getSystemService(Context.VIBRATOR_MANAGER_SERVICE);
             vibrator = manager == null ? null : manager.getDefaultVibrator();
@@ -234,12 +241,23 @@ public final class TouchControls extends View implements SensorEventListener, In
         return owners.indexOfValue(control) >= 0;
     }
 
+    /** the controls held, a bit each (TouchLayout.MAX_CONTROLS is 64) */
+    private long heldControls() {
+        long held = 0;
+        for (int i = 0; i < owners.size(); i++) {
+            int control = owners.valueAt(i);
+            if (control >= 0 && control < 64) held |= 1L << control;
+        }
+        return held;
+    }
+
     private static boolean inside(float x, float y, float cx, float cy, float radius) {
         return (x-cx)*(x-cx) + (y-cy)*(y-cy) <= radius*radius;
     }
 
     private int hit(float x, float y) {
-        if (inside(x, y, optionsX(), toolbarY(), 34)) return EDIT;
+        // (hidden controls leave only the "Touch" button: Options comes back with the controls)
+        if ((visible || editing) && inside(x, y, optionsX(), toolbarY(), 34)) return EDIT;
         if (editing && inside(x, y, optionsX()-156, toolbarY(), 34)) return EXPORT;
         if (editing && inside(x, y, optionsX()-78, toolbarY(), 34)) return IMPORT;
         if (inside(x, y, logicalWidth/2, toolbarY(), 28)) return TOGGLE;
@@ -324,6 +342,11 @@ public final class TouchControls extends View implements SensorEventListener, In
             return true;
         }
         if (editing) return editTouch(event, action, index, id, x, y);
+        // (most of a game's touches only aim and change nothing drawn: redraw
+        // only when the controls held, the stick or Hide changed)
+        boolean wasVisible = visible;
+        long wasHeld = heldControls();
+        int wasStickX = axes[0], wasStickY = axes[1];
         if ((action == MotionEvent.ACTION_DOWN || action == MotionEvent.ACTION_POINTER_DOWN)
                 && inGestureZone(event.getX(index), event.getY(index), true)) {
             return true;
@@ -371,7 +394,10 @@ public final class TouchControls extends View implements SensorEventListener, In
         } else if (action == MotionEvent.ACTION_CANCEL) {
             reset();
         }
-        publish(); invalidate();
+        publish();
+        if (editing || visible != wasVisible || heldControls() != wasHeld
+                || axes[0] != wasStickX || axes[1] != wasStickY)
+            invalidate();
         return true;
     }
 
@@ -410,6 +436,7 @@ public final class TouchControls extends View implements SensorEventListener, In
     private float optionsX() { return logicalWidth-Math.max(42, insetRight/scale+42); }
 
     private void editorButton(Canvas canvas) {
+        if (!visible && !editing) return;
         circle(canvas, optionsX(), toolbarY(), 34, editing ? "Save" : "Options", false);
         if (editing) {
             circle(canvas, optionsX()-156, toolbarY(), 34, "Export", false);
@@ -475,7 +502,10 @@ public final class TouchControls extends View implements SensorEventListener, In
         boolean needed = deviceInputActive && shown() && layout.gyroscopeEnabled && gyroscope != null;
         if (needed && !gyroRegistered) {
             gyroAim.reset();
+            hasAccel = false;
             gyroRegistered = sensors.registerListener(this, gyroscope, SensorManager.SENSOR_DELAY_GAME);
+            if (gyroRegistered && accelerometer != null)
+                sensors.registerListener(this, accelerometer, SensorManager.SENSOR_DELAY_GAME);
         } else if (!needed && gyroRegistered) {
             sensors.unregisterListener(this); gyroRegistered = false; gyroAim.reset();
         }
@@ -492,11 +522,16 @@ public final class TouchControls extends View implements SensorEventListener, In
         if (!deviceInputActive || !shown() || !layout.gyroscopeEnabled || editing || optionsOpen) {
             gyroAim.reset(); return;
         }
+        if (event.sensor.getType() == Sensor.TYPE_ACCELEROMETER) {
+            accel[0] = event.values[0]; accel[1] = event.values[1]; accel[2] = event.values[2];
+            hasAccel = true; return;
+        }
         int rotation = ((WindowManager)getContext().getSystemService(Context.WINDOW_SERVICE))
             .getDefaultDisplay().getRotation();
-        if (gyroAim.sample(event.timestamp, event.values[0], event.values[1], rotation, gyroDelta))
-            // nativeLook takes logical pixels (0.0022 radians per pixel).
-            nativeLook(-gyroDelta[0]/0.0022f*sensitivity, -gyroDelta[1]/0.0022f*sensitivity);
+        if (gyroAim.sample(event.timestamp, event.values[0], event.values[1], event.values[2], rotation, gyroRates))
+            // as nativeLook, logical pixels (0.0022 radians per pixel).
+            nativeGyro(event.timestamp, gyroRates[0], gyroRates[1], gyroRates[2], sensitivity/0.0022f, gyroAim.restart,
+                hasAccel, accel[0], accel[1], accel[2]);
     }
 
     @Override public void onAccuracyChanged(Sensor sensor, int accuracy) {}

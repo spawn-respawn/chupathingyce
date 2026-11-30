@@ -167,6 +167,7 @@ symbols in this file:
 #include "ai/ai.h"
 #include "bink/bink_playback.h"
 #include "cache/cache_files.h"
+#include "mcc_cache.h"
 #include "cseries/errors.h"
 #include "effects/contrails.h"
 #include "effects/decals.h"
@@ -189,11 +190,14 @@ symbols in this file:
 #include "sky_definitions.h"
 #include "render/render_cameras.h"
 #include "render/render_debug.h"
+#include "rasterizer/rasterizer.h" /* port: rasterizer_lights_reset_for_new_structure_bsp */
 #include "scenario/wind.h"
 #include "sound/sound_definitions.h"
 #include "sound/sound_manager.h"
 #include "structures/structure_bsp_definitions.h"
 #include "units/units.h"
+#include "structure_culling.h" /* port: port/linux/game/structure_culling.c */
+#include "opensauce_bsp_sets.h" /* port: port/linux/game/opensauce_bsp_sets.c */
 
 /* ---------- constants */
 
@@ -227,6 +231,12 @@ extern boolean debug_sound_environment;
 
 long global_scenario_index = NONE;
 short global_structure_bsp_index = NONE;
+#ifdef HALO_CONSOLE_COLLISION_CACHES
+/* port: one more each time the structure bsp is loaded or let go of, for what
+keeps answers of the bsp's tests (collisions.c's obstruction rays): a bsp of
+another map may be read at the same address */
+unsigned long scenario_structure_bsp_generation = 1;
+#endif
 
 static scenario_structure_bsp_connection_proc scenario_structure_bsp_reconnect_proc_table[] =
 {
@@ -340,20 +350,23 @@ void scenario_dispose_from_old_map(
 void scenario_frame_update(
 	real delta_time)
 {
-	/* A frame was a tick on the Xbox; the native builds draw several frames
-	per tick (port/linux/game/render_interpolation.c), and the wind steps
-	its random walk once an update: step it once per 30 Hz tick of game
-	time. */
-	static real leftover_ticks = 0.f;
-	long ticks;
+	/* port: a frame was a tick on the Xbox; the native builds draw several
+	frames per tick (port/linux/game/render_interpolation.c). The wind's
+	random walk steps once an update, so it steps once a tick, at the tick's
+	end (game_tick, scenario_tick_update), as the Xbox's frame came after its
+	tick. Counted from the frames' time it stepped a frame sooner or later by
+	the frame rate, and the antennas the ticks move swung with it. */
+	(void)delta_time;
 
-	leftover_ticks += delta_time * TICKS_PER_SECOND;
-	ticks = (long)leftover_ticks;
-	leftover_ticks -= (real)ticks;
-	for (ticks = MIN(ticks, 4); ticks > 0; ticks--)
-	{
-		wind_update();
-	}
+	return;
+}
+
+/* port: the wind's step of the tick (game.c's game_tick). wind_update draws
+only from the local random seed, never the game's. */
+void scenario_tick_update(
+	void)
+{
+	wind_update();
 
 	return;
 }
@@ -366,6 +379,8 @@ void scenario_unload(
 		0xA4,
 		!bink_playback_active());
 
+	/* port: release pointers into the bsp before its tags go away */
+	structure_culling_dispose();
 	scenario_tags_unload();
 	global_scenario_index = NONE;
 	global_structure_bsp_index = NONE;
@@ -375,6 +390,9 @@ void scenario_unload(
 	global_collision_bsp = NULL;
 	global_bsp3d = NULL;
 	global_game_globals = NULL;
+#ifdef HALO_CONSOLE_COLLISION_CACHES
+	scenario_structure_bsp_generation++;
+#endif
 
 	return;
 }
@@ -383,6 +401,14 @@ struct scenario *global_scenario_try_and_get(
 	void)
 {
 	return global_scenario;
+}
+
+/* port: the loaded structure bsp, or NULL with none (a failed switch),
+without global_structure_bsp_get's assert: the main loop checks for one */
+struct structure_bsp *global_structure_bsp_try_and_get(
+	void)
+{
+	return global_structure_bsp;
 }
 
 struct scenario *global_scenario_get(
@@ -518,7 +544,19 @@ long scenario_get_sky_definition_index(
 			struct tag_reference);
 
 		definition_index = sky_reference->index;
+		/* port: an OpenSauce map's sky set's sky for this index
+		(port/linux/game/opensauce_bsp_sets.c); any other map, the scenario's */
+		definition_index = opensauce_bsp_sets_sky(sky_index, definition_index);
 	}
+#ifndef HALO_CONSOLE_NO_FORGE
+	/* port: a Forge layout's sky in place of the map's
+	(port/linux/game/forge_environment.inc) */
+	{
+		long forge_sky_definition_index(long definition_index);
+
+		definition_index = forge_sky_definition_index(definition_index);
+	}
+#endif
 
 	return definition_index;
 }
@@ -904,7 +942,8 @@ boolean scenario_trigger_volume_test_object(
 {
 	boolean result = FALSE;
 
-	if (object_index != NONE)
+	/* port: an object deleted since a script had it is none (#1861) */
+	if (object_try_and_get(object_index))
 		result = scenario_trigger_volume_test_point(trigger_volume_index, &object_get(object_index)->object.bounding_sphere_center);
 
 	return result;
@@ -1118,6 +1157,18 @@ boolean scenario_switch_structure_bsp(
 		checked. (A map's first bsp refused refuses the map: scenario_load) */
 		if (!loaded)
 		{
+			/* MCC admission failures must reach scenario_load's cleanup and
+			main_new_map's menu recovery without entering the modal error loop. */
+			if (mcc_cache_tags_loaded() && old_structure_bsp_index == NONE)
+			{
+				error(_error_silent, "mcc: failed to load initial structure bsp #%d", structure_bsp_index);
+				global_structure_bsp = NULL;
+				global_collision_bsp = NULL;
+				global_bsp3d = NULL;
+				collision_log_enable(TRUE);
+				main_start_time();
+				return FALSE;
+			}
 			error(_error_immediate, "failed to load structure bsp #%d", structure_bsp_index);
 			global_structure_bsp = NULL;
 			global_collision_bsp = NULL;
@@ -1154,6 +1205,17 @@ boolean scenario_switch_structure_bsp(
 				struct collision_bsp);
 			scenario_globals->structure_bsp_index = structure_bsp_index;
 			global_structure_bsp_index = structure_bsp_index;
+			/* port: the new bsp's lens flares are seen anew (rasterizer_lights.c) */
+			rasterizer_lights_reset_for_new_structure_bsp();
+#ifdef HALO_CONSOLE_COLLISION_CACHES
+			scenario_structure_bsp_generation++;
+#endif
+			/* port: cache buckets while the newly current bsp's tags are loaded */
+			structure_culling_load_settings();
+			structure_culling_structure_bsp_loaded();
+			/* port: an OpenSauce map's lightmap and sky sets chosen for this
+			bsp (port/linux/game/opensauce_bsp_sets.c); any other map, none */
+			opensauce_bsp_sets_structure_bsp_loaded(structure_bsp_index);
 
 			if (had_old_structure_bsp)
 			{
@@ -1208,6 +1270,17 @@ boolean scenario_load(
 
 	check_memory_status(scenario_memory_status_attributed, "scenario_load");
 	global_scenario_index = scenario_tags_load(name);
+#ifndef HALO_CONSOLE_NO_FORGE
+	/* port: Forge (port/linux/game/forge.c): a Forge game asked for on
+	this map starts; anything of the last map's is gone. Every map load
+	(an Xbox map, a Custom Edition map, an MCC map, one refused), so that
+	no Forge state outlives its map */
+	{
+		extern void forge_map_loaded(char const *scenario_name);
+
+		forge_map_loaded(global_scenario_index != NONE ? tag_get_name(global_scenario_index) : NULL);
+	}
+#endif
 	if (global_scenario_index != NONE)
 	{
 		global_scenario = scenario_definition_get(global_scenario_index);
@@ -1217,11 +1290,11 @@ boolean scenario_load(
 				tag_loaded(GAME_GLOBALS_TAG, "globals\\globals"));
 			if (scenario_switch_structure_bsp(0))
 				result = TRUE;
-#ifdef HALO_CONSOLE_MAP_LOAD_HOOKS
-			/* port: a console's renderer (the Switch's deko3d renderer, the
-			first) puts this map's shaders first in its compile queue and loads them now, under the loading
-			screen, rather than at their first draw (port/switch/guest,
-			dk_shaders.c); the OpenGL renderer does nothing with it */
+#ifdef HALO_MAP_LOAD_HOOKS
+			/* port: the renderer puts this map's shaders first in its compile queue and loads them now,
+			under the loading screen, rather than at their first draw (port/linux/src/d3d8_shader_prep.inl;
+			the Switch's deko3d renderer: port/switch/guest, dk_shaders.c), and keeps the map's own list
+			of them from here */
 			if (result)
 			{
 				extern void d3d8_gl_map_loaded(const char *name);
@@ -1257,6 +1330,11 @@ missing_tag_loop:
 		if (missing_tag)
 			goto missing_tag_loop;
 	}
+
+	/* A rejected initial MCC BSP never reaches game_load's map_loaded state.
+	Release its tags here so the following menu or map has its own I/O owner. */
+	if (!result && mcc_cache_tags_loaded())
+		scenario_unload();
 
 	return result;
 }
@@ -1521,6 +1599,15 @@ void scenario_get_atmospheric_fog(
 		else
 		{
 			fog = &sky->outdoor_fog;
+#ifndef HALO_CONSOLE_NO_FORGE
+			/* port: a Forge layout's fog outdoors
+			(port/linux/game/forge_environment.inc) */
+			{
+				struct sky_atmospheric_fog const *forge_outdoor_fog(struct sky_atmospheric_fog const *fog);
+
+				fog = (struct sky_atmospheric_fog *)forge_outdoor_fog(fog);
+			}
+#endif
 		}
 		indoor_fog_scale =
 			(short)sky_index == NONE && sky->indoor_fog_screen.index != NONE

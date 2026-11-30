@@ -104,6 +104,7 @@ symbols in this file:
 #include "tag_files.h"
 #include "cache_files.h"
 #include "scenario.h"
+#include "scenario_definitions.h"
 #include "main.h"
 #include "objects.h"
 #include "game_sound.h"
@@ -122,8 +123,18 @@ symbols in this file:
 #include "lruv_cache.h"
 #include "memory_pool.h"
 #include "cluster_partitions.h"
+#include "mcc_cache.h"
+#include "mcc_checkpoint.h"
+#include "stubbs_regions.h"
+#include "opensauce_bsp_sets.h"
+#include "opensauce_scripts.h"
+#include "opensauce_transforms.h"
+#include "ragdolls.h" /* port: display.ragdolls (port/linux/game/ragdolls.c) */
 /* port: object_bounds_cache.c's */
 void object_bounds_cache_invalidate(void);
+/* port: hs_runtime.c's and hs_globals_external.c's (game_state_image_accept) */
+extern struct data_array *hs_global_data;
+extern short const hs_external_global_count;
 
 void platform_log(const char *format, ...);
 
@@ -196,6 +207,11 @@ static game_state_before_load_proc before_load_procs[] =
 	cluster_partitions_port_forget,
 	/* port: (the objects are put back: object_bounds_cache.c) */
 	object_bounds_cache_invalidate,
+#ifdef HALO_PORT_RAGDOLLS
+	/* port: the ragdolls let go: their bodies are not these
+	(port/linux/game/ragdolls.c) */
+	ragdolls_reset,
+#endif
 };
 
 static game_state_after_load_proc after_load_procs[] =
@@ -212,7 +228,16 @@ static game_state_after_load_proc after_load_procs[] =
 	game_state_set_revert_time,
 	player_control_fix_for_loaded_game_state,
 	director_initialize_for_saved_game,
-	scripted_hud_messages_clear
+	scripted_hud_messages_clear,
+	/* port: Stubbs mode's region rows start again from the objects put back
+	(port/linux/game/stubbs_regions.c) */
+	stubbs_regions_forget,
+	/* port: an OpenSauce map's transforms under way end where they stood
+	(port/linux/game/opensauce_transforms.c) */
+	opensauce_transforms_game_state_loaded,
+	/* port: an OpenSauce map's lightmap and sky sets as they were saved
+	(port/linux/game/opensauce_bsp_sets.c) */
+	opensauce_bsp_sets_game_state_loaded
 };
 
 /* ---------- public code */
@@ -268,6 +293,10 @@ static void game_state_call_after_load_procs(
 void game_state_dispose(
 	void)
 {
+#ifndef HALO_XBOX_CONSOLE
+	/* port: the saved game's block (game_state_xbox.c) */
+	game_state_image_buffer_release();
+#endif
 	game_state_free_buffer();
 	game_state_close_file();
 
@@ -277,6 +306,8 @@ void game_state_dispose(
 /* port: what last rewrote the game state, and when (game time), for
 game_state_check_data_arrays' report */
 static char const *game_state_last_event = "startup";
+/* port: checkpoints saved (game_state_port_checkpoints_saved) */
+static unsigned long game_state_checkpoints_saved = 0;
 static long game_state_last_event_time = NONE;
 
 static void game_state_note_event(
@@ -301,6 +332,13 @@ void game_state_initialize_for_new_map(
 	game_state_globals.locked = TRUE;
 	game_state_globals.saved_game_valid = FALSE;
 	game_state_globals.revert_time = NONE;
+#ifndef HALO_XBOX_CONSOLE
+	/* port: a map that is not a campaign's reverts to no checkpoint and
+	takes no saved game: the block one is read into is let go for its heap
+	(game_state_xbox.c) */
+	if (global_scenario_get()->type != _scenario_type_solo)
+		game_state_image_buffer_release();
+#endif
 
 	memset(game_state_globals.header, 0, sizeof(*game_state_globals.header));
 
@@ -328,13 +366,29 @@ void game_state_save(
 	void)
 {
 	game_state_call_before_save_procs();
+	/* MCC extra slots occupy only proven-unused CPU bytes in this image. */
+	if (mcc_cache_tags_loaded() && !mcc_checkpoint_capture(game_state_globals.base_address,
+		GAME_STATE_SIZE, game_state_globals.cpu_allocation_size, GAME_STATE_CPU_SIZE))
+	{
+		game_state_globals.saved_game_valid = FALSE;
+		return;
+	}
 
 	main_stop_time();
 	game_state_globals.saved_game_valid = (game_state_write_to_file()!=FALSE);
 	main_start_time();
 	game_state_note_event("checkpoint saved");
+	game_state_checkpoints_saved++;
 
 	return;
+}
+
+/* port: how many checkpoints have saved since the game started (Lua
+scripts tell a new checkpoint by it changing: lua_twiddlings.c) */
+unsigned long game_state_port_checkpoints_saved(
+	void)
+{
+	return game_state_checkpoints_saved;
 }
 
 /* port: whether game_state_revert has a saved state to go back to */
@@ -353,9 +407,20 @@ void game_state_port_restamp_revert_time(
 	game_state_globals.revert_time = game_time_get();
 }
 
+/* port: the reverts so far, for player_control.c: a cinematic skip's press
+makes one revert, not one for each tick it is held */
+static unsigned long game_state_revert_count;
+
+unsigned long game_state_port_revert_count(
+	void)
+{
+	return game_state_revert_count;
+}
+
 void game_state_revert(
 	void)
 {
+	game_state_revert_count++;
 	if (!game_state_globals.saved_game_valid && !recover_saved_games_hack)
 	{
 		main_reset_map();
@@ -407,6 +472,23 @@ boolean game_state_test_persistent_storage(
 	struct game_state_header header;
 	boolean success;
 
+	/* port: a file never saved to (its checksum zero) holds no saved game,
+	and on the native builds neither does no file or one never written
+	whole: said without reading it all, as retail's checksum would have
+	said after its read (and without its "checksum failed") */
+	if (corrupted)
+		*corrupted = FALSE;
+#ifndef HALO_XBOX_CONSOLE
+	if (!game_state_read_persistent_storage_header(&header, sizeof(header)) || !header.checksum)
+#else
+	if (game_state_read_persistent_storage_header(&header, sizeof(header)) && !header.checksum)
+#endif
+	{
+		*difficulty = _game_difficulty_level_normal;
+		strcpy(map_name, "");
+
+		return FALSE;
+	}
 	if (game_state_read_header_from_persistent_storage(
 		&header,
 		&header.checksum,
@@ -439,6 +521,9 @@ boolean game_state_test_persistent_storage(
 void game_state_save_core(
 	const char *name)
 {
+	if (mcc_cache_tags_loaded() && !mcc_checkpoint_capture(game_state_globals.base_address,
+		GAME_STATE_SIZE, game_state_globals.cpu_allocation_size, GAME_STATE_CPU_SIZE))
+		return;
 #ifndef HALO_XBOX_CONSOLE
 	/* the whole of the native builds' larger game state */
 	if (game_state_write_core(name, game_state_globals.base_address, GAME_STATE_SIZE))
@@ -557,11 +642,16 @@ static void game_state_allocation_record(
 	// retaining one out-of-line copy under its private address-derived name.
 	FILE *file = bss_004d27b0;
 
+	/* port: a developer's list of the allocations, which a console builds
+	only with its developer tools (each line a write and a flush, and the
+	file kept open) */
+#ifndef HALO_CONSOLE_NO_DEBUG_TOOLS
 	if (!file)
 	{
 		file = fopen("d:\\gamestate.txt", "w");
 		bss_004d27b0 = file;
 	}
+#endif
 
 	if (file)
 	{
@@ -579,6 +669,14 @@ static void game_state_set_revert_time(
 	game_time_set_paused(FALSE);
 
 	return;
+}
+
+/* port: read-only arena bounds for MCC-owned state; no allocator changes. */
+void *game_state_port_cpu_region(unsigned long *used, unsigned long *capacity)
+{
+	*used=game_state_globals.cpu_allocation_size;
+	*capacity=GAME_STATE_CPU_SIZE;
+	return game_state_globals.base_address;
 }
 
 void *game_state_malloc(
@@ -879,6 +977,22 @@ static boolean game_state_image_lruv_cache_valid(
 	return game_state_image_data_valid(image, blocks_live, allocation->maximum_count, sizeof(struct lruv_cache_block));
 }
 
+/* whether a saved game's "hs globals" array (its count: one past the last
+datum) is laid out as this build lays it out for the map: the game's own
+globals first (hs_external_global_count of them, which differs from build to
+build: the desktop builds have the Custom Edition's 14 more than the Xbox's,
+and a build may add more), then the map's (hs_runtime_initialize_for_new_map).
+An image of another build's layout passes every other check, and its scripts
+would read the map's globals at the wrong places, or past the last one (a
+crash in hs_global_evaluate) */
+static boolean game_state_image_hs_globals_valid(
+	long image_count,
+	long external_count,
+	long scenario_count)
+{
+	return image_count == external_count + scenario_count;
+}
+
 boolean game_state_image_accept(
 	void *image,
 	long size)
@@ -911,9 +1025,32 @@ boolean game_state_image_accept(
 		if (!valid)
 			return FALSE;
 	}
+	if (global_scenario_index != NONE && hs_global_data && hs_global_data->valid)
+	{
+		struct data_array const *globals = game_state_image_pointer(image, hs_global_data);
+		/* (and OpenSauce's after the map's, on an OpenSauce map:
+		port/linux/game/opensauce_scripts.c) */
+		long scenario_count = global_scenario_get()->hs_globals.count + opensauce_script_global_count();
+
+		if (!game_state_image_hs_globals_valid(globals->count, hs_external_global_count, scenario_count))
+		{
+			error(2, "the saved game is not taken: it was saved by a different build (its script globals "
+				"take %d places, this build's %ld: %d of the game's and %ld of the map's)",
+				globals->count, hs_external_global_count + scenario_count, hs_external_global_count,
+				scenario_count);
+
+			return FALSE;
+		}
+	}
+	if (mcc_cache_tags_loaded() && !mcc_checkpoint_validate(image, size,
+		game_state_globals.cpu_allocation_size, GAME_STATE_CPU_SIZE, game_state_globals.base_address))
+		return FALSE;
 	/* (the console reads straight into the game state: nothing to copy) */
 	if (image != game_state_globals.base_address)
 		csmemcpy(game_state_globals.base_address, image, size);
+	if (mcc_cache_tags_loaded() && !mcc_checkpoint_restore(game_state_globals.base_address, size,
+		game_state_globals.cpu_allocation_size, GAME_STATE_CPU_SIZE))
+		return FALSE;
 	error(_error_silent, "the saved game is taken");
 
 	return TRUE;
@@ -1053,7 +1190,42 @@ void game_state_try_and_load_from_persistent_storage(
 	void)
 {
 	struct game_state_header header;
+#ifndef HALO_XBOX_CONSOLE
+	/* port: the header first, and the rest only for a saved game that can
+	be taken. Retail read and checksummed the whole file (16 MB here) at
+	every start of a campaign map, then read it all again to take it: a
+	stall of seconds on a console's SD card, for a file that was often
+	never written (its checksum zero), or of another map or difficulty.
+	The file is read once now, and taken from that read. What is taken is
+	the same as before; the original Xbox keeps retail's reads. */
+	void *image = NULL;
 
+	/* (a checksum of zero is a file never saved to: no saved game, and
+	nothing to say about it) */
+	if (game_state_read_persistent_storage_header(&header, sizeof(header))
+		&& header.checksum
+		&& game_state_header_valid(&header, FALSE)
+		&& (main_get_difficulty() == header.difficulty ||
+			(error(_error_silent, "the saved game is not taken: it is of difficulty %d, this game of %d",
+				header.difficulty, main_get_difficulty()), FALSE))
+		&& (image = game_state_read_persistent_storage_image(
+			(long)((char *)&header.checksum - (char *)&header), GAME_STATE_SIZE)) != NULL)
+	{
+		game_state_note_event("saved game loaded");
+		game_state_call_before_load_procs();
+		game_state_take_persistent_storage_image(image, GAME_STATE_SIZE);
+		game_difficulty_level_set(main_get_difficulty());
+		game_state_call_after_load_procs();
+		game_state_save();
+	}
+#else
+	/* port: a file never saved to (its stored checksum zero: the zeroes it
+	was made with) holds no saved game. Retail read all of it to find its
+	checksum wrong, and said "checksum failed on persistent storage" at
+	every map's start; that is skipped. A file that is not there yet is
+	still made by retail's read below. */
+	if (game_state_read_persistent_storage_header(&header, sizeof(header)) && !header.checksum)
+		return;
 	if (game_state_read_header_from_persistent_storage(
 			&header,
 			&header.checksum,
@@ -1074,6 +1246,7 @@ void game_state_try_and_load_from_persistent_storage(
 		game_state_call_after_load_procs();
 		game_state_save();
 	}
+#endif
 
 	return;
 }

@@ -226,6 +226,16 @@ boolean _rasterizer_environment_shadow_begin(
 		147,
 		global_d3d_device);
 
+	/* port: the caller sizes the shadow volume by this radius even when the
+	pass is skipped (a target other than the primary), and read it
+	uninitialized there: a crash in structure_render_shadow on some maps.
+	Give it the object's radius either way; the skipped pass still draws
+	nothing. Found in chester's GulchCE. */
+	if (shadow_volume_bounding_radius)
+	{
+		*shadow_volume_bounding_radius = object_bounding_radius;
+	}
+
 	if (global_window_parameters.rasterizer_target ==
 			_rasterizer_target_render_primary &&
 		rasterizer_debug_options.draw_environment_shadows)
@@ -538,11 +548,16 @@ void _rasterizer_environment_shadow_end(
 			_rasterizer_target_render_primary &&
 		rasterizer_debug_options.draw_environment_shadows)
 	{
-		if (!shadow_used)
+		/* port: said once, not every frame (an object hidden with what it
+		carries casts one each frame it is drawn) */
+		static boolean empty_shadow_reported = FALSE;
+
+		if (!shadow_used && !empty_shadow_reported)
 		{
 			error(
 				_error_silent,
 				"### WARNING empty shadow has been cast");
+			empty_shadow_reported = TRUE;
 		}
 
 		if (!shadow_restored)

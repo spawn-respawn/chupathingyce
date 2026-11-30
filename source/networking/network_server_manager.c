@@ -458,6 +458,7 @@ symbols in this file:
 #include "interface/ui_widget.h"
 #include "main/main.h"
 #include "math/real_math.h"
+#include "memory/data.h"
 #include "networking/network_client_manager.h"
 #include "networking/network_connection.h"
 #include "networking/network_game_globals.h"
@@ -468,28 +469,60 @@ symbols in this file:
 #include "networking/network_server_manager.h"
 #include "networking/network_server_manager_internal.h"
 #include "networking/network_server_message_handler.h"
+#include "mcc_ui_network.h"
+#include "mcc_workshop.h" /* port: an MCC map's Workshop item in the listing */
+#include "mcc_maps.h" /* port: its name in this machine's catalog, for the listing */
+#include "mcc_cache.h" /* port: mcc_level_name */
 #include "saved games/player_profile.h"
 #include "text/unicode.h"
 
 #include "cache/cache_files.h"
+#include "halo_map_families.h" /* port: map_family_parse */
+#include "opensauce_maps.h" /* port: opensauce_maps_host_needs_delta */
 #ifdef HALO_GAME_BROWSER
 #include "../../port/linux/src/browser.h"
+#include "../../port/linux/game/party_teams.h"
 #endif
+#include "../../port/linux/game/network_rules.h" /* port: the game modes' rules (docs/modes.md; every build's) */
 #include "interface/player_ui.h"
 #include "tag_files/tag_files.h"
+
+#include <time.h>
+#include "stubbs_mode.h" /* port: port/linux/game/stubbs_mode.c */
+#include "stubbs_multiplayer.h" /* port: port/linux/game/stubbs_multiplayer.c (a console's empty ones) */
+#ifdef HALO_ARK
+#include "ark_mode.h" /* port: port/linux/game/ark_mode.c */
+#endif
+#ifdef HALO_GAME_BROWSER
+#include "map_share.h" /* port: map sharing's downloading machines (port/linux/game/map_share_host.c) */
+/* port: OpenCE's MCC admission holds (port/linux/game/network_distributed.c,
+mcc_network_messages.h) */
+boolean network_distributed_mcc_admission_holding(long machine_index);
+#define NETWORK_GAME_SERVER_MACHINE_DOWNLOADING(machine_index) \
+	(map_share_host_downloading(machine_index) || network_distributed_mcc_admission_holding(machine_index))
+#else
+#define NETWORK_GAME_SERVER_MACHINE_DOWNLOADING(machine_index) FALSE
+#endif
 
 /* port: internet play's Discord presence (port/linux/src/p2p.c), and the
 server browser's listing of a public game (p2p_lobby.c) */
 void p2p_set_game_player_counts(int count, int maximum);
 void p2p_set_game_listing(const char *name, const char *map, const char *gametype, int engine_type, int open,
 	int in_progress, int has_teams);
+/* port: and the listed game's kind (version 37: an OpenCE game type and
+Hardcore, the game modes layer's) */
+void p2p_set_game_kind(int kind);
+/* (the modes the hosted game needs: below, with the gametype's further
+options) */
+static unsigned network_game_server_modes_needed(struct network_game_server *server);
 #ifdef HALO_GAME_BROWSER
 /* port: Delta Peer (port/linux/src/delta_peer.h), beside the game's
 protocol, which it leaves as it is: the hosted game's machines and players
 told to it each idle, and the game gone */
 static void network_game_server_delta_frame(struct network_game_server *server);
-static void network_game_server_bomb_refusals(struct network_game_server *server);
-static boolean network_game_server_bomb_ready(struct network_game_server *server);
+static boolean network_game_server_delta_only(struct network_game_server *server);
+static void network_game_server_delta_refusals(struct network_game_server *server);
+static boolean network_game_server_delta_ready(struct network_game_server *server);
 int delta_peer_game_machine_pending(int machine_index);
 void delta_peer_game_stop(int host);
 #endif
@@ -503,6 +536,16 @@ enum
 	/* the native builds' session limits (port/linux/include/halo_port_limits.h) */
 	MAXIMUM_NETWORK_MACHINE_COUNT = HALO_PORT_MAXIMUM_NETWORK_MACHINES,
 	MAXIMUM_NETWORK_PLAYER_COUNT = HALO_PORT_MAXIMUM_NETWORK_PLAYERS,
+	/* port: the most players a game this machine hosts takes: a console's
+	own hosting limit (HALO_CONSOLE_HOST_PLAYERS, halo_console_features.h:
+	the original Xbox hosts 16 though its builds of 32 join 32), held in the
+	game itself, so with or without Delta and its settings; and the list
+	shows it */
+#if defined(HALO_CONSOLE_HOST_PLAYERS) && HALO_CONSOLE_HOST_PLAYERS < HALO_PORT_MAXIMUM_NETWORK_PLAYERS
+	MAXIMUM_HOSTED_PLAYER_COUNT = HALO_CONSOLE_HOST_PLAYERS,
+#else
+	MAXIMUM_HOSTED_PLAYER_COUNT = HALO_PORT_MAXIMUM_NETWORK_PLAYERS,
+#endif
 	NETWORK_GAME_NAME_LENGTH = 16,
 	NETWORK_GAME_MAP_NAME_LENGTH = 0x80,
 	NETWORK_PLAYER_NAME_LENGTH = 12,
@@ -533,6 +576,12 @@ enum
 	_network_client_machine_precached_bit,
 	/* started in the game in progress (network_game_server_start_late_joiner) */
 	_network_client_machine_started_late_bit,
+	/* port: a machine of the host's own making, with no connection: a
+	dedicated server's Custom Edition client's (server/src/server_ce.c),
+	whose one player's input the host takes from that client. Always loaded
+	and precached; never timed out, sent to, or dropped for its silence.
+	The host's alone: no machine is told of it but as a machine */
+	_network_client_machine_virtual_bit,
 	NUMBER_OF_NETWORK_CLIENT_MACHINE_FLAGS,
 	/* the protocol's largest message (a client's hits come near it) */
 	MAXIMUM_NETWORK_MESSAGE_SIZE = HALO_PORT_MAXIMUM_NETWORK_MESSAGE_SIZE,
@@ -746,7 +795,12 @@ static boolean network_game_server_drop_client_machine(
 static void network_game_server_start_late_joiner(
 	struct network_game_server *server,
 	struct network_game_server_client_machine *machine);
+static void network_game_server_show_late_joiner_players(
+	struct network_game_server *server,
+	struct network_game_server_client_machine *machine);
 static void network_game_server_start_waiting_late_joiners(
+	struct network_game_server *server);
+static void network_game_server_late_joiner_replies(
 	struct network_game_server *server);
 static void network_game_server_keep_late_joiners_alive(
 	struct network_game_server *server);
@@ -826,8 +880,24 @@ static boolean network_game_server_countdown_slowed[MAXIMUM_NETWORK_MACHINE_COUN
 
 /* port/linux/game/network_distributed.c's (the host's bans: bans.txt) */
 boolean network_distributed_banned(unsigned long address, char const *hardware_id);
+#ifdef HALO_GAME_BROWSER
+/* (port/linux/game/host_rules.c's: whether the host takes no new machines now) */
+boolean host_rules_joins_locked(void);
+/* (port/linux/src/p2p.c's: whether the game hosted has a password) */
+int p2p_hosting_has_password(void);
+#endif
+/* (its budget for a client machine's lobby messages, full again) */
+void network_distributed_lobby_budget_reset(long machine_index);
+void network_distributed_machine_gone(long machine_index);
+/* (its limit on the machines of one address: network.max_machines_per_address,
+a dedicated server's max_machines_per_address) */
+boolean network_distributed_address_full(unsigned long address, unsigned long const *others, short count);
+long network_distributed_address_limit(void);
 void network_distributed_ban(long machine_index, unsigned long address, char const *names);
+void network_distributed_ban_until(long machine_index, unsigned long address, char const *names, char const *reason,
+	unsigned long until);
 void network_distributed_kick(char const *names);
+void network_distributed_kick_reason(char const *names, char const *reason);
 /* port/linux/src/p2p.c's */
 enum
 {
@@ -853,6 +923,9 @@ enum
 	_kick_rejoinable,
 };
 static byte network_game_server_kick_pending[MAXIMUM_NETWORK_MACHINE_COUNT];
+/* (a virtual machine: a dedicated server's Custom Edition client's, below) */
+static boolean network_game_server_client_machine_is_virtual(
+	struct network_game_server_client_machine const *machine);
 /* (how each is refused: the dedicated server's commands give their own
 reasons, server/src/server_commands.c) */
 static short network_game_server_kick_rejection_codes[MAXIMUM_NETWORK_MACHINE_COUNT];
@@ -866,12 +939,24 @@ static long network_game_server_kicked_address_next;
 added no player this long after holds the lobby's countdown (a machine's
 player is asked for as it joins) */
 static unsigned long network_game_server_client_machine_join_times[MAXIMUM_NETWORK_MACHINE_COUNT];
+/* port: a machine joining the game in progress, in its pregame screen:
+when the host last took a team pick of its players, and last sent it its
+players because it asked (system_milliseconds, 0 for not yet), and whether
+an answer waits for that limit (network_game_server_late_joiner_player_settings):
+one pick every few seconds, and at most one answer a second, however often
+it asks */
+static unsigned long network_game_server_late_joiner_pick_times[MAXIMUM_NETWORK_MACHINE_COUNT];
+static unsigned long network_game_server_late_joiner_reply_times[MAXIMUM_NETWORK_MACHINE_COUNT];
+static boolean network_game_server_late_joiner_reply_due[MAXIMUM_NETWORK_MACHINE_COUNT];
 enum
 {
 	NETWORK_GAME_SERVER_PLAYERLESS_MACHINE_TIMEOUT = 15 * MILLISECONDS_PER_SECOND,
 	/* the connections of one address that have not joined yet a server
 	takes (network_game_server_add_new_client) */
 	MAXIMUM_WAITING_CONNECTIONS_PER_ADDRESS = 2,
+	/* a late joiner's team picks before it starts, and the host's answers */
+	LATE_JOINER_PICK_INTERVAL = 3 * MILLISECONDS_PER_SECOND,
+	LATE_JOINER_REPLY_INTERVAL = MILLISECONDS_PER_SECOND,
 };
 
 /* port: the players added to the game in progress from each client
@@ -977,6 +1062,32 @@ short network_game_server_matching_player_names(
 	return count;
 }
 
+/* port: the names of every player of a machine, "A, B" (the host's ban and
+kick warnings and bans.txt's players=) */
+static void network_game_server_machine_player_names(
+	struct network_game_server *server,
+	long machine_index,
+	char *names,
+	long names_size)
+{
+	long index;
+
+	names[0] = 0;
+	for (index = 0; index < MAXIMUM_NETWORK_PLAYER_COUNT; index++)
+	{
+		struct network_player const *player = &server->game.players[index];
+		char name[NETWORK_GAME_SERVER_NAME_TEXT_SIZE];
+
+		if (!network_player_is_valid(player) || player->machine_index != machine_index)
+			continue;
+		network_game_server_player_name_text(player, name, sizeof(name));
+		if (names[0] && csstrlen(names) + 2 < names_size)
+			csstrcat(names, ", ");
+		if (csstrlen(names) + csstrlen(name) < names_size)
+			csstrcat(names, name);
+	}
+}
+
 /* port: the host's ban and kick commands' player: the other machine of the
 player of the name (in either case; else the one player whose name begins
 with it), and the names of that machine's players (each command's warnings
@@ -1055,20 +1166,7 @@ static boolean network_game_server_named_machine(
 		console_warning("%s: not a player of the host's own machine, nor one not joined", command);
 		return FALSE;
 	}
-	/* (every player of that machine, named) */
-	for (index = 0; index < MAXIMUM_NETWORK_PLAYER_COUNT; index++)
-	{
-		struct network_player const *player = &server->game.players[index];
-		char name[NETWORK_GAME_SERVER_NAME_TEXT_SIZE];
-
-		if (!network_player_is_valid(player) || player->machine_index != *machine_index)
-			continue;
-		network_game_server_player_name_text(player, name, sizeof(name));
-		if (names[0] && csstrlen(names) + 2 < names_size)
-			csstrcat(names, ", ");
-		if (csstrlen(names) + csstrlen(name) < names_size)
-			csstrcat(names, name);
-	}
+	network_game_server_machine_player_names(server, *machine_index, names, names_size);
 	return TRUE;
 }
 
@@ -1102,6 +1200,73 @@ boolean network_game_server_kick_player(
 		return FALSE;
 	network_distributed_kick(names);
 	network_game_server_kick_pending[machine_index] = _kick_rejoinable;
+	network_game_server_kick_rejection_codes[machine_index] = _rejection_code_blacklisted_machine;
+	return TRUE;
+}
+
+/* port: whether a machine is one the host may kick or ban: another
+machine's, joined to the game (never the host's own) */
+static boolean network_game_server_host_may_drop(
+	struct network_game_server *server,
+	long machine_index)
+{
+	return server && VALID_INDEX(machine_index, MAXIMUM_NETWORK_MACHINE_COUNT) &&
+		network_game_server_client_machine_is_joined_to_game(server, &server->client_machines[machine_index]) &&
+		!network_game_server_client_machine_is_local(server, &server->client_machines[machine_index]);
+}
+
+/* port: the host's kick from its Moderation screen (moderation_screen.c):
+as the kick command, of a machine rather than a name, with a reason (NULL
+or empty: none) */
+boolean network_game_server_host_kick_machine(
+	long machine_index,
+	char const *reason)
+{
+	struct network_game_server *server = global_network_game_server_get();
+	char names[96];
+
+	if (!network_game_server_host_may_drop(server, machine_index))
+		return FALSE;
+	network_game_server_machine_player_names(server, machine_index, names, sizeof(names));
+	network_distributed_kick_reason(names, reason);
+	network_game_server_kick_pending[machine_index] = _kick_rejoinable;
+	network_game_server_kick_rejection_codes[machine_index] = _rejection_code_blacklisted_machine;
+	return TRUE;
+}
+
+/* port: the host's ban from its Moderation screen: as the ban command, of a
+machine, for so many minutes (0: for ever, as the command's), with a reason
+(NULL or empty: none); bans.txt's line as the dedicated server's sv_ban
+writes it, "banned by the host[ for <time>][: <reason>]" */
+boolean network_game_server_host_ban_machine(
+	long machine_index,
+	long minutes,
+	char const *reason)
+{
+	struct network_game_server *server = global_network_game_server_get();
+	char names[96];
+	char text[128];
+	char duration[32] = "";
+	unsigned long until = 0;
+
+	if (!network_game_server_host_may_drop(server, machine_index))
+		return FALSE;
+	network_game_server_machine_player_names(server, machine_index, names, sizeof(names));
+	if (minutes > 0)
+	{
+		if (minutes % (24 * 60) == 0)
+			snprintf(duration, sizeof(duration), " for %ldd", minutes / (24 * 60));
+		else if (minutes % 60 == 0)
+			snprintf(duration, sizeof(duration), " for %ldh", minutes / 60);
+		else
+			snprintf(duration, sizeof(duration), " for %ldm", minutes);
+		until = (unsigned long)time(NULL) + (unsigned long)minutes * 60UL;
+	}
+	snprintf(text, sizeof(text), "banned by the host%s%s%s", duration, reason && reason[0] ? ": " : "",
+		reason && reason[0] ? reason : "");
+	network_distributed_ban_until(machine_index, network_game_server_client_machine_addresses[machine_index], names,
+		text, until);
+	network_game_server_kick_pending[machine_index] = minutes > 0 ? _kick_rejoinable : _kick_kept_out;
 	network_game_server_kick_rejection_codes[machine_index] = _rejection_code_blacklisted_machine;
 	return TRUE;
 }
@@ -1183,7 +1348,10 @@ static boolean network_game_server_machine_may_add_player_ingame(
 	short *count;
 
 	if (!VALID_INDEX(machine_index, MAXIMUM_NETWORK_MACHINE_COUNT) ||
-		network_game_server_client_machine_is_local(server, &server->client_machines[machine_index]))
+		network_game_server_client_machine_is_local(server, &server->client_machines[machine_index]) ||
+		/* (port: a virtual machine's one player: its client was held to
+		the address limit as it joined, server/src/server_ce.c) */
+		network_game_server_client_machine_is_virtual(&server->client_machines[machine_index]))
 	{
 		return TRUE;
 	}
@@ -1196,6 +1364,12 @@ static boolean network_game_server_machine_may_add_player_ingame(
 
 	return TRUE;
 }
+
+/* port: (port/linux/game/network_distributed.h) */
+boolean network_damage_host_tables_allocate(void);
+void network_damage_host_tables_free(void);
+static boolean network_game_server_late_joiners_allocate(void);
+static void network_game_server_late_joiners_free(void);
 
 /* ---------- public code */
 
@@ -1212,6 +1386,23 @@ struct network_game_server *network_game_server_create(
 	network_game_server_memory_do_not_use_directly_in_use = TRUE;
 
 	csmemset(server, 0, sizeof(*server));
+
+	/* port: the host's tables, which a machine that only joins doesn't
+	carry: its damage tables (network_damage.c) and its late joiners'
+	players. A game others can join isn't hosted without them (its clients'
+	hits couldn't be dealt): it says so and the menus go on as when the
+	server can't be made. A split-screen game takes no hit reports or late
+	joiners and goes on without them */
+	if ((!network_damage_host_tables_allocate() || !network_game_server_late_joiners_allocate()) &&
+		!network_game_port_hosting_local())
+	{
+		error(_error_silent, "network server: not hosting: no memory for the host's tables");
+		display_error_text_when_main_menu_loaded(L"Not enough memory to host a game.");
+		network_damage_host_tables_free();
+		network_game_server_late_joiners_free();
+		network_game_server_memory_do_not_use_directly_in_use = FALSE;
+		return NULL;
+	}
 
 	if (server != NULL)
 	{
@@ -1275,6 +1466,8 @@ struct network_game_server *network_game_server_create(
 			which the dispose's machine check reads; the port in use, by
 			another copy of the game, gets here) */
 			network_game_server_memory_do_not_use_directly_in_use = FALSE;
+			network_damage_host_tables_free();
+			network_game_server_late_joiners_free();
 			server = NULL;
 		}
 	}
@@ -1282,13 +1475,299 @@ struct network_game_server *network_game_server_create(
 	return server;
 }
 
+/* port: a game on an MCC map is hosted at the newest OpenCE number this build
+or the signed table proves whose record and messages carry MCC's (42 on,
+mcc_network_messages.h; delta_legacy_mcc_version, 44 built in from
+chupa-44a), whatever this machine announces otherwise; any other map at the
+usual number. Asked as the map is chosen (network_game_server_change_map_name),
+each lobby frame, and undone as hosting ends; said once if this build can't */
+/* (network_server_message_handler.c) */
+unsigned network_game_server_machine_joined_number(struct network_game_server *server,
+	struct network_game_server_client_machine *machine);
+#ifdef HALO_GAME_BROWSER
+boolean dedicated_server_active(void); /* (server/src/dedicated.c) */
+long dedicated_playlist_count(void);
+char const *dedicated_playlist_map(long entry);
+#else
+/* (no dedicated server in a build without the game browser: server/src is
+left out) */
+#define dedicated_server_active() FALSE
+#define dedicated_playlist_count() 0L
+#define dedicated_playlist_map(entry) ((void)(entry), (char const *)NULL)
+#endif
+#if defined(HALO_MCC) && HALO_MCC
+#include "delta.h" /* the capabilities */
+char const *config_string(char const *name);
+int delta_peer_game_machine_lacks(int machine_index, int capability);
+int delta_legacy_host_game_at(int version); /* (port/linux/src/delta.c) */
+int delta_legacy_mcc_version(void);
+static int network_game_server_mcc_asked = -1;
+static void network_game_server_port_cooperative_apply(struct network_game_server *server, short difficulty);
+/* (when the number changed: the record is sent again a little later, which
+the Delta machines that follow it read at the new number; 0 for none) */
+static unsigned long network_game_server_mcc_resend_time;
+static int network_game_server_mcc_resends;
+/* (every 2 seconds for 20, while HOST_NUMBER goes every second: a client
+that lost one, or a record, takes a later; one that still has the map
+before never starts, the pregame load timeout drops it) */
+#define NETWORK_GAME_SERVER_MCC_RESENDS 10
+#define NETWORK_GAME_SERVER_MCC_RESEND_INTERVAL 2000UL
+
+static void network_game_server_mcc_version(
+	char const *map_name)
+{
+	boolean mcc = map_name && mcc_level_name(map_name);
+	int want;
+
+	/* (a dedicated server whose playlist has an MCC map hosts every game at
+	the MCC number: a number changed between games would leave its players,
+	who joined at the one before) */
+	if (!mcc && dedicated_server_active())
+	{
+		long entry;
+
+		for (entry = 0; entry < dedicated_playlist_count(); entry++)
+		{
+			if (mcc_level_name(dedicated_playlist_map(entry)))
+			{
+				mcc = TRUE;
+				break;
+			}
+		}
+	}
+	/* (the newest MCC-capable number this build or the table proves: 44
+	built in, a table's later one; none when a local table narrows below
+	42, said once) */
+	want = mcc ? delta_legacy_mcc_version() : 0;
+	if (mcc && !want && network_game_server_mcc_asked != -2)
+	{
+		network_game_server_mcc_asked = -2;
+		error(_error_silent, "mcc: this build can't host an MCC map's game: no OpenCE network version from 43 on is "
+			"within the numbers it plays (the legacy table in use)");
+		return;
+	}
+
+	if (want == network_game_server_mcc_asked)
+		return;
+	network_game_server_mcc_asked = want;
+	network_game_server_mcc_resend_time = system_milliseconds();
+	network_game_server_mcc_resends = NETWORK_GAME_SERVER_MCC_RESENDS;
+	if (!delta_legacy_host_game_at(want) && want)
+		error(_error_silent, "mcc: this build can't host OpenCE's %d, which MCC maps need", want);
+	else if (want)
+		network_event("hosting %s at OpenCE's network version %d (an MCC map%s)", map_name, want,
+			mcc_level_name(map_name) ? "" : " in this server's playlist");
+}
+
+/* port: (dedicated.c) a dedicated server's playlist was read: its number
+asked before it hosts, so that no game's changes under its players */
+void network_game_server_mcc_playlist_changed(
+	void)
+{
+	network_game_server_mcc_version("");
+}
+
+/* port: a host's lobby moving to or from an MCC map changes the number its
+game is played at: how many machines in it would not follow (no Delta with
+mcc_maps), which leave. The host is asked first (invite_prompt_ask), unless
+it is a dedicated server or a test, or the build has no game browser, whose
+overlay asks */
+static long network_game_server_mcc_would_drop(
+	struct network_game_server *server,
+	char const *map_name)
+{
+	boolean want = mcc_level_name(map_name);
+	long index, count = 0;
+
+#ifndef HALO_GAME_BROWSER
+	return 0;
+#endif
+	if (dedicated_server_active() || config_string("debug.network_test")[0] ||
+		want == (network_game_server_mcc_asked > 0))
+	{
+		return 0;
+	}
+	for (index = 0; index < MAXIMUM_NETWORK_MACHINE_COUNT; index++)
+	{
+		struct network_game_server_client_machine *machine = &server->client_machines[index];
+
+		if (!network_game_server_client_machine_is_joined_to_game(server, machine) ||
+			network_game_server_client_machine_is_local(server, machine) ||
+			machine->machine_index < 0 || machine->machine_index >= MAXIMUM_NETWORK_MACHINE_COUNT)
+		{
+			continue;
+		}
+		if (delta_peer_game_machine_lacks(machine->machine_index, _delta_capability_platform) ||
+			delta_peer_game_machine_lacks(machine->machine_index, _delta_capability_mcc_maps))
+		{
+			count++;
+		}
+	}
+	return count;
+}
+
+/* (the host's answer: yes, the map it picked) */
+static char network_game_server_mcc_confirm_map[NETWORK_GAME_MAP_NAME_LENGTH];
+static boolean network_game_server_mcc_confirmed;
+/* (the hosting the question was asked in: a yes after the host left its
+lobby, or hosts another, changes nothing) */
+static unsigned long network_game_server_mcc_session;
+static unsigned long network_game_server_mcc_confirm_session;
+static struct network_game_server *network_game_server_mcc_confirm_server;
+/* (whether the question is out: asked and not yet answered or taken back) */
+static boolean network_game_server_mcc_asking;
+/* (a co-op level's difficulty, when the map asked about is a campaign
+level picked for co-op: its co-op settings go on with the map, on yes, and
+not before (#1124); NONE for a multiplayer map) */
+static short network_game_server_mcc_confirm_difficulty = NONE;
+/* (the co-op pick in progress: the difficulty the question carries, if the
+map change asks; NONE otherwise) */
+static short network_game_server_mcc_choosing_difficulty = NONE;
+
+static void network_game_server_mcc_confirm_answer(
+	boolean yes)
+{
+	struct network_game_server *server = global_network_game_server_get();
+	short difficulty = network_game_server_mcc_confirm_difficulty;
+
+	network_game_server_mcc_asking = FALSE;
+	network_game_server_mcc_confirm_difficulty = NONE;
+	if (!yes || !server || server->state != _network_game_server_state_pregame ||
+		!network_game_server_mcc_confirm_map[0] || server != network_game_server_mcc_confirm_server ||
+		network_game_server_mcc_confirm_session != network_game_server_mcc_session)
+	{
+		network_event("the lobby's map stays: the host kept its players");
+		return;
+	}
+	network_game_server_mcc_confirmed = TRUE;
+	main_set_multiplayer_map_name(network_game_server_mcc_confirm_map);
+	/* (a map that then waits for its package check takes its co-op
+	settings when the check passes: mcc_ui_network_hold_cooperative) */
+	if (network_game_server_change_map_name(server, network_game_server_mcc_confirm_map) && difficulty != NONE &&
+		!mcc_ui_network_hold_cooperative(server, difficulty))
+	{
+		network_game_server_port_cooperative_apply(server, difficulty);
+	}
+	network_game_server_mcc_confirmed = FALSE;
+}
+
+/* whether the map's change waits for the host's answer (asked here) */
+static boolean network_game_server_mcc_confirm(
+	struct network_game_server *server,
+	char const *map_name)
+{
+	extern void invite_prompt_ask(char const *title, char const *question, char const *detail,
+		void (*answer_function)(boolean yes));
+	char detail[96];
+	long count;
+
+	if (network_game_server_mcc_confirmed || !(count = network_game_server_mcc_would_drop(server, map_name)))
+		return FALSE;
+	network_game_server_mcc_confirm_server = server;
+	network_game_server_mcc_confirm_session = network_game_server_mcc_session;
+	network_game_server_mcc_confirm_difficulty = network_game_server_mcc_choosing_difficulty;
+	network_game_server_mcc_asking = TRUE;
+	csstrncpy(network_game_server_mcc_confirm_map, map_name, sizeof(network_game_server_mcc_confirm_map) - 1);
+	network_game_server_mcc_confirm_map[sizeof(network_game_server_mcc_confirm_map) - 1] = 0;
+	snprintf(detail, sizeof(detail), "%ld player%s without MCC maps will leave.", count, count == 1 ? "" : "s");
+	invite_prompt_ask("MAP", mcc_level_name(map_name) ? "Switch to this MCC map?" : "Switch away from MCC?",
+		detail, network_game_server_mcc_confirm_answer);
+	network_event("asking the host before the lobby's map changes to %s (%ld would leave)", map_name, count);
+	return TRUE;
+}
+#else
+/* (no MCC maps in this build: HALO_MCC) */
+#define network_game_server_mcc_version(map_name) ((void)sizeof(map_name))
+#define network_game_server_mcc_confirm(server, map_name) ((void)sizeof(server), (void)sizeof(map_name), FALSE)
+void network_game_server_mcc_playlist_changed(void) {}
+static boolean const network_game_server_mcc_asking = FALSE;
+static short network_game_server_mcc_choosing_difficulty = NONE;
+#endif
+
+/* port: the server's co-op settings for a campaign level it is on: the
+difficulty (and co-op's most players), and a gametype with no game engine,
+which is what makes a network game co-op (game.c, players.c) */
+static void network_game_server_port_cooperative_apply(
+	struct network_game_server *server,
+	short difficulty)
+{
+	struct game_variant variant;
+
+	csmemset(&variant, 0, sizeof(variant));
+	ustrncpy(variant.human_readable_game_description, L"Co-op",
+		NUMBEROF(variant.human_readable_game_description) - 1);
+	main_set_difficulty(difficulty);
+	network_game_server_port_set_cooperative(server, difficulty);
+	network_game_server_change_game_variant(server, &variant);
+}
+
+/* port: a campaign level chosen for co-op (the Xbox campaign's or an MCC
+package's, both level selects: ui_widget.c, ui_widget_event_handler_functions.c):
+the level, and its co-op settings with it. When the move to or from an MCC
+map asks the host first (network_game_server_mcc_confirm), nothing changes
+until it answers yes: a no leaves the lobby as it was, on its map and
+gametype (#1124). FALSE when the level was refused. */
+boolean network_game_server_port_change_cooperative_level(
+	struct network_game_server *server,
+	char const *map_name,
+	short difficulty)
+{
+	boolean changed;
+
+	if (!server || server->state != _network_game_server_state_pregame || !map_name || !map_name[0] ||
+		difficulty < 0 || difficulty >= NUMBER_OF_GAME_DIFFICULTY_LEVELS)
+	{
+		return FALSE;
+	}
+	main_set_multiplayer_map_name(map_name);
+	network_game_server_mcc_choosing_difficulty = difficulty;
+	changed = network_game_server_change_map_name(server, map_name);
+	network_game_server_mcc_choosing_difficulty = NONE;
+	if (!changed)
+		return FALSE;
+	/* (asked: the map and the co-op settings on yes) */
+	if (network_game_server_mcc_asking)
+		return TRUE;
+	/* (an MCC map waiting for its package check: the co-op settings go on
+	when it passes; a failed check leaves the lobby on its map and its
+	gametype, #1124) */
+	if (mcc_ui_network_hold_cooperative(server, difficulty))
+		return TRUE;
+	network_game_server_port_cooperative_apply(server, difficulty);
+	return TRUE;
+}
+
 void network_game_server_dispose(
 	struct network_game_server *server)
 {
+	mcc_ui_network_server_dispose(server);
+#if defined(HALO_MCC) && HALO_MCC
+	/* (a question about this lobby's map is taken back, and a yes to it
+	changes nothing) */
+	{
+		extern void invite_prompt_ask_cancel(void (*answer_function)(boolean yes));
+
+		invite_prompt_ask_cancel(network_game_server_mcc_confirm_answer);
+		network_game_server_mcc_session++;
+		network_game_server_mcc_confirm_map[0] = 0;
+		network_game_server_mcc_asking = FALSE;
+		network_game_server_mcc_confirm_difficulty = NONE;
+	}
+	/* (the usual number again; a dedicated server keeps its playlist's) */
+	if (!dedicated_server_active())
+	{
+		if (network_game_server_mcc_asked > 0)
+			delta_legacy_host_game_at(0);
+		network_game_server_mcc_asked = -1;
+	}
+#endif
 	match_assert(NETWORK_SERVER_MANAGER_FILE, 0x120, server);
 
 	/* port: a won co-op round's next level belongs to this server alone */
 	network_game_server_cooperative_next_map[0] = 0;
+	/* port: hosting ends, and with it the hold on the number announced (a
+newer one the legacy table proves is taken: port/linux/src/delta.c) */
+	delta_legacy_hold(FALSE);
 
 	switch (server->state)
 	{
@@ -1363,11 +1842,15 @@ void network_game_server_dispose(
 
 	if (server->connection)
 		network_connection_delete(server->connection);
+	/* port: and its damage tables and its late joiners' players */
+	network_damage_host_tables_free();
+	network_game_server_late_joiners_free();
 
 #ifdef xbox
 	/* port: native transports flush before closing sockets, and unregistering
-	an XNet key is a stub. Preserve the original grace period on other builds. */
-#if !defined(HALO_WINDOWS) && !defined(HALO_ANDROID) && !defined(__linux__)
+	an XNet key is a stub. The original grace period stays on a console on
+	the XDK's XNet (halo_console_features.h). */
+#ifdef HALO_CONSOLE_SERVER_CLOSE_GRACE
 	SleepEx(MILLISECONDS_PER_SECOND, FALSE);
 #endif
 	transport_server_terminate();
@@ -1442,6 +1925,27 @@ static void listing_text(char *text, int size, wchar_t const *wide, int length)
 	text[index] = 0;
 }
 
+/* port: a listing's game type: the variant's own name, and a co-op game's
+difficulty after it ("" for a variant without a name: a built-in's), at
+most as long as the name (as OpenCE's listing has always had it: "Co-op
+Legend") */
+#define NETWORK_GAME_SERVER_LISTING_GAMETYPE_SIZE \
+	(NUMBEROF(((struct game_variant *)0)->human_readable_game_description) + 1)
+
+static void listing_gametype(struct network_game const *game, char *gametype, int size)
+{
+	listing_text(gametype, size, game->variant.human_readable_game_description,
+		NUMBEROF(game->variant.human_readable_game_description));
+	/* co-op: add the difficulty */
+	if (!game->variant.game_engine_index && game->difficulty >= 0 && game->difficulty < 4)
+	{
+		static char const *const difficulty_names[] = { "Easy", "Normal", "Heroic", "Legendary" };
+		size_t length = strlen(gametype);
+
+		snprintf(gametype + length, (size_t)size - length, " %s", difficulty_names[game->difficulty]);
+	}
+}
+
 /* port: the server browser's listing of the game (shown only if hosted
 for the internet and public: p2p_lobby.c), as its advertisement has it
 (network_server_message_handler.c) */
@@ -1451,25 +1955,25 @@ static void network_game_server_list(
 	struct network_game *game = &server->game;
 	short state = network_game_server_get_state(server, NULL);
 	char name[NUMBEROF(game->name) + 1];
-	char gametype[NUMBEROF(game->variant.human_readable_game_description) + 1];
+	char gametype[NETWORK_GAME_SERVER_LISTING_GAMETYPE_SIZE];
 	boolean in_progress = state != _network_game_server_state_pregame || network_game_server_game_is_loading(server);
 	boolean open = state == _network_game_server_state_ingame ? network_game_server_accepts_late_joins(server) :
 		network_game_server_game_is_open(server) && network_game_has_free_player_slot(game);
 
 	listing_text(name, sizeof(name), game->name, NUMBEROF(game->name));
-	listing_text(gametype, sizeof(gametype), game->variant.human_readable_game_description,
-		NUMBEROF(game->variant.human_readable_game_description));
-	/* co-op: add the difficulty */
-	if (!game->variant.game_engine_index && game->difficulty >= 0 && game->difficulty < 4)
-	{
-		static char const *const difficulty_names[] = { "Easy", "Normal", "Heroic", "Legendary" };
-		size_t length = strlen(gametype);
-
-		snprintf(gametype + length, sizeof(gametype) - length, " %s", difficulty_names[game->difficulty]);
-	}
+	listing_gametype(game, gametype, sizeof(gametype));
 	/* (the scenario's name, not its path: the listing has 32 characters) */
 	p2p_set_game_listing(name, tag_name_strip_path(game->map.name), gametype, game->variant.game_engine_index, open,
 		in_progress, game->variant.universal_variant.teams);
+#ifdef HALO_GAME_BROWSER
+	/* (and its kind, version 37: an OpenCE game type and Hardcore) */
+	{
+		int hardcore;
+		int mode = network_rules_modes_mode(network_game_server_modes_needed(server), &hardcore);
+
+		p2p_set_game_kind(network_rules_kind_byte(mode, hardcore));
+	}
+#endif
 }
 
 boolean network_game_server_idle(
@@ -1488,6 +1992,25 @@ boolean network_game_server_idle(
 		}
 	}
 
+	/* (not while an MCC map chosen waits for its check: the map in the
+	record is still the one before) */
+	if (server->state == _network_game_server_state_pregame && !server->sent_start_game_message &&
+		!mcc_ui_network_map_pending(server))
+	{
+		network_game_server_mcc_version(server->game.map.name);
+#if defined(HALO_MCC) && HALO_MCC
+		/* (the record again, every 2 seconds for 20 after the number changed: by
+		then its followers have HOST_NUMBER) */
+		if (network_game_server_mcc_resends > 0 &&
+			system_milliseconds() - network_game_server_mcc_resend_time > NETWORK_GAME_SERVER_MCC_RESEND_INTERVAL)
+		{
+			network_game_server_mcc_resends--;
+			network_game_server_mcc_resend_time = system_milliseconds();
+			network_game_server_send_game_data_pregame(server);
+		}
+#endif
+	}
+	mcc_ui_network_update_map(server); /* port: apply pending MCC selection after local admission */
 	/* (what Discord shows of a game hosted for internet play, and the
 	server browser's listing) */
 	p2p_set_game_player_counts(server->game.player_count, server->game.maximum_players);
@@ -1498,6 +2021,7 @@ boolean network_game_server_idle(
 	/* (the settings record to machines it waited for: network version 35's) */
 	network_game_server_settings_frame(server);
 	network_game_server_start_waiting_late_joiners(server);
+	network_game_server_late_joiner_replies(server);
 
 	if (network_game_server_game_is_valid(server))
 	{
@@ -1608,6 +2132,38 @@ boolean network_game_server_idle(
 				csmemcpy(roster[roster_count].name, player->name, sizeof(roster[roster_count].name));
 				roster[roster_count].team = game->variant.universal_variant.teams == TRUE ? (short)player->team_index : -1;
 				roster_count++;
+			}
+			/* (an MCC map's Workshop item, for the listing) */
+			{
+				struct mcc_workshop_item item;
+				char map_title[BROWSER_MAP_TITLE_LENGTH];
+
+				/* (and the map's own name: its file may be just a number) */
+				if (mcc_workshop_listing(game->map.name, &item))
+				{
+					short catalog = mcc_maps_find(game->map.name);
+
+					if (!mcc_workshop_map_title(game->map.name, catalog != NONE ? mcc_maps_name(catalog) : NULL,
+						item.title, map_title, sizeof(map_title)))
+					{
+						map_title[0] = 0;
+					}
+					browser_host_workshop(item.id, item.title, map_title);
+				}
+				else
+					browser_host_workshop("", "", "");
+			}
+			/* (its game type's name, for the listing's "gametype"; a
+			built-in without a name of its own, as the engine and teams
+			name it: MCC Workshop playlists play "slayer" and "ctf") */
+			{
+				char gametype[NUMBEROF(game->variant.human_readable_game_description) + 1];
+
+				listing_text(gametype, sizeof(gametype), game->variant.human_readable_game_description,
+					NUMBEROF(game->variant.human_readable_game_description));
+				browser_host_gametype(gametype, (short)game->variant.game_engine_index,
+					game->variant.universal_variant.teams == TRUE,
+					game->variant.game_engine_index ? -1 : (int)game->difficulty);
 			}
 			browser_host_update(
 				(unsigned short const *)game->name,
@@ -1799,6 +2355,9 @@ boolean network_game_server_start_network_game(
 	boolean success = TRUE;
 
 	match_assert(NETWORK_SERVER_MANAGER_FILE, 0x2DE, server);
+	/* port: an MCC check still in progress is a successful idle, not a failed
+	connection. Keep the countdown pending until its validated settings are sent. */
+	if (mcc_ui_network_map_pending(server)) return TRUE;
 
 	if (server->sent_start_game_message == FALSE)
 	{
@@ -2047,9 +2606,12 @@ boolean network_game_server_game_is_valid(
 
 /* port: why network_game_server_accept_client_machine_into_game last
 refused a machine: a banned one's, or one dropped for cheating, is told it
-is kept out (_rejection_code_blacklisted_machine); any other, that the game
-is not open */
+is kept out (_rejection_code_blacklisted_machine); one past the limit on
+the machines of one address, that its address has too many (OpenCE's code
+for it, which network_client_manager.c says plainly); any other, that the
+game is not open */
 static short network_game_server_refusal_code = _rejection_code_game_is_closed;
+#define NETWORK_GAME_SERVER_REJECTION_CODE_ADDRESS_FULL 13
 
 short network_game_server_last_refusal_code(
 	void)
@@ -2088,6 +2650,50 @@ boolean network_game_server_accept_client_machine_into_game(
 				return FALSE;
 			}
 		}
+#ifdef HALO_GAME_BROWSER
+		/* (and none while the host's joins are locked: sv_lock, host_rules.c;
+		the host's own client is never kept out) */
+		if (!network_game_server_client_machine_is_local(server, machine) &&
+			address.address.long_words[0] != IPV4_LOOPBACK_ADDRESS && host_rules_joins_locked())
+		{
+			network_event("refusing a machine @ %s: joins are locked (sv_lock)", transport_address_to_string(&address));
+			network_game_server_refusal_code = _rejection_code_game_is_closed;
+			return FALSE;
+		}
+		/* (and, in a game with a password, none that came from the
+		internet straight to the game's port, as a system link join does: the
+		password is asked for by the invite, which an internet play peer
+		came through, and a join request carries none. A LAN's machines, and
+		a game without a password, as ever: network_rules.h) */
+		if (!network_game_server_client_machine_is_local(server, machine) &&
+			address.address.long_words[0] != IPV4_LOOPBACK_ADDRESS &&
+			network_rules_join_password_refused((uint32_t)address.address.long_words[0],
+				p2p_hosting_has_password()))
+		{
+			network_event("refusing a machine @ %s: the game has a password, and the machine did not come "
+				"through its invite", transport_address_to_string(&address));
+			network_game_server_refusal_code = _rejection_code_bad_password;
+			return FALSE;
+		}
+#endif
+		/* (and none in Stubbs mode, which hosts no online games yet:
+		port/linux/game/stubbs_multiplayer.c) */
+		if (stubbs_mode_active() && !network_game_server_client_machine_is_local(server, machine) &&
+			address.address.long_words[0] != IPV4_LOOPBACK_ADDRESS && stubbs_multiplayer_remote_machine_refused())
+		{
+			network_game_server_refusal_code = _rejection_code_game_is_closed;
+			return FALSE;
+		}
+#ifdef HALO_ARK
+		/* (and none in Project Ark, which hosts no online games yet:
+		port/linux/game/ark_mode.c) */
+		if (ark_mode_active() && !network_game_server_client_machine_is_local(server, machine) &&
+			address.address.long_words[0] != IPV4_LOOPBACK_ADDRESS && ark_mode_remote_machine_refused())
+		{
+			network_game_server_refusal_code = _rejection_code_game_is_closed;
+			return FALSE;
+		}
+#endif
 		/* (and not one the host banned: its address or hardware id in
 		bans.txt) */
 		/* (the host's own client, which connects from 127.0.0.1, never) */
@@ -2100,6 +2706,40 @@ boolean network_game_server_accept_client_machine_into_game(
 			network_event("refusing a machine @ %s: banned (bans.txt)", transport_address_to_string(&address));
 			network_game_server_refusal_code = _rejection_code_blacklisted_machine;
 			return FALSE;
+		}
+		/* (and not one past the limit on the machines of an address, by
+		the address the internet has: internet play's stand-ins, one a
+		peer, are counted by the peer's real one; a local network's never.
+		A machine of the same stand-in, joining again, takes its old one's
+		place below, and is not counted with it) */
+		if (!network_game_server_client_machine_is_local(server, machine) &&
+			address.address.long_words[0] != IPV4_LOOPBACK_ADDRESS &&
+			network_distributed_address_limit() > 0)
+		{
+			unsigned long others[MAXIMUM_NETWORK_MACHINE_COUNT];
+			short count = 0;
+			long other_index;
+
+			for (other_index = 0; other_index < MAXIMUM_NETWORK_MACHINE_COUNT; other_index++)
+			{
+				struct network_game_server_client_machine *other = &server->client_machines[other_index];
+
+				if (other != machine &&
+					network_game_server_client_machine_is_joined_to_game(server, other) &&
+					!network_game_server_client_machine_is_local(server, other) &&
+					network_game_server_client_machine_addresses[other_index] != address.address.long_words[0])
+				{
+					others[count++] = network_game_server_client_machine_addresses[other_index];
+				}
+			}
+			if (network_distributed_address_full(address.address.long_words[0], others, count))
+			{
+				network_event("refusing a machine @ %s: %ld machines of its address are in the game already "
+					"(network.max_machines_per_address)",
+					transport_address_to_string(&address), network_distributed_address_limit());
+				network_game_server_refusal_code = NETWORK_GAME_SERVER_REJECTION_CODE_ADDRESS_FULL;
+				return FALSE;
+			}
 		}
 	}
 	/* (a kick asked for the slot's machine before is not this one's) */
@@ -2155,7 +2795,10 @@ boolean network_game_server_accept_client_machine_into_game(
 						if (other != machine &&
 							network_game_server_client_machine_is_joined_to_game(server, other) &&
 							network_game_server_client_machine_addresses[other_index] == address.address.long_words[0] &&
-							!network_game_server_client_machine_is_local(server, other))
+							!network_game_server_client_machine_is_local(server, other) &&
+							/* (not a virtual machine: a Custom Edition client
+							of the same address, another machine) */
+							!network_game_server_client_machine_is_virtual(other))
 						{
 							network_event("machine #%ld joined from the address of machine #%ld, which is dropped",
 								machine_index, other_index);
@@ -2166,6 +2809,10 @@ boolean network_game_server_accept_client_machine_into_game(
 				network_game_server_client_machine_addresses[machine_index] = address.address.long_words[0];
 				network_game_server_client_machine_datagram_ports[machine_index] = 0;
 				network_game_server_client_machine_join_times[machine_index] = system_milliseconds();
+				network_game_server_late_joiner_pick_times[machine_index] = 0;
+				network_game_server_late_joiner_reply_times[machine_index] = 0;
+				network_game_server_late_joiner_reply_due[machine_index] = FALSE;
+				network_distributed_lobby_budget_reset(machine_index);
 			}
 			else
 			{
@@ -2204,6 +2851,8 @@ boolean network_game_server_switch_machine_from_postgame_to_pregame(
 		"machine #%d has successfully switched to pregame",
 		machine->machine_index);
 	SET_FLAG(machine->flags, _network_client_machine_level_loaded_bit, FALSE);
+	/* port: a new lobby, a new budget for its lobby messages */
+	network_distributed_lobby_budget_reset(machine->machine_index);
 
 	return TRUE;
 }
@@ -2536,7 +3185,8 @@ void network_game_server_update_ticks(
 							TEST_FLAG(machine->flags, _network_client_machine_level_loaded_bit) &&
 							(update_number < network_game_server_frequent_updates_until[client_machine_index] ||
 								update_number % TICKS_PER_SECOND == 0) &&
-							network_connection_active(machine->connection) &&
+							/* (port: not a virtual machine's: it has none) */
+							machine->connection && network_connection_active(machine->connection) &&
 							!network_game_server_send_message_to_client_machine(server, machine, message))
 						{
 							sent = FALSE;
@@ -2551,11 +3201,12 @@ void network_game_server_update_ticks(
 			}
 
 #ifdef HALO_GAME_BROWSER
-			/* port: a Bomb game type adds no player of a machine still in its
-			Delta handshake's window: it loads nothing of the game until it
-			is known to have the bomb capability (else it is dropped,
-			network_game_server_bomb_refusals) */
-			if (server->game.variant.game_engine_index == game_engine_bomb)
+			/* port: a Bomb game type, or a pack's map of an unlisted build,
+			adds no player of a machine still in its Delta handshake's
+			window: it loads nothing of the game until it is known to have
+			what the game needs (else it is dropped,
+			network_game_server_delta_refusals) */
+			if (network_game_server_delta_only(server))
 			{
 				long machine_index = server->queued_player_valid ? server->queued_player.machine_index :
 					server->waiting_player_count > 0 ? server->waiting_players[0].machine_index : NONE;
@@ -2596,7 +3247,8 @@ void network_game_server_update_ticks(
 						client_machine,
 						&server->queued_player))
 				{
-					if (!network_game_server_client_machine_is_local(server, client_machine))
+					if (!network_game_server_client_machine_is_local(server, client_machine) &&
+						!network_game_server_client_machine_is_virtual(client_machine))
 					{
 						short *count = network_game_server_ingame_addition_count(
 							network_game_server_client_machine_addresses[client_machine_index], TRUE);
@@ -2619,6 +3271,11 @@ void network_game_server_update_ticks(
 					{
 						network_game_server_start_late_joiner(server, client_machine);
 					}
+					/* port: one that waits for its other players (split screen)
+					is sent its players, so its pregame screen shows the ones
+					that joined, and they can change their profile and team
+					there (network_game_server_late_joiner_player_settings) */
+					network_game_server_show_late_joiner_players(server, client_machine);
 				}
 				else
 				{
@@ -2734,8 +3391,38 @@ static void network_game_server_refuse_late_joiner(
 
 /* the players in the settings each machine joining the game in progress
 was started with (by machine index): those added and gone while it loaded
-it, whose messages it did not hear, it is told of once it has */
-static struct network_player late_joiner_players[MAXIMUM_NETWORK_MACHINE_COUNT][NUMBEROF(((struct network_game *)0)->players)];
+it, whose messages it did not hear, it is told of once it has. The host's
+alone: allocated with the game (network_game_server_late_joiners_allocate,
+from network_game_server_create), so that a machine that only joins doesn't
+carry it; NULL otherwise, or if there was no memory for it in a
+split-screen game (network_game_server_create hosts no other game without
+it) */
+static struct network_player (*late_joiner_players)[NUMBEROF(((struct network_game *)0)->players)];
+
+static boolean network_game_server_late_joiners_allocate(
+	void)
+{
+	unsigned long size = MAXIMUM_NETWORK_MACHINE_COUNT * sizeof(*late_joiner_players);
+
+	if (late_joiner_players)
+		return TRUE;
+	late_joiner_players = system_malloc(size);
+	if (!late_joiner_players)
+	{
+		error(_error_silent, "network server: no memory for the late joiners' players (%lu KB)", size / 1024);
+		return FALSE;
+	}
+	csmemset(late_joiner_players, 0, size);
+	return TRUE;
+}
+
+static void network_game_server_late_joiners_free(
+	void)
+{
+	if (late_joiner_players)
+		system_free(late_joiner_players);
+	late_joiner_players = NULL;
+}
 
 static boolean network_game_server_same_player(
 	struct network_player const *player0,
@@ -2762,12 +3449,128 @@ static boolean network_game_server_player_among(
 	return FALSE;
 }
 
+/* whether a valid one of the players is of the player's machine and
+controller (a client finds the player to remove by those alone) */
+static boolean network_game_server_player_seat_among(
+	struct network_player const *player,
+	struct network_player *players,
+	long count)
+{
+	long index;
+
+	for (index = 0; index < count; index++)
+	{
+		if (network_player_is_valid(&players[index]) &&
+			players[index].machine_index == player->machine_index &&
+			players[index].controller_index == player->controller_index)
+		{
+			return TRUE;
+		}
+	}
+	return FALSE;
+}
+
+/* port: a machine joining the game in progress after a player quit it: the
+quitter's datum stays until the game ends (on the scoreboard, his kills and
+deaths), but he was not in the settings the machine was started with, and
+it lets go of the statistics of a player it does not have. So it is told of
+him as a machine there at his quit was: added at his slot, and quit at once
+(a later player in that slot takes it, network_game_spawn_player). Not one
+whose machine and controller a player of the game or the joining machine
+has now, whom the quit would name */
+static void network_game_server_tell_late_joiner_of_quitters(
+	struct network_game_server *server,
+	struct network_game_server_client_machine *machine,
+	struct network_player *started,
+	long count)
+{
+	struct data_iterator iterator;
+	struct player_datum *player;
+
+	if (!player_data || !player_data->valid)
+		return;
+	data_iterator_new(&iterator, player_data);
+	while ((player = (struct player_datum *)data_iterator_next(&iterator)) != NULL)
+	{
+		long slot = DATUM_INDEX_TO_ABSOLUTE_INDEX(iterator.datum_index);
+		struct network_player quitter = player->network_player_data;
+		struct message_server_remove_player_ingame remove_player;
+		void *message;
+
+		if (slot >= count || player->quit_out_of_game_time == NONE ||
+			network_player_is_valid(&server->game.players[slot]) ||
+			!network_player_is_valid(&quitter) || quitter.machine_index == machine->machine_index ||
+			network_game_server_player_seat_among(&quitter, server->game.players, count) ||
+			network_game_server_player_seat_among(&quitter, started, count))
+		{
+			continue;
+		}
+		quitter.player_list_index = (char)slot;
+		message = create_network_game_message(_message_server_add_player_ingame, &quitter, sizeof(quitter));
+		if (!message || !network_game_server_send_message_to_client_machine(server, machine, message))
+			continue;
+		remove_player.player = quitter;
+		remove_player.reason = player->quit_out_of_game_time;
+		message = create_network_game_message(_message_server_remove_player_ingame, &remove_player,
+			sizeof(remove_player));
+		if (message)
+			network_game_server_send_message_to_client_machine(server, machine, message);
+		network_event("told machine #%d of a player who quit before it joined (slot %ld, machine #%d / controller #%d)",
+			machine->machine_index, slot, quitter.machine_index, quitter.controller_index);
+	}
+}
+
 /* port: machines joining the game in progress whose start waits for their
 settings record's size (network version 35's longer record: a Delta host
 that announces 35 or later waits for a joining machine's HELLO first,
 network_server_message_handler.c); started by
 network_game_server_start_waiting_late_joiners once it is known */
 static boolean network_game_server_late_joiner_waiting[MAXIMUM_NETWORK_MACHINE_COUNT];
+/* port: ... and for the rest of its players: a machine's first player joins
+the game in progress, and its pregame screen stays up a few seconds more,
+long enough for the players on its other controllers to press A and join
+too (split screen); started at once when all four are in. When its first
+player was added (system_milliseconds, 0 for not yet) */
+long config_integer(const char *name);
+unsigned long config_changes(void);
+
+/* (network.late_join_wait, in seconds, 0 to 30: read when Settings
+changes it) */
+static long network_game_server_late_join_wait_milliseconds(
+	void)
+{
+	static long milliseconds = 5000;
+	static unsigned long read_at = (unsigned long)-1;
+
+	if (read_at != config_changes())
+	{
+		long seconds = config_integer("network.late_join_wait");
+
+		read_at = config_changes();
+		milliseconds = (seconds < 0 ? 0 : seconds > 30 ? 30 : seconds) * 1000;
+	}
+	return milliseconds;
+}
+static unsigned long network_game_server_late_joiner_first_added[MAXIMUM_NETWORK_MACHINE_COUNT];
+
+/* the players of the machine in the game */
+static short network_game_server_machine_player_count(
+	struct network_game_server *server,
+	long machine_index)
+{
+	long index;
+	short count = 0;
+
+	for (index = 0; index < MAXIMUM_NETWORK_PLAYER_COUNT; index++)
+	{
+		if (network_player_is_valid(&server->game.players[index]) &&
+			server->game.players[index].machine_index == machine_index)
+		{
+			count++;
+		}
+	}
+	return count;
+}
 
 /* the settings (with the machine's players) and the start, to the machine
 alone, the start with the host's game time */
@@ -2780,7 +3583,27 @@ static void network_game_server_start_late_joiner(
 
 	{
 		long slot = machine - server->client_machines;
+		unsigned long now = system_milliseconds();
+		long wait_milliseconds = network_game_server_late_join_wait_milliseconds();
 
+		/* (the time for its other players to join: above) */
+		if (slot >= 0 && slot < MAXIMUM_NETWORK_MACHINE_COUNT)
+		{
+			if (!network_game_server_late_joiner_first_added[slot])
+				network_game_server_late_joiner_first_added[slot] = now ? now : 1;
+			if (wait_milliseconds > 0 &&
+				now - network_game_server_late_joiner_first_added[slot] < (unsigned long)wait_milliseconds &&
+				network_game_server_machine_player_count(server, machine->machine_index) < MAXIMUM_NUMBER_OF_LOCAL_PLAYERS)
+			{
+				if (!network_game_server_late_joiner_waiting[slot])
+				{
+					network_game_server_late_joiner_waiting[slot] = TRUE;
+					network_event("machine #%d joins the game in progress in %d seconds, or when its other players are in",
+						machine->machine_index, wait_milliseconds / 1000);
+				}
+				return;
+			}
+		}
 		if (network_game_server_settings_waiting(server, machine))
 		{
 			if (slot >= 0 && slot < MAXIMUM_NETWORK_MACHINE_COUNT && !network_game_server_late_joiner_waiting[slot])
@@ -2792,7 +3615,10 @@ static void network_game_server_start_late_joiner(
 			return;
 		}
 		if (slot >= 0 && slot < MAXIMUM_NETWORK_MACHINE_COUNT)
+		{
 			network_game_server_late_joiner_waiting[slot] = FALSE;
+			network_game_server_late_joiner_first_added[slot] = 0;
+		}
 	}
 
 	/* (the message carries 16 bits: the client has the rest from its first
@@ -2809,13 +3635,139 @@ static void network_game_server_start_late_joiner(
 	machine at its index by this: network_game_server_late_joiner_loaded) */
 	SET_FLAG(machine->flags, _network_client_machine_started_late_bit, TRUE);
 	machine->last_heard_time = system_milliseconds();
-	if (machine->machine_index >= 0 && machine->machine_index < MAXIMUM_NETWORK_MACHINE_COUNT)
+	if (late_joiner_players && machine->machine_index >= 0 && machine->machine_index < MAXIMUM_NETWORK_MACHINE_COUNT)
 	{
 		csmemcpy(late_joiner_players[machine->machine_index], server->game.players,
 			sizeof(late_joiner_players[machine->machine_index]));
 	}
 	network_event("machine #%d joins the game in progress at game tick #%ld", machine->machine_index,
 		begin_game.unused);
+}
+
+/* whether the machine is joining the game in progress and not started yet
+(in its pregame screen: the wait for its other players, or for its
+settings record's size) */
+static boolean network_game_server_late_joiner_not_started(
+	struct network_game_server *server,
+	struct network_game_server_client_machine *machine)
+{
+	return server->state == _network_game_server_state_ingame &&
+		network_game_server_client_machine_is_joined_to_game(server, machine) &&
+		!TEST_FLAG(machine->flags, _network_client_machine_level_loaded_bit) &&
+		!TEST_FLAG(machine->flags, _network_client_machine_started_late_bit);
+}
+
+/* port: the settings, with the machine's players, to a machine joining the
+game in progress that has not started yet, alone: its pregame screen shows
+the players that joined (X#83). The same record its start sends it; the
+other machines, in the game, get none */
+static void network_game_server_show_late_joiner_players(
+	struct network_game_server *server,
+	struct network_game_server_client_machine *machine)
+{
+	if (!network_game_server_late_joiner_not_started(server, machine))
+		return;
+	if (!network_game_server_send_game_settings_to_client_machine(server, machine, &server->game, sizeof(server->game)))
+		network_event("failed to send machine #%d its players before it joins the game in progress", machine->machine_index);
+}
+
+long team_change_late_joiner(long list_index, short team);
+
+/* port: a player of a machine joining the game in progress, not started
+yet, changes their settings in its pregame screen (X#83): their team, as
+the host's team rule takes a player who has not played yet
+(team_change_late_joiner), one pick every few seconds a machine; a name or
+color stays as the other machines were told when the player was added. The
+machine is sent its players again either way, at most once a second. FALSE
+if the machine is not such a one */
+boolean network_game_server_late_joiner_player_settings(
+	struct network_game_server *server,
+	struct network_game_server_client_machine *machine,
+	struct network_player const *player)
+{
+	struct network_player const *record;
+	unsigned long now;
+	long slot;
+
+	if (!network_game_server_late_joiner_not_started(server, machine))
+		return FALSE;
+	if (player->machine_index != machine->machine_index ||
+		!VALID_INDEX(player->player_list_index, MAXIMUM_NETWORK_PLAYER_COUNT))
+	{
+		network_event("client machine #%d tried to update a player of another machine", machine->machine_index);
+		return TRUE;
+	}
+	record = &server->game.players[player->player_list_index];
+	if (!network_player_is_valid(record) || record->machine_index != machine->machine_index ||
+		record->controller_index != player->controller_index)
+	{
+		network_event("client machine #%d tried to update a player of another machine", machine->machine_index);
+		return TRUE;
+	}
+	slot = machine->machine_index;
+	if (!VALID_INDEX(slot, MAXIMUM_NETWORK_MACHINE_COUNT))
+		return TRUE;
+	now = system_milliseconds();
+	if (server->game.variant.universal_variant.teams && VALID_INDEX(player->team_index, NUMBER_OF_MULTIPLAYER_TEAMS) &&
+		player->team_index != record->team_index)
+	{
+		char const *answer;
+
+		/* (one pick every few seconds a machine: each would flip the
+		teams and resend the record) */
+		if (network_game_server_late_joiner_pick_times[slot] &&
+			now - network_game_server_late_joiner_pick_times[slot] < (unsigned long)LATE_JOINER_PICK_INTERVAL)
+		{
+			answer = "too soon";
+		}
+		else if (team_change_late_joiner(player->player_list_index, player->team_index))
+		{
+			network_game_server_late_joiner_pick_times[slot] = now ? now : 1;
+			answer = "taken";
+		}
+		else
+		{
+			answer = "refused";
+		}
+		network_event("machine #%d's player %d asked for team %d before joining the game in progress: %s",
+			machine->machine_index, (int)player->player_list_index, (int)player->team_index, answer);
+	}
+	/* (its players again, so its screen shows what the host took; at most
+	once a second, the last one after the wait: network_game_server_late_joiner_replies) */
+	network_game_server_late_joiner_reply_due[slot] = TRUE;
+	network_game_server_late_joiner_replies(server);
+	return TRUE;
+}
+
+/* port: each frame, the answers to late joiners' settings requests that
+waited for the limit above (one a second a machine) */
+static void network_game_server_late_joiner_replies(
+	struct network_game_server *server)
+{
+	unsigned long now = system_milliseconds();
+	long slot;
+
+	for (slot = 0; slot < MAXIMUM_NETWORK_MACHINE_COUNT; slot++)
+	{
+		struct network_game_server_client_machine *machine = server->client_machines + slot;
+
+		if (!network_game_server_late_joiner_reply_due[slot])
+			continue;
+		if (!network_game_server_late_joiner_not_started(server, machine))
+		{
+			/* (started: its start sent the record) */
+			network_game_server_late_joiner_reply_due[slot] = FALSE;
+			continue;
+		}
+		if (network_game_server_late_joiner_reply_times[slot] &&
+			now - network_game_server_late_joiner_reply_times[slot] < (unsigned long)LATE_JOINER_REPLY_INTERVAL)
+		{
+			continue;
+		}
+		network_game_server_late_joiner_reply_due[slot] = FALSE;
+		network_game_server_late_joiner_reply_times[slot] = now ? now : 1;
+		network_game_server_show_late_joiner_players(server, machine);
+	}
 }
 
 /* port: each frame, the machines joining the game in progress whose start
@@ -2837,9 +3789,11 @@ static void network_game_server_start_waiting_late_joiners(
 			TEST_FLAG(machine->flags, _network_client_machine_started_late_bit))
 		{
 			network_game_server_late_joiner_waiting[slot] = FALSE;
+			network_game_server_late_joiner_first_added[slot] = 0;
 			continue;
 		}
-		if (!network_game_server_settings_waiting(server, machine))
+		/* (a player of it still being added starts it when it is in) */
+		if (!network_game_server_machine_has_waiting_players(server, machine->machine_index))
 			network_game_server_start_late_joiner(server, machine);
 	}
 }
@@ -2896,13 +3850,15 @@ void network_game_server_late_joiner_loaded(
 		network_game_server_frequent_updates_until[machine->machine_index] =
 			server->next_update_number + TICKS_PER_SECOND;
 	}
-	if (server->state == _network_game_server_state_ingame &&
+	if (server->state == _network_game_server_state_ingame && late_joiner_players &&
 		machine->machine_index >= 0 && machine->machine_index < MAXIMUM_NETWORK_MACHINE_COUNT)
 	{
 		struct network_player *started = late_joiner_players[machine->machine_index];
 		long count = (long)NUMBEROF(server->game.players);
 		long index;
 
+		/* the players who quit before it was started */
+		network_game_server_tell_late_joiner_of_quitters(server, machine, started, count);
 		/* the players gone while it loaded (first: a player's machine index
 		may be a new machine's, which a player added is told apart from by
 		that only) */
@@ -3088,7 +4044,8 @@ void network_game_server_begin_game_start_countdown(
 
 /**
  * @brief Whether a team game lacks a player on one of its teams, which
- * holds back the start. Never with game.start_with_one_player.
+ * holds back the start. Never with game.start_with_one_player, nor on a
+ * dedicated server with Custom Edition players in.
  * @param server the server whose game is asked about
  * @return TRUE if the start has to wait for more players
  */
@@ -3097,6 +4054,19 @@ boolean server_needs_more_teams(
 {
 	boolean needs_more_teams = FALSE;
 
+#ifdef HALO_SERVER
+	{
+		/* port: a dedicated server with Custom Edition players starts a team
+		game with one team, as Custom Edition's own server plays its game
+		whoever is in it: a Custom Edition client can't wait in a lobby (it
+		gives up on its join in about 15 seconds), so the first one into an
+		empty team game was turned away (server/src/server_ce.c) */
+		boolean server_ce_players_present(void);
+
+		if (server_ce_players_present())
+			return FALSE;
+	}
+#endif
 	if (server->game.variant.universal_variant.teams
 		&& !network_game_solo_game())
 	{
@@ -3196,6 +4166,17 @@ boolean server_has_enough_machines(
 	long machine_count = 0;
 	long client_machine_index;
 
+#ifdef HALO_SERVER
+	{
+		/* port: a dedicated server's Custom Edition players are machines of
+		its own making (virtual machines, below): with one there no other
+		machine is needed (server/src/server_ce.c) */
+		boolean server_ce_players_present(void);
+
+		if (server_ce_players_present())
+			minimum_machine_count = 1;
+	}
+#endif
 	for (client_machine_index = 0;
 		client_machine_index < MAXIMUM_NETWORK_MACHINE_COUNT;
 		client_machine_index++)
@@ -3226,8 +4207,9 @@ boolean server_ok_to_countdown(
 	boolean teams_full = !server_needs_more_teams(server);
 	boolean enough_players = server->game.player_count >= server->game.minimum_players;
 #ifdef HALO_GAME_BROWSER
-	/* port: a Bomb game type waits for its machines' Delta handshakes */
-	boolean bomb_ready = network_game_server_bomb_ready(server);
+	/* port: a Bomb game type, or a pack's map of an unlisted build, waits
+	for its machines' Delta handshakes */
+	boolean bomb_ready = network_game_server_delta_ready(server);
 #else
 	boolean bomb_ready = TRUE;
 #endif
@@ -3400,6 +4382,9 @@ struct network_game_server_client_machine *network_game_server_get_client_machin
 			/* (a machine in the game: not a connection that has not joined) */
 			if (network_game_server_client_machine_addresses[i] == ip_address &&
 				network_game_server_client_machine_is_joined_to_game(server, &server->client_machines[i]) &&
+				/* (port: never a virtual machine: no datagram is its, though
+				its client's address may be another machine's too) */
+				!network_game_server_client_machine_is_virtual(&server->client_machines[i]) &&
 				(pass == 1 || !network_game_server_client_machine_is_local(server, &server->client_machines[i])))
 			{
 				match_assert(NETWORK_SERVER_MANAGER_FILE, 0x755,
@@ -3455,17 +4440,46 @@ void network_game_server_pause_countdown(
 	struct network_game_server *server,
 	boolean pause_countdown)
 {
+	boolean was_counting;
+
 	match_assert(NETWORK_SERVER_MANAGER_FILE, 0x78C, server);
 
+	was_counting = server->countdown_state.active;
 	if (pause_countdown == TRUE)
 		csmemset(&server->countdown_state, 0, sizeof(server->countdown_state));
 
 	server->countdown_state.paused = pause_countdown;
 
+	/* port: a countdown stopped here was never taken back from the clients
+	(the countdown messages only go out while it runs), so every lobby,
+	the host's own too, kept its last count: "Starting on ..." stayed up and
+	the host's lobby could not start again (#1414). The clients are told it
+	stopped with the count the game already sends when a countdown can't go
+	on (NONE, network_game_server_idle_pregame_tasks) */
+	if (pause_countdown == TRUE && was_counting &&
+		server->state == _network_game_server_state_pregame)
+	{
+		struct message_server_pregame_countdown message_packet;
+		struct network_message *message;
+
+		message_packet.seconds_to_start = NONE;
+		message = create_network_game_message(
+			_message_server_pregame_countdown,
+			&message_packet,
+			sizeof(message_packet));
+		if (message == NULL ||
+			!network_game_server_send_message_to_all_machines(server, message))
+		{
+			network_event("failed to send a message_server_pregame_countdown to all clients");
+		}
+	}
+
 	return;
 }
 
-void network_game_server_change_map_name(
+/* port: FALSE when the map was refused (not installed on this machine,
+#1106): the game stays on its map, and the caller skips to its next */
+boolean network_game_server_change_map_name(
 	struct network_game_server *server,
 	char const *map_name)
 {
@@ -3477,6 +4491,36 @@ void network_game_server_change_map_name(
 		server && map_name && map_name[0]);
 	match_assert(NETWORK_SERVER_MANAGER_FILE, 0x79C,
 		server->state == _network_game_server_state_pregame);
+	/* port: never a map this machine hasn't got (a playlist's or a test's
+	next entry, a map named by hand): the host's own client would refuse
+	the settings and leave, which ends the game for everyone (#1106). The
+	game stays on its map; whatever chose the map skips to its next */
+	if (!cache_files_map_installed(map_name))
+	{
+		network_event("not changing the game's map to '%s': it isn't installed on this machine", map_name);
+		if (server->game.map.name[0])
+		{
+			main_set_multiplayer_map_name(server->game.map.name);
+			game_engine_override_map_name(server->game.map.name);
+		}
+		return FALSE;
+	}
+	/* port: a lobby moving to or from an MCC map that would drop players
+	asks the host first (network_game_server_mcc_confirm); the map stays
+	until it answers yes */
+	if (network_game_server_mcc_confirm(server, map_name))
+	{
+		if (server->game.map.name[0])
+		{
+			main_set_multiplayer_map_name(server->game.map.name);
+			game_engine_override_map_name(server->game.map.name);
+		}
+		return TRUE;
+	}
+	/* port: an MCC map's game at the MCC number (network_game_server_mcc_version) */
+	network_game_server_mcc_version(map_name);
+	/* port: MCC package work waits for local admission; legacy selections remain immediate. */
+	if (mcc_ui_network_defer_map(server, map_name)) return TRUE;
 
 	for (client_machine_index = 0;
 		client_machine_index < MAXIMUM_NETWORK_MACHINE_COUNT;
@@ -3486,7 +4530,10 @@ void network_game_server_change_map_name(
 			&server->client_machines[client_machine_index];
 
 		if (client_machine->machine_index >= 0 &&
-			client_machine->machine_index < MAXIMUM_NETWORK_MACHINE_COUNT)
+			client_machine->machine_index < MAXIMUM_NETWORK_MACHINE_COUNT &&
+			/* (port: a virtual machine has every map: its client was let
+			in only on a map it has, server/src/server_ce.c) */
+			!network_game_server_client_machine_is_virtual(client_machine))
 		{
 			SET_FLAG(
 				client_machine->flags,
@@ -3517,7 +4564,7 @@ void network_game_server_change_map_name(
 			"network_game_server_change_map_name() failed to send updated game settings to clients");
 	}
 
-	return;
+	return TRUE;
 }
 
 void network_game_server_change_game_variant(
@@ -3540,6 +4587,27 @@ void network_game_server_change_game_variant(
 	return;
 }
 
+#ifdef HALO_GAME_BROWSER
+/* port: the game lobby (port/linux/game/lobby_screen.c): a hosted game back
+from a game with no game type (the next stage of a playlist the menus' game
+hasn't) gets the menus' game type again, as the postgame map select's
+gametype pick would set it */
+void network_game_server_keep_menus_variant(
+	struct network_game_server *server)
+{
+	struct game_variant chosen;
+
+	if (!server || server->state != _network_game_server_state_pregame ||
+		server->game.variant.game_engine_index > 0 ||
+		!player_ui_game_variant_specified(&chosen) || chosen.game_engine_index <= 0)
+	{
+		return;
+	}
+	server->game.maximum_teams = chosen.universal_variant.teams ? 2 : 1;
+	network_game_server_change_game_variant(server, &chosen);
+}
+#endif
+
 boolean network_game_server_remove_client_machine_from_game(
 	struct network_game_server *server,
 	struct network_game_server_client_machine *client)
@@ -3554,6 +4622,8 @@ boolean network_game_server_remove_client_machine_from_game(
 	{
 		network_game_server_send_player_quit_messages_ingame(server, client);
 	}
+	/* port: a machine gone is told no checkpoint boundary (network_distributed.c) */
+	network_distributed_machine_gone(client->machine_index);
 
 	for (i = 0; i < MAXIMUM_NETWORK_MACHINE_COUNT; i++)
 	{
@@ -3689,7 +4759,10 @@ static boolean network_game_server_client_machine_timed_out(
 	if (!network_game_server_client_machine_is_joined_to_game(server, machine))
 		return silence > NETWORK_GAME_SERVER_JOIN_TIMEOUT;
 	if (server->state != _network_game_server_state_ingame ||
-		network_game_server_client_machine_is_local(server, machine))
+		network_game_server_client_machine_is_local(server, machine) ||
+		/* (port: a virtual machine is never heard from; its client's own
+		connection times out, server/platform/ce_transport.c) */
+		network_game_server_client_machine_is_virtual(machine))
 	{
 		return FALSE;
 	}
@@ -3701,7 +4774,9 @@ static boolean network_game_server_client_machine_timed_out(
 	if (!network_game_server_machine_has_players(server, machine->machine_index) &&
 		!network_game_server_machine_has_waiting_players(server, machine->machine_index) &&
 		system_milliseconds() - network_game_server_client_machine_join_times[machine->machine_index] >
-			NETWORK_GAME_SERVER_PLAYERLESS_MACHINE_TIMEOUT)
+			NETWORK_GAME_SERVER_PLAYERLESS_MACHINE_TIMEOUT &&
+		/* (port: not while it downloads the map: map sharing) */
+		!NETWORK_GAME_SERVER_MACHINE_DOWNLOADING(machine->machine_index))
 	{
 		return TRUE;
 	}
@@ -3964,9 +5039,24 @@ void network_game_server_update_countdown(
 				}
 				else
 				{
+					boolean other_players = network_game_server_get_client_machine_count(server) > 1;
+
+#ifdef HALO_SERVER
+					{
+						/* port: a dedicated server's Custom Edition players are
+						on virtual machines, which have no connection to count
+						(server_has_enough_machines): with them there, the
+						lobby counts down without another machine, or a game
+						with only them never starts (server/src/server_ce.c) */
+						boolean server_ce_players_present(void);
+
+						if (server_ce_players_present())
+							other_players = TRUE;
+					}
+#endif
 					if (network_game_should_accept_remote_connections() == FALSE ||
 						network_game_solo_game() ||
-						network_game_server_get_client_machine_count(server) > 1)
+						other_players)
 					{
 						unsigned long countdown;
 
@@ -4198,7 +5288,7 @@ static void network_game_server_port_settings_apply(
 	if (network_game_server_port_settings.maximum_players > 0)
 	{
 		server->game.maximum_players = (byte)PIN(network_game_server_port_settings.maximum_players, 2,
-			MAXIMUM_NETWORK_PLAYER_COUNT);
+			MAXIMUM_HOSTED_PLAYER_COUNT);
 	}
 }
 
@@ -4249,6 +5339,19 @@ void network_game_server_port_cooperative_won(
 	network_game_server_reset_to_pregame(server);
 }
 
+/* port: the co-op host's RESTART LEVEL (main.c's main loop, from the pause
+menu): the round ends for everyone and the lobby has the same level, as a won
+level's does. Only while the game is on: a second request once the server is
+back in the pregame would rebuild it from the multiplayer playlist */
+void network_game_server_port_cooperative_restart(
+	void)
+{
+	struct network_game_server *server = global_network_game_server_get();
+
+	if (server && server->state == _network_game_server_state_ingame)
+		network_game_server_port_cooperative_won(NULL);
+}
+
 /* port: reapply the co-op settings after a won round, since the playlist
 the next round is set up from (network_game_server_setup_game_from_playlist)
 has a multiplayer gametype and map */
@@ -4289,7 +5392,7 @@ void network_game_server_port_set_cooperative(
 	server->game.difficulty = difficulty;
 	/* (Server Setup's default for co-op, menu_functions.c's
 	COOPERATIVE_DEFAULT_PLAYERS, until it sets its own) */
-	server->game.maximum_players = MIN(16, MAXIMUM_NETWORK_PLAYER_COUNT);
+	server->game.maximum_players = MIN(16, MAXIMUM_HOSTED_PLAYER_COUNT);
 	if (!network_game_server_send_game_data_pregame(server))
 		network_event("network_game_server_port_set_cooperative() failed to send updated game settings to clients");
 
@@ -4320,8 +5423,64 @@ void network_game_server_port_set_cooperative_player_collisions(
 		network_event("network_game_server_port_set_cooperative_player_collisions() failed to send updated game settings to clients");
 }
 
+void network_game_server_port_set_cooperative_ally_damage(
+	boolean ally_damage)
+{
+	struct network_game_server *server = global_network_game_server_get();
+
+	if (!server)
+		return;
+	SET_FLAG(server->game.cooperative_flags, _network_game_cooperative_no_ally_damage_bit, !ally_damage);
+	if (server->state == _network_game_server_state_pregame && !network_game_server_send_game_data_pregame(server))
+		network_event("network_game_server_port_set_cooperative_ally_damage() failed to send updated game settings to clients");
+}
+
+/* port: the gametype's further options of the game this machine hosts (the
+game modes layer's 16 bytes, source/game/game_modes.c; docs/modes.md),
+beside the game record, whose size the game's wire fixes: the menus' when
+the game is the menus' gametype, else none; sanitized, and never a mode
+this build does not play (network_rules_mode_options_host). What a 35+
+record carries (network_server_message_handler.c), and what the game plays
+by (network_game_mode_options) */
+static unsigned char network_game_server_mode_options_bytes[16];
+static boolean network_game_server_mode_options_given = FALSE;
+
+unsigned char const *network_game_server_mode_options(
+	void)
+{
+	if (!network_game_server_mode_options_given)
+	{
+		network_rules_extended_options_default(network_game_server_mode_options_bytes);
+		network_game_server_mode_options_given = TRUE;
+	}
+	return network_game_server_mode_options_bytes;
+}
+
+/* port: the further options the game plays by (network_game_manager.c, as
+the game's variant is set): the host's own, else a client's from its host's
+record (network_client_message_handler.c) */
+unsigned char const *network_game_mode_options(
+	void)
+{
+	unsigned char const *network_game_client_mode_options(void);
+
+	if (global_network_game_server_get())
+		return network_game_server_mode_options();
+	return network_game_client_mode_options();
+}
+
+/* port: the modes the hosted game needs of every machine
+(NETWORK_RULES_MODES_* bits; 0 for a game of no mode and no Hardcore) */
+static unsigned network_game_server_modes_needed(
+	struct network_game_server *server)
+{
+	return network_rules_modes_needed(network_game_server_mode_options(), server->game.variant.game_engine_index,
+		server->game.variant.universal_variant.teams != 0);
+}
+
 /* port: a gametype's PC options: the menus' (player_ui_set_game_variant_options)
-when it is the menus' gametype, else its defaults */
+when it is the menus' gametype, else its defaults; and its further options
+the same way */
 static void network_game_server_variant_options(
 	struct game_variant const *variant,
 	struct game_variant_options *options)
@@ -4329,9 +5488,18 @@ static void network_game_server_variant_options(
 	struct game_variant chosen;
 
 	if (player_ui_game_variant_specified(&chosen) && !csmemcmp(&chosen, variant, sizeof(chosen)))
+	{
 		*options = *player_ui_get_game_variant_options();
+		csmemcpy(network_game_server_mode_options_bytes, player_ui_get_game_mode_options(),
+			sizeof(network_game_server_mode_options_bytes));
+	}
 	else
+	{
 		game_variant_options_default(variant, options);
+		network_rules_extended_options_default(network_game_server_mode_options_bytes);
+	}
+	network_rules_mode_options_host(network_game_server_mode_options_bytes);
+	network_game_server_mode_options_given = TRUE;
 }
 
 /**
@@ -4346,6 +5514,8 @@ static boolean network_game_server_setup_game_from_playlist(
 {
 	boolean success = FALSE;
 
+	if (mcc_ui_network_restart_settings(server)) return TRUE;
+
 	match_assert(NETWORK_SERVER_MANAGER_FILE, 0x961, server);
 
 	network_event("setting up a net game");
@@ -4358,7 +5528,7 @@ static boolean network_game_server_setup_game_from_playlist(
 		server->game.name[NETWORK_GAME_NAME_LENGTH - 1] = L'\0';
 		server->game.map.version = (long)cache_files_map_choose(server->game.map.name, sizeof(server->game.map.name));
 		server->game.minimum_players = network_game_solo_game() ? 1 : 2;
-		server->game.maximum_players = MAXIMUM_NETWORK_PLAYER_COUNT;
+		server->game.maximum_players = MAXIMUM_HOSTED_PLAYER_COUNT;
 		network_game_server_port_settings_apply(server);
 		network_game_server_variant_options(&server->game.variant, &server->game.variant_options);
 
@@ -4544,6 +5714,29 @@ static boolean network_game_server_handle_client_machines(
 
 		if (client_machine->machine_index == NONE)
 			continue;
+
+		/* port: a virtual machine has no connection to read or lose; one
+		the host kicks or bans goes as its client does (server/src/server_ce.c
+		drops that client and removes the machine) */
+		if (network_game_server_client_machine_is_virtual(client_machine))
+		{
+			if (network_game_server_kick_pending[client_machine->machine_index] != _kick_none)
+			{
+				short machine_index = client_machine->machine_index;
+
+				network_game_server_kick_pending[machine_index] = _kick_none;
+#ifdef HALO_SERVER
+				{
+					void server_ce_machine_dropped(long machine_index);
+
+					server_ce_machine_dropped(machine_index);
+				}
+#endif
+				if (network_game_server_port_machine_is_virtual(machine_index))
+					network_game_server_port_remove_virtual_machine(machine_index);
+			}
+			continue;
+		}
 
 		if (!network_connection_active(client_machine->connection))
 		{
@@ -4786,6 +5979,79 @@ static boolean network_game_server_have_all_machines_have_precached(
 	return all_machines_have_precached;
 }
 
+/* port: the pregame load timeout. Once the countdown is over, the game
+starts when every machine with a player has said it has the map loaded
+(its precache report, network_game_server_client_machine_is_precached). A
+machine that never says so held the lobby for good: one that had joined
+the game before in progress held a dedicated server's lobby for 45 minutes,
+until it left (#1049). After network.pregame_load_timeout seconds past the
+countdown's end (90 by default, at most an hour, 0 for no limit), each
+machine still not loaded is dropped, as a machine that times out is, and the
+game starts with the others. The host's own machine is never dropped. */
+static unsigned long network_game_server_pregame_load_held_since;
+
+static unsigned long network_game_server_pregame_load_timeout_milliseconds(
+	void)
+{
+	static unsigned long milliseconds = 90UL * MILLISECONDS_PER_SECOND;
+	static unsigned long read_at = (unsigned long)-1;
+
+	if (read_at != config_changes())
+	{
+		long seconds = config_integer("network.pregame_load_timeout");
+
+		read_at = config_changes();
+		milliseconds = (unsigned long)(seconds < 0 ? 0 : seconds > 3600 ? 3600 : seconds) * MILLISECONDS_PER_SECOND;
+	}
+	return milliseconds;
+}
+
+/* each frame of the pregame's countdown: held, whether it is over (and not
+paused), so that the start waits for the machines' precache reports (or a
+machine's settings record, network_game_server_settings_owed, which it
+needs before it can precache) */
+static void network_game_server_pregame_load_timeout(
+	struct network_game_server *server,
+	boolean held)
+{
+	unsigned long now = system_milliseconds();
+	unsigned long timeout = network_game_server_pregame_load_timeout_milliseconds();
+	long i;
+
+	if (!held || !timeout || network_game_server_have_all_machines_have_precached(server))
+	{
+		network_game_server_pregame_load_held_since = 0;
+		return;
+	}
+	if (!network_game_server_pregame_load_held_since)
+	{
+		network_game_server_pregame_load_held_since = now ? now : 1;
+		return;
+	}
+	if (now - network_game_server_pregame_load_held_since < timeout)
+		return;
+	network_game_server_pregame_load_held_since = 0;
+	for (i = 0; i < MAXIMUM_NETWORK_MACHINE_COUNT; i++)
+	{
+		struct network_game_server_client_machine *machine = server->client_machines + i;
+		short machine_index = machine->machine_index;
+
+		/* (the machines have_all_machines_have_precached waits for) */
+		if (!network_game_server_client_machine_is_joined_to_game(server, machine) ||
+			network_game_server_client_machine_is_local(server, machine) ||
+			!network_game_server_machine_has_players(server, machine_index) ||
+			TEST_FLAG(machine->flags, _network_client_machine_precached_bit))
+		{
+			continue;
+		}
+		/* (its index, never its address: the log may be shared) */
+		network_event("machine #%d has not loaded the map %lu seconds after the countdown ended; "
+			"dropping it (network.pregame_load_timeout)", machine_index, timeout / MILLISECONDS_PER_SECOND);
+		if (!network_game_server_drop_client_machine(server, machine))
+			network_event("failed to remove client machine %x from game", machine_index);
+	}
+}
+
 static boolean network_game_server_idle_pregame_tasks(
 	struct network_game_server *server)
 {
@@ -4796,6 +6062,12 @@ static boolean network_game_server_idle_pregame_tasks(
 	{
 		long itr;
 
+#ifdef HALO_GAME_BROWSER
+		/* port: a party kept on one team where the teams stay even
+		(port/linux/game/party_teams.c; the Guide's parties) */
+		if (party_teams_pregame(&server->game))
+			network_game_server_send_game_data_pregame(server);
+#endif
 		/* port: the gametype's auto team balance (game_variant_options):
 		the lobby's teams kept within a player of each other, the bigger
 		team's last player moved */
@@ -4846,7 +6118,10 @@ static boolean network_game_server_idle_pregame_tasks(
 			stay in the lobby */
 			else if (network_game_server_client_machine_is_joined_to_game(server, client_machine) &&
 				!network_game_server_client_machine_is_local(server, client_machine) &&
+				!network_game_server_client_machine_is_virtual(client_machine) &&
 				!network_game_server_machine_has_players(server, client_machine->machine_index) &&
+				/* (port: not while it downloads the map: map sharing) */
+				!NETWORK_GAME_SERVER_MACHINE_DOWNLOADING(client_machine->machine_index) &&
 				(!network_game_has_free_player_slot(&server->game) ||
 					system_milliseconds() - network_game_server_client_machine_join_times[client_machine->machine_index] >
 						NETWORK_GAME_SERVER_PLAYERLESS_MACHINE_TIMEOUT))
@@ -4860,7 +6135,14 @@ static boolean network_game_server_idle_pregame_tasks(
 		if (server->countdown_state.active == TRUE)
 		{
 			boolean send_countdown_update = FALSE;
-			boolean ok_to_countdown = server_ok_to_countdown(server);
+			boolean ok_to_countdown;
+
+			/* (port: a machine whose map never loads holds the start no
+			longer than the pregame load timeout, above) */
+			network_game_server_pregame_load_timeout(server,
+				countdown_timer_get_time_remaining(&server->countdown_state.timer) == 0 &&
+				server->countdown_state.paused == FALSE);
+			ok_to_countdown = server_ok_to_countdown(server);
 
 			if (!ok_to_countdown)
 			{
@@ -4929,6 +6211,7 @@ static boolean network_game_server_idle_pregame_tasks(
 		}
 		else
 		{
+			network_game_server_pregame_load_timeout(server, FALSE);
 			if ((unsigned long)now - (unsigned long)server->time_of_last_keep_alive >
 				5UL * MILLISECONDS_PER_SECOND)
 			{
@@ -5027,6 +6310,7 @@ boolean network_game_server_reset_to_pregame(
 	server->queued_player_valid = FALSE;
 	server->waiting_player_count = 0;
 	csmemset(network_game_server_ingame_additions, 0, sizeof(network_game_server_ingame_additions));
+	network_game_server_pregame_load_held_since = 0;
 	/* Preserve January's 32-bit wrap without overflowing signed arithmetic.
 	 * VC7 converts the unsigned result back to the same signed bit pattern.
 	 */
@@ -5058,7 +6342,8 @@ boolean network_game_server_reset_to_pregame(
 				if (network_game_server_client_machine_is_joined_to_game(server, machine) &&
 					(TEST_FLAG(machine->flags, _network_client_machine_level_loaded_bit) ||
 						TEST_FLAG(machine->flags, _network_client_machine_started_late_bit)) &&
-					network_connection_active(machine->connection) &&
+					/* (port: not a virtual machine's: it has none) */
+					machine->connection && network_connection_active(machine->connection) &&
 					!network_game_server_send_message_to_client_machine(server, machine, message))
 				{
 					sent = FALSE;
@@ -5090,6 +6375,10 @@ boolean network_game_server_reset_to_pregame(
 
 			for (i = 0; i < MAXIMUM_NETWORK_MACHINE_COUNT; i++)
 			{
+				/* (port: a virtual machine stays loaded and precached: it has
+				nothing to load, its client loads the map on its own) */
+				if (network_game_server_client_machine_is_virtual(&server->client_machines[i]))
+					continue;
 				SET_FLAG(
 					server->client_machines[i].flags,
 					_network_client_machine_level_loaded_bit,
@@ -5098,6 +6387,22 @@ boolean network_game_server_reset_to_pregame(
 					server->client_machines[i].flags,
 					_network_client_machine_started_late_bit,
 					FALSE);
+				/* port: and the rest of a machine's state of the last game,
+				a machine that joined it in progress the same as one there
+				from its start (#1049): its precache report is of the last
+				map until it says it has the next (network_game_server_change_map_name
+				clears it only when the map changes), its late join's wait is
+				over, and a new lobby is a new budget for its lobby messages
+				(a machine that says it switched did so already,
+				network_game_server_switch_machine_from_postgame_to_pregame) */
+				SET_FLAG(
+					server->client_machines[i].flags,
+					_network_client_machine_precached_bit,
+					FALSE);
+				network_game_server_late_joiner_waiting[i] = FALSE;
+				network_game_server_late_joiner_first_added[i] = 0;
+				if (network_game_server_client_machine_is_joined_to_game(server, &server->client_machines[i]))
+					network_distributed_lobby_budget_reset(server->client_machines[i].machine_index);
 				server->client_machines[i].last_received_update_sequence_number = 0;
 			}
 
@@ -5284,18 +6589,45 @@ static void network_game_server_delta_frame(
 (none for any other game) */
 	game_engine_bomb_host_traits(&server->game.variant);
 	delta_peer_game_host_frame(machines, count, player_machines);
-	network_game_server_bomb_refusals(server);
+	network_game_server_delta_refusals(server);
 }
 
 void network_distributed_host_notice(char const *text);
+void distributed_send_notice_to_machine(long machine_index, char const *text);
+
+/* whether the game is played only between Delta machines: a Bomb game type,
+or a pack's map of a build the cache files do not list (cache_files.c,
+cache_files_map_needs_delta) */
+static boolean network_game_server_delta_only(
+	struct network_game_server *server)
+{
+	return server->game.variant.game_engine_index == game_engine_bomb ||
+		cache_files_map_needs_delta(server->game.map.name) ||
+		/* (an MCC map: its Delta machines must have mcc_maps) */
+		mcc_level_name(server->game.map.name) ||
+		/* (an OpenSauce map hosted for the internet: its machines must have
+		the host's file, opensauce_maps.h) */
+		opensauce_maps_host_needs_delta(server->game.map.name) ||
+		/* (a game of the game modes layer: its machines must have the mode,
+		or be OpenCE's at a number that carries it: docs/modes.md) */
+		network_game_server_modes_needed(server) != 0;
+}
 
 /* Bomb game types (docs/bomb.md) are played only between machines that agree
 to Delta Peer's bomb capability: an OpenCE machine (or an older build of
-ours) would read the game as Race and refuse its state. Such a machine is
-dropped once its handshake's window is over, in the lobby or a game in
-progress (it may join again: the next game may be another), with a notice;
-the host plays on. Nothing happens in any other game */
-static void network_game_server_bomb_refusals(
+ours) would read the game as Race and refuse its state. A pack's map of a
+build the cache files do not list (NHE's, say) is played only between Delta
+machines: each checks that its file is the host's (the game record's
+fingerprint, Delta Peer's MAP), where an OpenCE machine cannot say which
+file it has, and one of other tags would desync (the object and damage
+messages name definitions by tag index). Every Delta build offers the
+platform capability, consoles' too. Such a machine is dropped once its
+handshake's window is over, in the lobby or a game in progress (it may join
+again: the next game may be another), with a notice; the host plays on.
+Nothing happens in any other game, but to a Delta machine whose HELLO is
+under its platform's floor in the legacy table in use (delta.h, "platform
+floors"), which is dropped the same way in any game */
+static void network_game_server_delta_refusals(
 	struct network_game_server *server)
 {
 	static unsigned long refused_addresses[MAXIMUM_NETWORK_MACHINE_COUNT];
@@ -5305,18 +6637,105 @@ static void network_game_server_bomb_refusals(
 	{
 		struct network_game_server_client_machine *machine = &server->client_machines[index];
 		unsigned long address;
+		/* (port: a Delta machine whose HELLO is under its platform's floor
+		in the legacy table in use (docs/delta/versioning.md, "Platform
+		floors"), in any game: judged by that alone) */
+		boolean under_floor = network_game_server_client_machine_is_joined_to_game(server, machine) &&
+			!network_game_server_client_machine_is_local(server, machine) &&
+			machine->machine_index >= 0 && machine->machine_index < MAXIMUM_NETWORK_MACHINE_COUNT &&
+			delta_peer_game_machine_under_floor(machine->machine_index);
+		boolean bomb = !under_floor && server->game.variant.game_engine_index == game_engine_bomb;
+		boolean mcc_map = !under_floor && !bomb && mcc_level_name(server->game.map.name);
+		boolean pack_map = !under_floor && !bomb && !mcc_map && cache_files_map_needs_delta(server->game.map.name);
+		/* (port: an OpenSauce map hosted for the internet, played only
+		between Delta machines, each of which checks that its file is the
+		host's (Delta Peer's MAP) and leaves if it is not: an OpenSauce map
+		that asks for something is read only by this game, and an OpenCE
+		machine cannot say which file it has: opensauce_maps.h) */
+		boolean opensauce_map = !under_floor && !bomb && !mcc_map && !pack_map &&
+			opensauce_maps_host_needs_delta(server->game.map.name);
+		/* (port: the number the game is played at changed since the machine
+		joined, as an MCC map's game at the MCC number does: only a Delta machine with
+		mcc_maps follows it, HOST_NUMBER; any other leaves with a notice) */
+		unsigned joined_number = network_game_server_machine_joined_number(server, machine);
+		boolean number_changed = !under_floor && joined_number && joined_number != (unsigned)delta_legacy_announce();
+		/* (port: a game of the game modes layer (SWAT, Hardcore: docs/
+		modes.md): a Delta machine without the capability or the mode, or a
+		machine without Delta at a number before 35, cannot play it) */
+		unsigned modes_needed = bomb || under_floor ? 0 : network_game_server_modes_needed(server);
+		int mode_refusal = NETWORK_RULES_MODE_PLAYS;
 
-		if (server->game.variant.game_engine_index != game_engine_bomb ||
+		if ((!under_floor && !bomb && !pack_map && !mcc_map && !opensauce_map && !number_changed && !modes_needed) ||
 			!network_game_server_client_machine_is_joined_to_game(server, machine) ||
 			network_game_server_client_machine_is_local(server, machine) ||
+			/* (port: nor a virtual machine, a Custom Edition client's: it
+			never says HELLO, and its slot's record of the number it joined
+			at may be a machine's before it; its client is let in by
+			server/src/server_ce.c's own rules, as when it was a seat of
+			this machine) */
+			network_game_server_client_machine_is_virtual(machine) ||
 			machine->machine_index < 0 || machine->machine_index >= MAXIMUM_NETWORK_MACHINE_COUNT)
 		{
 			refused_addresses[index] = 0;
 			continue;
 		}
+		/* (a machine still in its handshake's window may yet say HELLO: not
+		judged before it) */
+		if (modes_needed && !number_changed && !delta_peer_game_machine_pending(machine->machine_index))
+		{
+			mode_refusal = network_rules_mode_refusal(modes_needed,
+				!delta_peer_game_machine_lacks(machine->machine_index, _delta_capability_platform),
+				!delta_peer_game_machine_lacks(machine->machine_index, _delta_capability_game_modes),
+				delta_peer_game_machine_modes(machine->machine_index), (unsigned)delta_legacy_announce());
+			/* (a machine that plays the mode goes on to the other checks, or
+			stays, when there are none) */
+			if (mode_refusal == NETWORK_RULES_MODE_PLAYS && !pack_map && !mcc_map && !opensauce_map)
+				continue;
+		}
+		/* (still in its window, with only the mode to judge: wait for it; an
+		OpenCE machine never says HELLO and is judged by the number once the
+		window is over) */
+		else if (modes_needed && !number_changed && !pack_map && !mcc_map && !opensauce_map)
+		{
+			continue;
+		}
+		if (number_changed && !delta_peer_game_machine_lacks(machine->machine_index, _delta_capability_platform) &&
+			!delta_peer_game_machine_lacks(machine->machine_index, _delta_capability_mcc_maps))
+		{
+			number_changed = FALSE;
+			/* (a mode game's: judged by the mode too, as above) */
+			if (modes_needed)
+			{
+				mode_refusal = network_rules_mode_refusal(modes_needed, TRUE,
+					!delta_peer_game_machine_lacks(machine->machine_index, _delta_capability_game_modes),
+					delta_peer_game_machine_modes(machine->machine_index), (unsigned)delta_legacy_announce());
+			}
+			if (!bomb && !pack_map && !mcc_map && !opensauce_map && mode_refusal == NETWORK_RULES_MODE_PLAYS)
+				continue;
+		}
 		/* (bomb_traits: a Grifball test build 2 or 3 says TRAITS as 18) */
-		if (!delta_peer_game_machine_lacks(machine->machine_index, _delta_capability_bomb) &&
+		if (!number_changed && bomb && !delta_peer_game_machine_lacks(machine->machine_index, _delta_capability_bomb) &&
 			!delta_peer_game_machine_lacks(machine->machine_index, _delta_capability_bomb_traits))
+		{
+			continue;
+		}
+		if (!number_changed && pack_map && mode_refusal == NETWORK_RULES_MODE_PLAYS &&
+			!delta_peer_game_machine_lacks(machine->machine_index, _delta_capability_platform))
+		{
+			continue;
+		}
+		/* (an OpenSauce map: a Delta machine stays, and checks its file
+		itself, delta_peer_game.c) */
+		if (!number_changed && opensauce_map && mode_refusal == NETWORK_RULES_MODE_PLAYS &&
+			!delta_peer_game_machine_lacks(machine->machine_index, _delta_capability_platform))
+		{
+			continue;
+		}
+		/* (an MCC map: a machine without Delta, OpenCE's own, plays it by its own
+		MCC support; a Delta machine needs mcc_maps: docs/delta/registry.md, bit 24) */
+		if (!number_changed && mcc_map && mode_refusal == NETWORK_RULES_MODE_PLAYS &&
+			(delta_peer_game_machine_lacks(machine->machine_index, _delta_capability_platform) ||
+			!delta_peer_game_machine_lacks(machine->machine_index, _delta_capability_mcc_maps)))
 		{
 			continue;
 		}
@@ -5326,6 +6745,10 @@ static void network_game_server_bomb_refusals(
 		if (refused_addresses[index] == address && address)
 			continue;
 		refused_addresses[index] = address;
+		/* (an OpenSauce map's: the machine's player told why, in its own
+		chat, as the host's notice every client shows, before it goes) */
+		if (opensauce_map && !number_changed && mode_refusal == NETWORK_RULES_MODE_PLAYS)
+			distributed_send_notice_to_machine(machine->machine_index, OPENSAUCE_MAPS_NEEDS_CHUPATHINGY);
 		if (network_game_server_drop_machine(machine->machine_index, _rejection_code_version_too_old))
 		{
 			char names[96];
@@ -5354,7 +6777,71 @@ static void network_game_server_bomb_refusals(
 				}
 				names[length] = 0;
 			}
+			if (under_floor)
+			{
+				snprintf(notice, sizeof(notice), "%s left: needs a newer build for their platform",
+					names[0] ? names : "A player");
+				network_event("client machine #%ld says network version %d, under its platform's floor (%d): dropped",
+					(long)machine->machine_index, delta_peer_game_machine_legacy_version(machine->machine_index),
+					delta_platform_floor(delta_peer_game_machine_platform(machine->machine_index)));
+			}
+			else if (number_changed)
+			{
+				snprintf(notice, sizeof(notice), "%s left: %s", names[0] ? names : "A player",
+					mcc_map ? "Needs MCC maps (this game now plays an MCC map)" :
+						"this game now plays at another version");
+				network_event("client machine #%ld joined at network version %u, and the game is now at %d: dropped",
+					(long)machine->machine_index, joined_number, delta_legacy_announce());
+			}
+			else if (mode_refusal != NETWORK_RULES_MODE_PLAYS)
+			{
+				char const *mode_name = network_rules_modes_name(modes_needed);
+
+				if (mode_refusal == NETWORK_RULES_MODE_REFUSE_VERSION)
+				{
+					snprintf(notice, sizeof(notice), "%s can't play %s: it needs network version %d or later",
+						names[0] ? names : "A player", mode_name, NETWORK_RULES_MODES_VERSION);
+					network_event("modes: client machine #%ld has no Delta and the host announces %d, before %d: "
+						"it would read a record without the mode: dropped", (long)machine->machine_index,
+						delta_legacy_announce(), NETWORK_RULES_MODES_VERSION);
+				}
+				else
+				{
+					snprintf(notice, sizeof(notice), "%s can't play %s: their build doesn't have it",
+						names[0] ? names : "A player", mode_name);
+					network_event("modes: client machine #%ld lacks game_modes or the mode (%s): dropped",
+						(long)machine->machine_index, mode_name);
+				}
+			}
+			else if (mcc_map)
+			{
+				snprintf(notice, sizeof(notice), "%s cannot play this MCC map: it plays only with copies that "
+					"have MCC maps (Chupathingy 0.9.1 or later on a computer)", names[0] ? names : "A player");
+				network_event("mcc: client machine #%ld is a Delta machine without mcc_maps: dropped",
+					(long)machine->machine_index);
+			}
+			else if (opensauce_map)
+			{
+				char file[64];
+
+				map_family_parse(server->game.map.name, file, sizeof(file));
+				snprintf(notice, sizeof(notice), "%s cannot play %s: this map needs Chupathingy",
+					names[0] ? names : "A player", file);
+				network_event("map: client machine #%ld is not a Delta machine, and %s is an OpenSauce map: dropped",
+					(long)machine->machine_index, server->game.map.name);
+			}
+			else if (pack_map)
+			{
+				char file[64];
+
+				map_family_parse(server->game.map.name, file, sizeof(file));
+				snprintf(notice, sizeof(notice), "%s cannot play %s: this map plays only with Chupathingy players",
+					names[0] ? names : "A player", file);
+				network_event("map: client machine #%ld is not a Delta machine, and %s is a pack's map of an "
+					"unlisted build: dropped", (long)machine->machine_index, server->game.map.name);
+			}
 			/* (the game type's own name, in ASCII: Bomb, Grifball) */
+			else
 			{
 				char gametype[16];
 				short character;
@@ -5369,22 +6856,23 @@ static void network_game_server_bomb_refusals(
 				gametype[character] = 0;
 				snprintf(notice, sizeof(notice), "%s cannot play %s: it is played only between Chupathingy builds with Bomb",
 					names[0] ? names : "A player", gametype[0] ? gametype : "Bomb");
+				network_event("bomb: client machine #%ld has no bomb capability (OpenCE, or an older build): dropped",
+					(long)machine->machine_index);
 			}
-			network_event("bomb: client machine #%ld has no bomb capability (OpenCE, or an older build): dropped",
-				(long)machine->machine_index);
 			network_distributed_host_notice(notice);
 		}
 	}
 }
 
-/* whether a Bomb game type's lobby may count down: no machine still in its
+/* whether a lobby played only between Delta machines (a Bomb game type, a
+pack's map of an unlisted build) may count down: no machine still in its
 Delta handshake's window (it may yet be one to drop) */
-static boolean network_game_server_bomb_ready(
+static boolean network_game_server_delta_ready(
 	struct network_game_server *server)
 {
 	long index;
 
-	if (server->game.variant.game_engine_index != game_engine_bomb)
+	if (!network_game_server_delta_only(server))
 		return TRUE;
 	for (index = 0; index < MAXIMUM_NETWORK_MACHINE_COUNT; index++)
 	{
@@ -5401,3 +6889,195 @@ static boolean network_game_server_bomb_ready(
 	return TRUE;
 }
 #endif
+
+#ifdef HALO_GAME_BROWSER
+/* port: map sharing's view of the host's game (port/linux/game/map_share_host.c) */
+
+/* the game's map, as this port names it, and its version; whether it is in
+progress: FALSE with no host */
+boolean network_game_server_map_share_game(
+	char *map_name,
+	long size,
+	unsigned long *version,
+	boolean *in_progress)
+{
+	struct network_game_server *server = global_network_game_server_get();
+
+	if (!server || size <= 0)
+		return FALSE;
+	csstrncpy(map_name, server->game.map.name, size - 1);
+	map_name[size - 1] = 0;
+	*version = (unsigned long)server->game.map.version;
+	*in_progress = server->state == _network_game_server_state_ingame;
+	return TRUE;
+}
+#endif
+
+#if defined(HALO_GAME_BROWSER) || (defined(HALO_MCC) && HALO_MCC)
+/* a client machine that joined the game (not the host's own): the address
+its connection comes from (IPv4, first byte highest). Map sharing's, and
+MCC's admission's (network_distributed.c), which a build without the game
+browser has too */
+boolean network_game_server_map_share_machine(
+	long machine_index,
+	unsigned long *address)
+{
+	struct network_game_server *server = global_network_game_server_get();
+	struct network_game_server_client_machine *machine;
+	struct transport_address transport = { { { 0 } } };
+
+	if (!server || machine_index < 0 || machine_index >= MAXIMUM_NETWORK_MACHINE_COUNT)
+		return FALSE;
+	machine = &server->client_machines[machine_index];
+	if (!machine->connection || machine->machine_index != machine_index ||
+		!network_game_server_client_machine_is_joined_to_game(server, machine) ||
+		network_game_server_client_machine_is_local(server, machine))
+	{
+		return FALSE;
+	}
+	network_connection_get_address(machine->connection, &transport, NULL);
+	*address = transport.address.ipv4_address;
+	return *address != 0;
+}
+#endif
+/* Independent MCC pause-menu round restart. */
+#if defined(HALO_MCC) && HALO_MCC
+#include "mcc_ui_network.inl"
+#endif
+
+long network_game_server_machine_count(
+	struct network_game_server *server)
+{
+	return server ? (long)server->game.machine_count : 0;
+}
+
+/* ---------- virtual machines (port)
+
+A dedicated server's Custom Edition client is a machine of the game of its
+own (server/src/server_ce.c): one player, at controller 0, on a machine
+slot with no connection. Every other machine is told of it as of any other
+machine and player (the settings record, the in-game add and quit
+messages): nothing new on the wire. The host runs its player from its
+client's input (update_server_handle_distributed_input). */
+
+static boolean network_game_server_client_machine_is_virtual(
+	struct network_game_server_client_machine const *machine)
+{
+	return TEST_FLAG(machine->flags, _network_client_machine_virtual_bit);
+}
+
+boolean network_game_server_port_machine_is_virtual(
+	long machine_index)
+{
+	struct network_game_server *server = global_network_game_server_get();
+
+	return server && VALID_INDEX(machine_index, MAXIMUM_NETWORK_MACHINE_COUNT) &&
+		server->client_machines[machine_index].machine_index == machine_index &&
+		network_game_server_client_machine_is_virtual(&server->client_machines[machine_index]);
+}
+
+/* a new virtual machine in the lowest free slot (as a connection takes
+one), named, at the address its client comes from (host byte order, for
+the address limit and the log); its index, or NONE: no free slot, the game
+closed or full */
+long network_game_server_port_add_virtual_machine(
+	wchar_t const *name,
+	unsigned long address)
+{
+	struct network_game_server *server = global_network_game_server_get();
+	struct network_machine new_machine;
+	long index;
+
+	if (!server || !TEST_FLAG(server->flags, _network_game_server_game_open_bit) ||
+		!network_game_has_free_player_slot(&server->game))
+	{
+		return NONE;
+	}
+	for (index = 0; index < MAXIMUM_NETWORK_MACHINE_COUNT; index++)
+	{
+		if (server->client_machines[index].machine_index == NONE &&
+			!network_machine_is_valid(&server->game.machines[index]))
+		{
+			break;
+		}
+	}
+	if (index == MAXIMUM_NETWORK_MACHINE_COUNT)
+		return NONE;
+	csmemset(&new_machine, 0, sizeof(new_machine));
+	ustrncpy(new_machine.name, name, NUMBEROF(new_machine.name) - 1);
+	new_machine.name[NUMBEROF(new_machine.name) - 1] = 0;
+	new_machine.machine_index = (char)index;
+	if (!network_game_add_machine(&server->game, &new_machine))
+		return NONE;
+	server->client_machines[index].connection = NULL;
+	server->client_machines[index].last_received_update_sequence_number = 0;
+	server->client_machines[index].last_heard_time = system_milliseconds();
+	server->client_machines[index].machine_index = (short)index;
+	server->client_machines[index].flags = FLAG(_network_client_machine_validated_bit) |
+		FLAG(_network_client_machine_level_loaded_bit) | FLAG(_network_client_machine_precached_bit) |
+		FLAG(_network_client_machine_virtual_bit);
+	network_game_server_kick_pending[index] = _kick_none;
+	network_game_server_hardware_ids[index][0] = 0;
+	network_game_server_client_machine_addresses[index] = address;
+	network_game_server_client_machine_datagram_ports[index] = 0;
+	network_game_server_client_machine_join_times[index] = system_milliseconds();
+	network_game_server_late_joiner_pick_times[index] = 0;
+	network_game_server_late_joiner_reply_times[index] = 0;
+	network_game_server_late_joiner_reply_due[index] = FALSE;
+	network_event("server added virtual machine #%ld to the game", index);
+	return index;
+}
+
+/* the virtual machine's player (controller 0): in the lobby at once, with
+the settings sent; in game queued, as a joining machine's player is, and
+every machine told once it is in. FALSE: not added (the game full) */
+boolean network_game_server_port_add_virtual_player(
+	long machine_index,
+	wchar_t const *name,
+	short primary_color_index)
+{
+	struct network_game_server *server = global_network_game_server_get();
+	struct network_player player;
+
+	if (!network_game_server_port_machine_is_virtual(machine_index))
+		return FALSE;
+	csmemset(&player, 0, sizeof(player));
+	ustrncpy(player.name, name, NETWORK_PLAYER_NAME_LENGTH - 1);
+	player.name[NETWORK_PLAYER_NAME_LENGTH - 1] = 0;
+	player.primary_color_index = primary_color_index;
+	player.icon_index = NONE;
+	player.machine_index = (char)machine_index;
+	player.controller_index = 0;
+	player.team_index = NONE;
+	player.player_list_index = NONE;
+	if (network_game_server_lobby_is_open(server))
+	{
+		if (!network_game_server_add_player_to_game(server, &server->client_machines[machine_index], &player))
+			return FALSE;
+		if (!network_game_server_send_game_data_pregame(server))
+			network_event("server failed to send pregame game data for virtual machine #%ld", machine_index);
+		return TRUE;
+	}
+	if (network_game_server_get_state(server, NULL) == _network_game_server_state_ingame)
+	{
+		network_game_server_queue_player_for_addition(server, &player);
+		return TRUE;
+	}
+	return FALSE;
+}
+
+/* the virtual machine out of the game, its player with it (every machine
+told it quit, in game; the lobby's settings sent again) */
+void network_game_server_port_remove_virtual_machine(
+	long machine_index)
+{
+	struct network_game_server *server = global_network_game_server_get();
+
+	if (!network_game_server_port_machine_is_virtual(machine_index))
+		return;
+	network_event("server removes virtual machine #%ld from the game", machine_index);
+	if (!network_game_server_remove_machine_from_game(server, &server->game.machines[machine_index]))
+		network_game_server_remove_client_machine_from_game(server, &server->client_machines[machine_index]);
+	network_game_server_client_machine_addresses[machine_index] = 0;
+	network_game_server_kick_pending[machine_index] = _kick_none;
+}

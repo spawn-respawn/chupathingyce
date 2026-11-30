@@ -33,6 +33,12 @@ const struct server_builtin server_builtins[] =
 	{ "bomb", SERVER_ENGINE_BOMB },
 	{ "grifball", SERVER_ENGINE_BOMB },
 	{ "grifball_open_pitch", SERVER_ENGINE_BOMB },
+	/* (the game modes layer's: docs/modes.md) */
+	{ "swat", SERVER_ENGINE_SLAYER },
+	{ "hardcore", SERVER_ENGINE_SLAYER },
+	{ "hc_ctf", SERVER_ENGINE_CTF },
+	{ "hc_oddball", SERVER_ENGINE_ODDBALL },
+	{ "hc_king", SERVER_ENGINE_KING },
 };
 
 const int server_builtin_count = (int)(sizeof(server_builtins) / sizeof(server_builtins[0]));
@@ -47,8 +53,13 @@ static const struct server_choice base_choices[] =
 	{ "slayer", 0 }, { "team_slayer", 1 }, { "elimination", 2 }, { "ctf", 3 }, { "ironctf", 4 }, { "king", 5 },
 	{ "team_king", 6 }, { "oddball", 7 }, { "team_oddball", 8 }, { "stalker", 9 }, { "accumulation", 10 },
 	{ "race", 11 }, { "team_race", 12 }, { "rally", 13 }, { "bomb", 14 }, { "grifball", 15 },
-	{ "grifball_open_pitch", 16 },
+	{ "grifball_open_pitch", 16 }, { "swat", 17 }, { "hardcore", 18 }, { "hc_ctf", 19 }, { "hc_oddball", 20 },
+	{ "hc_king", 21 },
 };
+
+/* (the game modes layer's modes: network_rules.h's mode byte; those this
+build plays, docs/modes.md) */
+static const struct server_choice mode_choices[] = { { "none", 0 }, { "swat", 1 } };
 
 /* (game_engine.c's game_engine_weapons) */
 static const struct server_choice weapon_set_choices[] =
@@ -201,6 +212,9 @@ const struct server_gametype_field server_gametype_fields[SERVER_GAMETYPE_FIELDS
 		"no weapons, grenades or powerups; the map's energy sword if it has one" },
 	{ "bomb.traits", CHOICE(bomb_traits_choices), SERVER_ENGINE_BOMB, "Player traits",
 		"grifball: one hit kills, the carrier fast and overshielded" },
+
+	{ "mode", CHOICE(mode_choices), SERVER_ENGINE_SLAYER, "Mode", "swat: no shields, a headshot kills" },
+	{ "hardcore", BOOLEAN, 0, "Hardcore", "no motion tracker, no aim assist, a kill restores the killer" },
 };
 
 /* ---------- the settings file's */
@@ -239,6 +253,55 @@ const struct server_setting server_settings_table[SERVER_SETTINGS] =
 		"The playlist's order shuffled each time it starts over" },
 	{ "chat_legacy", SERVER_FIELD_BOOLEAN, 0, 1, "HALO_DEDICATED_CHAT_LEGACY",
 		"OpenCE players chat too (their own text chat, bridged), while the chat is on" },
+	{ "gamespy_listing", SERVER_FIELD_BOOLEAN, 0, 1, "HALO_DEDICATED_GAMESPY_LISTING",
+		"Answer GameSpy status queries and send heartbeats to GameSpy masters" },
+	{ "gamespy_port", SERVER_FIELD_INTEGER, 1, 65535, "HALO_DEDICATED_GAMESPY_PORT",
+		"The UDP port of the GameSpy status queries" },
+	{ "ce_joins", SERVER_FIELD_BOOLEAN, 0, 1, "HALO_DEDICATED_CE_JOINS",
+		"Answer Halo Custom Edition 1.0.10 join attempts on the GameSpy port (gamespy_listing must be on)" },
+	{ "allow_player_names", SERVER_FIELD_BOOLEAN, 0, 1, "HALO_DEDICATED_ALLOW_PLAYER_NAMES",
+		"Chupathingy players may show names above heads (off: only the player aimed at, as on the Xbox)" },
+	{ "allow_follow_camera", SERVER_FIELD_BOOLEAN, 0, 1, "HALO_DEDICATED_ALLOW_FOLLOW_CAMERA",
+		"Chupathingy players may watch a follow camera while they wait to respawn (off: as on the Xbox)" },
+	{ "max_machines_per_address", SERVER_FIELD_INTEGER, 0, SERVER_SETTINGS_MAXIMUM_MACHINES_PER_ADDRESS,
+		"HALO_DEDICATED_MAX_MACHINES_PER_ADDRESS",
+		"Most machines that may join from one internet address (0: no limit; local network addresses never limited)" },
+	{ "betrayal_kick", SERVER_FIELD_INTEGER, 0, SERVER_SETTINGS_MAXIMUM_BETRAYAL_KICK, "HALO_DEDICATED_BETRAYAL_KICK",
+		"Betrayals in a game that kick a player, warned one short of it; a second kick in a day bans for 30 "
+		"minutes (0: off)" },
+	{ "afk_kick_minutes", SERVER_FIELD_INTEGER, 0, SERVER_SETTINGS_MAXIMUM_AFK_KICK_MINUTES,
+		"HALO_DEDICATED_AFK_KICK_MINUTES", "Minutes without input in a game that kick a player, moderators never "
+		"(0: off)" },
+	{ "ce_welcome", SERVER_FIELD_STRING, 0, SERVER_SETTINGS_CE_WELCOME_SIZE - 1, "HALO_DEDICATED_CE_WELCOME",
+		"Chat line each Custom Edition player gets once, a minute into their first game (empty: none)" },
+	{ "keep_parties_together", SERVER_FIELD_BOOLEAN, 0, 1, "HALO_DEDICATED_KEEP_PARTIES_TOGETHER",
+		"Put a Chupathingy party's players on one team where the teams stay within one player of each other" },
+	{ "late_join_hold", SERVER_FIELD_BOOLEAN, 0, 1, "HALO_DEDICATED_LATE_JOIN_HOLD",
+		"Players who join a game in progress watch until the next game starts (off: they spawn at once)" },
+	{ "ban_share", SERVER_FIELD_BOOLEAN, 0, 1, "HALO_DEDICATED_BAN_SHARE",
+		"Bans that name a Delta account or device go to your shared ban list on the site (while linked)" },
+	{ "voice", SERVER_FIELD_BOOLEAN, 0, 1, "HALO_DEDICATED_VOICE",
+		"Relay voice chat between Chupathingy players who turned it on (the server never decodes or keeps it)" },
+	{ "voice_team", SERVER_FIELD_BOOLEAN, 0, 1, "HALO_DEDICATED_VOICE_TEAM", "Players may talk to their team" },
+	{ "voice_proximity", SERVER_FIELD_BOOLEAN, 0, 1, "HALO_DEDICATED_VOICE_PROXIMITY",
+		"Players may talk to anyone near them" },
+	{ "voice_everyone", SERVER_FIELD_BOOLEAN, 0, 1, "HALO_DEDICATED_VOICE_EVERYONE",
+		"Players may talk to everyone in the game" },
+	{ "voice_party", SERVER_FIELD_BOOLEAN, 0, 1, "HALO_DEDICATED_VOICE_PARTY", "Players may talk to their party" },
+	{ "voice_lobby", SERVER_FIELD_BOOLEAN, 0, 1, "HALO_DEDICATED_VOICE_LOBBY",
+		"Everyone hears everyone in the lobby and after a game" },
+	{ "voice_range", SERVER_FIELD_INTEGER, 5, 100, "HALO_DEDICATED_VOICE_RANGE",
+		"How near is near for proximity voice, in world units" },
+	{ "voice_kbps", SERVER_FIELD_INTEGER, 8, 64, "HALO_DEDICATED_VOICE_KBPS",
+		"Voice quality in kbps (higher costs the server more upload)" },
+	{ "opence_welcome", SERVER_FIELD_BOOLEAN, 0, 1, "HALO_DEDICATED_OPENCE_WELCOME",
+		"Tell each OpenCE player once, in their chat, that this is a Chupathingy server" },
+	{ "opence_welcome_text", SERVER_FIELD_STRING, 0, SERVER_SETTINGS_OPENCE_WELCOME_SIZE - 1,
+		"HALO_DEDICATED_OPENCE_WELCOME_TEXT", "The line OpenCE players get (63 characters at most; empty: the built-in one)" },
+	{ "air_turn_aim", SERVER_FIELD_BOOLEAN, 0, 1, "HALO_DEDICATED_AIR_TURN_AIM",
+		"A shot fired while turned around in mid-air goes where the player aims (off: as on the Xbox)" },
+	{ "opensauce_maps", SERVER_FIELD_BOOLEAN, 0, 1, "HALO_DEDICATED_OPENSAUCE_MAPS",
+		"Host OpenSauce multiplayer maps (maps_os), for Chupathingy players with the server's copy only" },
 };
 
 /* ---------- private code */
@@ -320,7 +383,7 @@ enum
 	TOML_BOOLEAN,
 	TOML_STRING,
 	TOML_KEY_SIZE = 64,
-	TOML_STRING_SIZE = SERVER_SETTINGS_PATH_SIZE,
+	TOML_STRING_SIZE = SERVER_SETTINGS_CE_WELCOME_SIZE,
 	TOML_TABLES = 16,
 };
 
@@ -646,21 +709,27 @@ int server_playlist_parse(const char *text, size_t length, int strict, struct se
 		size_t sizes[3] = { SERVER_PLAYLIST_MAP_SIZE, SERVER_PLAYLIST_TYPE_SIZE, SERVER_PLAYLIST_MAP_SIZE };
 		const char *cursor = line_text;
 		const char *end = line_text + line_length;
-		const char *comment = memchr(line_text, '#', line_length);
 		int count = 0;
 
 		line++;
-		if (comment)
-			end = comment;
+		/* (a word may be in double quotes: a map's name with a space or a #
+		in it, "skedar v2@ce"; outside them a # starts a comment) */
 		while (count < 3)
 		{
 			size_t word_length = 0;
+			int quoted = 0;
 
 			while (cursor < end && (is_space(*cursor) || *cursor == '\r' || (!strict && (unsigned char)*cursor < 0x20)))
 				cursor++;
-			if (cursor >= end)
+			if (cursor >= end || *cursor == '#')
 				break;
-			while (cursor < end && !is_space(*cursor) && !(!strict && (unsigned char)*cursor < 0x20))
+			if (*cursor == '"')
+			{
+				quoted = 1;
+				cursor++;
+			}
+			while (cursor < end && (quoted ? *cursor != '"' : !is_space(*cursor) && *cursor != '#') &&
+				!(!strict && (unsigned char)*cursor < 0x20))
 			{
 				if (word_length + 1 >= sizes[count])
 				{
@@ -669,13 +738,33 @@ int server_playlist_parse(const char *text, size_t length, int strict, struct se
 						set_error(error, error_size, line, "a word is too long%s", NULL, NULL);
 						return 0;
 					}
-					/* (as the server's reading has it: the rest is the next word) */
+					/* (as the server's reading has it: the rest is the next
+					word; a quoted word's rest is left out) */
+					while (quoted && cursor < end && *cursor != '"')
+						cursor++;
 					break;
 				}
 				words[count][word_length++] = *cursor++;
 			}
+			if (quoted)
+			{
+				if (cursor < end && *cursor == '"')
+					cursor++;
+				else if (strict)
+				{
+					set_error(error, error_size, line, "a quote is not closed%s", NULL, NULL);
+					return 0;
+				}
+				/* (a closing quote ends the word: "a"b is not one) */
+				if (strict && cursor < end && !is_space(*cursor) && *cursor != '#')
+				{
+					set_error(error, error_size, line, "a quote is followed by more of its word%s", NULL, NULL);
+					return 0;
+				}
+			}
 			words[count][word_length] = 0;
-			count++;
+			if (word_length)
+				count++;
 		}
 		if (!count)
 			continue;
@@ -741,8 +830,17 @@ int server_playlist_format(const struct server_playlist *playlist, const char *n
 	}
 	for (index = 0; index < playlist->count; index++)
 	{
-		int written = snprintf(out + length, size - length, "%-22s %s\n", playlist->entries[index].map,
-			playlist->entries[index].game_type);
+		const char *map = playlist->entries[index].map;
+		char quoted[SERVER_PLAYLIST_MAP_SIZE + 2];
+		int written;
+
+		/* (a name with a space or a # in it, in quotes) */
+		if (strpbrk(map, " \t#"))
+		{
+			snprintf(quoted, sizeof(quoted), "\"%s\"", map);
+			map = quoted;
+		}
+		written = snprintf(out + length, size - length, "%-22s %s\n", map, playlist->entries[index].game_type);
 
 		if (written < 0 || (size_t)written >= size - length)
 			return -1;
@@ -995,7 +1093,7 @@ int server_gametype_format(const struct server_gametype *gametype, const char *n
 {
 	size_t length = 0;
 	char table[TOML_KEY_SIZE] = "";
-	int field;
+	int field, pass;
 
 	if (!size)
 		return -1;
@@ -1005,13 +1103,16 @@ int server_gametype_format(const struct server_gametype *gametype, const char *n
 	{
 		return -1;
 	}
+	/* (the top-level settings first, then each table's: a top-level one
+listed after a table's, as mode and hardcore are, would read as the table's) */
+	for (pass = 0; pass < 2; pass++)
 	for (field = 0; field < SERVER_GAMETYPE_FIELDS; field++)
 	{
 		const char *key = server_gametype_fields[field].key;
 		const char *dot = strchr(key, '.');
 		char value[TOML_STRING_SIZE + 8];
 
-		if (!gametype->set[field])
+		if (!gametype->set[field] || (dot != NULL) != (pass == 1))
 			continue;
 		if (dot && ((size_t)(dot - key) != strlen(table) || strncmp(key, table, (size_t)(dot - key))))
 		{
@@ -1119,24 +1220,36 @@ static int setting_value(int setting, const struct toml_value *value, int line, 
 			}
 			snprintf(settings->name, sizeof(settings->name), "%s", value->string);
 		}
-		else if (setting == SERVER_SETTING_WELCOME)
+		else if (setting == SERVER_SETTING_WELCOME || setting == SERVER_SETTING_CE_WELCOME ||
+			setting == SERVER_SETTING_OPENCE_WELCOME_TEXT)
 		{
+			char *welcome = setting == SERVER_SETTING_WELCOME ? settings->welcome :
+				setting == SERVER_SETTING_CE_WELCOME ? settings->ce_welcome : settings->opence_welcome_text;
+			size_t size = setting == SERVER_SETTING_WELCOME ? sizeof(settings->welcome) :
+				setting == SERVER_SETTING_CE_WELCOME ? sizeof(settings->ce_welcome) :
+				sizeof(settings->opence_welcome_text);
 			size_t index, length = strlen(value->string);
 
-			if (length >= sizeof(settings->welcome))
+			if (length >= size)
 			{
-				set_error(error, error_size, line, "welcome is 127 characters at most%s", NULL, NULL);
+				set_error(error, error_size, line, setting == SERVER_SETTING_WELCOME ?
+					"welcome is 127 characters at most%s" : setting == SERVER_SETTING_CE_WELCOME ?
+					"ce_welcome is 255 characters at most%s" :
+					"opence_welcome_text is 63 characters at most (one line of OpenCE's chat)%s", NULL, NULL);
 				return 0;
 			}
 			for (index = 0; index < length; index++)
 			{
-				if ((unsigned char)value->string[index] < 0x20 || (unsigned char)value->string[index] > 0x7e)
+				/* (OpenCE's chat takes no '|') */
+				if ((unsigned char)value->string[index] < 0x20 || (unsigned char)value->string[index] > 0x7e ||
+					(setting == SERVER_SETTING_OPENCE_WELCOME_TEXT && value->string[index] == '|'))
 				{
-					set_error(error, error_size, line, "welcome is printable ASCII%s", NULL, NULL);
+					set_error(error, error_size, line, setting == SERVER_SETTING_OPENCE_WELCOME_TEXT ?
+						"%s is printable ASCII without |%s" : "%s is printable ASCII%s", description->key, NULL);
 					return 0;
 				}
 			}
-			snprintf(settings->welcome, sizeof(settings->welcome), "%s", value->string);
+			snprintf(welcome, size, "%s", value->string);
 		}
 		else
 		{
@@ -1247,7 +1360,7 @@ int server_settings_format(const struct server_settings *settings, char *out, si
 	{
 		const struct server_setting *description = &server_settings_table[setting];
 		/* (a string's every character may be escaped) */
-		char value[2 * SERVER_SETTINGS_PATH_SIZE + 8];
+		char value[2 * SERVER_SETTINGS_CE_WELCOME_SIZE + 8];
 
 		if (!settings->set[setting])
 			continue;
@@ -1256,7 +1369,9 @@ int server_settings_format(const struct server_settings *settings, char *out, si
 		else if (description->kind == SERVER_FIELD_BOOLEAN)
 			snprintf(value, sizeof(value), "%s", settings->values[setting] ? "true" : "false");
 		else if (!quoted(setting == SERVER_SETTING_NAME ? settings->name : setting == SERVER_SETTING_PLAYLIST ?
-			settings->playlist : setting == SERVER_SETTING_WELCOME ? settings->welcome : settings->playlist_environment,
+			settings->playlist : setting == SERVER_SETTING_WELCOME ? settings->welcome :
+			setting == SERVER_SETTING_CE_WELCOME ? settings->ce_welcome :
+			setting == SERVER_SETTING_OPENCE_WELCOME_TEXT ? settings->opence_welcome_text : settings->playlist_environment,
 			value, sizeof(value)))
 		{
 			return -1;

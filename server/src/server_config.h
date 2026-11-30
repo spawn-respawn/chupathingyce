@@ -196,6 +196,12 @@ enum
 	SERVER_GAMETYPE_BOMB_MELEE_ONLY,
 	SERVER_GAMETYPE_BOMB_TRAITS,
 
+	/* the game modes layer's (docs/modes.md): the mode (Slayer's only) and
+	Hardcore (any engine but Bomb); their values are the gametype's further
+	options' bytes (server_gametype_mode_options) */
+	SERVER_GAMETYPE_MODE,
+	SERVER_GAMETYPE_HARDCORE,
+
 	SERVER_GAMETYPE_FIELDS,
 	/* a side's vehicles, "pc": every one the map places, as Halo PC places
 	them (game_engine.h's VARIANT_VEHICLE_SET_PC); "custom": their counts */
@@ -275,7 +281,7 @@ enum
 	(once it is another, HALO_DEDICATED's is played) */
 	SERVER_SETTING_PLAYLIST,
 	SERVER_SETTING_PLAYLIST_ENVIRONMENT,
-	/* text chat (docs/delta.md, Chat): 0 off, 1 team lines alone, 2 on; and
+	/* text chat (docs/delta/peer.md, Chat): 0 off, 1 team lines alone, 2 on; and
 	whether lines with blocked words are passed on */
 	SERVER_SETTING_CHAT,
 	SERVER_SETTING_CHAT_FILTER,
@@ -297,6 +303,62 @@ enum
 	/* whether OpenCE players chat too (their own text chat, bridged), while
 	the chat is on */
 	SERVER_SETTING_CHAT_LEGACY,
+	/* GameSpy-style status queries and master heartbeats (server/platform/
+	gamespy_listing.h), and the UDP port they use */
+	SERVER_SETTING_GAMESPY_LISTING,
+	SERVER_SETTING_GAMESPY_PORT,
+	/* Halo Custom Edition 1.0.10's join wire answered on that port
+	(server/platform/ce_transport.h) */
+	SERVER_SETTING_CE_JOINS,
+	/* the host's rules for its players' extras (port/linux/game/host_rules.h):
+	whether players may show names above heads, and watch a follow camera
+	while they wait to respawn */
+	SERVER_SETTING_ALLOW_PLAYER_NAMES,
+	SERVER_SETTING_ALLOW_FOLLOW_CAMERA,
+	/* the most machines of one internet address a game takes (port/linux/
+	game/network_distributed.c's limit) */
+	SERVER_SETTING_MAX_MACHINES_PER_ADDRESS,
+	/* a player kicked after this many betrayals in a game (warned one short
+	of it), and after this many minutes without input in a game in
+	progress (server_conduct.h); 0 off */
+	SERVER_SETTING_BETRAYAL_KICK,
+	SERVER_SETTING_AFK_KICK_MINUTES,
+	/* the line each Custom Edition player gets in their chat as they join
+	(server/src/server_ce.c; empty: none) */
+	SERVER_SETTING_CE_WELCOME,
+	/* a party's players kept on one team where the teams stay even
+	(port/linux/game/party_teams.h; Delta Peer's party teams) */
+	SERVER_SETTING_KEEP_PARTIES_TOGETHER,
+	/* a player who joins a game in progress waits for the next game
+	(port/linux/game/late_join.h) */
+	SERVER_SETTING_LATE_JOIN_HOLD,
+	/* the bans that name a Delta account or device sent to the site's shared
+	ban lists while linked (server_bans.h) */
+	SERVER_SETTING_BAN_SHARE,
+	/* voice chat (port/linux/game/voice_game.h): relayed at all, its
+	channels (team, proximity, everyone, party), everyone heard in the
+	lobby, how near is near (world units) and its quality (kbps). The server
+	relays voice without decoding it */
+	SERVER_SETTING_VOICE,
+	SERVER_SETTING_VOICE_TEAM,
+	SERVER_SETTING_VOICE_PROXIMITY,
+	SERVER_SETTING_VOICE_EVERYONE,
+	SERVER_SETTING_VOICE_PARTY,
+	SERVER_SETTING_VOICE_LOBBY,
+	SERVER_SETTING_VOICE_RANGE,
+	SERVER_SETTING_VOICE_KBPS,
+	/* the line each OpenCE player (no Delta session) gets once a join, that
+	this is a Chupathingy server (port/linux/game/opence_welcome.h): on or
+	off (off unless set), and its text (the built-in one unless set) */
+	SERVER_SETTING_OPENCE_WELCOME,
+	SERVER_SETTING_OPENCE_WELCOME_TEXT,
+	/* a shot fired while turned in mid-air goes where the player aims (the
+	180 glitch fixed; port/linux/game/host_rules.h): off unless set */
+	SERVER_SETTING_AIR_TURN_AIM,
+	/* OpenSauce's multiplayer maps hosted online, in games of Chupathingy
+	players with the server's file alone (port/linux/include/
+	opensauce_maps.h): off unless set */
+	SERVER_SETTING_OPENSAUCE_MAPS,
 	SERVER_SETTINGS,
 	/* a game's players, at most (halo_port_limits.h's) */
 	SERVER_SETTINGS_MAXIMUM_PLAYERS = 128,
@@ -304,8 +366,18 @@ enum
 	SERVER_SETTINGS_MAXIMUM_POSTGAME_SECONDS = 300,
 	SERVER_SETTINGS_MAXIMUM_CHAT_COOLDOWN = 600,
 	SERVER_SETTINGS_MAXIMUM_TEAM_CHANGE_MARGIN = 16,
+	SERVER_SETTINGS_MAXIMUM_MACHINES_PER_ADDRESS = 16,
+	SERVER_SETTINGS_DEFAULT_MACHINES_PER_ADDRESS = 8,
+	/* (conduct_rules.h's CONDUCT_MAXIMUM_BETRAYALS, CONDUCT_MAXIMUM_AFK_MINUTES) */
+	SERVER_SETTINGS_MAXIMUM_BETRAYAL_KICK = 100,
+	SERVER_SETTINGS_MAXIMUM_AFK_KICK_MINUTES = 120,
 	/* a welcome's characters, at most (a reason's: command_line.h) */
 	SERVER_SETTINGS_WELCOME_SIZE = 128,
+	/* a Custom Edition welcome's characters, at most (its chat line's) */
+	SERVER_SETTINGS_CE_WELCOME_SIZE = 256,
+	/* an OpenCE welcome's characters, at most, and their end (one line of
+	OpenCE's chat: opence_welcome.h's OPENCE_WELCOME_TEXT_SIZE) */
+	SERVER_SETTINGS_OPENCE_WELCOME_SIZE = 64,
 };
 
 struct server_setting
@@ -329,6 +401,8 @@ struct server_settings
 	char playlist[SERVER_SETTINGS_PATH_SIZE];
 	char playlist_environment[SERVER_SETTINGS_PATH_SIZE];
 	char welcome[SERVER_SETTINGS_WELCOME_SIZE];
+	char ce_welcome[SERVER_SETTINGS_CE_WELCOME_SIZE];
+	char opence_welcome_text[SERVER_SETTINGS_OPENCE_WELCOME_SIZE];
 };
 
 /* whether text is a path a setting may name: a file in the data folder,

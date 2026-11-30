@@ -46,7 +46,6 @@ goes back to; Gearbox's from Select Profile), and whether it or a dialog of
 its is up, taking the input */
 void profile_screen_open(boolean from_online_games);
 boolean profile_screen_active(void);
-boolean profile_screen_dialog_active(void);
 boolean profile_screen_dialog_only(void);
 void profile_screen_process(void);
 void profile_screen_render(void);
@@ -58,7 +57,7 @@ PRIVACY (a settings page of theirs) */
 #define PROFILE_SCREEN_SECTION_CLAN 3
 #define PROFILE_SCREEN_SECTION_PRIVACY 4
 
-/* the sections: their count, names (LINK PROFILE or UNLINK THIS COPY),
+/* the sections: their count, names (LINK PROFILE or UNLINK THIS DEVICE),
 whether one can be gone to now, their lines, and the action of their A
 (a dialog: TRUE when there was one) */
 short profile_screen_section_count(void);
@@ -66,6 +65,11 @@ char const *profile_screen_section_name(short section);
 boolean profile_screen_section_open(short section);
 short profile_screen_panel_lines(short section, struct profile_line *lines, short maximum);
 boolean profile_screen_section_action(short section);
+/* DELTA's SETTINGS: the devices dialog, and Link a device (another
+device's code entered); FALSE when there is nothing to show (not signed
+in, or a site without devices) */
+boolean profile_screen_open_devices(void);
+boolean profile_screen_open_link_a_device(void);
 /* the profile asked of the site again (Y) */
 void profile_screen_refresh(void);
 
@@ -89,5 +93,24 @@ boolean profile_screen_site_setting_write(char const *field, char const *value);
 (profile_names.c): their Delta profile's, when they share it in a game on
 Delta and display.profile_names is on; FALSE: their game name, as before */
 boolean profile_names_player(long player_index, wchar_t *name, long size);
+/* whether the scoreboard draws the Delta mark beside a player (profile_names.c):
+verified in a game on Delta and shown by their name, with display.verified_mark
+and display.profile_names on */
+boolean profile_names_verified(long player_index);
+/* whether a player's helmet has a developer's blue flame (profile_names.c,
+developer_flames.c): verified as profile_names_verified's player, whose
+card's certificate is this network's and carries the developer mark, with
+display.developer_flames and display.profile_names on */
+boolean profile_names_developer(long player_index);
+
+/* the name a local player plays under (the game name it joins with): while
+its Halo profile is linked to a Delta profile, the handle in the capitals
+the profile picked, cut to size, whatever name the Halo profile was given;
+FALSE: not linked (a guest, or no profile), the Halo profile's own */
+boolean profile_names_local_game_name(long local_player, wchar_t *name, long size);
+/* whether a local player's Halo profile plays as a guest (delta_account.txt
+says "guest"): not connected to Delta, so its games are never claimed for
+a profile */
+boolean profile_names_local_guest(long local_player);
 
 #endif

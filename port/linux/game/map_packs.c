@@ -15,6 +15,9 @@ than a few KB kept.
 #include "halo_map_families.h"
 #include "halo_map_packs.h"
 #include "xbox_mod_maps.h"
+#include "spv3_mode.h"
+#include "opensauce_maps.h"
+#include "stubbs_mode.h"
 
 #include <stdio.h>
 #include <string.h>
@@ -39,6 +42,7 @@ enum
 	read as bytes), version and type (a short at 0x60: 1 multiplayer) */
 	CACHE_HEADER_READ = 0x64,
 	CACHE_HEADER_TYPE_OFFSET = 0x60,
+	CACHE_TYPE_CAMPAIGN = 0,
 	CACHE_TYPE_MULTIPLAYER = 1,
 	XBOX_CACHE_VERSION = 5,
 	/* the pack folders listed, at most, and a folder's name after maps_ at most
@@ -48,6 +52,13 @@ enum
 	FOLDER_LENGTH = 24,
 	/* the pack/file pairs whose folders are kept for the run */
 	FOLDERS_KEPT = 16,
+};
+
+/* the Xbox's campaign levels, by their files' names (a campaign map of the
+maps folder past these is another's making) */
+static char const *const xbox_campaign_levels[] =
+{
+	"a10", "a30", "a50", "b30", "b40", "c10", "c20", "c40", "d20", "d40",
 };
 
 /* ---------- prototypes */
@@ -134,7 +145,7 @@ static boolean folder_file_path(
 static boolean file_exists(
 	char const *path)
 {
-	HANDLE handle = CreateFileA(path, GENERIC_READ, 0, NULL, OPEN_EXISTING, FILE_ATTRIBUTE_NORMAL, NULL);
+	HANDLE handle = CreateFileA(path, GENERIC_READ, FILE_SHARE_READ, NULL, OPEN_EXISTING, FILE_ATTRIBUTE_NORMAL, NULL);
 
 	if (handle == INVALID_HANDLE_VALUE)
 		return FALSE;
@@ -173,7 +184,7 @@ static unsigned long folder_fingerprint(
 	{
 		return 0;
 	}
-	handle = CreateFileA(path, GENERIC_READ, 0, NULL, OPEN_EXISTING, FILE_ATTRIBUTE_NORMAL, NULL);
+	handle = CreateFileA(path, GENERIC_READ, FILE_SHARE_READ, NULL, OPEN_EXISTING, FILE_ATTRIBUTE_NORMAL, NULL);
 	if (handle == INVALID_HANDLE_VALUE)
 		return 0;
 	size = GetFileSize(handle, NULL);
@@ -396,7 +407,7 @@ static char const *maplist_text(
 		for (index = 0; file == INVALID_HANDLE_VALUE && pack_folder_candidate(pack, index, name, sizeof(name)); index++)
 		{
 			snprintf(path, sizeof(path), "d:\\maps_%s\\maplist.txt", name);
-			file = CreateFileA(path, GENERIC_READ, 0, NULL, OPEN_EXISTING, FILE_ATTRIBUTE_NORMAL, NULL);
+			file = CreateFileA(path, GENERIC_READ, FILE_SHARE_READ, NULL, OPEN_EXISTING, FILE_ATTRIBUTE_NORMAL, NULL);
 		}
 		if (file != INVALID_HANDLE_VALUE)
 		{
@@ -439,9 +450,34 @@ static void tidy_name(
 	name[length] = 0;
 }
 
-/* a pack's multiplayer maps, passed to found */
+/* whether a file is an Xbox cache file (version 5) of a scenario type (a
+short at 0x60: 0 campaign, 1 multiplayer), read as bytes: 'head' and the
+version little endian, as the file has them on every machine */
+static boolean xbox_cache_file_of_type(
+	char const *path,
+	short type)
+{
+	unsigned char header[CACHE_HEADER_READ];
+	unsigned long bytes_read = 0;
+	boolean result = FALSE;
+	HANDLE handle = CreateFileA(path, GENERIC_READ, FILE_SHARE_READ, NULL, OPEN_EXISTING, FILE_ATTRIBUTE_NORMAL, NULL);
+
+	if (handle == INVALID_HANDLE_VALUE)
+		return FALSE;
+	if (ReadFile(handle, header, sizeof(header), &bytes_read, NULL) && bytes_read == sizeof(header))
+	{
+		result = !memcmp(header, "daeh", 4) && header[4] == XBOX_CACHE_VERSION && !header[5] && !header[6] &&
+			!header[7] && header[CACHE_HEADER_TYPE_OFFSET] == (unsigned char)type &&
+			!header[CACHE_HEADER_TYPE_OFFSET + 1];
+	}
+	CloseHandle(handle);
+	return result;
+}
+
+/* a pack's maps of a scenario type, passed to found */
 static void list_pack(
 	char const *folder,
+	short type,
 	void (*found)(char const *pack, char const *file, void *context),
 	void *context)
 {
@@ -456,31 +492,15 @@ static void list_pack(
 	do
 	{
 		char file[MAP_PACK_FILE_LENGTH], path[256], pack[FOLDER_LENGTH], where[FOLDER_LENGTH];
-		unsigned char header[CACHE_HEADER_READ];
 		size_t length = strlen(data.cFileName);
-		unsigned long bytes_read = 0;
 		struct xbox_mod_map const *known;
-		HANDLE handle;
-		boolean multiplayer = FALSE;
 
 		if (length <= 4 || length - 4 >= sizeof(file) || _stricmp(data.cFileName + length - 4, ".map"))
 			continue;
 		snprintf(file, sizeof(file), "%.*s", (int)(length - 4), data.cFileName);
 		if (!_stricmp(file, "ui") || !folder_file_path(folder, file, path, sizeof(path)))
 			continue;
-		handle = CreateFileA(path, GENERIC_READ, 0, NULL, OPEN_EXISTING, FILE_ATTRIBUTE_NORMAL, NULL);
-		if (handle == INVALID_HANDLE_VALUE)
-			continue;
-		/* (an Xbox cache file's header, as bytes: 'head' and the version
-		little endian, as the file has them on every machine) */
-		if (ReadFile(handle, header, sizeof(header), &bytes_read, NULL) && bytes_read == sizeof(header))
-		{
-			multiplayer = !memcmp(header, "daeh", 4) && header[4] == XBOX_CACHE_VERSION && !header[5] && !header[6] &&
-				!header[7] && header[CACHE_HEADER_TYPE_OFFSET] == CACHE_TYPE_MULTIPLAYER &&
-				!header[CACHE_HEADER_TYPE_OFFSET + 1];
-		}
-		CloseHandle(handle);
-		if (!multiplayer)
+		if (!xbox_cache_file_of_type(path, type))
 			continue;
 		/* (its pack: the library's, by its fingerprint, else its folder's:
 		a pack does not depend on what its folder is called) */
@@ -586,14 +606,6 @@ struct xbox_mod_pack const *map_pack_library_pack(
 			return &xbox_mod_packs[index];
 	}
 	return NULL;
-}
-
-void map_pack_folder(
-	char const *pack,
-	char *folder,
-	long size)
-{
-	snprintf(folder, (size_t)size, "maps_%s", pack ? pack : "");
 }
 
 boolean map_pack_file_path(
@@ -725,7 +737,8 @@ short map_pack_names(
 	return _map_pack_name_file;
 }
 
-void map_pack_list(
+static void list_packs(
+	short type,
 	void (*found)(char const *pack, char const *file, void *context),
 	void *context)
 {
@@ -768,7 +781,59 @@ void map_pack_list(
 		CloseHandle(find);
 	}
 	for (index = 0; index < folder_count; index++)
-		list_pack(folders[index], found, context);
+	{
+		/* (Stubbs mode's levels are its own campaign's: stubbs_mode.c) */
+		if (type == CACHE_TYPE_CAMPAIGN && !_stricmp(folders[index], STUBBS_MODE_PACK_ID))
+			continue;
+		list_pack(folders[index], type, found, context);
+	}
+}
+
+void map_pack_list(
+	void (*found)(char const *pack, char const *file, void *context),
+	void *context)
+{
+	list_packs(CACHE_TYPE_MULTIPLAYER, found, context);
+}
+
+void map_pack_list_campaign(
+	void (*found)(char const *pack, char const *file, void *context),
+	void *context)
+{
+	WIN32_FIND_DATAA data;
+	char folder[256], pattern[288];
+	HANDLE find;
+
+	/* (the maps folder's own first: a file with no family's suffix, not
+	one of the Xbox's levels nor its menus) */
+	snprintf(folder, sizeof(folder), "%s", cache_files_map_directory());
+	snprintf(pattern, sizeof(pattern), "%s*.map", folder);
+	find = FindFirstFileA(pattern, &data);
+	if (find != INVALID_HANDLE_VALUE)
+	{
+		do
+		{
+			char file[MAP_PACK_FILE_LENGTH], path[384];
+			size_t length = strlen(data.cFileName);
+			long level;
+
+			if (length <= 4 || length - 4 >= sizeof(file) || _stricmp(data.cFileName + length - 4, ".map"))
+				continue;
+			snprintf(file, sizeof(file), "%.*s", (int)(length - 4), data.cFileName);
+			if (!_stricmp(file, "ui") || strpbrk(file, "\\/:@") || map_family_parse(file, NULL, 0) != _map_family_xbox)
+				continue;
+			for (level = 0; level < (long)NUMBEROF(xbox_campaign_levels) && _stricmp(file, xbox_campaign_levels[level]); level++)
+				;
+			if (level < (long)NUMBEROF(xbox_campaign_levels))
+				continue;
+			snprintf(path, sizeof(path), "%s%s", folder, data.cFileName);
+			if (xbox_cache_file_of_type(path, CACHE_TYPE_CAMPAIGN))
+				found(NULL, file, context);
+		}
+		while (FindNextFileA(find, &data));
+		CloseHandle(find);
+	}
+	list_packs(CACHE_TYPE_CAMPAIGN, found, context);
 }
 
 /* ---------- a pack's own menus
@@ -797,7 +862,10 @@ char const *map_pack_menus(
 		if (value && value[0] && strlen(value) < sizeof(name))
 		{
 			folder_pack(value, name, sizeof(name));
-			if (pack_valid(name) && map_pack_present(name, "ui"))
+			/* (SPV3's menus are its ui.yelo, a Custom Edition map: spv3_mode.c;
+			and another OpenSauce mod's too: opensauce_maps.c) */
+			if (pack_valid(name) && (map_pack_present(name, "ui") || spv3_mode_pack_present(name) ||
+				opensauce_maps_pack_present(name)))
 				snprintf(pack, sizeof(pack), "%s", name);
 		}
 	}
@@ -814,6 +882,77 @@ boolean map_pack_menus_known(
 		return FALSE;
 	known = map_pack_library_find(map_pack_fingerprint(pack, "ui"));
 	return known && !_stricmp(known->pack, pack) && !_stricmp(known->file, "ui");
+}
+
+short opensauce_maps_menus_level_rule(
+	char const *map_name)
+{
+	if (!map_name || strcmp(map_name, "ui"))
+		return _opensauce_menus_may_not_change_level;
+	/* (the known pack's fingerprinted ui.map is the menus played only when
+	no OpenSauce mod's ui.yelo is: opensauce_maps.c) */
+	if (map_pack_menus_known() && !opensauce_maps_pack())
+		return _opensauce_menus_known_pack;
+	if (spv3_mode_own_ui_open(map_name))
+		return _opensauce_menus_spv3;
+	return _opensauce_menus_may_not_change_level;
+}
+
+boolean map_pack_menus_movie_path(
+	char const *movie,
+	char *path,
+	long size)
+{
+	static char const *const languages[] = { "_de", "_fr", "_es", "_it" };
+	char const *pack = map_pack_menus();
+	char const *file = movie;
+	char const *cursor;
+	char folder[256], candidate[256], stem[64];
+	char *ui;
+	long index;
+	size_t length;
+
+	if (!pack || !movie || size <= 0)
+		return FALSE;
+	/* (the folder that has the pack's ui.map: maps_cex\, or an alias's; a
+	pack whose menus are a ui.yelo, SPV3's, has no ui.map: its own folder,
+	maps_spv3\) */
+	if (!map_pack_file_path(pack, "ui", folder, sizeof(folder)) &&
+		snprintf(folder, sizeof(folder), "d:\\maps_%s\\ui", pack) >= (int)sizeof(folder))
+	{
+		return FALSE;
+	}
+	for (cursor = movie; *cursor; cursor++)
+	{
+		if (*cursor == '\\' || *cursor == '/')
+			file = cursor + 1;
+	}
+	ui = strrchr(folder, '\\');
+	if (!ui || !file[0] || strlen(file) >= sizeof(stem))
+		return FALSE;
+	ui[1] = 0;
+	snprintf(stem, sizeof(stem), "%s", file);
+	for (index = -1; index < (long)NUMBEROF(languages); index++)
+	{
+		/* (the movie as asked for, then without its language) */
+		if (index >= 0)
+		{
+			length = strlen(stem);
+			if (length < 8 || _stricmp(stem + length - 4, ".bik") ||
+				_strnicmp(stem + length - 7, languages[index], 3))
+				continue;
+			memmove(stem + length - 7, stem + length - 4, 5);
+		}
+		if (snprintf(candidate, sizeof(candidate), "%sbink\\%s", folder, stem) < (int)sizeof(candidate) &&
+			strlen(candidate) < (size_t)size && file_exists(candidate))
+		{
+			snprintf(path, (size_t)size, "%s", candidate);
+			return TRUE;
+		}
+		if (index >= 0)
+			break;
+	}
+	return FALSE;
 }
 
 void map_pack_menus_map_name(
@@ -853,7 +992,7 @@ void map_pack_menus_map_name(
 
 A host's announcement (port/linux/src/browser.c) names a pack's map by its
 name, its pack's and the pack's tag, so that the list, the site and players
-without the pack show "Gothra (Halo CE+)" (docs/delta.md, "Delta List").
+without the pack show "Gothra (Halo CE+)" (docs/delta/list.md, "Delta List").
 Plain types: the platform layer calls it. */
 
 int map_pack_listing(

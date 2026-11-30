@@ -16,7 +16,10 @@ Automated system link sessions for testing the netcode without the menus
   may also be named as the menus name it (putput@ce). Maps joined by
   "+" (bloodgulch+putput@ce) are the games' maps in turn, the
   last for the games past them, as a dedicated server's playlist moves its
-  players to the next map;
+  players to the next map; a map that isn't installed here is skipped, as
+  the playlist skips it, and with none installed the test ends with exit
+  code 2; a map the menus refuse a hosted game (one on
+  Chupathingy maps' blacklist) ends the test with exit code 2;
 - "join" searches for games and joins the first it finds, as picking it in
   the system link list does;
 - "watch" (a dedicated server's) logs the game each second and plays the
@@ -33,10 +36,24 @@ Automated system link sessions for testing the netcode without the menus
 - "offer:<name>[:<checksum>]" shows the Online Games screen's offer of that
   map over the main menu, as a join left for want of it does
   (browser_screen_map_missing), for its panel to be seen and driven;
+- "fetch:<host>" is the map bot's fetch (map_share_client.c): it joins the
+  game of the host at that system link address (a.b.c.d[:port]) or of that
+  internet invite as a machine with no player, asks the host for its
+  current Custom Edition map, downloads it, writes it and a result
+  (debug.map_fetch_*), leaves and quits;
+- "monitor:<listed name>" is the server monitor (net_monitor.c): it joins
+  the game listed under that name from the Online Games screen, as a quiet
+  guest that plays nothing, writes how the host behaves to
+  debug.monitor_output, leaves and quits;
 - "browse" opens the Online Games screen once the main menu is up, as the
   Multiplayer menu's ONLINE GAMES does, and logs each listed game's ping
-  every few seconds (measured or estimated, never an address), for the
-  pings before joining to be seen.
+  every few seconds (measured or estimated, never an address) with its
+  invite's first digits (as the host's log has them), whether it
+  came from the game list or was heard directly (the brokers), whether it
+  has a password, and the list's state, for the pings before joining and a
+  list outage to be seen, and each game as the screen shows it (its map's
+  name and tag, and what stops a join); "browse:join" then joins the first
+  game listed, as A on it does.
 
 Once the game runs, every second each machine logs where every player's
 unit is, so the machines' views of the game can be compared.
@@ -51,7 +68,11 @@ seconds later stands them at a vehicle's driver's entrance, where a joining
 machine's player holds the action button, as getting in does)
 and debug.network_test_pickup (the last player stands on a weapon lying
 about that many seconds in, and a joining machine's player holds the action
-button a second later, to pick it up), and debug.network_test_bomb (in a
+button a second later, to pick it up; debug.network_test_pickup_every
+repeats it), and debug.network_test_items (every machine logs every weapon,
+equipment and vehicle it has every that many seconds, and the host the
+map's item spawns, for tools/item_sync_check.py to compare), and
+debug.network_test_bomb (in a
 Bomb game, the last player stands on the bomb that many seconds in, and
 three seconds later in the goal its team attacks, which scores; again each
 time that long after: every machine logs the teams' scores and the round
@@ -67,7 +88,19 @@ up (with debug.network_test_melee: blows at a carrier), and
 debug.network_test_bomb_save has the host stand a defender on the bomb
 planted in its goal as it arms, which saves it.
 debug.network_test_team_change has each machine's player ask to change
-teams every so often (team_change.c).
+teams every so often (team_change.c). debug.network_test_moderate has the
+host take that action of its Moderation screen ("Kick", "Ban forever", ...:
+moderation_screen.c) on its first other player,
+debug.network_test_moderate_time seconds in, confirmed as a player confirms
+it, with a reason ("network test: moderation ...").
+debug.network_test_split_leave has a host with split screen players
+(debug.network_test_local_players) take them out one by one as the game goes
+on, the last first, as Quit on their pause menu does, and with :rejoin join
+each again half that time later, as a player joining the game in progress
+(for #1325, the crash some time after a split screen player leaves); with
+:first, player 2 first, so the next game's players are not the first
+controllers in a row; a joining machine with split screen players (join and
+debug.network_test_local_players) takes its own out the same way.
 
 Called from the main loop every frame (main.c).
 */
@@ -85,7 +118,10 @@ network_test_update, which does nothing there */
 #include "networking/network_client_manager.h"
 #include "networking/network_server_manager.h"
 #include "game/game.h"
+#include "halo_port_features.h"
+#include "ai_nav.h" /* port: port/linux/game/ai_nav.c (HALO_AI_NAV_TEST) */
 #include "game/game_engine.h"
+#include "game/game_modes.h" /* the game modes layer's built-ins (swat, hardcore, ...) */
 #include "game/players.h"
 #include "objects/objects.h"
 #include "units/units.h"
@@ -95,15 +131,24 @@ network_test_update, which does nothing there */
 #include "items/projectile_definitions.h"
 #include "items/items.h"
 #include "objects/damage.h"
+#include "physics/collisions.h"
+#include "physics/collision_usage.h"
 #include "scenario/scenario.h"
+#include "scenario/scenario_definitions.h"
 #include "tag_files/tag_files.h"
 #include "camera/observer.h"
 #include "cache/cache_files.h"
 #include "halo_map_families.h"
 #include "../src/map_download.h"
 #ifdef HALO_GAME_BROWSER
+#include "map_share.h"
+#include "net_monitor.h"
+#endif
+#ifdef HALO_GAME_BROWSER
 #include "../src/browser.h"
 #endif
+#include "mcc_cache.h"
+#include "mcc_network_messages.h"
 
 #include <math.h>
 #include <stdarg.h>
@@ -126,6 +171,7 @@ void damage_kill_object_for_player(long object_index, long player_index);
 void network_distributed_statistics(long *sent, long *received, long *corrections);
 void network_distributed_item_statistics(long *creates, long *deletes, long *failures, long *removed);
 void network_damage_statistics(long *sent_reports, long *dealt_reports, long *rejected_reports, long *replayed_events);
+long network_damage_line_of_sight_refusals(void);
 /* xinput_sdl.c's */
 void test_input_hold_action(int hold);
 void test_input_hold_melee(int hold);
@@ -143,6 +189,10 @@ enum
 	and plays the scripted parts that need no host's menus (the bomb's) */
 	_network_test_watch,
 	_network_test_browse,
+	/* the map bot's fetch (map_share_client.c) */
+	_network_test_fetch,
+	/* the server monitor (net_monitor.c) */
+	_network_test_monitor,
 };
 
 static struct
@@ -154,6 +204,9 @@ static struct
 	/* ... the variant of this game, of variant_name's list; and the seconds
 	the last game's scores have been shown */
 	short variant_index;
+	/* ... and the map of this game, of map_name's list (a map that isn't
+	installed skipped: network_test_playable_map) */
+	short map_entry;
 	real postgame_seconds;
 	boolean game_over;
 	real start_delay;
@@ -163,36 +216,79 @@ static struct
 	boolean started;
 	boolean joined;
 	boolean map_set;
+	/* debug.network_test_lobby_map: the map a host changes to once another
+	machine is in its lobby (an MCC map's game at 43, or back), and whether
+	it has */
+	char lobby_map[128];
+	boolean lobby_map_set;
+	real lobby_seconds;
 	boolean player_added;
 	/* debug.network_test_local_players: the host's players on this machine
 	(2 or more: split screen), and how many it has added */
 	short local_players;
 	short local_players_added;
+	/* debug.network_test_split_leave: the seconds between leaves, whether
+	they join again, the game times of the next leave and rejoin, the
+	controller who left last (0 none waiting), and those out of the game */
+	real split_leave_seconds;
+	boolean split_rejoin;
+	boolean split_first;
+	long split_leave_time;
+	long split_rejoin_time;
+	short split_left;
+	boolean split_out[MAXIMUM_NUMBER_OF_LOCAL_PLAYERS];
 	/* a game has run (a held start is asked again only before the first) */
 	boolean played;
 	real joined_seconds;
 	boolean team_set;
 	real kill_interval;
 	real shoot_interval;
+	boolean shoot_walls;
 	real vehicle_time;
 	real pickup_time;
+	/* debug.network_test_pickup_every, debug.network_test_items; and the
+	game time the host's item spawns were logged at */
+	real pickup_every;
+	real items_interval;
+	long spawns_logged_time;
 	real bomb_interval;
 	boolean bomb_in_goal;
 	boolean bomb_throw;
+	/* debug.network_test_mcc_request: the joining machine asks the host for
+	its MCC map package once (OpenCE's 103), to see it declined */
+	boolean mcc_request;
+	boolean mcc_requested;
 	boolean bomb_keep;
 	boolean bomb_save;
 	real fall_interval;
+	/* debug.network_test_place: where the first local player is put, facing
+	which way (degrees), when (seconds); debug.network_test_camouflage: when
+	every player gets active camouflage, for 20 seconds */
+	char place[400];
+	boolean placed;
+	real camouflage_time;
 	real melee_interval;
 	real team_change_interval;
 	/* debug.network_test_pause: the pause menu opened then, once */
 	real pause_time;
 	boolean paused;
+	/* debug.network_test_moderate: the host's action, then, once */
+	char moderate[32];
+	real moderate_time;
+	boolean moderated;
 	char pickup_weapon[64];
 	long score_to_win;
 	long logged_time;
 	/* download: the host's checksum, and the download started */
 	unsigned long download_version;
 	boolean download_started;
+	/* browse:join: the first listed game joined (browse_joined: once) */
+	boolean browse_join;
+	boolean browse_joined;
+	/* debug.network_test_password: the host's set; debug.network_test_invite_file:
+	the host's invite written */
+	boolean password_set;
+	boolean invite_written;
 } network_test;
 
 /* the map of the game at the index (of map_name's maps joined by "+", the
@@ -208,6 +304,69 @@ static void network_test_map(
 	for (; index > 0 && (next = strchr(map, '+')) != NULL; index--)
 		map = next + 1;
 	snprintf(name, size, "%.*s", (int)strcspn(map, "+"), map);
+}
+
+/* how many maps map_name names */
+static short network_test_map_count(
+	void)
+{
+	char const *map;
+	short count = 1;
+
+	for (map = network_test.map_name; (map = strchr(map, '+')) != NULL; map++)
+		count++;
+	return count;
+}
+
+/* a map of the list as the game loads it (copied to path): a level of its
+own path, else a multiplayer map's name */
+static void network_test_map_path(
+	short index,
+	char *path,
+	size_t size)
+{
+	char map[64];
+
+	network_test_map(index, map, sizeof(map));
+	if (strchr(map, '\\') || strchr(map, '@'))
+		snprintf(path, size, "%s", map);
+	else
+		snprintf(path, size, "levels\\test\\%s\\%s", map, map);
+}
+
+/* the map of this game (network_test.map_entry, copied to path), past maps
+that aren't installed here, each said: the list goes on with its next, and
+past its last holds on its last installed one, as the games past the list
+play its last map. A host that set a game on a map it lacks would leave its
+own game (#1106). FALSE if none of the list's maps is installed */
+static boolean network_test_playable_map(
+	char *path,
+	size_t size)
+{
+	short count = network_test_map_count();
+	short entry;
+
+	for (entry = network_test.map_entry; entry < count; entry++)
+	{
+		network_test_map_path(entry, path, size);
+		if (cache_files_map_installed(path))
+		{
+			network_test.map_entry = entry;
+			return TRUE;
+		}
+		platform_log("network test: game %d: %s isn't installed here; skipping it", network_test.variant_index + 1,
+			path);
+	}
+	for (entry = network_test.map_entry - 1; entry >= 0; entry--)
+	{
+		network_test_map_path(entry, path, size);
+		if (cache_files_map_installed(path))
+		{
+			network_test.map_entry = entry;
+			return TRUE;
+		}
+	}
+	return FALSE;
 }
 
 /* the variant at the index of the list (copied to name), FALSE past its end */
@@ -263,10 +422,21 @@ static void network_test_read_settings(
 	{
 		network_test.mode = _network_test_watch;
 	}
-	else if (!strcmp(setting, "browse"))
+	else if (!strcmp(setting, "browse") || !strcmp(setting, "browse:join"))
 	{
 		network_test.mode = _network_test_browse;
+		network_test.browse_join = setting[6] != 0;
 	}
+#ifdef HALO_GAME_BROWSER
+	else if (!strncmp(setting, "fetch:", 6) && setting[6])
+	{
+		network_test.mode = _network_test_fetch;
+	}
+	else if (!strncmp(setting, "monitor:", 8) && setting[8])
+	{
+		network_test.mode = _network_test_monitor;
+	}
+#endif
 	else if (!strncmp(setting, "find:", 5) && setting[5])
 	{
 		network_test.mode = _network_test_find;
@@ -288,21 +458,42 @@ static void network_test_read_settings(
 	network_test.start_delay = (real)config_real("debug.network_test_start");
 	network_test.kill_interval = (real)config_real("debug.network_test_kill");
 	network_test.shoot_interval = (real)config_real("debug.network_test_shoot");
+	network_test.shoot_walls = config_boolean("debug.network_test_shoot_walls") != 0;
 	network_test.vehicle_time = (real)config_real("debug.network_test_vehicle");
 	network_test.pickup_time = (real)config_real("debug.network_test_pickup");
+	network_test.pickup_every = (real)config_real("debug.network_test_pickup_every");
+	network_test.items_interval = (real)config_real("debug.network_test_items");
+	network_test.spawns_logged_time = NONE;
 	network_test.bomb_interval = (real)config_real("debug.network_test_bomb");
 	network_test.bomb_in_goal = config_boolean("debug.network_test_bomb_in_goal");
 	network_test.bomb_throw = config_boolean("debug.network_test_bomb_throw");
+	network_test.mcc_request = config_boolean("debug.network_test_mcc_request");
 	network_test.bomb_keep = config_boolean("debug.network_test_bomb_keep");
 	network_test.bomb_save = config_boolean("debug.network_test_bomb_save");
 	network_test.fall_interval = (real)config_real("debug.network_test_fall");
+	snprintf(network_test.place, sizeof(network_test.place), "%s", config_string("debug.network_test_place"));
+	network_test.camouflage_time = (real)config_real("debug.network_test_camouflage");
 	network_test.melee_interval = (real)config_real("debug.network_test_melee");
 	network_test.local_players = (short)PIN(config_integer("debug.network_test_local_players"), 1, 4);
+	{
+		char const *split_leave = config_string("debug.network_test_split_leave");
+		float split_seconds = 0.0f;
+
+		if (sscanf(split_leave, "%f", &split_seconds) == 1 && split_seconds > 0.0f)
+		{
+			network_test.split_leave_seconds = split_seconds;
+			network_test.split_rejoin = strstr(split_leave, ":rejoin") != NULL;
+			network_test.split_first = strstr(split_leave, ":first") != NULL;
+		}
+	}
 	network_test.team_change_interval = (real)config_real("debug.network_test_team_change");
 	network_test.pause_time = (real)config_real("debug.network_test_pause");
+	snprintf(network_test.moderate, sizeof(network_test.moderate), "%s", config_string("debug.network_test_moderate"));
+	network_test.moderate_time = (real)config_real("debug.network_test_moderate_time");
 	snprintf(network_test.pickup_weapon, sizeof(network_test.pickup_weapon), "%s",
 		config_string("debug.network_test_pickup_weapon"));
 	network_test.score_to_win = (long)config_integer("debug.network_test_score");
+	snprintf(network_test.lobby_map, sizeof(network_test.lobby_map), "%s", config_string("debug.network_test_lobby_map"));
 	if (network_test.mode != _network_test_off)
 		platform_log("network test: %s", setting);
 }
@@ -486,7 +677,7 @@ static void network_test_log_players(
 		struct observer_result const *camera = observer_get_camera(0);
 
 		platform_log("network test: tick %ld%s | items %ld (+%ld -%ld !%ld x%ld) | %s to %ld | sent %ld received %ld corrected %ld"
-			" | hits %ld dealt %ld rejected %ld replayed %ld | local %ld camera (%.1f %.1f %.1f) respawn %ld",
+			" | hits %ld dealt %ld rejected %ld replayed %ld | local %ld camera (%.1f %.1f %.1f) respawn %ld | sight %ld",
 			game_time_get(), line, ground_items, creates, deletes, failures, removed,
 			game_engine_can_score() ? "playing" : "game over",
 			game_engine_running() ? (long)game_engine_get_variant()->universal_variant.score_to_win : 0L,
@@ -494,7 +685,8 @@ static void network_test_log_players(
 			sent_reports, dealt_reports, rejected_reports, replayed_events,
 			local_player_index == NONE ? -1L : (long)DATUM_INDEX_TO_ABSOLUTE_INDEX(local_player_index),
 			camera ? camera->position.x : 0.0f, camera ? camera->position.y : 0.0f, camera ? camera->position.z : 0.0f,
-			local_player_index == NONE ? 0L : (long)player_get(local_player_index)->respawn_timer);
+			local_player_index == NONE ? 0L : (long)player_get(local_player_index)->respawn_timer,
+			network_damage_line_of_sight_refusals());
 	}
 }
 
@@ -523,6 +715,7 @@ static void network_test_shoot(
 		struct damage_data damage;
 		struct object_datum *target_object;
 		real_vector3d direction;
+		boolean in_sight;
 
 		if (player->local_player_index == NONE || player->unit_index == NONE)
 			continue;
@@ -593,6 +786,24 @@ static void network_test_shoot(
 			if (dx * dx + dy * dy + dz * dz > 0.9f * reach * 0.9f * reach)
 				continue;
 		}
+		/* (a shot only with a clear line from the shooter's camera to the
+		target, as a player's is; with debug.network_test_shoot_walls through
+		what is between too, which the host logs, or refuses with
+		network.hit_line_of_sight on) */
+		in_sight = TRUE;
+		if (!melee && global_current_collision_user_depth < MAXIMUM_COLLISION_USER_STACK_DEPTH)
+		{
+			struct collision_result collision;
+			real_point3d camera;
+
+			unit_get_camera_position(player->unit_index, &camera);
+			global_current_collision_users[global_current_collision_user_depth++] = _collision_user_debugging;
+			in_sight = !collision_test_line(_collision_test_for_line_of_sight_flags, &camera,
+				&target_object->object.bounding_sphere_center, object_get_ultimate_parent(player->unit_index), &collision);
+			--global_current_collision_user_depth;
+		}
+		if (!in_sight && !network_test.shoot_walls)
+			continue;
 		damage_data_new(&damage, damage_index);
 		damage.owner_player_index = iterator.datum_index;
 		damage.owner_object_index = player->unit_index;
@@ -607,8 +818,9 @@ static void network_test_shoot(
 		damage.scale = 1.0f;
 		scenario_location_from_point(&damage.location, &damage.epicenter);
 		object_cause_damage(&damage, target->unit_index, NONE, NONE, NONE, NULL);
-		platform_log("network test: player %ld shoots player %ld",
-			(long)DATUM_INDEX_TO_ABSOLUTE_INDEX(iterator.datum_index), (long)(target - (struct player_datum *)xbox_pointer(player_data->data)));
+		platform_log("network test: player %ld shoots player %ld%s",
+			(long)DATUM_INDEX_TO_ABSOLUTE_INDEX(iterator.datum_index), (long)(target - (struct player_datum *)xbox_pointer(player_data->data)),
+			in_sight ? "" : " through a wall");
 	}
 }
 
@@ -834,6 +1046,55 @@ static void network_test_second_weapon(
 	}
 }
 
+/* debug.network_test_items: every weapon, equipment and vehicle this
+machine has ("network test: item <game time> <absolute index> <x> <y> <z>
+<holder's absolute index or -1> <at rest> <tag>"), and the host's the
+map's item spawns once a game ("network test: spawn <index> <flags> <game
+types> <spawn time> <x> <y> <z> <game type now> <item collection>"), for
+tools/item_sync_check.py to compare the machines' */
+static void network_test_log_items(
+	void)
+{
+	struct object_iterator iterator;
+	long time = game_time_get();
+	long count = 0;
+
+	if (network_test.mode != _network_test_join &&
+		(network_test.spawns_logged_time == NONE || time < network_test.spawns_logged_time))
+	{
+		struct scenario *scenario = global_scenario_get();
+		long index;
+
+		network_test.spawns_logged_time = time;
+		for (index = 0; index < scenario->netgame_equipment.count; index++)
+		{
+			struct scenario_netgame_equipment *equipment = TAG_BLOCK_GET_ELEMENT(&scenario->netgame_equipment,
+				index, struct scenario_netgame_equipment);
+
+			platform_log("network test: spawn %ld %lx %d,%d,%d,%d %d %.2f %.2f %.2f %d %s", index,
+				(unsigned long)equipment->flags, equipment->game_type[0], equipment->game_type[1],
+				equipment->game_type[2], equipment->game_type[3], equipment->spawn_time,
+				(double)equipment->position.x, (double)equipment->position.y, (double)equipment->position.z,
+				game_engine ? (int)game_engine->type : -1,
+				equipment->item_collection.index != NONE ? tag_get_name(equipment->item_collection.index) : "none");
+		}
+	}
+	object_iterator_new(&iterator, _object_mask_weapon | _object_mask_equipment | _object_mask_vehicle, 0);
+	while (object_iterator_next(&iterator))
+	{
+		struct object_datum *object = object_get(iterator.index);
+		long parent = object->object.parent_object_index;
+
+		platform_log("network test: item %ld %ld %.2f %.2f %.2f %ld %d %s", time,
+			(long)DATUM_INDEX_TO_ABSOLUTE_INDEX(iterator.index), (double)object->object.position.x,
+			(double)object->object.position.y, (double)object->object.position.z,
+			parent != NONE ? (long)DATUM_INDEX_TO_ABSOLUTE_INDEX(parent) : -1L,
+			TEST_FLAG(object->object.flags, _object_at_rest_bit) ? 1 : 0, tag_get_name(object->definition_index));
+		count++;
+	}
+	platform_log("network test: items %ld %ld", time, count);
+}
+
 /* both machines stand the last player on the first weapon lying about that
 it does not carry (the same object on both: a client's own player is where
 it has it, within a tolerance) */
@@ -1002,6 +1263,90 @@ static void network_test_fall(
 }
 
 
+/* debug.network_test_place = "<x> <y> <z> <yaw> <pitch>[@<seconds>]": the
+first local player put there, facing that way, that many seconds in (1 if not
+given), once: pictures of one place (a camouflaged weapon against a wall,
+OpenH1 #875). More places after it, split by ";", put the next local players
+(split screen) there, at the first's time: several players posed for a
+picture (developer flames side by side) */
+static void network_test_place(
+	void)
+{
+	float seconds = 1.0f;
+	char const *at;
+	char const *text = network_test.place;
+	short local_player_index;
+
+	if (network_test.placed || !network_test.place[0])
+		return;
+	at = strchr(network_test.place, '@');
+	if (at)
+		seconds = (float)atof(at + 1);
+	if (game_time_get() < (long)(seconds * TICKS_PER_SECOND))
+		return;
+	for (local_player_index = 0; local_player_index < MAXIMUM_LOCAL_PLAYERS && text; local_player_index++)
+	{
+		float x, y, z, yaw, pitch;
+		long player_index = local_player_get_player_index(local_player_index);
+		struct player_datum *player;
+		real_point3d position;
+		real_vector3d facing;
+
+		if (sscanf(text, "%f %f %f %f %f", &x, &y, &z, &yaw, &pitch) != 5)
+			break;
+		text = strchr(text, ';');
+		if (text)
+			text++;
+		if (player_index == NONE)
+			continue;
+		player = player_get(player_index);
+		if (player->unit_index == NONE)
+		{
+			/* (the first not yet in the game: tried again next tick) */
+			if (!local_player_index)
+				return;
+			continue;
+		}
+		position.x = x;
+		position.y = y;
+		position.z = z;
+		object_set_position(player->unit_index, &position, NULL, NULL);
+		facing.i = cosf(yaw * 0.017453292f) * cosf(pitch * 0.017453292f);
+		facing.j = sinf(yaw * 0.017453292f) * cosf(pitch * 0.017453292f);
+		facing.k = sinf(pitch * 0.017453292f);
+		player_control_set_facing(local_player_index, &facing);
+		platform_log("network test: place: local player %d put at (%.2f %.2f %.2f), facing %.1f %.1f",
+			local_player_index, x, y, z, yaw, pitch);
+	}
+	network_test.placed = TRUE;
+}
+
+/* debug.network_test_camouflage: every player keeps active camouflage from
+then, for 20 seconds (as cheat_active_camouflage gives it) */
+static void network_test_camouflage(
+	void)
+{
+	long start = (long)(network_test.camouflage_time * TICKS_PER_SECOND);
+	struct data_iterator iterator;
+	struct player_datum *player;
+
+	if (game_time_get() < start || game_time_get() >= start + 20 * TICKS_PER_SECOND)
+		return;
+	data_iterator_new(&iterator, player_data);
+	while ((player = (struct player_datum *)data_iterator_next(&iterator)) != NULL)
+	{
+		struct unit_datum *unit;
+
+		if (player->unit_index == NONE)
+			continue;
+		unit = unit_get(player->unit_index);
+		unit->unit.active_camouflage = 1.0f;
+		unit->unit.flags |= FLAG(_unit_active_camouflaged_bit);
+	}
+	if (game_time_get() == start)
+		platform_log("network test: camouflage: every player camouflaged");
+}
+
 /* debug.network_test_melee: in each interval's first second the host brings
 its last player a step in front of its first; from its second to its fifth
 the striking machine's player (the host's in even intervals, the joining
@@ -1075,6 +1420,135 @@ static void network_test_melee(
 	}
 }
 
+#ifdef HALO_GAME_BROWSER
+/* debug.network_test_password: the host's game's password, as Server Setup's
+PASSWORD sets it (its invite link a locked one); a joining machine's, typed
+as the password dialog would once its locked invite asks for it
+(invite_prompt.c; a wrong one is refused, and the invite left).
+debug.network_test_invite_file: the host's invite link written there once it
+has one, for the joining machine's command line */
+static void network_test_password(
+	void)
+{
+	int p2p_invite_link(char *link, int size);
+	void p2p_set_hosting_password(char const *password);
+	int p2p_locked_invite_waiting(void);
+	int p2p_locked_invite_unlock(char const *password);
+	void p2p_locked_invite_cancel(void);
+	char const *password = config_string("debug.network_test_password");
+	char const *file = config_string("debug.network_test_invite_file");
+
+	if (network_test.mode == _network_test_host)
+	{
+		char link[160];
+
+		if (!network_test.password_set && password[0])
+		{
+			network_test.password_set = TRUE;
+			p2p_set_hosting_password(password);
+			platform_log("network test: the game has a password");
+		}
+		if (file[0] && !network_test.invite_written && p2p_invite_link(link, sizeof(link)))
+		{
+			FILE *out = fopen(file, "w");
+
+			network_test.invite_written = TRUE;
+			if (out)
+			{
+				fprintf(out, "%s\n", link);
+				fclose(out);
+			}
+			platform_log("network test: invite written%s", out ? "" : " (the file could not be opened)");
+		}
+	}
+	else if (network_test.mode == _network_test_join && password[0] && p2p_locked_invite_waiting())
+	{
+		boolean opened = (boolean)p2p_locked_invite_unlock(password);
+
+		platform_log("network test: the password was %s", opened ? "taken" : "refused");
+		if (!opened)
+			p2p_locked_invite_cancel();
+	}
+}
+#endif
+
+/* debug.network_test_split_leave: every so often the last split screen
+player still in the game leaves, as Quit on their pause menu does
+(mcc_ui.c's MCC_PAUSE_ACTION_QUIT); with :rejoin, half the interval later
+they join again, as a split screen player joining the game in progress.
+Player 1 never leaves. Called once a second; the times are deadlines, so a
+slow frame that jumps past one second still leaves or joins */
+static void network_test_split_update(
+	void)
+{
+	long interval = (long)(network_test.split_leave_seconds * TICKS_PER_SECOND);
+	long now = game_time_get();
+	short controller;
+
+	/* (a joining machine's players are all joined in its lobby) */
+	if (network_test.local_players < 2 ||
+		(network_test.mode == _network_test_host && network_test.local_players_added < network_test.local_players) ||
+		interval <= 0 || now < interval || !global_network_game_client_get())
+	{
+		return;
+	}
+	/* (a new game: its time starts over) */
+	if (network_test.split_leave_time == 0 || network_test.split_leave_time > now + interval)
+		network_test.split_leave_time = interval;
+	if (now >= network_test.split_leave_time)
+	{
+		network_test.split_leave_time = now + interval;
+		/* (with :first, player 2 first, the players after them staying) */
+		if (network_test.split_first)
+		{
+			for (controller = 1; controller < network_test.local_players; controller++)
+			{
+				if (!network_test.split_out[controller])
+					break;
+			}
+			if (controller >= network_test.local_players)
+				controller = 0;
+		}
+		else
+		{
+			for (controller = network_test.local_players - 1; controller > 0; controller--)
+			{
+				if (!network_test.split_out[controller])
+					break;
+			}
+		}
+		if (controller > 0)
+		{
+			boolean split_screen = local_player_count() > 1;
+
+			platform_log("network test: split screen player %d leaves (local players %d)", controller + 1,
+				(int)local_player_count());
+			network_game_client_local_player_quit(controller);
+			if (split_screen)
+				player_ui_local_player_left_multiplayer_game(controller);
+			network_test.split_out[controller] = TRUE;
+			network_test.split_left = controller;
+			network_test.split_rejoin_time = now + interval / 2;
+		}
+	}
+	if (network_test.split_rejoin && network_test.split_left > 0 && now >= network_test.split_rejoin_time)
+	{
+		controller = network_test.split_left;
+		if (network_game_client_add_player(global_network_game_client_get(), controller))
+		{
+			player_ui_local_player_joined_multiplayer_game(controller);
+			network_test.split_out[controller] = FALSE;
+			platform_log("network test: split screen player %d joins again (local players %d)", controller + 1,
+				(int)local_player_count());
+		}
+		else
+		{
+			platform_log("network test: split screen player %d could not join again", controller + 1);
+		}
+		network_test.split_left = 0;
+	}
+}
+
 void network_test_update(
 	boolean main_menu_loaded,
 	real seconds)
@@ -1095,11 +1569,51 @@ void network_test_update(
 		}
 		return;
 	}
+#ifdef HALO_GAME_BROWSER
+	network_test_password();
+#endif
+	/* (the host's reachability, as its menus show it, logged as it changes) */
+	if (network_test.mode == _network_test_host)
+	{
+		int p2p_hosting_status(char *text, int size);
+		static char shown[192];
+		char status[192];
+
+		if (p2p_hosting_status(status, sizeof(status)) && strcmp(status, shown))
+		{
+			snprintf(shown, sizeof(shown), "%s", status);
+			platform_log("network test: host status: %s", status);
+		}
+	}
 	if (network_test.mode == _network_test_download)
 	{
 		network_test_download(main_menu_loaded);
 		return;
 	}
+#ifdef HALO_GAME_BROWSER
+	if (network_test.mode == _network_test_fetch)
+	{
+		/* (the intro movie skipped first, as a button press does) */
+		if (bink_playback_in_progress())
+		{
+			bink_playback_stop();
+			return;
+		}
+		map_share_fetch_update(main_menu_loaded, seconds);
+		return;
+	}
+	if (network_test.mode == _network_test_monitor)
+	{
+		/* (the intro movie skipped first, as a button press does) */
+		if (bink_playback_in_progress())
+		{
+			bink_playback_stop();
+			return;
+		}
+		net_monitor_update(main_menu_loaded, seconds);
+		return;
+	}
+#endif
 	if (network_test.mode == _network_test_find)
 	{
 		if (main_menu_loaded)
@@ -1133,10 +1647,14 @@ void network_test_update(
 			else if (network_test.download_started && browser_screen_active() &&
 				(long)(network_test.menu_seconds / 5.0f) != (long)((network_test.menu_seconds - seconds) / 5.0f))
 			{
-				struct browser_game games[16];
-				int count = browser_get_games(games, 16);
+				static char const *const states[] = { "answered", "waiting", "offline", "none" };
+				static struct browser_game games[BROWSER_MAXIMUM_GAMES];
+				int count = browser_get_games(games, BROWSER_MAXIMUM_GAMES);
+				int status = browser_list_status();
 				int index;
 
+				platform_log("network test: browse: list %s, %d games",
+					status >= 0 && status < (int)NUMBEROF(states) ? states[status] : "?", count);
 				for (index = 0; index < count; index++)
 				{
 					char name[BROWSER_NAME_LENGTH + 1];
@@ -1145,8 +1663,26 @@ void network_test_update(
 					for (character = 0; character < BROWSER_NAME_LENGTH && games[index].name[character]; character++)
 						name[character] = games[index].name[character] < 127 ? (char)games[index].name[character] : '?';
 					name[character] = 0;
-					platform_log("network test: browse: %s ping %s%d", name, games[index].ping_estimated ? "~" : "",
-						games[index].ping);
+					/* (the invite's first digits, as the host's own log shows them) */
+					platform_log("network test: browse: %s (%.8s...) ping %s%d (%s%s)", name, games[index].invite,
+						games[index].ping_estimated ? "~" : "", games[index].ping, games[index].direct ? "direct" : "list",
+						games[index].locked ? ", password" : "");
+				}
+				{
+					boolean browser_screen_debug_game(long index, char *text, long size);
+					void browser_screen_debug_join(long index);
+					char line[384];
+
+					/* (as the screen shows each: its map's name and tag, and
+					what stops a join) */
+					for (index = 0; browser_screen_debug_game(index, line, sizeof(line)); index++)
+						platform_log("network test: browse: game %d: %s", index, line);
+					if (network_test.browse_join && !network_test.browse_joined && index > 0)
+					{
+						network_test.browse_joined = TRUE;
+						platform_log("network test: browse: joining game 0");
+						browser_screen_debug_join(0);
+					}
 				}
 			}
 		}
@@ -1179,6 +1715,12 @@ void network_test_update(
 	game's time starts over) */
 	if (game_engine_running() && !main_menu_loaded)
 		network_test.played = TRUE;
+#if HALO_AI_NAV
+	/* (debug: HALO_AI_NAV_TEST, the map's navigation tested in this game:
+	port/linux/game/ai_nav.c) */
+	if (game_engine_running() && !main_menu_loaded)
+		ai_nav_test_update();
+#endif
 	if (game_in_progress() && game_time_get() < network_test.logged_time)
 		network_test.logged_time = 0;
 #ifdef HALO_GAME_BROWSER
@@ -1192,6 +1734,11 @@ void network_test_update(
 	{
 		network_test.logged_time = game_time_get();
 		network_test_log_players();
+		if ((network_test.mode == _network_test_host || network_test.mode == _network_test_join) &&
+			network_test.split_leave_seconds > 0.0f)
+		{
+			network_test_split_update();
+		}
 		if (network_test.shoot_interval > 0.0f &&
 			game_time_get() % MAX(1, (long)(network_test.shoot_interval * TICKS_PER_SECOND)) < TICKS_PER_SECOND)
 		{
@@ -1207,9 +1754,19 @@ void network_test_update(
 
 			network_test_gather(network_test.vehicle_time > 0.0f && game_time_get() >= vehicle_time - 2 * TICKS_PER_SECOND);
 		}
+		if (network_test.items_interval > 0.0f &&
+			game_time_get() % MAX(1, (long)(network_test.items_interval * TICKS_PER_SECOND)) < TICKS_PER_SECOND)
+		{
+			network_test_log_items();
+		}
 		if (network_test.pickup_time > 0.0f)
 		{
 			long pickup_time = (long)(network_test.pickup_time * TICKS_PER_SECOND);
+			long every = (long)(network_test.pickup_every * TICKS_PER_SECOND);
+
+			/* (debug.network_test_pickup_every: the last of the pickups so far) */
+			if (every > 0 && game_time_get() > pickup_time)
+				pickup_time += (game_time_get() - pickup_time) / every * every;
 
 			/* (two weapons first: picking up a third swaps) */
 			if (network_test.mode == _network_test_host && game_time_get() >= pickup_time - 3 * TICKS_PER_SECOND &&
@@ -1285,6 +1842,9 @@ void network_test_update(
 			if (game_time_get() >= interval && game_time_get() % interval < TICKS_PER_SECOND)
 				network_test_fall();
 		}
+		network_test_place();
+		if (network_test.camouflage_time > 0.0f)
+			network_test_camouflage();
 		if (network_test.mode == _network_test_host && network_test.vehicle_time > 0.0f)
 		{
 			long enter_time = (long)(network_test.vehicle_time * TICKS_PER_SECOND);
@@ -1322,6 +1882,22 @@ void network_test_update(
 				"ui\\shell\\multiplayer_game\\pause_game\\2p_pause_game" :
 				"ui\\shell\\multiplayer_game\\pause_game\\1p_pause_game", NONE, NULL, 0, NONE, NONE, NONE);
 		}
+#ifdef HALO_GAME_BROWSER
+		/* debug.network_test_moderate: the host's Moderation action on its
+		first other player, as the pause menu's MODERATION takes it */
+		if (network_test.mode == _network_test_host && network_test.moderate[0] && !network_test.moderated &&
+			game_time_get() >= (long)(network_test.moderate_time * TICKS_PER_SECOND))
+		{
+			extern boolean moderation_screen_test_act(char const *action, char *status, long status_size);
+			char status[128];
+
+			network_test.moderated = TRUE;
+			if (moderation_screen_test_act(network_test.moderate, status, sizeof(status)))
+				platform_log("network test: moderation %s: %s", network_test.moderate, status);
+			else
+				platform_log("network test: moderation %s: not taken", network_test.moderate);
+		}
+#endif
 		/* debug.network_test_team_change: every so often a player of each
 		machine asks to change teams, as the pause menu's CHANGE TEAMS does
 		(team_change.c); the joining machine's half an interval later */
@@ -1436,6 +2012,9 @@ void network_test_update(
 		if (network_test_variant(network_test.variant_index + 1, NULL, 0))
 		{
 			network_test.variant_index++;
+			/* (the list's next map; its last for the games past them) */
+			if (network_test.map_entry + 1 < network_test_map_count())
+				network_test.map_entry++;
 			network_test.started = FALSE;
 			network_test.map_set = FALSE;
 			network_test.setup_seconds = 0.0f;
@@ -1451,7 +2030,9 @@ void network_test_update(
 		}
 	}
 
-	if (!main_menu_loaded)
+	/* The real menu waits for profile enumeration before accepting input.
+	Starting a lobby sooner can block its join on the profile mutex. */
+	if (!main_menu_loaded || filesystem_check_thread_is_active())
 		return;
 	/* the intro movie skipped first, as a button press does: the movie
 	holds the texture cache's spare memory, which starting the map
@@ -1473,13 +2054,28 @@ void network_test_update(
 	case _network_test_host:
 		if (!network_test.set_up)
 		{
-			char map[64];
+			char map[128];
 
 			network_test.set_up = TRUE;
-			network_test_map(0, map, sizeof(map));
+			network_test.map_entry = 0;
+			/* (a rotation with no map installed here isn't started) */
+			if (!network_test_playable_map(map, sizeof(map)))
+			{
+				platform_log("network test: not hosted: none of the maps %s is installed here", network_test.map_name);
+				exit(2);
+			}
 			main_set_multiplayer_map_name(map);
 			player_ui_fast_setup_network_server();
 			platform_log("network test: hosting %s", map);
+			/* (a server that could not be made, its port taken by another
+			copy or program: said, and the test stopped. Waiting left the
+			menus up until the test's time limit, and a scripted player
+			there wandered into them) */
+			if (!global_network_game_server_get())
+			{
+				platform_log("network test: not hosted: its server could not be made (the port taken by another copy?)");
+				exit(2);
+			}
 		}
 		else if (!network_test.started)
 		{
@@ -1489,28 +2085,48 @@ void network_test_update(
 			if (!network_test.map_set && network_test.setup_seconds >= 1.0f && global_network_game_server_get())
 			{
 				char path[128];
-				char map[64];
 				char variant_name[64];
 				struct game_variant variant;
 
-				/* (a level of its own path, else a multiplayer map's name) */
-				network_test_map(network_test.variant_index, map, sizeof(map));
-				if (strchr(map, '\\') || strchr(map, '@'))
-					snprintf(path, sizeof(path), "%s", map);
-				else
-					snprintf(path, sizeof(path), "levels\\test\\%s\\%s", map, map);
+				/* (a level of its own path, else a multiplayer map's name;
+				one not installed here skipped) */
+				if (!network_test_playable_map(path, sizeof(path)))
+				{
+					platform_log("network test: not hosted: none of the maps %s is installed here", network_test.map_name);
+					exit(2);
+				}
 				network_test_variant(network_test.variant_index, variant_name, sizeof(variant_name));
 				if (!strcmp(variant_name, "coop"))
 				{
 					/* (the Map screen's co-op: menu_functions.c) */
 					extern boolean ui_widget_port_cooperative_level_choose(char const *map_name, short difficulty);
+					extern boolean ui_widget_port_mcc_cooperative_level_choose(char const *map_name, short difficulty);
 
-					if (!ui_widget_port_cooperative_level_choose(path, _game_difficulty_level_normal))
+					/* Exercise the same independent MCC route as its campaign menu. */
+					if (!(mcc_level_name(path) ?
+						ui_widget_port_mcc_cooperative_level_choose(path, _game_difficulty_level_normal) :
+						ui_widget_port_cooperative_level_choose(path, _game_difficulty_level_normal)))
 						platform_log("network test: %s is not a campaign level, for co-op", path);
 					platform_log("network test: game %d, co-op", network_test.variant_index + 1);
 				}
 				else
 				{
+					/* (a map the menus refuse a hosted game, one on Chupathingy
+					maps' blacklist: said, and the game quit, as the menus' list
+					would stay) */
+					{
+						extern boolean cache_files_map_host_refused(char const *map_name, char *message, long size);
+						extern void map_repo_game_refresh_wait(int milliseconds);
+						char refused[320];
+
+						/* (the repository's answer in, or ten seconds given it) */
+						map_repo_game_refresh_wait(10000);
+						if (cache_files_map_host_refused(path, refused, sizeof(refused)))
+						{
+							platform_log("network test: not hosted: %s", refused);
+							exit(2);
+						}
+					}
 					network_game_server_change_map_name(global_network_game_server_get(), path);
 					/* the variant, as picking the game settings does */
 					variant = *game_engine_get_variant_by_name(&variant, variant_name);
@@ -1519,6 +2135,23 @@ void network_test_update(
 					if (network_test.score_to_win > 0)
 						variant.universal_variant.score_to_win = network_test.score_to_win;
 					player_ui_set_game_variant(&variant);
+#ifdef HALO_GAME_BROWSER
+					/* (a game modes layer built-in: its PC options and further
+					options too, as choosing it in the menus gives them) */
+					{
+						long builtin = game_mode_builtin_named(variant_name);
+
+						if (builtin != NONE)
+						{
+							struct game_variant_options options;
+							byte modes[16];
+
+							game_mode_builtin_options(builtin, &variant, &options, modes);
+							player_ui_set_game_variant_options(&options);
+							player_ui_set_game_mode_options(modes);
+						}
+					}
+#endif
 					network_game_server_change_game_variant(global_network_game_server_get(), &variant);
 				}
 				network_test.map_set = TRUE;
@@ -1545,7 +2178,25 @@ void network_test_update(
 			{
 				network_test.team_set = network_game_client_split_teams();
 			}
-			if (network_test.setup_seconds >= network_test.start_delay)
+			/* (and not before the map and the game variant are set: a host
+			whose server could not be made started the fast setup's game, of
+			no game type, where the players spawn with no weapons or
+			grenades; it now stops, above) */
+			/* (debug.network_test_lobby_map: the host's second map, picked once
+			another machine is in the lobby; the start waits its delay again) */
+			if (network_test.map_set && network_test.lobby_map[0] && !network_test.lobby_map_set &&
+				global_network_game_server_get() &&
+				network_game_server_machine_count(global_network_game_server_get()) >= 2 &&
+				(network_test.lobby_seconds += seconds) >= 10.0f)
+			{
+				network_test.lobby_map_set = TRUE;
+				main_set_multiplayer_map_name(network_test.lobby_map);
+				network_game_server_change_map_name(global_network_game_server_get(), network_test.lobby_map);
+				platform_log("network test: the lobby's map changed to %s", network_test.lobby_map);
+				network_test.setup_seconds = 0.0f;
+			}
+			if (network_test.setup_seconds >= network_test.start_delay && network_test.map_set &&
+				(!network_test.lobby_map[0] || network_test.lobby_map_set))
 			{
 				network_test.started = TRUE;
 				/* Renderer-regression captures need the same spawn and item
@@ -1604,7 +2255,7 @@ void network_test_update(
 			network_test.joined = TRUE;
 			ui_widgets_close_all();
 			ui_widget_load_by_name_or_tag(
-				"ui\\shell\\main_menu\\multiplayer_type_select\\connected\\pregame\\connected_pregame_screen",
+				pc_menus_screen("ui\\shell\\main_menu\\multiplayer_type_select\\connected\\pregame\\connected_pregame_screen"),
 				NONE, NULL, NONE, NONE, NONE, NONE);
 			platform_log("network test: joining");
 		}
@@ -1612,7 +2263,17 @@ void network_test_update(
 		{
 			network_test.joined_seconds += seconds;
 			if (network_test.joined_seconds >= 3.0f && global_network_game_client_get())
+			{
 				network_test.player_added = TRUE;
+				/* (the probe: as OpenCE's client asks for a package it lacks,
+				in the lobby; the host's answer is in its log and ours) */
+				if (network_test.mcc_request && !network_test.mcc_requested)
+				{
+					network_test.mcc_requested = TRUE;
+					if (!network_distributed_mcc_share_request("mcc_maps\\probe\\probe"))
+						platform_log("network test: the MCC package request was not sent (no MCC messages at this number)");
+				}
+			}
 		}
 		/* (the other team from the host's player: a team game needs both) */
 		else if (network_test.player_added && !network_test.team_set)

@@ -288,6 +288,12 @@ symbols in this file:
 #ifdef HALO_64BIT
 #include "cseries/cseries_windows.h"
 #endif
+#include "mcc_scripts.h"
+#include "lua_scripting.h" /* port: Lua's execute_script functions */
+
+/* port: bipeds.c's; cheats.c's (hs_evaluate_set) */
+extern boolean rider_ejection;
+void cheats_map_set_rider_ejection(boolean value);
 
 /* ---------- constants */
 
@@ -347,14 +353,15 @@ enum
 #define hs_syntax_get(expression_index) \
 	((struct hs_syntax_node *)datum_get(hs_syntax_data, (expression_index)))
 
+/* port: MCC selects its own checked stack end; native limits are unchanged. */
 /* a thread is valid when it lies inside the thread data array and its stack pointer and
    the fill mark of its topmost frame lie inside its own inline stack buffer */
 #define valid_thread(thread) \
 	((byte *)(thread)>=(byte *)xbox_pointer(hs_thread_data->data) && \
 	(byte *)(thread)<(byte *)xbox_pointer(hs_thread_data->data)+hs_thread_data->count*hs_thread_data->size && \
 	(byte *)(thread)->stack>=(thread)->stack_data && \
-	(byte *)(thread)->stack<(thread)->stack_data+HS_THREAD_STACK_SIZE && \
-	(thread)->stack->data+(thread)->stack->size<=(thread)->stack_data+HS_THREAD_STACK_SIZE)
+	(byte *)(thread)->stack<mcc_hs_stack_end(thread) && \
+	(thread)->stack->data+(thread)->stack->size<=mcc_hs_stack_end(thread))
 
 #define HS_GLOBAL_DESIGNATOR_IS_EXTERNAL(designator) \
 	TEST_FLAG((designator), _hs_global_external_bit)
@@ -404,6 +411,38 @@ typedef void (*hs_inspection_procedure)(
 	long value,
 	char *buffer);
 
+/* port: a PowerPC (and 32-bit ARM, whose VFP loads fault the same) takes
+an exception on a misaligned float. There a script's stack keeps its frames
+and allocations on 4 bytes (hs_stack_push, hs_stack_allocate), and its reals
+are read and written through copies; elsewhere they are read in place, as
+the Xbox read them. devkitPPC defines __PPC__ (not __powerpc__), so all the
+names are checked. */
+#if defined(__powerpc__) || defined(__ppc__) || defined(__PPC__) || defined(_ARCH_PPC) || defined(_M_PPC) || \
+	defined(__arm__)
+#define HS_ALIGNED_STACK 1
+static __inline real hs_real_get(
+	void const *address)
+{
+	real value;
+
+	memcpy(&value, address, sizeof(value));
+
+	return value;
+}
+
+static __inline void hs_real_set(
+	void *address,
+	real value)
+{
+	memcpy(address, &value, sizeof(value));
+
+	return;
+}
+#else
+#define hs_real_get(address) (*(real const *)(address))
+#define hs_real_set(address, value) (*(real *)(address) = (value))
+#endif
+
 /* ---------- structures */
 
 struct hs_runtime_globals
@@ -427,6 +466,11 @@ struct hs_global_datum
 	short unused;
 	long value;
 };
+
+#ifdef HALO_CONSOLE_SCRIPT_WAIT_LOG
+/* (2 minutes of game ticks) */
+#define HS_SCRIPT_WAIT_LOG_TICKS (2*60*30)
+#endif
 
 struct hs_thread_datum
 {
@@ -492,6 +536,8 @@ static long hs_real_to_short(
 	long r);
 static long hs_real_to_long(
 	long r);
+static long hs_short_to_long(
+	long s);
 static long hs_long_to_short(
 	long l);
 static long hs_object_name_to_object_list(
@@ -564,6 +610,8 @@ struct data_array *hs_thread_data;
 extern struct data_array *hs_syntax_data;
 extern short const hs_external_global_count;
 extern long const hs_function_table_count;
+/* port: Halo's functions and Stubbs mode's (hs.c) */
+long hs_function_count(void);
 extern short const hs_type_sizes[NUMBER_OF_HS_TYPES];
 boolean debug_scripting;
 unsigned long hs_debug_data[BIT_VECTOR_SIZE_IN_LONGS(MAXIMUM_TRIGGER_VOLUMES_PER_SCENARIO)];
@@ -673,7 +721,10 @@ hs_typecasting_procedure typecasting_procedures[NUMBER_OF_HS_TYPES][NUMBER_OF_HS
 		NULL, NULL, NULL, NULL,
 		NULL, NULL,
 		hs_real_to_long,
-		NULL,
+		/* port: a short where a long is wanted, sign-extended. Retail had
+		none, so its compiler refused one and a map's script holding one was
+		refused at load; scripts made with later tools pass them */
+		hs_short_to_long,
 		hs_long_to_short,
 	},
 	{ NULL }, /* string */
@@ -753,6 +804,29 @@ boolean debug_trigger_volumes;
 
 /* ---------- public code */
 
+#include "mcc_cache.h"
+#if !defined(HALO_MCC) || !HALO_MCC
+/* port: no MCC maps in this build (HALO_MCC): the native threads and
+evaluation, as before */
+#define mcc_hs_stack_end(thread) ((thread)->stack_data+HS_THREAD_STACK_SIZE)
+#define mcc_hs_threads_activate() ((void)0)
+#define mcc_hs_release_thread(thread_index) ((void)0)
+#define mcc_hs_if_tail(function, thread_index, initialize) FALSE
+#define mcc_hs_script_evaluate(script_index, thread_index, initialize) FALSE
+#define mcc_hs_parameter_evaluate(thread_index, node, destination) FALSE
+#define mcc_hs_parameter_set(thread_index, variable, initialize) FALSE
+#define mcc_hs_speed_reconcile(designator, write) ((void)0)
+#else
+#include "mcc_script_threads.inl" /* port: MCC-only bounded thread storage. */
+#include "mcc_script_runtime.inl"
+#endif
+#include "hs_library_external.h" /* port: (hs_object_create, below) */
+/* port: (in every build: hs_cast asks Stubbs mode for a name placed on
+demand, and a console's header gives the empty one) */
+#include "stubbs_mode.h" /* port: port/linux/game/stubbs_mode.c */
+#include "stubbs_functions.h" /* port: port/linux/game/stubbs_functions.c */
+#include "opensauce_scripts.h" /* port: port/linux/game/opensauce_scripts.c */
+
 void hs_runtime_initialize(
 	void)
 {
@@ -794,6 +868,8 @@ void hs_runtime_initialize_for_new_map(
 {
 	long internal_thread_index;
 
+	/* port: select the MCC-owned array only after its cache was accepted. */
+	mcc_hs_threads_activate();
 	data_make_valid(hs_thread_data);
 	hs_runtime_globals.initialized = TRUE;
 	hs_runtime_globals.executing_thread_index = NONE;
@@ -861,6 +937,17 @@ void hs_runtime_initialize_for_new_map(
 		}
 
 		hs_thread_delete(internal_thread_index);
+
+		/* port: OpenSauce's and Halo PC's globals an OpenSauce map's scripts
+		use, after the scenario's, at their starting values (none on any
+		other map: port/linux/game/opensauce_scripts.c) */
+		for (global_index = 0; global_index<opensauce_script_global_count(); global_index++)
+		{
+			global_datum_index = hs_external_global_count+scenario->hs_globals.count+global_index;
+			datum_new_at_index(hs_global_data, DATUM_INDEX_NEW(global_datum_index, 0xaced));
+			global_datum = datum_get(hs_global_data, global_datum_index);
+			global_datum->value = opensauce_script_global_initial(global_index);
+		}
 
 		for (script_index = 0;
 			script_index<scenario->hs_scripts.count;
@@ -932,7 +1019,15 @@ static char const *expression_get_function_name(
 			expression_index != thread->stack->expression_index)
 		{
 			/* port: an index past the table (a damaged map's) names none */
-			if ((word)syntax_node->index>=hs_function_table_count)
+			{
+				struct hs_function_definition *mcc_function = mcc_script_function(syntax_node->index);
+				if (mcc_function)
+					return mcc_function->name;
+				mcc_function = lua_scripting_hs_function(syntax_node->index);
+				if (mcc_function)
+					return mcc_function->name;
+			}
+			if ((word)syntax_node->index>=hs_function_count())
 				return "(corrupt function)";
 
 			return hs_function_get((word)syntax_node->index)->name;
@@ -974,6 +1069,36 @@ boolean hs_runtime_waiting_on_call(
 	caller = hs_syntax_get(frame->previous->expression_index);
 
 	return !TEST_FLAG(caller->flags, _hs_syntax_node_script_bit) && caller->function_index == _hs_function_sleep_until;
+}
+
+/* port: a map's own script global by its name (the case kept), for a Lua
+script's get_global and set_global (port/linux/game/lua_chimera_api.c, as
+Chimera's read_global): its type, _hs_unparsed for none, and where its
+value is kept */
+short hs_runtime_scenario_global(
+	char const *name,
+	long **value)
+{
+	struct scenario *scenario;
+	short global_index;
+
+	*value = NULL;
+	if (!hs_runtime_globals.initialized || global_scenario_index==NONE || !hs_global_data || !name)
+		return _hs_unparsed;
+	scenario = global_scenario_get();
+	for (global_index = 0; global_index<scenario->hs_globals.count; global_index++)
+	{
+		struct hs_global const *global = TAG_BLOCK_GET_ELEMENT(&scenario->hs_globals, global_index, struct hs_global);
+		struct hs_global_datum *datum;
+
+		if (strcmp(name, global->name))
+			continue;
+		/* (as hs_global_evaluate finds it) */
+		datum = (struct hs_global_datum *)datum_get(hs_global_data, global_index+hs_external_global_count);
+		*value = &datum->value;
+		return global->type;
+	}
+	return _hs_unparsed;
 }
 
 char const *hs_runtime_get_executing_thread_name(
@@ -1212,6 +1337,11 @@ void hs_runtime_port_shift_sleep_times(
 	}
 }
 
+#ifndef HALO_CONSOLE_NO_FORGE
+/* port/linux/game/forge.h's */
+boolean forge_mission_off(void);
+#endif
+
 void hs_runtime_update(
 	void)
 {
@@ -1233,6 +1363,12 @@ void hs_runtime_update(
 			/* port: a court's scripts, off in a Bomb game, which plays the
 			court's game itself (game_engine_bomb.c, bomb_courts) */
 			if (thread->type==_hs_thread_type_script && game_engine_bomb_scripts_off())
+				continue;
+#endif
+#ifndef HALO_CONSOLE_NO_FORGE
+			/* port: a campaign mission's scripts, off in a Forge game on it
+			(port/linux/game/forge_ai.inc), which places its own AI */
+			if (thread->type==_hs_thread_type_script && forge_mission_off())
 				continue;
 #endif
 			if (thread->sleep_until>=0 && thread->sleep_until<=time)
@@ -1278,7 +1414,16 @@ long hs_runtime_evaluate(
 				return NONE;
 			}
 
-			return thread->result;
+			/* port: an expression that is done at once (a constant, a
+			global, or a call a map's scripts may not make, which
+			hs_scenario_functions_check skips) leaves no frame to run: its
+			thread is let go here. It was kept, and hs_runtime_update then
+			ran a console command with nothing on its stack (a halt in
+			hs_thread_main, as from SPV3's menu scripts) */
+			result = thread->result;
+			hs_thread_delete(thread_index);
+
+			return result;
 		}
 
 		error(_error_silent, "there are not enough threads to execute that command.");
@@ -1376,6 +1521,7 @@ static long hs_thread_new(
 static void hs_thread_delete(
 	long thread_index)
 {
+	mcc_hs_release_thread(thread_index);
 	match_assert("c:\\halo\\SOURCE\\hs\\hs_runtime.c", 0x290,
 		hs_thread_get(thread_index)->type!=_hs_thread_type_script);
 
@@ -1391,13 +1537,19 @@ static boolean hs_stack_push(
 	struct hs_stack_frame *new_frame = (struct hs_stack_frame *)
 		((byte *)thread->stack+thread->stack->size+sizeof(struct hs_stack_frame));
 
+#ifdef HS_ALIGNED_STACK
+	/* port: the frame on 4 bytes (HS_ALIGNED_STACK) */
+	new_frame = (struct hs_stack_frame *)(((size_t)new_frame+3) & ~(size_t)3);
+#endif
+
+	/* port: MCC uses its own bound; Xbox/CE keep the inline stack limit. */
 	match_hs_assert("c:\\halo\\SOURCE\\hs\\hs_runtime.c", 0x35e, thread_index,
-		(byte *) (new_frame+1)<thread->stack_data+HS_THREAD_STACK_SIZE,
+		(byte *) (new_frame+1)<mcc_hs_stack_end(thread),
 		"stack overflow.");
 
 	/* port: a frame past the thread's stack isn't pushed (it would be
 	written over the next thread's datum): the thread is ended instead */
-	if ((byte *)(new_frame+1)>=thread->stack_data+HS_THREAD_STACK_SIZE ||
+	if ((byte *)(new_frame+1)>=mcc_hs_stack_end(thread) ||
 		TEST_FLAG(thread->flags, _hs_thread_stack_overflow_bit))
 	{
 		hs_stack_overflow(thread_index);
@@ -1492,12 +1644,29 @@ static void hs_stack_pop(
 	return;
 }
 
+#ifdef HALO_CONSOLE_CHECKPOINT_TRACE
+static boolean hs_trace_script(
+	struct hs_script const *script);
+#endif
+
 static void hs_wake(
 	long thread_index)
 {
 	struct hs_thread_datum *thread;
 
 	thread = datum_get(hs_thread_data, thread_index);
+#ifdef HALO_CONSOLE_CHECKPOINT_TRACE
+	if (thread->type==_hs_thread_type_script && thread->script_index>=0 &&
+		thread->script_index<global_scenario_get()->hs_scripts.count)
+	{
+		struct hs_script *woken = TAG_BLOCK_GET_ELEMENT(&global_scenario_get()->hs_scripts,
+			thread->script_index, struct hs_script);
+
+		if (hs_trace_script(woken))
+			error(_error_silent, "script %.32s: woken at tick %ld (it slept until %ld)", woken->name,
+				(long)game_time_get(), thread->sleep_until);
+	}
+#endif
 	if (thread->sleep_until != NONE)
 	{
 		thread->sleep_until = 0;
@@ -1757,6 +1926,12 @@ static long hs_real_to_long(
 	return (long)*(real *)&r;
 }
 
+static long hs_short_to_long(
+	long s)
+{
+	return (long)*HS_SLOT(short, &s);
+}
+
 static long hs_long_to_short(
 	long l)
 {
@@ -1822,6 +1997,12 @@ boolean hs_can_cast(
 {
 	short object_type;
 
+	{
+		/* port: MCC-only AI casts and signed integer widening. */
+		if (mcc_script_can_cast(actual_type, desired_type))
+			return TRUE;
+	}
+
 	match_assert("c:\\halo\\SOURCE\\hs\\hs_runtime.c", 0x5a4,
 		actual_type==_hs_passthrough || hs_type_valid(actual_type));
 	match_assert("c:\\halo\\SOURCE\\hs\\hs_runtime.c", 0x5a5,
@@ -1874,6 +2055,12 @@ long hs_cast(
 	short desired_type,
 	long value)
 {
+	{
+		/* port: MCC-only AI casts and signed integer widening. */
+		if (mcc_script_can_cast(actual_type, desired_type))
+			return mcc_script_cast(actual_type, desired_type, value);
+	}
+
 	match_hs_assert("c:\\halo\\SOURCE\\hs\\hs_runtime.c", 0x5d8, thread_index,
 		hs_can_cast(actual_type, desired_type), "bad typecast.");
 
@@ -1884,7 +2071,24 @@ long hs_cast(
 		if (!HS_TYPE_IS_OBJECT(desired_type))
 			return typecasting_procedures[desired_type][actual_type](value);
 		else if (HS_TYPE_IS_OBJECT_NAME(actual_type))
-			return object_index_from_name_index((short)value);
+		{
+			long object_index = object_index_from_name_index((short)value);
+
+#if defined(HALO_MAP_LIST) && !defined(HALO_XBOX_CONSOLE)
+			/* port: a Stubbs script names a unit its map places only on
+			demand (a10's spare zombies for the whistle lesson, placed
+			"not automatically" and handed straight to ai_attach): such a
+			unit is created as its name is first used (Stubbs mode only:
+			port/linux/game/stubbs_functions.c) */
+			if (object_index == NONE && desired_type == _hs_type_unit && stubbs_mode_active() &&
+				stubbs_functions_name_placed_on_demand((short)value))
+			{
+				hs_object_create((short)value);
+				object_index = object_index_from_name_index((short)value);
+			}
+#endif
+			return object_index;
+		}
 	}
 
 	return value;
@@ -2128,7 +2332,8 @@ void hs_evaluate_logical(
 	}
 	else
 	{
-		boolean argument = *value;
+		/* port: hs_evaluate wrote a whole slot; a big-endian one keeps its boolean last (HS_SLOT) */
+		boolean argument = *HS_SLOT(boolean, value);
 
 		if (and)
 			*result = *result && argument;
@@ -2221,6 +2426,8 @@ void hs_evaluate_set(
 		NULL;
 	short type;
 	long global_index;
+	if (mcc_hs_parameter_set(thread_index, variable, initialize))
+		return;
 
 	/* port: a variable that isn't a global's name ends the thread: its
 	index would pick the global (the external one too) written through. Only
@@ -2262,6 +2469,15 @@ void hs_evaluate_set(
 		hs_global_reconcile_write((short)variable->data);
 		if (type==_hs_type_object_list)
 			object_list_add_reference(hs_global_evaluate((short)variable->data));
+		/* port: rider_ejection as the map's own scripts set it, which a
+		client in another's game keeps (cheats_network_client_enforce); the
+		console's sets are the player's, not the map's */
+		if (thread->type!=_hs_thread_type_console_command &&
+			HS_GLOBAL_DESIGNATOR_IS_EXTERNAL(variable->data) &&
+			hs_global_external_get(HS_GLOBAL_DESIGNATOR_TO_INDEX((short)variable->data))->address==&rider_ejection)
+		{
+			cheats_map_set_rider_ejection(rider_ejection);
+		}
 
 		hs_return(thread_index, hs_global_evaluate((short)variable->data));
 	}
@@ -2337,33 +2553,35 @@ void hs_evaluate_arithmetic(
 	}
 	else
 	{
-		real argument = *value;
+		real argument = hs_real_get(value);
 
 		if (*argument_index==0)
 		{
-			*result = argument;
+			hs_real_set(result, argument);
 		}
 		else
 		{
+			/* (the result read where each case reads it, so the Xbox's
+			and the desktop's code is as before) */
 			switch (function_index)
 			{
 			case _hs_function_plus:
-				*result = *result+argument;
+				hs_real_set(result, hs_real_get(result)+argument);
 				break;
 			case _hs_function_minus:
-				*result = *result-argument;
+				hs_real_set(result, hs_real_get(result)-argument);
 				break;
 			case _hs_function_times:
-				*result = *result*argument;
+				hs_real_set(result, hs_real_get(result)*argument);
 				break;
 			case _hs_function_divide:
-				*result = *result/argument;
+				hs_real_set(result, hs_real_get(result)/argument);
 				break;
 			case _hs_function_min:
-				*result = MIN(*result, argument);
+				hs_real_set(result, MIN(hs_real_get(result), argument));
 				break;
 			case _hs_function_max:
-				*result = MAX(*result, argument);
+				hs_real_set(result, MAX(hs_real_get(result), argument));
 				break;
 			default:
 				display_assert(NULL, "c:\\halo\\source\\hs\\hs_library_internal_runtime.h", 0x111, TRUE);
@@ -2382,7 +2600,7 @@ void hs_evaluate_arithmetic(
 	}
 	else
 	{
-		*(real *)&result_long = *result;
+		*(real *)&result_long = hs_real_get(result);
 
 		hs_return(thread_index, result_long);
 	}
@@ -2413,10 +2631,17 @@ void hs_evaluate_object_cast_up(
 	}
 	else if (*object_index!=NONE)
 	{
-		struct object_datum *object = object_get(*object_index);
+		/* port: an object a script kept after it was deleted casts to
+		none, as a none object does, rather than halting the game
+		(#1829); a live object is cast as before */
+		struct object_datum *object = object_try_and_get(*object_index);
 		short object_type = function_index-_hs_function_inspect;
 
-		if (TEST_FLAG((short)hs_object_type_masks[object_type], object->object.type))
+		if (!object)
+		{
+			hs_return(thread_index, NONE);
+		}
+		else if (TEST_FLAG((short)hs_object_type_masks[object_type], object->object.type))
 		{
 			hs_return(thread_index, *object_index);
 		}
@@ -2467,8 +2692,10 @@ void hs_evaluate_begin_random(
 			*argument_count += 1;
 		}
 
+		/* port: one long holds LONG_BITS choices, so a list of that
+		many fits the mask this function already allocates */
 		match_assert("c:\\halo\\source\\hs\\hs_library_internal_runtime.h", 0x50,
-			*argument_count<LONG_BITS);
+			*argument_count<=LONG_BITS);
 
 		csmemset(evaluated, 0, BIT_VECTOR_SIZE_IN_BYTES(*argument_count));
 	}
@@ -2638,6 +2865,17 @@ void hs_evaluate_sleep_until(
 			{
 				thread->sleep_until = MIN(*timeout+*start_time, thread->sleep_until);
 			}
+#ifdef HALO_CONSOLE_SCRIPT_WAIT_LOG
+			/* port: a wait of 2 minutes or more, said at the first check
+			past it (halo_console_features.h) */
+			{
+				long waited = game_time_get() - *start_time;
+
+				if (waited >= HS_SCRIPT_WAIT_LOG_TICKS && waited - MAX(1, (short)*ticks) < HS_SCRIPT_WAIT_LOG_TICKS)
+					error(_error_silent, "script %s: waiting %ld s in one sleep_until (tick %ld)",
+						hs_thread_format(thread_index), waited / 30, (long)game_time_get());
+			}
+#endif
 		}
 	}
 
@@ -2726,12 +2964,76 @@ void hs_evaluate_sleep(
 	return;
 }
 
+#ifdef HALO_CONSOLE_CHECKPOINT_TRACE
+/* port: a test build's trace of one script into the log
+(--console-checkpoint-trace, warthog-xbox #84): each time its thread runs,
+the functions and scripts it calls, and when it sleeps until. A run that
+calls the same as the one before (a sleep_until testing its condition) is
+counted, not said again, so the lines show where the script moves on */
+#ifndef HALO_CONSOLE_SCRIPT_TRACE
+#define HALO_CONSOLE_SCRIPT_TRACE "mission_shoot"
+#endif
+
+static char hs_trace_run[480];
+static char hs_trace_last[480];
+static long hs_trace_repeats;
+static long hs_trace_lines;
+
+static boolean hs_trace_script(
+	struct hs_script const *script)
+{
+	return script && !strncmp(script->name, HALO_CONSOLE_SCRIPT_TRACE, sizeof(script->name));
+}
+
+static void hs_trace_call(
+	char const *name)
+{
+	size_t used = strlen(hs_trace_run);
+	size_t length;
+
+	if (!name)
+		name = "?";
+	length = strlen(name);
+	/* (what doesn't fit is left out) */
+	if (used + length + 2 < sizeof(hs_trace_run))
+	{
+		if (used)
+			hs_trace_run[used++] = ' ';
+		memcpy(hs_trace_run + used, name, length + 1);
+	}
+}
+
+static void hs_trace_end(
+	struct hs_script const *script,
+	long sleep_until)
+{
+	if (!strcmp(hs_trace_run, hs_trace_last))
+	{
+		hs_trace_repeats++;
+	}
+	else if (hs_trace_lines < 200)
+	{
+		hs_trace_lines++;
+		if (hs_trace_repeats)
+			error(_error_silent, "script %.32s: (the run before ran %ld more times)", script->name, hs_trace_repeats);
+		error(_error_silent, "script %.32s, tick %ld: %s; sleeps until %ld", script->name, (long)game_time_get(),
+			hs_trace_run[0] ? hs_trace_run : "(nothing called)", sleep_until);
+		strcpy(hs_trace_last, hs_trace_run);
+		hs_trace_repeats = 0;
+	}
+	hs_trace_run[0] = 0;
+}
+#endif
+
 static void hs_thread_main(
 	long thread_index)
 {
 	struct hs_thread_datum *thread = hs_thread_get(thread_index);
 	struct hs_script *script = NULL;
 	long *root_result;
+#ifdef HALO_CONSOLE_CHECKPOINT_TRACE
+	boolean traced;
+#endif
 
 	hs_runtime_globals.executing_thread_index = (short)thread_index;
 	if (thread->type==_hs_thread_type_script)
@@ -2774,10 +3076,30 @@ static void hs_thread_main(
 		}
 	}
 
+#ifdef HALO_CONSOLE_CHECKPOINT_TRACE
+	traced = hs_trace_script(script);
+	if (traced)
+		hs_trace_run[0] = 0;
+#endif
 	match_hs_assert("c:\\halo\\SOURCE\\hs\\hs_runtime.c", 0x2bd, thread_index,
 		valid_thread(thread), "corrupted stack.");
 
 	thread->sleep_until = 0;
+	/* port: a thread with nothing on its stack that is no script's has
+	nothing to run: it is let go, and logged, where the assert below stopped
+	the game (hs_runtime_evaluate no longer leaves one) */
+	if (thread->stack==(struct hs_stack_frame *)thread->stack_data && !script)
+	{
+		error(_error_silent, "hs thread %s #%08lX has nothing to run; dropping it",
+			hs_thread_format(thread_index), (unsigned long)thread_index);
+		if (thread->type==_hs_thread_type_console_command)
+			hs_thread_delete(thread_index);
+		else
+			thread->sleep_until = NONE;
+		hs_runtime_globals.executing_thread_index = NONE;
+
+		return;
+	}
 	if (thread->stack==(struct hs_stack_frame *)thread->stack_data)
 	{
 		match_assert("c:\\halo\\SOURCE\\hs\\hs_runtime.c", 0x2c3, script);
@@ -2806,7 +3128,14 @@ static void hs_thread_main(
 		checked, but this index picks a function pointer */
 		index_count = TEST_FLAG(expression->flags, _hs_syntax_node_script_bit) ?
 			global_scenario_get()->hs_scripts.count :
-			hs_function_table_count;
+			hs_function_count();
+		{
+			if (!TEST_FLAG(expression->flags, _hs_syntax_node_script_bit) &&
+				(mcc_script_function(expression->index) || lua_scripting_hs_function(expression->index)))
+			{
+				index_count = expression->index + 1;
+			}
+		}
 		if (expression->index<0 || expression->index>=index_count)
 		{
 			hs_syntax_error(thread_index);
@@ -2817,13 +3146,25 @@ static void hs_thread_main(
 
 			match_assert("c:\\halo\\SOURCE\\hs\\hs_runtime.c", 0x2d8, function->evaluate);
 
-			function->evaluate(
-				expression->index,
-				thread_index,
-				initialize);
+#ifdef HALO_CONSOLE_CHECKPOINT_TRACE
+			if (traced && initialize)
+				hs_trace_call(function->name);
+#endif
+			/* port: MCC may release a completed conditional frame before
+			entering its selected branch; legacy evaluation is unchanged. */
+			if (!mcc_hs_if_tail(expression->index, thread_index, initialize))
+				function->evaluate(
+					expression->index,
+					thread_index,
+					initialize);
 		}
 		else
 		{
+#ifdef HALO_CONSOLE_CHECKPOINT_TRACE
+			if (traced && initialize)
+				hs_trace_call(TAG_BLOCK_GET_ELEMENT(&global_scenario_get()->hs_scripts, expression->index,
+					struct hs_script)->name);
+#endif
 			hs_script_evaluate(expression->index, thread_index, initialize);
 		}
 
@@ -2831,6 +3172,7 @@ static void hs_thread_main(
 		frames are let go, and a script's thread doesn't run again */
 		if (TEST_FLAG(thread->flags, _hs_thread_stack_overflow_bit))
 		{
+			mcc_hs_release_thread(thread_index);
 			thread->stack = (struct hs_stack_frame *)thread->stack_data;
 			thread->flags = 0;
 			thread->sleep_until = thread->type==_hs_thread_type_script ? NONE : 0;
@@ -2853,6 +3195,10 @@ static void hs_thread_main(
 		}
 	}
 
+#ifdef HALO_CONSOLE_CHECKPOINT_TRACE
+	if (traced)
+		hs_trace_end(script, thread->sleep_until);
+#endif
 	hs_runtime_globals.executing_thread_index = NONE;
 
 	return;
@@ -2863,6 +3209,8 @@ static void hs_script_evaluate(
 	long thread_index,
 	boolean initialize)
 {
+	if (mcc_hs_script_evaluate(script_index, thread_index, initialize))
+		return;
 	struct hs_script *script = TAG_BLOCK_GET_ELEMENT(
 		&global_scenario_get()->hs_scripts,
 		script_index,
@@ -2943,14 +3291,15 @@ static void *hs_stack_allocate(
 		valid_thread(thread), "corrupted stack.");
 	match_hs_assert("c:\\halo\\SOURCE\\hs\\hs_runtime.c", 0x37e, thread_index,
 		size, "attempt to allocate zero space from the stack.");
+	/* port: MCC uses its own bound; Xbox/CE keep the inline stack limit. */
 	match_hs_assert("c:\\halo\\SOURCE\\hs\\hs_runtime.c", 0x37f, thread_index,
-		frame->data+frame->size+size<=thread->stack_data+HS_THREAD_STACK_SIZE,
+		frame->data+frame->size+size<=mcc_hs_stack_end(thread),
 		"stack overflow.");
 
 	/* port: none past the thread's stack (hs_stack_overflow); the caller
 	returns on NULL */
 	if (size<0 ||
-		size>thread->stack_data+HS_THREAD_STACK_SIZE-(frame->data+frame->size) ||
+		size>mcc_hs_stack_end(thread)-(frame->data+frame->size) ||
 		TEST_FLAG(thread->flags, _hs_thread_stack_overflow_bit))
 	{
 		hs_stack_overflow(thread_index);
@@ -2958,15 +3307,15 @@ static void *hs_stack_allocate(
 		return NULL;
 	}
 
-#if defined(__powerpc__) || defined(__ppc__) || defined(_M_PPC)
-	/* port: a PowerPC faults on a misaligned float (a script's arithmetic
-	put its reals after a short): allocations start on 4 bytes there; the
-	Xbox's layout is kept elsewhere */
+#ifdef HS_ALIGNED_STACK
+	/* port: allocations start on 4 bytes (HS_ALIGNED_STACK: a script's
+	arithmetic put its reals after a short); the Xbox's layout is kept
+	elsewhere */
 	{
 		long padding = (long)(-(long)(size_t)(frame->data+frame->size) & 3);
 
 		if (padding &&
-			size+padding>thread->stack_data+HS_THREAD_STACK_SIZE-(frame->data+frame->size))
+			size+padding>mcc_hs_stack_end(thread)-(frame->data+frame->size))
 		{
 			hs_stack_overflow(thread_index);
 
@@ -3005,6 +3354,8 @@ static void hs_evaluate(
 
 		return;
 	}
+	if (mcc_hs_parameter_evaluate(thread_index, expression, destination))
+		return;
 
 	if (TEST_FLAG(hs_syntax_get(expression_index)->flags, _hs_syntax_node_primitive_bit))
 	{
@@ -3025,6 +3376,12 @@ static void hs_evaluate(
 				expression->data);
 		}
 	}
+	else if (hs_scenario_node_skipped(expression_index))
+	{
+		/* port: a call or set a map's scripts may not make returns its
+		type's default, and the script goes on (hs_scenario_functions_check) */
+		*destination = hs_type_default_value(expression->type);
+	}
 	else
 	{
 		thread->stack->result = destination;
@@ -3044,6 +3401,9 @@ static void hs_global_reconcile_read(
 {
 	struct hs_global_datum *global;
 	struct hs_external_global_definition *external;
+
+	/* port: MCC's scenario-local speed global reflects its authoritative clock. */
+	mcc_hs_speed_reconcile(global_designator, FALSE);
 
 	if (HS_GLOBAL_DESIGNATOR_IS_EXTERNAL(global_designator))
 	{
@@ -3068,7 +3428,7 @@ static void hs_global_reconcile_read(
 			break;
 		case _hs_type_real:
 			*(real *)&global->value = external->address
-				? *(real *)external->address
+				? hs_real_get(external->address)
 				: _hs_type_real_default;
 			break;
 		case _hs_type_short_integer:
@@ -3273,6 +3633,9 @@ static void hs_global_reconcile_write(
 	struct hs_external_global_definition *external;
 	real value;
 
+	/* port: MCC speed writes cannot change a client's local clock. */
+	mcc_hs_speed_reconcile(global_designator, TRUE);
+
 	if (HS_GLOBAL_DESIGNATOR_IS_EXTERNAL(global_designator))
 	{
 		long global_index;
@@ -3296,7 +3659,7 @@ static void hs_global_reconcile_write(
 		case _hs_type_real:
 			value = *(real *)&global->value;
 			if (external->address)
-				*(real *)external->address = value;
+				hs_real_set(external->address, value);
 			break;
 		case _hs_type_short_integer:
 			if (external->address)

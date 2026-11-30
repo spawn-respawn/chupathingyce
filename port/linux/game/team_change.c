@@ -1,18 +1,23 @@
 /*
 TEAM_CHANGE.C
 
-Changing teams during a team game (docs/delta.md, Team changes): Halo PC's
+Changing teams during a team game (docs/delta/peer.md, Team changes): Halo PC's
 in-game CHANGE TEAMS. The Xbox let a player choose a team only in the
-pregame lobby.
+pregame lobby, and so does a host by default: it is the host's to allow.
 
 - **The host decides.** A player asks (the pause menu's CHANGE TEAMS): on
   the host, its own rule says at once; on a client, the ask goes to the host
   over Delta Peer (TEAM_REQUEST), and the host answers (TEAM_RESULT). The
   host's rule (team_change_host_set; a player's host reads
-  network.team_change): off, balanced (the default: no change that leaves
-  one team more than the margin, 1 unless set, bigger than the other) or
-  allow; and one change every TEAM_CHANGE_COOLDOWN seconds a player. A
+  network.team_change): off (the default, as on the Xbox), balanced (no
+  change that leaves one team more than the margin, 1 unless set, bigger
+  than the other) or allow; and one change every TEAM_CHANGE_COOLDOWN
+  seconds a player. A
   dedicated server's admin moves anyone (sv_team: team_change_move).
+- **The pause menu offers it only where the host allows it.** A client
+  knows its host's rule from HOST_RULES (host_rules.c); an older
+  Chupathingy host, which says no rule but takes team changes, is asked as
+  before, and OpenCE's never.
 - **Through the game, as Halo PC did.** The host kills the player's unit at
   once, as nobody's kill: no death, suicide or betrayal is counted and no
   respawn penalty is added; their score stays theirs, and the team scores
@@ -49,6 +54,7 @@ A player already dead (waiting to respawn) changes at once.
 #include "../src/delta_peer.h"
 #include "chat.h"
 #endif
+#include "host_rules.h"
 
 #include "team_change.h"
 
@@ -122,7 +128,7 @@ static boolean same_word(char const *a, char const *b)
 void team_change_host_set(int policy, int margin)
 {
 	team_change.set = TRUE;
-	team_change.policy = policy < _team_change_off || policy > _team_change_allow ? _team_change_balanced : policy;
+	team_change.policy = policy < _team_change_off || policy > _team_change_allow ? _team_change_off : policy;
 	team_change.margin = margin < 0 ? 0 : margin > TEAM_CHANGE_MAXIMUM_MARGIN ? TEAM_CHANGE_MAXIMUM_MARGIN : margin;
 }
 
@@ -133,11 +139,11 @@ int team_change_host_policy(void)
 	if (team_change.set)
 		return team_change.policy;
 	value = config_string("network.team_change");
-	if (same_word(value, "off"))
-		return _team_change_off;
+	if (same_word(value, "balanced"))
+		return _team_change_balanced;
 	if (same_word(value, "allow"))
 		return _team_change_allow;
-	return _team_change_balanced;
+	return _team_change_off;
 }
 
 int team_change_host_margin(void)
@@ -286,6 +292,22 @@ static int team_change_decide(long player_index, short team, boolean forced, sho
 	return _delta_team_changed;
 }
 
+boolean team_change_party_move(long player_index, short team)
+{
+	struct player_datum *player = player_index == NONE ? NULL : player_try_and_get(player_index);
+	struct team_change_player *change = change_of(player_index);
+
+	if (!player || !change || !global_network_game_server_get() || !game_engine_has_teams() ||
+		network_coop_active() || player->quit_out_of_game || player->unit_index != NONE || change->waiting ||
+		!VALID_INDEX(team, 2) || player->team_index == team)
+	{
+		return FALSE;
+	}
+	platform_log("party teams: player %ld joins their party's team", (long)DATUM_INDEX_TO_ABSOLUTE_INDEX(player_index));
+	team_change_apply(player_index, team);
+	return TRUE;
+}
+
 boolean team_change_death(long dead_player_index)
 {
 	struct team_change_player *change = change_of(dead_player_index);
@@ -373,6 +395,62 @@ int team_change_move(long list_index, short team, char *text, int size)
 	return result;
 }
 
+/* a player of a machine joining the game in progress picks a team in its
+pregame screen, before playing (network_game_server_late_joiner_player_settings,
+X#83): taken where the host allows changes, else only if the teams stay
+within the host's margin (at least 1), its team rule "off" too: the player
+has not played, so it is a pick, not a change. 1 if taken */
+long team_change_late_joiner(long list_index, short team)
+{
+	struct network_game_server *server = global_network_game_server_get();
+	struct network_game *game = server ? network_game_server_get_game(server) : NULL;
+	struct network_player const *record;
+	struct data_iterator iterator;
+	struct player_datum *player;
+	long player_index = NONE;
+	long count[2] = { 0, 0 };
+	short current = NONE;
+	short team_now;
+	long seconds;
+	int margin;
+
+	if (!game || !player_data || !VALID_INDEX(list_index, HALO_PORT_MAXIMUM_NETWORK_PLAYERS) || !VALID_INDEX(team, 2))
+		return 0;
+	record = &game->players[list_index];
+	data_iterator_new(&iterator, player_data);
+	while ((player = (struct player_datum *)data_iterator_next(&iterator)) != NULL)
+	{
+		short player_team;
+
+		if (player->quit_out_of_game)
+			continue;
+		player_team = effective_team(iterator.datum_index, player);
+		if (player->network_player_data.machine_index == record->machine_index &&
+			player->network_player_data.controller_index == record->controller_index)
+		{
+			player_index = iterator.datum_index;
+			current = player_team;
+		}
+		if (VALID_INDEX(player_team, 2))
+			count[player_team]++;
+	}
+	if (player_index == NONE || !VALID_INDEX(current, 2) || current == team)
+		return 0;
+	margin = team_change_host_margin();
+	if (margin < 1)
+		margin = 1;
+	if (team_change_host_policy() != _team_change_allow && count[team] + 1 - (count[current] - 1) > margin)
+		return 0;
+	switch (team_change_decide(player_index, team, TRUE, &team_now, &seconds))
+	{
+	case _delta_team_changed:
+	case _delta_team_changes_at_respawn:
+		return team_now == team;
+	default:
+		return 0;
+	}
+}
+
 /* ---------- the player's */
 
 static char const *team_name(int team)
@@ -407,6 +485,27 @@ static void team_change_show(int result, int team, int seconds)
 #endif
 }
 
+/* whether the game's host takes its players' team changes: this machine's
+rule when it hosts; a client's host's as HOST_RULES said it, or, from a host
+that says no rules, whether it takes them over Delta Peer at all (an older
+Chupathingy's; OpenCE's never) */
+static boolean team_change_host_allows(void)
+{
+#ifdef HALO_GAME_BROWSER
+	int policy;
+#endif
+
+	if (global_network_game_server_get())
+		return team_change_host_policy() != _team_change_off;
+#ifdef HALO_GAME_BROWSER
+	if (host_rules_team_change(&policy))
+		return policy != _team_change_off;
+	return delta_peer_game_team_ready() != 0;
+#else
+	return FALSE;
+#endif
+}
+
 boolean team_change_pause_offered(void)
 {
 	struct network_game_server *server = global_network_game_server_get();
@@ -415,7 +514,7 @@ boolean team_change_pause_offered(void)
 		client ? network_game_client_get_game(client) : NULL;
 
 	return game && game->variant.universal_variant.teams && !network_coop_active() &&
-		config_boolean("display.pause_change_teams");
+		config_boolean("display.pause_change_teams") && team_change_host_allows();
 }
 
 boolean team_change_ask(short local_player_index)

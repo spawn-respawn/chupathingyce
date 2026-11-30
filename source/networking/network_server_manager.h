@@ -79,10 +79,22 @@ void network_game_server_port_set_settings(
 multiplayer; the next round is on next_map (NULL repeats the level). */
 void network_game_server_port_cooperative_won(
 	char const *next_map);
+/* port: the co-op host's RESTART LEVEL: as a won level's round end, the
+next round on the same level; nothing unless the game is on */
+void network_game_server_port_cooperative_restart(
+	void);
 /* port: co-op server settings: the difficulty, sent to clients, and the
 most players a co-op game starts with (Server Setup sets its own) */
 void network_game_server_port_set_cooperative(
 	struct network_game_server *server,
+	short difficulty);
+/* port: a campaign level chosen for co-op: the level, its difficulty and
+co-op's gametype, together; or nothing yet, while the host is asked about
+a move to or from an MCC map (its yes applies all of it). FALSE when the
+level was refused. */
+boolean network_game_server_port_change_cooperative_level(
+	struct network_game_server *server,
+	char const *map_name,
 	short difficulty);
 /* port: co-op's friendly fire between its players (a _friendly_fire_ mode:
 Server Setup's FRIENDLY FIRE), kept for the levels after */
@@ -92,12 +104,29 @@ void network_game_server_port_set_cooperative_friendly_fire(
 PLAYER COLLISIONS), kept for the levels after */
 void network_game_server_port_set_cooperative_player_collisions(
 	boolean player_collisions);
+/* port: whether co-op's players' hits harm their AI allies (OpenCE's
+version 33, Server Setup's ALLY FRIENDLY FIRE; network.coop_ally_friendly_fire),
+kept for the levels after */
+void network_game_server_port_set_cooperative_ally_damage(
+	boolean ally_damage);
 boolean network_game_server_ban_player(
 	char const *text);
 /* port: the host's kick command: as the ban command, but nothing kept (no
 bans.txt line, the address not kept out): the player may join again at once */
 boolean network_game_server_kick_player(
 	char const *text);
+/* port: the host's kick and ban from its Moderation screen
+(port/linux/game/moderation_screen.c): another machine joined to the game,
+never the host's own; the kick lets it join again at once, the ban is
+bans.txt's line (minutes 0: for ever) as the commands' are; the reason may
+be NULL or empty. FALSE if the machine is not one to drop */
+boolean network_game_server_host_kick_machine(
+	long machine_index,
+	char const *reason);
+boolean network_game_server_host_ban_machine(
+	long machine_index,
+	long minutes,
+	char const *reason);
 short network_game_server_matching_player_names(
 	char const *text,
 	char (*names)[NETWORK_GAME_SERVER_NAME_TEXT_SIZE],
@@ -109,7 +138,26 @@ char const *network_game_server_machine_hardware_id(
 void network_game_server_update_ticks(
 	struct network_game_server *server,
 	short tick_count);
-void network_game_server_change_map_name(
+/* port: a dedicated server's Custom Edition client as a machine of the game
+of its own, with no connection (network_server_manager.c, "virtual
+machines"; server/src/server_ce.c): added (its index, NONE if none), its
+player added, removed, and whether a machine is one */
+long network_game_server_port_add_virtual_machine(
+	wchar_t const *name,
+	unsigned long address);
+boolean network_game_server_port_add_virtual_player(
+	long machine_index,
+	wchar_t const *name,
+	short primary_color_index);
+void network_game_server_port_remove_virtual_machine(
+	long machine_index);
+boolean network_game_server_port_machine_is_virtual(
+	long machine_index);
+/* port: the machines in the game (the test host's lobby: network_test.c) */
+long network_game_server_machine_count(struct network_game_server *server);
+/* port: a dedicated server's playlist was read (MCC maps' games at the MCC number) */
+void network_game_server_mcc_playlist_changed(void);
+boolean network_game_server_change_map_name(
 	struct network_game_server *server,
 	char const *map_name);
 void network_game_server_change_game_variant(

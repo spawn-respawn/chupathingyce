@@ -572,6 +572,10 @@ symbols in this file:
 #include "networking/network_game_manager.h"
 #include "network_coop.h" /* port: port/linux/game/network_coop.c */
 #include "follow_camera.h" /* port: port/linux/game/follow_camera.c */
+#include "late_join.h" /* port: port/linux/game/late_join.c */
+#ifdef HALO_CONSOLE_MATCH_LIGHT_LIMITS
+#include "match_light_limits.h" /* port: the original Xbox's match light rule */
+#endif
 /* (network_server_manager_internal.h's: the host's game record) */
 struct network_game *network_game_server_get_game(struct network_game_server *server);
 #include "objects.h"
@@ -598,18 +602,36 @@ struct network_game *network_game_server_get_game(struct network_game_server *se
 #include "main/console.h"
 #endif
 #ifdef HALO_GAME_BROWSER
-#include "../../port/linux/src/browser.h"
 #include "../../port/linux/src/ui_overlay.h"
+#endif
+#ifdef HALO_PORT_GAME_REPORTS
+#include "../../port/linux/src/browser.h"
 /* port/linux/game/game_stats.c's */
 void game_stats_player_killed(long killing_player_index, long dead_player_index, boolean friendly_fire);
 void game_stats_player_extra(long player_index, char *text, long size, short *multikills);
 void game_stats_game_extra(boolean host, char *text, long size);
 boolean game_stats_line_full(long player_index, boolean host);
 #endif
+#ifdef HALO_MEDAL_ICONS
+/* port: display.medals's kill feed (port/linux/game/medal_hud.c) */
+void medal_hud_hold(boolean hold);
+#endif
 
 #ifdef HALO_CUSTOM_EDITION
 /* cache_files.c's */
 boolean cache_file_tags_are_ce(void);
+#endif
+#ifdef HALO_PORT_CONSOLE_LIMITS
+#include "../../port/linux/game/network_game_layout.h"
+#endif
+#include "mcc_cache.h"
+#include "mcc_objects.h"
+#include "mcc_player.h"
+#include "mcc_ui_teams.h"
+#include "game_modes.h" /* port: the game modes layer (docs/modes.md) */
+#include "game_engine_playlist.h" /* port: the built-ins' builders */
+#ifndef HALO_CONSOLE_NO_FORGE
+#include "forge.h" /* port: port/linux/game/forge.c */
 #endif
 
 /* network_game_globals.c's */
@@ -631,6 +653,9 @@ enum
 	MULTIPLAYER_MAXIMUM_PLAYERS = HALO_PORT_MAXIMUM_NETWORK_PLAYERS,
 	/* ui\multiplayer_game_text only has strings for the first 16 places */
 	NUMBER_OF_PLACE_STRINGS = 16,
+	/* port: the most duplicate netgame flags a map's check logs
+	(netgame_flag_verify_no_team_duplicates) */
+	MAXIMUM_NETGAME_FLAG_DUPLICATES_REPORTED = 16,
 };
 
 /* scenario_starting_equipment.flags (HCEX names) */
@@ -1435,19 +1460,24 @@ static void game_engine_generate_title_string(
 	return;
 }
 
+/* port: the view's window with display.hud_safe_zone's margins (hud_draw.c) */
+void hud_safe_zone_bounds(rectangle2d *bounds);
+
 static void rasterize_in_game_score_draw_line(
 	wchar_t const *string,
 	boolean brighten,
 	real_argb_color *color,
 	long row_index)
 {
-	rectangle2d bounds = render.camera.window_bounds;
+	rectangle2d bounds;
 	short narrow_tab_stops[3];
 	short wide_tab_stops[3];
 	short *tab_stops;
 	boolean splitscreen;
 	long font_index;
 
+	/* port: at display.hud_safe_zone's edge ("xbox": the window's) */
+	hud_safe_zone_bounds(&bounds);
 	splitscreen = local_player_count() > 1;
 	font_index = hud_get_font_index();
 	narrow_tab_stops[0] = 80;
@@ -1519,7 +1549,21 @@ int config_boolean(const char *name);
 static boolean scoreboard_in_game_only(
 	void)
 {
+#ifdef HALO_CONSOLE_SETTINGS_ON_CHANGE
+	/* (read again only when the settings change: halo_port_features.h) */
+	extern unsigned long config_changes(void);
+	static unsigned long read_at = (unsigned long)-1;
+	static boolean in_game_only;
+
+	if (read_at != config_changes())
+	{
+		read_at = config_changes();
+		in_game_only = !config_boolean("display.show_quit_players");
+	}
+	return in_game_only;
+#else
 	return !config_boolean("display.show_quit_players");
+#endif
 }
 
 long populate_statistic_buffer(
@@ -1755,7 +1799,9 @@ players in a column for each team (display.scoreboard_team_layout), else in
 order of score in one column, or two when one has too few rows; each with
 the player's ping in a network game (the host's measure:
 network_distributed.c) and, before the name, the logo of the platform its
-client says it plays on over Delta Peer (display.scoreboard_platforms). More
+client says it plays on over Delta Peer (display.scoreboard_platforms) and
+a verified player's Delta mark after it (display.verified_mark), neither
+with display.scoreboard_icons off. More
 players than a page are scrolled to with the mouse wheel and Page Up/Down
 (platform_scoreboard_scroll), a footer telling which are shown; opened, it
 shows the viewer's own player's page. Network co-op's campaign, with no
@@ -1769,6 +1815,8 @@ enum
 	logos' between place and name, when a row has one */
 	SCOREBOARD_PLACE_WIDTH = 55,
 	SCOREBOARD_PLATFORM_WIDTH = 20,
+	/* port: the verified mark's, after the platform logo (or alone) */
+	SCOREBOARD_MARK_WIDTH = 22,
 	SCOREBOARD_NAME_WIDTH = 150,
 	SCOREBOARD_SCORE_WIDTH = 95,
 	SCOREBOARD_PING_WIDTH = 40,
@@ -1790,8 +1838,11 @@ enum
 #define SCOREBOARD_SCALE 0.75f
 
 /* the platform logos' column this frame: SCOREBOARD_PLATFORM_WIDTH when
-the scoreboard shows them, else 0 (the original layout) */
+the scoreboard shows them, and SCOREBOARD_MARK_WIDTH more when it shows a
+verified player's Delta mark, else 0 (the original layout); the logos' part
+of it */
 static short scoreboard_platform_width = 0;
+static short scoreboard_logos_width = 0;
 #define SCOREBOARD_COLUMN_WIDTH (SCOREBOARD_BASE_COLUMN_WIDTH + scoreboard_platform_width)
 
 /* network_distributed.c's */
@@ -1893,13 +1944,50 @@ static void scoreboard_draw_row(
 	return;
 }
 
-/* port: a player by their Delta profile's name, as long as the column (16
-characters) */
-#define SCOREBOARD_PROFILE_NAME_LENGTH 17
+/* port: a player by their Delta profile's name, as long as the column (14
+lowercase letters' width at the menus' 640x480; the postgame report's, 11,
+as a game name's: a longer name is cut with "...") */
+#define SCOREBOARD_PROFILE_NAME_LENGTH 15
+#define POSTGAME_PROFILE_NAME_LENGTH 12
+/* (the HUD's lines, the kill feed's and the crosshair's: a whole handle
+with its mark, the Delta, and 20 letters) */
+#define EVENT_PROFILE_NAME_LENGTH GAME_ENGINE_SHOWN_NAME_LENGTH
 #if defined(HALO_GAME_BROWSER) && !defined(HALO_CONSOLE_NO_DELTA_PROFILE)
 /* port/linux/game/profile_names.c's */
 boolean profile_names_player(long player_index, wchar_t *name, long size);
+boolean profile_names_verified(long player_index);
 #endif
+
+/* port: whether the scoreboard marks a player as verified (the Delta mark
+in the platform logos' column: profile_names.c's profile_names_verified) */
+static boolean scoreboard_player_verified(
+	long player_index)
+{
+#if defined(HALO_GAME_BROWSER) && !defined(HALO_CONSOLE_NO_DELTA_PROFILE)
+	return profile_names_verified(DATUM_INDEX_TO_ABSOLUTE_INDEX(player_index));
+#else
+	(void)player_index;
+	return FALSE;
+#endif
+}
+
+/* port: a row's verified mark, the Delta (font_group.c draws it for the
+fonts without one), in the row's own text and colour, after the row's
+platform logo in the logos' column */
+static void scoreboard_draw_mark(
+	boolean brighten,
+	real_argb_color const *row_color,
+	long row_index,
+	short top,
+	short left)
+{
+	static wchar_t const mark[] = { 0x0394, 0 };
+
+	scoreboard_draw_row(mark, brighten, row_color, row_index, top,
+		(short)(left + SCOREBOARD_PLACE_WIDTH + scoreboard_logos_width), FALSE);
+
+	return;
+}
 
 /* port: the name a scoreboard shows a player by: their Delta profile's when
 they share it (port/linux/game/profile_names.c; in buffer, as long as the
@@ -1919,6 +2007,16 @@ static wchar_t const *scoreboard_player_name(
 	(void)size;
 #endif
 	return player->name;
+}
+
+/* port: a player's name as the scoreboard shows it (scoreboard_player_name),
+for the HUD's nameplates and the game types' lines (game_engine.h) */
+wchar_t const *game_engine_player_shown_name(
+	long player_index,
+	wchar_t *buffer,
+	long size)
+{
+	return scoreboard_player_name(player_index, player_get(player_index), buffer, size);
 }
 
 #ifdef HALO_GAME_BROWSER
@@ -2031,6 +2129,24 @@ own player) */
 static long scoreboard_scroll = 0;
 static boolean scoreboard_open = FALSE;
 
+#ifdef HALO_CONSOLE_SETTINGS_ON_CHANGE
+/* display.scoreboard_icons, read again only when the settings change
+(halo_port_features.h): asked for each row */
+static boolean scoreboard_icons_shown(
+	void)
+{
+	static unsigned long read_at = (unsigned long)-1;
+	static boolean shown;
+
+	if (read_at != config_changes())
+	{
+		read_at = config_changes();
+		shown = config_boolean("display.scoreboard_icons") != 0;
+	}
+	return shown;
+}
+#endif
+
 /* display.scoreboard_team_layout: a team game's players in a column for each
 team ("teams", the red team's on the left), or all in order of score
 ("score") */
@@ -2100,10 +2216,11 @@ static void game_engine_rasterize_scoreboard(
 	wchar_t *column_name;
 	wchar_t *score_name;
 #ifdef HALO_GAME_BROWSER
-	short platforms_style = network ? scoreboard_platforms_style() : NONE;
+	short platforms_style = network && config_boolean("display.scoreboard_icons") ? scoreboard_platforms_style() : NONE;
 #endif
 
 	scoreboard_platform_width = 0;
+	scoreboard_logos_width = 0;
 	if (font_index == NONE)
 		return;
 	offset_rectangle2d(&bounds, -render.camera.viewport_bounds.x0, -render.camera.viewport_bounds.y0);
@@ -2139,12 +2256,27 @@ static void game_engine_rasterize_scoreboard(
 		{
 			if (scoreboard_player_platform(ranked[index].player_index) > 0)
 			{
-				scoreboard_platform_width = SCOREBOARD_PLATFORM_WIDTH;
+				scoreboard_logos_width = SCOREBOARD_PLATFORM_WIDTH;
 				break;
 			}
 		}
 	}
 #endif
+	/* (the verified mark's room only when a player has it; neither it nor
+	the logos with display.scoreboard_icons off: names and scores alone) */
+#ifdef HALO_CONSOLE_SETTINGS_ON_CHANGE
+	for (index = 0; index < ranked_count && scoreboard_icons_shown(); index++)
+#else
+	for (index = 0; index < ranked_count && config_boolean("display.scoreboard_icons"); index++)
+#endif
+	{
+		if (!campaign && scoreboard_player_verified(ranked[index].player_index))
+		{
+			scoreboard_platform_width = SCOREBOARD_MARK_WIDTH;
+			break;
+		}
+	}
+	scoreboard_platform_width = (short)(scoreboard_platform_width + scoreboard_logos_width);
 	team_columns = has_teams && scoreboard_team_columns() && width >= 2 * SCOREBOARD_COLUMN_WIDTH + SCOREBOARD_COLUMN_GAP;
 	for (index = 0; index < ranked_count; index++)
 	{
@@ -2340,8 +2472,17 @@ static void game_engine_rasterize_scoreboard(
 			top,
 			(short)(left + column * (SCOREBOARD_COLUMN_WIDTH + SCOREBOARD_COLUMN_GAP)),
 			TRUE);
+		if (scoreboard_platform_width > scoreboard_logos_width && scoreboard_player_verified(entry->player_index))
+		{
+			scoreboard_draw_mark(
+				player_index == entry->player_index,
+				row_color,
+				2 + row,
+				top,
+				(short)(left + column * (SCOREBOARD_COLUMN_WIDTH + SCOREBOARD_COLUMN_GAP)));
+		}
 #ifdef HALO_GAME_BROWSER
-		if (scoreboard_platform_width)
+		if (scoreboard_logos_width)
 		{
 			scoreboard_draw_platform(
 				scoreboard_player_platform(entry->player_index),
@@ -2441,6 +2582,8 @@ static void game_engine_rasterize_in_game_score(
 		wchar_t *status_string;
 		wchar_t *place_string;
 		real_argb_color *row_color;
+		/* port: (the name the scoreboard shows: scoreboard_player_name) */
+		wchar_t shown_name[GAME_ENGINE_SHOWN_NAME_LENGTH];
 
 		is_current_player = player_index == entry_player_index;
 		if (player)
@@ -2492,7 +2635,7 @@ static void game_engine_rasterize_in_game_score(
 				NUMBEROF(row_string),
 				L"\t%s\t%s\t%s",
 				place_string,
-				player->name,
+				scoreboard_player_name(entry_player_index, player, shown_name, NUMBEROF(shown_name)),
 				status_string);
 			row_string[NUMBEROF(row_string) - 1] = 0;
 
@@ -2544,6 +2687,116 @@ enum
 	POSTGAME_PROMPT_RIGHT = 610
 };
 
+/* port: the carnage report's prompt as last drawn, for a click or a tap
+on it (ui_widgets_process_mouse, #467). It is text, not widgets, so the
+menus' pointer has no target on it, and the postgame reads the gamepads'
+buttons (game_engine_update_non_deterministic), not the menus' events: a
+tap on PICK GAME or QUIT did nothing. Its parts are the text before and
+from its second button, each with that button's gamepad button. */
+enum
+{
+	POSTGAME_PROMPT_LINE_HEIGHT = 18
+};
+
+static struct
+{
+	boolean drawn;
+	short top, bottom;
+	short left, right;
+	short split;
+	short part_buttons[2];
+	/* a part's button the pointer pressed, for the next update */
+	short pressed_button;
+} postgame_prompt = { FALSE, 0, 0, 0, 0, 0, { NONE, NONE }, NONE };
+
+/* the gamepad button of a prompt's button token ("%a-button": 0, A), or
+NONE */
+static short postgame_prompt_token_button(
+	wchar_t const *token)
+{
+	if (!token)
+		return NONE;
+	return token[1] == L'a' ? 0 : token[1] == L'b' ? 1 : NONE;
+}
+
+/* where the first length characters of a prompt end, drawn unseen from
+bounds' left */
+static short postgame_prompt_measure(
+	rectangle2d const *bounds,
+	wchar_t const *prompt,
+	long length)
+{
+	wchar_t part[256];
+	rectangle2d drawn = *bounds;
+
+	length = MIN(length, (long)NUMBEROF(part) - 1);
+	csmemcpy(part, prompt, length * sizeof(wchar_t));
+	part[length] = 0;
+	draw_string_and_hack_in_icons(&drawn, NULL, NULL, 0, part, FALSE);
+
+	return draw_string_and_hack_in_icons_end_x;
+}
+
+/* notes the prompt's parts as drawn at bounds (the color is unseen) */
+static void postgame_prompt_note(
+	rectangle2d const *bounds,
+	wchar_t const *prompt,
+	short right)
+{
+	wchar_t const *a_token = wcsstr(prompt, L"%a");
+	wchar_t const *b_token = wcsstr(prompt, L"%b");
+	wchar_t const *first = a_token && (!b_token || a_token < b_token) ? a_token : b_token;
+	wchar_t const *second = first == a_token ? b_token : a_token;
+
+	postgame_prompt.drawn = first != NULL;
+	postgame_prompt.top = bounds->y0;
+	postgame_prompt.bottom = (short)(bounds->y0 + POSTGAME_PROMPT_LINE_HEIGHT);
+	postgame_prompt.left = bounds->x0;
+	postgame_prompt.right = right;
+	postgame_prompt.split = right;
+	postgame_prompt.part_buttons[0] = postgame_prompt_token_button(first);
+	postgame_prompt.part_buttons[1] = postgame_prompt_token_button(second);
+	if (second)
+	{
+		long length = (long)(second - prompt);
+		long trimmed = length;
+		short first_end;
+		short second_start;
+
+		/* halfway across the space between the parts */
+		while (trimmed > 0 && prompt[trimmed - 1] == L' ')
+			trimmed--;
+		first_end = postgame_prompt_measure(bounds, prompt, trimmed);
+		second_start = postgame_prompt_measure(bounds, prompt, length);
+		postgame_prompt.split = (short)((first_end + second_start) / 2);
+	}
+}
+
+boolean game_engine_postgame_prompt(
+	short *top,
+	short *bottom,
+	short *left,
+	short *right,
+	short *split)
+{
+	if (!game_engine_showing_postgame() || !postgame_prompt.drawn)
+		return FALSE;
+	*top = postgame_prompt.top;
+	*bottom = postgame_prompt.bottom;
+	*left = postgame_prompt.left;
+	*right = postgame_prompt.right;
+	*split = postgame_prompt.split;
+
+	return TRUE;
+}
+
+void game_engine_postgame_prompt_press(
+	short part)
+{
+	if (part >= 0 && part < (short)NUMBEROF(postgame_prompt.part_buttons) && game_engine_showing_postgame())
+		postgame_prompt.pressed_button = postgame_prompt.part_buttons[part];
+}
+
 static void postgame_draw_prompt(
 	rectangle2d const *bounds,
 	wchar_t const *prompt,
@@ -2552,14 +2805,19 @@ static void postgame_draw_prompt(
 	rectangle2d drawn = *bounds;
 	real_argb_color unseen = *color;
 
+	/* (the keys that work here: the carnage report takes the buttons as the
+	menus do, Backspace to quit, not the game's controls on them) */
+	draw_string_and_hack_in_icons_for_menus(TRUE);
 	unseen.alpha = 0.0f;
 	draw_string_set_color(&unseen);
 	draw_string_and_hack_in_icons(&drawn, NULL, NULL, 0, prompt, FALSE);
 	drawn = *bounds;
 	if (draw_string_and_hack_in_icons_end_x > POSTGAME_PROMPT_RIGHT)
 		drawn.x0 = (short)MAX(0, drawn.x0 - (draw_string_and_hack_in_icons_end_x - POSTGAME_PROMPT_RIGHT));
+	postgame_prompt_note(&drawn, prompt, (short)MIN(draw_string_and_hack_in_icons_end_x, POSTGAME_PROMPT_RIGHT));
 	draw_string_set_color(color);
 	draw_string_and_hack_in_icons(&drawn, NULL, NULL, 0, prompt, FALSE);
+	draw_string_and_hack_in_icons_for_menus(FALSE);
 }
 
 void game_engine_post_rasterize_post_game(
@@ -2723,7 +2981,7 @@ void game_engine_post_rasterize_post_game(
 		struct player_datum *player = player_get(player_index);
 		real_argb_color team_colors[2];
 		wchar_t const *place_string;
-		wchar_t profile_name[SCOREBOARD_PROFILE_NAME_LENGTH];
+		wchar_t profile_name[POSTGAME_PROFILE_NAME_LENGTH];
 
 		if (player->local_player_index != NONE)
 			draw_string_set_color(&normal_color);
@@ -2752,7 +3010,7 @@ void game_engine_post_rasterize_post_game(
 				&team_colors[PIN(team_index, 0, 1)]);
 		}
 		usnprintf(row_string, NUMBEROF(row_string), L" \t \t%s",
-			scoreboard_player_name(player_index, player, profile_name, SCOREBOARD_PROFILE_NAME_LENGTH));
+			scoreboard_player_name(player_index, player, profile_name, POSTGAME_PROFILE_NAME_LENGTH));
 		row_string[NUMBEROF(row_string) - 1] = 0;
 		drawline(row_string, draw_row, 0);
 		draw_string_set_color(&winner_color);
@@ -2847,6 +3105,35 @@ void game_engine_post_rasterize_post_game(
 	return;
 }
 
+/* port: whether any biped the search below can take (find_closest_player_
+callback: not invisible, not dead, not the player's own) stands within the
+20 world units of the camera that it asks of the one it chooses (the same
+distance_squared < 400.0f, from the same camera position to the same object
+position). With none, the search - every collideable object of every
+cluster the camera's cluster can see, then each biped's line of sight -
+chooses none, so it is not made. */
+static boolean find_closest_player_candidate_near(
+	long unit_index,
+	long player_index)
+{
+	struct object_iterator iterator;
+	struct object_datum *object;
+	real_point3d camera_position;
+
+	unit_get_camera_position(unit_index, &camera_position);
+	object_iterator_new(&iterator, _object_mask_biped, 0);
+	while ((object = object_iterator_next(&iterator)) != NULL)
+	{
+		if (find_closest_player_callback(iterator.index, &player_index) &&
+			distance_squared3d(&camera_position, &object->object.position) < 400.0f)
+		{
+			return TRUE;
+		}
+	}
+
+	return FALSE;
+}
+
 static long find_closest_player_index(
 	long player_index)
 {
@@ -2860,7 +3147,8 @@ static long find_closest_player_index(
 			player_control_get_target_object_index(player->local_player_index);
 	}
 
-	if (best_object_index == NONE)
+	if (best_object_index == NONE &&
+		find_closest_player_candidate_near(player->unit_index, player_index))
 	{
 		long object_indices[32];
 		real_point3d camera_position;
@@ -2887,25 +3175,22 @@ static long find_closest_player_index(
 			real distance_squared = distance_squared3d(
 				&camera_position,
 				&candidate->object.position);
-			real_point3d target_position;
-			real_vector3d target_direction;
-			real target_distance;
-			real target_angle;
 
-			if ((candidate->unit.active_camouflage < 1.0f ||
-				player->player_display_index == player_index_from_unit_index(candidate_object_index)) &&
-				autoaim_compute_target(
+			/* port: the same tests, the cheap ones first: a candidate more
+			than 20 units away or outside the 7.5 degrees is passed over
+			before its line of sight is cast (autoaim_target_within_angle).
+			None of the tests changes anything, so the one chosen is the one
+			chosen before. */
+			if (distance_squared < 400.0f &&
+				distance_squared < 900.0f &&
+				(candidate->unit.active_camouflage < 1.0f ||
+					player->player_display_index == player_index_from_unit_index(candidate_object_index)) &&
+				autoaim_target_within_angle(
 					object_indices[object_index],
 					&camera_position,
 					&facing_direction,
 					player->unit_index,
-					&target_position,
-					&target_direction,
-					&target_distance,
-					&target_angle) &&
-				fabs(target_angle) < 0.13083334267139435 &&
-				distance_squared < 400.0f &&
-				distance_squared < 900.0f)
+					0.13083334267139435))
 			{
 				best_object_index = object_indices[object_index];
 			}
@@ -2972,11 +3257,12 @@ long game_engine_remap_equipment(
 			break;
 		}
 
-		/* (port: whatever the number of players, as
-		game_engine_infinite_grenades_internal) */
-		if (game_engine_infinite_grenades_internal())
+		if (!TEST_FLAG(game_engine_globals.flags, _game_engine_5_or_more_players_bit))
 		{
-			weapon_list_index = NONE;
+			if (game_engine_infinite_grenades_internal())
+			{
+				weapon_list_index = NONE;
+			}
 		}
 
 		if (TEST_FLAG(game_engine_globals.flags, _game_engine_9_or_more_players_bit))
@@ -3146,8 +3432,23 @@ static void game_show_score_one_player(
 	long message,
 	long message_data)
 {
+#ifdef HALO_SERVER
+	/* port: a Custom Edition player's client is told the message, as Custom
+	Edition's own server tells it (server/src/server_ce.c); the sounds the
+	message plays as it is shown here (a double kill's) are its client's
+	to play, not everyone's */
+	void server_ce_multiplayer_message(long player_index, long message, long message_data);
+	void server_ce_showing_message(boolean showing);
+
+	if (message != NONE)
+		server_ce_multiplayer_message(player_index, message, message_data);
+	server_ce_showing_message(TRUE);
+#endif
 	if (message != NONE)
 		multiplayer_message(player_index, message, message_data);
+#ifdef HALO_SERVER
+	server_ce_showing_message(FALSE);
+#endif
 
 	return;
 }
@@ -3504,9 +3805,13 @@ boolean match_game_type(
 static boolean game_engine_infinite_grenades_internal(
 	void)
 {
-	/* port: whatever the number of players (the Xbox game's had none with
-	five or more) */
-	return TEST_FLAG(global_variant.universal_variant.flags, _game_variant_infinite_grenades_bit);
+	boolean infinite_grenades = FALSE;
+
+	/* (none with five or more players, as on the Xbox) */
+	if (!TEST_FLAG(game_engine_globals.flags, _game_engine_5_or_more_players_bit))
+		infinite_grenades = TEST_FLAG(global_variant.universal_variant.flags, _game_variant_infinite_grenades_bit);
+
+	return infinite_grenades;
 }
 
 static boolean find_closest_player_callback(
@@ -3785,42 +4090,79 @@ void game_engine_rasterize_message(
 }
 
 /* port: display.match_timer (off by default, as the Xbox had none): a
-timed game's time left, at the top of each player's view, in the color of
-the game's messages */
+multiplayer game's clock, the time left ("remaining"; the time played in a
+game with no time limit) or the time played ("elapsed"), in the color of the
+game's messages; display.match_timer_position puts it at the top of each
+player's view or in the view's bottom right corner, clear of the HUD and the
+version watermark */
+enum
+{
+	_match_timer_off,
+	_match_timer_remaining,
+	_match_timer_elapsed
+};
+
 static void game_engine_rasterize_time_left(
 	void)
 {
 	static unsigned long read_at = (unsigned long)-1;
-	static boolean shown = FALSE;
+	static short mode = _match_timer_off;
+	static boolean bottom_right = FALSE;
 	rectangle2d bounds;
 	real_argb_color color;
 	wchar_t time_string[32];
-	long left;
+	long ticks;
+	long time_limit;
 
 	if (read_at != config_changes())
 	{
+		char const *value = config_string("display.match_timer");
+		char const *position = config_string("display.match_timer_position");
+
 		read_at = config_changes();
-		shown = config_boolean("display.match_timer") != 0;
+		if (value && !csstrcmp(value, "remaining"))
+			mode = _match_timer_remaining;
+		else if (value && !csstrcmp(value, "elapsed"))
+			mode = _match_timer_elapsed;
+		else
+			mode = _match_timer_off;
+		bottom_right = position && !csstrcmp(position, "bottom_right");
 	}
-	if (!shown || !game_engine || game_variant_options_get()->time_limit <= 0 ||
+	if (mode == _match_timer_off || !game_engine ||
 		game_engine_globals.postgame_state != game_engine_mode_active)
 	{
 		return;
 	}
 
-	left = game_variant_options_get()->time_limit * 60L * TICKS_PER_SECOND - game_time_get();
-	ticks_to_unicode_time_string(MAX(left, 0), NUMBEROF(time_string), time_string);
+	time_limit = game_variant_options_get()->time_limit;
+	if (mode == _match_timer_remaining && time_limit > 0)
+		ticks = time_limit * 60L * TICKS_PER_SECOND - game_time_get();
+	else
+		ticks = game_time_get();
+	ticks_to_unicode_time_string(MAX(ticks, 0), NUMBEROF(time_string), time_string);
 
 	bounds = render.camera.window_bounds;
 	offset_rectangle2d(&bounds, -render.camera.viewport_bounds.x0, -render.camera.viewport_bounds.y0);
-	bounds.y0 += 8;
-	bounds.y1 = bounds.y0 + 15;
+	if (bottom_right)
+	{
+		/* (lined up with the version watermark's right edge, the line
+		above it: main.c's main_version_watermark_render) */
+		bounds.x1 = (short)(bounds.x1 - 8);
+		bounds.y1 = (short)(bounds.y1 - 26);
+		bounds.y0 = (short)(bounds.y1 - 15);
+	}
+	else
+	{
+		bounds.y0 += 8;
+		bounds.y1 = bounds.y0 + 15;
+	}
 
 	color.alpha = 1.0f;
 	color.red = 0.45882353f;
 	color.green = 0.7294118f;
 	color.blue = 1.0f;
-	draw_string_set_draw_mode(hud_globals->messaging.multi_player_font.index, NONE, 2, 0, &color);
+	/* (justification 2: centered; 1: right) */
+	draw_string_set_draw_mode(hud_globals->messaging.multi_player_font.index, NONE, bottom_right ? 1 : 2, 0, &color);
 	draw_string_set_color(&color);
 	rasterizer_draw_unicode_string(&bounds, NULL, NULL, 0, time_string);
 	draw_string_set_format(NONE, 0, 0);
@@ -3997,6 +4339,15 @@ boolean game_engine_showing_postgame(
 	return game_engine != NULL && game_engine_globals.postgame_state == game_engine_mode_postgame_rasterize;
 }
 
+/* port: where the game is past its end (0 playing, 1 the delay before the
+scores, 2 and 3 the scores coming up and shown), for the server's Custom
+Edition players (server/src/server_ce.c) */
+long game_engine_postgame_mode(
+	void)
+{
+	return game_engine != NULL ? game_engine_globals.postgame_state : game_engine_mode_active;
+}
+
 void game_variant_options_default(
 	struct game_variant const *variant,
 	struct game_variant_options *options)
@@ -4076,10 +4427,26 @@ static void game_engine_update_player_no_shield(
 	return;
 }
 
+#ifdef HALO_CONSOLE_MATCH_LIGHT_LIMITS
+/* port: the match's flashlight beams not drawn (match_light_limits.h): a
+drawing choice only, never the integrated light's simulation */
+static boolean game_engine_hide_flashlight_beams = FALSE;
+
+boolean game_engine_flashlight_beams_hidden(
+	void)
+{
+	return game_engine && game_engine_hide_flashlight_beams;
+}
+#endif
+
 static void game_engine_build_lighting(
 	void)
 {
 	long player_count = 0;
+#ifdef HALO_CONSOLE_MATCH_LIGHT_LIMITS
+	long object_count = 0;
+	struct match_light_limits limits;
+#endif
 
 	{
 		struct data_iterator iterator;
@@ -4089,10 +4456,63 @@ static void game_engine_build_lighting(
 			player_count++;
 	}
 
-	/* port: the Xbox turned dynamic lights off past 13 players, or past 8
-	with two vehicles, and the flashlight off past 4 players or 4 vehicles.
-	A match on a map with a few vehicles then had a flashlight, and the next
-	one did not. The beam is a dynamic light, so both stay on. */
+	/* port: the Xbox turned dynamic lights off at 13 or more players (or 9
+	or more with two vehicles), and the flashlight off past 4 players or
+	with 4 vehicles. A match on a map with a few vehicles then had a
+	flashlight, and the next one did not. The beam is a dynamic light, so
+	both stay on - on the desktop.
+
+	A console that keeps the Xbox's rule for its GPU's sake
+	(HALO_CONSOLE_MATCH_LIGHT_LIMITS: the original Xbox) draws as retail
+	did: dynamic lights off by the game engine's flag, which only the
+	drawing reads (object_lights.c, should_render_lights), and the
+	flashlights' beams not drawn. The flashlight's own bit
+	(_game_engine_disable_integrated_lights_bit) is never set: unit_update
+	reads it for the flashlight's toggle, battery and effect, which every
+	machine in a game has to run alike (a PC host, OpenCE players). */
+#ifdef HALO_CONSOLE_MATCH_LIGHT_LIMITS
+	if (global_variant.universal_variant.vehicle_set != _game_engine_vehicles_none)
+	{
+		if (global_variant.game_engine_index == game_engine_race)
+		{
+			struct scenario *scenario = global_scenario_get();
+			/* port: a long counter, for a map's long count */
+			long flag_index;
+
+			for (flag_index = 0;
+				flag_index < scenario->netgame_flags.count;
+				flag_index++)
+			{
+				struct scenario_netgame_flag *flag = TAG_BLOCK_GET_ELEMENT(
+					&scenario->netgame_flags,
+					flag_index,
+					struct scenario_netgame_flag);
+
+				if (flag->type == _netgame_flag_race_vehicle)
+					object_count++;
+			}
+
+			if (object_count > player_count)
+				object_count = player_count;
+		}
+		else
+		{
+			struct object_iterator object_iterator;
+
+			object_iterator_new(
+				&object_iterator,
+				_object_mask_vehicle,
+				0);
+			while (object_iterator_next(&object_iterator))
+				object_count++;
+		}
+	}
+
+	limits = match_light_limits_for(player_count, object_count);
+	if (limits.no_dynamic_lights)
+		SET_FLAG(game_engine_globals.flags, _game_engine_disable_dynamic_light_bit, TRUE);
+	game_engine_hide_flashlight_beams = limits.no_flashlights ? TRUE : FALSE;
+#endif
 
 	if (player_count >= 5)
 		SET_FLAG(game_engine_globals.flags, _game_engine_5_or_more_players_bit, TRUE);
@@ -4106,6 +4526,14 @@ static void game_engine_build_lighting(
 void game_engine_dispose_from_old_map(
 	void)
 {
+#if defined(HALO_PORT_VOICE_AUDIO) && defined(HALO_CUSTOM_EDITION)
+	/* port: the hit tone goes with its map (port/linux/game/hit_sound.c) */
+	{
+		extern void hit_sound_map_unloaded(void);
+
+		hit_sound_map_unloaded();
+	}
+#endif
 	if (game_engine && game_engine->dispose_from_old_map)
 		game_engine->dispose_from_old_map();
 
@@ -4468,8 +4896,14 @@ netcode). Vehicles otherwise stay where they are left (the Xbox game's). */
 enum
 {
 	/* (a map places up to 80 vehicles, a Halo PC map more: those past this
-	never came back; 48 bytes each, outside the game state) */
+	never came back; 52 bytes each, outside the game state. A console that
+	plays only the Xbox's maps keeps 256: the most a retail or Halo CE+ map
+	places is b40's 74) */
+#ifdef HALO_CONSOLE_XBOX_MAP_SIZES
+	MAXIMUM_VEHICLE_HOMES = 256
+#else
 	MAXIMUM_VEHICLE_HOMES = 1024
+#endif
 };
 
 static struct
@@ -4582,6 +5016,27 @@ static long game_engine_vehicle_home_current(
 		game_engine_vehicle_home_follow(home, object_index);
 	return object_index;
 }
+
+#ifndef HALO_CONSOLE_NO_FORGE
+/* port: Forge (port/linux/game/forge_map_objects.inc): the editor took the
+map's vehicle out of the map's own - deleted it, or made it one of the
+layout's -: its home goes, so that it is not put back on its pad */
+void game_engine_vehicle_home_forget(
+	long object_index)
+{
+	short index;
+
+	for (index = 0; index < game_engine_vehicle_home_count; index++)
+	{
+		if (game_engine_vehicle_homes[index].object_index != object_index)
+			continue;
+		csmemmove(&game_engine_vehicle_homes[index], &game_engine_vehicle_homes[index + 1],
+			sizeof(game_engine_vehicle_homes[0]) * (size_t)(game_engine_vehicle_home_count - index - 1));
+		game_engine_vehicle_home_count--;
+		return;
+	}
+}
+#endif
 
 static void game_engine_update_vehicle_respawn(
 	void)
@@ -4860,6 +5315,11 @@ void game_engine_player_killed(
 	if (!game_engine)
 		return;
 
+	/* MCC team-change respawns carry neutral attribution to the netcode. */
+	{
+		mcc_ui_team_respawn_death(&killing_player_index, &killing_object_index, dead_player_index, &friendly_fire);
+	}
+
 	/* port: the host's kill of a player changing teams (team_change.c, as
 	Halo PC's CHANGE TEAMS): nobody's kill, nothing counted, no penalty, no
 	message; its clients hear a death of no killer */
@@ -4893,7 +5353,7 @@ void game_engine_player_killed(
 		return;
 	}
 #endif
-#ifdef HALO_GAME_BROWSER
+#ifdef HALO_PORT_GAME_REPORTS
 	/* the game list's statistics recorder (port/linux/game/game_stats.c):
 	who killed whom, as this machine's game has it; it changes nothing */
 	if (!team_change)
@@ -4915,6 +5375,10 @@ void game_engine_player_killed(
 			dead_player_index,
 			friendly_fire);
 	}
+#ifdef HALO_GAME_BROWSER
+	/* port: Hardcore's restore of the killer (game_modes.c), the host's */
+	game_mode_player_killed(killing_player_index, dead_player_index, friendly_fire);
+#endif
 
 	same_player = killing_player_index == dead_player_index;
 	if (killing_player_index != NONE && dead_player_index != NONE)
@@ -4948,7 +5412,11 @@ void game_engine_player_killed(
 		}
 	}
 
-	if (!player_kill && !team_change)
+	/* port: a betrayed player respawns on the normal timer: the suicide
+	penalty is for suicides and deaths nobody caused. The betrayer takes it
+	instead, on their next respawn (below). The Xbox gave it to the betrayed
+	player too (owner's call, 2026-11-03: someone killed them) */
+	if (!player_kill && !team_change && !(friendly_fire && valid_players && !same_player))
 		dead_player->respawn_timer += global_variant.universal_variant.suicide_penalty;
 
 	/* port: a team change waiting for the death (team_change.c): the player
@@ -4988,8 +5456,9 @@ void game_engine_player_killed(
 		}
 	}
 
-	/* port: the gametype's friendly fire penalty: the team killer's next
-	respawn later (the dead's own, if he has one waiting) */
+	/* port: the betrayer's penalty: the gametype's suicide penalty plus its
+	friendly fire penalty, on the team killer's next respawn (the dead's own,
+	if he has one waiting) */
 	{
 		long dead_absolute = DATUM_INDEX_TO_ABSOLUTE_INDEX(dead_player_index);
 
@@ -5001,8 +5470,11 @@ void game_engine_player_killed(
 		if (friendly_fire && valid_players && !same_player && global_variant.universal_variant.teams &&
 			DATUM_INDEX_TO_ABSOLUTE_INDEX(killing_player_index) < HALO_PORT_MAXIMUM_NETWORK_PLAYERS)
 		{
+			long penalty = global_variant.universal_variant.suicide_penalty +
+				(long)(game_variant_options_get()->friendly_fire_penalty * TICKS_PER_SECOND);
+
 			game_engine_betrayal_penalty[DATUM_INDEX_TO_ABSOLUTE_INDEX(killing_player_index)] =
-				(short)(game_variant_options_get()->friendly_fire_penalty * TICKS_PER_SECOND);
+				(short)MIN(penalty, 32767);
 		}
 	}
 
@@ -5050,6 +5522,11 @@ void game_engine_player_killed(
 	{
 		struct data_iterator iterator;
 
+		/* port: a player quitting's lines take no medals (display.medals:
+		port/linux/game/medal_hud.c) */
+#ifdef HALO_MEDAL_ICONS
+		medal_hud_hold(TRUE);
+#endif
 		data_iterator_new(&iterator, player_data);
 		while (data_iterator_next(&iterator))
 		{
@@ -5058,6 +5535,9 @@ void game_engine_player_killed(
 				_game_engine_message_quit,
 				dead_player_index);
 		}
+#ifdef HALO_MEDAL_ICONS
+		medal_hud_hold(FALSE);
+#endif
 	}
 
 	if (message == _game_engine_message_killed_by_friendly_fire)
@@ -5129,6 +5609,9 @@ void game_engine_update_non_deterministic(
 		{
 		case game_engine_mode_postgame_rasterize_delay:
 			rumble_clear_all_now();
+			/* port: nothing of the last game's prompt (postgame_prompt) */
+			postgame_prompt.drawn = FALSE;
+			postgame_prompt.pressed_button = NONE;
 			game_engine_globals.postgame_timer -= delta_seconds;
 			if (game_engine_globals.postgame_timer <= 0.0f)
 				game_engine_globals.postgame_state = game_engine_mode_postgame_rasterize;
@@ -5140,16 +5623,21 @@ void game_engine_update_non_deterministic(
 			if (game_engine_globals.postgame_progress > 1.0f)
 				game_engine_globals.postgame_progress = 1.0f;
 
-			if (test_any_gamepad_button(0) || test_any_gamepad_button(12))
+			/* port: or a click or tap on the prompt's part
+			(postgame_prompt) */
+			if (test_any_gamepad_button(0) || test_any_gamepad_button(12) ||
+				postgame_prompt.pressed_button == 0)
 			{
 				if (global_network_game_server_get())
 				network_game_server_reset_to_pregame(
 					global_network_game_server_get());
 			}
-			else if (test_any_gamepad_button(1) || test_any_gamepad_button(13))
+			else if (test_any_gamepad_button(1) || test_any_gamepad_button(13) ||
+				postgame_prompt.pressed_button == 1)
 			{
 				network_game_abort();
 			}
+			postgame_prompt.pressed_button = NONE;
 			break;
 		}
 	}
@@ -5223,6 +5711,11 @@ boolean game_engine_draw_object_in_motion_sensor(
 
 	if (game_engine)
 		draw_object = TEST_FLAG(global_variant.universal_variant.flags, _game_variant_draw_object_in_motion_sensor_bit);
+#ifdef HALO_GAME_BROWSER
+	/* port: Hardcore draws no motion sensor (game_modes.c) */
+	if (draw_object && game_engine && game_mode_hides_motion_sensor())
+		draw_object = FALSE;
+#endif
 	/* port: friends only: the viewer's team's */
 	if (draw_object && game_engine && global_variant.universal_variant.teams &&
 		game_variant_options_get()->radar_players == _radar_players_friends &&
@@ -5254,6 +5747,11 @@ boolean game_engine_hud_draw_motion_sensor(
 			default_draw_motion_sensor = FALSE;
 
 		draw_motion_sensor |= default_draw_motion_sensor;
+#ifdef HALO_GAME_BROWSER
+		/* port: Hardcore draws no motion sensor (game_modes.c) */
+		if (game_mode_hides_motion_sensor())
+			draw_motion_sensor = FALSE;
+#endif
 	}
 
 	return draw_motion_sensor;
@@ -5492,7 +5990,13 @@ boolean game_engine_should_end_game(
 {
 	boolean should_end_game = FALSE;
 
-	if (game_engine && !multiple_teams_alive())
+	if (game_engine && !multiple_teams_alive()
+#ifndef HALO_CONSOLE_NO_FORGE
+		/* port: a Forge game (the monitor editing a map, alone) does not end
+		because one team is left */
+		&& !forge_game_active()
+#endif
+		)
 		should_end_game = TRUE;
 	/* port: the gametype's time limit (game_variant_options) */
 	if (game_engine && game_variant_options_get()->time_limit > 0 &&
@@ -5515,6 +6019,30 @@ void game_engine_clear_goal_position(
 	return;
 }
 
+/* port: a flag or ball deleted on a client of the distributed netcode, on
+the host's word (port/linux/game/network_objects.c): the goals its game
+type's objective_weapon_update set at it each tick, which nothing else
+clears (ctf: its team's, and its carrier's goal; oddball: its team's) */
+void game_engine_objective_weapon_deleted(
+	long weapon_index)
+{
+	short team_index = weapon_get(weapon_index)->object.owner_team_index;
+
+	if (!game_engine || team_index == NONE)
+		return;
+	if (global_variant.game_engine_index == game_engine_ctf)
+	{
+		game_engine_clear_goal_position(team_index);
+		game_engine_clear_goal_position(team_index + 2);
+	}
+	else if (global_variant.game_engine_index == game_engine_oddball)
+	{
+		game_engine_clear_goal_position(team_index);
+	}
+
+	return;
+}
+
 long get_flag_definition_index(
 	void)
 {
@@ -5523,6 +6051,12 @@ long get_flag_definition_index(
 
 	global_scenario_get();
 	game_globals = scenario_get_game_globals();
+#ifndef HALO_CONSOLE_NO_FORGE
+	/* port: none on a campaign mission's globals (a Forge game on one,
+	port/linux/game/forge_ai.inc) */
+	if (game_globals->multiplayer_information.count <= 0)
+		return NONE;
+#endif
 	multiplayer_information = TAG_BLOCK_GET_ELEMENT(
 		&game_globals->multiplayer_information,
 		0,
@@ -5539,6 +6073,11 @@ long get_ball_definition_index(
 
 	global_scenario_get();
 	game_globals = scenario_get_game_globals();
+#ifndef HALO_CONSOLE_NO_FORGE
+	/* port: none on a campaign mission's globals (above) */
+	if (game_globals->multiplayer_information.count <= 0)
+		return NONE;
+#endif
 	multiplayer_information = TAG_BLOCK_GET_ELEMENT(
 		&game_globals->multiplayer_information,
 		0,
@@ -5597,7 +6136,7 @@ void game_engine_load_stage(
 	return;
 }
 
-#ifdef HALO_GAME_BROWSER
+#ifdef HALO_PORT_GAME_REPORTS
 /* the lines of a carnage report: the players in the postgame's order, as
 this machine's game has them (the host's own, or a client's copy of the
 host's statistics and scores, network_distributed.c), each with what the
@@ -5609,9 +6148,18 @@ long game_engine_report_lines(
 	long maximum)
 {
 	static struct statistic_buffer ranking[MULTIPLAYER_MAXIMUM_PLAYERS];
-	static char extras[MULTIPLAYER_MAXIMUM_PLAYERS][BROWSER_REPORT_EXTRA_SIZE];
+	/* (the recorder's parts of the lines that go in full: every player's
+	on a host; on a console, whose report is a client's, its own players'
+	alone, game_stats_line_full, so it keeps room for those) */
+#if defined(HALO_GAME_BROWSER)
+	enum { MAXIMUM_EXTRA_LINES = MULTIPLAYER_MAXIMUM_PLAYERS };
+#else
+	enum { MAXIMUM_EXTRA_LINES = MAXIMUM_LOCAL_PLAYERS };
+#endif
+	static char extras[MAXIMUM_EXTRA_LINES][BROWSER_REPORT_EXTRA_SIZE];
 	struct network_game_server *server = global_network_game_server_get();
 	long count = populate_statistic_buffer(ranking, _postgame_statistic_ranking, FALSE);
+	long extra_lines = 0;
 	long index;
 
 	if (count > maximum)
@@ -5640,6 +6188,9 @@ long game_engine_report_lines(
 		line->shots_hit = player->statistics.shots_hit;
 		line->color = player->network_player_data.primary_color_index;
 		line->minimal = !game_stats_line_full(ranking[index].player_index, server != NULL);
+#ifdef HALO_GAME_BROWSER
+		/* (the host's own report alone: its lines' tags, browser.c; the
+		address is never sent) */
 		if (server)
 		{
 			unsigned long network_game_server_machine_ipv4_address(struct network_game_server *server,
@@ -5648,6 +6199,7 @@ long game_engine_report_lines(
 			line->address = network_game_server_machine_ipv4_address(server,
 				player->network_player_data.machine_index);
 		}
+#endif
 		/* (the game type's statistics: the union's member for this game) */
 		switch (global_variant.game_engine_index)
 		{
@@ -5667,31 +6219,38 @@ long game_engine_report_lines(
 			line->laps = player->statistics.multiplayer_statistics.race_statistics.laps;
 			break;
 		}
+		/* (only a full line's go: game_report.c) */
+		if (!line->minimal && extra_lines < MAXIMUM_EXTRA_LINES)
 		{
+			char *extra = extras[extra_lines++];
 			short multikills = line->multikills;
 
-			extras[index][0] = 0;
-			if (!line->minimal)
-				game_stats_player_extra(ranking[index].player_index, extras[index], BROWSER_REPORT_EXTRA_SIZE,
-					&multikills);
+			extra[0] = 0;
+			game_stats_player_extra(ranking[index].player_index, extra, BROWSER_REPORT_EXTRA_SIZE, &multikills);
 			line->multikills = multikills;
-			/* (a Bomb game's own members: docs/bomb.md, Reports) */
+#ifdef HALO_GAME_BROWSER
+			/* (a Bomb game's own members: docs/bomb.md, Reports; Bomb is the
+			desktop builds') */
 			{
 				char bomb[192];
-				size_t used = strlen(extras[index]);
+				size_t used = strlen(extra);
 
 				if (game_engine_bomb_report_player(ranking[index].player_index, bomb, sizeof(bomb)) &&
 					used + strlen(bomb) + 3 < BROWSER_REPORT_EXTRA_SIZE)
 				{
-					snprintf(extras[index] + used, BROWSER_REPORT_EXTRA_SIZE - used, "%s%s", used ? ", " : "", bomb);
+					snprintf(extra + used, BROWSER_REPORT_EXTRA_SIZE - used, "%s%s", used ? ", " : "", bomb);
 				}
 			}
-			line->extra = extras[index];
+#endif
+			line->extra = extra;
 		}
 	}
 	return count;
 }
 
+#endif
+
+#ifdef HALO_GAME_BROWSER
 /* the carnage report of a game this machine hosts, as it ends, for the game
 list (port/linux/src/browser.c, which sends it if the game is listed). A
 game that is quit or crashes never gets here, so it is never reported. */
@@ -7244,6 +7803,17 @@ struct game_variant *game_engine_get_variant_by_name(
 		result = *build_game_variant_grifball(&temporary);
 	else if (csstrcmp(name, "grifball_open_pitch") == 0)
 		result = *build_game_variant_grifball_open_pitch(&temporary);
+	/* (the game modes layer's: game_modes.c) */
+	else if (csstrcmp(name, "swat") == 0)
+		result = *build_game_variant_swat(&temporary);
+	else if (csstrcmp(name, "hardcore") == 0)
+		result = *build_game_variant_hardcore(&temporary);
+	else if (csstrcmp(name, "hc_ctf") == 0)
+		result = *build_game_variant_hc_ctf(&temporary);
+	else if (csstrcmp(name, "hc_oddball") == 0)
+		result = *build_game_variant_hc_oddball(&temporary);
+	else if (csstrcmp(name, "hc_king") == 0)
+		result = *build_game_variant_hc_king(&temporary);
 #endif
 
 	*variant = result;
@@ -7371,6 +7941,71 @@ boolean game_engine_allow_integrated_lights(
 
 	return allow_integrated_lights;
 }
+
+#ifdef HALO_GAME_BROWSER
+/* port: the game modes layer's built-ins (game_modes.c, docs/modes.md). The
+settings are OpenCE's built-ins' as our specification lists them; each one's
+PC options and further options are game_mode_builtin_options's */
+struct game_variant *build_game_variant_swat(
+	struct game_variant *variant)
+{
+	struct game_variant result;
+
+	/* team Slayer: no shields, no grenades, no vehicles, a 5-second
+	respawn, nobody on the motion sensor, goals by nav point */
+	build_game_variant_team_slayer(&result);
+	ustrncpy(result.human_readable_game_description, L"SWAT",
+		NUMBEROF(result.human_readable_game_description) - 1);
+	SET_FLAG(result.universal_variant.flags, _game_variant_no_shields_bit, TRUE);
+	SET_FLAG(result.universal_variant.flags, _game_variant_draw_object_in_motion_sensor_bit, FALSE);
+	result.universal_variant.goal_radar = _radar_nav_point;
+	result.universal_variant.respawn_time = 150;
+	result.universal_variant.weapon_set = _game_engine_weapons_no_grenades;
+	result.universal_variant.vehicle_set = _game_engine_vehicles_none;
+	*variant = result;
+	return variant;
+}
+
+/* (Hardcore: the engine's team game type, nobody on the motion sensor,
+which Hardcore does not draw; friendly fire on is the PC options') */
+static struct game_variant *build_game_variant_hardcore_of(
+	struct game_variant *variant,
+	struct game_variant *(*build)(struct game_variant *variant),
+	wchar_t const *name)
+{
+	struct game_variant result;
+
+	build(&result);
+	ustrncpy(result.human_readable_game_description, name, NUMBEROF(result.human_readable_game_description) - 1);
+	SET_FLAG(result.universal_variant.flags, _game_variant_draw_object_in_motion_sensor_bit, FALSE);
+	*variant = result;
+	return variant;
+}
+
+struct game_variant *build_game_variant_hardcore(
+	struct game_variant *variant)
+{
+	return build_game_variant_hardcore_of(variant, build_game_variant_team_slayer, L"Hardcore");
+}
+
+struct game_variant *build_game_variant_hc_ctf(
+	struct game_variant *variant)
+{
+	return build_game_variant_hardcore_of(variant, build_game_variant_ctf, L"HC CTF");
+}
+
+struct game_variant *build_game_variant_hc_oddball(
+	struct game_variant *variant)
+{
+	return build_game_variant_hardcore_of(variant, build_game_variant_team_oddball, L"HC Oddball");
+}
+
+struct game_variant *build_game_variant_hc_king(
+	struct game_variant *variant)
+{
+	return build_game_variant_hardcore_of(variant, build_game_variant_team_king, L"HC King");
+}
+#endif
 
 void game_engine_variant_cleanup(
 	struct game_variant *variant)
@@ -7896,15 +8531,23 @@ short game_engine_friendly_damage(
 
 	/* port: network co-op's friendly fire is Server Setup's FRIENDLY FIRE,
 	in the host's game settings (only the host deals damage), between its
-	players: their AI allies they always hurt, as in the campaign */
+	players. Their AI allies they hurt, as in the campaign, unless the
+	host's settings say the players' hits spare them (OpenCE's version 33:
+	ALLY FRIENDLY FIRE OFF); the AI's own hits on its allies are the game's */
 	if (network_coop_active())
 	{
 		struct network_game *game = network_game_get_game();
 		struct unit_datum *unit = (struct unit_datum *)object_try_and_get_and_verify_type(object_index,
 			_object_mask_unit);
 
-		if (!game || !unit || unit->unit.player_index == NONE)
+		if (!game || !unit)
 			return _friendly_damage_all;
+		if (unit->unit.player_index == NONE)
+		{
+			return attacker_player_index != NONE &&
+				TEST_FLAG(game->cooperative_flags, _network_game_cooperative_no_ally_damage_bit) ?
+				_friendly_damage_none : _friendly_damage_all;
+		}
 		friendly_fire = game->variant_options.friendly_fire;
 	}
 	else if (!game_engine || !global_variant.universal_variant.teams)
@@ -7959,6 +8602,9 @@ long game_engine_remap_vehicle(
 	long vehicle_definition_index)
 {
 	long result = vehicle_definition_index;
+
+	if (mcc_vehicle_placement_rules())
+		return result;
 
 #ifdef HALO_CUSTOM_EDITION
 	/* port: a Halo PC map's placements were chosen by their spawn flags,
@@ -8035,8 +8681,12 @@ long game_engine_remap_weapon(
 	}
 
 	/* (port: and the gravity rifle, a cut weapon, as the flamethrower,
-	which the Xbox's maps have unfinished: neither is a multiplayer weapon) */
-	if (weapon_list_index == _weapon_list_flamethrower || weapon_list_index == _weapon_list_gravity_rifle)
+	which the Xbox's maps have unfinished: neither is a multiplayer weapon.
+	The Xbox's maps only: on a Halo PC map the flamethrower is one, and HaloMD
+	maps put weapons of their own in those slots, such as Halo 2's battle
+	rifle) */
+	if (!CACHE_FILE_TAGS_ARE_CE() &&
+		(weapon_list_index == _weapon_list_flamethrower || weapon_list_index == _weapon_list_gravity_rifle))
 		weapon_list_index = _weapon_list_rocket_launcher;
 
 	/* port: a custom loadout (game_variant_options) has no weapon set */
@@ -8212,9 +8862,14 @@ static void netgame_flag_verify_no_team_duplicates(
 	struct scenario *scenario = global_scenario_get();
 	/* port: long counters, for a map's long count */
 	long flag_index;
+	/* port: no more lines than a few: a Halo PC map may have 32767 flags
+	(tag_schema_scenario.c), whose pairs of one team would be half a
+	billion lines, each written to debug.txt as the map loads */
+	long reported_count = 0;
 
 	for (flag_index = 0;
-		flag_index < scenario->netgame_flags.count;
+		flag_index < scenario->netgame_flags.count &&
+			reported_count < MAXIMUM_NETGAME_FLAG_DUPLICATES_REPORTED;
 		flag_index++)
 	{
 		struct scenario_netgame_flag *flag = TAG_BLOCK_GET_ELEMENT(
@@ -8227,7 +8882,8 @@ static void netgame_flag_verify_no_team_duplicates(
 			continue;
 
 		for (duplicate_index = flag_index + 1;
-			duplicate_index < scenario->netgame_flags.count;
+			duplicate_index < scenario->netgame_flags.count &&
+				reported_count < MAXIMUM_NETGAME_FLAG_DUPLICATES_REPORTED;
 			duplicate_index++)
 		{
 			struct scenario_netgame_flag *duplicate = TAG_BLOCK_GET_ELEMENT(
@@ -8242,6 +8898,7 @@ static void netgame_flag_verify_no_team_duplicates(
 					_error_silent,
 					error_message,
 					duplicate->team_index);
+				reported_count++;
 			}
 		}
 	}
@@ -8320,7 +8977,9 @@ static void game_engine_update_weapons(
 				0x83E,
 				CACHE_FILE_TAGS_ARE_CE() ||
 					((item->object.scale >= 0.5f) &&
-					(item->object.scale <= 3.f)));
+					(item->object.scale <= 3.f)) ||
+				/* port: MCC-authored miniature items retain their tag scale. */
+				mcc_item_small_scale(item->object.scale));
 		}
 
 		/*
@@ -8546,16 +9205,12 @@ static void internal_rasterize_target_name(
 
 	player = player_get(player_index);
 	target_player_index = NONE;
-	if (player->local_player_index != NONE && player->unit_index != NONE)
-	{
-		target_player_index = find_closest_player_index(player_index);
-		if (target_player_index == player_index)
-			target_player_index = NONE;
-	}
 
 	/* This is drawn once a frame, several frames per tick
 	(render_interpolation.c): the hold time counts ticks, as it did on the
-	Xbox. */
+	Xbox. port: the player aimed at is looked for only on the frame that
+	counts the tick, the one frame that reads the answer; the frames between
+	ticks threw their search away. */
 	{
 		static long last_game_times[MAXIMUM_NUMBER_OF_LOCAL_PLAYERS];
 		long *last_game_time = NULL;
@@ -8567,6 +9222,12 @@ static void internal_rasterize_target_name(
 		}
 		if (!last_game_time || *last_game_time != game_time_get())
 		{
+			if (player->local_player_index != NONE && player->unit_index != NONE)
+			{
+				target_player_index = find_closest_player_index(player_index);
+				if (target_player_index == player_index)
+					target_player_index = NONE;
+			}
 			if (last_game_time)
 				*last_game_time = game_time_get();
 	if (player->player_display_index != target_player_index)
@@ -8583,16 +9244,29 @@ static void internal_rasterize_target_name(
 		}
 	}
 
+	/* port: the name stays on screen for a few ticks after the player
+	under the crosshair is gone, and in that time they can leave the game:
+	their index then names no player, and reading their name crashed (crash
+	reports from 0.8.0b to 0.8.0h, all platforms). The name is dropped. */
+	if (player->player_display_index != NONE &&
+		!player_try_and_get(player->player_display_index))
+	{
+		player->player_display_index = NONE;
+		player->player_display_count = 0;
+	}
+
 	if (player->player_display_index != NONE)
 	{
 		struct player_datum *target_player = player_get(player->player_display_index);
-		wchar_t target_name[12] = { 0 };
+		wchar_t target_name[EVENT_PROFILE_NAME_LENGTH] = { 0 }, shown[EVENT_PROFILE_NAME_LENGTH];
 		long hold_time = player->player_display_count;
 		real alpha;
 
 		if (hold_time >= 10)
 			hold_time = 10;
-		ustrncpy(target_name, target_player->name, NUMBEROF(target_name) - 1);
+		/* port: the name under the crosshair as the scoreboard shows it */
+		ustrncpy(target_name, scoreboard_player_name(player->player_display_index, target_player, shown,
+			NUMBEROF(shown)), NUMBEROF(target_name) - 1);
 		target_name[NUMBEROF(target_name) - 1] = 0;
 		alpha = linear_to_non_linear_alpha(hold_time * 0.1f) * 0.5f;
 		game_engine_rasterize_message(target_name, alpha);
@@ -8614,6 +9288,10 @@ static boolean internal_rasterize_score(
 	long string_list_index;
 	wchar_t const *format;
 	boolean result;
+	/* port: the kill feed's and the quit line's names, as the scoreboard
+	shows them (a verified player by their Delta name, an impersonation
+	masked: scoreboard_player_name) */
+	wchar_t player_name[EVENT_PROFILE_NAME_LENGTH], other_name[EVENT_PROFILE_NAME_LENGTH];
 
 	result = TRUE;
 	player = player_get(player_index);
@@ -8668,7 +9346,7 @@ static boolean internal_rasterize_score(
 			buffer,
 			buffer_size,
 			ustring_format_checked(format, "s"),
-			player->name);
+			scoreboard_player_name(player_index, player, player_name, NUMBEROF(player_name)));
 		break;
 	case _game_engine_message_killed_by_unknown:
 		string_list_index = tag_loaded('ustr', "ui\\multiplayer_game_text");
@@ -8680,7 +9358,7 @@ static boolean internal_rasterize_score(
 			buffer,
 			buffer_size,
 			ustring_format_checked(format, "s"),
-			player->name);
+			scoreboard_player_name(player_index, player, player_name, NUMBEROF(player_name)));
 		break;
 	case _game_engine_message_killed_by_biped:
 		string_list_index = tag_loaded('ustr', "ui\\multiplayer_game_text");
@@ -8692,7 +9370,7 @@ static boolean internal_rasterize_score(
 			buffer,
 			buffer_size,
 			ustring_format_checked(format, "s"),
-			player->name);
+			scoreboard_player_name(player_index, player, player_name, NUMBEROF(player_name)));
 		break;
 	case _game_engine_message_killed_by_vehicle:
 		string_list_index = tag_loaded('ustr', "ui\\multiplayer_game_text");
@@ -8704,7 +9382,7 @@ static boolean internal_rasterize_score(
 			buffer,
 			buffer_size,
 			ustring_format_checked(format, "s"),
-			player->name);
+			scoreboard_player_name(player_index, player, player_name, NUMBEROF(player_name)));
 		break;
 	case _game_engine_message_killed_by_player:
 		other_player = player_get(message_data);
@@ -8717,8 +9395,8 @@ static boolean internal_rasterize_score(
 			buffer,
 			buffer_size,
 			ustring_format_checked(format, "ss"),
-			player->name,
-			other_player->name);
+			scoreboard_player_name(player_index, player, player_name, NUMBEROF(player_name)),
+			scoreboard_player_name(message_data, other_player, other_name, NUMBEROF(other_name)));
 		break;
 	case _game_engine_message_killed_by_friendly_fire:
 		other_player = player_get(message_data);
@@ -8731,8 +9409,8 @@ static boolean internal_rasterize_score(
 			buffer,
 			buffer_size,
 			ustring_format_checked(format, "ss"),
-			player->name,
-			other_player->name);
+			scoreboard_player_name(player_index, player, player_name, NUMBEROF(player_name)),
+			scoreboard_player_name(message_data, other_player, other_name, NUMBEROF(other_name)));
 		break;
 	case _game_engine_message_quit:
 		other_player = player_get(message_data);
@@ -8745,7 +9423,7 @@ static boolean internal_rasterize_score(
 			buffer,
 			buffer_size,
 			ustring_format_checked(format, "s"),
-			other_player->name);
+			scoreboard_player_name(message_data, other_player, other_name, NUMBEROF(other_name)));
 		break;
 	case _game_engine_message_killed_by_self:
 		string_list_index = tag_loaded('ustr', "ui\\multiplayer_game_text");
@@ -8757,7 +9435,7 @@ static boolean internal_rasterize_score(
 			buffer,
 			buffer_size,
 			ustring_format_checked(format, "s"),
-			player->name);
+			scoreboard_player_name(player_index, player, player_name, NUMBEROF(player_name)));
 		break;
 	case _game_engine_message_killed_friendly:
 		other_player = player_get(message_data);
@@ -8770,7 +9448,7 @@ static boolean internal_rasterize_score(
 			buffer,
 			buffer_size,
 			ustring_format_checked(format, "s"),
-			other_player->name);
+			scoreboard_player_name(message_data, other_player, other_name, NUMBEROF(other_name)));
 		break;
 	case _game_engine_message_multi_kill:
 		string_list_index = tag_loaded('ustr', "ui\\multiplayer_game_text");
@@ -8843,7 +9521,7 @@ static boolean internal_rasterize_score(
 			buffer,
 			buffer_size,
 			ustring_format_checked(format, "s"),
-			other_player->name);
+			scoreboard_player_name(message_data, other_player, other_name, NUMBEROF(other_name)));
 		break;
 	case _game_engine_message_multi_kill_with_score:
 		string_list_index = tag_loaded('ustr', "ui\\multiplayer_game_text");
@@ -8921,7 +9599,7 @@ static boolean internal_rasterize_score(
 			buffer,
 			buffer_size,
 			ustring_format_checked(format, "sd"),
-			other_player->name,
+			scoreboard_player_name(message_data, other_player, other_name, NUMBEROF(other_name)),
 			score);
 		break;
 	case _game_engine_message_odd_man_out:
@@ -9124,7 +9802,13 @@ static void game_engine_update_item_spawn(
 				respawn_period = respawn_time * TICKS_PER_SECOND;
 			}
 
-			if (game_time_get() % respawn_period == 0)
+			if (game_time_get() % respawn_period == 0
+#ifndef HALO_CONSOLE_NO_FORGE
+				/* port: an item spawn a Forge layout takes away
+				(port/linux/game/forge_map_objects.inc) makes nothing */
+				&& !(forge_map_objects_active && forge_map_item_spawn_skipped(equipment_index))
+#endif
+				)
 			{
 				long definition_index =
 					random_item(equipment->item_collection.index);
@@ -9142,6 +9826,8 @@ static void game_engine_update_item_spawn(
 					definition_index,
 					NONE);
 				placement_data.position = equipment->position;
+				if (mcc_cache_tags_loaded())
+					vector3d_from_angle(&placement_data.forward, equipment->facing);
 				/* port: Halo PC faces a Custom Edition map's items the way
 				their placements do, where the Xbox copied only the position */
 #ifdef HALO_CUSTOM_EDITION
@@ -9162,6 +9848,10 @@ static void game_engine_update_item_spawn(
 					}
 					item->item.last_owned_time +=
 						respawn_period - 30 * TICKS_PER_SECOND;
+#ifndef HALO_CONSOLE_NO_FORGE
+					if (forge_map_objects_active)
+						forge_map_item_spawn_made(equipment_index, object_index);
+#endif
 				}
 			}
 		}
@@ -9368,6 +10058,19 @@ void game_engine_postspawn_player_update(
 			fragmentation_grenade_count;
 		long starting_plasma_grenade_count = 0;
 
+#ifdef HALO_CUSTOM_EDITION
+		/* port: Halo PC spawns a player with each grenade's multiplayer
+		spawn default from the globals (mp_spawn_default: 2 fragmentation
+		and 0 plasma grenades in its maps), at most the counts above, where
+		the Xbox gives every fragmentation grenade a player can carry. A
+		Custom Edition map plays as Halo PC's */
+		if (cache_file_tags_are_ce())
+		{
+			starting_fragmentation_grenade_count = fragmentation_grenade->mp_spawn_default;
+			starting_plasma_grenade_count = plasma_grenade->mp_spawn_default;
+		}
+#endif
+
 		/* port: a custom loadout's weapons (game_variant_options) */
 		if (game_variant_options_get()->loadout == _loadout_custom)
 		{
@@ -9432,6 +10135,9 @@ void game_engine_postspawn_player_update(
 			unit->unit.grenade_counts[
 				_unit_grenade_covenant_plasma] =
 				(char)starting_plasma_grenade_count;
+			mcc_player_postspawn_grenades(unit_index,
+				global_variant.universal_variant.weapon_set == _game_engine_weapons_no_grenades &&
+				!game_engine_infinite_grenades_internal());
 		}
 	}
 
@@ -9553,6 +10259,27 @@ void game_engine_client_respawn_countdown(
 	return;
 }
 
+/* port: a distributed client's player given the unit the host spawned it
+with (network_distributed.c) before its own countdown ended, as it is when
+this machine's ticks run behind the host's: the countdown's last, higher
+beep played then, which the countdown would have played a tick before */
+void game_engine_client_respawned(
+	long player_index)
+{
+	struct player_datum *player;
+
+	if (!game_engine)
+		return;
+	player = player_get(player_index);
+	if (player->local_player_index != NONE && player->statistics.deaths > 0 && player->respawn_timer > 1)
+	{
+		player->respawn_timer = 1;
+		game_engine_play_multiplayer_sound(_multiplayer_sound_respawn);
+	}
+
+	return;
+}
+
 boolean game_engine_should_spawn_player(
 	long player_index)
 {
@@ -9574,6 +10301,12 @@ boolean game_engine_should_spawn_player(
 			should_spawn = FALSE;
 		}
 #endif
+		/* port: a late joiner waits for the next game, where the host's rule
+		says so (late_join.c; off by default) */
+		else if (late_join_holds(player_index))
+		{
+			should_spawn = FALSE;
+		}
 		else if (player->statistics.deaths == 0)
 		{
 			should_spawn = TRUE;
@@ -9837,6 +10570,98 @@ long game_engine_write_network_state(
 	return sizeof(postgame_state) + written;
 }
 
+#ifdef HALO_PORT_CONSOLE_LIMITS
+/* port: (game_engine.h) a PC host's state, at the network's 128 slots,
+into this build's */
+#define GAME_ENGINE_NETWORK_STATE_MAXIMUM_FIELDS 16
+
+static boolean game_engine_network_state_layout(
+	struct game_engine_network_state_field const *fields,
+	long field_count,
+	struct network_game_layout_field *layout)
+{
+	long field_index;
+
+	if (field_count <= 0 || field_count > GAME_ENGINE_NETWORK_STATE_MAXIMUM_FIELDS)
+		return FALSE;
+	for (field_index = 0; field_index < field_count; field_index++)
+	{
+		layout[field_index].element_size = fields[field_index].element_size;
+		layout[field_index].per_slot = fields[field_index].per_slot;
+		layout[field_index].blank = fields[field_index].blank;
+	}
+	return TRUE;
+}
+
+long game_engine_network_state_fold(
+	byte const *buffer,
+	long size,
+	void *state,
+	long state_size,
+	struct game_engine_network_state_field const *fields,
+	long field_count,
+	char const *name)
+{
+	struct network_game_layout_field layout[GAME_ENGINE_NETWORK_STATE_MAXIMUM_FIELDS];
+	int dropped;
+
+	if (!game_engine_network_state_layout(fields, field_count, layout) ||
+		size != (long)network_game_layout_fields_size(layout, (int)field_count, HALO_PORT_WIRE_NETWORK_PLAYERS))
+	{
+		return NONE;
+	}
+	if (state_size != (long)network_game_layout_fields_size(layout, (int)field_count, HALO_PORT_MAXIMUM_NETWORK_PLAYERS) ||
+		network_game_layout_fold_fields(buffer, (unsigned long)size, HALO_PORT_WIRE_NETWORK_PLAYERS,
+			(unsigned char *)state, (unsigned long)state_size, HALO_PORT_MAXIMUM_NETWORK_PLAYERS, layout,
+			(int)field_count, &dropped))
+	{
+		return FALSE;
+	}
+	if (dropped)
+	{
+		static long told_types = 0;
+		long type = game_engine_get_type();
+
+		if (type >= 0 && type < 32 && !(told_types & (1L << type)))
+		{
+			told_types |= 1L << type;
+			error(3, "cross-play: the host's %s state had %d entries past this build's %d players (dropped)",
+				name, dropped, (int)HALO_PORT_MAXIMUM_NETWORK_PLAYERS);
+		}
+	}
+	return TRUE;
+}
+
+#ifdef HALO_BIG_ENDIAN
+boolean game_engine_network_state_fields_byte_swap(
+	byte *buffer,
+	long size,
+	long state_size,
+	struct game_engine_network_state_field const *fields,
+	long field_count)
+{
+	struct network_game_layout_field layout[GAME_ENGINE_NETWORK_STATE_MAXIMUM_FIELDS];
+	long field_index;
+
+	if (size == state_size || !game_engine_network_state_layout(fields, field_count, layout) ||
+		size != (long)network_game_layout_fields_size(layout, (int)field_count, HALO_PORT_WIRE_NETWORK_PLAYERS))
+	{
+		return FALSE;
+	}
+	for (field_index = 0; field_index < field_count; field_index++)
+	{
+		struct game_engine_network_state_field const *field = &fields[field_index];
+		long bytes = (long)field->element_size * (field->per_slot ? HALO_PORT_WIRE_NETWORK_PLAYERS : 1);
+
+		if (field->swap_size > 1)
+			distributed_wire_swap(buffer, bytes / field->swap_size, field->swap_size);
+		buffer += bytes;
+	}
+	return TRUE;
+}
+#endif
+#endif
+
 /* a client: the host's */
 void game_engine_read_network_state(
 	byte const *buffer,
@@ -9869,10 +10694,10 @@ void game_engine_read_network_state(
 	if (!read)
 	{
 #ifdef HALO_PORT_CONSOLE_LIMITS
-		/* port: the console's limits (halo_port_limits.h): slayer's and
-		ctf's states from a PC host are read; the others' are the PCs' 128
-		slots, which this build does not yet fold, so their scores stay this
-		machine's own (told once a game type) */
+		/* port: the console's limits (halo_port_limits.h): a PC host's
+		states are folded into this build's slots (game_engine_network_state_
+		fold); one of a size neither the PCs' nor this build's is not read,
+		so its scores stay this machine's own (told once a game type) */
 		static long told_types = 0;
 		long type = game_engine_get_type();
 

@@ -53,6 +53,29 @@ KEEP_ASSERTS_DIRECTORIES = ("source/memory/", "source/cseries/")
 # (--console-debug-tools): libtiff, whose only caller is the screenshots'
 # export (tiff_file.c)
 DEBUG_TOOLS_DIRECTORIES = ("source/bitmaps/libtiff/",)
+# the game's busiest units, where a console's release-style build reads tag
+# blocks, tags, datums and objects inline (HALO_CONSOLE_HOT_UNIT:
+# halo_port_features.h's HALO_CONSOLE_INLINE_ACCESSORS). Counted on a 4-player
+# Beaver Creek game, they make most of the accessors' calls a tick; inline in
+# every unit the original Xbox's code would be about 380 KB larger, in these
+# 51 KB (warthog-xbox #109)
+INLINE_ACCESSOR_SOURCES = (
+    "source/bitmaps/bitmap_group.c",
+    "source/cache/xbox_texture_cache.c",
+    "source/memory/lruv_cache.c",
+    "source/models/models.c",
+    "source/objects/object_lights.c",
+    "source/objects/object_types.c",
+    "source/objects/objects.c",
+    "source/physics/bsp3d.c",
+    "source/physics/collision_bsp.c",
+    "source/rasterizer/xbox/rasterizer_xbox.c",
+    "source/render/render_objects.c",
+    "source/structures/cluster_partitions.c",
+    "source/structures/structure_render.c",
+    "source/structures/structure_visibility.c",
+    "source/structures/structures.c",
+)
 
 
 def relative(path: Path) -> Path:
@@ -124,20 +147,62 @@ class ConsolePort:
 
     def game_units(self, sln: Any, config: Dict[str, Any]) -> Iterator[Tuple[Path, List[str]]]:
         """the game's C sources a console builds, each with the flags of its
-        own it takes: libtiff only with the developer tools, and the memory
-        checks a release-style build keeps (HALO_CONSOLE_KEEP_ASSERTS)"""
+        own it takes: libtiff only with the developer tools, the memory
+        checks a release-style build keeps (HALO_CONSOLE_KEEP_ASSERTS), and the
+        busiest units' inline accessors (HALO_CONSOLE_HOT_UNIT)"""
         debug_tools = getattr(sln, "console_debug_tools", False)
         for source in self.game_sources(config):
             name = self.game_relative(source)
             if not debug_tools and name.startswith(DEBUG_TOOLS_DIRECTORIES):
                 continue
-            yield source, (["-DHALO_CONSOLE_KEEP_ASSERTS"] if name.startswith(KEEP_ASSERTS_DIRECTORIES) else [])
+            flags = ["-DHALO_CONSOLE_KEEP_ASSERTS"] if name.startswith(KEEP_ASSERTS_DIRECTORIES) else []
+            if name in INLINE_ACCESSOR_SOURCES:
+                flags.append("-DHALO_CONSOLE_HOT_UNIT")
+            yield source, flags
 
     def game_headers(self) -> List[Path]:
         """the game's sources and headers (what tools/linux_msvc_semantics.py
         scans), under the game's directory"""
         return sorted(self.game / path.relative_to(GAME_ROOT) for path in (GAME_ROOT / "source").rglob("*")
                       if path.suffix in (".c", ".h"))
+
+
+# HTTPS on a console (port/console/https, docs/console-https.md): the shared
+# client, its trust, and Mbed TLS built with the consoles' configuration. A
+# port compiles console_https_sources() with console_https_flags() (paths
+# under the game's root: ConsolePort.game_path), gives the client its sockets and
+# random numbers (struct console_https_port), and builds the game with
+# -DHALO_CONSOLE_HTTPS (and port/console/https on its include path) for the
+# shared code's HTTPS: the signed legacy table's fetch (delta.c)
+CONSOLE_HTTPS_DIR = Path("port/console/https")
+MBEDTLS_DIR = Path("port/third_party/mbedtls")
+# (the pin document's signature, console_pins.c: Ed25519 by Monocypher, which
+# every console already builds for internet play, so it is not listed here)
+MONOCYPHER_DIR = Path("port/third_party/monocypher")
+
+
+def console_https_flags(game: Path, windows_crt: bool = False) -> List[str]:
+    """the compile flags of console_https_sources() (and of the game units
+    that call the client), the game's root at game (ConsolePort.game), for a
+    ninja command line. windows_crt: a console on an Xbox SDK's C runtime
+    (the original Xbox, the Xbox 360), whose compiler says _WIN32: the
+    little Mbed TLS takes from Windows' headers there, and the inttypes.h
+    that runtime lacks (port/console/https/msvc)"""
+    flags = ['-DMBEDTLS_CONFIG_FILE=\\"console_mbedtls_config.h\\"']
+    if windows_crt:
+        flags += [f"-I{game / CONSOLE_HTTPS_DIR / 'msvc'}"]
+    return flags + [f"-I{game / CONSOLE_HTTPS_DIR}", f"-I{game / MBEDTLS_DIR / 'include'}",
+                    f"-I{game / MBEDTLS_DIR / 'library'}", f"-I{game / MONOCYPHER_DIR}"]
+
+
+def console_https_sources() -> List[Path]:
+    """the client's and Mbed TLS's sources, relative to the game's root (the
+    library's every unit: the configuration leaves out what it does not
+    need, and those units compile to nothing)"""
+    own = [CONSOLE_HTTPS_DIR / name for name in ("console_https.c", "console_https_trust.c", "console_https_roots.c",
+                                                 "console_pins.c")]
+    library = sorted(MBEDTLS_DIR / "library" / path.name for path in (GAME_ROOT / MBEDTLS_DIR / "library").glob("*.c"))
+    return own + library
 
 
 def console_defines(sln: Any) -> List[str]:
@@ -152,6 +217,10 @@ def console_defines(sln: Any) -> List[str]:
         # --console-no-debug-asserts: the asserts compiled out, as retail
         # compiled them out, but for the memory checks (cseries.h)
         *(["-DHALO_CONSOLE_NO_DEBUG_ASSERTS"] if getattr(sln, "console_no_debug_asserts", False) else []),
+        # --console-checkpoint-trace: a test build's trace of checkpoints'
+        # waits and of one script into the log (source/main/main.c,
+        # source/hs/hs_runtime.c)
+        *(["-DHALO_CONSOLE_CHECKPOINT_TRACE"] if getattr(sln, "console_checkpoint_trace", False) else []),
         # --console-players: the players the network tables hold
         f"-DHALO_CONSOLE_PLAYERS={int(getattr(sln, 'console_players', 16) or 16)}",
     ]
@@ -180,6 +249,12 @@ def add_console_arguments(parser: argparse.ArgumentParser) -> None:
         action="store_true",
         help="console builds: the debug decomp's developer tools (HALO_CONSOLE_DEBUG_TOOLS: the profiler, AI, "
         "render and collision debug, stack walker, libtiff and the bitmap tools), left out by default",
+    )
+    parser.add_argument(
+        "--console-checkpoint-trace",
+        action="store_true",
+        help="console builds: a test build that logs which safety check (game_safe_to_save) holds up each "
+        "checkpoint, and traces the script mission_shoot (HALO_CONSOLE_CHECKPOINT_TRACE). Off by default",
     )
     parser.add_argument(
         "--console-players",

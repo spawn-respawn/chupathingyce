@@ -315,12 +315,35 @@ boolean network_game_distributed_client(
 
 int config_boolean(char const *name);
 
+#ifdef HALO_GAME_BROWSER
+/* p2p.c's: whether this copy hosts an open public internet game */
+int p2p_hosting_public_game(void);
+#endif
+
+boolean network_game_host_cheats_refused(
+	void)
+{
+#ifdef HALO_GAME_BROWSER
+	struct network_game_server *server = global_network_game_server;
+
+	/* (the cheap tests first: this runs each frame and each tick) */
+	if (!server || network_game_distributed_client() ||
+		network_game_server_get_game(server)->machine_count < 2)
+	{
+		return FALSE;
+	}
+	return !config_boolean("network.host_cheats") && p2p_hosting_public_game();
+#else
+	return FALSE;
+#endif
+}
+
 /* (read each time: the menus' Start With One Player changes it while the
 game runs) */
 boolean network_game_solo_game(
 	void)
 {
-	return config_boolean("game.start_with_one_player") || config_boolean("debug.solo_game") ? TRUE : FALSE;
+	return config_boolean("game.start_with_one_player") ? TRUE : FALSE;
 }
 
 boolean network_game_is_active(
@@ -441,6 +464,20 @@ struct network_game_server *global_network_game_server_get(
 	return bss_004566dc.server;
 }
 
+/* port: whether the game this machine hosts is for its own players alone
+(split screen: no remote connection is taken), known from before its
+server's sockets are made until it is disposed of. The desktop builds bind
+such a game's listeners to this machine alone (xnet.c: halo_ws_bind). The
+menus say whether remote connections are taken before they make the
+server (split_screen_game_initialize, player_ui_fast_setup_network_server) */
+static boolean network_game_hosting_local;
+
+boolean network_game_port_hosting_local(
+	void)
+{
+	return network_game_hosting_local;
+}
+
 void dispose_global_network_game_server(
 	void)
 {
@@ -450,6 +487,7 @@ void dispose_global_network_game_server(
 		bss_004566dc.server = NULL;
 		bss_004566dc.quickstart_local = FALSE;
 	}
+	network_game_hosting_local = FALSE;
 
 	return;
 }
@@ -536,6 +574,7 @@ boolean network_game_client_start_frame(
 			network_game_server_dispose(global_network_game_server);
 			global_network_game_server = NULL;
 			bss_004566dc.quickstart_local = FALSE;
+			network_game_hosting_local = FALSE;
 		}
 
 		main_goto_main_menu();
@@ -690,7 +729,10 @@ short network_game_client_get_local_machine_index(
 	return machine_index;
 }
 
-void network_game_client_local_player_quit(
+/* port: this machine's player of the controller in the client's game, NULL
+for none (network_game_client_local_player_quit's search, also asked by
+network_game_client_local_player_exists) */
+static struct network_player *network_game_client_local_player(
 	short controller_index)
 {
 	long player_index;
@@ -700,11 +742,11 @@ void network_game_client_local_player_quit(
 	struct network_player *player;
 	struct network_player *test_player;
 
+	player = NULL;
 	if (global_network_game_client)
 	{
 		machine = network_game_client_get_machine(global_network_game_client);
 		game = network_game_client_get_game(global_network_game_client);
-		player = NULL;
 		if (machine)
 		{
 			player_index = 0;
@@ -725,7 +767,27 @@ void network_game_client_local_player_quit(
 				player_machine_index += sizeof(struct network_player);
 			}
 		}
+	}
 
+	return player;
+}
+
+/* port: whether the controller has a player of this machine's in the
+client's game (a pause screen's LEAVE GAME: pause_leave.h) */
+boolean network_game_client_local_player_exists(
+	short controller_index)
+{
+	return network_game_client_local_player(controller_index) != NULL;
+}
+
+void network_game_client_local_player_quit(
+	short controller_index)
+{
+	struct network_player *player;
+
+	if (global_network_game_client)
+	{
+		player = network_game_client_local_player(controller_index);
 		if (player &&
 			!network_game_client_request_remove_player(
 				global_network_game_client,
@@ -803,11 +865,16 @@ boolean create_global_network_game_server(
 		0xD6,
 		global_network_game_server==NULL);
 
+	network_game_hosting_local = !bss_004566dc.accept_remote_connections;
 	global_network_game_server = network_game_server_create();
 	if (global_network_game_server)
 	{
 		network_game_set_random_seed(
 			seed_random(get_global_local_random_seed_address()));
+	}
+	else
+	{
+		network_game_hosting_local = FALSE;
 	}
 
 	return global_network_game_server != NULL;

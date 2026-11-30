@@ -206,6 +206,11 @@ boolean hs_runtime_waiting_on_call(
 	void);
 char const *hs_runtime_get_executing_thread_name(
 	void);
+/* port: a map's own script global by its name, its value's place (Lua's
+get_global and set_global): its type, _hs_unparsed for none */
+short hs_runtime_scenario_global(
+	char const *name,
+	long **value);
 boolean hs_wake_by_name(
 	char const *name);
 void render_debug_scripting(
@@ -231,6 +236,18 @@ void hs_recompile(
 
 boolean hs_compile_and_evaluate(
 	char const *expression);
+
+#ifndef HALO_XBOX_CONSOLE
+/* port: for the drop-down console's plain wording (terminal.c): a
+function's usage, "game_speed <real>", and the name closest to a word
+typed that is none */
+boolean hs_function_usage(char const *name, char *usage, long size);
+boolean hs_closest_name(char const *word, char *name, long size);
+int hs_function_text_tail(char const *name, void *context);
+boolean hs_function_help(char const *name, char const **help, char const **returns);
+char const *hs_function_name_at(short index);
+char const *hs_global_type_name(char const *name);
+#endif
 
 short hs_tokens_enumerate(
 	char const *substring,
@@ -261,6 +278,10 @@ boolean hs_scenario_script_disabled(
 	short script_index);
 boolean hs_scenario_global_initializer_disabled(
 	short global_index);
+/* port: the map's call or set a map's scripts may not make, skipped where it
+is (hs_scenario_functions_check) */
+boolean hs_scenario_node_skipped(
+	long expression_index);
 
 /* ---------- prototypes/HS_GLOBALS_EXTERNAL.C */
 

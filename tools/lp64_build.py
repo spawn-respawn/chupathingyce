@@ -27,30 +27,46 @@ from typing import Any, Dict, List, Sequence, Set
 from .linux_build import (
     CUSTOM_EDITION_DEFINES,
     feature_defines,
+    MODS_DEFINES,
     EXPAT_DIR,
     EXPAT_SOURCES,
     GAME_FLAGS as LINUX_GAME_FLAGS,
     KCP_DIR,
+    LUA_DEFINES,
+    LUA_DIR,
+    LUA_INCLUDE,
+    jolt_cflags,
+    jolt_sources,
+    LZMA_DIR,
     MBEDTLS_DIR,
     MINIUPNPC_DEFINES,
     MINIUPNPC_DIR,
     MONOCYPHER_DIR,
     MUSL_MATH_DIR,
     OPTIMISATION,
+    OPUS_DEFINES,
+    OPUS_DIR,
     PLATFORM_FLAGS as LINUX_PLATFORM_FLAGS,
     QRCODEGEN_DIR,
     STB_DIR,
     TOML_DIR,
+    VOICE_SOURCE,
     XDK_INCLUDE,
     ZLIB_DEFINES,
     ZLIB_DIR,
     ZLIB_SOURCES,
+    COMPRESSED_MAP_DEFINES,
+    ZSTD_DEFINES,
+    ZSTD_DIR,
+    ZSTD_SOURCES,
     _quote,
     compile_launcher,
     game_sources,
+    lua_sources,
     game_browser_defines,
     miniupnpc_sources,
     musl_math_sources,
+    opus_sources,
     updater_defines,
 )
 from .ninja_syntax import Writer
@@ -76,6 +92,7 @@ LP64_ABI_FLAGS = [
     "-DHALO_64BIT",
     # Halo PC's Custom Edition maps (linux_build.py, CUSTOM_EDITION_DEFINES)
     *CUSTOM_EDITION_DEFINES,
+    *MODS_DEFINES,
     # the C library's checked printf macros collide with the MSVC names
     "-D_FORTIFY_SOURCE=0",
     OPTIMISATION,
@@ -142,6 +159,9 @@ class Lp64Host:
     excluded: Set[str] = field(default_factory=set)
     # the host's own platform units, with posix_flags
     host_sources: List[Path] = field(default_factory=list)
+    # the platform units' extra flags, ahead of halo_linux_prefix.h (the
+    # host's own force-included headers: port/unix)
+    platform_flags: List[str] = field(default_factory=list)
     # more platform units with the Xbox's ABI, rewritten and built as
     # port/linux/src's (the dedicated server's: tools/server_build.py)
     platform_sources: List[Path] = field(default_factory=list)
@@ -149,6 +169,14 @@ class Lp64Host:
     # the movies' units (port/linux/src/bink_ffmpeg.c and bink_null.c), or none
     # for the stubs
     ffmpeg_cflags: List[str] = field(default_factory=list)
+    # Halo PC maps compressed with Chimera's chimera-compress, and zstd
+    # (linux_build.py, COMPRESSED_MAP_DEFINES): the desktop builds'
+    compressed_maps: bool = False
+    # mods' Lua scripts (linux_build.py, LUA_DEFINES): the desktop builds'
+    lua: bool = False
+    # the ragdolls' Jolt Physics (linux_build.py, JOLT_DIR): the desktop
+    # builds'; the build links its C++ library
+    jolt: bool = False
 
 
 @dataclass
@@ -182,10 +210,14 @@ def rewritten_inputs(extra_roots: Sequence[Path] = ()) -> List[Path]:
     including file find the rewritten copies."""
     roots = [Path("source"), LINUX_PORT_DIR / "game", LINUX_PORT_DIR / "src", LINUX_PORT_DIR / "include",
              Path("port/include"), KCP_DIR, TOML_DIR, Path("server/src"), *extra_roots]
+    # (Project Ark's units, port/linux/game/ark, are 32-bit code only: no
+    # 64-bit build compiles or includes them)
+    ark = LINUX_PORT_DIR / "game" / "ark"
     files = []
     for root in roots:
         for path in sorted(root.rglob("*")):
-            if path.is_file() and path.suffix.lower() in (".c", ".h", ".inl", ".inc") and not path.name.startswith("posix_"):
+            if path.is_file() and path.suffix.lower() in (".c", ".h", ".inl", ".inc") and not path.name.startswith("posix_") \
+                    and ark not in path.parents:
                 files.append(path)
     return files
 
@@ -252,7 +284,12 @@ class Lp64Build:
         linux_config = load_json(LINUX_PORT_CONFIG)
         excluded = host.excluded
         release = ["-DHALO_RELEASE"] if getattr(sln, "port_release", False) else []
-        abi = " ".join([*host.target_flags, *LP64_ABI_FLAGS, *release, *game_browser_defines(sln)])
+        # (the desktop builds, which have zstd: the Steam content client too,
+        # port/linux/src/steam_content, steam_bridge_pipe.c)
+        compressed_maps = [*COMPRESSED_MAP_DEFINES, "-DHALO_STEAM_CONTENT"] if host.compressed_maps else []
+        lua = [*LUA_DEFINES, LUA_INCLUDE] if host.lua else []
+        abi = " ".join([*host.target_flags, *LP64_ABI_FLAGS, *release, *game_browser_defines(sln),
+                        *compressed_maps, *lua, *(["-DHALO_JOLT"] if host.jolt else [])])
         prefix_header = lp64(LINUX_PORT_DIR / "include" / "halo_linux_prefix.h")
         port_include = lp64(LINUX_PORT_DIR / "include")
         xdk = _quote(lp64(XDK_INCLUDE))
@@ -290,7 +327,7 @@ class Lp64Build:
 
         platform_dir = Path(linux_config["platform_sources"])
         platform_cflags = " ".join([
-            abi, " ".join(LP64_PLATFORM_FLAGS),
+            abi, " ".join(LP64_PLATFORM_FLAGS), *([" ".join(host.platform_flags)] if host.platform_flags else []),
             f"-include {_quote(prefix_header)}", f"-include {_quote(self.platform_semantics_header)}",
             " ".join(feature_defines(sln)),
             f"-I{_quote(lp64(platform_dir))}", f"-I{_quote(port_include)}",
@@ -304,6 +341,10 @@ class Lp64Build:
             f"-I{MONOCYPHER_DIR}",
             # (the port's zlib's, likewise: its API is its own types)
             f"-I{ZLIB_DIR}",
+            # (and Zstandard's, likewise)
+            f"-I{ZSTD_DIR / 'lib'}",
+            # (and Opus's: voice.c's codec)
+            f"-I{OPUS_DIR / 'include'}",
             f"-I{_quote(lp64(Path('source')))} -I{_quote(lp64(Path('source/cseries')))}",
             host.host_include, f"-idirafter {xdk}",
         ])
@@ -323,10 +364,10 @@ class Lp64Build:
                 add(source, posix_cflags, native=True)
             elif source.name in VERSION_SOURCES:
                 add(lp64(source), f"{platform_cflags} {updater_defines(getattr(sln, 'port_release', False))}")
-            elif source.name in ("bink_ffmpeg.c", "bink_null.c"):
+            elif source.name in ("bink_ffmpeg.c", "bink_null.c", "capture_clips.c"):
                 add(lp64(source), " ".join([platform_cflags, *host.ffmpeg_cflags]))
-            elif source.name == "text_hires.c":
-                # (it includes stb_truetype by a path from its own folder: the
+            elif source.name in ("text_hires.c", "capture.c"):
+                # (they include stb by a path from their own folder: the
                 # copy's folder has no third_party beside it, the original's has)
                 add(lp64(source), f"{platform_cflags} -idirafter {LINUX_PORT_DIR / 'src'}")
             else:
@@ -353,6 +394,15 @@ class Lp64Build:
         for source in sorted((MBEDTLS_DIR / "library").glob("*.c")):
             add(source, " ".join([*native_third_party, mbedtls_include, f"-I{MBEDTLS_DIR / 'library'}"]),
                 native=True)
+        # the Steam content client (port/linux/src/steam_content; steam_bridge_pipe.c),
+        # with the host's ABI: plain types across its interface; Mbed TLS,
+        # zlib, Zstandard and the LZMA SDK's decoder (port/third_party/lzma)
+        if host.compressed_maps:
+            steam_content_flags = " ".join([posix_cflags, mbedtls_include, f"-I{ZLIB_DIR}", f"-I{ZSTD_DIR / 'lib'}",
+                                            f"-I{LZMA_DIR}", *ZLIB_DEFINES])
+            for source in sorted((platform_dir / "steam_content").glob("*.c")):
+                add(source, steam_content_flags, native=True)
+            add(LZMA_DIR / "LzmaDec.c", " ".join(native_third_party), native=True)
         for source in miniupnpc_sources():
             add(source, " ".join([*native_third_party, *MINIUPNPC_DEFINES,
                                   f"-I{MINIUPNPC_DIR / 'include'}", f"-I{MINIUPNPC_DIR / 'src'}"]),
@@ -373,6 +423,30 @@ class Lp64Build:
         # xgpu_post.c), with the host's ABI: its API is its own types (uLong)
         for name in ZLIB_SOURCES:
             add(ZLIB_DIR / name, " ".join([*native_third_party, *ZLIB_DEFINES]), native=True)
+        # Zstandard's decoder (port/third_party/zstd; map_compressed.c), with
+        # the host's ABI too: its API is size_t and its own types
+        if host.compressed_maps:
+            for name in ZSTD_SOURCES:
+                add(ZSTD_DIR / name, " ".join([*native_third_party, *ZSTD_DEFINES]), native=True)
+        # voice chat's codec (port/third_party/opus; voice.c), with the
+        # host's ABI: its API is ints, floats and its own types; a build
+        # without voice.c (the dedicated server) leaves it out
+        if VOICE_SOURCE not in excluded:
+            for source in opus_sources():
+                add(source, " ".join([*native_third_party, "-std=gnu11", *OPUS_DEFINES,
+                                      *(f"-I{OPUS_DIR / name}" for name in ("include", "celt", "silk", "silk/float"))]),
+                    native=True)
+        # mods' Lua scripts' Lua (port/third_party/lua; lua_scripting.c), with
+        # the host's ABI: its API is its own types
+        if host.lua:
+            for source in lua_sources():
+                add(source, " ".join([*native_third_party, f"-I{LUA_DIR}"]), native=True)
+        # the ragdolls' Jolt Physics and its C face (port/third_party/jolt;
+        # ragdolls.c), with the host's ABI: the C face takes only ints,
+        # floats and pointers (physics_jolt.h)
+        if host.jolt:
+            for source in jolt_sources():
+                add(source, jolt_cflags(host.target_flags), native=True)
         third_party = " ".join([abi, "-std=gnu11", "-w"])
         add(lp64(TOML_DIR / "tomlc17.c"), third_party)
         add(lp64(KCP_DIR / "ikcp.c"), third_party)

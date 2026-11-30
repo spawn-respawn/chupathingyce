@@ -60,20 +60,32 @@ SERVER_PLATFORM_DIR = SERVER_DIR / "platform"
 # the ones it leaves out)
 SERVER_PLATFORM_SOURCES = [SERVER_PLATFORM_DIR / "server_platform.c", SERVER_PLATFORM_DIR / "server_input.c"]
 # and with the host's ABI: SDL's few utility functions, glibc's backtrace,
-# and the console, control API and web admin page, and their HTTPS (server/docs/admin.md;
-# the page's files are embedded by tools/embed_webui.py)
+# and the console (and its line editing), control API and web admin page, and their HTTPS (server/docs/admin.md;
+# the page's files are embedded by tools/embed_webui.py), and the GameSpy-style
+# status queries and heartbeats (gamespy_listing.c) and Custom Edition's join
+# wire on the same port (ce_transport.c, ce_messages.c)
 SERVER_NATIVE_SOURCES = [SERVER_PLATFORM_DIR / "sdl_headless.c", SERVER_PLATFORM_DIR / "backtrace.c",
                          SERVER_PLATFORM_DIR / "control_protocol.c", SERVER_PLATFORM_DIR / "control_web.c",
                          SERVER_PLATFORM_DIR / "control_tls.c", SERVER_PLATFORM_DIR / "server_control.c",
+                         SERVER_PLATFORM_DIR / "server_terminal.c",
                          SERVER_PLATFORM_DIR / "control_roles.c", SERVER_PLATFORM_DIR / "control_accounts.c",
                          SERVER_PLATFORM_DIR / "server_roles.c", SERVER_PLATFORM_DIR / "control_link_protocol.c",
-                         SERVER_PLATFORM_DIR / "control_link.c", SERVER_PLATFORM_DIR / "server_events.c"]
+                         SERVER_PLATFORM_DIR / "control_link.c", SERVER_PLATFORM_DIR / "server_events.c",
+                         SERVER_PLATFORM_DIR / "gamespy_listing.c", SERVER_PLATFORM_DIR / "ce_transport.c",
+                         SERVER_PLATFORM_DIR / "ce_messages.c", SERVER_PLATFORM_DIR / "server_bans.c",
+                         SERVER_PLATFORM_DIR / "report_queue.c"]
+# the Windows server's own (tools/windows_build.py, ninja server-windows64):
+# Ctrl+C, and the Windows service
+SERVER_WINDOWS_SOURCES = [SERVER_PLATFORM_DIR / "server_windows.c"]
 SERVER_WEBUI_DIR = SERVER_DIR / "webui"
 # the window, input and self-updater the server has none of
 SERVER_EXCLUDED = {
     "port/linux/src/sdl_platform.c",
     "port/linux/src/xinput_sdl.c",
     "port/linux/src/updater.c",
+    "port/linux/src/launcher.c",
+    # (voice: a server relays it, never decoding it, and links no Opus)
+    "port/linux/src/voice.c",
 }
 SERVER_DEFINES = ["-DHALO_SERVER"]
 OUTPUT_NAME = "chupathingyce-server"
@@ -260,7 +272,8 @@ def generate_server_build(n: Writer, sln: Any) -> None:
         march = server_march(arch, sln)
         lto_cflags, lto_ldflags = lto_flags(sln, build_dir / "thinlto-cache")
         generated = (hud_assets_build(n, rule_name, build_dir / "generated" / "hud_hires_assets.c")
-                     + ui_fonts_build(n, rule_name, build_dir / "generated" / "ui_fonts.c", server_sln))
+                     + ui_fonts_build(n, rule_name, build_dir / "generated" / "ui_fonts.c", server_sln,
+                                    prompt_fonts="none"))
         # (the web admin page's files: plain bytes, with the host's ABI as
         # control_web.c, which serves them)
         native_sources = SERVER_NATIVE_SOURCES + webui_build(n, rule_name, build_dir / "generated" / "webui_assets.c")
@@ -269,6 +282,7 @@ def generate_server_build(n: Writer, sln: Any) -> None:
             lp64 = Lp64Build(n, server_sln, rule_name, cc, extra_roots=[SERVER_PLATFORM_DIR])
             host = Lp64Host(
                 name=rule_name,
+                compressed_maps=True,
                 target_flags=[*target, march, *arch.flags, *defines],
                 game_flags=LINUX64_GAME_FLAGS,
                 posix_flags=LINUX64_POSIX_FLAGS,

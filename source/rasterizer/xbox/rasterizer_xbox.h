@@ -89,6 +89,16 @@ void rasterizer_set_target(
 	pixel32 background_color,
 	boolean clear,
 	boolean use_zbuffer);
+void rasterizer_get_depth_range(
+	real *minimum,
+	real *maximum);
+/* port: a target's surface (the game's own, for missing_maps_screen.c) */
+D3DSurface *rasterizer_get_target(
+	short target,
+	short mipmap_index);
+void rasterizer_set_depth_range(
+	real minimum,
+	real maximum);
 void rasterizer_set_target_as_texture(
 	short stage,
 	short target,
@@ -109,6 +119,9 @@ void rasterizer_set_pixel_shader(
 	struct pixel_shader_definition const *definition);
 void rasterizer_set_model_skinning(
 	struct render_skinning const *skinning);
+/* port: display.viewmodel_field_of_view in the fog screen's model pass */
+void rasterizer_set_frustum_first_person_width(
+	boolean first_person);
 union point2d *rasterizer_set_texture(
 	short stage,
 	short bitmap_type,

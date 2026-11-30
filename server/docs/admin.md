@@ -9,8 +9,8 @@ A running server takes commands, named after Halo PC's dedicated server's
 
 - **its console**: type them where the server runs;
 - **a startup file**: commands run once the server first hosts;
-- **its control API**: HTTP and JSON on a port of its own, off unless you
-  turn it on, for scripts and bots, with a **web admin page** on the same
+- **its control API**: HTTP and JSON on a port of its own, on this machine
+  only by default (127.0.0.1:8080), for scripts and bots, with a **web admin page** on the same
   port.
 
 Every command runs on the game's main thread, between frames, whichever
@@ -34,20 +34,21 @@ the duration.
 | Command | What it does |
 | --- | --- |
 | `help [command]` | Lists the commands, or tells what one does. |
-| `sv_status` | The server: name, version and network version, the OpenCE build it follows (the legacy table's, [Delta](../../docs/delta.md#following-opence)), state (lobby, loading, in game, carnage report), map and game type, playlist entry, players, whether it is public, uptime. |
+| `sv_status` | The server: name, version and network version, the OpenCE build it follows (the legacy table's, [Delta](../../docs/delta/versioning.md#legacy-compatibility)), state (lobby, loading, in game, carnage report), map and game type, playlist entry, players, whether it is public, uptime, and whether people can join: internet play's UDP port, the router's UPnP answer, the network's NAT as the STUN servers saw it, and whether the game is on the game list and why not (in JSON, `reach`; ports and states only, never an address). |
 | `sv_players` | The players: number, name, team, score and ping (in a game), and their machine's hardware id. |
-| `sv_warn <player> <reason>` | Warns the player: a ChupathingyCE game shows the reason (Delta Peer); the warning is in the audit file either way. |
-| `sv_say <text>` | A server message: a line in the chat of every ChupathingyCE player, in their HUD font, marked "Server". In double quotes for more than a word. OpenCE players see it as the host's notice in their own chat, while they may chat (`chat_legacy`). In the audit file. |
+| `sv_evidence [player]` | What the server refused of each player's machine this game, by kind: `movement` and `vehicle` (predictions out of bounds), `hit_report` (hit reports that failed validation), `line_of_sight` (hits refused through walls), `clock` (two-second windows its game ran fast) and `malformed` (kept for checks to come, always 0 for now). Moderators and up. Evidence, never a verdict ([moderation.md](moderation.md#evidence)). |
+| `sv_warn <player> <reason>` | Warns the player: a Chupathingy game shows the reason (Delta Peer); the warning is in the audit file either way. |
+| `sv_say <text>` | A server message: a line in the chat of every Chupathingy player, in their HUD font, marked "Server". In double quotes for more than a word. OpenCE players see it as the host's notice in their own chat, while they may chat (`chat_legacy`). In the audit file. |
 | `sv_chat [on\|team\|off]` | Shows or sets the players' text chat: `on`, `team` (team lines alone) or `off`. Saved in the settings file (`chat`: 2, 1 or 0), in effect at once. On unless set. |
 | `sv_welcome [text\|off]` | Shows or sets the welcome: a server message each Chupathingy player gets in their chat as they join (the rest of the line, quotes optional; 127 characters at most). `off`: none. Saved in the settings file (`welcome`), in effect at once; `HALO_DEDICATED_WELCOME` in the environment wins over it. |
 | `sv_mute <player> [minutes]` | Stops passing on a player's chat lines, until they leave the game or for 1 to 1440 minutes. Their game is told ("You are muted"); server messages still reach them. In the audit file. |
 | `sv_unmute <player>` | Passes a muted player's chat lines on again. |
-| `sv_team <player> <red\|blue>` | In a team game, moves the player to that team: their unit dies as nobody's kill (no death, suicide or penalty is counted) and they respawn on the new team, as changing teams from the pause menu does, whatever `team_change` says. Never the last player of a team (that would end the game). A ChupathingyCE player is told an admin moved them. In the audit file. |
-| `sv_kick <player> [reason]` | Drops the player, and every other player on their machine (split screen). They see "game closed" and may join again; a ChupathingyCE game is told the reason first. |
+| `sv_team <player> <red\|blue>` | In a team game, moves the player to that team: their unit dies as nobody's kill (no death, suicide or penalty is counted) and they respawn on the new team, as changing teams from the pause menu does, whatever `team_change` says. Never the last player of a team (that would end the game). A Chupathingy player is told an admin moved them. In the audit file. |
+| `sv_kick <player> [reason]` | Drops the player, and every other player on their machine (split screen). They see "game closed" and may join again; a Chupathingy game is told the reason first. |
 | `sv_ban <player> [duration] [reason]` | Drops the player and keeps their machine out: for ever, or for a while (`30m`, `2h`, `7d`, `1w`, `1d12h`; a bare number is minutes). Every player in the game is told. bans.txt's reason says by whom, how long and why. |
 | `sv_unban <ban>` | Takes a ban out, by its number in `sv_banlist`. |
 | `sv_banlist` | The bans: number, when, hardware id, how long is left, the players' names and why. Never their addresses. |
-| `sv_map <map> <game type>` | Plays that map and game type now: the game in progress ends at once (no carnage report), and after the new one the playlist goes on where it was. In the lobby it is set at once. Maps: `bloodgulch`, a Custom Edition map as `<name>@ce`, a HaloMD map as `<name>@md`, a Halo PC map as `<name>@pc`, an Xbox map pack's as `<name>@<pack>` (`wizard@cex`) ([Playlists](playlists.md)). Game types: `slayer`, `team_slayer`, `ctf`, `king`, `oddball`, `race`, ... |
+| `sv_map <map> <game type>` | Plays that map and game type now: the game in progress ends at once (no carnage report), and after the new one the playlist goes on where it was. In the lobby it is set at once. Maps: `bloodgulch`, a Custom Edition map as `<name>@ce`, a HaloMD map as `<name>@md`, a Halo PC map as `<name>@pc`, an Xbox map pack's as `<name>@<pack>` (`wizard@cex`); a name with a space in double quotes, `sv_map "skedar v2@ce" slayer` ([Playlists](playlists.md)). Game types: `slayer`, `team_slayer`, `ctf`, `king`, `oddball`, `race`, ... |
 | `sv_maps` | The maps this server can play (its multiplayer maps: Xbox, `<name>@ce`, `<name>@md`, `<name>@pc`, the Xbox map packs' `<name>@<pack>`) and the game types `sv_map` takes. In JSON (the control API), `map_packs` names each pack's map: `{"wizard@cex": {"name": "Gothra", "pack": "Halo CE+", "tag": "CE+"}}`. |
 | `sv_mapcycle` | The playlist, and which entry is playing or next. |
 | `sv_mapcycle_next` | Skips to the playlist's next entry now (the game in progress ends without its carnage report). |
@@ -57,9 +58,12 @@ the duration.
 | `sv_name_filter [0\|1]` | Shows or sets the name filter: with `1`, a player whose name is in the data folder's `blocked_names.txt` is warned and kicked ([settings.md](settings.md#blocked-names)). Saved in the settings file, and in effect at once. Off unless set. |
 | `sv_playlists`, `sv_playlist <name>`, `sv_playlist_new`, `sv_playlist_add`, `sv_playlist_remove`, `sv_playlist_move`, `sv_playlist_delete`, `sv_playlist_use`, `sv_mapcycle_add`, `sv_mapcycle_del` | Playlists made and edited on the server ([playlists.md](playlists.md#playlists-made-on-the-server)). |
 | `sv_gametypes`, `sv_gametype <name>`, `sv_gametype_new`, `sv_gametype_set`, `sv_gametype_delete` | Game type files ([playlists.md](playlists.md#game-type-files)). |
+| `sv_playlist_save`, `sv_gametype_save` | What the control API's `POST /v1/file` runs to save a playlist's or game type's whole file; they check the role and go in the audit file like the rest. |
 | `sv_settings`, `sv_set <setting> <value>` | The settings file ([settings.md](settings.md)). |
+| `sv_setup_start` | Starts hosting a server that waits for its first-run setup in the control panel, with the settings it has now ([moderation.md](moderation.md#first-run-setup-no-console-needed)). The console's only. |
 | `sv_mod_list`, `sv_mod_add`, `sv_mod_remove` | Everyone with a role here and where it comes from; moderators by moderator key ([moderation.md](moderation.md#who-can-moderate)). |
 | `sv_link`, `sv_unlink`, `sv_link_status` | The link to the Chupathingy site ([moderation.md](moderation.md#the-link-to-the-chupathingy-site-optional)): `sv_link` prints the link to open. |
+| `sv_steam_link [cancel]`, `sv_steam_unlink`, `sv_workshop_get <item id>` | MCC Workshop maps ([below](#mcc-workshop-maps)): link a Steam account by QR code, fetch an item. |
 | `sv_admin_list`, `sv_admin_add <name>`, `sv_admin_rotate <name>`, `sv_admin_remove <name>` | The control API's credentials, one for each admin ([below](#a-token-for-each-admin)). The console's only. |
 | `sv_account_list`, `sv_account_invite <role>`, `sv_account_role`, `sv_account_remove`, `sv_account_reset`, `sv_account_setup` | The control panel's accounts ([moderation.md](moderation.md#accounts-and-invitations)). The console's only. |
 
@@ -69,6 +73,36 @@ was the playlist's or `sv_map`'s.
 
 What a command changes lasts until the server stops: the settings in its
 environment are what it starts with again.
+
+### MCC Workshop maps
+
+The server can fetch MCC Workshop items itself, for its map cycle, with no
+Steam client or steamcmd. The account that links must own Halo: The Master
+Chief Collection on Steam.
+
+1. On the console, run `sv_steam_link`. The server's terminal shows a QR
+   code made of text, and its address (only the terminal: never the log
+   file or the control panel). Open the Steam app on your phone, go to
+   **Steam Guard**, scan the code and approve. The server never sees a
+   password. The code changes every so often; the terminal shows each new
+   one.
+2. Run `sv_workshop_get <item id>` (the number in the item's Steam page
+   address; admins and the console only). The log shows its progress and
+   when it is installed. An item over 8 GB, or with a file over 4 GB, is
+   refused (`game.workshop_item_limit_mb`, `game.workshop_file_limit_mb`),
+   as is one the disk has no room for. Or start
+   the server with `--workshop-get <item id>` (more than once for more
+   items).
+3. Its maps are listed by `sv_maps` as `mcc_maps\<item id>\<map>`. Put them
+   in a playlist with `sv_mapcycle_add`. `game.workshop_maps = true` in the
+   server's `config.toml` lists Workshop maps at all.
+
+The items go in `steam/steamapps/workshop/content/976730/<item id>` in the
+data folder (`paths.steam_downloads` moves it). The sign-in is kept in
+`steam_sign_in.txt` in the data folder, readable by the server's user only
+(or in the system's keyring where it has one). `sv_steam_unlink` deletes it
+and asks Steam to revoke it. Maps already downloaded keep working without
+the link, without Steam and offline: only fetching needs the account.
 
 ### Bans
 
@@ -87,6 +121,30 @@ command ever shows.
 A machine that tells no hardware id (macOS builds have none today) is
 banned by its address alone; `sv_ban` says so.
 
+#### Name rules
+
+For a player you only know by name (an OpenCE player with no Delta
+account, say), add a line with `name=` and their name:
+
+```
+name=ifty	reason=cheating
+```
+
+A player who joins under that name, or changes to it, is banned as
+`sv_ban` bans: told (Chupathingy players see the ban), and their machine
+dropped with the game's own ban refusal, which every client, OpenCE's
+too, already knows. The server then adds that machine's own line below a
+comment naming the rule (`# ... name rule name=ifty matched "..."`), with
+its hardware id and address, so it stays out under any name after that.
+
+The name is compared the way the game cleans names, then without case,
+accents, color codes (`^` and a digit) or spaces: `IFTY`, `^1ifty` and
+`i f t y` all match `name=ifty`. Only the whole name matches: `nifty`,
+`fifty`, `ifty2` and `1fty` don't. `until=` works on a name rule too, and
+`sv_banlist` lists it (as `name=ifty`), so `sv_unban` can take it out. A
+rule is only for this server: player hosts and the shared ban lists
+ignore it. The address goes in `bans.txt` alone, never in the log.
+
 ### Why there is no `sv_password`
 
 A join password needs the player's game to send one. A join request in the
@@ -94,6 +152,11 @@ game's protocol carries no password a player could type (its join token is
 the game's own), and no build asks for one, so a password would be a
 protocol change. It is left out until the game has a way to carry one that
 every build understands.
+
+A player's own game with a password (Server Setup's PASSWORD) asks for it
+in its internet play invite, and refuses joins that reach its port from the
+internet any other way ([settings.md](settings.md#the-network)). A server,
+with no password, is not affected.
 
 ## The console
 
@@ -108,6 +171,13 @@ sv_players
 sv_kick 2
 kicked Odb718
 ```
+
+In a terminal, what you type stays on its own line at the bottom, after a
+`> ` prompt, while the server's log goes on above it. Backspace and Ctrl+U
+edit the line, Up and Down bring back earlier commands, Ctrl+C stops the
+server and Ctrl+D on an empty line closes the console. On Windows there is
+no prompt line yet: type into the server's window as usual, and the log may
+print over what you are typing. Ctrl+C or closing the window stops it.
 
 The console reads standard input only when it is a terminal. In a
 container, run it with `docker run -it` (and `docker attach` to it), or set
@@ -130,11 +200,14 @@ sv_map ratrace slayer
 
 ## The control API
 
-Off unless `HALO_DEDICATED_CONTROL` is set:
+On this machine only unless `HALO_DEDICATED_CONTROL` says otherwise (our
+Docker image sets `off`). If the port is taken, the server logs one line
+and keeps hosting without it.
 
 | `HALO_DEDICATED_CONTROL` | Listens on |
 | --- | --- |
-| (not set), `false` | nothing: no API |
+| (not set) | `127.0.0.1:8080`, this machine only |
+| `off`, `false`, `0`, empty | nothing: no API |
 | `8080` | `127.0.0.1:8080`, this machine only |
 | `127.0.0.1:8080` | the same |
 | `[::1]:8080` | IPv6's loopback |
@@ -177,6 +250,7 @@ Authorization: Bearer chce_4f0c...e91a
 | --- | --- |
 | `GET /v1/status` | `sv_status` as JSON. |
 | `GET /v1/players` | `sv_players` as JSON. |
+| `GET /v1/evidence` | `sv_evidence` as JSON: `{"kinds": ["movement", ...], "players": [{"number": 1, "name": "Player", "machine": 1, "total": 4, "evidence": {"movement": 3, "hit_report": 1, ...}}], "count": 1}`. Moderators and up (the warn permission). |
 | `POST /v1/command` with `{"command": "<command>"}` | `{"ok": true, "output": "..."}`: whether the command did what it was asked, and what it printed. Any command above. |
 | `GET /v1/bans` | `sv_banlist` as JSON: `{"bans": [{"number": 1, "when": "2026-10-05 02:18:03", "id": "c382...", "players": "Player", "reason": "...", "until": 1791182883, "seconds_left": 1793}], "count": 1}`. `until` and `seconds_left` are `null` for a ban for ever. |
 | `GET /v1/mapcycle` | `sv_mapcycle` as JSON: the playlist's `entries` (`number`, `map`, `game_type`), the `entry` playing, `state`, and what a command `chosen` now or set `next` (or `null`). |
@@ -211,8 +285,14 @@ curl -s -H "Authorization: Bearer $TOKEN" "http://127.0.0.1:8080/v1/log?since=0"
  "map": "bloodgulch", "game_type": "slayer", "chosen": false, "next_map": null,
  "next_game_type": null, "playlist": "playlists/slayer.txt", "entry": 2, "entries": 5,
  "players": 3, "maximum_players": 12, "minimum_players": 1, "public": true,
- "idle_limit_minutes": 5, "uptime_seconds": 86400}
+ "idle_limit_minutes": 5, "uptime_seconds": 86400, "skipped": null}
 ```
+
+`skipped` is the last playlist entry the server skipped and why (a map name
+the game does not take, a game type it cannot find, a lobby that closed
+before its game started), or `null`. The server log says it too. When every
+entry is skipped in a row, the server waits before trying again: 5 seconds,
+then twice as long each time, up to 5 minutes.
 
 `state` is `starting`, `lobby`, `loading`, `in_game` or `postgame`. In
 `/v1/players`, `team` is `red`, `blue` or `null` (no teams), and `score` and
@@ -269,7 +349,8 @@ below).
 
 ### Docker
 
-Our images run the server as uid 1000, with the data folder at `/data`;
+Our image sets `HALO_DEDICATED_CONTROL=off`, so the panel is off until you
+set it. Our images run the server as uid 1000, with the data folder at `/data`;
 `control_credentials.txt` is written there, so the data folder must be
 writable by that user.
 
@@ -286,7 +367,7 @@ writable by that user.
 
 ### What it does to keep strangers out
 
-- Off unless turned on; on the loopback address unless told otherwise.
+- On the loopback address unless told otherwise (off in our Docker image).
 - No default password: a random 256-bit token, shown once, kept only as a
   salted Argon2id hash (19 MiB, 2 passes); tokens are compared in constant
   time. A token checked right is remembered for the run as a keyed hash, so
@@ -297,7 +378,12 @@ writable by that user.
   someone guessing cannot lock you out.
 - Every request is read whole, within limits, before anything is done
   with it: 8 KB of request line and headers, 4 KB of body, 32 headers, one
-  request a connection, 10 seconds to send it, 16 connections at once.
+  request a connection, 3 seconds to begin it and 10 to send it, 16
+  connections at once and 8 from one address (this machine's and a trusted
+  proxy's aside); with every one taken, the one that has waited longest
+  for its request is let go for the new one.
+- Commands: each needs its permission, from a table that lists every
+  command; one not in it is the console's alone.
   Anything that is not plainly a request the API takes is refused:
   `Transfer-Encoding`, `Expect`, repeated headers, bare line ends, control
   characters, escapes in paths, bodies on a GET, more than the
@@ -317,18 +403,31 @@ writable by that user.
 The control API's port also serves a web page for running the server from a
 browser, on a computer or a phone:
 
-- **Status**: name, state, map and game type, what is next, players,
-  playlist entry, uptime, version.
-- **Players**: number, name, team, score, ping; **Kick** and **Ban** (30
-  minutes to 30 days, or for ever), each asked for again before it is done.
-  If the player at that number changed in between, nothing is done.
+- **Status**: "Can people join?" first (internet play's UDP port, the
+  router's UPnP answer, the network, the Server Browser listing and why
+  not, the OpenCE network version announced, players, and what to fix),
+  then name, state, map and game type, what is next, playlist entry,
+  uptime, version.
+- **Players**: number, name, team, score, ping, role, and for moderators
+  the Refused column (`sv_evidence`); **Warn**, **Kick**, **Ban** (30
+  minutes to 30 days, or for ever) and the rest, each asked for again
+  before it is done. If the player at that number changed in between,
+  nothing is done.
 - **Maps**: play any of the server's maps with any game type now, skip to
   the playlist's next entry, end the game; the playlist, and what is
   playing.
 - **Bans**: every ban, how long is left; **Unban**.
 - **Log**: the server's log as it is written (public addresses hidden).
-- **Settings**: the server's name and the most players (until it
-  restarts).
+- **Playlists**: playlists and game type files, made and edited
+  ([playlists.md](playlists.md)).
+- **Settings**: the server's name, the most players, the settings file's
+  settings, and the link to the Chupathingy site.
+- **People**: accounts, invitations, and who can moderate
+  ([moderation.md](moderation.md)).
+- **Audit**: the audit file.
+- **My account**: your second factor, your game and your password.
+
+Each role sees only what it may do.
 
 It is on whenever the control API is (`HALO_DEDICATED_CONTROL`), and off
 otherwise. Open `http://127.0.0.1:8080/` (through one of the ways below)
@@ -338,8 +437,9 @@ with a control token. The page is the server's own: its few
 files are built into the program, no fonts, scripts or anything else come
 from elsewhere, and nothing on the server's disk is ever served.
 
-**Never put it on a public port.** It is plain HTTP; reach it the ways the
-API is reached:
+On the loopback address it is plain HTTP. On any other address it is
+HTTPS only ([moderation.md](moderation.md#remote-access-safely)). For a
+plain HTTP page, reach it the ways the API is reached:
 
 - **SSH tunnel**: `ssh -N -L 8080:127.0.0.1:8080 you@your-server`, then open
   `http://127.0.0.1:8080/` on your machine.
@@ -367,6 +467,18 @@ location / {
     proxy_set_header X-Forwarded-For $remote_addr;
 }
 ```
+
+The proxy's address in `HALO_DEDICATED_CONTROL_TRUSTED_PROXY`
+(`127.0.0.1`, or several, comma separated) lets the server take the
+client's address from `X-Forwarded-For` (its last address, the one the
+proxy adds), so wrong logins are counted for each client and someone
+guessing does not lock everyone out. Without it, every request counts as
+the proxy's; never name an address that is not your proxy's.
+
+Set `HALO_DEDICATED_CONTROL_HOSTS` to the panel's name (`admin.example.org`)
+so it answers to that name and the machine's own only: a page of another
+site whose name was pointed at your machine (DNS rebinding) is then
+refused before anything else.
 
 If the page is reached straight over the network, with no reverse proxy's
 headers, from somewhere other than the server itself, the server warns of
@@ -405,8 +517,13 @@ it once in its log.
 The page's endpoints, for the curious: `POST /v1/login` with `{"token":
 "..."}` (sets the cookie; answers the credential's `name`, `id` and the
 session's `csrf`), `GET /v1/session` (the same, for a page reloaded), and
-`POST /v1/logout`. Everything else is the API's endpoints above, with the
-cookie instead of a bearer token.
+`POST /v1/logout`. A login also takes an account's `user`, `password` and
+`code` (its second factor). The panel's own: `GET /v1/hello`,
+`POST /v1/setup` (the first owner's account), `POST /v1/invite` (an
+account from an invitation), `POST /v1/setup/start` (an owner ends the
+first-run setup's wait), `/v1/account/...` (your own account) and
+`/v1/accounts` (accounts and invitations, for those who may invite). Everything else is the API's
+endpoints above, with the cookie instead of a bearer token.
 
 ## Settings
 
@@ -414,4 +531,4 @@ cookie instead of a bearer token.
 | --- | --- | --- |
 | `HALO_DEDICATED_CONSOLE` | (a terminal: on) | `true`: read commands on standard input even when it is not a terminal; `false`: never. |
 | `HALO_DEDICATED_COMMANDS` | (none) | A file of commands in the data folder, run once the server first hosts. |
-| `HALO_DEDICATED_CONTROL` | (off) | The control API's and web admin page's address: a port (`8080`, on 127.0.0.1), or address and port. |
+| `HALO_DEDICATED_CONTROL` | `127.0.0.1:8080` | The control API's and web admin page's address: a port (`8080`, on 127.0.0.1), or address and port. |

@@ -94,7 +94,7 @@ be a child of many).
 | `description` | A column list's extended description: a widget |
 | `controller` | `1` to `4`, or `any` (the default); a `<child>`'s or `child_controller`: the one it is for |
 | `auto_close`, `auto_close_fade` | It closes itself after this many milliseconds, fading for this many |
-| `platform` | `desktop` or `android`: it is only there. Every element takes this. |
+| `platform` | The platforms it is on, separated by spaces: `desktop`, `android`, `switch`, and `console` (the Xbox 360 and the Wii U), or one console by its name (`x360`, `wiiu`). Every element takes this. |
 
 Widget flags: `pass_unhandled_to_focused_child` (an event it does not handle
 goes to its focused child: a screen needs it for its list to get events),
@@ -127,8 +127,9 @@ and what to do.
 | `label` | Kept as the script's name, not run (as the tags keep it) |
 | `sound` | A sound tag of the map to play |
 
-On the keyboard, A is Enter or Space, B is Backspace or F, Start is Escape and
-Back is F1. The mouse picks the item under it, clicks A, right-clicks B and
+On the keyboard, A is Enter or Space, B is Escape or Backspace, X is Delete
+or E, Y is Tab, Back is F1, Start is F2, black is C, white is Q and the
+right trigger is X. The mouse picks the item under it, clicks A, right-clicks B and
 scrolls lists.
 
 The port's functions: `port quit game` quits; `port setting load` (on a
@@ -154,7 +155,10 @@ INTERFACE, Network Setup's CHAT and PRIVACY): rows after an empty widget
 named `view_<name>` are that list's (`view_main` the screen's own), `port
 settings view` on a row named `op_link_<name>` opens it, `port settings
 back` goes back out of it, and `port settings accept` (the Chupathingy
-menus' A) opens it or is OK. Controls Setup's `port controls ...` show the
+menus' A) opens it or is OK. Network Setup's INSTALL UPDATE (in UPDATES,
+shown once a newer version is found) runs `port update install`, which
+installs it with no window or dialog, its value and the help line showing
+how it goes. Controls Setup's `port controls ...` show the
 rows of the device and page its DEVICE and SHOW choose, and its `controls
 ...` bind the keyboard and mouse's controls (Enter takes the next key or
 button pressed; left and right choose which of two; Escape cancels, Delete
@@ -184,3 +188,7 @@ map=...>`), else a placeholder, placed where the PC version's picture is in
 its frame (`--pictures`: only where, not the picture, is read);
 `NON_HANDDRAWN.md` lists both. It needs `rsvg-convert`, Pillow, NumPy and
 SciPy.
+
+`tools/xbox_menu_colors.py --ui-map .../ui.map` then gives the redraws the
+Xbox's own colors where they kept Halo PC's tint (the rows' backgrounds, the
+list items): run it after `tools/ce_menus.py` redraws them.

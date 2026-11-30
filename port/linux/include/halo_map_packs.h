@@ -91,10 +91,8 @@ whose file of that name is one the library knows as the pack's), else in the
 pack's own; FALSE if it does not fit */
 boolean map_pack_file_path(char const *pack, char const *file, char *path, long size);
 
-/* a pack's folder (maps_<pack>), its name (the library's, else "the
-maps_<pack> pack"), and its tag in the menus (the library's, else its name
-in capitals) */
-void map_pack_folder(char const *pack, char *folder, long size);
+/* a pack's name (the library's, else "the maps_<pack> pack"), and its tag
+in the menus (the library's, else its name in capitals) */
 void map_pack_title(char const *pack, char *title, long size);
 void map_pack_tag(char const *pack, char *tag, long size);
 
@@ -126,6 +124,12 @@ files, version 5, of multiplayer maps; not a pack's ui.map, nor its campaign
 levels): each one's pack and file's name (without .map), passed to found */
 void map_pack_list(void (*found)(char const *pack, char const *file, void *context), void *context);
 
+/* every campaign map that isn't one of the Xbox's levels: the maps folder's
+own (pack NULL; not a10 to d40), then every pack's (each maps_<pack>
+folder's Xbox cache files, version 5, of campaign maps; not Stubbs mode's
+pack, whose levels are its own campaign's), passed to found */
+void map_pack_list_campaign(void (*found)(char const *pack, char const *file, void *context), void *context);
+
 /* the pack whose own menus are played (game.pack_menus names it, and its
 folder has a ui.map; read once, at the first ask), or NULL; whether that
 ui.map is the library's (its scripts may then switch levels) */
@@ -136,6 +140,14 @@ boolean map_pack_menus_known(void);
 (cex_museum) that only the pack has is the pack's (cex_museum@cex); any
 other name as it is */
 void map_pack_menus_map_name(char const *map_name, char *name, long size);
+
+/* a movie of the game's ("d:\\bink\\intro_de.bik") as the pack whose own
+menus are played has it: its bink folder, beside its ui.map
+(maps_cex\\bink\\intro_de.bik; maps_spv3\\bink\\ for SPV3, whose menus
+are a ui.yelo), else the movie without its language (intro.bik), into path.
+FALSE, path untouched, with no pack's menus or no such movie: the game's own
+then plays (a pack may use the game's movies so) */
+boolean map_pack_menus_movie_path(char const *movie, char *path, long size);
 
 /* a listed map's name, its pack's name and the pack's tag (map_name as the
 game names it, <file>@<pack>), for a host's announcement: 0 (all empty) for

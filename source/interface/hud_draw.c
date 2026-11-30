@@ -89,7 +89,10 @@ symbols in this file:
 #include "bitmaps/bitmap_group.h"
 #include "bitmaps/bitmaps_inlines.h"
 #include "bitmaps/bitmap_utilities.h"
+#include "cache/cache_files.h"
 #include "cache/texture_cache.h"
+#include "mcc_cache.h"
+#include "mcc_hud_draw.h"
 #include "effects/particles.h"
 #include "game/game.h"
 #include "game/players.h"
@@ -269,7 +272,10 @@ struct rasterizer_meter_parameters
 	pixel32 flash_color;
 	boolean flash_color_is_negative;
 	boolean tint_mode_2;
-	byte pad12[2];
+	/* port: a Custom Edition meter's minimum alpha, as a byte, or zero
+	(rasterizer_xbox_dynavobgeom.c) */
+	byte port_minimum_alpha;
+	byte pad13;
 	pixel32 tint_color;
 	real gradient;
 };
@@ -481,6 +487,28 @@ real hud_bitmap_group_scale(
 	}
 	return scale;
 }
+
+/* port: the weapon's zoom mask (interface.c) and its group's high
+resolution scale. The screen effect draws a mask at its bitmap's size
+(rasterizer_xbox_screen_effect.c), so a Custom Edition map's high resolution
+mask is drawn at that scale, as Halo PC with Chimera draws it
+(fix/hud_bitmap_scale.cpp); any other mask (a cinematic's) at its size */
+static struct bitmap_data const *hud_screen_effect_mask;
+static real hud_screen_effect_mask_bitmap_scale = 1.0f;
+
+void hud_set_screen_effect_mask(
+	struct bitmap_data const *mask,
+	long bitmap_group_index)
+{
+	hud_screen_effect_mask = mask;
+	hud_screen_effect_mask_bitmap_scale = mask ? hud_bitmap_group_scale(bitmap_group_index) : 1.0f;
+}
+
+real hud_screen_effect_mask_scale(
+	struct bitmap_data const *mask)
+{
+	return mask && mask == hud_screen_effect_mask ? hud_screen_effect_mask_bitmap_scale : 1.0f;
+}
 #endif
 
 void hud_retrieve_bitmap_and_bounding_rect(
@@ -611,6 +639,111 @@ static boolean hud_draw_multitexture_overlay_get_current_weapon_definition(
 	return result;
 }
 
+/* port: the Xbox point sampled the HUD's multitexture overlays and meters
+for one player, whose HUD it drew texel for pixel at 640x480, and filtered
+them for split screen, whose HUD it scaled. Drawn at any other size they are
+scaled too, and point sampling gives them blocky, uneven edges (the most on a
+Custom Edition map's HUD, whose high resolution bitmaps are drawn at half
+their size): filtered then, as split screen's were.
+display.resolution_scaling = "original" draws at 640x480, texel for pixel.
+A console's widescreen (HALO_CONSOLE_ANAMORPHIC_SCREEN) lays the HUD out
+wider than its 640 pixels and draws it narrower by as much: scaled across,
+so filtered too (point sampled, the Xbox's bars and ammunition ticks were
+rough and uneven in widescreen). */
+static boolean hud_point_sampled(
+	real_vector2d const *xy_scale)
+{
+	return local_player_count() == 1 &&
+		halo_screen_scale() == 1.0f &&
+#ifdef HALO_CONSOLE_ANAMORPHIC_SCREEN
+		halo_screen_width() == 640 &&
+#endif
+		xy_scale->i == 1.0f &&
+		xy_scale->j == 1.0f;
+}
+
+/* the rasterizer's combine for a multitexture overlay's blending function */
+static short hud_multitexture_blend_code(
+	short blending_function)
+{
+	switch (blending_function)
+	{
+	case _hud_multitexture_overlay_blend_function_add:
+		return _shader_framebuffer_blend_function_alpha_blend;
+	case _hud_multitexture_overlay_blend_function_subtract:
+		return _shader_framebuffer_blend_function_double_multiply;
+	case _hud_multitexture_overlay_blend_function_multiply:
+		return _shader_framebuffer_blend_function_multiply;
+	case _hud_multitexture_overlay_blend_function_multiply2x:
+		return _shader_framebuffer_blend_function_add;
+	case _hud_multitexture_overlay_blend_function_dot:
+		return _shader_framebuffer_blend_function_subtract;
+	}
+	return _shader_framebuffer_blend_function_alpha_blend;
+}
+
+#ifdef HALO_CUSTOM_EDITION
+#include "opensauce.h"
+
+/* port: Halo PC picks the pixel shader of a three map overlay from a list of
+its 25 pairs of blending functions (add, dot, multiply, multiply 2x, subtract
+for each of the two), but one place too early: it draws the pair before the
+one the tag asks for, and for add then add the first map alone. Chimera
+fixes the order for every map and keeps Halo PC's order only for a list of
+older Custom Edition maps (matched by name and tag checksum). OpenSauce maps
+(SPV3's) were made against Halo PC's order, so we keep it for them: their
+overlays are drawn with the pair Halo PC draws (SPV3's dynamic reticles drew
+a flat square at the crosshair with the pair asked for). FALSE, and the overlay drawn as the Xbox draws it, for any
+other map. Two map overlays are left as they are: Halo PC's second pair
+there reads a texture stage nothing set. */
+static boolean hud_multitexture_overlay_gearbox_pair(
+	short const blending_function[2],
+	short pc_blending_function[2],
+	boolean *first_map_only)
+{
+	/* each blending function's place in Halo PC's list, and back */
+	static short const place[NUMBER_OF_HUD_MULTITEXTURE_OVERLAY_BLEND_FUNCTIONS] =
+	{
+		0, /* add */
+		4, /* subtract */
+		2, /* multiply */
+		3, /* multiply 2x */
+		1, /* dot */
+	};
+	static short const function_at[NUMBER_OF_HUD_MULTITEXTURE_OVERLAY_BLEND_FUNCTIONS] =
+	{
+		_hud_multitexture_overlay_blend_function_add,
+		_hud_multitexture_overlay_blend_function_dot,
+		_hud_multitexture_overlay_blend_function_multiply,
+		_hud_multitexture_overlay_blend_function_multiply2x,
+		_hud_multitexture_overlay_blend_function_subtract,
+	};
+	static boolean logged = FALSE;
+	short pair;
+
+	if (!opensauce_map_active() ||
+		blending_function[0] < 0 || blending_function[0] >= NUMBER_OF_HUD_MULTITEXTURE_OVERLAY_BLEND_FUNCTIONS ||
+		blending_function[1] < 0 || blending_function[1] >= NUMBER_OF_HUD_MULTITEXTURE_OVERLAY_BLEND_FUNCTIONS)
+	{
+		return FALSE;
+	}
+	if (!logged)
+	{
+		logged = TRUE;
+		error(_error_silent, "OpenSauce map: HUD multitexture overlays drawn with Halo PC's blending functions");
+	}
+	pair = place[blending_function[0]] * NUMBER_OF_HUD_MULTITEXTURE_OVERLAY_BLEND_FUNCTIONS +
+		place[blending_function[1]] - 1;
+	*first_map_only = pair < 0;
+	if (pair >= 0)
+	{
+		pc_blending_function[0] = function_at[pair / NUMBER_OF_HUD_MULTITEXTURE_OVERLAY_BLEND_FUNCTIONS];
+		pc_blending_function[1] = function_at[pair % NUMBER_OF_HUD_MULTITEXTURE_OVERLAY_BLEND_FUNCTIONS];
+	}
+	return TRUE;
+}
+#endif
+
 static void hud_draw_multitexture_overlay(
 	struct multitexture_overlay_hud_element_definition const *overlay,
 	short local_player_index,
@@ -689,7 +822,7 @@ static void hud_draw_multitexture_overlay(
 	parameters.map_scale[0].j = 1.0f;
 	parameters.map_scale[0].i = 1.0f;
 	parameters.meter_parameters = NULL;
-	parameters.point_sampled = local_player_count() == 1;
+	parameters.point_sampled = hud_point_sampled(xy_scale);
 	parameters.map[0] = bitmap_group_get_bitmap_from_sequence(
 		overlay->map[0].index,
 		0,
@@ -729,6 +862,12 @@ static void hud_draw_multitexture_overlay(
 			}
 
 			parameters.map_offset[map_index] = &texture_offset[map_index];
+			if (mcc_cache_tags_loaded())
+			{
+				boolean mcc_linear = TEST_FLAG(parameters.map[map_index]->flags, 4); /* (_bitmap_linear_bit: xbox_texture_cache.c) */
+				parameters.map_texture_scale[map_index].i = mcc_linear ? (real)parameters.map[map_index]->width : 1.0f;
+				parameters.map_texture_scale[map_index].j = mcc_linear ? (real)parameters.map[map_index]->height : 1.0f;
+			}
 			parameters.map_scale[map_index].i = scale_x;
 			parameters.map_scale[map_index].j = scale_y;
 			parameters.map_wrapped[map_index] = (boolean)overlay->map_clamp[map_index];
@@ -742,33 +881,8 @@ static void hud_draw_multitexture_overlay(
 				&parameters.map1_to_2_blend_function
 			};
 
-			switch (overlay->map_blending_function[map_index])
-			{
-			case _hud_multitexture_overlay_blend_function_add:
-				*out_modes[map_index] =
-					_shader_framebuffer_blend_function_alpha_blend;
-				break;
-
-			case _hud_multitexture_overlay_blend_function_subtract:
-				*out_modes[map_index] =
-					_shader_framebuffer_blend_function_double_multiply;
-				break;
-
-			case _hud_multitexture_overlay_blend_function_multiply:
-				*out_modes[map_index] =
-					_shader_framebuffer_blend_function_multiply;
-				break;
-
-			case _hud_multitexture_overlay_blend_function_multiply2x:
-				*out_modes[map_index] =
-					_shader_framebuffer_blend_function_add;
-				break;
-
-			case _hud_multitexture_overlay_blend_function_dot:
-				*out_modes[map_index] =
-					_shader_framebuffer_blend_function_subtract;
-				break;
-			}
+			*out_modes[map_index] =
+				hud_multitexture_blend_code(overlay->map_blending_function[map_index]);
 		}
 		else
 		{
@@ -965,7 +1079,33 @@ static void hud_draw_multitexture_overlay(
 		}
 	}
 
-	rasterizer_psuedo_dynamic_screen_quad_draw(&parameters, vertices);
+	/* port: an overlay without a first map has nothing to draw. The
+	rasterizer asserts it has one; without it the quad took whatever texture
+	and pixel shader the last screen quad left (CE+ Xbox's cex_overscan has
+	such an empty overlay: #1460) */
+#ifdef HALO_CUSTOM_EDITION
+	if (parameters.map[0] && parameters.map[1] && parameters.map[2])
+	{
+		short pc_blending_function[2];
+		boolean first_map_only = FALSE;
+
+		if (hud_multitexture_overlay_gearbox_pair(overlay->map_blending_function, pc_blending_function, &first_map_only))
+		{
+			if (first_map_only)
+			{
+				parameters.map[1] = NULL;
+				parameters.map[2] = NULL;
+			}
+			else
+			{
+				parameters.map0_to_1_blend_function = hud_multitexture_blend_code(pc_blending_function[0]);
+				parameters.map1_to_2_blend_function = hud_multitexture_blend_code(pc_blending_function[1]);
+			}
+		}
+	}
+#endif
+	if (parameters.map[0])
+		rasterizer_psuedo_dynamic_screen_quad_draw(&parameters, vertices);
 
 	match_assert_stack_frame("c:\\halo\\SOURCE\\interface\\hud_draw.c", 1372);
 
@@ -1034,18 +1174,28 @@ void hud_calculate_point(
 		127,
 		placement);
 
+	/* port: MCC edge-center anchors use the current player's viewport. */
+	if (mcc_hud_anchor_point(absolute_placement->corner, placement, bitmap_data,
+		scale, &render.camera.window_bounds, &render.camera.viewport_bounds, result))
+		return;
+
 	corner = absolute_placement->corner;
 	if (corner < _hud_anchor_center)
 	{
+		/* port: the corners in display.hud_safe_zone's frame ("xbox": the
+		Xbox's window) */
+		rectangle2d safe_bounds;
+
+		hud_safe_zone_bounds(&safe_bounds);
 		point.x = placement->offset.x *
 			(TEST_FLAG(corner, _hud_anchor_right_bit) ? -1 : 1) * scale +
-			render.camera.window_bounds.v[
+			safe_bounds.v[
 				((corner & FLAG(_hud_anchor_right_bit)) << 1) |
 					FLAG(_hud_anchor_right_bit)] -
 			render.camera.viewport_bounds.x0;
 		point.y = placement->offset.y *
 			(TEST_FLAG(corner, _hud_anchor_bottom_bit) ? -1 : 1) * scale +
-			render.camera.window_bounds.v[corner & FLAG(_hud_anchor_bottom_bit)] -
+			safe_bounds.v[corner & FLAG(_hud_anchor_bottom_bit)] -
 			render.camera.viewport_bounds.y0;
 	}
 	else
@@ -1361,7 +1511,7 @@ void hud_draw_bitmap(
 	return;
 }
 
-#ifndef HALO_XBOX_CONSOLE
+#ifdef HALO_PORT_WIDE_INTERFACE
 /* port: a screen wider than 640 widens the HUD's window, which the HUD's
 elements keep to by their corners (the ammo counter to the left edge). The
 zoomed view's elements (the sniper rifle's angle ticks and range numbers)
@@ -1422,6 +1572,151 @@ void hud_zoomed_layout_end(
 }
 
 #endif
+
+/* port: display.hud_safe_zone, how far the HUD sits from the screen's edges.
+The Xbox lays a view's HUD out in its window: the title-safe frame of the
+640x480 screen (48 columns and 36 lines in from each edge, 7.5%:
+_rasterizer_initialize), split for split screen with only 4 pixels between
+a view's window and the line between views (compute_window_bounds). So in
+split screen a view's window sits off its view's middle, far in from the
+screen's edges and close to the other views', as on the Xbox (retail:
+compute_window_bounds at 0x000bba00, the frame set at 0x0007fadc). "xbox"
+keeps that (the consoles' default: televisions overscan); "pc" puts the HUD
+8 in from each view's edges, as Halo PC does; "auto" (the desktop's and
+Android's default: port_config.c's DEFAULT_HUD_SAFE_ZONE) is the Xbox's
+alone and Halo PC's in split screen; two numbers ("24 18") set the columns
+and the lines, 8 to 48 and 8 to 36. The range and the two-number form follow
+Chimera's chimera_safe_zones, by SnowyMouse (GPL-3.0), thanks!
+
+With other than the Xbox's margins, each split screen view's window is also
+put in the middle of its view (compute_window_bounds, at its end:
+hud_safe_zone_centers_windows), so its crosshair, its aim (the view's
+projection is built about the window's middle), its first-person weapon and
+the HUD's middle pieces are in the view's middle, and every view looks the
+same. Only drawing changes: nothing here is sent or simulated. */
+enum
+{
+	HUD_SAFE_ZONE_XBOX_COLUMNS = 48,
+	HUD_SAFE_ZONE_XBOX_LINES = 36,
+	HUD_SAFE_ZONE_PC_MARGIN = 8,
+	HUD_SAFE_ZONE_SCREEN_COLUMNS = 640,
+	HUD_SAFE_ZONE_SCREEN_LINES = 480,
+};
+
+enum
+{
+	_hud_safe_zone_xbox = 0,
+	_hud_safe_zone_pc,
+	_hud_safe_zone_auto,
+	_hud_safe_zone_custom,
+};
+
+int config_text(const char *name, char *text, size_t size);
+unsigned long config_changes(void);
+short main_get_window_count(void);
+void platform_log(char const *format, ...);
+
+static void hud_safe_zone_margins(
+	short *columns,
+	short *lines)
+{
+	static unsigned long read_at = (unsigned long)-1;
+	static short mode = _hud_safe_zone_xbox;
+	static short custom_columns = HUD_SAFE_ZONE_XBOX_COLUMNS;
+	static short custom_lines = HUD_SAFE_ZONE_XBOX_LINES;
+	/* (the value last said in the log, so a wrong one is said once) */
+	static char said[32];
+
+	if (read_at != config_changes())
+	{
+		char text[32];
+		int h;
+		int v;
+
+		read_at = config_changes();
+		mode = _hud_safe_zone_xbox;
+		if (config_text("display.hud_safe_zone", text, sizeof(text)))
+		{
+			boolean say = strcmp(text, said) != 0;
+
+			if (!strcmp(text, "pc"))
+				mode = _hud_safe_zone_pc;
+			else if (!strcmp(text, "auto"))
+				mode = _hud_safe_zone_auto;
+			else if (sscanf(text, "%d%*[ ,]%d", &h, &v) == 2)
+			{
+				mode = _hud_safe_zone_custom;
+				custom_columns = (short)PIN(h, HUD_SAFE_ZONE_PC_MARGIN, HUD_SAFE_ZONE_XBOX_COLUMNS);
+				custom_lines = (short)PIN(v, HUD_SAFE_ZONE_PC_MARGIN, HUD_SAFE_ZONE_XBOX_LINES);
+				if (say && (custom_columns != h || custom_lines != v))
+					platform_log("settings: display.hud_safe_zone = \"%s\" is out of 8 to 48 and 8 to 36; using \"%d %d\"",
+						text, custom_columns, custom_lines);
+			}
+			else if (say && text[0] && strcmp(text, "xbox"))
+				platform_log("settings: display.hud_safe_zone = \"%s\" is not \"xbox\", \"pc\", \"auto\" or two numbers; "
+					"using \"xbox\"", text);
+			snprintf(said, sizeof(said), "%s", text);
+		}
+	}
+
+	if (mode == _hud_safe_zone_pc ||
+		(mode == _hud_safe_zone_auto && main_get_window_count() > 1))
+	{
+		*columns = HUD_SAFE_ZONE_PC_MARGIN;
+		*lines = HUD_SAFE_ZONE_PC_MARGIN;
+	}
+	else if (mode == _hud_safe_zone_custom)
+	{
+		*columns = custom_columns;
+		*lines = custom_lines;
+	}
+	else
+	{
+		*columns = HUD_SAFE_ZONE_XBOX_COLUMNS;
+		*lines = HUD_SAFE_ZONE_XBOX_LINES;
+	}
+}
+
+boolean hud_safe_zone_centers_windows(
+	void)
+{
+	short columns;
+	short lines;
+
+	hud_safe_zone_margins(&columns, &lines);
+	return columns != HUD_SAFE_ZONE_XBOX_COLUMNS || lines != HUD_SAFE_ZONE_XBOX_LINES;
+}
+
+void hud_safe_zone_bounds(
+	rectangle2d *bounds)
+{
+	rectangle2d const *screen = &rasterizer_globals.reserved04.screen_bounds;
+	rectangle2d const *viewport = &render.camera.viewport_bounds;
+	short columns;
+	short lines;
+
+	*bounds = render.camera.window_bounds;
+	hud_safe_zone_margins(&columns, &lines);
+	if (columns == HUD_SAFE_ZONE_XBOX_COLUMNS && lines == HUD_SAFE_ZONE_XBOX_LINES)
+		return;
+
+	/* (in the screen's units: a wider screen's frame is as much wider,
+	_rasterizer_initialize; the same in from each of the view's edges, so
+	each view's HUD sits in it as the others' do, its window in its middle:
+	compute_window_bounds) */
+	columns = (short)(columns * (screen->x1 - screen->x0) / HUD_SAFE_ZONE_SCREEN_COLUMNS);
+	lines = (short)(lines * (screen->y1 - screen->y0) / HUD_SAFE_ZONE_SCREEN_LINES);
+	bounds->x0 = (short)(viewport->x0 + columns);
+	bounds->x1 = (short)(viewport->x1 - columns);
+	bounds->y0 = (short)(viewport->y0 + lines);
+	bounds->y1 = (short)(viewport->y1 - lines);
+}
+
+#ifdef HALO_CONSOLE_PERFORMANCE_MODE
+/* port: whether performance mode keeps the HUD's frames and backgrounds */
+boolean console_performance_hud_frames(void);
+#endif
+
 void hud_draw_static_element(
 	short local_player_index,
 	struct hud_absolute_placement_definition const *absolute_placement,
@@ -1434,6 +1729,13 @@ void hud_draw_static_element(
 	struct bitmap_group *bitmap_group;
 	struct bitmap_data *bitmap;
 	short overlay_index;
+
+#ifdef HALO_CONSOLE_PERFORMANCE_MODE
+	if (!console_performance_hud_frames())
+	{
+		return;
+	}
+#endif
 
 	csmemset(stack_buffer, 0x62, sizeof(stack_buffer));
 
@@ -1558,6 +1860,9 @@ static void hud_draw_bitmap_internal(
 	struct dynamic_screen_vertex vertices[4];
 	struct rasterizer_dynamic_screen_geometry_parameters parameters;
 	short vertex_index;
+#if !defined(HALO_XBOX_CONSOLE) && !defined(HALO_CONSOLE_ANAMORPHIC_SCREEN)
+	boolean mirrored_across = FALSE;
+#endif
 
 	csmemset(stack_buffer, 0x62, sizeof(stack_buffer));
 
@@ -1580,16 +1885,61 @@ static void hud_draw_bitmap_internal(
 		vertices[vertex_index].color = color;
 	}
 
+#if !defined(HALO_XBOX_CONSOLE) && !defined(HALO_CONSOLE_ANAMORPHIC_SCREEN)
+	/* port: on a screen wider than 4:3, a HUD bitmap that covers the
+	window's whole 4:3 middle (a full-screen tint, vignette or scope mask)
+	reaches the window's edges: its quad is widened and its texture carried
+	on at the same rate, so the middle is drawn as before, and the bitmap,
+	mirrored past its edges, fills the sides: a scope mask's black border
+	stays black, a tint or vignette carries on without a seam or streaks.
+	A Custom Edition map's only, as Halo PC's HUD is laid out for any screen;
+	the Xbox's maps keep their 4:3 HUD. The mirroring is the whole texture's
+	(its addressing): fine for a bitmap that covers the screen, the only kind
+	widened */
+	if (theta == 0.0f && CACHE_FILE_TAGS_ARE_CE())
+	{
+		/* (the viewport's: the window is the HUD's safe area within it) */
+		real window_x0 = 0.0f;
+		real window_x1 = (real)(render.camera.viewport_bounds.x1 - render.camera.viewport_bounds.x0);
+		real window_y0 = 0.0f;
+		real window_y1 = (real)(render.camera.viewport_bounds.y1 - render.camera.viewport_bounds.y0);
+		real middle_width = (window_y1 - window_y0) * 4.0f / 3.0f;
+		real x0 = vertices[0].position.x, x1 = vertices[1].position.x;
+		real y0 = vertices[0].position.y, y1 = vertices[2].position.y;
+
+		if (window_x1 - window_x0 > middle_width + 2.0f && x1 > x0 &&
+			x1 - x0 >= middle_width - 2.0f && y0 <= window_y0 + 1.0f && y1 >= window_y1 - 1.0f &&
+			x0 > window_x0 && x1 < window_x1)
+		{
+			real texels_per_unit = (vertices[1].texture_coordinates.x - vertices[0].texture_coordinates.x) / (x1 - x0);
+
+			for (vertex_index = 0; vertex_index < 4; vertex_index++)
+			{
+				boolean left = vertices[vertex_index].position.x == x0;
+				real edge = left ? window_x0 : window_x1;
+
+				vertices[vertex_index].texture_coordinates.x += (edge - vertices[vertex_index].position.x) *
+					texels_per_unit;
+				vertices[vertex_index].position.x = edge;
+			}
+			mirrored_across = TRUE;
+		}
+	}
+#endif
 	csmemset(&parameters, 0, sizeof(parameters));
 	parameters.map_texture_scale[0].j = 1.0f;
 	parameters.map_texture_scale[0].i = 1.0f;
 	parameters.map_scale[0].j = 1.0f;
 	parameters.map_scale[0].i = 1.0f;
 	parameters.meter_parameters = meter_parameters;
-	parameters.point_sampled = meter_parameters && local_player_count()==1;
+	parameters.point_sampled = meter_parameters && hud_point_sampled(xy_scale);
 	parameters.framebuffer_blend_function =
 		_shader_framebuffer_blend_function_alpha_multiply_add;
 	parameters.map[0] = (struct bitmap_data *)bitmap;
+#if !defined(HALO_XBOX_CONSOLE) && !defined(HALO_CONSOLE_ANAMORPHIC_SCREEN)
+	if (mirrored_across)
+		parameters.map_wrapped[0] = 2;
+#endif
 
 	rasterizer_psuedo_dynamic_screen_quad_draw(&parameters, vertices);
 
@@ -1727,6 +2077,10 @@ static void hud_calculate_bitmap_bounds(
 	width = (clip->x1-clip->x0)*(is_interface_bitmap ? 1 : bitmap->width);
 	height = (clip->y1-clip->y0)*(is_interface_bitmap ? 1 : bitmap->height);
 
+	/* port: MCC-only bounds for its additional HUD anchors. */
+	if (mcc_hud_anchor_bounds(placement_type, width, height, bounds))
+		return;
+
 	switch (placement_type)
 	{
 	case _hud_anchor_top_left:
@@ -1832,6 +2186,41 @@ void hud_draw_bitmap_direct(
 	return;
 }
 
+#ifdef HALO_CUSTOM_EDITION
+/* port: a Custom Edition map's meter whose bitmap is in Halo PC's channels
+(ce_hud_bitmap_is_meter: the shape in its color, the fill order in its
+alpha) is drawn as Chimera (SnowyMouse, GPL-3) draws Halo PC's meters with
+the Xbox's shader:
+- its opacity doesn't darken its color: Halo PC's meters ignore it, and a
+  meter made for them with an opacity of 1 drew black (Shipment's cracked
+  glass; mcc_bitmaps.c does the same for MCC's Gearbox meters);
+- its minimum alpha (MCC's and Chimera's field) says how much of the shape
+  a pixel needs to be drawn whole, and less fades it into what's behind.
+  Left at zero, as in nearly every map, it is 1, or 0.5 for a meter with a
+  fade of half or more, Chimera's choice from the maps it was tried on.
+The renderer reads the shape and fill order from where Halo PC keeps them
+(rasterizer_xbox_dynavobgeom.c), so a static element drawing the same
+bitmap, as many custom HUDs do for a meter's empty marks, keeps its own
+colors. */
+static void hud_meter_custom_edition(
+	struct meter_hud_element_definition const *meter,
+	struct bitmap_data const *bitmap,
+	struct rasterizer_meter_parameters *parameters)
+{
+	extern boolean ce_hud_bitmap_is_meter(void const *bitmap);
+	real minimum_alpha;
+
+	if (!ce_hud_bitmap_is_meter(bitmap))
+		return;
+	parameters->tint_color = real_alpha_intensity_to_pixel32(PIN(meter->fade, 0.0f, 1.0f), 1.0f);
+	if (meter->min_alpha > 0.0f)
+		minimum_alpha = PIN(meter->min_alpha, 0.001f, 1.0f);
+	else
+		minimum_alpha = meter->fade < 0.5f ? 1.0f : 0.5f;
+	parameters->port_minimum_alpha = (byte)MAX(1, fast_ftol_C(minimum_alpha * UNSIGNED_CHAR_MAX));
+}
+#endif
+
 void hud_draw_meter(
 	short local_player_index,
 	struct hud_absolute_placement_definition const *absolute_placement,
@@ -1935,6 +2324,11 @@ void hud_draw_meter(
 		meter_parameters.gradient = 1.0f;
 		meter_parameters.flash_color_is_negative = FALSE;
 		meter_parameters.tint_mode_2 = TRUE;
+		meter_parameters.port_minimum_alpha = 0;
+		meter_parameters.pad13 = 0;
+#ifdef HALO_CUSTOM_EDITION
+		hud_meter_custom_edition(meter, bitmap, &meter_parameters);
+#endif
 
 		hud_draw_bitmap_with_meter(
 			&meter_parameters,
@@ -1954,6 +2348,34 @@ void hud_draw_meter(
 
 	return;
 }
+
+#ifdef HALO_CUSTOM_EDITION
+#include "opensauce.h"
+
+/* port: an OpenSauce map's weapon HUDs (SPV3's) draw a digit from a sprite
+of another bitmap than the number bitmap's first: it is drawn from that one,
+as Halo PC's engine draws it, and said once, on an OpenSauce map only */
+static boolean hud_digits_elsewhere_allowed(
+	struct bitmap_data const *source_bitmap,
+	struct bitmap_data const *number_bitmap)
+{
+	static boolean logged = FALSE;
+
+	/* (not a digit with no bitmap at all, a bad sprite's: it would be drawn
+	from none) */
+	if (!number_bitmap || source_bitmap == number_bitmap || !opensauce_map_active())
+		return FALSE;
+	if (!logged)
+	{
+		logged = TRUE;
+		error(_error_silent, "OpenSauce map: a HUD number's digits are sprites of another bitmap than its first: "
+			"drawn from theirs");
+	}
+	return TRUE;
+}
+#else
+#define hud_digits_elsewhere_allowed(source_bitmap, number_bitmap) FALSE
+#endif
 
 void hud_draw_numbers(
 	short local_player_index,
@@ -2024,6 +2446,9 @@ void hud_draw_numbers(
 			digit_scale = scale*hud_bitmap_group_scale(hud_number->number_bitmap.index);
 #endif
 
+			if (mcc_cache_tags_loaded())
+				digit_scale *= mcc_hud_canvas_scale();
+
 			if (TEST_FLAG(numbers->number_flags, _hud_number_show_trailing_m_bit))
 			{
 				digit_count += 1.0f;
@@ -2044,6 +2469,10 @@ void hud_draw_numbers(
 				0.0f,
 				&origin);
 
+			/* port: MCC edge-center number alignment; native anchors keep their cases. */
+			if (!mcc_hud_anchor_number(absolute_placement->corner,
+				((digit_count-1.0f)*hud_number->screen_width+decimal_point_width)*scale,
+				origin.x, &cursor.x))
 			switch (absolute_placement->corner)
 			{
 			case _hud_anchor_top_left:
@@ -2098,7 +2527,8 @@ void hud_draw_numbers(
 					match_assert(
 						"c:\\halo\\SOURCE\\interface\\hud_draw.c",
 						515,
-						!digits_on_one_bitmap || source_bitmap==number_bitmap);
+						!digits_on_one_bitmap || source_bitmap==number_bitmap ||
+						hud_digits_elsewhere_allowed(source_bitmap, number_bitmap));
 					hud_draw_bitmap_direct(
 						number_bitmap,
 						absolute_placement->corner,
@@ -2139,7 +2569,8 @@ void hud_draw_numbers(
 						match_assert(
 							"c:\\halo\\SOURCE\\interface\\hud_draw.c",
 							539,
-							!digits_on_one_bitmap || source_bitmap==number_bitmap);
+							!digits_on_one_bitmap || source_bitmap==number_bitmap ||
+							hud_digits_elsewhere_allowed(source_bitmap, number_bitmap));
 						hud_draw_bitmap_direct(
 							number_bitmap,
 							absolute_placement->corner,
@@ -2174,7 +2605,8 @@ void hud_draw_numbers(
 						match_assert(
 							"c:\\halo\\SOURCE\\interface\\hud_draw.c",
 							556,
-							!digits_on_one_bitmap || source_bitmap==number_bitmap);
+							!digits_on_one_bitmap || source_bitmap==number_bitmap ||
+							hud_digits_elsewhere_allowed(source_bitmap, number_bitmap));
 						hud_draw_bitmap_direct(
 							number_bitmap,
 							absolute_placement->corner,
@@ -2211,7 +2643,8 @@ void hud_draw_numbers(
 					match_assert(
 						"c:\\halo\\SOURCE\\interface\\hud_draw.c",
 						575,
-						!digits_on_one_bitmap || source_bitmap==number_bitmap);
+						!digits_on_one_bitmap || source_bitmap==number_bitmap ||
+						hud_digits_elsewhere_allowed(source_bitmap, number_bitmap));
 					hud_draw_bitmap_direct(
 						number_bitmap,
 						absolute_placement->corner,
@@ -2244,7 +2677,8 @@ void hud_draw_numbers(
 					match_assert(
 						"c:\\halo\\SOURCE\\interface\\hud_draw.c",
 						595,
-						!digits_on_one_bitmap || source_bitmap==number_bitmap);
+						!digits_on_one_bitmap || source_bitmap==number_bitmap ||
+						hud_digits_elsewhere_allowed(source_bitmap, number_bitmap));
 					hud_draw_bitmap_direct(
 						number_bitmap,
 						absolute_placement->corner,

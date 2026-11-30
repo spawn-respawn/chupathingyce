@@ -2192,7 +2192,27 @@ static void effect_generate_particles(
 					data.dont_draw_third_person =
 						particles->camera_mode == _effect_camera_mode_first_person_only;
 
-					particle_new(&data);
+					/* port: a stream left in the world by an object's node (a
+					looping effect's, or an event's spread over its time, not
+					the burst at a one-time effect's start or end) is made
+					through the frames between this tick and the next, the nth
+					of the tick's count that part of the way, where the node is
+					drawn then (port/linux/game/render_interpolation.c) */
+					if (TEST_FLAG(particles->flags, _effect_particle_attached_bit) ||
+						instance->node_designator == NONE ||
+						TEST_FLAG(instance->node_designator, _effect_location_first_person_bit) ||
+						(!TEST_FLAG(effect->header.flags, _effect_loop_bit) &&
+							(last_event_fraction < 0.0f ||
+								particles->distribution_function == _effect_particle_distribution_function_start ||
+								particles->distribution_function == _effect_particle_distribution_function_end)) ||
+						!render_interpolation_particle_later(
+							&data,
+							effect->object_index,
+							instance->node_designator,
+							(real)instance_particle_index / count_delta))
+					{
+						particle_new(&data);
+					}
 				}
 			}
 
@@ -2206,6 +2226,25 @@ static void effect_generate_particles(
 	effect->last_event_fraction = event_fraction;
 
 	return;
+}
+
+/* whether an effect that need not be deterministic is seen where it plays:
+by the local players' view; port: a dedicated server (server/src/dedicated.c)
+has no local player, so that view is empty and such effects would never run
+their parts there, their damage included (Custom Edition maps such as
+ugoboom's Coldsnap set up their game types by effect damage); it judges them
+by every player's view, as a listen host does by its own. Particles still
+follow the local view (particles.c), so the server makes none */
+static boolean effect_location_potentially_visible_local(
+	struct location const *location)
+{
+#ifdef HALO_GAME_BROWSER
+	boolean dedicated_server_active(void);
+
+	if (dedicated_server_active())
+		return scenario_location_potentially_visible(location);
+#endif
+	return scenario_location_potentially_visible_local(location);
 }
 
 static void effect_update(
@@ -2330,7 +2369,7 @@ static void effect_update(
 			definition->flags,
 			_effect_definition_must_be_deterministic_bit)
 			? scenario_location_potentially_visible(&effect->location)
-			: scenario_location_potentially_visible_local(&effect->location);
+			: effect_location_potentially_visible_local(&effect->location);
 	}
 
 	if (!visible)
@@ -2481,10 +2520,22 @@ static void effect_update(
 
 				if (count > MAXIMUM_SPLIT_SCREEN_PARTICLE_COUNT)
 				{
-					effect->particle_counts[particle_index] = (byte)(long)
-						(((real)count - MAXIMUM_SPLIT_SCREEN_PARTICLE_COUNT) /
-						local_player_count() +
-						MAXIMUM_SPLIT_SCREEN_PARTICLE_COUNT);
+					/* port: none with no local player (a dedicated server, or
+					a network client before its player is added). The split
+					screen share divided by 0 there, and the infinity's
+					conversion to a byte gave 0 on x86 but 255 on ARM and
+					PowerPC */
+					if (local_player_count() <= 0)
+					{
+						effect->particle_counts[particle_index] = 0;
+					}
+					else
+					{
+						effect->particle_counts[particle_index] = (byte)(long)
+							(((real)count - MAXIMUM_SPLIT_SCREEN_PARTICLE_COUNT) /
+							local_player_count() +
+							MAXIMUM_SPLIT_SCREEN_PARTICLE_COUNT);
+					}
 				}
 			}
 

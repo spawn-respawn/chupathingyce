@@ -114,6 +114,9 @@ symbols in this file:
 #include "rasterizer/rasterizer_model_types.h"
 #include "halo_perf_log.h" /* port: console.perf_log */
 #include "game/game_engine.h"
+#include "stubbs_mode.h" /* port: port/linux/game/stubbs_mode.c */
+#include "stubbs_looks.h" /* port: port/linux/game/stubbs_looks.c */
+#include "ragdolls.h" /* port: display.ragdolls (port/linux/game/ragdolls.c) */
 
 /* ---------- constants */
 
@@ -289,6 +292,14 @@ boolean debug_inactive_objects = FALSE;
 
 static boolean reported_rendered_object_overflow = FALSE;
 
+#ifdef HALO_CONSOLE_PERFORMANCE_MODE
+/* port: whether performance mode keeps the transparent parts of the level's
+objects (not the sky's, nor the first-person weapon's), and how far it draws
+scenery nothing can touch */
+boolean console_performance_object_transparents(void);
+real console_performance_decoration_distance(void);
+#endif
+
 /* ---------- public code */
 
 void render_objects_initialize(
@@ -372,12 +383,26 @@ void render_objects(
 		}
 		else
 		{
+#ifdef HALO_CONSOLE_PERFORMANCE_MODE
+			boolean transparents = rasterizer_debug_options.draw_model_transparent_geometry;
+
+			if (!console_performance_object_transparents())
+			{
+				rasterizer_debug_options.draw_model_transparent_geometry = FALSE;
+			}
 			process_rendered_objects(&data);
+			rasterizer_debug_options.draw_model_transparent_geometry = transparents;
+#else
+			process_rendered_objects(&data);
+#endif
 		}
 
 		first_person_pass = !first_person_pass;
 	}
 	while (first_person_pass);
+	/* port: Stubbs mode's corn (port/linux/game/stubbs_vegetation.c) */
+	if (stubbs_mode_active())
+		stubbs_vegetation_render();
 
 	rasterizer_models_end();
 
@@ -447,6 +472,16 @@ static void find_rendered_objects(
 		object_unmarked_function,
 		object_mark_function);
 
+#ifdef HALO_PORT_RAGDOLLS
+	/* port: the dead bodies' ragdolls, found in the clusters they lie in,
+	wherever the game has their bodies (port/linux/game/ragdolls.c) */
+	render_object_globals.rendered_object_count += ragdolls_find_rendered(
+		&render_object_globals.rendered_object_indices[render_object_globals.rendered_object_count],
+		MAXIMUM_RENDERED_OBJECTS - render_object_globals.rendered_object_count,
+		object_unmarked_function,
+		object_mark_function);
+#endif
+
 	object_marker_end();
 
 	if (render_object_globals.rendered_object_count == MAXIMUM_RENDERED_OBJECTS &&
@@ -454,6 +489,66 @@ static void find_rendered_objects(
 	{
 		error(_error_silent, "MAXIMUM_RENDERED_OBJECTS exceeded.");
 		reported_rendered_object_overflow = TRUE;
+	}
+
+#ifdef HALO_CONSOLE_PERFORMANCE_MODE
+	/* port: scenery nothing can touch, as plants, not drawn past a distance */
+	{
+		real distance = console_performance_decoration_distance();
+
+		if (distance > 0.f)
+		{
+			short i, kept = 0;
+
+			for (i = 0; i < render_object_globals.rendered_object_count; i++)
+			{
+				long object_index = render_object_globals.rendered_object_indices[i];
+				struct object_datum *object = object_get(object_index);
+
+				if (!TEST_FLAG(_object_mask_scenery, object->object.type) ||
+					object_definition_get(object->definition_index)->object.collision_model.index != NONE ||
+					distance_squared3d(&object->object.bounding_sphere_center, &render.camera.position) <
+						distance * distance)
+				{
+					render_object_globals.rendered_object_indices[kept++] = object_index;
+				}
+			}
+			render_object_globals.rendered_object_count = kept;
+		}
+	}
+#endif
+
+	/* port: tuning.object_cull_pixels, the objects that look smaller than
+	it left out here, before they are lit or cast a shadow: never one with
+	something attached (a player's weapon, a flag), the camera's own, a unit
+	or a projectile, and in a network game only debris
+	(render_tuning_object_type_culled).
+	0, the default, keeps every one, as the Xbox */
+	{
+		real cull_pixels = render_tuning_object_cull_pixels();
+
+		if (cull_pixels > 0.f)
+		{
+			short i, kept = 0;
+
+			for (i = 0; i < render_object_globals.rendered_object_count; i++)
+			{
+				long object_index = render_object_globals.rendered_object_indices[i];
+				struct object_datum *object = object_get(object_index);
+
+				if (object->object.first_child_object_index != NONE ||
+					object->object.first_widget_index != NONE ||
+					!render_tuning_object_type_culled(object->object.type) ||
+					object_is_first_person_camera(object_index) ||
+					object_get_level_of_detail_pixels(object_index) >= cull_pixels)
+				{
+					render_object_globals.rendered_object_indices[kept++] = object_index;
+				}
+			}
+			render_tuning_count(_render_tuning_objects_count,
+				render_object_globals.rendered_object_count - kept);
+			render_object_globals.rendered_object_count = kept;
+		}
 	}
 
 	return;
@@ -484,6 +579,7 @@ static void render_object_list(
 	while (object_index != NONE)
 	{
 		struct object_datum *object = object_get(object_index);
+		short region_count; /* port: the regions an object's permutations cover */
 
 		if (!object_is_first_person_camera(object_index) || render.camera.mirrored)
 		{
@@ -541,7 +637,7 @@ static void render_object_list(
 							model_effect.modifier_shader->base.type))
 						{
 							model_effect.modifier_animation.colors =
-								object->object.outgoing_change_colors;
+								object_get_change_colors(object_index);
 							model_effect.modifier_animation.values =
 								object_get_function_values(object_index);
 						}
@@ -557,18 +653,20 @@ static void render_object_list(
 
 					if (TEST_FLAG(_object_mask_unit, object->object.type))
 					{
-						struct unit_datum *unit = unit_get(object_index);
+						/* port: between the last two ticks, as the unit is
+						drawn (render_interpolation.c) */
+						real super_amount;
+						real active_camouflage = unit_get_drawn_camouflage(object_index, &super_amount);
 
-						if (unit->unit.active_camouflage > 0.f)
+						if (active_camouflage > 0.f)
 						{
 							model_effect.type =
 								_render_model_effect_type_active_camouflage;
 							model_effect.source_object_index = object_index;
 							model_effect.source_object_centroid =
 								object->object.bounding_sphere_center;
-							model_effect.intensity = unit->unit.active_camouflage;
-							model_effect.parameter =
-								unit->unit.active_camouflage_super_amount;
+							model_effect.intensity = active_camouflage;
+							model_effect.parameter = super_amount;
 						}
 					}
 
@@ -623,8 +721,8 @@ static void render_object_list(
 						definition->object.model.index,
 						level_of_detail_pixels,
 						object_get_node_matrices(object_index),
-						object->object.region_permutations,
-						object->object.outgoing_change_colors,
+						object_get_region_permutations(object_index, &region_count),
+						object_get_change_colors(object_index),
 						object_get_function_values(object_index),
 						data->lighting,
 						&object->object.bounding_sphere_center,
@@ -645,8 +743,8 @@ static void render_object_list(
 						definition->object.model.index,
 						level_of_detail_pixels * 0.3f,
 						object_get_node_matrices(object_index),
-						object->object.region_permutations,
-						object->object.outgoing_change_colors,
+						object_get_region_permutations(object_index, &region_count),
+						object_get_change_colors(object_index),
 						object_get_function_values(object_index),
 						data->lighting,
 						&object->object.bounding_sphere_center,
@@ -662,7 +760,7 @@ static void render_object_list(
 			{
 				struct render_animation animation;
 
-				animation.colors = object->object.outgoing_change_colors;
+				animation.colors = object_get_change_colors(object_index);
 				animation.values = object_get_function_values(object_index);
 				widgets_render(object_index, data->lighting, &animation);
 			}
@@ -784,11 +882,12 @@ static boolean render_object_shadow_begin(
 	object = object_get(data->object_index);
 	if (TEST_FLAG(_object_mask_unit, object->object.type))
 	{
-		struct unit_datum *unit = unit_get(data->object_index);
+		real super_amount;
+		real active_camouflage = unit_get_drawn_camouflage(data->object_index, &super_amount);
 
-		if (unit->unit.active_camouflage > 0.f)
+		if (active_camouflage > 0.f)
 		{
-			shadow_intensity = (1.f - unit->unit.active_camouflage) * level_of_detail;
+			shadow_intensity = (1.f - active_camouflage) * level_of_detail;
 		}
 	}
 
@@ -907,7 +1006,7 @@ static void object_render_state_refresh(
 	struct object_render_state *state = object_render_state_get(render_state_index);
 	long scene_age = render.scene_index - state->render_scene_index;
 	long render_age = render.frame_index - state->render_frame_index;
-#ifndef HALO_XBOX_CONSOLE
+#ifdef HALO_PORT_FRAMES_BETWEEN_TICKS
 	/* The native builds draw several frames per tick
 	(port/linux/game/render_interpolation.c), and a refresh moves the lighting
 	a fixed step toward its target: refresh at the intervals in ticks the
@@ -924,7 +1023,10 @@ static void object_render_state_refresh(
 		refresh_age = 1;
 	}
 
-	if (TEST_FLAG(object_get(object_index)->object.flags, _object_static_lighting_recompute_bit))
+	if (TEST_FLAG(object_get(object_index)->object.flags, _object_static_lighting_recompute_bit) ||
+		/* port: and in Stubbs mode a unit's, lit where its body is
+		(port/linux/game/stubbs_looks.c) */
+		(stubbs_mode_active() && stubbs_looks_object_lit_at_body(object_index)))
 	{
 		if (level_of_detail_pixels > OBJECT_RENDER_STATE_LARGE_PIXELS)
 		{
@@ -949,12 +1051,17 @@ static void object_render_state_refresh(
 		rebuild = TRUE;
 	}
 
+	/* port: (and taken at once, not eased toward only while it moves: a
+	unit's body moves by its animation, its origin standing still) */
+	if (refresh && stubbs_mode_active() && stubbs_looks_object_lit_at_body(object_index))
+		rebuild = TRUE;
+
 	if (rebuild || refresh)
 	{
 		state->object_index = object_index;
 		lights_prepare_for_object_static(object_index, &state->desired_lighting);
 		state->level_of_detail_pixels = level_of_detail_pixels;
-#ifndef HALO_XBOX_CONSOLE
+#ifdef HALO_PORT_FRAMES_BETWEEN_TICKS
 		state->refresh_frame_index = game_time_get();
 #else
 		state->refresh_frame_index = render.frame_index;
@@ -1138,6 +1245,21 @@ static void render_object(
 		{
 			real level_of_detail_pixels;
 			real shadow_darkness;
+			/* port: tuning.shadow_pixels, the size an object must look to cast
+			a shadow: the Xbox's OBJECT_SHADOW_MINIMUM_PIXELS by default. Above
+			it, an object too small for one is passed over before its lighting
+			is prepared, and a shadow fades in from the new size as the Xbox's
+			does from its own */
+			real shadow_pixels = render_tuning_shadow_pixels();
+
+			if (shadow_pixels > OBJECT_SHADOW_MINIMUM_PIXELS &&
+				object_get_level_of_detail_pixels(data->object_index) <= shadow_pixels)
+			{
+				/* (counted only where the Xbox's 30 would have cast one) */
+				if (object_get_level_of_detail_pixels(data->object_index) > OBJECT_SHADOW_MINIMUM_PIXELS)
+					render_tuning_count(_render_tuning_shadows_count, 1);
+				return;
+			}
 
 			data->lighting = object_get_cached_render_lighting(
 				data->object_index,
@@ -1146,11 +1268,11 @@ static void render_object(
 			level_of_detail_pixels = object_get_level_of_detail_pixels(data->object_index);
 			shadow_darkness = 1.f - real_rgb_color_brightness(&data->lighting->shadow_color);
 
-			if (level_of_detail_pixels > OBJECT_SHADOW_MINIMUM_PIXELS &&
+			if (level_of_detail_pixels > shadow_pixels &&
 				shadow_darkness > OBJECT_SHADOW_MINIMUM_DARKNESS)
 			{
 				real size_fraction =
-					(level_of_detail_pixels - OBJECT_SHADOW_MINIMUM_PIXELS) * 0.06666667f;
+					(level_of_detail_pixels - shadow_pixels) * 0.06666667f;
 				real darkness_fraction =
 					(shadow_darkness - OBJECT_SHADOW_MINIMUM_DARKNESS) * 9.0909081f;
 

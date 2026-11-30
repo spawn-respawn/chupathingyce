@@ -72,20 +72,47 @@ played instead of HALO_DEDICATED's until HALO_DEDICATED is changed.
 #include "interface/player_ui.h"
 #include "networking/network_game_globals.h"
 #include "networking/network_game_manager.h"
+#include "networking/network_client_manager.h"
 #include "text/unicode.h"
 #include "networking/network_server_manager.h"
+#include "mcc_ui_network.h" /* (an MCC map whose package check failed: mcc_ui_network_map_refused) */
 #include "dedicated.h"
+#include "command_line.h"
 #include "server_admin.h"
+#include "server_conduct.h"
 #include "server_config.h"
+#include "voice_game.h"
+#ifdef HALO_SERVER
+/* (the server program's control unit, built with the host's ABI: plain
+types only) */
+#include "../platform/server_control.h"
+#endif
 #ifdef HALO_GAME_BROWSER
 /* (text chat's, port/linux/game/chat.h) */
 void chat_host_set(int mode, int filter);
 void chat_host_set_cooldown(int seconds);
 void chat_host_set_legacy(int legacy);
 void chat_host_set_welcome(char const *text);
+void chat_host_set_opence_welcome(int on, char const *text);
+char const *chat_host_opence_welcome_text(void);
 #endif
 /* (team changes', port/linux/game/team_change.h: 0 off, 1 balanced, 2 allow) */
 void team_change_host_set(int policy, int margin);
+/* (the host's rules', port/linux/game/host_rules.h) */
+void host_rules_set_player_names(boolean allowed);
+void host_rules_set_follow_camera(boolean allowed);
+void host_rules_set_late_join_hold(boolean wait);
+void host_rules_set_air_turn_aim(boolean fixed);
+/* (OpenSauce's multiplayer maps hosted online, port/linux/include/opensauce_maps.h) */
+void opensauce_maps_set_online_hosting(int on);
+#ifdef HALO_SERVER
+/* (the shared ban lists', server_bans.h) */
+void server_bans_set_sharing(int sharing);
+#endif
+/* (the limit on machines of one address, port/linux/game/network_distributed.c) */
+void network_distributed_set_address_limit(long maximum);
+/* (parties kept on one team, port/linux/game/party_teams.h) */
+void party_teams_host_set(boolean keep);
 
 enum
 {
@@ -105,6 +132,13 @@ enum
 	MAXIMUM_ENTRIES = DEDICATED_MAXIMUM_ENTRIES,
 	/* a failed start tried again this much later */
 	RETRY_MILLISECONDS = 5000,
+	/* every entry skipped in a row: tried again this much later, twice as
+	long each time after, up to the most */
+	SKIPPED_ALL_MILLISECONDS = 5000,
+	SKIPPED_ALL_MOST_MILLISECONDS = 300000,
+	/* a playlist none of whose maps the server has: looked at again this
+	often, nothing hosted meanwhile */
+	NONE_PLAYABLE_MILLISECONDS = 30000,
 	/* the carnage report shown this long before the next game's lobby,
 	unless set (HALO_DEDICATED_POSTGAME_SECONDS) */
 	DEFAULT_POSTGAME_SECONDS = 20,
@@ -121,8 +155,10 @@ enum
 /* (network_server_manager_internal.h's, and the menus') */
 word network_game_server_get_state(struct network_game_server *server, short *state_data);
 struct network_game *network_game_server_get_game(struct network_game_server *server);
-void network_game_server_change_map_name(struct network_game_server *server, char const *map_name);
+boolean network_game_server_change_map_name(struct network_game_server *server, char const *map_name);
 void network_game_server_change_game_variant(struct network_game_server *server, struct game_variant *variant);
+/* (port/linux/game/chat.h: a server line to every Chupathingy player) */
+int chat_server_say(char const *text);
 void network_game_server_pause_countdown(struct network_game_server *server, boolean pause_countdown);
 void network_game_server_dedicated_start_countdown(struct network_game_server *server);
 boolean network_game_server_dedicated_start_countdown_now(struct network_game_server *server, long milliseconds);
@@ -137,8 +173,17 @@ boolean main_menu_is_active(void);
 boolean bink_playback_active(void);
 boolean network_game_server_lobby_is_open(struct network_game_server *server);
 boolean network_game_server_game_is_loading(struct network_game_server *server);
+#ifdef HALO_CUSTOM_EDITION
+/* (cache_files_windows.c's) */
+boolean cache_files_map_can_open(char const *map_name);
+#endif
 /* (server_commands.c's) */
 void server_commands_update(void);
+/* (port/linux/src/map_repo_game.c's: Chupathingy maps' index, whose
+blacklist server_map_playable holds every map to) */
+void map_repo_game_refresh_wait(int milliseconds);
+/* (the port's log: standard error, which the server's console shows) */
+void platform_log(char const *format, ...);
 
 enum
 {
@@ -177,6 +222,8 @@ static struct
 	wchar_t name[16];
 	/* listed in the server browser (HALO_DEDICATED_PUBLIC) */
 	boolean public_game;
+	/* (the first-run setup held the server from hosting) */
+	boolean setup_waited;
 	/* blocked names kicked (sv_name_filter: server_commands.c) */
 	boolean name_filter;
 	/* the carnage report's seconds; and the lobby skipped after it when
@@ -211,6 +258,21 @@ static struct
 	waited out when the command wanted the next game at once */
 	boolean end_requested;
 	boolean postgame_skipped;
+
+	/* an entry set on the server whose game has not started yet (its lobby
+	gone before then: the entry skipped, not hosted again forever) */
+	boolean entry_hosted;
+	/* the last entry skipped and why (sv_status, the panel's); entries
+	skipped in a row, and every one of them skipped: when to try again */
+	char skipped[DEDICATED_SKIPPED_SIZE];
+	long skipped_in_a_row;
+	long skipped_all_rounds;
+	boolean skipped_all;
+	unsigned long skipped_all_time;
+	/* none of the playlist's maps playable here (told once), and when it
+	was last looked at */
+	boolean none_playable;
+	unsigned long none_playable_time;
 } dedicated;
 
 /* ---------- private code */
@@ -235,11 +297,14 @@ static long read_playlist(
 	char maps[MAXIMUM_ENTRIES][DEDICATED_MAP_SIZE],
 	char variants[MAXIMUM_ENTRIES][DEDICATED_VARIANT_SIZE])
 {
+	static char text[4 * SERVER_PLAYLIST_TEXT_SIZE];
+	static struct server_playlist playlist;
 	char path[256];
+	char problem[SERVER_CONFIG_ERROR_SIZE];
 	FILE *file;
-	char line[256];
 	char *cursor;
-	long count = 0;
+	size_t length;
+	long count;
 
 	snprintf(path, sizeof(path), "d:\\%s", name);
 	for (cursor = path; *cursor; cursor++)
@@ -254,20 +319,16 @@ static long read_playlist(
 		error(_error_silent, "dedicated: cannot read the playlist %s", path);
 		return -1;
 	}
-	while (fgets(line, sizeof(line), file) && count < MAXIMUM_ENTRIES)
-	{
-		char map[128], variant[32];
-		char *comment = strchr(line, '#');
-
-		if (comment)
-			*comment = 0;
-		if (sscanf(line, "%127s %31s", map, variant) != 2)
-			continue;
-		level_path(map, maps[count]);
-		snprintf(variants[count], DEDICATED_VARIANT_SIZE, "%s", variant);
-		count++;
-	}
+	length = fread(text, 1, sizeof(text), file);
 	fclose(file);
+	/* (as the server has always read it: each line's first two words, a map
+	in quotes if its name has a space, "skedar v2@ce": server_config.c) */
+	server_playlist_parse(text, length, 0, &playlist, problem, sizeof(problem));
+	for (count = 0; count < playlist.count && count < MAXIMUM_ENTRIES; count++)
+	{
+		level_path(playlist.entries[count].map, maps[count]);
+		snprintf(variants[count], DEDICATED_VARIANT_SIZE, "%s", playlist.entries[count].game_type);
+	}
 	error(_error_silent, "dedicated: %ld playlist entries from %s", count, path);
 	return count;
 }
@@ -304,6 +365,7 @@ static boolean load_playlist(
 	dedicated.entry = 0;
 	snprintf(dedicated.playlist, sizeof(dedicated.playlist), "%s", name);
 	read_teams();
+	network_game_server_mcc_playlist_changed();
 	return dedicated.entry_count > 0;
 }
 
@@ -321,6 +383,23 @@ static long setting_number(
 		return atol(value);
 	if (settings->set[setting])
 		return settings->values[setting];
+	return default_value;
+}
+
+/* a yes or no setting: the environment's (true, 1, yes or on; anything
+else no), else the settings file's, else the default */
+static boolean setting_flag(
+	char const *environment,
+	struct server_settings const *settings,
+	short setting,
+	boolean default_value)
+{
+	char const *value = getenv(environment);
+
+	if (value && value[0])
+		return !_stricmp(value, "true") || !strcmp(value, "1") || !_stricmp(value, "yes") || !_stricmp(value, "on");
+	if (settings->set[setting])
+		return settings->values[setting] ? TRUE : FALSE;
 	return default_value;
 }
 
@@ -375,9 +454,9 @@ static void initialize(
 		dedicated.minimum_players = 1;
 	if (dedicated.minimum_players > HALO_PORT_MAXIMUM_NETWORK_PLAYERS)
 		dedicated.minimum_players = HALO_PORT_MAXIMUM_NETWORK_PLAYERS;
-	/* (12 unless set) */
+	/* (16 unless set: retail's system link and Halo PC's most) */
 	dedicated.maximum_players = setting_number("HALO_DEDICATED_MAXIMUM_PLAYERS", &settings,
-		SERVER_SETTING_MAXIMUM_PLAYERS, 12);
+		SERVER_SETTING_MAXIMUM_PLAYERS, 16);
 	if (dedicated.maximum_players > HALO_PORT_MAXIMUM_NETWORK_PLAYERS)
 		dedicated.maximum_players = HALO_PORT_MAXIMUM_NETWORK_PLAYERS;
 	if (dedicated.maximum_players < dedicated.minimum_players)
@@ -493,28 +572,44 @@ static void initialize(
 		if (welcome && welcome[0])
 			error(_error_silent, "dedicated: a welcome message for each Chupathingy player");
 	}
+	/* the line each OpenCE player gets that this is a Chupathingy server: off
+	unless set, its text the built-in one unless set */
+	{
+		char const *text = getenv("HALO_DEDICATED_OPENCE_WELCOME_TEXT");
+		boolean on = setting_flag("HALO_DEDICATED_OPENCE_WELCOME", &settings, SERVER_SETTING_OPENCE_WELCOME, FALSE);
+
+		if ((!text || !text[0]) && settings.set[SERVER_SETTING_OPENCE_WELCOME_TEXT])
+			text = settings.opence_welcome_text;
+		chat_host_set_opence_welcome(on, text);
+		if (text && text[0] && strcmp(text, chat_host_opence_welcome_text()))
+			error(_error_silent, "dedicated: HALO_DEDICATED_OPENCE_WELCOME_TEXT is not 1 to 63 characters of printable "
+				"ASCII without |: the built-in line");
+		if (on)
+			error(_error_silent, "dedicated: OpenCE players told this is a Chupathingy server: %s",
+				chat_host_opence_welcome_text());
+	}
 #endif
-	/* players changing teams during a game: balanced (within 1) unless set;
+	/* players changing teams during a game: off (the Xbox's) unless set;
 	the environment's as a word or a number */
 	{
 		char const *value = getenv("HALO_DEDICATED_TEAM_CHANGE");
-		long policy = settings.set[SERVER_SETTING_TEAM_CHANGE] ? settings.values[SERVER_SETTING_TEAM_CHANGE] : 1;
+		long policy = settings.set[SERVER_SETTING_TEAM_CHANGE] ? settings.values[SERVER_SETTING_TEAM_CHANGE] : 0;
 		long margin = setting_number("HALO_DEDICATED_TEAM_CHANGE_MARGIN", &settings, SERVER_SETTING_TEAM_CHANGE_MARGIN,
 			1);
 
 		if (value && value[0])
 		{
-			policy = !_stricmp(value, "off") || !strcmp(value, "0") ? 0 : !_stricmp(value, "allow") ||
-				!strcmp(value, "2") ? 2 : 1;
+			policy = !_stricmp(value, "balanced") || !strcmp(value, "1") ? 1 : !_stricmp(value, "allow") ||
+				!strcmp(value, "2") ? 2 : 0;
 			if (_stricmp(value, "off") && _stricmp(value, "balanced") && _stricmp(value, "allow") &&
 				strcmp(value, "0") && strcmp(value, "1") && strcmp(value, "2"))
 			{
 				error(_error_silent, "dedicated: HALO_DEDICATED_TEAM_CHANGE \"%s\" is not allow, balanced or off: "
-					"balanced", value);
+					"off", value);
 			}
 		}
 		if (policy < 0 || policy > 2)
-			policy = 1;
+			policy = 0;
 		if (margin < 0)
 			margin = 0;
 		if (margin > SERVER_SETTINGS_MAXIMUM_TEAM_CHANGE_MARGIN)
@@ -523,6 +618,171 @@ static void initialize(
 		error(_error_silent, "dedicated: team changes during a game %s", policy == 0 ? "off" : policy == 2 ? "allowed" :
 			"while the teams stay balanced");
 	}
+	/* the host's rules for its players' extras: off (the Xbox's game)
+	unless true, 1, yes or on */
+	{
+		char const *names = getenv("HALO_DEDICATED_ALLOW_PLAYER_NAMES");
+		boolean allowed;
+
+		if (names && names[0])
+		{
+			allowed = !_stricmp(names, "true") || !strcmp(names, "1") || !_stricmp(names, "yes") ||
+				!_stricmp(names, "on");
+		}
+		else
+			allowed = settings.set[SERVER_SETTING_ALLOW_PLAYER_NAMES] && settings.values[SERVER_SETTING_ALLOW_PLAYER_NAMES];
+		host_rules_set_player_names(allowed);
+		if (allowed)
+			error(_error_silent, "dedicated: players may show names above heads");
+	}
+	{
+		char const *camera = getenv("HALO_DEDICATED_ALLOW_FOLLOW_CAMERA");
+		boolean allowed;
+
+		if (camera && camera[0])
+		{
+			allowed = !_stricmp(camera, "true") || !strcmp(camera, "1") || !_stricmp(camera, "yes") ||
+				!_stricmp(camera, "on");
+		}
+		else
+		{
+			allowed = settings.set[SERVER_SETTING_ALLOW_FOLLOW_CAMERA] &&
+				settings.values[SERVER_SETTING_ALLOW_FOLLOW_CAMERA];
+		}
+		host_rules_set_follow_camera(allowed);
+		if (allowed)
+			error(_error_silent, "dedicated: players may watch a follow camera while they wait to respawn");
+	}
+	/* a party kept on one team: off (the Xbox's teams) unless true, 1, yes
+	or on */
+	{
+		char const *keep = getenv("HALO_DEDICATED_KEEP_PARTIES_TOGETHER");
+		boolean on;
+
+		if (keep && keep[0])
+			on = !_stricmp(keep, "true") || !strcmp(keep, "1") || !_stricmp(keep, "yes") || !_stricmp(keep, "on");
+		else
+		{
+			on = settings.set[SERVER_SETTING_KEEP_PARTIES_TOGETHER] &&
+				settings.values[SERVER_SETTING_KEEP_PARTIES_TOGETHER];
+		}
+		party_teams_host_set(on);
+		if (on)
+			error(_error_silent, "dedicated: a party's players go to one team where the teams stay even");
+	}
+	/* late joiners waiting for the next game, and the shared ban lists: off
+	unless true, 1, yes or on */
+	{
+		char const *wait = getenv("HALO_DEDICATED_LATE_JOIN_HOLD");
+		boolean on;
+
+		if (wait && wait[0])
+			on = !_stricmp(wait, "true") || !strcmp(wait, "1") || !_stricmp(wait, "yes") || !_stricmp(wait, "on");
+		else
+			on = settings.set[SERVER_SETTING_LATE_JOIN_HOLD] && settings.values[SERVER_SETTING_LATE_JOIN_HOLD];
+		host_rules_set_late_join_hold(on);
+		if (on)
+			error(_error_silent, "dedicated: players who join a game in progress wait for the next game");
+	}
+	/* shots fired while turned in mid-air (the 180 glitch): the Xbox's
+	unless true, 1, yes or on */
+	{
+		char const *fix = getenv("HALO_DEDICATED_AIR_TURN_AIM");
+		boolean on;
+
+		if (fix && fix[0])
+			on = !_stricmp(fix, "true") || !strcmp(fix, "1") || !_stricmp(fix, "yes") || !_stricmp(fix, "on");
+		else
+			on = settings.set[SERVER_SETTING_AIR_TURN_AIM] && settings.values[SERVER_SETTING_AIR_TURN_AIM];
+		host_rules_set_air_turn_aim(on);
+		if (on)
+			error(_error_silent, "dedicated: shots fired while turned in mid-air go where the player aims");
+	}
+	/* OpenSauce's multiplayer maps (maps_os) hosted online: off unless true,
+	1, yes or on. A game on one is played only by Chupathingy players whose
+	file is the server's; the others are dropped from it with a line */
+	{
+		char const *hosted = getenv("HALO_DEDICATED_OPENSAUCE_MAPS");
+		boolean on;
+
+		if (hosted && hosted[0])
+			on = !_stricmp(hosted, "true") || !strcmp(hosted, "1") || !_stricmp(hosted, "yes") ||
+				!_stricmp(hosted, "on");
+		else
+			on = settings.set[SERVER_SETTING_OPENSAUCE_MAPS] && settings.values[SERVER_SETTING_OPENSAUCE_MAPS];
+		opensauce_maps_set_online_hosting(on);
+		if (on)
+			error(_error_silent, "dedicated: OpenSauce multiplayer maps hosted, for Chupathingy players with the "
+				"server's file of the map");
+	}
+#ifdef HALO_SERVER
+	{
+		char const *share = getenv("HALO_DEDICATED_BAN_SHARE");
+		boolean on;
+
+		if (share && share[0])
+			on = !_stricmp(share, "true") || !strcmp(share, "1") || !_stricmp(share, "yes") || !_stricmp(share, "on");
+		else
+			on = settings.set[SERVER_SETTING_BAN_SHARE] && settings.values[SERVER_SETTING_BAN_SHARE];
+		server_bans_set_sharing(on);
+	}
+#endif
+#ifdef HALO_PORT_VOICE
+	/* voice chat: off unless set (relaying costs the server's upload); once
+	on, relayed by team and by proximity, to parties and in the lobby unless
+	set; everyone only when set */
+	{
+		struct voice_host_rules rules;
+
+		rules.on = setting_flag("HALO_DEDICATED_VOICE", &settings, SERVER_SETTING_VOICE, FALSE);
+		rules.team = setting_flag("HALO_DEDICATED_VOICE_TEAM", &settings, SERVER_SETTING_VOICE_TEAM, TRUE);
+		rules.proximity = setting_flag("HALO_DEDICATED_VOICE_PROXIMITY", &settings, SERVER_SETTING_VOICE_PROXIMITY, TRUE);
+		rules.everyone = setting_flag("HALO_DEDICATED_VOICE_EVERYONE", &settings, SERVER_SETTING_VOICE_EVERYONE, FALSE);
+		rules.party = setting_flag("HALO_DEDICATED_VOICE_PARTY", &settings, SERVER_SETTING_VOICE_PARTY, TRUE);
+		rules.lobby = setting_flag("HALO_DEDICATED_VOICE_LOBBY", &settings, SERVER_SETTING_VOICE_LOBBY, TRUE);
+		rules.range = setting_number("HALO_DEDICATED_VOICE_RANGE", &settings, SERVER_SETTING_VOICE_RANGE, 15);
+		rules.kbps = setting_number("HALO_DEDICATED_VOICE_KBPS", &settings, SERVER_SETTING_VOICE_KBPS, 24);
+		voice_game_host_set(&rules);
+		voice_game_host_get(&rules);
+		error(_error_silent, "dedicated: voice chat %s", rules.on ? "relayed" : "off");
+	}
+#endif
+	/* the machines of one internet address a game takes: 8 unless set */
+	{
+		long maximum = setting_number("HALO_DEDICATED_MAX_MACHINES_PER_ADDRESS", &settings,
+			SERVER_SETTING_MAX_MACHINES_PER_ADDRESS, SERVER_SETTINGS_DEFAULT_MACHINES_PER_ADDRESS);
+
+		if (maximum < 0)
+			maximum = 0;
+		if (maximum > SERVER_SETTINGS_MAXIMUM_MACHINES_PER_ADDRESS)
+			maximum = SERVER_SETTINGS_MAXIMUM_MACHINES_PER_ADDRESS;
+		network_distributed_set_address_limit(maximum);
+		if (maximum)
+			error(_error_silent, "dedicated: at most %ld machines from one internet address", maximum);
+		else
+			error(_error_silent, "dedicated: no limit on the machines from one internet address");
+	}
+	/* the betrayal and AFK limits (server_conduct.h): off unless set */
+	{
+		long betrayals = setting_number("HALO_DEDICATED_BETRAYAL_KICK", &settings, SERVER_SETTING_BETRAYAL_KICK, 0);
+		long minutes = setting_number("HALO_DEDICATED_AFK_KICK_MINUTES", &settings, SERVER_SETTING_AFK_KICK_MINUTES, 0);
+
+		server_conduct_set_betrayal_limit((int)PIN(betrayals, 0, SERVER_SETTINGS_MAXIMUM_BETRAYAL_KICK));
+		server_conduct_set_afk_minutes((int)PIN(minutes, 0, SERVER_SETTINGS_MAXIMUM_AFK_KICK_MINUTES));
+		if (server_conduct_betrayal_limit())
+			error(_error_silent, "dedicated: a player is kicked after %d betrayals in a game", server_conduct_betrayal_limit());
+		if (server_conduct_afk_minutes())
+		{
+			error(_error_silent, "dedicated: a player is kicked after %d minutes without input in a game",
+				server_conduct_afk_minutes());
+		}
+	}
+	/* Chupathingy maps' blacklist, before the first map is chosen: a map on
+	it is skipped (server_map_playable). The one kept from the last run is
+	read back at once; a fresh one is fetched in the background, waited for
+	a few seconds at most (a repository that doesn't answer never holds the
+	server up), and refetched hourly after this */
+	map_repo_game_refresh_wait(3000);
 	dedicated.active = dedicated.entry_count > 0;
 }
 
@@ -546,6 +806,7 @@ static void apply_pending_playlist(
 	dedicated.entry_count = dedicated.pending_count;
 	snprintf(dedicated.playlist, sizeof(dedicated.playlist), "%s", dedicated.pending_playlist);
 	read_teams();
+	network_game_server_mcc_playlist_changed();
 	if (dedicated.pending_keep_place)
 		dedicated.entry = (entry + (advance ? 1 : 0)) % dedicated.entry_count;
 	else
@@ -647,6 +908,88 @@ static void swap_entries(
 	dedicated.teams[b] = teams;
 }
 
+/* whether the server can play a map (a playlist entry's, as set_entry
+asks): FALSE with why in reason (size bytes) */
+static boolean map_playable_here(
+	char const *map,
+	char *reason,
+	long size)
+{
+	static char scratch[320];
+	struct command_output output;
+
+	if (map_is_campaign_level(map))
+	{
+		snprintf(reason, (size_t)size, "%s is a campaign level", map);
+		return FALSE;
+	}
+	if (!network_game_client_map_name_is_valid(map, (long)strlen(map) + 1))
+	{
+		snprintf(reason, (size_t)size, "%s is not a map name the game takes", map);
+		return FALSE;
+	}
+	command_output_begin(&output, scratch, sizeof(scratch));
+	if (!server_map_playable(map, &output))
+	{
+		if (scratch[0] && scratch[strlen(scratch) - 1] == '\n')
+			scratch[strlen(scratch) - 1] = 0;
+		snprintf(reason, (size_t)size, "%s", scratch[0] ? scratch : "no such map");
+		return FALSE;
+	}
+#ifdef HALO_CUSTOM_EDITION
+	if (!cache_files_map_can_open(map))
+	{
+		snprintf(reason, (size_t)size, "%s is damaged or unsupported", map);
+		return FALSE;
+	}
+#endif
+	return TRUE;
+}
+
+/* whether the playlist has a game whose map the server can play: when
+none has, the server hosts nothing (a lobby that never starts) and says so
+once, on its console and in its log, looking again every
+NONE_PLAYABLE_MILLISECONDS, as maps are added or another playlist chosen
+(#1106) */
+static boolean playlist_playable(
+	void)
+{
+	unsigned long now = system_milliseconds();
+	char reason[160];
+	long entry;
+
+	if (dedicated.none_playable && now - dedicated.none_playable_time < NONE_PLAYABLE_MILLISECONDS)
+		return FALSE;
+	dedicated.none_playable_time = now;
+	reason[0] = 0;
+	for (entry = 0; entry < dedicated.entry_count; entry++)
+	{
+		char why[160];
+
+		if (map_playable_here(dedicated.maps[entry], why, sizeof(why)))
+		{
+			if (dedicated.none_playable)
+				error(_error_silent, "dedicated: the playlist %s has a map this server can play now; hosting",
+					dedicated.playlist);
+			dedicated.none_playable = FALSE;
+			return TRUE;
+		}
+		if (!reason[0])
+			snprintf(reason, sizeof(reason), "%s", why);
+	}
+	if (!dedicated.none_playable)
+	{
+		error(_error_silent, "dedicated: not starting the playlist %s: none of its %ld games has a map this server "
+			"can play (%s)", dedicated.playlist, dedicated.entry_count, reason);
+		platform_log("dedicated: not starting the playlist %s: none of its %ld games has a map this server can play "
+			"(%s). Install one of its maps, or choose another playlist (sv_playlist_use) or a map (sv_map); "
+			"looked at again every %d seconds", dedicated.playlist, dedicated.entry_count, reason,
+			NONE_PLAYABLE_MILLISECONDS / 1000);
+	}
+	dedicated.none_playable = TRUE;
+	return FALSE;
+}
+
 /* the playlist's entries in a new random order, the entry just played (at
 `last`) not first when another can be */
 static void shuffle_playlist(
@@ -686,6 +1029,43 @@ static void advance_entry(
 	}
 }
 
+/* the entry about to be played (or the command's game) skipped, and why,
+told once: the playlist goes on with its next. Once every entry has been
+skipped in a row, the server waits, longer each time, before trying again */
+static void skip_entry(
+	char const *map,
+	char const *variant_name,
+	char const *reason)
+{
+	/* (each entry's reason once: not again as every entry is tried again) */
+	if (!dedicated.skipped_all_rounds || dedicated.chosen_playing)
+		error(_error_silent, "dedicated: %s on %s: %s; skipping the entry", variant_name, map, reason);
+	snprintf(dedicated.skipped, sizeof(dedicated.skipped), "%s on %s: %s", variant_name, map, reason);
+	if (dedicated.chosen_playing)
+		dedicated.chosen_playing = FALSE;
+	else if (dedicated.entry_count)
+	{
+		advance_entry();
+		dedicated.skipped_in_a_row++;
+	}
+	if (dedicated.skipped_in_a_row >= (dedicated.entry_count > 0 ? dedicated.entry_count : 1))
+	{
+		long wait = SKIPPED_ALL_MILLISECONDS;
+		long round;
+
+		for (round = 0; round < dedicated.skipped_all_rounds && wait < SKIPPED_ALL_MOST_MILLISECONDS; round++)
+			wait *= 2;
+		if (wait > SKIPPED_ALL_MOST_MILLISECONDS)
+			wait = SKIPPED_ALL_MOST_MILLISECONDS;
+		error(_error_silent, "dedicated: every entry of the playlist was skipped; trying again in %ld seconds",
+			wait / 1000);
+		dedicated.skipped_in_a_row = 0;
+		dedicated.skipped_all_rounds++;
+		dedicated.skipped_all = TRUE;
+		dedicated.skipped_all_time = system_milliseconds() + (unsigned long)wait;
+	}
+}
+
 /* the playlist's entry (or the map and game type a command chose), set on
 the server (in its pregame) */
 static boolean set_entry(
@@ -707,38 +1087,75 @@ static boolean set_entry(
 		map = dedicated.chosen_map;
 		variant_name = dedicated.chosen_variant;
 	}
+	/* (every entry skipped: none tried again until the wait is over; a
+	command's game is tried at once) */
+	if (dedicated.skipped_all && !dedicated.chosen_playing)
+	{
+		if ((long)(system_milliseconds() - dedicated.skipped_all_time) < 0)
+			return FALSE;
+		dedicated.skipped_all = FALSE;
+	}
 	if (map_is_campaign_level(map))
 	{
-		error(_error_silent, "dedicated: %s is a campaign level, which a dedicated server does not host; "
-			"skipping the entry", map);
-		if (dedicated.chosen_playing)
-			dedicated.chosen_playing = FALSE;
-		else
-			advance_entry();
+		skip_entry(map, variant_name, "a campaign level, which a dedicated server does not host");
+		return FALSE;
+	}
+	/* (a name the game's clients refuse, the server's own among them: its
+	lobby would close as it opened) */
+	if (!network_game_client_map_name_is_valid(map, (long)strlen(map) + 1))
+	{
+		skip_entry(map, variant_name, "not a map name the game takes");
 		return FALSE;
 	}
 	if (!server_gametype_resolve(variant_name, &variant, &options, problem, sizeof(problem)))
 	{
-		error(_error_silent, "dedicated: %s; skipping the entry", problem);
-		if (dedicated.chosen_playing)
-			dedicated.chosen_playing = FALSE;
-		else
-			advance_entry();
+		skip_entry(map, variant_name, problem);
 		return FALSE;
+	}
+	/* (and a map that is there, and opens: one missing or refused as it
+	loads would stop the server on the damaged disc error) */
+	{
+		static char scratch[320];
+		struct command_output output;
+
+		command_output_begin(&output, scratch, sizeof(scratch));
+		if (!server_map_playable(map, &output))
+		{
+			if (scratch[0] && scratch[strlen(scratch) - 1] == '\n')
+				scratch[strlen(scratch) - 1] = 0;
+			skip_entry(map, variant_name, scratch[0] ? scratch : "no such map");
+			return FALSE;
+		}
+#ifdef HALO_CUSTOM_EDITION
+		if (!cache_files_map_can_open(map))
+		{
+			skip_entry(map, variant_name, "the map is damaged or unsupported (the line above says why)");
+			return FALSE;
+		}
+#endif
 	}
 	main_set_multiplayer_map_name(map);
 	game_engine_override_map_name(map);
-	network_game_server_change_map_name(server, map);
+	/* (refused when this machine hasn't got the map after all: skipped, the
+	game type left as it was, #1106) */
+	if (!network_game_server_change_map_name(server, map))
+	{
+		skip_entry(map, variant_name, "the map isn't installed on this server");
+		return FALSE;
+	}
 	/* (the game type's PC options too, as the game's gametype editor gives
 	them: the server's change of game type takes the menus' when they are
 	for the same variant) */
 	player_ui_set_game_variant(&variant);
 	player_ui_set_game_variant_options(&options);
+	/* (and its further options, the game modes layer's: docs/modes.md) */
+	player_ui_set_game_mode_options(server_gametype_resolved_modes());
 	network_game_server_change_game_variant(server, &variant);
 	dedicated.entry_teams = variant.universal_variant.teams ? TRUE : FALSE;
 	if (!dedicated.chosen_playing)
 		dedicated.teams[dedicated.entry] = dedicated.entry_teams;
 	error(_error_silent, "dedicated: next %s on %s", variant_name, map);
+	dedicated.entry_hosted = TRUE;
 	return TRUE;
 }
 
@@ -797,6 +1214,18 @@ void dedicated_server_update(
 	server = global_network_game_server_get();
 	if (!server)
 	{
+		/* (the lobby gone before its game started, as when the server's own
+		client refuses the game's settings: the entry is skipped, not hosted
+		again and again) */
+		if (dedicated.entry_hosted)
+		{
+			char const *map = dedicated.chosen_playing ? dedicated.chosen_map : dedicated.maps[dedicated.entry];
+			char const *variant = dedicated.chosen_playing ? dedicated.chosen_variant : dedicated.variants[dedicated.entry];
+
+			dedicated.entry_hosted = FALSE;
+			if (dedicated.entry_count || dedicated.chosen_playing)
+				skip_entry(map, variant, "its lobby closed before the game started (see the lines above)");
+		}
 		dedicated.entry_set = FALSE;
 		/* (not while a movie plays: the intro's end loads the main menu,
 		which ends any network game) */
@@ -806,6 +1235,34 @@ void dedicated_server_update(
 		{
 			return;
 		}
+#ifdef HALO_SERVER
+		/* (a server started for the control panel's first-run setup hosts
+		once its owner has finished it, listed as the setup chose) */
+		if (server_control_setup_waiting())
+		{
+			dedicated.setup_waited = TRUE;
+			return;
+		}
+		if (dedicated.setup_waited)
+		{
+			char const *public_game = getenv("HALO_DEDICATED_PUBLIC");
+			static struct server_settings settings;
+
+			dedicated.setup_waited = FALSE;
+			if ((!public_game || !public_game[0]) && server_admin_read_settings(&settings) &&
+				settings.set[SERVER_SETTING_PUBLIC])
+			{
+				dedicated.public_game = settings.values[SERVER_SETTING_PUBLIC] ? TRUE : FALSE;
+			}
+			error(_error_silent, "dedicated: the first-run setup is finished: hosting %s game",
+				dedicated.public_game ? "a public" : "an unlisted");
+		}
+#endif
+		/* (a playlist with no map this server has: nothing hosted, unless
+		a command has chosen a game (one being played too, whose lobby
+		closed) or another playlist) */
+		if (!dedicated.chosen_pending && !dedicated.chosen_playing && !dedicated.pending && !playlist_playable())
+			return;
 		dedicated.tried = TRUE;
 		dedicated.tried_time = system_milliseconds();
 		host();
@@ -840,6 +1297,26 @@ void dedicated_server_update(
 			dedicated.entry_set = FALSE;
 		if (!dedicated.entry_set)
 			dedicated.entry_set = set_entry(server);
+		/* (an MCC entry whose package check failed after it was set: the
+		lobby stayed on its map, and waited for good before; skipped like any
+		entry the server can't play, and the lobby told, #1132) */
+		if (dedicated.entry_set)
+		{
+			char refused[64], reason[320];
+
+			if (mcc_ui_network_map_refused(refused, sizeof(refused), reason, sizeof(reason)))
+			{
+				char const *map = dedicated.chosen_playing ? dedicated.chosen_map : dedicated.maps[dedicated.entry];
+				char const *variant = dedicated.chosen_playing ? dedicated.chosen_variant : dedicated.variants[dedicated.entry];
+				char line[400];
+
+				snprintf(line, sizeof(line), "The next map, %s, can't be played on this server: %s", refused, reason);
+				chat_server_say(line);
+				skip_entry(map, variant, reason);
+				dedicated.entry_hosted = FALSE;
+				dedicated.entry_set = FALSE;
+			}
+		}
 		if (dedicated.entry_set)
 			skip_team_entry_for_one_player(network_game_server_get_game(server));
 		if (!dedicated.entry_set)
@@ -882,6 +1359,9 @@ void dedicated_server_update(
 
 		if (dedicated.last_state != DEDICATED_SERVER_STATE_INGAME)
 		{
+			dedicated.entry_hosted = FALSE;
+			dedicated.skipped_in_a_row = 0;
+			dedicated.skipped_all_rounds = 0;
 			dedicated.score_time = now;
 			dedicated.score = 0;
 			dedicated.empty_time = 0;
@@ -1009,6 +1489,7 @@ void dedicated_server_get_status(
 		status->name[index] = (char)dedicated.name[index];
 	status->name[index] = 0;
 	status->uptime_seconds = (system_milliseconds() - dedicated.start_time) / 1000;
+	snprintf(status->skipped, sizeof(status->skipped), "%s", dedicated.skipped);
 }
 
 long dedicated_playlist_count(
@@ -1113,6 +1594,14 @@ void dedicated_server_set_maximum_players(
 	long maximum_players)
 {
 	dedicated.maximum_players = maximum_players;
+}
+
+/* the lobby's game started after the short countdown, as with the lobby
+skipped (a Custom Edition player waiting for a game: server_ce.c) */
+void dedicated_server_start_soon(
+	void)
+{
+	dedicated.skip_lobby_now = TRUE;
 }
 
 void dedicated_server_set_minimum_players(

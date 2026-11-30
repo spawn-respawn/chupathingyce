@@ -52,7 +52,7 @@ players are machines #1 to #16 */
 /* the slots on the network: the PC builds' (128 and 128 since network
 version 11; network version 28 keeps them), which never change; a build with the console's limits folds the PCs' game settings
 record and game type states into its own slots as they arrive
-(port/linux/game/network_game_layout.c, docs/cross-play.md) */
+(port/linux/game/network_game_layout.c) */
 #define HALO_PORT_WIRE_NETWORK_PLAYERS 128
 #define HALO_PORT_WIRE_NETWORK_MACHINES 128
 
@@ -121,22 +121,35 @@ here, which the command repository reads). A host
 never checks a client's version: the client does (network_client_manager.c),
 so the range is the client's. */
 #define HALO_PORT_NETWORK_VERSION_MINIMUM 11
-#define HALO_PORT_NETWORK_VERSION_MAXIMUM 39
+#define HALO_PORT_NETWORK_VERSION_MAXIMUM 45
 /* ... the numbers in use (port/linux/src/delta.c): the three above, until a
-legacy table (docs/delta.md) widens them; code asks these, not the numbers */
+legacy table (docs/delta/versioning.md) widens them; code asks these, not the numbers */
 int delta_legacy_announce(void);
 int delta_legacy_minimum(void);
 int delta_legacy_maximum(void);
+/* ... and whether a game this machine hosts is under way, which holds the
+number announced until its end (delta.h, auto-announce) */
+void delta_legacy_hold(int hold);
 /* ... the advertisement's reserved bytes: the version (a little-endian word),
-then flags */
+then flags, then (version 37) the game's kind: an OpenCE game type in the low
+seven bits, Hardcore in bit 7; our hosts send the game modes layer's kind
+(docs/modes.md) when they announce 37 or later, 0 before. A Delta host's
+own bytes are at the tail (delta.h, DELTA_ADVERTISED_TAG_OFFSET). */
 #define HALO_PORT_ADVERTISED_VERSION_OFFSET 0
 #define HALO_PORT_ADVERTISED_FLAGS_OFFSET 2
+#define HALO_PORT_ADVERTISED_KIND_OFFSET 3
+#define HALO_PORT_ADVERTISED_KIND_VERSION 37
 /* ... the host plays the distributed netcode (always, since the lockstep
 netcode was removed; hosts of version 4 built before then may not) */
 #define HALO_PORT_ADVERTISED_DISTRIBUTED_FLAG 0x01
 /* ... the game is under way (loading, playing or over), not in its lobby:
 the menus show it before joining it (hosts built before then never set it) */
 #define HALO_PORT_ADVERTISED_IN_PROGRESS_FLAG 0x02
+/* ... a dedicated server's game (version 39): set by a dedicated server that
+announces 39 or later (delta_peer_advertised_flags); hosts of the old Delta
+layout set 0x04 for Delta (delta.h's DELTA_ADVERTISED_FLAG) */
+#define HALO_PORT_ADVERTISED_DEDICATED_FLAG 0x04
+#define HALO_PORT_ADVERTISED_DEDICATED_VERSION 39
 
 /* a message header's 12-bit length allows messages of up to 0xFFF bytes,
 header included; the per-tick update of 128 players is 3,857 */

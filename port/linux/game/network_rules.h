@@ -9,8 +9,11 @@ with, and what versions 33 to 38 changed (the game settings record's size by
 the host's version, the gametype's further options, the host's shield effects
 message, how near a static target's copy must be), and the layouts those
 versions' facts make, which a signed legacy table extends for newer versions
-(delta.h, "layouts"). network_distributed.c asks, the unit tests (port/linux/
-tests/network_rules_test.c) check the answers byte for byte. Nothing here has
+(delta.h, "layouts"), a host's budget for its client machines' lobby
+messages, and which machines a host's limit on machines of one address
+refuses. network_distributed.c asks, the unit tests (port/linux/tests/
+network_rules_test.c, lobby_budget_test.c, address_limit_test.c) check the
+answers byte for byte. Nothing here has
 a dependency but the C library and delta.h's numbers; multi-byte values are
 little-endian, as on every machine the game runs on.
 */
@@ -90,6 +93,12 @@ only. A message over the stream is taken whatever its stamp. The distance
 is measured unsigned. */
 int network_rules_stamp_window(int32_t *latest, int32_t stamp, int from_stream, uint32_t window);
 
+/* whether a client's stamp of the host's tick (a hit report's) is one the
+host can take at its tick now: not NONE (-1), not after now, and no more than
+maximum_age ticks before it. The age is measured without wrapping, so a
+stamp from long before the game began is refused as any old one is. */
+int network_rules_report_stamp_taken(int32_t now, int32_t stamp, int32_t maximum_age);
+
 /* writes the aim assist policy message (NETWORK_RULES_AIM_ASSIST_SIZE bytes,
 a reliable data message of one entry): block is 0 or 1 */
 void network_rules_aim_assist_write(uint8_t *message, int block, int32_t game_time);
@@ -115,9 +124,12 @@ void network_rules_input_head_read(uint8_t const *head, int *player, int *struct
 /* whether the mouse is the device a player aims with, by when (milliseconds,
 0 for never) the mouse, the right stick and a touch screen last aimed: the
 mouse when the stick never aimed or the mouse moved at or after it, unless
-touch aimed at or after both. A controller merely being connected changes
-nothing. */
-int network_rules_mouse_is_aim_device(uint64_t mouse_ms, uint64_t stick_ms, uint64_t touch_ms);
+touch aimed at or after both. Before anything has aimed, it is the mouse
+only when no controller is connected: a pad player who hasn't touched the
+right stick yet keeps the stick's magnetism. Once something aims, a
+connected controller changes nothing. */
+int network_rules_mouse_is_aim_device(uint64_t mouse_ms, uint64_t stick_ms, uint64_t touch_ms,
+	int gamepad_connected);
 
 /* whether the host's policy blocks mouse magnetism now: only in a game in
 progress, off the main menu's scene; on the host its own setting, on a client
@@ -171,6 +183,82 @@ enum
 	NETWORK_RULES_NUMBER_OF_MODES
 };
 
+/* the game modes as a build says them in its HELLO and WELCOME (Delta Peer's
+modes field, docs/delta/peer.md, "Game modes"): a bit a game type it plays by
+OpenCE's version 35 rules. A host's game needs the bits of its mode and of
+Hardcore (network_rules_modes_needed); a machine without them is refused
+(network_rules_mode_refusal). NETWORK_RULES_MODES_PLAYED is what this build
+plays: SWAT and Hardcore where their rules are compiled in (source/game/
+game_modes.c, HALO_GAME_BROWSER: docs/modes.md), none elsewhere (the
+consoles, which leave such a game with the plain notice); Gun Game and
+Infection are left */
+enum
+{
+	NETWORK_RULES_MODES_SWAT = 0x01,
+	NETWORK_RULES_MODES_HARDCORE = 0x02,
+	NETWORK_RULES_MODES_GUN_GAME = 0x04,
+	NETWORK_RULES_MODES_INFECTION = 0x08
+};
+#ifdef HALO_GAME_BROWSER
+#define NETWORK_RULES_MODES_PLAYED (NETWORK_RULES_MODES_SWAT | NETWORK_RULES_MODES_HARDCORE)
+#else
+#define NETWORK_RULES_MODES_PLAYED 0
+#endif
+/* the first OpenCE version whose record carries the modes (an OpenCE machine
+of an older one reads a record without them) */
+#define NETWORK_RULES_MODES_VERSION 35
+/* the game engines, as the game's variant numbers them (1 CTF to 5 Race, 6
+Bomb: a game type of ours that plays no mode and no Hardcore) */
+#define NETWORK_RULES_ENGINE_SLAYER 2
+#define NETWORK_RULES_ENGINE_BOMB 6
+/* the modes a game needs: its (sanitized) options' mode as it plays on the
+variant's engine (1 CTF to 6 Bomb) and teams (network_rules_extended_options_mode),
+and Hardcore; none on the Bomb engine */
+unsigned network_rules_modes_needed(uint8_t const *options, int engine, int teams);
+/* whether a build whose HELLO says played (NETWORK_RULES_MODES_PLAYED for
+this one) plays a game that needs these bits */
+int network_rules_modes_played(unsigned played, unsigned needed);
+/* the mode and hardcore of a game, as the modes a game needs say them (the
+mode 0 for none) */
+int network_rules_modes_mode(unsigned needed, int *hardcore);
+/* the further options a host of this build sends: sanitized, and a mode or
+Hardcore this build does not play made none (an OpenCE machine plays what
+the record says; a game this host cannot play is not sent) */
+void network_rules_mode_options_host(uint8_t *options);
+/* a built-in game type's further options: the defaults with its mode and
+hardcore (spec 7.3) */
+void network_rules_mode_options_builtin(int mode, int hardcore, uint8_t *options);
+/* the kind byte of a listing or an advertisement (version 37): the mode in
+the low 7 bits, Hardcore in bit 7; and the modes a listed game of a kind
+needs (as network_rules_modes_needed: the mode on the Slayer engine alone, an
+unknown mode none, Hardcore on any engine but Bomb) */
+int network_rules_kind_byte(int mode, int hardcore);
+unsigned network_rules_kind_needed(int kind, int engine);
+/* what a host does with a machine of its game when the game needs modes:
+plays, or is refused for its build (a Delta machine without the capability
+or the bits) or for its version (a machine without Delta, OpenCE's or an
+older build's, when the host announces a number before 35: it would read a
+record without the modes and desync). has_delta: the machine said HELLO;
+has_capability: it agreed to game_modes; machine_modes: its HELLO's modes;
+announce: the number the host announces. A game that needs none plays with
+every machine */
+enum
+{
+	NETWORK_RULES_MODE_PLAYS = 0,
+	NETWORK_RULES_MODE_REFUSE_BUILD,
+	NETWORK_RULES_MODE_REFUSE_VERSION
+};
+int network_rules_mode_refusal(unsigned needed, int has_delta, int has_capability, unsigned machine_modes,
+	unsigned announce);
+/* the name of a game a build does not play, for a notice: "SWAT",
+"Hardcore", "Gun Game", "Infection" (the mode's before Hardcore's); "" for
+a game that needs nothing */
+char const *network_rules_modes_name(unsigned needed);
+/* the name of what a game needs that this build does not play (the mode's
+before Hardcore's), or NULL when it plays all of it: the reason a client of
+this build leaves such a game */
+char const *network_rules_modes_unplayed(unsigned needed);
+
 /* the host's shield effects (message 91, reliable, to a client): the header,
 the effects as a 16-bit value (0 stock to 6; 6 leaves each machine its own player's look) and 16 bits that are 0 */
 #define NETWORK_RULES_SHIELD_EFFECTS_KIND 91
@@ -221,6 +309,22 @@ name is the game types this build does not play, so a name is also the
 reason to leave the game unjoined. Nothing here rejects a kind */
 char const *network_rules_kind_name(int kind, int engine, int short_form);
 
+/* a game type by its engine (1 CTF to 6 Bomb) and teams, as the server
+browser and the game list name a game type without a name of its own:
+"Slayer", "Team Slayer", "Team Bomb"; never "Team" before CTF (played in
+teams alone); "" for an engine outside 1 to 6. Writes at most size - 1
+characters and a terminator */
+void network_rules_engine_name(int engine, int teams, char *text, size_t size);
+
+/* a hosted game's game type as the game list's announcement names it
+(browser.c's "gametype"): its variant's own name (printable ASCII, trimmed);
+a co-op game's (engine 0 with a difficulty, 0 Easy to 3 Legendary; -1 for
+none) that name, "Co-op" for none, and the difficulty after it ("Co-op
+Legendary", as the list and the browser read it); else, for a variant
+without a name (a built-in: "slayer" in a playlist), network_rules_engine_name's.
+Writes at most size - 1 characters and a terminator */
+void network_rules_gametype_name(const char *name, int engine, int teams, int difficulty, char *text, size_t size);
+
 /* writes the shield effects message (NETWORK_RULES_SHIELD_EFFECTS_SIZE bytes,
 a reliable data message of one entry); effects past the last are stock */
 void network_rules_shield_effects_write(uint8_t *message, int effects, int32_t game_time);
@@ -256,6 +360,11 @@ machine, or a Delta one whose HELLO has not come); waiting, whether a HELLO
 may still come. 0: wait for it. A host of 34 or older sends every machine
 the older record at once. */
 int network_rules_host_settings_size(unsigned announce, unsigned delta_version, int waiting);
+/* (a host) whether a machine's HELLO could change the record it takes: a
+Delta machine says oldest or newer, and one below announce takes its own
+version's record, which may be another size or layout than announce's. 0:
+the record of announce is the one any machine takes, so none is waited for */
+int network_rules_host_hello_matters(unsigned announce, unsigned oldest);
 /* (a host) whether a machine's players report the damage a static target
 deals (a tripmine's going off; network version 34): an OpenCE machine of a
 host of 34 on does not, nor a Delta machine that takes 35's record from the
@@ -290,11 +399,29 @@ buffers every build has room for); a fact's field past them is not taken. */
 #define NETWORK_RULES_SETTINGS_HEAD_SIZE (NETWORK_RULES_SETTINGS_SIZE - 4 - NETWORK_RULES_OPTIONS_SIZE)
 /* how many bytes a table may add past 35's record (the options and the
 bytes after the local data together) */
-#define NETWORK_RULES_LAYOUT_GROWTH_MAXIMUM 64
+#define NETWORK_RULES_LAYOUT_GROWTH_MAXIMUM 128
 #define NETWORK_RULES_SETTINGS_MAXIMUM (NETWORK_RULES_SETTINGS_EXTENDED_SIZE + NETWORK_RULES_LAYOUT_GROWTH_MAXIMUM)
 /* the most the shield effects message's largest value may be raised to (a
 value this build has no look for is drawn as stock) */
 #define NETWORK_RULES_SHIELD_EFFECTS_LIMIT 15
+
+/* network version 40: the client's join request is longer, by a pass and a
+proof for OpenCE's own servers after the hardware id, which a host of 40 or
+later needs to read the request at all (an older host reads the first 0x70
+bytes and ignores the rest). This build never has a pass and sends zeros. */
+#define NETWORK_RULES_JOIN_REQUEST_VERSION 40
+#define NETWORK_RULES_JOIN_REQUEST_SIZE 0x70
+#define NETWORK_RULES_JOIN_REQUEST_EXTRA 234
+/* the most a table's fact may make it: the request, its version and type
+bytes well within a message (HALO_PORT_MAXIMUM_NETWORK_MESSAGE_SIZE) */
+#define NETWORK_RULES_JOIN_REQUEST_EXTRA_LIMIT 1024
+/* network version 41: the vote messages a machine of 41 sends (78 and 79
+laid out anew, 94 and 95 the map vote), none of which this build plays */
+#define NETWORK_RULES_VOTES_VERSION 41
+#define NETWORK_RULES_VOTE_REQUEST_KIND 78
+#define NETWORK_RULES_VOTE_STATUS_KIND 79
+#define NETWORK_RULES_MAP_VOTE_STATUS_KIND 94
+#define NETWORK_RULES_MAP_VOTE_CHOICE_KIND 95
 
 struct network_rules_layout
 {
@@ -307,19 +434,211 @@ struct network_rules_layout
 	int shield_effects_maximum;
 	/* the kinds a machine that does not know them drops, a bit a kind */
 	uint8_t dropped[32];
+	/* the zero bytes a client sends after its join request's first
+	NETWORK_RULES_JOIN_REQUEST_SIZE to a host of the version (0: none) */
+	int join_request_extra;
+	/* (chupa-43a's facts, network_rules_layout_apply; none built in) where
+	in those bytes the client's network version goes (-1: nowhere); the
+	bytes every distributed message's header has past its 8, and the kind of
+	the host's checkpoint boundary when the first 4 are its epoch (0: no
+	epoch); a unit state's further parts, by bit (their size, 0 for none,
+	and DELTA_LAYOUT_PART_AFTER_UP or _LAST); riders leave a vehicle on the
+	ground whose up's height is below rider_ejection_up thousandths (0: the
+	built-in rule, upside down) */
+	int join_request_version_at;
+	int header_extra;
+	int epoch_kind;
+	uint8_t unit_part_size[8];
+	uint8_t unit_part_at[8];
+	int rider_ejection_up;
 	/* how many of the table's facts' fields were taken, and how many were
 	past the limits and were not */
 	int learned;
 	int refused;
 };
 
+/* ---------- chupa-43a's facts: generic, so that a version's layout of them
+is a table row (docs/delta/versioning.md, "Layouts")
+
+The join request's version word: 16 bits in the packet codec's order
+(big-endian, as the request's other shorts), at a fact's offset
+in the bytes past 0x70, the host's network version (a host that checks it
+admits only its own). The distributed header's further bytes: after the 8
+every message has (in a batch, the batch's and each message's, whose size
+word counts them), zeros, but for a layout with an epoch, whose first 4 are
+the checkpoint epoch (unsigned 32-bit): the host counts it up (never 0) at
+each map and, in co-op, each revert, and sends a header alone of the
+boundary kind over its stream to a client before its objects; a client
+takes nothing of another epoch than the one it last took from a boundary,
+and stamps its own messages with it. A unit state's further parts: passed
+over by a reader (this build never writes them), where the fact says. */
+/* OpenCE's 42 to 44, built in (DELTA_LEGACY_NEWEST): 42 the join request's
+word (236 bytes past 0x70, the word at 234), the header's 4 further bytes
+with the epoch and 96 its boundary, the scripted pose (bit 6, 30 bytes,
+last), the settings record 13,200 bytes, the MCC-only kinds dropped; 43 also
+the deck (bit 7, 28 bytes after the up), 107 dropped and riders thrown from
+a vehicle on its side (0.2); 44 (their build-355) the number alone, 43's
+layout and rules */
+#define NETWORK_RULES_EPOCH_VERSION 42
+#define NETWORK_RULES_DECK_VERSION 43
+#define NETWORK_RULES_EPOCH_SETTINGS_SIZE 13200
+#define NETWORK_RULES_EPOCH_JOIN_REQUEST_EXTRA 236
+#define NETWORK_RULES_EPOCH_JOIN_VERSION_AT 234
+#define NETWORK_RULES_EPOCH_HEADER_EXTRA 4
+#define NETWORK_RULES_BOUNDARY_KIND 96
+#define NETWORK_RULES_POSE_PART_BIT 6
+#define NETWORK_RULES_POSE_PART_SIZE 30
+#define NETWORK_RULES_DECK_PART_BIT 7
+#define NETWORK_RULES_DECK_PART_SIZE 28
+#define NETWORK_RULES_SIDE_EJECTION_UP 200
+#define NETWORK_RULES_RIDING_KIND 107
+#define NETWORK_RULES_HEADER_EXTRA_LIMIT 8
+#define NETWORK_RULES_EPOCH_SIZE 4
+/* the boundary's kind is past every kind this build knows or drops by name
+(91 the newest; 92 OpenCE's client build) */
+#define NETWORK_RULES_EPOCH_KIND_FIRST 93
+/* a further part's most bytes, and the bits this build's own parts have */
+#define NETWORK_RULES_UNIT_PART_LIMIT 64
+#define NETWORK_RULES_UNIT_PARTS_BUILT_IN 0x3F
+/* the most the riders' ejection may be raised to (thousandths of up) */
+#define NETWORK_RULES_RIDER_EJECTION_LIMIT 999
+/* the batch kind and a client's ready (network_distributed.h) */
+#define NETWORK_RULES_BATCH_KIND 16
+#define NETWORK_RULES_CLIENT_READY_KIND 9
+#define NETWORK_RULES_INVENTORIES_KIND 4
+#define NETWORK_RULES_OBJECT_CHANGES_KIND 5
+#define NETWORK_RULES_OBJECTS_SYNCHRONIZED_KIND 8
+
+/* the join request's bytes past NETWORK_RULES_JOIN_REQUEST_SIZE to a host
+of the version (its layout's), into tail (room bytes): zeros, and the
+version word where the layout says. Returns how many, or -1 if room is
+too small */
+int network_rules_join_request_tail(unsigned version, uint8_t *tail, int room);
+/* (a host) whether a client machine's ready takes the full snapshot of the
+host's objects (else "objects synchronized" alone): one it has never had,
+one asked again (again_due: its count 1, the resend's wait over), one of
+other players at its place, or (a layout with a checkpoint epoch) one last
+sent at an older epoch than the host's: every client present at a co-op
+revert takes the snapshot again at its next ready */
+int network_rules_snapshot_due(int never_sent, int again_due, int players_changed, uint32_t sent_epoch,
+	uint32_t epoch);
+/* (a host of a layout with a checkpoint epoch) whether it takes a client's
+message (stripped: kind, size, count) stamped epoch: of its own epoch, or a
+ready (the header alone, its count 0 or 1, over the client's stream and not
+in a batch) of any */
+int network_rules_host_takes(uint32_t epoch, uint32_t host_epoch, int kind, int size, int count, int from_stream,
+	int in_batch);
+/* (a client of a layout with a checkpoint epoch, not synchronized: after a
+newer epoch, until the host's snapshot ends) whether it sends a message of
+the kind: its ready alone */
+int network_rules_client_held_back(int epoch_layout, int client, int synchronized, int kind);
+/* ... and whether it takes one of the host's: the objects' changes, their
+end, and units' inventories over the stream (not in a batch) alone */
+int network_rules_client_takes_unsynchronized(int kind, int from_stream, int in_batch);
+/* a reliable message too long for the wire's header bytes (size + extra past
+maximum): the entries of its first part when it splits on its entries'
+boundaries (count of entry_size each, nothing else after the header: a
+kind whose entries are all one size), 0 when it fits as it is, -1 when it
+can be neither (dropped) */
+int network_rules_reliable_split(int size, int count, int entry_size, int extra, int maximum);
+/* the bytes of a unit state record from its 3-byte head (player, flags,
+parts) in a layout, no further than size bytes: the riding, placed, up,
+predicted, damage, powerups, camouflage and killer parts, and the layout's
+further ones; 0 for none that make one */
+int network_rules_unit_state_length(struct network_rules_layout const *layout, uint8_t const *record, int size,
+	int powerups);
+/* (a host of a layout with a checkpoint epoch) whether a revert's boundary
+goes to a machine now: a client machine (not the host's own) that has said
+its ready this game; one that has not takes it at its ready */
+int network_rules_revert_boundary_to(int client, int local, int ready);
+/* (a client) the version whose game settings record it takes: the host's
+own machine (hosting), which joined its game at home, always the number
+it announces, whose record its server writes it at every send; another
+machine its host's (joined, NETWORK_RULES_VERSION_UNKNOWN when not known) */
+unsigned network_rules_client_settings_version(unsigned joined, int hosting, unsigned announce);
+/* ... and what joined becomes when a record of the newer options came
+(at_least, 35): a host not known is at least that, but never on the host's
+own machine, whose version is its announced one */
+unsigned network_rules_client_noted_version(unsigned joined, int hosting, unsigned at_least);
+/* (a client) the version to send its join request again as, once, when the
+host was not told it (joined NETWORK_RULES_VERSION_UNKNOWN: an address
+joined without an advertisement), it is not its own host's machine, and the
+host has been silent for NETWORK_RULES_JOIN_RETRY_MS (waited, milliseconds):
+the newest version a layout says, if that layout has a version word, which
+such a host needs; 0 for none (a host of an older version answers the
+first) */
+#define NETWORK_RULES_JOIN_RETRY_MS 3000
+unsigned network_rules_join_retry_version(unsigned joined, int hosting, unsigned long waited);
+/* (a host announcing the version) whether it refuses a join request whose
+bytes past NETWORK_RULES_JOIN_REQUEST_SIZE are tail (tail_size of them):
+where the version's layout has a version word, any request without it (of
+another length: an older build's or a console's, which can't play the
+version) or with another number; a layout without one refuses none */
+int network_rules_join_request_refused(unsigned version, uint8_t const *tail, int tail_size);
+/* a distributed message (or a batch of them) of size bytes, its first word
+the message header in this machine's order (the size in bits 4 to 15), as
+a layout with extra further header bytes has it, into out (room bytes):
+the epoch in the first 4 when has_epoch, zeros after. Returns the size, or
+0 when it does not fit or the batch is malformed */
+int network_rules_header_expand(uint8_t const *message, int size, uint8_t *out, int room, int extra, int has_epoch,
+	uint32_t epoch);
+/* ... and back: the message (or batch) without the further bytes, into out
+(at least size bytes), its epoch (0 without one) in *epoch. In a batch, a
+message of another epoch than want is left out, but one of keep_kind (0:
+none); and *epoch is the batch's own (not checked). A batch is read to its
+first size word past its end or shorter than a message's header (the
+messages before it kept). Returns the size, or 0 when the message is
+shorter than its header */
+int network_rules_header_strip(uint8_t const *message, int size, uint8_t *out, int extra, int has_epoch, uint32_t want,
+	int keep_kind, uint32_t *epoch);
+/* whether an epoch is newer (a signed 32-bit difference past 0) than current */
+int network_rules_epoch_newer(uint32_t epoch, uint32_t current);
+/* map sharing's messages (83 to 86, port/linux/game/map_share.h): a body
+of a size its kind can have (a request 72 bytes, an offer 68 and 40 a file
+up to 4, a list of sources 4 and 32 an entry, progress 12) */
+int network_rules_share_body_valid(int kind, int body_size);
+/* ... and the header one of them came with, where the game's layout adds
+extra bytes: 8 + extra (OpenCE's, and ours from chupa-44a's fix on), or the
+old 8 (chupa-43a's builds, which sent every layout the short form), told
+apart by which leaves a body of its kind's size (the two differ by 4 bytes,
+which no kind's sizes do); 0 for neither */
+int network_rules_share_header_size(uint8_t const *message, int size, int extra);
+/* the next epoch a host takes: one more, past 0 */
+uint32_t network_rules_epoch_next(uint32_t current);
+/* whether a boundary message (stripped: size and count its header's) is one
+a client takes: from the host's stream, not in a batch, no entries, the
+header alone, and newer than current */
+int network_rules_boundary_taken(int size, int count, int from_stream, int in_batch, uint32_t epoch,
+	uint32_t current);
+/* a unit state's further parts in parts (the layout's bits) at where
+(DELTA_LAYOUT_PART_...): their bytes; -1 when parts has a bit neither built
+in nor described, or a part whose place the state does not have (after the
+up and not alive and placed, last and not alive) */
+int network_rules_unit_part_bytes(struct network_rules_layout const *layout, unsigned parts, int where, int alive,
+	int placed);
+/* the height of a vehicle's up below which its riders leave it on the
+ground: 0 built in, or the layout's */
+float network_rules_rider_ejection_up(struct network_rules_layout const *layout);
+
 /* the built-in facts of a version */
 void network_rules_layout_built_in(unsigned version, struct network_rules_layout *layout);
+/* the zero bytes a client's join request carries after its first
+NETWORK_RULES_JOIN_REQUEST_SIZE to a host of the version (its layout's: built
+in, and past DELTA_LEGACY_NEWEST a signed table's facts): 234 from 40 on, none
+before and none to a host whose version is not known (a game joined by an
+invitation: an older host, a console's or the Xbox's, takes the short one) */
+int network_rules_join_request_extra(unsigned version);
 /* a table's facts (count of them, oldest first) applied to a layout from
 network_rules_layout_built_in: each fact of a version past DELTA_LEGACY_NEWEST,
 up to the layout's, in order; a size may only grow (the bytes after the local
 data never shrink), to the limits; the shield effects' largest value only
-rise, to NETWORK_RULES_SHIELD_EFFECTS_LIMIT; dropped kinds add */
+rise, to NETWORK_RULES_SHIELD_EFFECTS_LIMIT; dropped kinds add; the join
+request's length past 0x70 is set (to NETWORK_RULES_JOIN_REQUEST_EXTRA_LIMIT,
+zeros alone); and chupa-43a's: the version word's place within that length,
+the header's further bytes to NETWORK_RULES_HEADER_EXTRA_LIMIT, an epoch
+with 4 of them and a kind from NETWORK_RULES_EPOCH_KIND_FIRST, a unit state's
+parts of bits not built in, to NETWORK_RULES_UNIT_PART_LIMIT bytes, the
+riders' ejection to NETWORK_RULES_RIDER_EJECTION_LIMIT */
 void network_rules_layout_apply(struct network_rules_layout *layout, struct delta_layout_fact const *facts,
 	int count);
 /* where the table's facts come from (delta.c's delta_legacy_layouts, told
@@ -353,5 +672,195 @@ last 4, the further ones, zeros for options this build has none of, the 4
 bytes of local data, then zeros */
 void network_rules_settings_layout_copy(uint8_t const *record, uint8_t const *extended, int options_size,
 	int offset, int length, uint8_t *out);
+
+/* ---------- other projects' hosts on an OpenCE number
+
+Another project's build that announces an OpenCE number but writes some of
+its own bytes: its plain games are played (its settings record read by its
+own layout), its other games are refused before joining, with the reason in
+the player's words. Each is a row of facts, told apart by its own marks:
+its modded games' advertisement word in the version's place, and its plain
+games' record, whose options are longer than the number's at the same
+number. Nothing here reads an OpenCE host's or a Delta host's bytes any
+differently: a row's marks are ones neither ever sends.
+
+Content Evolved (halo-content-evolved, from its author's own code, by his
+permission of 2026-11-24): a modded game (randomized, a campaign with
+skulls, a Tag Injector profile's, and every Firefight game) advertises
+0xFF00 | its mod version in the version's place and the OpenCE number at
+the reserved bytes' 24 and 25; its flags 0x08 to 0x40 and bytes 3 to 23
+then are the mod's (never our MCC flag, MCC version or Delta tag). Its
+plain games advertise the OpenCE number as OpenCE does, and send a settings
+record whose gametype options are 0x58 bytes (OpenCE's 0x2C, then 0x2C of
+Firefight's), the record otherwise the number's: 13,244 bytes at 44. In
+those options, the byte at 0x2B is its take on Infection or Gun Game (1
+Floodfection, 2 Tag Gun Game); its engine 6 is Firefight (ours is Bomb).
+In plain games its host also sends distributed kinds 160 to 167 (its third
+person policy, game privacy and platforms among them), which a machine
+without them drops. */
+enum
+{
+	NETWORK_RULES_FORK_NONE = -1,
+	NETWORK_RULES_FORK_CONTENT_EVOLVED = 0,
+	NUMBER_OF_NETWORK_RULES_FORKS
+};
+
+/* a mark of a fork's game and what it is to a player */
+struct network_rules_fork_mark
+{
+	/* the advertised flag bit (flags), the engine (engines), the options'
+	byte's value (option_values); 0 ends a list */
+	unsigned value;
+	/* "Firefight", "skulls"... and whether it is said as many */
+	char const *name;
+	uint8_t plural;
+};
+
+struct network_rules_fork
+{
+	/* the project's name, as the player reads it */
+	char const *name;
+	/* its modded games' advertisement: the version word under mask is
+	mark, the OpenCE number at base_version_at (a little-endian word) */
+	unsigned modded_mask;
+	unsigned modded_mark;
+	int base_version_at;
+	/* its plain games' record: at version alone (its hosts' number; another
+	is not taken for it), the gametype options options_size bytes, the record
+	otherwise the number's layout */
+	unsigned version;
+	int options_size;
+	/* the distributed kinds its host sends that this build drops */
+	unsigned dropped_first;
+	unsigned dropped_last;
+	/* its engines, modded flags (the most telling first) and the values of
+	its options' byte (at option_at in the options) that this build does not
+	play, each with its name */
+	struct network_rules_fork_mark engines[2];
+	struct network_rules_fork_mark flags[5];
+	int option_at;
+	struct network_rules_fork_mark option_values[3];
+	/* a modded game of none of those marks */
+	char const *modded_name;
+};
+
+/* a row (NULL for none), and its name ("" for none) */
+struct network_rules_fork const *network_rules_fork_get(int fork);
+char const *network_rules_fork_name(int fork);
+/* the fork whose modded game an advertisement's reserved bytes (size of
+them) say, its OpenCE number in *base_version (may be NULL); or
+NETWORK_RULES_FORK_NONE */
+int network_rules_fork_advertised(uint8_t const *reserved, int size, unsigned *base_version);
+/* the fork whose plain game's record a host of the version (its row's
+version exactly, never NETWORK_RULES_VERSION_UNKNOWN) sends as total_size
+bytes, where the version's own layout has another size; or
+NETWORK_RULES_FORK_NONE */
+int network_rules_fork_settings(unsigned version, unsigned total_size);
+/* the options' bytes of that record (0 for no fork), and where in them the
+byte of its option_values is (-1 for none) */
+int network_rules_fork_options_size(int fork);
+int network_rules_fork_option_at(int fork);
+/* whether a fork's host sends kind in its plain games, which this build drops */
+int network_rules_fork_drops(int fork, unsigned kind);
+/* why this build does not play a fork's game, as one sentence in text (size
+bytes): its engine (-1 for not known), whether it is a modded one (its
+advertisement's mark) and its advertised flags, and its options' byte (-1:
+not read). Returns text, or NULL when it plays the game (a plain game of an
+engine and option this build has) */
+char const *network_rules_fork_refusal(int fork, long engine, int modded, unsigned flags, int option_value,
+	char *text, int size);
+
+/* ---------- a host's budget for a client machine's lobby messages */
+
+/* the lobby messages a client machine may send its host in a burst (its
+settings, its players' settings, a player added or removed), and how many
+more each second after it: what four players on one machine send changing
+their colors with a key held (a menu repeats a held key every 250
+milliseconds: ui_widget.c, event_manager.c), and a burst for joining */
+#define NETWORK_RULES_LOBBY_BURST 32
+#define NETWORK_RULES_LOBBY_PER_SECOND 16
+
+/* a machine's budget (zero: full, the next message its first) */
+struct network_rules_lobby_budget
+{
+	/* the messages it may still send, in thousandths */
+	uint32_t tokens;
+	/* (milliseconds) when tokens was last brought up to date */
+	uint32_t time;
+	/* whether it was started (time and tokens set) */
+	uint8_t started;
+};
+
+/* a budget as a machine has it when it joins */
+void network_rules_lobby_budget_reset(struct network_rules_lobby_budget *budget);
+/* whether a lobby message the machine sends at now (milliseconds, any
+clock that wraps at 2^32) is in its budget, which it takes from: 0 if it
+is over it (the message to drop) */
+int network_rules_lobby_budget_take(struct network_rules_lobby_budget *budget, uint32_t now);
+
+/* ---------- a host's limit on the machines of one address */
+
+/* the most a host's limit may be set to: a game's machines */
+#define NETWORK_RULES_ADDRESS_LIMIT_MAXIMUM 16
+
+/* whether an IPv4 address (host byte order: its first number the highest
+byte) is one the limit leaves alone, a local network's: 0 (unknown),
+loopback (127/8), the private ranges (10/8, 172.16/12, 192.168/16) and
+link-local (169.254/16). Carrier NAT's 100.64/10 is not: the players of an
+ISP's carrier NAT share a public address, and are counted by it */
+int network_rules_address_is_local(uint32_t address);
+
+/* whether a machine joining from address (host byte order) goes past the
+limit maximum (0 or less: no limit), the addresses of the count machines in
+the game already in others: 1 if maximum or more of them have its
+address, it not a local network's */
+int network_rules_address_full(uint32_t address, uint32_t const *others, int count, long maximum);
+
+/* ---------- a game with a password: joins from the internet */
+
+/* whether a machine joining from an IPv4 address (host byte order) is on a
+network of the host's own, where a game with a password takes a join as a
+LAN game does: a local network's (network_rules_address_is_local), or
+100.64/10's: internet play's peers, who reached the host through its locked
+invite, which only the password opens (p2p.c), and private networks such as
+Tailscale's. Any other address is the internet's */
+int network_rules_address_joins_as_lan(uint32_t address);
+
+/* whether a host refuses a machine joining from address (host byte order)
+for the password (_rejection_code_bad_password): the game has one
+(has_password), and the machine came from the internet straight to the
+game's port, not through the invite. A game without a password: never */
+int network_rules_join_password_refused(uint32_t address, int has_password);
+
+/* ---------- a game search from the internet */
+
+/* a host's answers to the game searches of internet addresses: four at
+once, then four a second, for all of them together */
+#define NETWORK_RULES_SEARCH_BURST 4
+#define NETWORK_RULES_SEARCH_PER_SECOND 4
+
+/* the host's one budget for them (zero: full) */
+struct network_rules_search_budget
+{
+	/* the answers it may still send, in thousandths */
+	uint32_t tokens;
+	/* (milliseconds) when tokens was last brought up to date */
+	uint32_t time;
+	/* whether it was started (time and tokens set) */
+	uint8_t started;
+};
+
+/* whether a host answers, at the searcher's own address, a game search
+from address (IPv4, host byte order) that came from a port other than the
+game's client port (a second copy of the game on one computer, which the
+broadcast answer does not reach), at now (milliseconds, any clock that
+wraps at 2^32). A local network's search, or internet play's peer's
+(network_rules_address_joins_as_lan), is answered as ever. An internet
+address's only when the host allows it (direct_ip_host:
+network.direct_ip_host, off by default), never a multicast or broadcast
+address's, and within budget, which it takes from: 0 if the search goes
+unanswered */
+int network_rules_search_answered(uint32_t address, int direct_ip_host, uint32_t now,
+	struct network_rules_search_budget *budget);
 
 #endif /* __NETWORK_RULES_H */

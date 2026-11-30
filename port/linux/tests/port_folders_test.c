@@ -2,7 +2,7 @@
 PORT_FOLDERS_TEST.C
 
 Tests of the game's own folders beside the maps and the saves
-(port/linux/src/port_folders.c). Built and run by tools/test_port_folders.py;
+(port/linux/src/port_folders.c). Built and run by tools/test_c_units.py;
 exits nonzero on a failure. It writes nothing.
 */
 
@@ -38,6 +38,19 @@ static void check_path(enum port_folder folder, const char *override, const char
 	}
 }
 
+static void check_logs(const char *logs, const char *saves, const char *expected)
+{
+	char path[256];
+	int found = port_folder_logs_override(logs, saves, path, sizeof(path));
+
+	if (expected ? !found || strcmp(path, expected) : found || path[0])
+	{
+		printf("FAIL logs override \"%s\", saves \"%s\": got %d \"%s\", expected \"%s\"\n", logs ? logs : "(none)",
+			saves ? saves : "(none)", found, path, expected ? expected : "(none)");
+		failures++;
+	}
+}
+
 static void check_file(const char *folder, const char *value, const char *expected)
 {
 	char path[256];
@@ -51,6 +64,19 @@ static void check_file(const char *folder, const char *value, const char *expect
 	}
 }
 
+static void check_whole(const char *working, const char *value, const char *expected)
+{
+	char path[64];
+	int found = port_folder_whole(working, value, path, sizeof(path));
+
+	if (expected ? !found || strcmp(path, expected) : found)
+	{
+		printf("FAIL whole \"%s\" in \"%s\": got %d \"%s\", expected \"%s\"\n", value ? value : "(none)",
+			working ? working : "(none)", found, path, expected ? expected : "(none)");
+		failures++;
+	}
+}
+
 int main(void)
 {
 	char small[8];
@@ -60,13 +86,21 @@ int main(void)
 	CHECK(!strcmp(port_folder_name(_port_folder_logs), "logs"));
 	CHECK(!strcmp(port_folder_name(_port_folder_cache), "cache"));
 	CHECK(!strcmp(port_folder_name(_port_folder_private), "private"));
+	/* (source/main/console.c names it by its number: CONSOLE_HISTORY_FOLDER) */
+	CHECK(_port_folder_private == 3);
 	CHECK(!strcmp(port_folder_name(_port_folder_gametypes), "gametypes"));
+	CHECK(!strcmp(port_folder_name(_port_folder_screenshots), "screenshots"));
+	CHECK(!strcmp(port_folder_name(_port_folder_clips), "clips"));
+	CHECK(!strcmp(port_folder_name(_port_folder_forge), "forge"));
 	CHECK(!strcmp(port_folder_name(k_port_folder_count), ""));
 	CHECK(!port_folder_in_save_root(_port_folder_data));
 	CHECK(!port_folder_in_save_root(_port_folder_logs));
+	CHECK(!port_folder_in_save_root(_port_folder_screenshots));
+	CHECK(!port_folder_in_save_root(_port_folder_clips));
 	CHECK(port_folder_in_save_root(_port_folder_cache));
 	CHECK(port_folder_in_save_root(_port_folder_private));
 	CHECK(port_folder_in_save_root(_port_folder_gametypes));
+	CHECK(port_folder_in_save_root(_port_folder_forge));
 
 	/* each in its root (desktop, Docker, Android, Windows) */
 	check_path(_port_folder_data, NULL, "/home/p/halo", "/home/p/.local/share/chupathingyce", "/home/p/halo/data");
@@ -95,6 +129,7 @@ int main(void)
 	check_path(_port_folder_data, "/elsewhere", "/data", "/data/saves", "/data/data");
 	check_path(_port_folder_private, "/elsewhere", "/data", "/data/saves", "/data/saves/private");
 	check_path(_port_folder_gametypes, "/elsewhere", "/data", "/data/saves", "/data/saves/gametypes");
+	check_path(_port_folder_forge, "/elsewhere", "/data", "/data/saves", "/data/saves/forge");
 
 	/* no root */
 	check_path(_port_folder_logs, NULL, NULL, "/data/saves", NULL);
@@ -103,6 +138,22 @@ int main(void)
 	/* too long */
 	CHECK(!port_folder_path(_port_folder_private, NULL, "/data", "/data/saves", small, sizeof(small)));
 	CHECK(small[0] == '\0');
+
+	/* the logs folder: paths.logs, else a named save root's logs/ (#1148),
+	else none (logs/ beside maps/, as before) */
+	check_logs("/tmp/run1/logs/", "/tmp/run1/saves", "/tmp/run1/logs");
+	check_logs(NULL, "/tmp/run1/saves", "/tmp/run1/saves/logs");
+	check_logs("", "/tmp/run1/saves//", "/tmp/run1/saves/logs");
+	check_logs(NULL, "C:\\Runs\\one\\", "C:\\Runs\\one/logs");
+	check_logs(NULL, "C:\\", "C:\\logs");
+	check_logs(NULL, "/", "/logs");
+	check_logs(NULL, NULL, NULL);
+	check_logs("", "", NULL);
+	CHECK(!port_folder_logs_override(NULL, "/a/long/save/root", small, sizeof(small)));
+	CHECK(small[0] == '\0');
+	/* (each in the folder rule: the override as it is) */
+	check_path(_port_folder_logs, "/tmp/run1/saves/logs", "/Users/p/Library/Application Support/ChupathingyCE",
+		"/tmp/run1/saves", "/tmp/run1/saves/logs");
 
 	/* absolute paths */
 	CHECK(port_folder_absolute("/usr/share/fonts/a.ttf"));
@@ -113,6 +164,23 @@ int main(void)
 	CHECK(!port_folder_absolute("fonts/a.ttf"));
 	CHECK(!port_folder_absolute(""));
 	CHECK(!port_folder_absolute(NULL));
+
+	/* a path whole (#1663: the data root . made the logs folder ./logs,
+	and file:///./logs opens nothing on Windows) */
+	check_whole("C:\\Games\\Chupathingy", "./logs", "C:\\Games\\Chupathingy/logs");
+	check_whole("C:\\Games\\Chupathingy\\", ".\\logs", "C:\\Games\\Chupathingy\\logs");
+	check_whole("/home/p/halo", "logs", "/home/p/halo/logs");
+	check_whole("/home/p/halo", "././/logs", "/home/p/halo/logs");
+	check_whole("/home/p/halo", ".", "/home/p/halo");
+	check_whole("/home/p/halo", "", "/home/p/halo");
+	check_whole("/", "logs", "/logs");
+	check_whole("/home/p/halo", "/tmp/run1/logs", "/tmp/run1/logs");
+	check_whole("/home/p/halo", "D:/logs", "D:/logs");
+	check_whole(NULL, "/tmp/run1/logs", "/tmp/run1/logs");
+	check_whole(NULL, "./logs", NULL);
+	check_whole("", "./logs", NULL);
+	check_whole("/home/p/halo", NULL, NULL);
+	check_whole("/a/working/folder/that/is/long/enough/to/not/fit/here", "logs/and/more", NULL);
 
 	/* a setting's file: relative in the folder, absolute as it is */
 	check_file("/data/data/fonts", "MyFont.ttf", "/data/data/fonts/MyFont.ttf");

@@ -81,6 +81,8 @@ static struct {
     int want_to_be_at_main_menu, allow_persistent_storage, defer_map_change, connection;
     char soloplayer_map_name[256];
 } main_globals;
+static char main_map_name_before_change[NUMBEROF(main_globals.soloplayer_map_name)];
+static boolean main_map_name_before_change_captured;
 #define csstrncpy strncpy
 static int game_in_editor(void) { return 0; }
 static int game_in_progress(void) { return 1; }

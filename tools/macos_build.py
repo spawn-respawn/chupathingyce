@@ -9,7 +9,7 @@ built here for each architecture (tools/ffmpeg_build.py, static: no
 Homebrew library in the application), and the macOS-only units in
 port/macos/src.
 
-The result is build/macos/halo and the application bundle
+The result is build/macos/chupathingy and the application bundle
 build/macos/ChupathingyCE.app. See port/macos/README.md.
 """
 
@@ -21,8 +21,9 @@ from pathlib import Path
 from typing import Any, List
 
 from .android_build import SDL_TAG, SDL_URL, check_sdl_commit
+from .bgfx_build import BgfxTarget, bgfx_build, bgfx_available, bgfx_include_flags
 from .embed_assets import hud_assets_build, hud_configure_inputs, ui_fonts_build
-from .linux_build import OPTIMISATION, ffmpeg_build
+from .linux_build import OPTIMISATION, compile_launcher, ffmpeg_build
 from .lp64_build import (
     Lp64Build,
     Lp64Host,
@@ -48,7 +49,11 @@ HOMEBREW = Path("/opt/homebrew")
 # SDL3 of its own, for MACOS_MINIMUM (Homebrew's is for the Mac that has it):
 # the Android build's release, built here with CMake
 PORTABLE_SDL_DIR = Path("build/macos/third_party/SDL3")
-PORTABLE_SDL_BUILD = Path("build/macos/third_party/SDL3-build")
+# (its build folder's name must not begin with the sources' "SDL3": SDL's
+# sdl_source_group takes any path that starts with the same letters as inside
+# its sources, and CMake 4.5's source_group(TREE) stops the configure on
+# third_party/SDL3-build/include-revision/SDL3/SDL_revision.h)
+PORTABLE_SDL_BUILD = Path("build/macos/third_party/sdl3-build")
 
 
 def fetch_portable_sdl() -> bool:
@@ -87,7 +92,7 @@ def macos_configure_inputs() -> list[Path]:
     """Files whose change must re-run configure.py."""
     if not PORT_CONFIG.is_file():
         return [Path(__file__)]
-    return [PORT_CONFIG, Path(__file__), MANIFEST, Path("tools/metal_manifest.py"),
+    return [PORT_CONFIG, Path(__file__), Path("tools/bgfx_build.py"), MANIFEST, Path("tools/metal_manifest.py"),
             *(METAL_DIR / folder for folder in MAC_DIRS), *lp64_configure_inputs(), *hud_configure_inputs()]
 
 
@@ -213,7 +218,7 @@ def generate_macos_build(n: Writer, sln: Any) -> None:
     name = "macos"
     build_dir: Path = sln.build_dir / name
     obj_dir = build_dir / "obj"
-    output = build_dir / "halo"
+    output = build_dir / "chupathingy"
     cc = "clang"
     portable = getattr(sln, "port_portable", False)
     # the Mac's own architecture; an application for other Macs, both (Apple
@@ -225,9 +230,14 @@ def generate_macos_build(n: Writer, sln: Any) -> None:
     # (its SDL: the headers before Homebrew's, the library built below)
     portable_sdl = PORTABLE_SDL_BUILD / "libSDL3.0.dylib"
     sdl_include = f"-I{PORTABLE_SDL_DIR / 'include'} " if portable else ""
+    # the bgfx renderer (display.renderer = "bgfx"; tools/bgfx_build.py)
+    metal = getattr(sln, "macos_metal", False)
+    use_bgfx = not metal and bgfx_available(sln)
+    # (the platform units' define and headers: d3d8_gl.c, sdl_platform.c)
+    if use_bgfx:
+        sdl_include += " ".join(bgfx_include_flags()) + " "
 
     n.comment("Native macOS build (ninja macos)")
-    metal = getattr(sln, "macos_metal", False)
     manifest = metal_manifest() if metal else None
     build_type = MetalLp64Build if metal else Lp64Build
     lp64 = build_type(n, sln, name, cc,
@@ -256,6 +266,12 @@ def generate_macos_build(n: Writer, sln: Any) -> None:
         )
         n.build(outputs=portable_sdl, rule="macos_sdl3", implicit=[PORTABLE_SDL_DIR / "CMakeLists.txt"])
 
+    bgfx_libraries = bgfx_build(n, BgfxTarget(
+        name="macos", platform="macos", cc=f"{compile_launcher(sln)}clang",
+        target_flags=[*(f"-arch {arch}" for arch in architectures), f"-mmacosx-version-min={MACOS_MINIMUM}"],
+        build_dir=build_dir / "bgfx", archive_command="rm -f $out && libtool -static -o $out $in 2>/dev/null",
+    )) if use_bgfx else []
+
     def emit(arch: str, arch_obj_dir: Path, arch_output: Path) -> None:
         """the game for one architecture: its objects and its executable"""
         target = f"--target={arch}-apple-macos{MACOS_MINIMUM}"
@@ -273,6 +289,9 @@ def generate_macos_build(n: Writer, sln: Any) -> None:
             ffmpeg_inputs = [ffmpeg_stamp, *ffmpeg_archives]
         host = Lp64Host(
             name=name,
+            compressed_maps=True,
+            lua=True,
+            jolt=getattr(sln, "with_ragdolls", True),
             target_flags=[target],
             game_flags=MACOS_GAME_FLAGS,
             posix_flags=MACOS_POSIX_FLAGS,
@@ -297,15 +316,20 @@ def generate_macos_build(n: Writer, sln: Any) -> None:
                 metal_contract(n, lp64, name, build_dir, objects)
 
         libraries = config.get("libraries", [])
-        frameworks = [*config.get("frameworks", []), *(["Metal", "QuartzCore", "Foundation", "MetalFX"] if metal else [])]
+        frameworks = [*config.get("frameworks", []), *(["QuartzCore", "Foundation", "MetalFX"] if metal else [])]
+        # (Jolt's C++, and bgfx's: the system's libc++)
+        bgfx_libs = ["-lc++"]
+        if use_bgfx:
+            frameworks = [*frameworks, "QuartzCore", "Cocoa", "IOKit"]
+            bgfx_libs = [*(str(library) for library in bgfx_libraries), "-lc++", "-lobjc"]
         n.build(
             outputs=arch_output,
             rule=f"{name}_link",
             inputs=objects,
-            implicit=[*([portable_sdl] if portable else []), *ffmpeg_inputs],
+            implicit=[*([portable_sdl] if portable else []), *ffmpeg_inputs, *bgfx_libraries],
             variables={
                 "ldflags": " ".join([target, "-g", *LTO_FLAGS]),
-                "libs": " ".join([*ffmpeg_libs, *([f"-L{PORTABLE_SDL_BUILD}"] if portable else []), f"-L{HOMEBREW / 'lib'}",
+                "libs": " ".join([*bgfx_libs, *ffmpeg_libs, *([f"-L{PORTABLE_SDL_BUILD}"] if portable else []), f"-L{HOMEBREW / 'lib'}",
                                   *(f"-l{lib}" for lib in libraries), *(f"-framework {fw}" for fw in frameworks)]),
             },
         )
@@ -316,8 +340,8 @@ def generate_macos_build(n: Writer, sln: Any) -> None:
         # (a universal application: each architecture's executable, joined)
         slices = []
         for arch in architectures:
-            emit(arch, build_dir / f"obj-{arch}", build_dir / f"halo-{arch}")
-            slices.append(build_dir / f"halo-{arch}")
+            emit(arch, build_dir / f"obj-{arch}", build_dir / f"chupathingy-{arch}")
+            slices.append(build_dir / f"chupathingy-{arch}")
         n.rule(name=f"{name}_lipo", command="lipo -create -output $out $in", description=f"{name.upper()} LIPO $out")
         n.build(outputs=output, rule=f"{name}_lipo", inputs=slices)
 
@@ -329,8 +353,8 @@ def generate_macos_build(n: Writer, sln: Any) -> None:
                  + (f" --self-contained --library-path {PORTABLE_SDL_BUILD}" if portable else "")),
         description=f"{name.upper()} BUNDLE $out",
     )
-    n.build(outputs=bundle / "Contents" / "MacOS" / "halo", rule=f"{name}_bundle", inputs=output,
-            implicit=[PORT_DIR / "bundle.py", PORT_DIR / "Info.plist", PORT_DIR / "AppIcon.icns"])
-    n.build(outputs=name, rule="phony", inputs=[output, bundle / "Contents" / "MacOS" / "halo",
+    n.build(outputs=bundle / "Contents" / "MacOS" / "chupathingy", rule=f"{name}_bundle", inputs=output,
+            implicit=[PORT_DIR / "bundle.py", PORT_DIR / "Info.plist", PORT_DIR / "AppIcon.icns", PORT_DIR / "chupathingy.entitlements"])
+    n.build(outputs=name, rule="phony", inputs=[output, bundle / "Contents" / "MacOS" / "chupathingy",
                                                 *([build_dir / "metal-contract.stamp"] if metal else [])])
     n.newline()

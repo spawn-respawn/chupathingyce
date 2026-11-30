@@ -18,10 +18,42 @@ controller's settings and buttons.
 from xml.sax.saxutils import quoteattr
 
 PE = "main_menu/settings_select/player_setup/player_profile_edit"
+# update.channel's help line (port/linux/src/update.h's UPDATE_CHANNEL_HELP,
+# which the setup screen shows: tools/test_update_channels.py checks they agree)
+UPDATE_CHANNEL_HELP = "Testing gets new features first and may have bugs. Going back waits for the next release."
 YES_NO = [("YES", "true"), ("NO", "false")]
 ON_OFF = [("ON", "true"), ("OFF", "false")]
 SENSITIVITIES = [(f"{value:g}", f"{value:g}") for value in (0.1, 0.15, 0.25, 0.4, 0.5, 0.75, 1, 1.25, 1.5, 1.75, 2, 2.5, 3, 4)]
 VOLUMES = [(str(step), f"{step / 10:g}") for step in range(11)]
+# how fast a zoomed view turns, on top of the zoom's own slowing
+# (5% steps, #1422; a value set by hand between them shows as the nearest)
+ZOOM_SENSITIVITIES = [(f"{percent}%", f"{percent / 100:g}") for percent in range(25, 205, 5)]
+RETICLE_SIZES = [(f"{round(value * 100)}%", f"{value:g}") for value in (0.5, 0.75, 1, 1.25, 1.5, 2)]
+
+# A row that does something rather than set a setting (A runs its function,
+# port/linux/game/menu_functions.c's), with a value its function shows in
+# place of a spinner: Network Setup's INSTALL UPDATE. It stands in a list of
+# rows as a setting's row does, (label, None, function, help, platform, key),
+# and menu_functions.c shows or hides it.
+class Action(tuple):
+    def __new__(cls, label, key, run, help_text, platform):
+        return super().__new__(cls, (label, None, run, help_text, platform, key))
+
+
+# update.h's UPDATER_GAMESCOPE_WHERE names the page: Settings > Network Setup >
+# Updates (tools/test_update_install.py checks they agree)
+INSTALL_UPDATE = Action("INSTALL UPDATE:", "install_update", "port update install",
+                        "Download the new version. Chupathingy restarts.", "desktop")
+
+# A row's platform: None for every platform, else the names it is on,
+# separated by spaces (port/linux/src/menu_files.c): "desktop", "android",
+# "switch", and "console" for the Xbox 360 and the Wii U, which show the
+# Chupathingy menus without the desktop's extras. A row the consoles leave
+# out (a setting they do not have, or one the console decides) is on
+# NOT_CONSOLE. The consoles' rows are packed with no gaps where the others'
+# would be (_console_places).
+CONSOLE = "console"
+NOT_CONSOLE = "desktop android switch"
 
 # each screen: its folder below PE, its screen's widget (the name the profile
 # menu opens), its header (widget, bitmap), the row spacing, its rows:
@@ -33,13 +65,20 @@ SCREENS = {
     "video_settings": {
         "screen": "video_settings_screen",
         "header": ("header_profile_video_settings", f"{PE}/video_settings/header_profile_video_settings"),
-        # (close together, for the eleven rows of INTERFACE to fit above a
-        # help line)
+        # (24, Controls Setup's, with the help line a little lower than the
+        # other screens' for the desktop's main list: its six places and
+        # five links end at 341: tools/test_settings_layout.py)
         "spacing": 24,
+        "help_top": 368,
+        # (nested lists of more rows than fit above the help line, which
+        # menu_functions.c scrolls: views_scroll)
+        "scrolls": ["interface"],
         # (rows in the place of the row before them: Window Size in
         # Resolution's, port/linux/game/menu_functions.c showing the one the
-        # display mode chosen uses; Android's anti-aliasing in the desktop's)
-        "same_place": ["display.window_size", "display.interpolation", "anti_aliasing_android"],
+        # display mode chosen uses; Android's resolution and anti-aliasing in
+        # the desktop's)
+        "same_place": ["display.window_size", "resolution_android", "display.interpolation",
+                       "anti_aliasing_android"],
         # (rows written but placed on no page: Smooth Motion, which Frame
         # Rate sets on every platform, kept so the rows after it keep their
         # strings)
@@ -57,10 +96,18 @@ SCREENS = {
             # in place of this one)
             ("WINDOW SIZE:", "display.window_size", [("1280 x 960", "1280x960")],
              "The size of the window.", "desktop"),
-            ("RESOLUTION SCALING:", "display.resolution_scaling", [("NATIVE", "native"), ("ORIGINAL", "original")],
-             "Native draws at full resolution. Original draws at\n640x480 and scales it up.", "desktop"),
+            # (the lines Android draws at, no more than the display has:
+            # port/linux/src/d3d8_gl.c)
+            ("RESOLUTION:", "display.resolution_limit",
+             [("480 (XBOX)", "480"), ("720", "720"), ("900", "900"), ("1080", "1080"), ("NATIVE", "native")],
+             "Higher is sharper, but uses more battery.",
+             "android", "resolution_android"),
             ("V-SYNC:", "display.vsync", ON_OFF,
-             "Sync frames to the display.", None),
+             "Sync frames to the display.", NOT_CONSOLE),
+            # (display.vrr: sdl_platform.c's platform_vrr, port/linux/src/vrr.h)
+            ("VARIABLE REFRESH:", "display.vrr", [("OFF", "off"), ("ON", "on"), ("AUTO", "auto")],
+             "For G-SYNC or FreeSync. V-Sync with the frame rate\nheld under the refresh rate. Auto follows the system.",
+             "desktop"),
             # (port/linux/game/menu_functions.c: 30 also turns display.interpolation
             # off, the others on, on every platform. Instant Aim,
             # display.direct_camera, is in config.toml alone)
@@ -80,24 +127,53 @@ SCREENS = {
              [("OFF", "off"), ("FXAA", "fxaa"), ("MSAA 2X", "msaa2x"), ("MSAA 4X", "msaa4x")],
              "Smooth jagged edges.",
              "android", "anti_aliasing_android"),
-            ("FIELD OF VIEW:", "display.field_of_view",
-             [(f"{value}" + (" (XBOX)" if value == 70 else ""), f"{value}")
-              for value in (60, 65, 70, 75, 80, 85, 90, 95, 100, 105, 110, 120)],
-             "Adjust the field of view.",
-             None),
-            ("VIEWMODEL FOV:", "display.viewmodel_field_of_view",
-             [("SAME", "0")] + [(f"{value}", f"{value}") for value in (50, 55, 60, 65, 70, 75, 80, 85, 90)],
-             "How wide your weapon is drawn. Same follows the view.", None),
         ],
         # (rows that open a nested list in the same screen: VIEWS)
         "views": [
+            # (the view's own rows, the field of view first: a page of their
+            # own, so that the main list and ADVANCED sit 24 apart)
+            ("view", "VIEW", "The field of view, the weapon and the reticle.", [
+                ("FIELD OF VIEW:", "display.field_of_view",
+                 [(f"{value}" + (" (XBOX)" if value == 70 else ""), f"{value}")
+                  for value in (60, 65, 70, 75, 80, 85, 90, 95, 100, 105, 110, 120)],
+                 "Adjust the field of view.",
+                 None),
+                ("VEHICLE FOV:", "display.vehicle_field_of_view",
+                 [("SAME", "0")] + [(f"{value}", f"{value}") for value in (60, 65, 70, 75, 80, 85, 90, 95, 100, 105, 110, 120)],
+                 "The field of view in vehicles.\nSame keeps it as before.", None),
+                ("VIEWMODEL FOV:", "display.viewmodel_field_of_view",
+                 [("SAME", "0")] + [(f"{value}", f"{value}") for value in (50, 55, 60, 65, 70, 75, 80, 85, 90)],
+                 "How wide your weapon is drawn.\nSame follows the view.", None),
+                ("RETICLE FOLLOWS FOV:", "display.reticle_scales_with_fov", ON_OFF,
+                 "Size the reticle to the field of view.", None),
+                ("RETICLE SIZE:", "display.reticle_scale", RETICLE_SIZES,
+                 "The reticle's size. 100% is the Xbox's.", None),
+                ("WEAPON MODEL:", "display.first_person_weapon", ON_OFF,
+                 "Draw your weapon and arms. Off hides them.", None),
+            ]),
             ("advanced", "ADVANCED", "Shadows, lighting and detail.", [
+                # (out of the main list, so that its rows sit 24 apart as
+                # Controls Setup's: a row few change)
+                ("RESOLUTION SCALING:", "display.resolution_scaling", [("NATIVE", "native"), ("ORIGINAL", "original")],
+                 "Native draws at full resolution. Original draws at\n640x480 and scales it up.", "desktop"),
                 ("SHADOW RESOLUTION:", "display.shadow_resolution",
                  [("128", "128"), ("256", "256"), ("512", "512"), ("1024", "1024")],
                  "The detail of object shadows.",
                  None),
+                ("SOFT SHADOWS:", "display.shadow_filtering", ON_OFF,
+                 "Soften the edges of object shadows.\nOff draws them sharp.", None),
                 ("PER-PIXEL LIGHTING:", "display.per_pixel_lighting", ON_OFF,
                  "Light models per pixel instead of per vertex.", None),
+                ("LIGHT EFFECTS:", "display.light_effects",
+                 [("AUTO", "auto"), ("HIGH", "high"), ("LOW", "low"), ("OFF", "off")],
+                 "Light from shots, muzzle flashes and glowing things.\nOff looks like the Xbox. Auto turns it off when slow.",
+                 "desktop"),
+                ("CAMO WEAPON FIX:", "display.camo_weapon_fix", ON_OFF,
+                 "Walls never cut your camouflaged weapon.\nOff looks like the Xbox.", None),
+                ("DOORS BLOCK LIGHT:", "display.doors_block_light", ON_OFF,
+                 "A closed door stops light from the other side.\nOff lets it through, as on the Xbox.", None),
+                ("PLASMA SPARKS:", "display.plasma_sparks", ON_OFF,
+                 "Sparks off a live plasma grenade.\nOff looks like the Xbox.", None),
                 ("FULL MODEL DETAIL:", "display.full_model_detail", ON_OFF,
                  "Always draw models at their highest detail.", None),
                 ("ANISOTROPIC FILTERING:", "display.anisotropic_filtering",
@@ -106,44 +182,104 @@ SCREENS = {
                 ("FAR CLIP:", "display.far_clip_distance",
                  [("1024 (XBOX)", "1024"), ("2048", "2048"), ("4096", "4096"), ("8192", "8192"), ("10000", "10000")],
                  "How far the world is drawn.", None),
+                # (port/linux/game/ragdolls.c: the builds with Jolt Physics,
+                # HALO_PORT_RAGDOLLS)
+                ("RAGDOLLS:", "display.ragdolls", ON_OFF,
+                 "Dead bodies fall limp and come to rest.\nOff looks like the Xbox.", "desktop"),
             ]),
-            # (input.keyboard_prompts is in config.toml alone: the prompts
-            # follow the device used last)
-            ("interface", "INTERFACE", "The menus, HUD and scoreboard.", [
+            # (the menus, text, buttons, HUD and scoreboard in one list:
+            # more rows than fit above the help line, so it scrolls:
+            # menu_functions.c's views_scroll, "scrolls" below)
+            ("interface", "INTERFACE", "The menus, text, buttons, HUD and scoreboard.", [
                 # (read when the game starts: menu_tags.c)
                 ("MENU STYLE:", "display.menus",
-                 [("CHUPATHINGY", "chupathingy"), ("XBOX", "xbox"), ("GEARBOX", "gearbox")],
-                 "Takes effect on restart.", None),
-                ("HIGH-RES HUD:", "display.high_res_hud", ON_OFF,
-                 "Draw the HUD in high resolution.", None),
+                 [("CHUPATHINGY", "chupathingy"), ("XBOX", "xbox")],
+                 "The menus' look. Takes effect on restart.", NOT_CONSOLE),
+                ("TITLE FONT:", "display.title_font", [("CLASSIC", "classic"), ("CYBORG", "cyborg"), ("HALO", "halo")],
+                 "Classic looks like Halo's titles. Cyborg matches\nthe text. Halo makes them from your own Halo files.",
+                 # (not on the consoles, the Switch included, which have the
+                 # classic titles only: HALO_CONSOLE_NO_TITLE_CHOICE)
+                 "desktop android"),
                 ("HIGH-RES TEXT:", "display.high_res_text", ON_OFF,
-                 "Draw text and titles in high resolution.", None),
+                 "Draw text and titles in high resolution.", NOT_CONSOLE),
+                ("HIGH-RES HUD:", "display.high_res_hud", ON_OFF,
+                 "Draw the HUD in high resolution.", NOT_CONSOLE),
+                # (display.hud_safe_zone: hud_draw.c's hud_safe_zone_bounds;
+                # two numbers are in config.toml alone)
+                ("SAFE ZONES:", "display.hud_safe_zone",
+                 [("ON", "xbox"), ("SINGLE SCREEN", "auto"), ("OFF", "pc")],
+                 "Keep the HUD in from the edges, as on the Xbox.\nSingle Screen skips it in split screen.", None),
+                # (MCC maps' corners and edge centers in that frame too:
+                # mcc_hud_draw.c's mcc_hud_anchor_point; no MCC maps on consoles)
+                ("MCC SAFE ZONES:", "display.mcc_hud_safe_zone", ON_OFF,
+                 "Keep MCC maps' HUDs inside the safe zones too.", "desktop android"),
+                # (the ~ key's console: terminal.c's drop-down one, or the
+                # Xbox's lines at the bottom)
+                ("CONSOLE:", "display.console_style", [("DROP-DOWN", "dropdown"), ("CLASSIC", "classic")],
+                 "Drop-down slides down from the top.\nClassic is the Xbox's.", NOT_CONSOLE),
+                # (the prompts' buttons: input.button_style, DKrumpp's HD
+                # buttons where the build has them, HALO_HD_BUTTONS. AUTO
+                # follows the controller used last; input.keyboard_prompts
+                # is in config.toml alone)
+                ("BUTTON STYLE:", "input.button_style",
+                 [("AUTO", "auto"), ("DUKE", "duke"), ("XBOX", "xbox"), ("PLAYSTATION", "playstation"),
+                  ("SWITCH", "switch")],
+                 "The buttons in prompts. Auto follows the controller\nyou use.", "desktop android switch"),
+                ("MENU BUTTONS:", "input.button_look", [("GEM", "gem"), ("FLAT", "flat")],
+                 "The buttons in menus and the Guide.", "desktop android switch"),
+                ("HUD BUTTONS:", "input.hud_buttons", [("CLASSIC", "classic"), ("HD", "hd")],
+                 "The buttons in a game's prompts. Classic is\nthe map's own, HD the flat ones.", "desktop android switch"),
                 ("PLAYER NAMES:", "display.player_names",
-                 [("ALL", "all"), ("ALLIES", "allies"), ("ENEMIES", "enemies"), ("NONE", "none")],
-                 "Choose whose names show above players.", None),
+                 [("NONE", "none"), ("ALL", "all"), ("ALLIES", "allies"), ("ENEMIES", "enemies")],
+                 "Names above players, where the host allows them.", NOT_CONSOLE),
                 ("PLAYER NAME SIZE:", "display.player_name_scale",
                  [(f"{value:g}x", f"{value:g}") for value in (0.5, 0.75, 1, 1.25, 1.5, 2)],
-                 "Adjust the size of player names.", None),
+                 "Adjust the size of player names.", NOT_CONSOLE),
                 ("SCOREBOARD LAYOUT:", "display.scoreboard_team_layout", [("TEAMS", "teams"), ("BY SCORE", "score")],
                  "Show team games by team, or all players by score.", None),
                 ("SCOREBOARD PANEL:", "display.scoreboard_background", ON_OFF,
                  "Draw a panel behind the scoreboard.", None),
+                ("SCOREBOARD ICONS:", "display.scoreboard_icons", ON_OFF,
+                 "Platform logos and the Delta mark beside names.\nOff shows just names and scores.", None),
                 ("POWERUP TIMERS:", "display.powerup_timers", ON_OFF,
                  "Show the time left on your powerups.", None),
-                ("MATCH TIMER:", "display.match_timer", ON_OFF,
-                 "Show the time left at the top of the screen.", None),
+                ("MATCH TIMER:", "display.match_timer",
+                 [("OFF", "off"), ("REMAINING", "remaining"), ("ELAPSED", "elapsed")],
+                 "Show the time left, or the time played, in multiplayer.", None),
                 ("FOLLOW CAMERA:", "display.follow_camera",
-                 [("LONG WAITS", "long_waits"), ("ALWAYS", "always"), ("OFF", "off")],
-                 "While dead, follow a living player's view.", None),
-                ("VERSION WATERMARK:", "display.version_watermark", ON_OFF,
-                 "Show the version while playing.", None),
+                 [("OFF", "off"), ("LONG WAITS", "long_waits"), ("ALWAYS", "always")],
+                 "While dead, follow a player's view,\nif the host allows it.", None),
+            ]),
+            ("hdr", "HDR SETUP", "HDR, the HDR display, tone mapping and brightness.", [
+                ("HDR:", "display.hdr", ON_OFF,
+                 "Keep the light of explosions, plasma and glows past\nwhite, and roll it off instead of clipping.", "desktop"),
+                ("HDR DISPLAY:", "display.hdr_output", ON_OFF,
+                 "With HDR, on an HDR display, show that light\nbrighter than white. From the next start.", "desktop"),
+                ("TONE MAPPING:", "display.hdr_tone_mapping",
+                 [("NEUTRAL", "neutral"), ("ACES", "aces"), ("REINHARD", "reinhard")],
+                 "Neutral keeps the picture and rolls off only the\nbrightest parts. ACES is filmic, Reinhard softer.", "desktop"),
+                ("EXPOSURE:", "display.hdr_exposure",
+                 [(f"{value:g}", f"{value:g}") for value in (0.5, 0.75, 1, 1.25, 1.5, 2)],
+                 "The view's brightness before tone mapping.", "desktop"),
+                ("HDR BRIGHTNESS:", "display.hdr_paper_white",
+                 [("AUTO", "0")] + [(f"{value}", f"{value}") for value in (80, 100, 120, 160, 200, 250, 300, 400, 500)],
+                 "How bright white is on an HDR display, in nits.\nAuto is the display's own.", "desktop"),
+                ("HDR PEAK:", "display.hdr_peak",
+                 [("AUTO", "0")] + [(f"{value}", f"{value}") for value in (400, 600, 800, 1000, 1500, 2000, 4000)],
+                 "The brightest highlight on an HDR display,\nin nits. Auto asks the display.", "desktop"),
+                ("HUD BRIGHTNESS:", "display.hdr_ui_nits",
+                 [("SAME", "0")] + [(f"{value}", f"{value}") for value in (80, 100, 120, 160, 200, 250, 300, 400, 500)],
+                 "The HUD's and menus' white on an HDR display,\nin nits.", "desktop"),
             ]),
         ],
     },
     "audio_settings": {
         "screen": "audio_settings_screen",
         "header": ("header_profile_audio_settings", f"{PE}/audio_settings/header_profile_audio_settings"),
+        # (30, as the Xbox's lists, with the help line a little lower for
+        # its ten rows, as Network Setup's: the last, MODS, ends at 371)
         "spacing": 30,
+        "help_top": 376,
         "rows": [
             ("MASTER VOLUME:", "audio.volume", VOLUMES, "Adjust the overall volume.", None),
             ("MUSIC VOLUME:", "audio.music_volume", VOLUMES, "Adjust the music volume.", None),
@@ -158,13 +294,16 @@ SCREENS = {
             ("SPEAKERS:", "audio.channels", [("AUTO", "auto"), ("STEREO", "stereo"), ("5.1", "5.1"), ("7.1", "7.1")],
              "Stereo or surround. Takes effect on restart.", "desktop"),
             ("HEADPHONE 3D:", "audio.hrtf", [("OFF", "off"), ("ON", "on"), ("AUTO", "auto")],
-             "3D sound for headphones. Auto: on with headphones.", None),
+             "3D sound as on the Xbox. Turn off for speakers.", None),
             ("REVERB:", "audio.reverb", ON_OFF,
-             "Room echo, and muffled sound behind walls.", None),
+             "Echo that matches the place you are in.", None),
             ("DOPPLER:", "audio.doppler", ON_OFF,
              "Pitch shift of moving sounds, as on the Xbox.", None),
-            ("SOUND:", "audio.enabled", ON_OFF,
-             "Turn all sound on or off. Takes effect on restart.", None),
+            ("HIT SOUNDS:", "audio.hit_sounds", ON_OFF,
+             "A tone when your shot hits another player.", None),
+            # (the mods folder's tag files: port/linux/game/mods.c, docs/mods.md)
+            ("MODS:", "game.mods", ON_OFF,
+             "Sound tags from the mods folder replace a map's.\nLocal games only.", None),
         ],
     },
     # (chat.quick_messages, a list of lines, is in config.toml alone. The
@@ -173,49 +312,71 @@ SCREENS = {
     "network_setup": {
         "screen": "network_settings_screen",
         "header": ("header_profile_network_settings", f"{PE}/network_setup/header_profile_network_settings"),
+        # (30, as the Xbox's lists, with the help line a little lower for its
+        # ten rows, JOIN SCREEN among them: the last, PRIVACY, ends at 371,
+        # as Privacy's)
         "spacing": 30,
+        "help_top": 376,
+        # (its help is its own text, which menu_functions.c reads from its
+        # help_strings, and sets to how INSTALL UPDATE's install goes)
+        "help_text": True,
         "rows": [
             ("INTERNET PLAY:", "network.online", ON_OFF,
              "Host and join games over the internet.", None),
             ("UPNP PORT FORWARDING:", "network.allow_upnp", ON_OFF,
-             "Ask the router to forward the game's port.", None),
+             "Ask the router to forward the game's port.", NOT_CONSOLE),
             ("MAP DOWNLOADS:", "network.map_downloads", [("ASK", "ask"), ("ALWAYS", "always"), ("NEVER", "never")],
-             "Download missing Custom Edition maps.", None),
+             "Download missing Custom Edition maps.", NOT_CONSOLE),
+            # (port/linux/src/map_download.c, "From the host": its help is the
+            # disclaimer, the one place besides the download's own question
+            # where ALWAYS can be picked)
+            ("MAPS FROM HOSTS:", "network.map_downloads_from_host",
+             [("OFF", "off"), ("ASK", "ask"), ("ALWAYS", "always")],
+             "From the host, not us, and we haven't checked them.", "desktop android"),
             ("JOIN FROM CLIPBOARD:", "network.join_from_clipboard",
              [("ASK", "ask"), ("ALWAYS", "always"), ("NEVER", "never")],
-             "Join a game from an invite link on the clipboard.", None),
+             "Join a game from an invite link on the clipboard.", NOT_CONSOLE),
             ("COPY INVITE LINK:", "network.copy_to_clipboard", ON_OFF,
-             "Copy your game's invite link when you host.", None),
-            ("CHECK FOR UPDATES:", "update.auto", ON_OFF,
-             "Check for a new version at startup.", None),
-            ("START WITH ONE PLAYER:", "game.start_with_one_player", ON_OFF,
-             "Let a game you host start with only you.", None),
+             "Copy your game's invite link when you host.", NOT_CONSOLE),
+            ("JOIN SCREEN:", "display.join_screen", ON_OFF,
+             "Show the loading screen while joining a game.", "desktop android"),
         ],
         "views": [
+            # (update.channel's help is update.h's UPDATE_CHANNEL_HELP, as
+            # the setup screen shows it, on two lines to fit the help line)
+            ("updates", "UPDATES", "Update checks, and which builds you get.", [
+                ("CHECK FOR UPDATES:", "update.auto", ON_OFF,
+                 "Check for a new version at startup.", NOT_CONSOLE),
+                ("CHANNEL:", "update.channel", [("RELEASE", "release"), ("TESTING", "testing"), ("NIGHTLY", "nightly")],
+                 UPDATE_CHANNEL_HELP.replace(". ", ".\n", 1), NOT_CONSOLE),
+                # (shown once a newer version is found; how the install
+                # goes is its value and the help line: menu_functions.c)
+                INSTALL_UPDATE,
+            ]),
             ("chat", "CHAT", "Text chat and the word filter.", [
-                ("CHAT:", "chat.enabled", ON_OFF, "Text chat with other players.", None),
+                ("CHAT:", "chat.enabled", ON_OFF, "Text chat with other players.", NOT_CONSOLE),
                 ("SHOW CHAT:", "chat.show", [("ALL", "all"), ("TEAM", "team"), ("OFF", "off")],
-                 "Choose whose chat lines show.", None),
+                 "Choose whose chat lines show.", NOT_CONSOLE),
                 ("WORD FILTER:", "chat.filter", [("MASK", "mask"), ("HIDE", "hide"), ("SHOW", "show")],
-                 "Mask, hide or show blocked words.", None),
+                 "Mask, hide or show blocked words.", NOT_CONSOLE),
                 ("STREAMER MODE:", "chat.streamer_mode", ON_OFF,
-                 "Show players in chat by team, not by name.", None),
+                 "Show players in chat by team, not by name.", NOT_CONSOLE),
             ]),
             ("privacy", "PRIVACY", "What stats and reports are sent.", [
                 ("HOSTED GAME STATS:", "network.report_hosted_games", ON_OFF,
-                 "Send stats of games you host to the game list.", None),
+                 "Send stats of games you host to the game list.", NOT_CONSOLE),
                 ("DELTA STATS:", "network.report_events", ON_OFF,
-                 "Record games you host for Delta match pages.", None),
+                 "Record games you host for Delta match pages.", NOT_CONSOLE),
                 ("JOINED GAME STATS:", "network.report_joined_games", ON_OFF,
-                 "Add games you join to your game list profile.", None),
+                 "Add games you join to your game list profile.", NOT_CONSOLE),
                 ("CRASH REPORTS:", "crash_reports.upload", [("ASK", "ask"), ("YES", "yes"), ("NO", "no")],
                  "Send crash reports to the developers.", "desktop"),
                 ("DISCORD STATUS:", "discord.presence", [("FULL", "full"), ("MINIMAL", "minimal"), ("OFF", "off")],
                  "Choose what your Discord status shows.", "desktop"),
                 ("DISCORD SERVER NAME:", "discord.show_server_name", [("SHOW", "true"), ("HIDE", "false")],
                  "Show the game's name on Discord.", "desktop"),
-                ("DISCORD JOIN BUTTON:", "discord.show_join", ON_OFF,
-                 "Show a Join button on Discord while hosting.", "desktop"),
+                ("DISCORD INVITES:", "discord.show_join", ON_OFF,
+                 "Let Discord friends join your public game.", "desktop"),
             ]),
         ],
     },
@@ -226,17 +387,21 @@ SCREENS = {
 # the BUTTON LAYOUT row of Controller Buttons' list, CONTROLLER_PRESETS)
 MOUSE_ROWS = [
     ("HORIZONTAL SENSITIVITY:", "input.mouse_sensitivity", SENSITIVITIES,
-     "Adjust the horizontal look sensitivity.", None),
+     "Adjust the horizontal look sensitivity.", NOT_CONSOLE),
     ("VERTICAL SENSITIVITY:", "input.mouse_vertical_sensitivity", [("SAME", "0")] + SENSITIVITIES,
-     "Adjust the vertical look sensitivity.", None),
+     "Adjust the vertical look sensitivity.", NOT_CONSOLE),
     ("INVERT VERTICAL AXIS:", "input.invert_mouse", YES_NO,
-     "Moving the mouse forward looks down.", None),
+     "Moving the mouse forward looks down.", NOT_CONSOLE),
     ("AIM ASSIST:", "input.mouse_aim_assist", ON_OFF,
-     "Use controller aim assist with the mouse.", None),
+     "Use controller aim assist with the mouse.", NOT_CONSOLE),
+    ("ZOOM SENSITIVITY:", "input.mouse_zoom_sensitivity", ZOOM_SENSITIVITIES,
+     "How fast the mouse turns while zoomed in.", NOT_CONSOLE),
 ]
 GAMEPAD_ROWS = [
     ("LOOK SENSITIVITY:", "profile.look_sensitivity", [(str(step), str(step)) for step in range(1, 11)],
      "Adjust the look sensitivity.", None),
+    ("ZOOM SENSITIVITY:", "input.stick_zoom_sensitivity", ZOOM_SENSITIVITIES,
+     "How fast the stick turns while zoomed in.", None),
     ("INVERT LOOK:", "profile.invert_look", YES_NO, "Pushing the right stick up looks down.", None),
     ("INVERT FLIGHT:", "profile.flight_inversion", YES_NO,
      "Pushing up flies down in flying vehicles.", None),
@@ -249,11 +414,36 @@ GAMEPAD_ROWS = [
     ("IN-GAME HELP:", "profile.ingame_help", ON_OFF, "Show control hints during play.", None),
 ]
 
+# the controller's GYRO page (gyro aiming: port/linux/src/gyro_aim.c, the
+# input.gyro_* settings), the desktop's and Android's. The Switch's port has
+# its own page (its tools/switch_menus.py adds GYRO to CONTROLLER_PAGES and
+# its rows), so this one is left out when CONTROLLER_PAGES has GYRO already
+GYRO_SENSITIVITIES = [(f"{value:g}", f"{value:g}") for value in
+                      (0.25, 0.5, 0.75, 1, 1.25, 1.5, 2, 2.5, 3, 4, 5, 6, 7, 8, 9, 10)]
+GYRO_DEADZONES = [("OFF", "0")] + [(f"{value:g}", f"{value:g}") for value in (0.25, 0.5, 0.75, 1, 1.5, 2, 3, 5, 10)]
+GYRO_PLATFORMS = "desktop android"
+GYRO_ROWS = [
+    ("GYRO AIM:", "input.gyro_aim", ON_OFF + [("ONLY ON ZOOM", "zoom")],
+     "Turn the view with the gyroscope.", GYRO_PLATFORMS),
+    ("HORIZONTAL SENSITIVITY:", "input.gyro_sensitivity_horizontal", GYRO_SENSITIVITIES,
+     "How far the view turns left and right.", GYRO_PLATFORMS),
+    ("VERTICAL SENSITIVITY:", "input.gyro_sensitivity_vertical", GYRO_SENSITIVITIES,
+     "How far the view turns up and down.", GYRO_PLATFORMS),
+    ("HORIZONTAL AXIS:", "input.gyro_horizontal_axis", [("YAW", "yaw"), ("ROLL", "roll")],
+     "Turn the controller, or tilt it like a wheel.", GYRO_PLATFORMS),
+    ("INVERT HORIZONTAL:", "input.gyro_invert_horizontal", YES_NO,
+     "Turning it right looks left.", GYRO_PLATFORMS),
+    ("INVERT VERTICAL:", "input.gyro_invert_vertical", YES_NO,
+     "Tilting it up looks down.", GYRO_PLATFORMS),
+    ("DEADZONE:", "input.gyro_deadzone", GYRO_DEADZONES,
+     "Ignore motion slower than this, in degrees a second.", GYRO_PLATFORMS),
+]
+
 # Controls Setup: the keyboard and mouse's actions, in groups (the order of
 # port/linux/game/menu_functions.c's table of them), then the mouse's
 # settings (MOUSE_ROWS) in the same list
 CONTROL_GROUPS = ["MOVEMENT", "WEAPONS", "ACTIONS", "MOUSE"]
-CONTROL_ROWS = 7
+CONTROL_ROWS = 9
 
 # the profile menu's words for what its items now open
 STRING_OVERRIDES = {
@@ -408,6 +598,27 @@ def _setting_row(base: str, row: tuple, key: str, label_index: int) -> list:
     return lines
 
 
+def _action_row(base: str, row: Action, key: str, label_index: int) -> list:
+    """an Action's row: its label, and its value (a text of its own, which
+    its function sets)"""
+    label, _, run, _, platform, *_ = row
+    lines = _widget(f"{base}/op_{key}", [("width", 512), ("height", 28), ("flags", "pass_unhandled_to_focused_child"),
+                                         ("bitmap", "bitmaps/option_bkds"), ("color", "#FF2896FF"),
+                                         ("platform", platform)],
+                    [f'<on event="a" run="{run}"/>', f'<on event="start" run="{run}"/>',
+                     '<on event="left_mouse" run="mouse emit accept event"/>',
+                     f'<child{attributes([("widget", f"{base}/{key}_label")])}/>',
+                     f'<child{attributes([("widget", f"{base}/{key}_value"), ("x", 320), ("y", 1)])}/>'])
+    lines += _widget(f"{base}/{key}_label",
+                     [("type", "text"), ("controller", 1), ("width", 300), ("height", 22),
+                      ("string_list", f"{base}/labels"), ("string_index", label_index), ("font", "ui\\large_ui"),
+                      ("color", "#FF2896FF"), ("text_x", 13), ("text_y", 4)], [])
+    lines += _widget(f"{base}/{key}_value",
+                     [("type", "text"), ("controller", 1), ("width", 170), ("height", 22), ("font", "ui\\large_ui"),
+                      ("color", "#FF2896FF"), ("align", "center"), ("text_y", 3), ("text_flags", "no_focus_test")], [])
+    return lines
+
+
 def _link_row(base: str, key: str, label_index: int) -> list:
     """a row that opens a nested list (VIEWS): its label alone"""
     lines = _widget(f"{base}/op_{key}", [("width", 512), ("height", 28), ("flags", "pass_unhandled_to_focused_child"),
@@ -426,28 +637,96 @@ def _mark(base: str, view: str) -> list:
     return _widget(f"{base}/view_{view}", [("width", 1), ("height", 1)], [])
 
 
+def _on_console(platform) -> bool:
+    return platform is None or CONSOLE in platform.split()
+
+
+def _off_console(platform) -> str:
+    """the platform's names but the consoles'"""
+    if platform is None:
+        return NOT_CONSOLE
+    return " ".join(name for name in platform.split() if name != CONSOLE)
+
+
+def _console_places(rows: list) -> list:
+    """a list's children ((widget, platform, place)) with the consoles'
+    rows packed. A row is in the views its mark names (view_<name>[_<name>],
+    the mark before it; before any mark, in every view: menu_functions.c's
+    views_show). In the first view a row is in, the places its rows take
+    that the consoles show none in are empty there, and a row the consoles
+    show moves up by those above it, as a second child of the same widget
+    on "console" (the first, then, on the other platforms alone). With no
+    row left out on the consoles, the children are as they were."""
+    marks = [row[0].rsplit("/", 1)[-1] for row in rows]
+    # (a list without marks is one view)
+    every = {view for mark in marks if mark.startswith("view_") for view in mark[5:].split("_")} or {"main"}
+    views, mark = [], None
+    for name in marks:
+        if name.startswith("view_"):
+            mark = name[5:].split("_")
+        views.append(mark if mark is not None else sorted(every))
+    packed = []
+    for index, (widget, platform, place) in enumerate(rows):
+        if marks[index].startswith("view_") or not views[index]:
+            packed.append((widget, platform, place))
+            continue
+        view = views[index][0]
+        part = [row for other, row in enumerate(rows)
+                if not marks[other].startswith("view_") and view in views[other]]
+        taken = {other_place for _, _, other_place in part}
+        shown = {other_place for _, other_platform, other_place in part if _on_console(other_platform)}
+        higher = sum(1 for empty in taken - shown if empty < place)
+        if higher and _on_console(platform):
+            packed.append((widget, _off_console(platform), place))
+            packed.append((widget, CONSOLE, place - higher))
+        else:
+            packed.append((widget, platform, place))
+    return packed
+
+
 def _setting_rows(base: str, spec: dict) -> tuple:
     """a settings screen's list children ((widget, platform, place)) and
     the widgets of its rows, labels and helps"""
     entries, labels, helps = _layout(spec)
     rows, extra = [], []
+    # (a row that opens a nested list none of whose rows the consoles show
+    # is left out there too)
+    views = {view: view_rows for view, _, _, view_rows in spec.get("views", [])}
     for entry in entries:
         if entry[0] == "mark":
-            rows.append((f"{base}/view_{entry[1]}", None, 0))
+            # (a list that scrolls has its mark at the last place whose row
+            # ends above the help line: the window's bottom, menu_functions.c's
+            # views_scroll; the marks are not drawn)
+            place = 0
+            if entry[1] in spec.get("scrolls", ()):
+                place = (spec.get("help_top", 350) - 28 - 73) // spec["spacing"]
+            rows.append((f"{base}/view_{entry[1]}", None, place))
             extra += _mark(base, entry[1])
         elif entry[0] == "link":
-            _, _, key, place, label_index = entry
-            rows.append((f"{base}/op_{key}", None, place))
+            _, view, key, place, label_index = entry
+            shown = any(_on_console(row[4]) for row in views[view])
+            # (a list every row of which is on the same few platforms opens
+            # only there: HDR SETUP on the desktop alone)
+            platforms = {row[4] for row in views[view]}
+            if None in platforms:
+                platform = None if shown else NOT_CONSOLE
+            else:
+                names = {name for names in platforms for name in names.split()}
+                platform = " ".join(name for name in [*NOT_CONSOLE.split(), CONSOLE] if name in names)
+            rows.append((f"{base}/op_{key}", platform, place))
             extra += _link_row(base, key, label_index)
         else:
             _, row, key, place, label_index = entry
             if row[1] not in spec.get("unplaced", ()):
                 rows.append((f"{base}/op_{key}", row[4], place))
-            extra += _setting_row(base, row, key, label_index)
+            if isinstance(row, Action):
+                extra += _action_row(base, row, key, label_index)
+            else:
+                extra += _setting_row(base, row, key, label_index)
     # (the help of the row whose label is string n is n + 1: the buttons' is 0)
     strings = _strings(f"{base}/labels", labels)
     strings += _strings(f"{base}/help_strings", [""] + [text.replace("\n", "\\n") for text in helps])
-    return rows, extra, strings
+    return _console_places(rows) if spec.get("consoles", True) else rows, extra, strings
 
 
 def _setting_screen(folder: str, spec: dict) -> list:
@@ -524,21 +803,28 @@ def _controls_rows() -> tuple:
             labels.append(row[0])
             helps.append(row[3])
 
-    rows.append((f"{base}/op_device", None, 0))
+    # (the consoles have the controller's settings alone: no keyboard or
+    # mouse, and no buttons page, which HALO_CONSOLE_NO_CONTROLS leaves out;
+    # menu_functions.c shows the controller's settings when the list has no
+    # DEVICE. They keep BUTTON LAYOUT, the profile's presets without Custom,
+    # as the Xbox's Controller Settings had: a spinner of their own,
+    # layout_console_spinner, which menu_functions.c's console_layout_* read
+    # and set)
+    rows.append((f"{base}/op_device", NOT_CONSOLE, 0))
     extra += _chooser(base, "device", "DEVICE:", CONTROLS_DEVICES)
     # the keyboard and mouse's
     mark("keyboard_mouse")
-    rows.append((f"{base}/op_group", None, 1))
+    rows.append((f"{base}/op_group", NOT_CONSOLE, 1))
     extra += _chooser(base, "group", "SHOW:", CONTROL_GROUPS)
     mark("keyboard")
     for index in range(CONTROL_ROWS):
         row = f"{base}/op_command_{index + 1}"
-        rows.append((row, None, index + 2))
+        rows.append((row, NOT_CONSOLE, index + 2))
         extra += _widget(row, [("width", 512), ("height", 28), ("flags", "pass_unhandled_to_focused_child"),
                                ("bitmap", "bitmaps/option_bkds"), ("color", "#FF2896FF")],
                          ['<on event="a" run="controls begin binding"/>',
                           '<on event="start" run="controls begin binding"/>',
-                          '<on event="left right" run="controls binding slot"/>',
+                          '<on event="left right stick_left stick_right white black" run="controls binding slot"/>',
                           f'<child{attributes([("widget", f"{base}/command_label")])}/>',
                           f'<child{attributes([("widget", f"{base}/command_binding"), ("x", 200)])}/>',
                           f'<child{attributes([("widget", f"{base}/command_binding"), ("x", 356)])}/>'])
@@ -551,30 +837,34 @@ def _controls_rows() -> tuple:
                      [])
     mark("mouse")
     settings(MOUSE_ROWS, 2)
-    # the controller's
-    mark("gamepad_buttons")
-    rows.append((f"{base}/op_page", None, 1))
-    extra += _chooser(base, "page", "SHOW:", CONTROLLER_PAGES)
+    # the controller's (GYRO_ROWS' page too, unless the Switch's own is
+    # added: GYRO_PLATFORMS)
+    gyro = "GYRO" not in CONTROLLER_PAGES
+    mark("gamepad_buttons_gyro" if gyro else "gamepad_buttons")
+    rows.append((f"{base}/op_page", NOT_CONSOLE, 1))
+    extra += _chooser(base, "page", "SHOW:", [*CONTROLLER_PAGES, "GYRO"] if gyro else CONTROLLER_PAGES)
     mark("gamepad")
     rows.append((f"{base}/op_layout", None, 2))
     extra += _widget(f"{base}/op_layout", [("width", 512), ("height", 28), ("flags", "pass_unhandled_to_focused_child"),
                                            ("bitmap", "bitmaps/option_bkds"), ("color", "#FF2896FF")],
                      [f'<child{attributes([("widget", f"{base}/layout_label")])}/>',
-                      f'<child{attributes([("widget", f"{base}/layout_spinner"), ("x", 320), ("y", 1)])}/>'])
+                      f'<child{attributes([("widget", f"{base}/layout_spinner"), ("x", 320), ("y", 1), ("platform", NOT_CONSOLE)])}/>',
+                      f'<child{attributes([("widget", f"{base}/layout_console_spinner"), ("x", 320), ("y", 1), ("platform", CONSOLE)])}/>'])
     extra += _widget(f"{base}/layout_label",
                      [("type", "text"), ("controller", 1), ("width", 300), ("height", 22), ("text", "BUTTON LAYOUT:"),
                       ("font", "ui\\large_ui"), ("color", "#FF2896FF"), ("text_x", 13), ("text_y", 4)], [])
-    extra += _widget(f"{base}/layout_spinner",
-                     [("type", "spinner"), ("left", 3), ("top", 2), ("width", 147), ("height", 20),
-                      ("flags", "pass_unhandled_to_focused_child left_right_tabs_items"),
-                      ("strings", "|".join(CONTROLLER_PRESETS)), ("font", "ui\\large_ui"), ("color", "#FF2896FF"),
-                      ("align", "center"), ("text_y", 1), ("header_bitmap", "bitmaps/arrow_sm_left"),
-                      ("footer_bitmap", "bitmaps/arrow_sm_right"), ("header_bounds", "7 -6 19 0"),
-                      ("footer_bounds", "7 150 19 156")], [])
+    for name, presets in (("layout_spinner", CONTROLLER_PRESETS), ("layout_console_spinner", CONTROLLER_PRESETS[:-1])):
+        extra += _widget(f"{base}/{name}",
+                         [("type", "spinner"), ("left", 3), ("top", 2), ("width", 147), ("height", 20),
+                          ("flags", "pass_unhandled_to_focused_child left_right_tabs_items"),
+                          ("strings", "|".join(presets)), ("font", "ui\\large_ui"), ("color", "#FF2896FF"),
+                          ("align", "center"), ("text_y", 1), ("header_bitmap", "bitmaps/arrow_sm_left"),
+                          ("footer_bitmap", "bitmaps/arrow_sm_right"), ("header_bounds", "7 -6 19 0"),
+                          ("footer_bounds", "7 150 19 156")], [])
     settings(GAMEPAD_ROWS, 3)
     mark("buttons")
     for index, label in enumerate(CONTROLLER_ACTIONS):
-        rows.append((f"{base}/op_button_{index + 1}", None, index + 2))
+        rows.append((f"{base}/op_button_{index + 1}", NOT_CONSOLE, index + 2))
         extra += _widget(f"{base}/op_button_{index + 1}",
                          [("width", 512), ("height", 28), ("flags", "pass_unhandled_to_focused_child"),
                           ("bitmap", "bitmaps/option_bkds"), ("color", "#FF2896FF")],
@@ -588,11 +878,14 @@ def _controls_rows() -> tuple:
     extra += _widget(f"{base}/button_value",
                      [("type", "text"), ("controller", 1), ("width", 147), ("height", 22), ("font", "ui\\large_ui"),
                       ("color", "#FF2896FF"), ("align", "center"), ("text_y", 3), ("text_flags", "no_focus_test")], [])
+    if gyro:
+        mark("gyro")
+        settings(GYRO_ROWS, 2)
     # (the settings' labels and helps, by label as the settings screens';
     # the other rows' helps are menu_functions.c's own)
     extra += _strings(f"{base}/labels", labels)
     extra += _strings(f"{base}/help_strings", [""] + helps)
-    return rows, extra
+    return _console_places(rows), extra
 
 
 # (the list's: its rows filled in and the help written each frame; on its
@@ -667,11 +960,16 @@ DELTA_PRIVACY = "delta_privacy_setup"
 CHUPATHINGY_ONLY = {
     DELTA_PRIVACY: {
         "screen": "delta_privacy_settings_screen",
+        # (not on the consoles, HALO_CONSOLE_NO_DELTA_PROFILE: its rows are
+        # not packed for them)
+        "consoles": False,
         "header": ("header_privacy", "chupathingy/delta_profile/header_privacy"),
         "spacing": 30,
+        # (the help line under the ten rows: the last, FRIENDS, ends at 371)
+        "help_top": 376,
         "rows": [
             ("SHARE MY PROFILE:", "network.share_profile", ON_OFF,
-             "Show your Delta name to Chupathingy players.", None),
+             "Show your verified Delta name to Chupathingy players.", None),
             ("RECORD GAMES I JOIN:", "network.report_joined_games", ON_OFF,
              "Report the games you join.", None),
             ("RECORD GAMES I HOST:", "network.report_hosted_games", ON_OFF,
@@ -689,15 +987,32 @@ CHUPATHINGY_ONLY = {
             ("SHOW PROFILE NAMES:", "display.profile_names", ON_OFF,
              "Show players by their Delta names.", None),
         ],
+        # (the friends' privacy, the site's friends.py: a list of its own,
+        # so every row keeps the page's spacing)
+        "views": [
+            ("friends", "FRIENDS", "Who can reach you and see you on Delta.", [
+                ("APPEAR OFFLINE:", "site.appear_offline", [("NO", "false"), ("YES", "true")],
+                 "Show as offline to your friends.", None),
+                ("FRIEND REQUESTS FROM:", "site.friend_requests",
+                 [("EVERYONE", "everyone"), ("FRIENDS+", "friends_of_friends"), ("NOBODY", "nobody")],
+                 "FRIENDS+ means your friends' friends too.", None),
+                ("WHO CAN JOIN ME:", "site.who_can_join",
+                 [("FRIENDS", "friends"), ("ANYONE", "anyone"), ("INVITE ONLY", "invite")],
+                 "Who can join your game from Delta.", None),
+                ("SHOW MY STATUS TO:", "site.clan_presence",
+                 [("FRIENDS", "friends"), ("FRIENDS+CLAN", "friends_and_clan")],
+                 "Who sees when you're on and what you play.", None),
+            ]),
+        ],
     },
 }
 
 
-def _xbox_prompt(button: str, x: int, word: str) -> list:
+def _xbox_prompt(button: str, x: int, word: str, platform=None) -> list:
     """a prompt laid out as the Xbox's: its button, then its word (the
     menus' own, chupathingy/prompts.xml, which a game's map has too)"""
-    return [f'<child{attributes([("widget", f"chupathingy/prompts/{button}"), ("x", x), ("y", 414)])}/>',
-            f'<child{attributes([("widget", f"chupathingy/prompts/{word}"), ("x", x + 22), ("y", 414)])}/>']
+    return [f'<child{attributes([("widget", f"chupathingy/prompts/{button}"), ("x", x), ("y", 414), ("platform", platform)])}/>',
+            f'<child{attributes([("widget", f"chupathingy/prompts/{word}"), ("x", x + 22), ("y", 414), ("platform", platform)])}/>']
 
 
 def chupathingy_settings_pages() -> list:
@@ -715,7 +1030,9 @@ def chupathingy_settings_pages() -> list:
             handlers = [*CONTROLS_LIST_HANDLERS, '<on event="x" run="port controls accept" back="true"/>',
                         '<on event="y" run="port controls defaults"/>']
             prompts = (_xbox_prompt("y", 60, "defaults") + _xbox_prompt("x", 215, "accept") +
-                       _xbox_prompt("b", 350, "cancel") + _xbox_prompt("a", 490, "change"))
+                       _xbox_prompt("b", 350, "cancel") +
+                       # (the consoles change no key or button here)
+                       _xbox_prompt("a", 490, "change", NOT_CONSOLE))
         else:
             spec = SCREENS.get(folder) or CHUPATHINGY_ONLY[folder]
             rows, _, _ = _setting_rows(base, spec)
@@ -767,6 +1084,7 @@ def replaced(folder: str) -> bool:
 # ---------- multiplayer (PLAN.md section 11)
 
 MT = "main_menu/multiplayer_type_select"
+PM = "main_menu/profile_manager"
 
 # strings added to the PC version's lists: (at, strings) of each list. Slayer's
 # kills to win goes up to 500, for big games (the Xbox editor's are
@@ -775,7 +1093,7 @@ MT = "main_menu/multiplayer_type_select"
 # in turn: menu_functions.c's gametype_option_help)
 SLAYER_EDIT = "main_menu/settings_select/multiplayer_setup/playlist_edit/slayer_edit"
 STRING_INSERTS = {
-    f"{PE}/profile_edit_options": [(10, ["PRIVACY", "INTERFACE", "CONTROLS", "DISPLAY", "AUDIO", "ONLINE"])],
+    f"{PE}/profile_edit_options": [(10, ["PRIVACY", "INTERFACE", "CONTROLS SETUP", "VIDEO SETUP", "AUDIO SETUP", "NETWORK SETUP"])],
     f"{SLAYER_EDIT}/var_kills_to_win": [(5, ["75", "100", "150", "200", "250", "500"])],
     f"{SLAYER_EDIT}/cap_slayer": [(11, [
         "Seventy-five kills to win.",
@@ -784,6 +1102,15 @@ STRING_INSERTS = {
         "Two hundred kills to win.",
         "Two hundred and fifty kills to win.",
         "Five hundred kills to win.",
+    ]), (26, [
+        # (the game modes layer's MODE, after TIME LIMIT's: docs/modes.md;
+        # menu_tags.c's EDITOR_*_HELP_* for the Xbox's menus)
+        "No mode. The game plays by the rules above.",
+        "SWAT. No shields, and one shot to the head kills.",
+    ])],
+    "main_menu/settings_select/multiplayer_setup/player_options_edit/cap_player_options": [(28, [
+        "The usual motion tracker and aim assist.",
+        "No motion tracker and no aim assist. A kill brings\\nyour health and shields back to full.",
     ])],
 }
 
@@ -814,6 +1141,11 @@ STRING_OVERRIDES.update({
         "Play the campaign with a\\nfriend in split screen.",
         "Set all the attributes for your \\nmultiplayer gametypes and\\nkeep them for future use.",
     ],
+    # (DIRECT IP: a game joined by its address, port/linux/game/
+    # direct_join.c. The PC version's PASSWORD row is RECENT, the addresses
+    # joined before: a system link join has no password)
+    f"{MT}/direct_ip/cap_direct_ip_options": ["Enter the host's address or name.", "Pick a server you joined before."],
+    f"{MT}/direct_ip/direct_ip_options": ["SERVER ADDRESS", "RECENT"],
     "main_menu/gametype_select/var_gametype_banks": ["STANDARD", "CUSTOM"],
     # (the PC's weapon sets, then the Xbox's NO GRENADES: menu_functions.c's
     # gametype_options maps them to the engine's)
@@ -859,6 +1191,26 @@ MAP_KIND_CHOOSER = "main_menu/new_select/list_item_0_map_kind"
 # changes to the PC version's widgets (by our names): attributes set, all
 # their handlers replaced, children added, game data inputs added
 WIDGET_PATCHES = {
+    # DIRECT IP's JOIN GAME (the PC version's said START GAME), and its
+    # PASSWORD row as RECENT (menu_functions.c's direct_ip_*)
+    f"{MT}/direct_ip/direct_ip_button_join": {"set": {"text": "JOIN GAME", "string_list": None,
+                                                         "string_index": None}},
+    f"{MT}/direct_ip/server_password_label": {"set": {"string_list": f"{MT}/direct_ip/direct_ip_options",
+                                                        "string_index": 1}},
+    # (the help line: menu_functions.c's direct_ip_update writes it, the
+    # strings' first line or how the join goes)
+    f"{MT}/direct_ip/direct_ip_help_text": {"set": {"string_list": None, "text_flags": "no_focus_test"}},
+    # (the values drawn as Server Setup's are: menu_functions.c sets them)
+    f"{MT}/direct_ip/server_address_value_label": {"set": {"controller": 1, "text_flags": "no_focus_test"}},
+    f"{MT}/direct_ip/server_password_value_label": {"set": {"font": "ui\\small_ui", "controller": 1,
+                                                              "text_flags": "no_focus_test"}},
+    # (the rows take A themselves: the PC version's value labels had it, which
+    # never have the focus here)
+    **{f"{MT}/direct_ip/op_{row}": {"handlers": [
+        '<on event="a" run="direct ip edit field"/>',
+        '<on event="start" run="direct ip edit field"/>',
+        '<on event="left_mouse" run="mouse emit accept event"/>',
+    ]} for row in ("server_address", "server_password")},
     # The host returns here after a round with no menu history. Back must
     # reopen the main menu when it closes the last screen, as the lobby does.
     f"{MT}/connected/connected_map_select_wrapper": {"set": {
@@ -880,6 +1232,11 @@ WIDGET_PATCHES = {
         "offsets": {f"{PE}/controller_setup_profile_item": (0, -166), f"{PE}/gamepads_profile_item": (0, 33),
                     f"{PE}/network_settings_profile_item": (0, -34)},
     },
+    # (SETUP beside OK and CANCEL: the way back to the setup screen, its
+    # widget port/assets/menus/chupathingy/setup_entry.xml's)
+    f"{PE}/profile_edit_button_bar": {"insert_before": {
+        f"{PE}/profile_edit_button_ok": ['<child widget="gearbox/setup_entry" x="250" y="1"/>'],
+    }},
     f"{PE}/controller_setup_profile_item": {"set": {"string_index": 12}, "handlers": [
         f'<on event="a" open="{PE}/{CONTROLS_SCREEN}/{CONTROLS_SPEC["screen"]}"/>',
         f'<on event="start" open="{PE}/{CONTROLS_SCREEN}/{CONTROLS_SPEC["screen"]}"/>',
@@ -892,6 +1249,12 @@ WIDGET_PATCHES = {
         f'<on event="start" open="{PE}/{CONTROLS_SCREEN}/{CONTROLS_SPEC["screen"]}"/>',
         '<on event="left_mouse" run="mouse emit accept event"/>',
     ]} for row in ("gamepads", "mouse_settings")},
+    # (ABOUT: the About screen, in the Guide: menu_functions.c's about_open)
+    f"{PE}/about_item": {"handlers": [
+        '<on event="a" run="port about open"/>',
+        '<on event="start" run="port about open"/>',
+        '<on event="left_mouse" run="mouse emit accept event"/>',
+    ]},
     f"{PE}/audio_settings_profile_item": {"set": {"string_index": 14}},
     # (the profile settings' picture: on CONTROLS' row, the profile's
     # button settings, BITMAP_FRAMES; menu_functions.c's
@@ -959,6 +1322,18 @@ WIDGET_PATCHES = {
             f'<child widget="main_menu/settings_select/multiplayer_setup/item_options_edit/op_primary_weapon" x="54" y="223"/>',
             f'<child widget="main_menu/settings_select/multiplayer_setup/item_options_edit/op_secondary_weapon" x="54" y="253"/>',
         ]}},
+    # (the game modes layer's rows, docs/modes.md: Slayer's MODE under TIME
+    # LIMIT, the player options' HARDCORE under SUICIDE PENALTY)
+    "main_menu/settings_select/multiplayer_setup/playlist_edit/slayer_edit/slayer_options_menu": {"insert_before": {
+        "main_menu/settings_select/multiplayer_setup/playlist_edit/slayer_edit/slayer_button_bar": [
+            '<child widget="main_menu/settings_select/multiplayer_setup/playlist_edit/slayer_edit/op_mode" x="54" y="253"/>',
+        ]}},
+    # (a ninth row: the help text and the buttons move down to make room)
+    "main_menu/settings_select/multiplayer_setup/player_options_edit/player_options_menu": {"insert_before": {
+        "main_menu/settings_select/multiplayer_setup/player_options_edit/player_button_bar": [
+            '<child widget="main_menu/settings_select/multiplayer_setup/player_options_edit/op_hardcore" x="54" y="313"/>',
+        ]}, "offsets": {"main_menu/settings_select/multiplayer_setup/player_options_edit/player_button_bar": (0, 430)}},
+    "main_menu/settings_select/multiplayer_setup/player_options_edit/player_options_help": {"set": {"top": 350}},
     # (the PC's Vehicles row's Start opened Item Options)
     "main_menu/settings_select/multiplayer_setup/playlist_edit/playlist_edit_vehicles_list_item": {"handlers": [
         '<on event="a" open="main_menu/settings_select/multiplayer_setup/vehicle_options_edit/vehicle_options_screen"/>',
@@ -973,6 +1348,19 @@ WIDGET_PATCHES = {
         f"{MT}/join_game/join_game_button_refresh": f"{MT}/join_game/button_clipboard",
         f"{MT}/join_game/join_game_button_update": f"{MT}/join_game/join_game_button_refresh",
     }},
+    # (the profile's "Delta:" line under the Spartan, and DELTA, Delta
+    # Profile, between DELETE and OK: their widgets are _profile_manager_extras';
+    # the buttons narrower to fit five)
+    f"{PM}/player_profile_extended_desc": {"children": [
+        f'<child widget="{PM}/delta_line" x="428" y="296"/>',
+    ]},
+    f"{PM}/profile_manager_button_bar": {
+        "insert_before": {f"{PM}/profile_manager_button_ok": [
+            f'<child widget="{PM}/profile_manager_button_delta" x="246" y="1"/>']},
+        "offsets": {f"{PM}/profile_manager_button_new": (6, 1), f"{PM}/profile_manager_button_delete": (126, 1),
+                    f"{PM}/profile_manager_button_ok": (366, 1), "common_button_back": (486, 1)},
+    },
+    **{f"{PM}/profile_manager_button_{name}": {"set": {"width": 116}} for name in ("new", "delete", "ok")},
 }
 
 # frames added after a PC bitmap's (by our names): (the Xbox map's bitmap,
@@ -1010,10 +1398,18 @@ TITLES = {
     f"{MT}/server_settings/header_host_options": "HOST OPTIONS",
 }
 
+# the titles of the Chupathingy menus' own screens, which their files name
+# (port/assets/menus/chupathingy/delta_profile.xml): drawn as TITLES are
+CHUPATHINGY_TITLES = {
+    "chupathingy/delta_profile/header_delta_profile": "DELTA PROFILE",
+    "chupathingy/delta_profile/header_privacy": "PRIVACY",
+}
+
 
 def title_backdrop(width: float) -> str:
     """a header's dark backdrop, as the PC headers' redraws have it, for text
-    width units wide (the text is set over it in OpenCE: ce_menus.py)"""
+    width units wide (the text is set over it in Cyborg Interface Gothic:
+    ce_menus.py)"""
     return "\n".join([
         '<svg xmlns="http://www.w3.org/2000/svg" width="512" height="64" viewBox="0 0 512 64">',
         "  <defs>",
@@ -1329,7 +1725,7 @@ HOST_OPTIONS = {
     "header": ("header_host_options", f"{MT}/server_settings/header_host_options"),
     "spacing": 30,
     "rows": [
-        ("TEAM SWITCHING:", "network.team_change", [("BALANCED", "balanced"), ("ALLOW", "allow"), ("OFF", "off")],
+        ("TEAM SWITCHING:", "network.team_change", [("OFF", "off"), ("BALANCED", "balanced"), ("ALLOW", "allow")],
          "When players can change teams.",
          None),
         ("TEAM SWITCH MARGIN:", "network.team_change_margin", [(str(count), str(count)) for count in range(17)],
@@ -1339,8 +1735,12 @@ HOST_OPTIONS = {
         ("MOUSE AIM ASSIST:", "network.block_mouse_aim_assist", [("ALLOWED", "false"), ("BLOCKED", "true")],
          "Allow or block aim assist for mouse players.",
          None),
-        ("PORT:", "network.tunnel_port", [("AUTO", "0")] + [(str(port), str(port)) for port in range(2302, 2311)],
-         "The UDP port for internet play. Applies on restart.",
+        ("PLAYER NAMES:", "network.allow_player_names", [("OFF", "false"), ("ALLOWED", "true")],
+         "Let players show names above heads.\nOff, as on the Xbox.", None),
+        ("FOLLOW CAMERA:", "network.allow_follow_camera", [("OFF", "false"), ("ALLOWED", "true")],
+         "Let players watch others while they wait to respawn.", None),
+        ("PORT:", "network.tunnel_port", [("RANDOM", "0")] + [(str(port), str(port)) for port in range(2302, 2311)],
+         "The UDP port for hosting. Forward it if friends can't join.",
          None),
     ],
 }
@@ -1608,6 +2008,45 @@ def _item_options_extras() -> list:
     return lines
 
 
+SLAYER_EDIT_BASE = "main_menu/settings_select/multiplayer_setup/playlist_edit/slayer_edit"
+PLAYER_OPTIONS_BASE = "main_menu/settings_select/multiplayer_setup/player_options_edit"
+
+
+def _mode_row(base: str, key: str, label: str, strings: list) -> list:
+    """one option row of the game modes layer's (docs/modes.md), in the
+    screen's own geometry: its label (a string list of its own), and a
+    spinner the game fills by name (menu_functions.c's gametype_options)"""
+    lines = _widget(f"{base}/op_{key}", [("width", 512), ("height", 28),
+                                          ("flags", "pass_unhandled_to_focused_child"),
+                                          ("bitmap", "bitmaps/option_bkds"), ("color", "#FF2896FF")],
+                    [f'<child widget="{base}/{key}_label"/>',
+                     f'<child widget="{base}/{key}_spinner" x="320" y="1"/>'])
+    lines += _widget(f"{base}/{key}_label", [("type", "text"), ("controller", 1), ("width", 300), ("height", 22),
+                                              ("string_list", f"{base}/{key}_labels"), ("font", "ui\\large_ui"),
+                                              ("color", "#FF2896FF"), ("text_x", 13), ("text_y", 4)], [])
+    lines += _widget(f"{base}/{key}_spinner",
+                     [("type", "spinner"), ("left", 2), ("top", 2), ("width", 148), ("height", 20),
+                      ("flags", "pass_unhandled_to_focused_child left_right_tabs_items"),
+                      ("string_list", f"{base}/var_{key}"), ("font", "ui\\large_ui"), ("color", "#FF2896FF"),
+                      ("align", "center"), ("text_y", 4), ("list_flags", "items_from_strings"),
+                      ("header_bitmap", "bitmaps/arrow_sm_left"), ("footer_bitmap", "bitmaps/arrow_sm_right"),
+                      ("header_bounds", "7 -6 19 0"), ("footer_bounds", "7 150 19 156")],
+                     ['<on event="left_mouse" run="mouse spinner 1wide click"/>'])
+    lines += _strings(f"{base}/{key}_labels", [label])
+    lines += _strings(f"{base}/var_{key}", strings)
+    return lines
+
+
+def _slayer_mode_extras() -> list:
+    """the Slayer rules screen's MODE row (NONE, SWAT: docs/modes.md)"""
+    return _mode_row(SLAYER_EDIT_BASE, "mode", "MODE:", ["NONE", "SWAT"])
+
+
+def _player_hardcore_extras() -> list:
+    """the player options screen's HARDCORE row (OFF, ON)"""
+    return _mode_row(PLAYER_OPTIONS_BASE, "hardcore", "HARDCORE:", ["OFF", "ON"])
+
+
 def _map_kind() -> list:
     """the map lists' first row (New Game's and the Map screen's), as the
     gametype list's chooser: a spinner of SINGLEPLAYER or MULTIPLAYER maps,
@@ -1627,6 +2066,23 @@ def _map_kind() -> list:
     return lines
 
 
+def _profile_manager_extras() -> list:
+    """the profile manager's widgets of the port's (WIDGET_PATCHES places
+    them): a Halo profile's "Delta:" line (menu_functions.c), and DELTA,
+    Delta Profile (port/linux/game/profile_screen.c; hidden with
+    display.delta_profile or without a game list: menu_functions.c)"""
+    lines = _widget(f"{PM}/delta_line", [("type", "text"), ("controller", 1), ("width", 150), ("height", 20),
+                                         ("font", "ui\\small_ui"), ("color", "#FF2896FF"), ("align", "center")], [])
+    lines += _widget(f"{PM}/profile_manager_button_delta",
+                     [("type", "text"), ("width", 116), ("height", 24), ("bitmap", "bitmaps/text_button_background"),
+                      ("text", "DELTA"), ("font", "ui\\small_ui"), ("color", "#FFFFFFFF"), ("align", "center"),
+                      ("text_y", 2)],
+                     ['<on event="a" run="port delta profile open"/>',
+                      '<on event="start" run="port delta profile open"/>',
+                      '<on event="left_mouse" run="port delta profile open"/>'])
+    return lines
+
+
 def multiplayer_files() -> dict:
     """the port's multiplayer widgets: the browser's additions, the server
     settings, the lobby"""
@@ -1640,7 +2096,23 @@ def multiplayer_files() -> dict:
         f"{MT}/coop".replace("/", ".") + ".xml": head + _coop() + ["</menus>", ""],
         "main_menu/new_select".replace("/", ".") + ".port.xml": head + _map_kind() + ["</menus>", ""],
         "main_menu/settings_select/multiplayer_setup/item_options_edit".replace("/", ".") + ".port.xml": head + _item_options_extras() + ["</menus>", ""],
+        SLAYER_EDIT_BASE.replace("/", ".") + ".port.xml": head + _slayer_mode_extras() + ["</menus>", ""],
+        PLAYER_OPTIONS_BASE.replace("/", ".") + ".port.xml": head + _player_hardcore_extras() + ["</menus>", ""],
     }
 
 
 REPLACED_FOLDERS = [f"{MT}/server_settings"]
+
+
+def generated_files() -> dict:
+    """every file the rows here make, by its path in port/assets/menus, as
+    tools/ce_menus.py --settings writes it (tools/test_settings_generated.py
+    checks the committed ones are the same)"""
+    files = {f"ce/{name}": "\n".join(lines) for name, lines in [*settings_files().items(),
+                                                                 *multiplayer_files().items()]}
+    files["ce/main_menu.profile_manager.port.xml"] = "\n".join(
+        ['<?xml version="1.0" encoding="UTF-8"?>',
+         "<!-- The port's widgets of the profile manager, in the PC version's style (tools/port_settings.py) -->",
+         "<menus>", *_profile_manager_extras(), "</menus>", ""])
+    files["chupathingy/settings_pages.xml"] = "\n".join(chupathingy_settings_pages())
+    return files

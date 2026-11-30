@@ -2,15 +2,32 @@
 <!-- The Chupathingy menus' main menu (display.menus = "chupathingy"): the
 Xbox's, in its own look, with the PC version's PROFILES and QUIT added as
 rows like the others. CAMPAIGN and MULTIPLAYER open the Xbox's screens;
-PROFILES, SETTINGS and QUIT the PC version's, which the Xbox has not. -->
+PROFILES, SETTINGS and QUIT the PC version's, which the Xbox has not. With
+delta.menu_item, DELTA before QUIT opens DELTA on PARTY (its row is below,
+put in the list by menu_tags.c, as in Gearbox's; its picture:
+tools/delta_menu_art.py). -->
 <menus>
 	<widget name="chupathingy/main_menu" width="640" height="480" flags="pass_unhandled_to_focused_child">
 		<on event="created" run="main menu intialize" label="ring_loop"/>
 		<on event="back" open="chupathingy/quit_screen"/>
 		<on event="b" open="chupathingy/quit_screen"/>
-		<child widget="main_menu/halo_logo" y="28"/>
+		<child widget="main_menu/halo_logo" y="28" platform="console"/>
+		<child widget="chupathingy/main_menu_logo" y="28" platform="desktop android switch"/>
 		<child widget="chupathingy/main_menu_list"/>
 		<child widget="main_menu/build_number" x="450" y="400"/>
+	</widget>
+	<!-- (the Halo logo, as ui.map has it, and duct tape over it: the Konami
+	code on this menu puts the tape on or takes it off, and
+	display.duct_tape_logo keeps it; "port duct tape logo", menu_functions.c.
+	duct_tape__0.png is the tape of chupathingy.org's logo alone, cut out
+	where it covers the Halo logo: the logo under it is the player's own) -->
+	<bitmap name="chupathingy/main_menu/duct_tape" platform="desktop android switch">
+		<frame png="chupathingy/main_menu/duct_tape__0.png" width="640" height="256"/>
+	</bitmap>
+	<widget name="chupathingy/main_menu_logo" controller="1" width="640" height="256" platform="desktop android switch">
+		<data input="port duct tape logo"/>
+		<widget name="chupathingy/main_menu_logo_halo" width="640" height="256" bitmap="ui\shell\main_menu\halo_logo"/>
+		<widget name="chupathingy/main_menu_logo_tape" width="640" height="256" bitmap="chupathingy/main_menu/duct_tape"/>
 	</widget>
 	<widget name="chupathingy/main_menu_list" type="column_list" width="640" height="480" flags="pass_unhandled_to_focused_child up_down_tabs_items" description="main_menu/main_menu_list_ext_desc">
 		<data input="main menu fake animate"/>
@@ -43,6 +60,16 @@ PROFILES, SETTINGS and QUIT the PC version's, which the Xbox has not. -->
 	<widget name="chupathingy/main_menu_quit" type="text" width="256" height="33" bitmap="main_menu/menu_quit">
 		<on event="a" open="chupathingy/quit_screen"/>
 		<on event="start" open="chupathingy/quit_screen"/>
+		<on event="left_mouse" run="mouse emit accept event"/>
+	</widget>
+	<!-- (DELTA: start a party, invite friends, bring them to your game) -->
+	<bitmap name="chupathingy/main_menu/menu_delta" platform="desktop android">
+		<frame png="chupathingy/main_menu/menu_delta__0.png" width="256" height="64"/>
+		<frame png="chupathingy/main_menu/menu_delta__1.png" width="256" height="64"/>
+	</bitmap>
+	<widget name="chupathingy/main_menu_delta" type="text" width="256" height="33" bitmap="chupathingy/main_menu/menu_delta" platform="desktop android">
+		<on event="a" run="port delta open"/>
+		<on event="start" run="port delta open"/>
 		<on event="left_mouse" run="mouse emit accept event"/>
 	</widget>
 	<!-- (the PC version's SETTINGS, its screen in the Xbox's look) -->

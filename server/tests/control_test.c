@@ -17,7 +17,7 @@ failure.
 
 #include "../src/command_line.h"
 #include "../src/server_config.h"
-#include "../src/server_names.h"
+#include "../../port/linux/src/server_names.h"
 #include "../platform/control_protocol.h"
 #include "../platform/control_web.h"
 #include "../platform/control_roles.h"
@@ -188,6 +188,15 @@ static void test_command_line(void)
 	CHECK(command_line_map_name_valid("timberland@ce"));
 	CHECK(command_line_map_name_valid("phoenix3_15@md"));
 	CHECK(command_line_map_name_valid("a-b.c"));
+	/* (an MCC map's level name: mcc_maps\<map> or mcc_maps\<package>\<map>) */
+	CHECK(command_line_map_name_valid("mcc_maps\\1234567\\gephyrophobia"));
+	CHECK(command_line_map_name_valid("MCC_maps\\my pack\\b30_evolved"));
+	CHECK(command_line_map_name_valid("mcc_maps\\gephyrophobia"));
+	CHECK(!command_line_map_name_valid("mcc_maps\\"));
+	CHECK(!command_line_map_name_valid("mcc_maps\\a\\b\\c"));
+	CHECK(!command_line_map_name_valid("mcc_maps\\..\\x"));
+	CHECK(!command_line_map_name_valid("mcc_maps\\a\\\\b"));
+	CHECK(!command_line_map_name_valid("mcc_maps\\a/b"));
 	CHECK(!command_line_map_name_valid(""));
 	CHECK(!command_line_map_name_valid("@ce"));
 	CHECK(!command_line_map_name_valid("../ui"));
@@ -202,7 +211,24 @@ static void test_command_line(void)
 	CHECK(!command_line_map_name_valid("@cex"));
 	CHECK(!command_line_map_name_valid("a@c-x"));
 	CHECK(!command_line_map_name_valid("a@b@cex"));
-	CHECK(!command_line_map_name_valid("a b"));
+	/* (every name Halo PC takes: control_test's are HaloNet's) */
+	CHECK(command_line_map_name_valid("a b"));
+	CHECK(command_line_map_name_valid("bigassv2,104@ce"));
+	CHECK(command_line_map_name_valid("skedar v2@ce"));
+	CHECK(command_line_map_name_valid("[h3]_sandtrap@ce"));
+	CHECK(command_line_map_name_valid("h3 foundry@ce"));
+	CHECK(command_line_map_name_valid("a'b&c!#$%^~{}=+;@ce"));
+	CHECK(!command_line_map_name_valid(" a@ce"));
+	CHECK(!command_line_map_name_valid("a @ce"));
+	CHECK(!command_line_map_name_valid("a:b@ce"));
+	CHECK(!command_line_map_name_valid("a\"b@ce"));
+	CHECK(!command_line_map_name_valid("a|b"));
+	CHECK(!command_line_map_name_valid("a*b"));
+	CHECK(!command_line_map_name_valid("a\tb"));
+	CHECK(!command_line_map_name_valid(".."));
+	CHECK(!command_line_map_name_valid("con@ce"));
+	CHECK(!command_line_map_name_valid("com1"));
+	CHECK(command_line_map_name_valid("console@ce"));
 
 	CHECK(command_line_server_name_valid("[D] Slayer"));
 	CHECK(command_line_server_name_valid("123456789012345"));
@@ -705,6 +731,20 @@ static void test_limiter(void)
 	for (index = 0; index < 100; index++)
 		taken += control_limiter_take_check(&limiter, 9062);
 	CHECK(taken == CONTROL_LIMITER_CHECK_BURST);
+	/* the reserve: an address with wrong tries lately leaves the last few
+	checks to the others */
+	control_limiter_initialize(&limiter);
+	control_limiter_failed(&limiter, one, 20000);
+	taken = 0;
+	for (index = 0; index < 100; index++)
+		taken += control_limiter_take_check_from(&limiter, one, 20000);
+	CHECK(taken == CONTROL_LIMITER_CHECK_BURST - CONTROL_LIMITER_CHECK_RESERVE);
+	taken = 0;
+	for (index = 0; index < 100; index++)
+		taken += control_limiter_take_check_from(&limiter, two, 20000);
+	CHECK(taken == CONTROL_LIMITER_CHECK_RESERVE);
+	/* (once its window is over, it is clean again) */
+	CHECK(control_limiter_take_check_from(&limiter, one, 20000 + CONTROL_LIMITER_WINDOW_SECONDS));
 	/* many addresses: the table is not overrun, and the blocked stay so */
 	control_limiter_initialize(&limiter);
 	for (index = 0; index < CONTROL_LIMITER_FAILURES; index++)
@@ -734,6 +774,14 @@ static void test_log(void)
 	CHECK(!strcmp(out, "10.04.26 12:34:56  version 01.10.12.2276 v1.2.3.4 1.2.3.4.5"));
 	control_log_scrub("peer [2001:db8::1]:2302 and [::1]:5 and fe80::1 and 2001:db8:0:0:0:0:0:2", out, sizeof(out));
 	CHECK(!strcmp(out, "peer [addr#hidden]:2302 and [::1]:5 and fe80::1 and addr#hidden"));
+	/* (IPv4-mapped IPv6: hidden whole, unless the IPv4 address is local) */
+	control_log_scrub("from [::ffff:8.8.4.4]:2302 ::FFFF:203.0.113.9 ::ffff:192.168.1.5 ::ffff:127.0.0.1", out,
+		sizeof(out));
+	CHECK(!strcmp(out, "from [addr#hidden]:2302 addr#hidden ::ffff:192.168.1.5 ::ffff:127.0.0.1"));
+	control_log_scrub("::8.8.8.8 and 64:ff9b::8.8.8.8 and 2001:db8::1.2", out, sizeof(out));
+	CHECK(!strcmp(out, "addr#hidden and addr#hidden and addr#hidden.2"));
+	control_log_scrub("fe80::10.0.0.1 12:34:56.789", out, sizeof(out));
+	CHECK(!strcmp(out, "fe80::10.0.0.1 12:34:56.789"));
 	control_log_scrub("addr#3f2a9c joined; a\x01" "b\xc3\xa9", out, sizeof(out));
 	CHECK(!strcmp(out, "addr#3f2a9c joined; a?b??"));
 	control_log_scrub("1.2.3.4", out, 5);
@@ -815,6 +863,17 @@ static void test_web_requests(void)
 		&status) == CONTROL_PARSE_DONE && request.proxied && !request.https);
 	CHECK(parse("GET / HTTP/1.1\r\nHost: x\r\nX-Forwarded-For: 192.0.2.1\r\n\r\n", &request, &status) ==
 		CONTROL_PARSE_DONE && request.proxied && !request.https);
+	CHECK(!strcmp(request.forwarded_for, "192.0.2.1"));
+	/* (X-Forwarded-For's last address, the nearest proxy's: an earlier one
+	the client may have written itself) */
+	CHECK(parse("GET / HTTP/1.1\r\nHost: x\r\nX-Forwarded-For: 10.0.0.1, 203.0.113.7 \r\n\r\n", &request,
+		&status) == CONTROL_PARSE_DONE && !strcmp(request.forwarded_for, "203.0.113.7"));
+	CHECK(parse("GET / HTTP/1.1\r\nHost: x\r\nX-Forwarded-For: 1.1.1.1\r\nX-Forwarded-For: 2001:db8::5\r\n\r\n",
+		&request, &status) == CONTROL_PARSE_DONE && !strcmp(request.forwarded_for, "2001:db8::5"));
+	CHECK(parse("GET / HTTP/1.1\r\nHost: x\r\nX-Forwarded-For: 1.1.1.1, unknown\r\n\r\n", &request, &status) ==
+		CONTROL_PARSE_DONE && !request.forwarded_for[0]);
+	CHECK(parse("GET / HTTP/1.1\r\nHost: x\r\nX-Forwarded-For: 1.1.1.1,\r\n\r\n", &request, &status) ==
+		CONTROL_PARSE_DONE && !request.forwarded_for[0]);
 	CHECK(parse("GET / HTTP/1.1\r\nHost: x\r\nSec-Fetch-Site: cross-site\r\n\r\n", &request, &status) ==
 		CONTROL_PARSE_DONE && request.cross_site);
 	CHECK(parse("GET / HTTP/1.1\r\nHost: x\r\nSec-Fetch-Site: none\r\n\r\n", &request, &status) ==
@@ -985,6 +1044,34 @@ static void test_web_headers(void)
 	CHECK(strstr(headers, "Cache-Control: no-store\r\n") && strstr(headers, "X-Content-Type-Options: nosniff\r\n"));
 }
 
+/* the names an operator listed (HALO_DEDICATED_CONTROL_HOSTS) */
+static void test_hosts(void)
+{
+	const char *list = "panel.example.org, 203.0.113.9:8443 ,[2001:db8::1]";
+
+	CHECK(control_host_allowed("panel.example.org", list, 0));
+	CHECK(control_host_allowed("PANEL.example.org:443", list, 0));
+	CHECK(control_host_allowed("203.0.113.9:8443", list, 0));
+	CHECK(!control_host_allowed("203.0.113.9", list, 0));
+	CHECK(!control_host_allowed("203.0.113.9:8080", list, 0));
+	CHECK(control_host_allowed("[2001:db8::1]:8080", list, 0));
+	/* (another site's name, pointed at this machine: DNS rebinding) */
+	CHECK(!control_host_allowed("attacker.example:8080", list, 1));
+	CHECK(!control_host_allowed("panel.example.org.attacker.example", list, 1));
+	CHECK(!control_host_allowed("panel.example.org:", list, 0));
+	CHECK(!control_host_allowed("panel.example.org:80a", list, 0));
+	CHECK(!control_host_allowed("example.org", list, 0));
+	CHECK(!control_host_allowed("", list, 1));
+	/* (this machine's own names: an SSH tunnel's) */
+	CHECK(control_host_allowed("localhost:8080", list, 1));
+	CHECK(control_host_allowed("127.0.0.1:8080", list, 1));
+	CHECK(control_host_allowed("[::1]:8080", list, 1));
+	CHECK(!control_host_allowed("localhost:8080", list, 0));
+	CHECK(!control_host_allowed("localhost.attacker.example", list, 1));
+	CHECK(!control_host_allowed("panel.example.org", "", 0));
+	CHECK(!control_host_allowed("panel.example.org", NULL, 0));
+}
+
 static void test_web_files(void)
 {
 	static const char *const outside[] = {
@@ -1060,6 +1147,9 @@ static void test_roles(void)
 	CHECK(control_command_permission("sv_status", &changes) == CONTROL_PERMISSION_VIEW && !changes);
 	CHECK(control_command_permission("sv_kick 3", &changes) == CONTROL_PERMISSION_KICK && changes);
 	CHECK(control_command_permission("sv_warn 3 \"stop that\"", &changes) == CONTROL_PERMISSION_WARN && changes);
+	/* (what the server refused of a player: a moderator's to read, changing nothing) */
+	CHECK(control_command_permission("sv_evidence", &changes) == CONTROL_PERMISSION_WARN && !changes);
+	CHECK(control_command_permission("sv_evidence 3", &changes) == CONTROL_PERMISSION_WARN && !changes);
 	CHECK(control_command_permission("sv_ban 3 2h", NULL) == CONTROL_PERMISSION_BAN_TIMED);
 	CHECK(control_command_permission("sv_ban 3 7d", NULL) == CONTROL_PERMISSION_BAN_TIMED);
 	CHECK(control_command_permission("sv_ban 3 1w", NULL) == CONTROL_PERMISSION_BAN_TIMED);
@@ -1082,7 +1172,13 @@ static void test_roles(void)
 	CHECK(control_command_permission("sv_link", NULL) == CONTROL_PERMISSION_ROLES);
 	CHECK(control_command_permission("sv_admin_add x", NULL) == CONTROL_PERMISSION_CONSOLE);
 	CHECK(control_command_permission("sv_account_invite owner", NULL) == CONTROL_PERMISSION_CONSOLE);
-	CHECK(!control_command_permission("sv_nothing", NULL));
+	CHECK(control_command_permission("sv_welcome", &changes) == CONTROL_PERMISSION_VIEW && !changes);
+	CHECK(control_command_permission("sv_welcome \"hi there\"", &changes) == CONTROL_PERMISSION_SETTINGS && changes);
+	CHECK(control_command_permission("sv_welcome off", &changes) == CONTROL_PERMISSION_SETTINGS && changes);
+	/* (denied by default: a command the table leaves out is the console's) */
+	CHECK(control_command_permission("sv_nothing", &changes) == CONTROL_PERMISSION_CONSOLE && !changes);
+	CHECK(control_command_permission("sv_nothing x y", NULL) == CONTROL_PERMISSION_CONSOLE);
+	CHECK(!(control_role_permissions(CONTROL_ROLE_OWNER) & CONTROL_PERMISSION_CONSOLE));
 	CHECK(!control_command_permission("", NULL) && !control_command_permission("# a comment", NULL));
 	CHECK(!control_command_permission("sv_kick \"unclosed", NULL));
 
@@ -1136,6 +1232,15 @@ static void test_roles(void)
 		CHECK(control_moderator_parse(line, &back, &reason) == 1 && back.role == CONTROL_ROLE_OWNER &&
 			!memcmp(back.key, key, 32) && !strcmp(back.name, "Milenko"));
 	}
+	/* (a Delta account's line: 32 hex digits, back the same) */
+	CHECK(control_moderator_parse("moderator 31ea6b25b20006a252c816cd2077ff5b Zatchbot", &moderator, &reason) == 1 &&
+		moderator.account && moderator.key[0] == 0x31 && moderator.key[15] == 0x5b && !moderator.key[16] &&
+		!strcmp(moderator.name, "Zatchbot"));
+	CHECK(control_moderator_line(&moderator, line, sizeof(line)) > 0 &&
+		!strcmp(line, "moderator 31ea6b25b20006a252c816cd2077ff5b Zatchbot"));
+	CHECK(control_moderator_parse("moderator 31ea6b25b20006a252c816cd2077ff5 x", &moderator, &reason) < 0);
+	CHECK(control_moderator_parse("moderator 31ea6b25b20006a252c816cd2077ffzz x", &moderator, &reason) < 0);
+	moderator.account = 0;
 	moderator.role = CONTROL_ROLE_NONE;
 	CHECK(control_moderator_line(&moderator, line, sizeof(line)) < 0);
 	/* (random lines: never more than the line, never a crash) */
@@ -1325,21 +1430,53 @@ static void test_accounts(void)
 	/* one account's backoff: five wrong, a minute locked, doubling to an
 	hour; a right one clears it */
 	memset(&backoff, 0, sizeof(backoff));
-	for (index = 0; index < CONTROL_ACCOUNT_FAILURES - 1; index++)
 	{
-		control_backoff_failed(&backoff, 100);
-		CHECK(control_backoff_allowed(&backoff, 100, &retry));
+		static const uint8_t here[16] = { 1 };
+		static const uint8_t there[16] = { 2 };
+
+		for (index = 0; index < CONTROL_ACCOUNT_FAILURES - 1; index++)
+		{
+			control_backoff_failed(&backoff, here, 100);
+			CHECK(control_backoff_allowed(&backoff, here, 100, &retry));
+		}
+		control_backoff_failed(&backoff, here, 100);
+		CHECK(!control_backoff_allowed(&backoff, here, 100, &retry) && retry == CONTROL_ACCOUNT_LOCK_SECONDS);
+		CHECK(control_backoff_locked(&backoff, 100));
+		/* (locked for that source alone: the owner elsewhere still logs in) */
+		CHECK(control_backoff_allowed(&backoff, there, 100, &retry));
+		CHECK(control_backoff_allowed(&backoff, here, 100 + CONTROL_ACCOUNT_LOCK_SECONDS, &retry));
+		CHECK(!control_backoff_locked(&backoff, 100 + CONTROL_ACCOUNT_LOCK_SECONDS));
+		control_backoff_failed(&backoff, here, 200);
+		CHECK(!control_backoff_allowed(&backoff, here, 200, &retry) && retry == 2 * CONTROL_ACCOUNT_LOCK_SECONDS);
+		for (index = 0; index < 20; index++)
+			control_backoff_failed(&backoff, here, 300);
+		CHECK(!control_backoff_allowed(&backoff, here, 300, &retry) && retry == CONTROL_ACCOUNT_LOCK_MAXIMUM);
+		control_backoff_succeeded(&backoff, there);
+		CHECK(!control_backoff_allowed(&backoff, here, 300, &retry));
+		control_backoff_succeeded(&backoff, here);
+		CHECK(control_backoff_allowed(&backoff, here, 300, &retry));
+		/* failures decay: four, a quiet while, four more: never locked */
+		for (index = 0; index < CONTROL_ACCOUNT_FAILURES - 1; index++)
+			control_backoff_failed(&backoff, here, 1000);
+		for (index = 0; index < CONTROL_ACCOUNT_FAILURES - 1; index++)
+			control_backoff_failed(&backoff, here, 1000 + CONTROL_ACCOUNT_DECAY_SECONDS);
+		CHECK(control_backoff_allowed(&backoff, here, 1000 + CONTROL_ACCOUNT_DECAY_SECONDS, &retry));
+		/* many sources: the table is not overrun, and the locked stay so */
+		control_backoff_clear(&backoff);
+		for (index = 0; index < CONTROL_ACCOUNT_FAILURES; index++)
+			control_backoff_failed(&backoff, here, 5000);
+		for (index = 0; index < 500; index++)
+		{
+			uint8_t source[16] = { 9 };
+
+			source[14] = (uint8_t)(index >> 8);
+			source[15] = (uint8_t)index;
+			control_backoff_failed(&backoff, source, 5001);
+		}
+		CHECK(!control_backoff_allowed(&backoff, here, 5002, &retry));
+		control_backoff_clear(&backoff);
+		CHECK(control_backoff_allowed(&backoff, here, 5002, &retry) && !control_backoff_locked(&backoff, 5002));
 	}
-	control_backoff_failed(&backoff, 100);
-	CHECK(!control_backoff_allowed(&backoff, 100, &retry) && retry == CONTROL_ACCOUNT_LOCK_SECONDS);
-	CHECK(control_backoff_allowed(&backoff, 100 + CONTROL_ACCOUNT_LOCK_SECONDS, &retry));
-	control_backoff_failed(&backoff, 200);
-	CHECK(!control_backoff_allowed(&backoff, 200, &retry) && retry == 2 * CONTROL_ACCOUNT_LOCK_SECONDS);
-	for (index = 0; index < 20; index++)
-		control_backoff_failed(&backoff, 300);
-	CHECK(!control_backoff_allowed(&backoff, 300, &retry) && retry == CONTROL_ACCOUNT_LOCK_MAXIMUM);
-	control_backoff_succeeded(&backoff);
-	CHECK(control_backoff_allowed(&backoff, 300, &retry));
 }
 
 /* ---------- request bodies of string fields (control_parse_fields) */
@@ -1394,6 +1531,21 @@ static void test_server_config(int rounds)
 	CHECK(!server_playlist_parse("bloodgulch\n", 11, 1, &playlist, error, sizeof(error)) && strstr(error, "line 1"));
 	CHECK(!server_playlist_parse("../x slayer\n", 12, 1, &playlist, error, sizeof(error)));
 	CHECK(!server_playlist_parse("a b c\n", 6, 1, &playlist, error, sizeof(error)));
+	/* (a map's name with a space in quotes, written back so) */
+	{
+		const char *quoted = "\"skedar v2@ce\" slayer # HaloNet's\n\"a#b@ce\"\tctf\nbigassv2,104@ce king\n";
+
+		CHECK(server_playlist_parse(quoted, strlen(quoted), 1, &playlist, error, sizeof(error)) && playlist.count == 3 &&
+			!strcmp(playlist.entries[0].map, "skedar v2@ce") && !strcmp(playlist.entries[1].map, "a#b@ce") &&
+			!strcmp(playlist.entries[1].game_type, "ctf") && !strcmp(playlist.entries[2].map, "bigassv2,104@ce"));
+		CHECK(server_playlist_format(&playlist, "quoted", text, sizeof(text)) > 0 && strstr(text, "\"skedar v2@ce\""));
+		CHECK(server_playlist_parse(text, strlen(text), 1, &back, error, sizeof(error)) &&
+			!memcmp(&back, &playlist, sizeof(back)));
+		CHECK(!server_playlist_parse("\"skedar v2@ce slayer\n", 21, 1, &playlist, error, sizeof(error)));
+		CHECK(!server_playlist_parse("\"a\"b slayer\n", 12, 1, &playlist, error, sizeof(error)));
+		CHECK(server_playlist_parse("\"skedar v2@ce slayer\n", 21, 0, &playlist, error, sizeof(error)) &&
+			playlist.count == 0);
+	}
 	/* (not strict, as a playlist file has always been read: the rest of a
 	line left out) */
 	CHECK(server_playlist_parse("a b c\n", 6, 0, &playlist, error, sizeof(error)) && playlist.count == 1);
@@ -1603,6 +1755,105 @@ static void test_names(void)
 	}
 }
 
+/* a name (ASCII or UTF-8) as code points, against a name rule */
+static int name_rule_matches(const char *rule, const char *name)
+{
+	unsigned int characters[64];
+	const unsigned char *cursor = (const unsigned char *)name;
+	int count = 0;
+
+	while (*cursor && count < 64)
+	{
+		unsigned int character = *cursor++;
+		int more = character >= 0xF0 ? 3 : character >= 0xE0 ? 2 : character >= 0xC0 ? 1 : 0;
+
+		if (more)
+			character &= 0x3F >> more;
+		for (; more && (*cursor & 0xC0) == 0x80; more--)
+			character = (character << 6) | (*cursor++ & 0x3F);
+		characters[count++] = character;
+	}
+	return server_names_rule_matches(rule, characters, count);
+}
+
+/* bans.txt's name rules (name=): the whole name, case, color codes, spaces
+and look-alike letters aside; never a longer or shorter name */
+static void test_name_rules(void)
+{
+	char key[SERVER_NAMES_RULE_KEY_SIZE];
+	static const unsigned int empty[] = { 0 };
+
+	CHECK(name_rule_matches("ifty", "ifty"));
+	/* (case) */
+	CHECK(name_rule_matches("ifty", "IFTY"));
+	CHECK(name_rule_matches("ifty", "IfTy"));
+	CHECK(name_rule_matches("IFTY", "ifty"));
+	/* (color codes) */
+	CHECK(name_rule_matches("ifty", "^1ifty"));
+	CHECK(name_rule_matches("ifty", "^1i^2f^3t^4y"));
+	CHECK(name_rule_matches("ifty", "ifty^7"));
+	/* (spaces, Unicode's too, and what draws as nothing) */
+	CHECK(name_rule_matches("ifty", " i f t y "));
+	CHECK(name_rule_matches("ifty", "i\xc2\xa0" "fty"));
+	CHECK(name_rule_matches("ifty", "if\xe2\x80\x8bty"));
+	CHECK(name_rule_matches("ifty", "i|fty"));
+	CHECK(name_rule_matches("i f t y", "ifty"));
+	/* (accents, full-width forms, a Cyrillic look-alike) */
+	CHECK(name_rule_matches("ifty", "\xc3\xae" "fty"));
+	CHECK(name_rule_matches("ifty", "\xef\xbc\xa9\xef\xbc\xa6\xef\xbc\xb4\xef\xbc\xb9"));
+	CHECK(name_rule_matches("ifty", "\xd1\x96" "fty"));
+	/* (other scripts: each character itself, so only the same name matches;
+	CJK, Arabic, Hangul, emoji, and a UTF-16 pair as a wide name has one) */
+	CHECK(name_rule_matches("\xe5\xb1\xb1\xe7\x94\xb0", "\xe5\xb1\xb1\xe7\x94\xb0"));
+	CHECK(!name_rule_matches("\xe5\xb1\xb1\xe7\x94\xb0", "\xe7\x94\xb0\xe4\xb8\xad"));
+	CHECK(!name_rule_matches("\xe5\xb1\xb1\xe7\x94\xb0", "\xe5\xb1\xb1"));
+	CHECK(name_rule_matches("\xe5\xb1\xb1 \xe7\x94\xb0", "\xe5\xb1\xb1\xe7\x94\xb0"));
+	CHECK(name_rule_matches("\xd8\xb9\xd9\x84\xd9\x8a", "\xd8\xb9\xd9\x84\xd9\x8a"));
+	CHECK(!name_rule_matches("\xd8\xb9\xd9\x84\xd9\x8a", "\xd8\xb3\xd9\x84\xd9\x8a"));
+	CHECK(!name_rule_matches("\xd8\xb9\xd9\x84\xd9\x8a", "\xe5\xb1\xb1\xe7\x94\xb0"));
+	CHECK(name_rule_matches("\xea\xb9\x80", "\xea\xb9\x80"));
+	CHECK(!name_rule_matches("\xea\xb9\x80", "\xeb\xb0\x95"));
+	CHECK(name_rule_matches("ab\xf0\x9f\x98\x80", "ab\xf0\x9f\x98\x80"));
+	CHECK(!name_rule_matches("ab\xf0\x9f\x98\x80", "ab\xf0\x9f\x98\x83"));
+	CHECK(!name_rule_matches("\xf0\x9f\x98\x80", "\xf0\x9f\x98\x83"));
+	CHECK(!name_rule_matches("\xf0\x9f\x98\x80", "\xe5\xb1\xb1"));
+	CHECK(!name_rule_matches("ab\xf0\x9f\x98\x80", "ab"));
+	{
+		static const unsigned int smile[] = { 'a', 'b', 0xD83D, 0xDE00 };
+		static const unsigned int other[] = { 'a', 'b', 0xD83D, 0xDE03 };
+
+		CHECK(server_names_rule_matches("ab\xf0\x9f\x98\x80", smile, 4));
+		CHECK(!server_names_rule_matches("ab\xf0\x9f\x98\x80", other, 4));
+	}
+	/* (other names: longer, shorter, a letter changed, digits kept as they
+	are) */
+	CHECK(!name_rule_matches("ifty", "nifty"));
+	CHECK(!name_rule_matches("ifty", "fifty"));
+	CHECK(!name_rule_matches("ifty", "Nifty"));
+	CHECK(!name_rule_matches("ifty", "iftyy"));
+	CHECK(!name_rule_matches("ifty", "ift"));
+	CHECK(!name_rule_matches("ifty", "ifty2"));
+	CHECK(!name_rule_matches("ifty", "1fty"));
+	CHECK(!name_rule_matches("ifty", "if.ty"));
+	CHECK(!name_rule_matches("ifty", "ifty_"));
+	CHECK(!name_rule_matches("ifty", "^ifty"));
+	CHECK(!name_rule_matches("ifty", "Player"));
+	/* (a digit is no color code without its "^") */
+	CHECK(name_rule_matches("Player1", "player1"));
+	CHECK(!name_rule_matches("Player1", "Player"));
+	/* (an empty rule, or one of spaces and color codes alone, matches
+	nothing) */
+	CHECK(!name_rule_matches("", ""));
+	CHECK(!name_rule_matches("", "ifty"));
+	CHECK(!name_rule_matches("  ^1 ", "^2"));
+	CHECK(!server_names_rule_matches("ifty", empty, 0));
+	CHECK(!server_names_rule_matches("ifty", NULL, 4));
+	CHECK(server_names_rule_key_text("^1I f T y", key, sizeof(key)) == 4 && !strcmp(key, "ifty"));
+	CHECK(server_names_rule_key_text("", key, sizeof(key)) == 0 && !key[0]);
+	/* (a key larger than its room: cut, ended) */
+	CHECK(server_names_rule_key_text("abcdef", key, 4) == 3 && !strcmp(key, "abc"));
+}
+
 static void test_link(int rounds)
 {
 	static struct control_link_poll poll;
@@ -1653,6 +1904,26 @@ static void test_link(int rounds)
 		CHECK(crypto_ed25519_check(signature, public_key, (const uint8_t *)message, (size_t)message_length));
 	}
 	CHECK(control_link_signed_body("/v1/control/poll", "s_1", seed, 1, nonce, "{}", body, 20) < 0);
+	/* (a payload of tens of kilobytes, as twenty reports or a shared ban
+	list make, is signed: it once needed six times its size in a 64 KB
+	buffer; one whose body would pass what the site reads is not) */
+	{
+		static char big_payload[CONTROL_LINK_BODY_MOST], big_body[2 * CONTROL_LINK_BODY_MOST];
+		size_t fill;
+
+		fill = (size_t)snprintf(big_payload, sizeof(big_payload), "{\"reports\": \"");
+		while (fill < 40 * 1024)
+			big_payload[fill++] = 'r';
+		snprintf(big_payload + fill, sizeof(big_payload) - fill, "\"}");
+		length = control_link_signed_body("/v1/control/poll", "s_1", seed, 1, nonce, big_payload, big_body,
+			sizeof(big_body));
+		CHECK(length > 40 * 1024 && length <= CONTROL_LINK_BODY_MOST);
+		while (fill < CONTROL_LINK_BODY_MOST - 64)
+			big_payload[fill++] = 'r';
+		snprintf(big_payload + fill, sizeof(big_payload) - fill, "\"}");
+		CHECK(control_link_signed_body("/v1/control/poll", "s_1", seed, 1, nonce, big_payload, big_body,
+			sizeof(big_body)) < 0);
+	}
 
 	/* an answer: taken only with the right MAC, of this request's nonce */
 	{
@@ -1700,6 +1971,17 @@ static void test_link(int rounds)
 	CHECK(!control_link_parse_poll("{\"roles\": {\"version\": 1, \"entries\": [{\"handle\": \"a\", \"role\": \"admin\", "
 		"\"keys\": [\"12\"]}]}}", 87, &poll));
 	CHECK(!control_link_parse_poll("{\"unlinked\": \"yes\"}", 19, &poll));
+	/* (a role entry's account: 32 hex digits, or the whole poll refused) */
+	{
+		const char *with = "{\"roles\": {\"version\": 1, \"entries\": [{\"handle\": \"a\", \"role\": \"admin\", "
+			"\"account\": \"31ea6b25b20006a252c816cd2077ff5b\"}]}}";
+		const char *bad = "{\"roles\": {\"version\": 1, \"entries\": [{\"handle\": \"a\", \"role\": \"admin\", "
+			"\"account\": \"31ea\"}]}}";
+
+		CHECK(control_link_parse_poll(with, strlen(with), &poll) && poll.role_count == 1 && poll.roles[0].has_account &&
+			poll.roles[0].account[0] == 0x31 && poll.roles[0].account[15] == 0x5b);
+		CHECK(!control_link_parse_poll(bad, strlen(bad), &poll));
+	}
 	CHECK(control_link_parse_poll("{\"unlinked\": true}", 18, &poll) && poll.unlinked && !poll.command_count);
 	/* the link's start and state */
 	{
@@ -1716,6 +1998,57 @@ static void test_link(int rounds)
 		CHECK(!control_link_parse_status("{\"state\": \"linked\", \"server_id\": \"../x\"}", 42, state, sizeof(state),
 			server_id, sizeof(server_id), owner, sizeof(owner)));
 	}
+	/* sv_link_status's JSON: strings escaped, the code only when given */
+	{
+		struct control_link_status status;
+		char json[2048];
+
+		memset(&status, 0, sizeof(status));
+		status.enabled = 1;
+		status.state = "linking";
+		status.site = "https://stats.chupathingy.org";
+		status.server_id = "";
+		status.owner = "a\"b\\c";
+		status.code = "";
+		status.heard_seconds_ago = -1;
+		status.role_cap = "admin";
+		status.problem = "line\none";
+		status.roles_state = "none";
+		CHECK(control_link_status_json(&status, json, sizeof(json)) > 0);
+		CHECK(strstr(json, "\"code\": null") && strstr(json, "\"server_id\": null"));
+		CHECK(strstr(json, "\"owner\": \"a\\\"b\\\\c\"") && strstr(json, "\"problem\": \"line\\none\""));
+		status.code = "ABCD-1234";
+		CHECK(control_link_status_json(&status, json, sizeof(json)) > 0 && strstr(json, "\"code\": \"ABCD-1234\""));
+		CHECK(control_link_status_json(&status, json, 40) == -1);
+		/* the badge: off with nothing set, else its state, tier, label and
+		expiry */
+		CHECK(control_link_status_json(&status, json, sizeof(json)) > 0);
+		CHECK(strstr(json, "\"badge\": {\"state\": \"off\", \"tier\": null, \"label\": null, \"expires\": 0}") != NULL);
+		status.badge_state = "good";
+		status.badge_tier = "official";
+		status.badge_label = "Chupa \"C\"";
+		status.badge_expires = 1821536000ULL;
+		CHECK(control_link_status_json(&status, json, sizeof(json)) > 0);
+		CHECK(strstr(json, "\"badge\": {\"state\": \"good\", \"tier\": \"official\", \"label\": \"Chupa \\\"C\\\"\", "
+			"\"expires\": 1821536000}") != NULL);
+	}
+	/* the site's address: HTTPS, or plain HTTP to this machine alone */
+	CHECK(control_link_url_allowed("https://stats.chupathingy.org"));
+	CHECK(control_link_url_allowed("https://example.org:8443/x"));
+	CHECK(control_link_url_allowed("http://127.0.0.1"));
+	CHECK(control_link_url_allowed("http://127.0.0.1:8080"));
+	CHECK(control_link_url_allowed("http://localhost/"));
+	CHECK(control_link_url_allowed("http://[::1]:5000/site"));
+	CHECK(!control_link_url_allowed("http://127.0.0.1.example.org"));
+	CHECK(!control_link_url_allowed("http://localhost.example.org/"));
+	CHECK(!control_link_url_allowed("http://localhost@example.org"));
+	CHECK(!control_link_url_allowed("http://127.0.0.10"));
+	CHECK(!control_link_url_allowed("http://127.0.0.1:"));
+	CHECK(!control_link_url_allowed("http://127.0.0.1:80x"));
+	CHECK(!control_link_url_allowed("http://example.org"));
+	CHECK(!control_link_url_allowed("https://"));
+	CHECK(!control_link_url_allowed("ftp://localhost"));
+	CHECK(!control_link_url_allowed(""));
 	/* the commands the link takes, and their reasons */
 	CHECK(control_link_command_line("sv_kick 3", "camping", line, sizeof(line), &why) &&
 		!strcmp(line, "sv_kick 3 \"camping\""));
@@ -1781,6 +2114,8 @@ static void test_roles_cache(int rounds)
 	memset(poll.roles[0].keys[1], 0xA5, 32);
 	snprintf(poll.roles[1].handle, sizeof(poll.roles[1].handle), "milenko");
 	poll.roles[1].role = CONTROL_ROLE_OWNER;
+	poll.roles[1].has_account = 1;
+	memset(poll.roles[1].account, 0x3C, 16);
 	length = control_link_roles_cache_text(&poll, 1791168674, secret, text, sizeof(text));
 	CHECK(length > 0 && (size_t)length == strlen(text) && text[0] == '#');
 	CHECK(control_link_roles_cache_open(text, (size_t)length, secret, &back, &heard));
@@ -1788,6 +2123,9 @@ static void test_roles_cache(int rounds)
 		!strcmp(back.roles[0].handle, "odb \"the\" mod") && back.roles[0].role == CONTROL_ROLE_MODERATOR &&
 		back.roles[0].key_count == 2 && back.roles[0].keys[1][31] == 0xA5 && back.roles[1].role == CONTROL_ROLE_OWNER &&
 		!back.roles[1].key_count && !back.command_count);
+	/* (an account kept, and none where the site sent none) */
+	CHECK(!back.roles[0].has_account && back.roles[1].has_account && back.roles[1].account[0] == 0x3C &&
+		back.roles[1].account[15] == 0x3C);
 	/* (another link's secret; any byte changed, the time heard among them) */
 	secret[5] ^= 1;
 	CHECK(!control_link_roles_cache_open(text, (size_t)length, secret, &back, &heard));
@@ -1827,6 +2165,133 @@ static void test_roles_cache(int rounds)
 	}
 }
 
+/* the poll's newer members: the reports the site took, what it has of the
+server's shared bans, the lists the server takes, and their cache */
+static void test_link_extras(int rounds)
+{
+	static struct control_link_poll poll, back;
+	static char text[64 * 1024];
+	static const char answer[] = "{\"commands\": [], \"unlinked\": false, \"poll_seconds\": 5, "
+		"\"reports_taken\": [\"00112233445566778899aabbccddeeff\"], "
+		"\"reports_refused\": [\"ffeeddccbbaa99887766554433221100\"], "
+		"\"bans_digest\": \"abc123\", \"bans_sharing\": true, "
+		"\"shared_bans\": {\"version\": 7, \"entries\": ["
+		"{\"list\": \"milenko\", \"list_name\": \"milenko's bans\", \"ref\": \"0123456789abcdef0123456789abcdef\", "
+		"\"accounts\": [\"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa\", \"bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb\"], \"device\": null, "
+		"\"handles\": [\"cheater\", \"alt\"], \"reason\": \"aimbot\", \"time\": 1791168674, \"until\": 0, "
+		"\"source\": \"[C] Gulch\"}, "
+		"{\"list\": \"milenko\", \"ref\": \"fedcba9876543210fedcba9876543210\", \"accounts\": [], "
+		"\"device\": \"cccccccccccccccccccccccccccccccc\", \"handles\": [], \"reason\": \"\", \"time\": 1, "
+		"\"until\": 1791999999, \"source\": \"x\"}]}}";
+	uint8_t secret[32];
+	int64_t heard = 0;
+	char line[300];
+	const char *why;
+	int length, index;
+
+	CHECK(control_link_parse_poll(answer, sizeof(answer) - 1, &poll));
+	CHECK(poll.reports_taken_count == 2 && !strcmp(poll.reports_taken[0], "00112233445566778899aabbccddeeff") &&
+		!strcmp(poll.reports_taken[1], "ffeeddccbbaa99887766554433221100"));
+	CHECK(poll.has_bans_digest && !strcmp(poll.bans_digest, "abc123"));
+	CHECK(poll.has_shared_bans && poll.shared_bans_version == 7 && poll.shared_ban_count == 2);
+	CHECK(poll.shared_bans[0].account_count == 2 && !poll.shared_bans[0].has_device &&
+		poll.shared_bans[0].accounts[1][15] == 0xbb && !strcmp(poll.shared_bans[0].handles, "cheater, alt") &&
+		!strcmp(poll.shared_bans[0].source, "[C] Gulch") && !strcmp(poll.shared_bans[0].list_name, "milenko's bans") &&
+		poll.shared_bans[0].until == 0 && poll.shared_bans[0].time == 1791168674);
+	CHECK(poll.shared_bans[1].has_device && !poll.shared_bans[1].account_count &&
+		poll.shared_bans[1].until == 1791999999);
+	/* (the member's text is the object's, braces and all) */
+	CHECK(answer[poll.shared_bans_start] == '{' && answer[poll.shared_bans_end - 1] == '}');
+	/* (an entry naming no one, a ref or account that isn't 32 hex digits,
+	text that isn't printable ASCII or too long: that entry left out, the
+	others and the rest of the poll taken; a ref that isn't: left out; a
+	member that isn't right at all: ignored, the poll taken) */
+	{
+		static const char good[] = "{\"list\": \"a\", \"ref\": \"00000000000000000000000000000001\", "
+			"\"device\": \"cccccccccccccccccccccccccccccccc\"}";
+		static const char *const bad[] = {
+			"{\"list\": \"a\", \"ref\": \"0123456789abcdef0123456789abcdef\", \"accounts\": []}",
+			"{\"list\": \"a\", \"ref\": \"0123456789abcdef0123456789abcdef\", \"accounts\": [\"xyz\"]}",
+			"{\"list\": \"a\", \"ref\": \"short\", \"device\": \"cccccccccccccccccccccccccccccccc\"}",
+			"{\"list\": \"a\", \"ref\": \"0123456789ABCDEF0123456789ABCDEF\", "
+				"\"device\": \"cccccccccccccccccccccccccccccccc\"}",
+			"{\"list\": \"a\", \"ref\": \"0123456789abcdef0123456789abcdef\", "
+				"\"device\": \"cccccccccccccccccccccccccccccccc\", \"reason\": \"caf\\u00e9\"}",
+			"{\"list\": \"a\", \"ref\": \"0123456789abcdef0123456789abcdef\", "
+				"\"device\": \"cccccccccccccccccccccccccccccccc\", \"source\": "
+				"\"a source name far longer than the thirty-two bytes a server keeps\"}",
+			"{\"list\": \"a list id longer than twenty-four\", \"ref\": \"0123456789abcdef0123456789abcdef\", "
+				"\"device\": \"cccccccccccccccccccccccccccccccc\"}",
+			"\"not an object\"",
+		};
+		static char poll_text[4096];
+
+		for (index = 0; index < (int)(sizeof(bad) / sizeof(bad[0])); index++)
+		{
+			snprintf(poll_text, sizeof(poll_text), "{\"commands\": [{\"id\": 9, \"actor\": \"a\", \"command\": "
+				"\"sv_lock\"}], \"shared_bans\": {\"version\": 3, \"entries\": [%s, %s, %s]}}", good, bad[index], good);
+			CHECK(control_link_parse_poll(poll_text, strlen(poll_text), &back) && back.command_count == 1 &&
+				back.has_shared_bans && back.shared_bans_version == 3 && back.shared_ban_count == 2 &&
+				back.shared_bans_skipped == 1);
+		}
+		CHECK(control_link_parse_poll("{\"commands\": [], \"reports_taken\": [\"NOTHEX\", "
+			"\"00112233445566778899aabbccddeeff\"]}", 81, &back) && back.reports_taken_count == 1);
+		CHECK(control_link_parse_poll("{\"commands\": [], \"reports_taken\": \"00112233445566778899aabbccddeeff\"}",
+			69, &back) && !back.reports_taken_count);
+		CHECK(control_link_parse_poll("{\"commands\": [], \"shared_bans\": {\"entries\": []}}", 48, &back) &&
+			!back.has_shared_bans);
+		CHECK(control_link_parse_poll("{\"commands\": [], \"bans_digest\": \"xyz\"}", 38, &back) &&
+			!back.has_bans_digest);
+	}
+	/* (an older site's answer: none of them) */
+	CHECK(control_link_parse_poll("{\"commands\": []}", 16, &back) && !back.has_shared_bans && !back.has_bans_digest &&
+		!back.reports_taken_count);
+
+	/* the cache: written, read back, refused when edited or another link's */
+	for (index = 0; index < 32; index++)
+		secret[index] = (uint8_t)(0x30 + index);
+	length = control_link_shared_bans_cache_text(answer, &poll, 1791168674, secret, text, sizeof(text));
+	CHECK(length > 0 && (size_t)length == strlen(text) && text[0] == '#');
+	CHECK(control_link_shared_bans_cache_open(text, (size_t)length, secret, &back, &heard));
+	CHECK(heard == 1791168674 && back.shared_bans_version == 7 && back.shared_ban_count == 2 &&
+		!strcmp(back.shared_bans[0].ref, "0123456789abcdef0123456789abcdef"));
+	secret[0] ^= 1;
+	CHECK(!control_link_shared_bans_cache_open(text, (size_t)length, secret, &back, &heard));
+	secret[0] ^= 1;
+	text[length - 10] = text[length - 10] == '1' ? '2' : '1';
+	CHECK(!control_link_shared_bans_cache_open(text, (size_t)length, secret, &back, &heard));
+	for (index = 0; index < rounds; index++)
+	{
+		int size = (int)(random_next() % 600);
+		int at;
+
+		for (at = 0; at < size; at++)
+			text[at] = random_next() % 8 ? "v1 0123456789abcdef{}[]\":,#\n"[random_next() % 28] : (char)(random_next() & 0xFF);
+		text[size] = 0;
+		control_link_shared_bans_cache_open(text, (size_t)size, secret, &back, &heard);
+		control_link_parse_poll(text, (size_t)size, &back);
+	}
+
+	/* the site's new commands, and their permissions */
+	CHECK(control_link_command_line("sv_lock", "", line, sizeof(line), &why) && !strcmp(line, "sv_lock"));
+	CHECK(control_link_command_line("sv_unlock", "why", line, sizeof(line), &why) && !strcmp(line, "sv_unlock"));
+	CHECK(control_link_command_line("sv_ban_account 0123456789abcdef0123456789abcdef 1d", "cheating", line,
+		sizeof(line), &why) && !strcmp(line, "sv_ban_account 0123456789abcdef0123456789abcdef 1d \"cheating\""));
+	CHECK(!control_link_command_line("sv_reports", "", line, sizeof(line), &why));
+	CHECK(!control_link_command_line("sv_ban_lists", "", line, sizeof(line), &why));
+	CHECK(control_command_permission("sv_lock", NULL) == CONTROL_PERMISSION_KICK);
+	CHECK(control_command_permission("sv_unlock", NULL) == CONTROL_PERMISSION_KICK);
+	CHECK(control_command_permission("sv_reports", NULL) == CONTROL_PERMISSION_WARN);
+	CHECK(control_command_permission("sv_report_close 3", NULL) == CONTROL_PERMISSION_WARN);
+	CHECK(control_command_permission("sv_ban_lists", NULL) == CONTROL_PERMISSION_VIEW);
+	CHECK(control_command_permission("sv_ban_account 0123456789abcdef0123456789abcdef 2h", NULL) ==
+		CONTROL_PERMISSION_BAN_TIMED);
+	CHECK(control_command_permission("sv_ban_account 0123456789abcdef0123456789abcdef", NULL) ==
+		CONTROL_PERMISSION_BAN);
+	CHECK(control_command_permission("sv_ban_account 0123456789abcdef0123456789abcdef 30d", NULL) ==
+		CONTROL_PERMISSION_BAN);
+}
+
 int main(int argc, char **argv)
 {
 	int rounds = argc > 1 ? atoi(argv[1]) : 5000;
@@ -1842,6 +2307,7 @@ int main(int argc, char **argv)
 	test_sessions();
 	test_web_headers();
 	test_web_files();
+	test_hosts();
 	test_roles();
 	test_accounts();
 	test_fields();
@@ -1849,7 +2315,9 @@ int main(int argc, char **argv)
 	test_gametype_files(rounds);
 	test_link(rounds);
 	test_roles_cache(rounds);
+	test_link_extras(rounds);
 	test_names();
+	test_name_rules();
 	printf("%d checks, %d failures\n", checks, failures);
 	return failures ? 1 : 0;
 }

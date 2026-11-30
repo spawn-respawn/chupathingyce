@@ -10,11 +10,14 @@ team game, the killer (or the leader) in a game without teams. LB and RB
 (Q and E, or the mouse wheel, on the keyboard) switch who. The death camera
 of a short respawn stays the original game's.
 
-display.follow_camera picks when ("long_waits", "always" or "off") and
-display.follow_camera_after how long a wait counts as long. It is this
-machine's view only: nothing is sent, so it works in any host's game.
-director.c and hud.c call in here; the camera itself is the network co-op
-spectator's (coop_spectate_camera).
+display.follow_camera picks when ("long_waits", "always" or "off", the
+default: the Xbox had the death camera alone) and display.follow_camera_after
+how long a wait counts as long. It shows only where the game's host allows
+it (host_rules.c: its network.allow_follow_camera, a dedicated server's
+allow_follow_camera; a host that says nothing allows none), so the host's
+rule holds for everyone in its game. Nothing is sent: it is this machine's
+view only. director.c and hud.c call in here; the camera itself is the
+network co-op spectator's (coop_spectate_camera).
 */
 
 #include "cseries.h"
@@ -23,6 +26,7 @@ spectator's (coop_spectate_camera).
 #include "game/game_engine.h"
 #include "game/players.h"
 #include "input/input.h"
+#include "networking/network_game_globals.h"
 #include "memory/data.h"
 #include "interface/hud_messaging.h"
 #include "rasterizer/rasterizer.h"
@@ -33,6 +37,7 @@ spectator's (coop_spectate_camera).
 
 #include "halo_port_limits.h"
 #include "follow_camera.h"
+#include "late_join.h"
 
 /* ---------- constants */
 
@@ -77,12 +82,30 @@ unsigned long config_changes(void);
 /* input_abstraction.c: Q back, E or the mouse wheel on, held this tick */
 short input_abstraction_port_follow_cycle(short controller_index);
 
+#ifdef HALO_GAME_BROWSER
+/* host_rules.c */
+boolean host_rules_follow_camera(void);
+#endif
+
+/* whether the game's host allows the follow camera: without the host's
+rules (a build without Delta Peer's), only in a game this machine hosts or
+plays alone */
+static boolean follow_camera_allowed(
+	void)
+{
+#ifdef HALO_GAME_BROWSER
+	return host_rules_follow_camera();
+#else
+	return global_network_game_server_get() != NULL || global_network_game_client_get() == NULL;
+#endif
+}
+
 /* ---------- private code */
 
 static short follow_camera_setting(
 	void)
 {
-	static short setting = _follow_camera_long_waits;
+	static short setting = _follow_camera_off;
 	static unsigned long read_at = (unsigned long)-1;
 
 	/* (read again when Settings changes it) */
@@ -91,13 +114,16 @@ static short follow_camera_setting(
 		char const *value = config_string("display.follow_camera");
 
 		read_at = config_changes();
-		setting = _follow_camera_long_waits;
+		setting = _follow_camera_off;
 		if (!csstrcmp(value, "always"))
 			setting = _follow_camera_always;
-		else if (!csstrcmp(value, "off"))
-			setting = _follow_camera_off;
+		else if (!csstrcmp(value, "long_waits"))
+			setting = _follow_camera_long_waits;
 	}
 
+	/* (the host's to allow: the Xbox's death camera where it does not) */
+	if (setting != _follow_camera_off && !follow_camera_allowed())
+		return _follow_camera_off;
 	return setting;
 }
 
@@ -146,7 +172,10 @@ static boolean follow_camera_long_wait(
 	return player->respawn_timer > follow_camera_after_ticks();
 }
 
-/* whether a player can be followed: alive and not this one */
+/* whether a player can be followed: alive and not this one. A late joiner
+waiting for the next game (late_join.c) in a team game follows its own team
+only, even with none of them alive: it is not in the game yet, and must not
+see where the other team is */
 static boolean follow_camera_can_watch(
 	long self,
 	long player_index)
@@ -156,7 +185,11 @@ static boolean follow_camera_can_watch(
 	if (player_index == NONE || player_index == self)
 		return FALSE;
 	player = player_try_and_get(player_index);
-	return player && player->unit_index != NONE && !player->quit_out_of_game;
+	if (!player || player->unit_index == NONE || player->quit_out_of_game)
+		return FALSE;
+	if (game_engine_has_teams() && late_join_waiting(self) && player->team_index != player_get(self)->team_index)
+		return FALSE;
+	return TRUE;
 }
 
 /* The next player to follow after `after` (or the first, if it is NONE),
@@ -284,6 +317,21 @@ long follow_camera_unit(
 	player = player_get(self);
 	/* checked every frame so a press is never missed or counted twice */
 	pressed = follow_camera_pressed(player->network_player_data.controller_index);
+	/* a late joiner waiting for the next game (late_join.c: the host's rule)
+	watches a living player at once, whatever this player's setting */
+	if (late_join_waiting(self))
+	{
+		long *watched = &follow_camera_locals[local_player_index].watched;
+
+		if (follow_camera_locals[local_player_index].dead_since == NONE)
+			follow_camera_locals[local_player_index].dead_since = game_time_get();
+		if (!follow_camera_locals[local_player_index].following || !follow_camera_can_watch(self, *watched))
+			*watched = follow_camera_first(self, NONE);
+		follow_camera_locals[local_player_index].following = TRUE;
+		if (pressed)
+			*watched = follow_camera_next(self, *watched, pressed);
+		return *watched != NONE ? player_get(*watched)->unit_index : NONE;
+	}
 	/* alive: back to the player's own view; keep `watched`, so the next
 	death starts on the same teammate */
 	if (player->unit_index != NONE || game_engine_showing_postgame() ||
@@ -362,18 +410,27 @@ void follow_camera_draw(
 	{
 		return;
 	}
+	font = font_definition_get(font_index);
+	height = (short)(font->ascending_height + font->descending_height);
+	color.alpha = 0.8f;
+	/* a late joiner's wait, a line above (late_join.c) */
+	if (late_join_waiting(local_player_get_player_index(local_player_index)))
+	{
+		bounds = render.camera.window_bounds;
+		bounds.y0 = (short)(bounds.y1 - 2 * height - 30);
+		bounds.y1 = (short)(bounds.y1 - height - 30);
+		draw_string_set_draw_mode(font_index, NONE, 2, 0, &color);
+		rasterizer_draw_unicode_string(&bounds, NULL, NULL, 0, L"WAITING FOR THE NEXT GAME");
+	}
 	watched = follow_camera_locals[local_player_index].watched;
 	if (watched == NONE || !player_try_and_get(watched))
 		return;
 	usnprintf(text, NUMBEROF(text) - 1, L"FOLLOWING %.12s", player_get(watched)->name);
 	text[NUMBEROF(text) - 1] = 0;
 	/* one line, centered near the bottom of the view, in the HUD's font */
-	font = font_definition_get(font_index);
-	height = (short)(font->ascending_height + font->descending_height);
 	bounds = render.camera.window_bounds;
 	bounds.y0 = (short)(bounds.y1 - height - 24);
 	bounds.y1 = (short)(bounds.y1 - 24);
-	color.alpha = 0.8f;
 	/* draw mode 2: centered */
 	draw_string_set_draw_mode(font_index, NONE, 2, 0, &color);
 	rasterizer_draw_unicode_string(&bounds, NULL, NULL, 0, text);

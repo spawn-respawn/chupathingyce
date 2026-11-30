@@ -32,6 +32,15 @@ not just the playlist's.
 timberland@ce    team_slayer
 ```
 
+A map's name is its file's name without `.map`, as Halo PC takes it:
+commas, brackets and spaces too (`bigassv2,104@ce`, `[h3]_sandtrap@ce`).
+A name with a space (or a `#`) goes in double quotes:
+
+```
+"skedar v2@ce"   slayer
+"h3 foundry@ce"  ctf
+```
+
 **HaloMD maps**, in `maps_md/`, go in as `<name>@md`:
 
 ```
@@ -49,8 +58,19 @@ All of them need Custom Edition's `bitmaps.map`, `sounds.map` and `loc.map`
 in `maps_ce/`, and the x64 or arm64 server. Players need the same map file
 to join such a game. OpenCE (build-147) players can join a Custom Edition
 map's game with the map in their `custom_maps/`; HaloMD and Halo PC retail
-games are ChupathingyCE's only (an OpenCE player is told the map is
+games are Chupathingy's only (an OpenCE player is told the map is
 missing).
+
+The server doesn't host a map on Chupathingy maps' blacklist (maps that
+crash games or break the engine; see the game's `docs/maps.md`). It fetches
+the list when it starts and about once an hour after that. A playlist entry
+on such a map is skipped, and `sv_map` refuses it; both say why in the log.
+
+A playlist entry whose map isn't installed on the server is skipped too
+(the log says which), and the next game is the playlist's next one that is.
+If none of the playlist's maps is installed, the server doesn't host at all:
+it says so on its console and in the log, and looks again every 30 seconds,
+so installing a map, `sv_playlist_use` or `sv_map` gets it going.
 
 **Xbox map packs** (community packs of Xbox maps, such as Halo CE+ X), each
 in its own `maps_<pack>/` folder beside `maps/`, go in as `<name>@<pack>`:
@@ -74,11 +94,19 @@ can't join these games (they are told the map is missing). A pack's folder
 name is 1 to 8 letters and digits, other than `ce`, `md`, `pc`, `de`, `fr`,
 `es` and `it`.
 
-The older folders still work: `maps/ce/` (ChupathingyCE 0.7.0b and before),
+The older folders still work: `maps/ce/` (Chupathingy 0.7.0b and before),
 `md_maps/`, and OpenCE's `custom_maps/` for Custom Edition maps. A file
-named `<name>@ce.map` (`@md`, `@pc`) in `maps/` plays too. The server never
-moves folders itself unless `HALO_MOVE_OLD_MAP_FOLDERS=yes` (see
-[Settings](settings.md)).
+named `<name>@ce.map` (`@md`, `@pc`) in `maps/` plays too. The server reads
+the old folders where they are and never moves them (the game's
+`HALO_MOVE_OLD_MAP_FOLDERS` does nothing on the server).
+
+## The playlist's map set
+
+If your playlist has a verified map set on Chupathingy's site, set
+`HALO_PLAYLIST_ID` to its id (for example `HALO_PLAYLIST_ID=c_ce_maps`). The
+server sends it with its game list entry. Players who join then see which of
+the playlist's maps they don't have, and can download them before the game
+starts. See [docs/playlist-maps.md](../../docs/playlist-maps.md).
 
 ## Game types
 
@@ -110,6 +138,16 @@ own fields: `bomb.arm_time`, `bomb.reset_time` and `bomb.round_time`
 (seconds), `bomb.new_round_on_score`, `bomb.melee_only`, and `bomb.traits`
 (`"none"`, `"grifball"`, `"open_pitch"`).
 
+### SWAT and Hardcore
+
+The game modes ([docs/modes.md](../../docs/modes.md)) are OpenCE's game
+types played by their rules, so OpenCE players join them on a server
+announcing network version 35 or later. The built-ins are `swat`,
+`hardcore` (team Slayer), `hc_ctf`, `hc_oddball` and `hc_king`. A game type
+file with a Slayer base can set `mode = "swat"` (or `"none"`), and one with
+any base but Bomb `hardcore = true`. Chupathingy players on a build without
+the modes are dropped from such a game with a notice, as from a Bomb game.
+
 Settings of the server's (`config.toml`, or their environment
 variables) tune them:
 
@@ -135,8 +173,21 @@ game; if there isn't one, that player waits for a second.
 | `slayer.txt` | Slayer and Team Slayer, every map. |
 | `bloodgulch.txt` | Blood Gulch only, Team Slayer and Slayer in turn, for the biggest games. |
 | `gearbox.txt` | Halo PC's stock maps as Custom Edition has them (`@ce`), Slayer and Team Slayer in turn. |
-| `gearbox.txt` | Halo PC's own maps (`@ce`), Slayer and Team Slayer in turn. |
 | `grifball.txt` | Grifball: Open Pitch on Blood Gulch, then Grifball on the smaller CTF maps. Chupathingy clients only. |
+
+## Event playlists
+
+`server/events/` in the repository has playlists and game types for
+one-off events. They are not in the server's download. To use one, copy
+its game types into the data folder's `admin/gametypes/` and its playlist
+into `playlists/`.
+
+`server/events/h2-anniversary/` is for the Halo 2 anniversary weekend:
+seven game types after Halo 2's classic playlists (`h2_slayer`, `h2_swat`,
+`h2_snipers`, `h2_ctf`, `h2_rockets`, `h2_oddball`, `h2_ffa`) and a
+12-entry playlist, `c_h2_anniversary.txt`, on the stock Xbox maps. They use
+only options the game already has, so every player can join. Its last
+entry is free for all, so a lone player is not left waiting.
 
 ## Playlists made on the server
 

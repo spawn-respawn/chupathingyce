@@ -182,9 +182,11 @@ static void debug_check_pointer_overrun(
 	void *pointer,
 	const char *file,
 	long line);
+#ifdef DEBUG_MEMORY_RANDOM_FILL
 static void debug_memory_fill_with_random(
 	void *pointer,
 	unsigned long size);
+#endif
 static void debug_memory_add_pointer(
 	struct debug_memory_header *header);
 static void debug_memory_remove_pointer(
@@ -467,7 +469,9 @@ void *debug_malloc(
 		"c:\\halo\\SOURCE\\cseries\\debug_memory.c",
 		214,
 		size>=0 && size<MAXIMUM_POINTER_SIZE);
+#ifndef HALO_CONSOLE_NO_DEBUG_ASSERTS
 	debug_check_memory_globals(file, line);
+#endif
 
 	header = system_malloc(allocation_size);
 	if (header != NULL)
@@ -488,15 +492,26 @@ void *debug_malloc(
 		}
 		else
 		{
+#ifndef HALO_CONSOLE_NO_DEBUG_ASSERTS
+			/* port: (the debug build's fill, which shows a read of memory not
+			yet written; a console's release-style build leaves it out, as
+			the retail game's malloc did: it touched every byte of every
+			allocation, at boot and each map's load) */
 			csmemset(pointer, 0xCA, size);
+#endif
 		}
 	}
 
 #ifdef HALO_XBOX_CONSOLE
 	/* port: the console's large allocations, and any that fails, in
 	debug.txt (port/xbox/src/xbox_memory.c): what a 64 MB console runs out
-	of */
+	of. A release-style build (HALO_CONSOLE_NO_DEBUG_ASSERTS) logs only the
+	allocations that fail: each line opens, writes and closes the file */
+#ifdef HALO_CONSOLE_NO_DEBUG_ASSERTS
+	if (pointer == NULL)
+#else
 	if (pointer == NULL || size >= 0x4000)
+#endif
 	{
 		void xbox_memory_heap_allocation(char const *file, long line, unsigned long size, void const *address);
 
@@ -589,9 +604,22 @@ void *debug_realloc(
 		result = header + 1;
 		if (size > old_size)
 		{
+#ifdef DEBUG_MEMORY_RANDOM_FILL
 			debug_memory_fill_with_random(
 				(byte *)result + old_size,
 				size - old_size);
+#elif !defined(HALO_CONSOLE_NO_DEBUG_ASSERTS)
+			/* port: the grown bytes filled as debug_malloc fills a new block
+			(0xCA, and not at all in a console's release-style build), not
+			with the game's local random numbers as retail did
+			(DEBUG_MEMORY_RANDOM_FILL). The Xbox reallocated on the game's
+			thread alone; here other threads grow their arrays too, and each
+			word filled took a number from the sequence the game's effects,
+			particles and decals draw from (100 KB of growth is 50,000 of
+			them), at whatever moment that thread got there, with an
+			unguarded read and write of the seed besides */
+			csmemset((byte *)result + old_size, 0xCA, size - old_size);
+#endif
 		}
 	}
 
@@ -724,6 +752,7 @@ static void debug_check_pointer_overrun(
 	return;
 }
 
+#ifdef DEBUG_MEMORY_RANDOM_FILL
 static void debug_memory_fill_with_random(
 	void *pointer,
 	unsigned long size)
@@ -748,6 +777,7 @@ static void debug_memory_fill_with_random(
 
 	return;
 }
+#endif
 
 static void debug_memory_add_pointer(
 	struct debug_memory_header *header)

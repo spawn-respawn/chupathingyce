@@ -1,7 +1,7 @@
 /*
 CHAT.C
 
-Text chat between Chupathingy machines (chat.h; docs/delta.md, Chat), over
+Text chat between Chupathingy machines (chat.h; docs/delta/peer.md, Chat), over
 Delta Peer (delta_chat_game.h), and bridged to OpenCE's own text chat
 (delta_chat_bridge.h), which goes over the game's distributed messages.
 OpenCE machines never agree to Delta's chat capability; a host sends them
@@ -78,15 +78,24 @@ keeps fewer lines. HALO_CONSOLE_NO_CHAT leaves all of it out.
 #include "text/draw_string.h"
 #include "text/font_group.h"
 #include "text/unicode.h"
+#include "net_monitor.h"
 #include "halo_keyboard.h"
 #include "network_coop.h"
 #include "network_distributed.h"
+#include "opence_welcome.h"
 #include "../src/delta_chat.h"
 #include "../src/delta_chat_bridge.h"
 #include "../src/delta_chat_game.h"
 #include "../src/delta_moderation.h"
 
 #include "chat.h"
+#ifdef HALO_GAME_BROWSER
+#include "../src/ui_overlay.h"
+#include "lobby_screen.h"
+#endif
+#if defined(HALO_GAME_BROWSER) && !defined(HALO_CONSOLE_NO_DELTA_PROFILE)
+#include "halo_profile_screen.h"
+#endif
 
 #include <stdio.h>
 #include <stdlib.h>
@@ -135,6 +144,12 @@ enum
 	/* the host's settings told each OpenCE machine again this often (as
 	OpenCE's host does: one that joined since learns them) */
 	BRIDGE_CONFIG_TIME = 3000,
+	/* the server's lines kept in the chat, a host's notices and Delta's
+	server lines alike: the same line again within this long
+	(milliseconds) is left out, of the last few (a screen of notices sent
+	each second, or a host that sends a line both ways) */
+	NOTICE_REPEAT_TIME = 15000,
+	NOTICE_RECENT = 8,
 };
 
 /* a line's look: who said it */
@@ -224,6 +239,13 @@ static struct
 #ifdef CHAT_HOST
 	boolean welcomed[MACHINES];
 	struct delta_chat_filter host_filter;
+	/* the line to OpenCE players that this is a Chupathingy game: on (set:
+	a dedicated server's; else a player's host's network.opence_welcome),
+	its text (empty: the default), and who was sent it */
+	boolean opence_welcome_set;
+	boolean opence_welcome_on;
+	char opence_welcome_text[OPENCE_WELCOME_TEXT_SIZE];
+	struct opence_welcome opence_welcome;
 #endif
 	int (*moderator_check)(int machine_index);
 	/* the part played last frame (a new game starts the log's state again) */
@@ -244,6 +266,11 @@ static struct
 	struct delta_chat_bridge_budget bridge_budgets[MACHINES];
 #endif
 	boolean bridge_logged;
+	/* the server's lines put in the chat lately (their fingerprints, and
+	when) */
+	delta_u32 notice_fingerprints[NOTICE_RECENT];
+	unsigned long notice_times[NOTICE_RECENT];
+	short notice_next;
 } chat;
 
 /* ---------- text */
@@ -458,6 +485,37 @@ static void filter_read(void)
 #endif
 }
 
+/* whether the server's line was put in the chat within NOTICE_REPEAT_TIME
+(its text, spaces at either end left out); if not, it is noted as put there
+now */
+static boolean server_line_repeated(char const *text, int length)
+{
+	unsigned long now = system_milliseconds();
+	delta_u32 fingerprint;
+	int index;
+
+	while (length > 0 && *text == ' ')
+	{
+		text++;
+		length--;
+	}
+	while (length > 0 && text[length - 1] == ' ')
+		length--;
+	fingerprint = delta_chat_fingerprint(text, length);
+	for (index = 0; index < NOTICE_RECENT; index++)
+	{
+		if (chat.notice_times[index] && chat.notice_fingerprints[index] == fingerprint &&
+			now - chat.notice_times[index] < NOTICE_REPEAT_TIME)
+		{
+			return TRUE;
+		}
+	}
+	chat.notice_fingerprints[chat.notice_next] = fingerprint;
+	chat.notice_times[chat.notice_next] = now ? now : 1;
+	chat.notice_next = (short)((chat.notice_next + 1) % NOTICE_RECENT);
+	return FALSE;
+}
+
 /* a player's or the server's line heard (or the host's own): kept, as the
 player's settings say */
 static void line_heard(struct delta_wire_chat_line const *line)
@@ -473,9 +531,12 @@ static void line_heard(struct delta_wire_chat_line const *line)
 	short machine = line->speaker_machine == DELTA_WIRE_NO_MACHINE ? NONE : line->speaker_machine;
 	int blocked;
 
+	/* (the server monitor counts every line heard, and keeps the server's) */
+	net_monitor_chat(!server ? 0 : line->kind == _delta_chat_kind_server ? 1 : 2, line->length,
+		server ? line->text : NULL);
 	if (server)
 	{
-		if (!config_boolean("display.server_messages"))
+		if (!config_boolean("display.server_messages") || server_line_repeated(line->text, line->length))
 			return;
 	}
 	else
@@ -497,6 +558,20 @@ static void line_heard(struct delta_wire_chat_line const *line)
 	utf8_to_wide(line->name, line->name_length, name, NAME_LENGTH);
 	if (!server && machine != NONE && muted(machine, name))
 		return;
+#if defined(HALO_GAME_BROWSER) && !defined(HALO_CONSOLE_NO_DELTA_PROFILE)
+	/* (the speaker as the scoreboard shows them: a verified player by their
+	Delta name, an impersonation masked, a faked @ taken off) */
+	if (!server && line->speaker_player != 255)
+	{
+		wchar_t shown[NAME_LENGTH];
+
+		if (profile_names_player(line->speaker_player, shown, NAME_LENGTH))
+		{
+			ustrncpy(name, shown, NAME_LENGTH - 1);
+			name[NAME_LENGTH - 1] = 0;
+		}
+	}
+#endif
 	filter_read();
 	blocked = delta_chat_filter_check(&chat.filter, line->text, line->length, masked, (int)sizeof(masked));
 	if (blocked && !server)
@@ -819,6 +894,64 @@ static void host_welcome(void)
 	}
 }
 
+/* the line to each OpenCE machine (one with no Delta session once its
+handshake's window is over) that this is a Chupathingy game, once a join, a
+few seconds after its player first spawns (opence_welcome.h), as the game's
+notice (OpenCE's servers' server messages: their client shows it in its
+chat whatever its chat's own state); a Delta machine never. With it off,
+who is here is still followed, so turning it on tells those who come next
+and those here now. */
+static void host_opence_welcome(void)
+{
+	struct network_game *game = chat_game();
+	short local = network_game_client_get_local_machine_index();
+	boolean present[MACHINES], spawned[MACHINES];
+	boolean on = (boolean)chat_host_opence_welcome();
+	unsigned long now = system_milliseconds();
+	struct data_iterator iterator;
+	struct player_datum *player;
+	long index;
+
+	csmemset(present, 0, sizeof(present));
+	csmemset(spawned, 0, sizeof(spawned));
+	if (game)
+	{
+		for (index = 0; index < HALO_PORT_MAXIMUM_NETWORK_PLAYERS; index++)
+		{
+			short machine = game->players[index].machine_index;
+
+			if (network_player_is_valid(&game->players[index]) && machine >= 0 && machine < MACHINES &&
+				machine != local)
+			{
+				present[machine] = TRUE;
+			}
+		}
+	}
+	if (game_in_progress() && player_data)
+	{
+		data_iterator_new(&iterator, player_data);
+		while ((player = (struct player_datum *)data_iterator_next(&iterator)) != NULL)
+		{
+			short machine = player->network_player_data.machine_index;
+
+			if (!player->quit_out_of_game && player->unit_index != NONE && machine >= 0 && machine < MACHINES)
+				spawned[machine] = TRUE;
+		}
+	}
+	for (index = 0; index < MACHINES; index++)
+	{
+		int session = present[index] ? delta_peer_game_machine_session((int)index) : -1;
+		int kind = !on || session < 0 ? _opence_welcome_unknown : session ? _opence_welcome_delta :
+			_opence_welcome_opence;
+
+		if (opence_welcome_due(&chat.opence_welcome, (int)index, present[index], kind, spawned[index], now))
+		{
+			distributed_send_notice_to_machine(index, chat_host_opence_welcome_text());
+			platform_log("chat: the OpenCE welcome sent to machine %ld", index);
+		}
+	}
+}
+
 void chat_host_set(int mode, int filter)
 {
 	chat.host_set = TRUE;
@@ -857,6 +990,36 @@ void chat_host_set_welcome(char const *text)
 char const *chat_host_welcome(void)
 {
 	return chat.host_welcome;
+}
+
+void chat_host_set_opence_welcome(int on, char const *text)
+{
+	char copy[sizeof(chat.opence_welcome_text)];
+
+	/* text may be chat_host_opence_welcome_text() itself: copy it before
+	clearing */
+	copy[0] = 0;
+	if (text && opence_welcome_text_valid(text))
+		snprintf(copy, sizeof(copy), "%s", text);
+	chat.opence_welcome_set = TRUE;
+	chat.opence_welcome_on = on != 0;
+	memcpy(chat.opence_welcome_text, copy, sizeof(copy));
+}
+
+int chat_host_opence_welcome(void)
+{
+	if (chat.opence_welcome_set)
+		return chat.opence_welcome_on;
+#ifndef HALO_SERVER
+	return config_boolean("network.opence_welcome");
+#else
+	return 0;
+#endif
+}
+
+char const *chat_host_opence_welcome_text(void)
+{
+	return chat.opence_welcome_text[0] ? chat.opence_welcome_text : opence_welcome_default_text;
 }
 
 void chat_host_set_legacy(int legacy)
@@ -912,11 +1075,67 @@ int chat_server_say(char const *text)
 	return route(&line, NO_TEAM, FALSE);
 }
 
+int chat_host_notice_to_machine(short machine, char const *text)
+{
+	if (!bridge_hosting() || !bridge_machine(machine) || !(bridge_host_flags() & DELTA_CHAT_BRIDGE_ALLOWED))
+		return 0;
+	bridge_notice(machine, text);
+	return 1;
+}
+
+/* (the host) a server message to one machine alone: a Chupathingy game's
+chat as the server's line, an OpenCE game's (while its chat is bridged) as
+the host's notice. 1 if it went, 0 if that game cannot be told */
+int chat_host_notice(int machine_index, char const *text)
+{
+	struct delta_wire_chat_line line;
+	int length;
+
+	if (!text || machine_index < 0 || machine_index >= MACHINES ||
+		machine_index == network_game_client_get_local_machine_index())
+	{
+		return 0;
+	}
+	if (delta_peer_game_chat_capable(machine_index, _delta_chat_kind_server))
+	{
+		csmemset(&line, 0, sizeof(line));
+		line.kind = _delta_chat_kind_server;
+		line.speaker_machine = DELTA_WIRE_NO_MACHINE;
+		line.speaker_player = 255;
+		length = (int)strlen(text);
+		line.length = MIN(length, DELTA_WIRE_CHAT_TEXT_SIZE);
+		csmemcpy(line.text, text, line.length);
+		if (delta_wire_chat_text_valid(line.text, line.length, 0) < 0)
+			return 0;
+		return delta_peer_game_chat_line(machine_index, &line) != 0;
+	}
+	if (bridge_hosting() && bridge_machine((short)machine_index) && (bridge_host_flags() & DELTA_CHAT_BRIDGE_ALLOWED))
+	{
+		bridge_notice((short)machine_index, text);
+		return 1;
+	}
+	return 0;
+}
+
 #else
 /* (a console never hosts on Delta: its lines go to the host, and a
 dedicated server's settings are not its) */
 int chat_server_say(char const *text)
 {
+	(void)text;
+	return 0;
+}
+
+int chat_host_notice_to_machine(short machine, char const *text)
+{
+	(void)machine;
+	(void)text;
+	return 0;
+}
+
+int chat_host_notice(int machine_index, char const *text)
+{
+	(void)machine_index;
 	(void)text;
 	return 0;
 }
@@ -1097,6 +1316,39 @@ void chat_bridge_message(long machine_index, int type, void const *entry, int si
 	}
 }
 
+/* (a client) the host's console notice as a system line too, as an OpenCE
+host's own players see it in their chat: any host's, one with Delta's chat
+too (a dedicated server of ours, or one built on it, may send its welcome
+and its announcements this way). Blank lines are left out, and a line put
+in the chat within NOTICE_REPEAT_TIME, either way (line_heard) */
+void chat_host_console_notice(char const *text)
+{
+	struct delta_wire_chat_line line;
+	int length;
+
+	if (!text || game_connection() != _game_connection_network_client ||
+		delta_capability_disabled(_delta_capability_chat))
+	{
+		return;
+	}
+	while (*text == ' ')
+		text++;
+	length = (int)strlen(text);
+	while (length > 0 && text[length - 1] == ' ')
+		length--;
+	if (length <= 0)
+		return;
+	if (length > DELTA_WIRE_CHAT_TEXT_SIZE)
+		length = DELTA_WIRE_CHAT_TEXT_SIZE;
+	csmemset(&line, 0, sizeof(line));
+	line.kind = _delta_chat_kind_system;
+	line.speaker_machine = DELTA_WIRE_NO_MACHINE;
+	line.speaker_player = 255;
+	line.length = length;
+	csmemcpy(line.text, text, length);
+	line_heard(&line);
+}
+
 /* (a client) the player's line said as OpenCE's: to the host as chat_up,
 from this copy's first player; FALSE if there was none to say */
 static boolean bridge_say(short scope, char const *text, int length)
@@ -1118,6 +1370,145 @@ static boolean bridge_say(short scope, char const *text, int length)
 	return TRUE;
 }
 
+/* ---------- the host's commands: "/mute <player> [minutes]" and "/unmute
+<player>", typed as lines, as OpenCE's hosts take them. Never said as a line
+(an OpenCE host shows a client's to everyone): a client is told that only
+the host mutes, and that the log mutes a player for this copy */
+
+static char ascii_lower(char c)
+{
+	return c >= 'A' && c <= 'Z' ? (char)(c - 'A' + 'a') : c;
+}
+
+/* whether the line begins with the word (a command's: ASCII's case aside),
+then a space or its end */
+static boolean command_word(char const *text, int length, char const *word)
+{
+	int size = (int)strlen(word);
+	int index;
+
+	if (length < size)
+		return FALSE;
+	for (index = 0; index < size; index++)
+	{
+		if (ascii_lower(text[index]) != word[index])
+			return FALSE;
+	}
+	return length == size || text[size] == ' ';
+}
+
+#ifdef CHAT_HOST
+/* (the host) the machine of the player named (ASCII's case aside), or of the
+only player whose name begins so; its name in found. NONE: none, or more
+than one, or this copy's own */
+static short command_machine(char const *name, int length, char *found, int found_size)
+{
+	struct network_game *game = chat_game();
+	short local = network_game_client_get_local_machine_index();
+	short exact = NONE, prefix = NONE;
+	int prefixes = 0;
+	long index;
+
+	if (!game || length <= 0)
+		return NONE;
+	for (index = 0; index < HALO_PORT_MAXIMUM_NETWORK_PLAYERS; index++)
+	{
+		char utf8[NAME_LENGTH * 3 + 1];
+		short machine = game->players[index].machine_index;
+		int size, at;
+
+		if (!network_player_is_valid(&game->players[index]) || machine < 0 || machine >= MACHINES ||
+			machine == local)
+		{
+			continue;
+		}
+		size = wide_to_utf8(game->players[index].name, NUMBEROF(game->players[index].name), utf8, (int)sizeof(utf8));
+		if (size < length)
+			continue;
+		for (at = 0; at < length && ascii_lower(utf8[at]) == ascii_lower(name[at]); at++)
+		{
+		}
+		if (at < length)
+			continue;
+		if (size == length)
+		{
+			if (exact == NONE)
+				snprintf(found, (size_t)found_size, "%s", utf8);
+			exact = exact == NONE || exact == machine ? machine : (short)-2;
+		}
+		else if (prefix != machine)
+		{
+			if (!prefixes)
+				snprintf(found, (size_t)found_size, "%s", utf8);
+			prefix = machine;
+			prefixes++;
+		}
+	}
+	if (exact >= 0)
+		return exact;
+	return exact == NONE && prefixes == 1 ? prefix : NONE;
+}
+#endif
+
+/* the line as a command, if it is one (TRUE: done with, never said) */
+static boolean command(char const *text, int length, int role)
+{
+	boolean mute = command_word(text, length, "/mute");
+#ifdef CHAT_HOST
+	char argument[INPUT_SIZE], found[NAME_LENGTH * 3 + 1], said[96];
+	int argument_length, minutes = 0;
+	char *last;
+	short machine;
+#endif
+
+	if (!mute && !command_word(text, length, "/unmute"))
+		return FALSE;
+#ifdef CHAT_HOST
+	if (role == 2)
+	{
+		argument_length = length - (mute ? 5 : 7);
+		snprintf(argument, sizeof(argument), "%.*s", argument_length, text + (mute ? 5 : 7));
+		argument_length = delta_chat_trim(argument, (int)strlen(argument));
+		machine = command_machine(argument, argument_length, found, (int)sizeof(found));
+		/* ("/mute <player> <minutes>": a name that ends in a number is the
+		name first) */
+		last = strrchr(argument, ' ');
+		if (mute && machine == NONE && last && last[1] >= '0' && last[1] <= '9')
+		{
+			minutes = atoi(last + 1);
+			*last = 0;
+			argument_length = delta_chat_trim(argument, (int)strlen(argument));
+			machine = command_machine(argument, argument_length, found, (int)sizeof(found));
+		}
+		if (!argument_length)
+			note(mute ? "/mute <player> [minutes]" : "/unmute <player>");
+		else if (machine == NONE)
+			note("No one here by that name");
+		else if (delta_peer_game_role() != 2)
+			note("Mutes need Delta on");
+		else
+		{
+			if (minutes > 24 * 60)
+				minutes = 24 * 60;
+			delta_peer_game_chat_mute(machine, mute, mute ? minutes : 0);
+			/* (an OpenCE machine is told now; a Delta one by its chat's settings) */
+			chat_host_notice_to_machine(machine, mute ? "You are muted" : "You are unmuted");
+			if (!mute)
+				snprintf(said, sizeof(said), "%.40s unmuted", found);
+			else if (minutes > 0)
+				snprintf(said, sizeof(said), "%.40s muted for %d minute%s", found, minutes, minutes == 1 ? "" : "s");
+			else
+				snprintf(said, sizeof(said), "%.40s muted until they leave", found);
+			note(said);
+		}
+		return TRUE;
+	}
+#endif
+	(void)role;
+	note("Only the host can mute players; the chat log (H) mutes one for you");
+	return TRUE;
+}
+
 /* the player's line said: to the host, or (hosting) routed here */
 static void say(short scope, char const *text, int length)
 {
@@ -1131,6 +1522,8 @@ static void say(short scope, char const *text, int length)
 		note(refusal_text(_delta_chat_refused_bad_text, scope, 0));
 		return;
 	}
+	if (command(text, length, role))
+		return;
 	chat.sent_scope = scope;
 #ifdef CHAT_HOST
 	if (role == 2)
@@ -1288,6 +1681,33 @@ static void mute_toggle(short machine, wchar_t const *name)
 		ustrncpy(chat.mutes[chat.mute_count].name, name, NAME_LENGTH - 1);
 		chat.mute_count++;
 	}
+}
+
+/* ---------- this copy's mutes, as the Guide's Players here sets them
+(guide.c): the chat log's own */
+
+boolean chat_local_muted(short machine, wchar_t const *name)
+{
+	short index;
+
+	if (machine != NONE && name)
+		return muted(machine, name);
+	/* (by name on any machine, or anyone on the machine) */
+	for (index = 0; index < chat.mute_count; index++)
+	{
+		if ((machine == NONE || chat.mutes[index].machine == machine) &&
+			(!name || same_wide(chat.mutes[index].name, name)))
+		{
+			return TRUE;
+		}
+	}
+	return FALSE;
+}
+
+void chat_local_mute(short machine, wchar_t const *name, boolean mute)
+{
+	if (muted(machine, name) != (mute != FALSE))
+		mute_toggle(machine, name);
 }
 
 static void log_keys(void)
@@ -1490,6 +1910,7 @@ void chat_update(void)
 		chat.said_no_host = FALSE;
 #ifdef CHAT_HOST
 		csmemset(chat.welcomed, 0, sizeof(chat.welcomed));
+		opence_welcome_reset(&chat.opence_welcome);
 #endif
 		chat.mute_count = 0;
 		chat.test_next = NULL;
@@ -1509,6 +1930,7 @@ void chat_update(void)
 	{
 		host_settings();
 		host_welcome();
+		host_opence_welcome();
 		bridge_host_frame();
 	}
 #endif
@@ -1924,12 +2346,17 @@ void chat_draw(short local_player_index)
 	long shown = 0, index;
 	real anchor_x, anchor_y;
 
-	/* (not over a menu: the pause menu, the pregame's) */
+	/* (not over a menu: the pause menu, the pregame's; nor under the
+	lobby, which draws them over itself, chat_draw_overlay) */
 	if (local_player_index != local_player_get_next(NONE) || font_index == NONE || !chat_role() ||
 		ui_widgets_active_for_local_player(local_player_index))
 	{
 		return;
 	}
+#ifdef HALO_GAME_BROWSER
+	if (lobby_screen_active())
+		return;
+#endif
 	font = font_definition_get(font_index);
 	line_height = (short)(font->ascending_height + font->descending_height + font->leading_height);
 	/* (the lower left, above the motion sensor, short of the middle) */
@@ -2051,5 +2478,233 @@ void chat_draw(short local_player_index)
 	}
 	rasterizer_text_set_scale(1.0f, 0.0f, 0.0f);
 }
+
+#ifdef HALO_GAME_BROWSER
+/* ---------- over the lobby (lobby_screen.c)
+
+The lobby's screens are the overlay's, drawn over the game's whole picture
+when the frame is presented, so the lines chat_draw puts on the game's
+picture would be under them (it leaves them out over menus). There the same
+lines are drawn in the overlay instead: the line being typed (or the quick
+line), the recent lines fading as they do over the HUD, and more of them
+while a line is typed or the log is open. The menus' face, a size smaller
+than the lobby's rows, the name part in its color over the HUD, each entry
+on a dark backing so that it reads over the lobby's rows. */
+
+#define OVERLAY_TEXT_SIZE 8.5f
+#define OVERLAY_LINE_HEIGHT 11.0f
+#define OVERLAY_ENTRY_GAP 2.0f
+#define OVERLAY_PADDING 4.0f
+#define OVERLAY_BACKING 0x000814A0u
+/* (a line's bytes as UTF-8: the name part and the text, and a caret) */
+#define OVERLAY_TEXT_BYTES (3 * (NAME_LENGTH + 16 + TEXT_LENGTH) + 8)
+#define OVERLAY_MAXIMUM_LINES 8
+
+static unsigned int overlay_color(real_argb_color color, real alpha)
+{
+	unsigned int red = (unsigned int)(PIN(color.red, 0.0f, 1.0f) * 255.0f + 0.5f);
+	unsigned int green = (unsigned int)(PIN(color.green, 0.0f, 1.0f) * 255.0f + 0.5f);
+	unsigned int blue = (unsigned int)(PIN(color.blue, 0.0f, 1.0f) * 255.0f + 0.5f);
+	unsigned int opacity = (unsigned int)(PIN(color.alpha * alpha, 0.0f, 1.0f) * 255.0f + 0.5f);
+
+	return (red << 24) | (green << 16) | (blue << 8) | opacity;
+}
+
+/* the width of the first length bytes of text */
+static float overlay_width(char const *text, int length)
+{
+	char piece[OVERLAY_TEXT_BYTES];
+
+	length = MIN(length, (int)sizeof(piece) - 1);
+	memcpy(piece, text, (size_t)length);
+	piece[length] = 0;
+	return length > 0 ? ui_overlay_text_width(UI_FONT_MENU, OVERLAY_TEXT_SIZE, piece) : 0.0f;
+}
+
+/* the bytes of text (length of them) that fit width: past its last whole
+word that does, or as many characters as fit (one at least) */
+static int overlay_break(char const *text, int length, float width)
+{
+	int end = 0, fits = 0;
+
+	while (end < length)
+	{
+		int next = end;
+
+		while (next < length && text[next] == ' ')
+			next++;
+		while (next < length && text[next] != ' ')
+			next++;
+		if (overlay_width(text, next) > width)
+			break;
+		fits = end = next;
+	}
+	if (!fits)
+	{
+		int index = 0;
+
+		while (index < length)
+		{
+			int step = 1;
+
+			while (index + step < length && ((unsigned char)text[index + step] & 0xC0) == 0x80)
+				step++;
+			if (index && overlay_width(text, index + step) > width)
+				break;
+			index += step;
+		}
+		fits = index;
+	}
+	return fits;
+}
+
+/* an entry's lines: where each begins in text and how long it is; the
+first follows the name part (name_width wide). Their count */
+static int overlay_lines(char const *text, int length, float name_width, float width, int *starts, int *lengths)
+{
+	int count = 0, at = 0;
+
+	while (at < length && count < OVERLAY_MAXIMUM_LINES)
+	{
+		float room = count ? width : width - name_width;
+		int fits;
+
+		/* (a name too wide for any words after it: they begin below it) */
+		if (!count && room < width * 0.25f)
+		{
+			starts[count] = at;
+			lengths[count++] = 0;
+			continue;
+		}
+		fits = overlay_break(text + at, length - at, room);
+		starts[count] = at;
+		lengths[count++] = fits;
+		at += fits;
+		while (at < length && text[at] == ' ')
+			at++;
+	}
+	if (!count)
+	{
+		starts[0] = 0;
+		lengths[0] = 0;
+		count = 1;
+	}
+	return count;
+}
+
+/* one entry, its bottom at bottom, in the area left to right, no higher
+than top: its top, or bottom itself if it did not fit */
+static float overlay_entry(struct chat_entry const *entry, float left, float right, float top, float bottom,
+	real alpha, boolean caret)
+{
+	wchar_t name_wide[NAME_LENGTH + 16];
+	char name[OVERLAY_TEXT_BYTES], text[OVERLAY_TEXT_BYTES], line[OVERLAY_TEXT_BYTES];
+	int starts[OVERLAY_MAXIMUM_LINES], lengths[OVERLAY_MAXIMUM_LINES];
+	real_argb_color name_color, text_color;
+	float width = right - left - 2 * OVERLAY_PADDING, name_width, height, y;
+	int length, count, index;
+
+	entry_words(entry, name_wide, NUMBEROF(name_wide));
+	wide_to_utf8(name_wide, NUMBEROF(name_wide), name, sizeof(name));
+	length = wide_to_utf8(entry->text, TEXT_LENGTH, text, sizeof(text) - 2);
+	if (caret)
+	{
+		text[length++] = '_';
+		text[length] = 0;
+	}
+	entry_colors(entry, &name_color, &text_color);
+	name_width = name[0] ? ui_overlay_text_width(UI_FONT_MENU, OVERLAY_TEXT_SIZE, name) : 0.0f;
+	count = overlay_lines(text, length, name_width, width, starts, lengths);
+	height = count * OVERLAY_LINE_HEIGHT + 2 * OVERLAY_PADDING - (OVERLAY_LINE_HEIGHT - OVERLAY_TEXT_SIZE);
+	if (bottom - height < top)
+		return bottom;
+	y = bottom - height;
+	ui_overlay_rect(left, y, right - left, height, 3, (OVERLAY_BACKING & 0xFFFFFF00u) |
+		(unsigned int)((OVERLAY_BACKING & 0xFF) * PIN(alpha, 0.0f, 1.0f)));
+	if (name[0])
+		ui_overlay_text(UI_FONT_MENU, OVERLAY_TEXT_SIZE, left + OVERLAY_PADDING, y + OVERLAY_PADDING, UI_ALIGN_LEFT,
+			overlay_color(name_color, alpha), name);
+	for (index = 0; index < count; index++)
+	{
+		if (!lengths[index])
+			continue;
+		memcpy(line, text + starts[index], (size_t)lengths[index]);
+		line[lengths[index]] = 0;
+		ui_overlay_text(UI_FONT_MENU, OVERLAY_TEXT_SIZE,
+			left + OVERLAY_PADDING + (index ? 0.0f : name_width), y + OVERLAY_PADDING + index * OVERLAY_LINE_HEIGHT,
+			UI_ALIGN_LEFT, overlay_color(text_color, alpha), line);
+	}
+	return y;
+}
+
+void chat_draw_overlay(float left, float top, float right, float bottom)
+{
+	unsigned long now = system_milliseconds();
+	long shown = 0, index;
+
+	if (!chat_role() || right - left < 4 * OVERLAY_PADDING || bottom - top < OVERLAY_LINE_HEIGHT)
+		return;
+	/* the line typed, or the quick line picked */
+	if (chat.typing || chat.quick_shown)
+	{
+		struct chat_entry entry;
+		char lines[MAXIMUM_QUICK][QUICK_SIZE];
+		char text[INPUT_SIZE + QUICK_SIZE + 32];
+		float entry_top;
+
+		csmemset(&entry, 0, sizeof(entry));
+		entry.kind = _entry_player;
+		entry.team = NO_TEAM;
+		if (chat.typing)
+		{
+			wide_from_ascii(chat.typing_scope == _delta_chat_scope_team ? "Say to team" : "Say", entry.name,
+				NAME_LENGTH);
+			snprintf(text, sizeof(text), "%s", chat.input);
+		}
+		else
+		{
+			short count = quick_lines(lines);
+
+			wide_from_ascii("Quick", entry.name, NAME_LENGTH);
+			snprintf(text, sizeof(text), "%s   D-pad down: send", count ? lines[MIN(chat.quick_index, count - 1)] :
+				"");
+		}
+		utf8_to_wide(text, (int)strlen(text), entry.text, TEXT_LENGTH);
+		entry_top = overlay_entry(&entry, left, right, top, bottom, 1.0f, chat.typing);
+		if (entry_top >= bottom)
+			return;
+		bottom = entry_top - OVERLAY_ENTRY_GAP * 2;
+	}
+	/* the recent lines, as chat_draw shows them */
+	for (index = (long)chat.log_count - 1; index >= 0 && index >= (long)chat.log_count - LOG_LINES; index--)
+	{
+		struct chat_entry const *entry = &chat.log[index % LOG_LINES];
+		unsigned long age = now - entry->time;
+		unsigned long time = entry->kind == _entry_note ? NOTE_TIME : LINE_TIME;
+		real alpha = 1.0f;
+		float entry_top;
+
+		if (chat.log_open || chat.typing)
+		{
+			if (shown >= LOG_SHOWN_LINES)
+				break;
+		}
+		else
+		{
+			if (shown >= SHOWN_LINES || age >= time + FADE_TIME)
+				break;
+			if (entry->log_only)
+				continue;
+			if (age > time)
+				alpha = 1.0f - (real)(age - time) / (real)FADE_TIME;
+		}
+		entry_top = overlay_entry(entry, left, right, top, bottom, alpha, FALSE);
+		if (entry_top >= bottom)
+			break;
+		bottom = entry_top - OVERLAY_ENTRY_GAP;
+		shown++;
+	}
+}
+#endif
 
 #endif

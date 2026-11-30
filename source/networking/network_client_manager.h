@@ -46,10 +46,26 @@ boolean network_game_client_set_team(
 boolean network_game_client_advertised_game_in_progress(
 	struct network_game_client *client,
 	struct network_advertised_game const *game);
+#if defined(HALO_GAME_BROWSER) || defined(HALO_CONSOLE_DELTA)
+/* port: whether the advertised game is an OpenCE dedicated server's (a label) */
+boolean network_game_client_advertised_game_opence_server(
+	struct network_game_client *client,
+	struct network_advertised_game const *game);
+/* port: the project's name when the advertised game's host runs another
+project's code and says so in its Delta tag (layout 2: "Content Evolved"), a
+label; NULL for none, or a project this build doesn't know */
+char const *network_game_client_advertised_game_project(
+	struct network_game_client *client,
+	struct network_advertised_game const *game);
+#endif
 boolean network_game_client_advertised_game_compatible(
 	struct network_game_client *client,
 	struct network_advertised_game const *game,
 	boolean tell);
+/* port: why network_game_client_advertised_game_compatible last refused a
+game, one short line ("" before any refusal): what a console's Online Games
+screen shows the player */
+char const *network_game_client_refusal(void);
 #ifdef HALO_GAME_BROWSER
 /* the advertisement of the game an invite's host advertises (the game
 list's probe, server/src/probe.c) */
@@ -92,6 +108,26 @@ boolean network_game_client_browser_join(
 	struct network_game_client *client,
 	void const *game);
 #endif
+#ifdef HALO_GAME_BROWSER
+/* port: Direct IP (port/linux/game/direct_join.c): the game of the host at
+address (first byte highest), joined as the system link list joins it once
+its advertisement is heard, else, with direct, the host at that address and
+port without it; TRUE once the join is under way */
+boolean network_game_client_join_address(
+	unsigned long address,
+	word port,
+	boolean direct);
+/* ... whether that host's advertisement was heard */
+boolean network_game_client_address_advertised(
+	unsigned long address);
+/* ... the system link search also sent there (address 0: nowhere) */
+void network_game_client_search_address(
+	unsigned long address,
+	word port);
+/* ... where the advertisement about to be taken came from */
+void network_game_client_note_advertisement_source(
+	struct transport_address const *source_address);
+#endif
 boolean network_game_client_initiate_join_game(
 	struct network_game_client *client,
 	struct network_advertised_game *game,
@@ -129,6 +165,14 @@ boolean network_game_client_idle(
 boolean network_game_client_add_player(
 	struct network_game_client *client,
 	short local_player_index);
+/* port: a player of this machine's that no profile of its own names (the
+dedicated server's Custom Edition players: server/src/server_ce.c), asked
+for as network_game_client_add_player asks */
+boolean network_game_client_add_named_player(
+	struct network_game_client *client,
+	short local_player_index,
+	wchar_t const *name,
+	short primary_color_index);
 boolean network_game_client_address_matches_server(
 	struct network_game_client *client,
 	struct transport_address *address);
@@ -198,6 +242,15 @@ long network_game_client_get_next_update_number(
 	struct network_game_client *client);
 long unstrip_player_index(
 	long player_index);
+/* port: whether a host's map name (ending within size bytes) is one the
+game takes: any map file name Halo PC takes, no path out of the maps folder */
+boolean network_game_client_map_name_is_valid(
+	char const *map_name,
+	long size);
+/* port: while this machine plays in a host's game, milliseconds since the
+host was last heard; NONE otherwise (the ping meter, latency_meter.c) */
+long network_game_client_silent_milliseconds(
+	void);
 
 /* ---------- globals */
 

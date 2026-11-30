@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
-"""Makes, signs and checks Delta's legacy table (docs/delta.md, "The legacy
-table as config"; the game's side is port/linux/src/delta.c).
+"""Makes, signs and checks Delta's legacy table (docs/delta/versioning.md, "The
+signed table"; the game's side is port/linux/src/delta.c).
 
 The table is a JSON document, legacy.json:
 
@@ -12,16 +12,53 @@ The table is a JSON document, legacy.json:
 
 ("platform_policy" is optional and reserved: per-platform limits Delta Peer
 is to read, each bounded by the build's own hard limits). A row of a wire
-from chupa-38a on may carry "layouts" (docs/delta.md, "Layouts"): facts
+from chupa-38a on may carry "layouts" (docs/delta/versioning.md, "Layouts"): facts
 about OpenCE versions, by version, that its builds read by data:
 
     "chupa-38a": {"announce": 32, "minimum": 11, "maximum": 39,
                   "layouts": {"39": {"options_size": 48, "dropped_messages": [92]}}}
 
 each fact's fields optional ("settings_size", "options_size",
-"shield_effects_maximum", "dropped_messages"), a fact holding until the next,
+"shield_effects_maximum", "dropped_messages", and from chupa-41a
+"join_request_extra" with "join_request_fill": "zeros"; from chupa-43a
+"join_request_version_at", "header_extra", "epoch_kind", "rider_ejection_up"
+and "unit_state_parts": [{"bit": 7, "size": 28, "at": "after_up"}, ...]),
+a fact holding until the next,
 and used by a build only past its own DELTA_LEGACY_NEWEST and within
-network_rules.h's limits (this tool refuses a fact past them). Its signature,
+network_rules.h's limits (this tool refuses a fact past them).
+
+A row may also carry "hosting" (docs/delta/versioning.md, "Auto-announce"): versions
+the cross-play gate proved for hosting alone, oldest first, past its
+announce; builds from auto-announce on announce the newest, older ones skip
+it:
+
+    "chupa-39a": {"announce": 39, "minimum": 11, "maximum": 40, "hosting": [41]}
+
+A row of a wire from chupa-41a on may also carry "requires" (docs/delta/versioning.md,
+"Host protections"): the host protections (delta.h's DELTA_HOST_PROTECTIONS)
+a host must have to announce any number the row proves past its build's
+own; a build without one announces its own number and still joins the row's
+range. This tool refuses a name delta.h does not list, and a chupa-41a row
+whose announce is past what its builds that skip "requires" announce (they
+read announce alone: put the newer number in "hosting"):
+
+    "chupa-41a": {"announce": 32, "minimum": 11, "maximum": 42, "hosting": [42],
+                  "requires": ["hit_line_of_sight"]}
+
+Beside "wires", a table may carry "platform_floors" (docs/delta/versioning.md,
+"Platform floors"): by a platform's key (delta.h's DELTA_PLATFORM_NAMES), the
+oldest network version a Delta machine of that platform may say in its HELLO
+and still play with our hosts. Each platform's floor is its own; a platform
+without one has none at run time (our consoles keep the build-time console
+floor). Builds before 0.9.2 skip the section:
+
+    "platform_floors": {"dreamcast": {"network": 42}}
+
+This tool refuses a key delta.h does not list, the unknown platform, and on
+--floor a number our clients don't join (HALO_PORT_NETWORK_VERSION_MINIMUM to
+_MAXIMUM).
+
+Its signature,
 legacy.json.sig: the Ed25519 signature of legacy.json's exact bytes, as 128
 hex digits and a line feed. A build reads only its own wire's row
 (DELTA_WIRE in port/linux/include/delta.h), and takes it only if it widens
@@ -39,7 +76,16 @@ the numbers the build was made with. At most 16384 bytes.
         wire's row has this build's own facts (its versions past the one it
         announces); --layout WIRE=VERSION:FIELD=VALUE[,FIELD=VALUE...] adds
         a fact past the wire's own versions (dropped_messages: kinds joined
-        by +), for a wire from chupa-38a on
+        by +; from chupa-43a also unit_part_after_up=BIT+SIZE and
+        unit_part_last=BIT+SIZE), for a wire from chupa-38a on
+        --hosting WIRE=VERSION[,VERSION...] adds versions the gate proved
+        for hosting alone to a wire's row (its "hosting" list)
+        --requires WIRE=NAME[,NAME...] adds host protections a host must have
+        to announce past its own number (its "requires" list; only added to,
+        and kept by every later make)
+        --floor PLATFORM=VERSION sets a platform's floor (the oldest network
+        version its Delta machines play our hosts at), PLATFORM=none takes
+        it away; a make keeps the floors of --from
     delta_table.py sign --key KEY.pem legacy.json      writes legacy.json.sig
     delta_table.py verify [--public-key HEX [--last-epoch N]] legacy.json
         checks legacy.json.sig against the key (or delta_key.h's keys), and
@@ -81,9 +127,25 @@ MAXIMUM_VERSION = 65535
 NAME = re.compile(r"[a-z0-9_]{1,32}")
 # a row's "follows": the OpenCE build the cross-play gate proved it with
 FOLLOWS = re.compile(r"[A-Za-z0-9._-]{1,31}")
+# a row's "hosting": the versions proved for hosting alone (our host, their
+# clients), oldest first, each once; delta.h's DELTA_HOSTING_MAXIMUM
+HOSTING_MAXIMUM = 8
 POLICY_MAXIMUM = 4096
-# the first wire whose builds read a row's layouts
+# a row's "requires": host protections, each once, at most delta.h's
+# DELTA_REQUIRES_MAXIMUM; the first wire whose builds read it, and for a
+# wire some of whose released builds skip it, the newest number those
+# announce (0.8.1d: chupa-41a, its own 32), which the row's announce may not
+# pass while it requires anything
+REQUIRES_WIRE = (41, "a")
+REQUIRES_SKIPPED_ANNOUNCE = {"chupa-41a": 32}
+# platform_floors: the most rows a game reads (delta.h's
+# DELTA_PLATFORM_FLOORS_MAXIMUM), and a row's one field
+FLOORS_MAXIMUM = 64
+FLOOR_FIELDS = ("network",)
+# the first wire whose builds read a row's layouts, and their join request's
+# length in them
 LAYOUT_WIRE = (38, "a")
+JOIN_LAYOUT_WIRE = (41, "a")
 WIRE_ID = re.compile(r"chupa-(\d{1,3})([a-z])")
 LAYOUT_FIELDS = ("settings_size", "options_size", "shield_effects_maximum")
 # (how deep the game's parser nests a document: delta.c's JSON_DEPTH, the
@@ -94,6 +156,22 @@ JSON_DEPTH = 8
 SETTINGS_SIZE, SETTINGS_EXTENDED_SIZE = 13120, 13136
 OPTIONS_SIZE, OPTIONS_EXTENDED_SIZE = 0x1C, 0x2C
 EXTENDED_OPTIONS_VERSION, SHIELD_EFFECTS_VERSION, SHIELD_EFFECTS_KIND = 35, 36, 91
+# version 41's vote messages, which a build of it drops (network_rules.h)
+VOTES_VERSION, VOTE_KINDS = 41, (78, 79, 94, 95)
+# version 40's join request: the bytes after its first 0x70 (network_rules.h),
+# and the one fill builds write
+JOIN_REQUEST_VERSION, JOIN_REQUEST_EXTRA, JOIN_REQUEST_FILL = 40, 234, "zeros"
+# versions 42 and 43, built in (network_rules.h): the record, the join
+# request's length, the MCC-only kinds and 43's riding message, dropped
+EPOCH_VERSION, DECK_VERSION, EPOCH_SETTINGS_SIZE, EPOCH_JOIN_REQUEST_EXTRA = 42, 43, 13200, 236
+MCC_KINDS, RIDING_KIND = (97, 98, 99, 100, 103, 104, 105, 106), 107
+# chupa-43a's facts (network_rules.h, "chupa-43a's facts"): the first wire
+# whose builds read them, their one-number fields, and a unit state's further
+# parts' places and the bits this build's own parts have
+GENERIC_LAYOUT_WIRE = (43, "a")
+GENERIC_FIELDS = ("join_request_version_at", "header_extra", "epoch_kind", "rider_ejection_up")
+PART_PLACES = ("after_up", "last")
+UNIT_PARTS_BUILT_IN = 0x3F
 # (an Ed25519 public key's DER: this prefix, then its 32 bytes)
 ED25519_SPKI_PREFIX = bytes.fromhex("302a300506032b6570032100")
 
@@ -148,12 +226,132 @@ def wire_newest() -> dict:
     return {name: int(number) for name, number in re.findall(r'X\("([^"]+)", (\d+)\)', block)}
 
 
+def host_protections() -> dict:
+    """the host protections a row may require, and whether this build has
+    each (delta.h's DELTA_HOST_PROTECTIONS)"""
+    text = DELTA.read_text(encoding="utf-8")
+    block = text[text.index("#define DELTA_HOST_PROTECTIONS(X)"):]
+    block = block[:block.index("\n/*")]
+    return {name: has == "1" for name, has in re.findall(r"X\((\w+), ([01])\)", block)}
+
+
+def platform_keys() -> dict:
+    """the platforms' keys and numbers (delta.h's DELTA_PLATFORM_NAMES), the
+    unknown platform's left out: it has no floor"""
+    text = DELTA.read_text(encoding="utf-8")
+    numbers = {name: int(value) for name, value in re.findall(r"\b_delta_platform_(\w+) = (\d+),", text)}
+    block = text[text.index("#define DELTA_PLATFORM_NAMES(X)"):]
+    block = block[:block.index("\n\n")]
+    return {key: numbers[symbol] for symbol, key in re.findall(r'X\(_delta_platform_(\w+), "(\w+)"', block)
+            if numbers[symbol]}
+
+
+def check_floors(floors) -> None:
+    """platform_floors, as the game reads it (delta.c's json_floors), and
+    only platforms delta.h lists"""
+    if not isinstance(floors, dict):
+        raise TableError("platform_floors is not an object")
+    if len(floors) > FLOORS_MAXIMUM:
+        raise TableError(f"platform_floors has more than {FLOORS_MAXIMUM} rows (the game drops the table)")
+    keys = platform_keys()
+    for platform, row in floors.items():
+        if platform not in keys:
+            raise TableError(f"platform_floors' {platform!r} is not a platform delta.h lists (or is the unknown one)")
+        if not isinstance(row, dict) or "network" not in row:
+            raise TableError(f"platform_floors' {platform} has no network")
+        for field in row:
+            if field not in FLOOR_FIELDS:
+                raise TableError(f"platform_floors' {platform} has a field named {field!r}")
+        _integer(row["network"], 1, MAXIMUM_VERSION, f"platform_floors' {platform}.network")
+
+
+def parse_floor(text: str) -> tuple:
+    """--floor's PLATFORM=VERSION (or PLATFORM=none): the version within
+    the numbers our clients join"""
+    match = re.fullmatch(r"([a-z0-9_]{1,32})=(\d{1,5}|none)", text)
+    if not match:
+        raise TableError(f"--floor {text}: not PLATFORM=VERSION or PLATFORM=none")
+    if match.group(1) not in platform_keys():
+        raise TableError(f"--floor {text}: {match.group(1)} is not a platform delta.h lists (or is the unknown one)")
+    if match.group(2) == "none":
+        return match.group(1), None
+    version = int(match.group(2))
+    numbers = built_in()
+    if not numbers["minimum"] <= version <= numbers["maximum"]:
+        raise TableError(f"--floor {text}: not a version our clients join ({numbers['minimum']} to "
+                         f"{numbers['maximum']})")
+    return match.group(1), version
+
+
+def reads_requires(name: str) -> bool:
+    """whether a wire's builds read a row's requires (chupa-41a on)"""
+    match = WIRE_ID.fullmatch(name)
+    return bool(match) and (int(match.group(1)), match.group(2)) >= REQUIRES_WIRE
+
+
 def limits() -> dict:
     """network_rules.h's limits on a table's facts, and delta.h's count"""
     growth = header_number(RULES, "NETWORK_RULES_LAYOUT_GROWTH_MAXIMUM")
     return {"settings": SETTINGS_EXTENDED_SIZE + growth, "shield": header_number(RULES, "NETWORK_RULES_SHIELD_EFFECTS_LIMIT"),
             "facts": header_number(DELTA, "DELTA_LAYOUT_FACTS"),
-            "shield_built_in": header_number(RULES, "NETWORK_RULES_SHIELD_EFFECTS_MAXIMUM")}
+            "shield_built_in": header_number(RULES, "NETWORK_RULES_SHIELD_EFFECTS_MAXIMUM"),
+            "join": header_number(RULES, "NETWORK_RULES_JOIN_REQUEST_EXTRA_LIMIT")}
+
+
+def reads_join_layouts(name: str) -> bool:
+    """whether a wire's builds read a layout's join request length (chupa-41a on)"""
+    match = WIRE_ID.fullmatch(name)
+    return bool(match) and (int(match.group(1)), match.group(2)) >= JOIN_LAYOUT_WIRE
+
+
+def reads_generic_layouts(name: str) -> bool:
+    """whether a wire's builds read chupa-43a's facts"""
+    match = WIRE_ID.fullmatch(name)
+    return bool(match) and (int(match.group(1)), match.group(2)) >= GENERIC_LAYOUT_WIRE
+
+
+def generic_limits() -> dict:
+    """network_rules.h's limits on chupa-43a's facts"""
+    return {"header_extra": header_number(RULES, "NETWORK_RULES_HEADER_EXTRA_LIMIT"),
+            "epoch_size": header_number(RULES, "NETWORK_RULES_EPOCH_SIZE"),
+            "epoch_kind": header_number(RULES, "NETWORK_RULES_EPOCH_KIND_FIRST"),
+            "part": header_number(RULES, "NETWORK_RULES_UNIT_PART_LIMIT"),
+            "rider_ejection_up": header_number(RULES, "NETWORK_RULES_RIDER_EJECTION_LIMIT")}
+
+
+def check_generic_fact(where: str, fact: dict) -> None:
+    """a fact's chupa-43a fields, as network_rules_layout_apply takes them
+    (each within its limits, or a build would refuse it)"""
+    bounds = generic_limits()
+    for field in GENERIC_FIELDS:
+        if field in fact:
+            _integer(fact[field], 0, MAXIMUM_VERSION, f"{where}'s {field}")
+    if fact.get("header_extra", 0) > bounds["header_extra"]:
+        raise TableError(f"{where}'s header_extra is at most {bounds['header_extra']}")
+    if fact.get("epoch_kind"):
+        if not bounds["epoch_kind"] <= fact["epoch_kind"] <= 255:
+            raise TableError(f"{where}'s epoch_kind is a kind from {bounds['epoch_kind']} to 255")
+        if fact.get("header_extra", 0) < bounds["epoch_size"]:
+            raise TableError(f"{where}'s epoch_kind needs header_extra of {bounds['epoch_size']} or more in the fact")
+    if fact.get("rider_ejection_up", 0) > bounds["rider_ejection_up"]:
+        raise TableError(f"{where}'s rider_ejection_up is at most {bounds['rider_ejection_up']}")
+    if "join_request_version_at" in fact and \
+            fact["join_request_version_at"] + 2 > fact.get("join_request_extra", JOIN_REQUEST_EXTRA):
+        raise TableError(f"{where}'s join_request_version_at is past the join request's bytes")
+    parts = fact.get("unit_state_parts", [])
+    if not isinstance(parts, list) or len(parts) > 8:
+        raise TableError(f"{where}'s unit_state_parts is not a list of at most 8 parts")
+    bits = set()
+    for part in parts:
+        if not isinstance(part, dict) or set(part) != {"bit", "size", "at"}:
+            raise TableError(f"{where}'s unit state part is not {{bit, size, at}}")
+        _integer(part["bit"], 0, 7, f"{where}'s unit state part's bit")
+        _integer(part["size"], 1, bounds["part"], f"{where}'s unit state part's size")
+        if part["at"] not in PART_PLACES:
+            raise TableError(f"{where}'s unit state part is at one of {', '.join(PART_PLACES)}")
+        if UNIT_PARTS_BUILT_IN & (1 << part["bit"]) or part["bit"] in bits:
+            raise TableError(f"{where}'s unit state part {part['bit']} is built in or named twice")
+        bits.add(part["bit"])
 
 
 def reads_layouts(name: str) -> bool:
@@ -168,10 +366,16 @@ def reads_layouts(name: str) -> bool:
 def built_in_layout(version: int, own_newest: int = None) -> dict:
     """a version's built-in layout (network_rules_layout_built_in)"""
     rules = min(version, newest() if own_newest is None else own_newest)
-    return {"settings_size": SETTINGS_EXTENDED_SIZE if rules >= EXTENDED_OPTIONS_VERSION else SETTINGS_SIZE,
+    return {"settings_size": EPOCH_SETTINGS_SIZE if rules >= EPOCH_VERSION else
+            SETTINGS_EXTENDED_SIZE if rules >= EXTENDED_OPTIONS_VERSION else SETTINGS_SIZE,
             "options_size": OPTIONS_EXTENDED_SIZE if rules >= EXTENDED_OPTIONS_VERSION else OPTIONS_SIZE,
             "shield_effects_maximum": limits()["shield_built_in"],
-            "dropped_messages": [SHIELD_EFFECTS_KIND] if rules >= SHIELD_EFFECTS_VERSION else []}
+            "dropped_messages": sorted(([SHIELD_EFFECTS_KIND] if rules >= SHIELD_EFFECTS_VERSION else []) +
+                                       (list(VOTE_KINDS) if rules >= VOTES_VERSION else []) +
+                                       (list(MCC_KINDS) if rules >= EPOCH_VERSION else []) +
+                                       ([RIDING_KIND] if rules >= DECK_VERSION else [])),
+            "join_request_extra": EPOCH_JOIN_REQUEST_EXTRA if rules >= EPOCH_VERSION else
+            JOIN_REQUEST_EXTRA if rules >= JOIN_REQUEST_VERSION else 0}
 
 
 def apply_layouts(version: int, facts: dict, own_newest: int) -> tuple:
@@ -200,6 +404,12 @@ def apply_layouts(version: int, facts: dict, own_newest: int) -> tuple:
                 layout["shield_effects_maximum"] = fact["shield_effects_maximum"]
             else:
                 refused.append(f"{fact_version}: shield_effects_maximum {fact['shield_effects_maximum']}")
+        if "join_request_extra" in fact:
+            if fact.get("join_request_fill", JOIN_REQUEST_FILL) == JOIN_REQUEST_FILL and \
+                    fact["join_request_extra"] <= bounds["join"]:
+                layout["join_request_extra"] = fact["join_request_extra"]
+            else:
+                refused.append(f"{fact_version}: join_request_extra {fact['join_request_extra']}")
         layout["dropped_messages"] = sorted(set(layout["dropped_messages"]) | set(fact.get("dropped_messages", [])))
     return layout, refused
 
@@ -215,6 +425,15 @@ def built_in_facts() -> dict:
         if version >= SHIELD_EFFECTS_VERSION:
             fact["shield_effects_maximum"] = layout["shield_effects_maximum"]
             fact["dropped_messages"] = layout["dropped_messages"]
+        if version >= JOIN_REQUEST_VERSION:
+            fact["join_request_extra"] = layout["join_request_extra"]
+            fact["join_request_fill"] = JOIN_REQUEST_FILL
+        if version >= EPOCH_VERSION:
+            fact.update({"join_request_version_at": 234, "header_extra": 4, "epoch_kind": 96,
+                         "unit_state_parts": [{"bit": 6, "size": 30, "at": "last"}]})
+        if version >= DECK_VERSION:
+            fact["unit_state_parts"].append({"bit": 7, "size": 28, "at": "after_up"})
+            fact["rider_ejection_up"] = 200
         facts[str(version)] = fact
     return facts
 
@@ -239,8 +458,25 @@ def parse_layout(text: str) -> tuple:
             fact[field] = sorted(set(kinds))
         elif field in LAYOUT_FIELDS and "+" not in value:
             fact[field] = int(value)
+        elif field in GENERIC_FIELDS and "+" not in value:
+            fact[field] = int(value)
+        elif field in ("unit_part_after_up", "unit_part_last") and re.fullmatch(r"\d+\+\d+", value):
+            bit, size = (int(number) for number in value.split("+"))
+            fact.setdefault("unit_state_parts", []).append({"bit": bit, "size": size, "at": field[len("unit_part_"):]})
+        elif field == "join_request_extra" and "+" not in value:
+            if int(value) > limits()["join"]:
+                raise TableError(f"--layout {text}: join_request_extra is at most {limits()['join']}")
+            fact[field] = int(value)
+            fact["join_request_fill"] = JOIN_REQUEST_FILL
         else:
             raise TableError(f"--layout {text}: no field {field}={value}")
+    if any(field in fact for field in GENERIC_FIELDS + ("unit_state_parts",)):
+        if not reads_generic_layouts(match.group(1)):
+            raise TableError(f"--layout {text}: {match.group(1)}'s builds read none of chupa-43a's facts")
+        try:
+            check_generic_fact(f"--layout {text}", fact)
+        except TableError as error:
+            raise TableError(str(error)) from None
     return match.group(1), str(version), fact
 
 
@@ -290,6 +526,10 @@ def parse(document: bytes, own_wire: str = None) -> dict:
             raise TableError(f"wire {name}'s row is not a range")
         if "follows" in row and not (isinstance(row["follows"], str) and FOLLOWS.fullmatch(row["follows"])):
             raise TableError(f"wire {name}'s follows is not an OpenCE build's tag")
+        if "hosting" in row:
+            check_hosting(name, row["hosting"])
+        if "requires" in row:
+            check_requires(name, row)
         if "layouts" in row:
             check_layouts(name, row["layouts"])
     policy = table.get("platform_policy", {})
@@ -302,6 +542,8 @@ def parse(document: bytes, own_wire: str = None) -> dict:
             if not NAME.fullmatch(name):
                 raise TableError(f"platform_policy's {platform} has a limit named {name!r}")
             _integer(value, 0, POLICY_MAXIMUM, f"platform_policy's {platform}.{name}")
+    if "platform_floors" in table:
+        check_floors(table["platform_floors"])
     if depth(table) > JSON_DEPTH:
         raise TableError(f"it nests deeper than {JSON_DEPTH} (the game's parser drops it)")
     disabled = table.get("disabled_capabilities", [])
@@ -336,11 +578,99 @@ def check_layouts(name: str, layouts) -> None:
         for field in LAYOUT_FIELDS:
             if field in fact:
                 _integer(fact[field], 0, MAXIMUM_VERSION, f"wire {name}'s layout {version}'s {field}")
+        if "join_request_extra" in fact:
+            _integer(fact["join_request_extra"], 0, MAXIMUM_VERSION, f"wire {name}'s layout {version}'s join_request_extra")
+        if "join_request_fill" in fact and not isinstance(fact["join_request_fill"], str):
+            raise TableError(f"wire {name}'s layout {version}'s join_request_fill is not a name")
+        if any(field in fact for field in GENERIC_FIELDS + ("unit_state_parts",)):
+            check_generic_fact(f"wire {name}'s layout {version}", fact)
         kinds = fact.get("dropped_messages", [])
         if not isinstance(kinds, list) or len(kinds) > 255:
             raise TableError(f"wire {name}'s layout {version}'s dropped_messages is not a list of kinds")
         for kind in kinds:
             _integer(kind, 1, 255, f"wire {name}'s layout {version}'s dropped message")
+
+
+def check_hosting(name: str, hosting) -> None:
+    """a row's hosting list, as the game reads it (delta.c's json_hosting)"""
+    if not isinstance(hosting, list) or len(hosting) > HOSTING_MAXIMUM:
+        raise TableError(f"wire {name}'s hosting is not a list of at most {HOSTING_MAXIMUM} versions")
+    for version in hosting:
+        _integer(version, 1, MAXIMUM_VERSION, f"wire {name}'s hosting version")
+    if any(later <= earlier for earlier, later in zip(hosting, hosting[1:])):
+        raise TableError(f"wire {name}'s hosting is not oldest first, each once")
+
+
+def check_requires(name: str, row: dict) -> None:
+    """a row's requires, as the game reads it (delta.c's json_requires), its
+    names the ones delta.h lists"""
+    requires = row["requires"]
+    maximum = header_number(DELTA, "DELTA_REQUIRES_MAXIMUM")
+    if not isinstance(requires, list) or len(requires) > maximum or not all(isinstance(item, str) for item in requires):
+        raise TableError(f"wire {name}'s requires is not a list of at most {maximum} names")
+    if len(set(requires)) != len(requires):
+        raise TableError(f"wire {name}'s requires names a protection twice")
+    known = host_protections()
+    for protection in requires:
+        if protection not in known:
+            raise TableError(f"wire {name} requires an unknown host protection {protection!r} (delta.h's "
+                             f"DELTA_HOST_PROTECTIONS: {', '.join(known)})")
+    if requires and not reads_requires(name):
+        raise TableError(f"wire {name}'s builds read no requires (wires from chupa-{REQUIRES_WIRE[0]}"
+                         f"{REQUIRES_WIRE[1]} on do)")
+    ceiling = REQUIRES_SKIPPED_ANNOUNCE.get(name)
+    if requires and ceiling is not None and row["announce"] > ceiling:
+        raise TableError(f"wire {name}'s announce {row['announce']} is past {ceiling}, which its builds that skip "
+                         f"requires announce: they would host it unchecked (put it in hosting)")
+
+
+def missing_protections(row: dict) -> list:
+    """the protections a row requires that this build lacks"""
+    known = host_protections()
+    return [protection for protection in row.get("requires", []) if not known.get(protection)]
+
+
+def add_requires(row: dict, names) -> dict:
+    """a row with protections added to its requires (each once, in order)"""
+    requires = list(row.get("requires", []))
+    requires += [name for name in names if name not in requires]
+    return dict(row, requires=requires) if requires else row
+
+
+def parse_requires(text: str) -> tuple:
+    """--requires's WIRE=NAME[,NAME...]"""
+    match = re.fullmatch(r"([a-z0-9-]{1,31})=([a-z0-9_]{1,31}(?:,[a-z0-9_]{1,31})*)", text)
+    if not match:
+        raise TableError(f"--requires {text}: not WIRE=NAME[,NAME...]")
+    return match.group(1), match.group(2).split(",")
+
+
+def hosting_newest(row: dict) -> int:
+    """the newest version a row proves for hosting (its announce, or its
+    hosting list's newest): what builds that read the list announce"""
+    return max([row["announce"], *row.get("hosting", [])])
+
+
+def add_hosting(row: dict, versions) -> dict:
+    """a row with versions proved for hosting added (past its announce only;
+    the newest HOSTING_MAXIMUM kept)"""
+    hosting = sorted(set(row.get("hosting", [])) | {version for version in versions if version > row["announce"]})
+    hosting = [version for version in hosting if version > row["announce"]][-HOSTING_MAXIMUM:]
+    row = {key: value for key, value in row.items() if key != "hosting"}
+    if hosting:
+        row["hosting"] = hosting
+    return row
+
+
+def parse_hosting(text: str) -> tuple:
+    """--hosting's WIRE=VERSION[,VERSION...]"""
+    match = re.fullmatch(r"([a-z0-9-]{1,31})=(\d{1,5}(?:,\d{1,5})*)", text)
+    if not match:
+        raise TableError(f"--hosting {text}: not WIRE=VERSION[,VERSION...]")
+    versions = [int(version) for version in match.group(2).split(",")]
+    if not all(1 <= version <= MAXIMUM_VERSION for version in versions):
+        raise TableError(f"--hosting {text}: not a version")
+    return match.group(1), versions
 
 
 def check_widens(table: dict, own_wire: str, floor: dict) -> None:
@@ -373,16 +703,20 @@ def widens(row: dict, floor: dict) -> bool:
 
 
 def numbers(row: dict) -> dict:
-    return {key: row[key] for key in ("announce", "minimum", "maximum", "follows") if key in row}
+    return {key: row[key] for key in ("announce", "minimum", "maximum", "follows", "hosting", "requires") if key in row}
 
 
 def make(serial: int, issued: int = None, previous: dict = None, rows: dict = None, take_back: dict = None,
-         layouts: list = None) -> bytes:
+         layouts: list = None, hosting: list = None, requires: list = None, floors: list = None) -> bytes:
     wires = {name: dict(row) for name, row in previous["wires"].items()} if previous else {}
     old = wires.get(wire())
     wires[wire()] = built_in()
     if old and widens(old, wires[wire()]):
         wires[wire()] = numbers(old)
+    elif old and "requires" in old:
+        # (a protection required is never dropped by a make: only a person
+        # editing the table takes one away)
+        wires[wire()] = add_requires(wires[wire()], old["requires"])
     # (this build's wire: its own facts, and the facts past them a table has)
     if reads_layouts(wire()):
         facts = {version: fact for version, fact in ((old or {}).get("layouts") or {}).items()
@@ -396,6 +730,10 @@ def make(serial: int, issued: int = None, previous: dict = None, rows: dict = No
             raise TableError(f"--row {name}: {row} narrows {floor} (a table only widens)")
         if floor and "layouts" in floor:
             row = dict(row, layouts=floor["layouts"])
+        if floor and "hosting" in floor:
+            row = add_hosting(row, floor["hosting"])
+        if floor and "requires" in floor:
+            row = add_requires(row, floor["requires"])
         wires[name] = row
     # (a follow taken back: the row set to the wire's shipped numbers again,
     # which builds of that wire take, being no less than what they shipped
@@ -405,7 +743,25 @@ def make(serial: int, issued: int = None, previous: dict = None, rows: dict = No
             raise TableError(f"--take-back {name}: {row} is below this build's own numbers {built_in()}")
         if name in wires and "layouts" in wires[name]:
             row = dict(row, layouts=wires[name]["layouts"])
+        if name in wires and "requires" in wires[name]:
+            row = add_requires(row, wires[name]["requires"])
         wires[name] = row
+    # (versions proved for hosting alone: builds that read the list announce
+    # the newest, older ones the row's announce, so the row is otherwise kept)
+    for name, versions in hosting or []:
+        if name not in wires:
+            raise TableError(f"--hosting {name}: the table has no row for it")
+        if not all(version >= wires[name]["minimum"] for version in versions):
+            raise TableError(f"--hosting {name}: a version below the row's minimum {wires[name]['minimum']}")
+        layouts_kept = wires[name].get("layouts")
+        wires[name] = add_hosting(wires[name], versions)
+        if layouts_kept is not None:
+            wires[name]["layouts"] = layouts_kept
+    # (host protections a row requires: only ever added to)
+    for name, names in requires or []:
+        if name not in wires:
+            raise TableError(f"--requires {name}: the table has no row for it")
+        wires[name] = add_requires(wires[name], names)
     # (a fact past a wire's own versions: what its builds read by data)
     for name, version, fact in layouts or []:
         if not reads_layouts(name):
@@ -418,6 +774,9 @@ def make(serial: int, issued: int = None, previous: dict = None, rows: dict = No
             raise TableError(f"--layout {name}: not a wire of DELTA_WIRE_LEGACY_NEWEST")
         if int(version) <= own:
             raise TableError(f"--layout {name}={version}: {name}'s builds have {version}'s rules (to {own})")
+        if "join_request_extra" in fact and not reads_join_layouts(name):
+            raise TableError(f"--layout {name}: its builds read no join request length (wires from chupa-"
+                             f"{JOIN_LAYOUT_WIRE[0]}{JOIN_LAYOUT_WIRE[1]} on do)")
         facts = dict(wires[name].get("layouts") or {})
         facts[version] = dict(facts.get(version, {}), **fact)
         _, refused = apply_layouts(int(version), facts, own)
@@ -433,7 +792,19 @@ def make(serial: int, issued: int = None, previous: dict = None, rows: dict = No
     }
     if previous and "platform_policy" in previous:
         table["platform_policy"] = previous["platform_policy"]
-    document = (json.dumps(table, indent=2) + "\n").encode()
+    # (the platforms' floors: kept from --from, set or taken away by --floor)
+    kept = {platform: dict(row) for platform, row in ((previous or {}).get("platform_floors") or {}).items()}
+    for platform, version in floors or []:
+        if version is None:
+            kept.pop(platform, None)
+        else:
+            kept[platform] = {"network": version}
+    if kept:
+        keys = platform_keys()
+        table["platform_floors"] = dict(sorted(kept.items(), key=lambda item: keys[item[0]]))
+    # compact: a table with every layout fact must fit DOCUMENT_SIZE (the
+    # game's DELTA_LEGACY_DOCUMENT_SIZE); readers skip whitespace anyway
+    document = (json.dumps(table, separators=(",", ":")) + "\n").encode()
     parse(document, wire())
     return document
 
@@ -591,8 +962,20 @@ def main() -> int:
                               "the shipped numbers: a row below them makes every build of the wire drop the table")
     command.add_argument("--layout", action="append", default=[], metavar="WIRE=VERSION:FIELD=VALUE,...",
                          help="a layout fact for a wire's row (chupa-38a on): settings_size, options_size, "
-                              "shield_effects_maximum, dropped_messages (kinds joined by +), past the wire's own "
+                              "shield_effects_maximum, dropped_messages (kinds joined by +), join_request_extra "
+                              "(chupa-41a on: the join request's zero bytes past 0x70), past the wire's own "
                               "versions and within what its builds take")
+    command.add_argument("--hosting", action="append", default=[], metavar="WIRE=VERSION[,VERSION...]",
+                         help="versions the cross-play gate proved for hosting alone (our host, their clients) "
+                              "for a wire's row: its builds from auto-announce on announce the newest; older "
+                              "builds skip the list")
+    command.add_argument("--requires", action="append", default=[], metavar="WIRE=NAME[,NAME...]",
+                         help="host protections (delta.h's DELTA_HOST_PROTECTIONS) a host must have to announce "
+                              "past its own number, added to a wire's row (chupa-41a on); a build without one "
+                              "announces its own number")
+    command.add_argument("--floor", action="append", default=[], metavar="PLATFORM=VERSION",
+                         help="a platform's floor: the oldest network version its Delta machines play our hosts "
+                              "at (PLATFORM=none takes it away); other platforms' floors are kept")
     command.add_argument("--out", type=Path)
     command = commands.add_parser("sign")
     command.add_argument("--key", type=Path, required=True)
@@ -617,7 +1000,11 @@ def main() -> int:
             rows = dict(parse_row(row) for row in arguments.row)
             take_back = dict(parse_row(row) for row in arguments.take_back)
             layouts = [parse_layout(layout) for layout in arguments.layout]
-            document = make(arguments.serial, arguments.issued, previous, rows, take_back, layouts)
+            hosting = [parse_hosting(text) for text in arguments.hosting]
+            requires = [parse_requires(text) for text in arguments.requires]
+            floors = [parse_floor(text) for text in arguments.floor]
+            document = make(arguments.serial, arguments.issued, previous, rows, take_back, layouts, hosting, requires,
+                            floors)
             if arguments.out:
                 arguments.out.write_bytes(document)
             else:
@@ -641,6 +1028,14 @@ def main() -> int:
             row = table["wires"].get(wire())
             print(f"{arguments.document}: signed, serial {table['serial']} (epoch {epoch(table['serial'])}); "
                   f"{wire()}: {row or 'no row'}")
+            floors = table.get("platform_floors") or {}
+            if floors:
+                print("platform floors: " + ", ".join(f"{platform} {row['network']}"
+                                                      for platform, row in floors.items()))
+            missing = missing_protections(row or {})
+            if missing:
+                print(f"this build hosts no more than its own {built_in()['announce']} by it: it lacks the host "
+                      f"protection{'s' if len(missing) > 1 else ''} {', '.join(missing)}")
         elif arguments.command == "next-serial":
             previous = parse(arguments.previous.read_bytes())["serial"] if arguments.previous else 0
             print(next_serial(previous, arguments.new_epoch))

@@ -4,8 +4,8 @@ WIN32_CRASH.C
 Crash reports. The game's own __try handler cannot catch a crash
 (port/windows/include/halo_windows_prefix.h); an unhandled exception filter
 does instead. It writes a backtrace of the EBP frame chain into debug.txt and
-the log, as before, and then has a second copy of halo.exe, the crash
-reporter ("halo.exe --crash-report <process> <thread> <exception pointers>"),
+the log, as before, and then has a second copy of chupathingy.exe, the crash
+reporter ("chupathingy.exe --crash-report <process> <thread> <exception pointers>"),
 write a minidump of the crashed game and walk its stack. A crashed process
 cannot be trusted to dump itself (its stack, heap or locks may be what
 broke), so the reporter reads it from outside, as breakpad and crashpad do.
@@ -24,8 +24,8 @@ the crashes and tells the developers. The PDBs of each build stay with its
 release (tools/ci_build.py), for the offsets' function names and lines
 (tools/symbolize_crash.py). Reports wait in crashes\ in the logs folder
 (beside maps\, or paths.logs) until they are sent (those from before 0.8.0,
-in crashes\ beside halo.exe, are sent from there); one that could not be sent (no network) goes the next time
-the game starts ("halo.exe --crash-upload", in the background).
+in crashes\ beside the program, are sent from there); one that could not be sent (no network) goes the next time
+the game starts ("chupathingy.exe --crash-upload", in the background).
 
 Only releases and nightlies (whose commits are known) report crashes; the
 HALO_CRASH_REPORTS_ANY_BUILD environment variable makes any build report
@@ -84,7 +84,7 @@ void write_to_error_file(char *string, unsigned char date);
 
 /* ---------- files */
 
-/* the folder of halo.exe (and of config.toml), with its separator */
+/* the folder of chupathingy.exe (and of config.toml), with its separator */
 static int crash_executable_folder(wchar_t *path, size_t size)
 {
 	DWORD length = GetModuleFileNameW(NULL, path, (DWORD)size);
@@ -125,7 +125,7 @@ static int crash_folder(wchar_t *path, size_t size)
 	return 1;
 }
 
-/* crashes\ beside halo.exe, where reports waited before 0.8.0, with its
+/* crashes\ beside the program (halo.exe then), where reports waited before 0.8.0, with its
 separator; 0 when it is the logs folder's own */
 static int crash_old_folder(wchar_t *path, size_t size)
 {
@@ -418,11 +418,13 @@ static void crash_upload_pending(const wchar_t *folder)
 /* ---------- the reporter */
 
 /* a module's CodeView record (its PDB's id and name), from its image in the
-crashed game; its size, or 0 */
+crashed game (or in this one); its size, or 0. A 32-bit build's image has a
+PE32 header, a 64-bit one's PE32+ */
 static DWORD crash_codeview_record(HANDLE process, ULONG64 base, char *record, DWORD size)
 {
 	IMAGE_DOS_HEADER dos;
 	IMAGE_NT_HEADERS32 headers;
+	IMAGE_NT_HEADERS64 headers64;
 	IMAGE_DATA_DIRECTORY debug;
 	DWORD index;
 
@@ -430,12 +432,26 @@ static DWORD crash_codeview_record(HANDLE process, ULONG64 base, char *record, D
 		dos.e_magic != IMAGE_DOS_SIGNATURE ||
 		!ReadProcessMemory(process, (void *)(ULONG_PTR)(base + (ULONG64)dos.e_lfanew), &headers, sizeof(headers),
 			NULL) ||
-		headers.Signature != IMAGE_NT_SIGNATURE || headers.OptionalHeader.Magic != IMAGE_NT_OPTIONAL_HDR32_MAGIC ||
-		headers.OptionalHeader.NumberOfRvaAndSizes <= IMAGE_DIRECTORY_ENTRY_DEBUG)
+		headers.Signature != IMAGE_NT_SIGNATURE)
 	{
 		return 0;
 	}
-	debug = headers.OptionalHeader.DataDirectory[IMAGE_DIRECTORY_ENTRY_DEBUG];
+	if (headers.OptionalHeader.Magic == IMAGE_NT_OPTIONAL_HDR32_MAGIC &&
+		headers.OptionalHeader.NumberOfRvaAndSizes > IMAGE_DIRECTORY_ENTRY_DEBUG)
+	{
+		debug = headers.OptionalHeader.DataDirectory[IMAGE_DIRECTORY_ENTRY_DEBUG];
+	}
+	else if (headers.OptionalHeader.Magic == IMAGE_NT_OPTIONAL_HDR64_MAGIC &&
+		ReadProcessMemory(process, (void *)(ULONG_PTR)(base + (ULONG64)dos.e_lfanew), &headers64, sizeof(headers64),
+			NULL) &&
+		headers64.OptionalHeader.NumberOfRvaAndSizes > IMAGE_DIRECTORY_ENTRY_DEBUG)
+	{
+		debug = headers64.OptionalHeader.DataDirectory[IMAGE_DIRECTORY_ENTRY_DEBUG];
+	}
+	else
+	{
+		return 0;
+	}
 	for (index = 0; index < debug.Size / sizeof(IMAGE_DEBUG_DIRECTORY) && index < 16; index++)
 	{
 		IMAGE_DEBUG_DIRECTORY entry;
@@ -456,6 +472,33 @@ static DWORD crash_codeview_record(HANDLE process, ULONG64 base, char *record, D
 		}
 	}
 	return 0;
+}
+
+/* this program's build ID (crash_report.h): its PDB's GUID and age, as a
+symbol server names them ("DB9B4BE72A0819C44C4C44205044422E1"), from its
+CodeView record; the reporter is the crashed game's own program, so its ID
+is the game's. Empty without one */
+static void crash_build_id(char *text, size_t size)
+{
+	char record[1024];
+	const unsigned char *guid = (const unsigned char *)record + 4;
+	unsigned long data1, age;
+	unsigned int data2, data3;
+
+	text[0] = 0;
+	if (!crash_codeview_record(GetCurrentProcess(), (ULONG64)(ULONG_PTR)GetModuleHandleW(NULL), record,
+		sizeof(record)))
+	{
+		return;
+	}
+	data1 = (unsigned long)guid[0] | (unsigned long)guid[1] << 8 | (unsigned long)guid[2] << 16 |
+		(unsigned long)guid[3] << 24;
+	data2 = (unsigned int)guid[4] | (unsigned int)guid[5] << 8;
+	data3 = (unsigned int)guid[6] | (unsigned int)guid[7] << 8;
+	age = (unsigned long)(unsigned char)record[20] | (unsigned long)(unsigned char)record[21] << 8 |
+		(unsigned long)(unsigned char)record[22] << 16 | (unsigned long)(unsigned char)record[23] << 24;
+	snprintf(text, size, "%08lX%04X%04X%02X%02X%02X%02X%02X%02X%02X%02X%lX", data1, data2, data3, guid[8], guid[9],
+		guid[10], guid[11], guid[12], guid[13], guid[14], guid[15], age);
 }
 
 /* Wine's MiniDumpWriteDump leaves out the modules' CodeView records, which
@@ -622,7 +665,7 @@ static void crash_os(char *text, size_t size)
 }
 
 /* a code address of the game's as a report's frame: the file name of the
-module it is in and the offset in it ("halo.exe+0x1a2b3c"), "?" and the
+module it is in and the offset in it ("chupathingy.exe+0x1a2b3c"), "?" and the
 address outside any */
 static void crash_frame(HANDLE process, DWORD64 address, char *line, size_t size)
 {
@@ -665,7 +708,7 @@ static void crash_write_report(HANDLE process, DWORD thread_id, ULONG_PTR except
 	STACKFRAME64 frame;
 	struct crash_body report = { 0 };
 	wchar_t path[PATH_SIZE];
-	char line[256], os[128];
+	char line[256], os[128], build_id[48];
 	HANDLE thread;
 	DWORD machine;
 	BOOL symbols;
@@ -683,6 +726,13 @@ static void crash_write_report(HANDLE process, DWORD thread_id, ULONG_PTR except
 		"exception %08lx\n", build_identity_version(), build_identity_channel(), build_identity_commit(),
 		build_identity_platform(), build_identity_architecture(), os, (unsigned long)record.ExceptionCode);
 	body_text(&report, line);
+	/* (which symbols are this build's: crash_report.h) */
+	crash_build_id(build_id, sizeof(build_id));
+	if (build_id[0])
+	{
+		snprintf(line, sizeof(line), "build_id %s\n", build_id);
+		body_text(&report, line);
+	}
 
 	memset(&frame, 0, sizeof(frame));
 #ifdef HALO_64BIT
@@ -697,6 +747,38 @@ static void crash_write_report(HANDLE process, DWORD thread_id, ULONG_PTR except
 	frame.AddrStack.Offset = context.Esp;
 #endif
 	frame.AddrPC.Mode = frame.AddrFrame.Mode = frame.AddrStack.Mode = AddrModeFlat;
+	/* a call through a null function pointer (#1161: a GL or driver entry
+	point never loaded, a callback cleared): the crash is at address 0, which
+	no module's unwind information covers, so the walk stopped at its one
+	frame, ?+0x0, and the report said nothing of who called. The call pushed
+	the caller's return address, on top of the stack: the walk goes on from
+	the caller, as if the call itself had crashed, after that first frame */
+	if (!frame.AddrPC.Offset)
+	{
+		DWORD64 return_address = 0;
+#ifdef HALO_64BIT
+		DWORD64 slot = 0;
+#else
+		DWORD slot = 0;
+#endif
+
+		if (ReadProcessMemory(process, (void *)(ULONG_PTR)frame.AddrStack.Offset, &slot, sizeof(slot), NULL))
+			return_address = slot;
+		if (return_address)
+		{
+			crash_frame(process, 0, line, sizeof(line));
+			body_text(&report, line);
+			frame.AddrPC.Offset = return_address;
+			frame.AddrStack.Offset += sizeof(slot);
+#ifdef HALO_64BIT
+			context.Rip = return_address;
+			context.Rsp += sizeof(slot);
+#else
+			context.Eip = (DWORD)return_address;
+			context.Esp += sizeof(slot);
+#endif
+		}
+	}
 	thread = OpenThread(THREAD_GET_CONTEXT | THREAD_QUERY_INFORMATION, FALSE, thread_id);
 	SymSetOptions(SYMOPT_DEFERRED_LOADS | SYMOPT_FAIL_CRITICAL_ERRORS | SYMOPT_NO_PROMPTS);
 	/* (the modules of the game, for their unwind information) */
@@ -743,7 +825,7 @@ static void crash_signal_dumped(DWORD process_id)
 	}
 }
 
-/* "halo.exe --crash-report": dumps the crashed game, asks the first time,
+/* "chupathingy.exe --crash-report": dumps the crashed game, asks the first time,
 and sends */
 static void crash_reporter(DWORD process_id, DWORD thread_id, ULONG_PTR exception_pointers)
 {
@@ -837,7 +919,7 @@ static void crash_reporter(DWORD process_id, DWORD thread_id, ULONG_PTR exceptio
 		crash_upload_pending(folder);
 }
 
-/* "halo.exe --crash-upload": the reports a crash left unsent */
+/* "chupathingy.exe --crash-upload": the reports a crash left unsent */
 static void crash_uploader(void)
 {
 	wchar_t folders[2][PATH_SIZE], names[MAXIMUM_PENDING_REPORTS * 2][MAX_PATH];
@@ -849,7 +931,7 @@ static void crash_uploader(void)
 	CreateDirectoryW(folders[0], NULL);
 	crash_reporter_log(folders[0]);
 	consent = crash_consent();
-	/* (the logs folder's reports, and those from before it beside halo.exe) */
+	/* (the logs folder's reports, and those from before it beside the program) */
 	for (folder = 0; folder < 2; folder++)
 	{
 		if (folder && !crash_old_folder(folders[1], PATH_SIZE))
@@ -944,9 +1026,9 @@ static void crash_line(const char *format, ...)
 	write_to_error_file(line, 1);
 }
 
-/* the game's executable's file name (halo.exe, or what it is renamed to), for
+/* the game's executable's file name (chupathingy.exe, or what it is renamed to), for
 the crash lines; found before a crash */
-static char crash_module_name[64] = "halo.exe";
+static char crash_module_name[64] = "chupathingy.exe";
 
 static void crash_find_module_name(void)
 {
@@ -977,7 +1059,7 @@ static LONG WINAPI crash_filter(EXCEPTION_POINTERS *exception)
 		Sleep(INFINITE);
 	/* the minidump first, before anything here can fail */
 	dumped = crash_reports_armed() && crash_dump(exception);
-	/* (where the game's executable is, by its file name, halo.exe:
+	/* (where the game's executable is, by its file name, chupathingy.exe:
 	tools/symbolize_crash.py finds the lines of the addresses below from it
 	and its .pdb) */
 	crash_line("crash: %s at %p, %s", crash_module_name, (void *)GetModuleHandleW(NULL), build_identity());
@@ -993,7 +1075,7 @@ static LONG WINAPI crash_filter(EXCEPTION_POINTERS *exception)
 			record->ExceptionCode, record->ExceptionAddress,
 			record->NumberParameters >= 2 ? (void *)record->ExceptionInformation[1] : NULL,
 			context->Rip, context->Rbp, context->Rsp);
-		/* (halo.exe's place this run: the addresses below, less it, are the
+		/* (chupathingy.exe's place this run: the addresses below, less it, are the
 		build's own) */
 		crash_line("crash: rip at +%llx", context->Rip - image);
 		if (!IsBadReadPtr(stack, 4 * sizeof(DWORD64)))

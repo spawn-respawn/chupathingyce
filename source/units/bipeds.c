@@ -276,10 +276,20 @@ symbols in this file:
 #include "scenario/scenario.h"
 #include "structures/structure_bsp_definitions.h"
 #include "network_coop.h" /* port: port/linux/game/network_coop.c */
+#include "mcc_seats.h" /* port: port/linux/game/mcc_seats.c */
+#include "mcc_script_effects.h" /* port: MCC campaign effects and host-owned possession */
+#include "mcc_movement.h" /* port: MCC weapon-authored movement penalties */
+#include "stubbs_mode.h" /* port: port/linux/game/stubbs_mode.c */
+#include "stubbs_player.h" /* port: port/linux/game/stubbs_player.c */
+#include "halo_perf_log.h" /* port: console.perf_log */
 
 /* port: port/linux/game/network_objects.c's (a client deletes the host's
 objects on the host's word alone) */
 boolean network_objects_may_delete(long object_index);
+/* port: port/linux/game/network_distributed.c's (riders leave a vehicle on
+the ground whose up is below it: 0 but in a network game whose version's
+layout says another) */
+real network_distributed_rider_ejection_up(void);
 
 /* ---------- constants */
 
@@ -775,7 +785,9 @@ static void biped_bumped_object(
 				biped->biped.bump_ticks++;
 				if (biped->biped.bump_ticks > 3)
 				{
-					if (object->object.type == _object_type_biped && cheat.bump_possession)
+					/* port: MCC handles local/remote ownership without the local-only helper. */
+					if (!mcc_script_effects_bump(biped_index, object_index) &&
+						object->object.type == _object_type_biped && cheat.bump_possession)
 					{
 						short local_player_index = unit_get_local_player_index(biped_index);
 
@@ -809,7 +821,8 @@ static void biped_falling_damage(
 		TEST_FLAG(definition->biped.flags, _biped_immune_to_falling_damage_bit);
 	real falling_velocity = biped->object.translational_velocity.k;
 
-	if (!cheat.jetpack || biped->unit.player_index == NONE)
+	/* port: MCC clients predict only the effect received from the host. */
+	if (!(cheat.jetpack || mcc_script_effect_enabled(MCC_EFFECT_JETPACK)) || biped->unit.player_index == NONE)
 	{
 		if (collision_velocity > falling_damage->runtime_minimum_damage_velocity)
 		{
@@ -1614,7 +1627,18 @@ static void biped_verify_object_vectors(
 	long biped_index,
 	char const *state)
 {
-	struct biped_datum *biped = biped_get(biped_index);
+	struct biped_datum *biped;
+
+	/* port: a console's release-style build (HALO_ASSERTS_COMPILED_OUT)
+	doesn't check: the check only asserts, nine times a tick for each biped,
+	and the retail game has neither the check nor its message */
+#ifdef HALO_ASSERTS_COMPILED_OUT
+	(void)biped_index;
+	(void)state;
+	return;
+#endif
+
+	biped = biped_get(biped_index);
 
 	if (!valid_real_vector3d_axes2(&biped->object.forward, &biped->object.up))
 	{
@@ -1888,7 +1912,8 @@ static boolean biped_jump(
 			jump_magnitude *=
 				1.f - biped->unit.body_stun*player_information->stun_turning_penalty;
 		}
-		if (cheat.super_jump && biped->unit.player_index!=NONE)
+		/* port: MCC's host-approved jump also applies to client prediction. */
+		if ((cheat.super_jump || mcc_script_effect_enabled(MCC_EFFECT_SUPER_JUMP)) && biped->unit.player_index!=NONE)
 			jump_magnitude *= 4.f;
 #ifdef HALO_GAME_BROWSER
 		/* port: a Bomb game type's jump trait (game_engine_bomb.c) */
@@ -2249,7 +2274,8 @@ static void biped_update_jumping(
 		}
 	}
 
-	if (cheat.jetpack && biped->unit.player_index != NONE)
+	/* port: MCC clients use replicated campaign state, not local cheat permissions. */
+	if ((cheat.jetpack || mcc_script_effect_enabled(MCC_EFFECT_JETPACK)) && biped->unit.player_index != NONE)
 	{
 		struct player_datum *player = player_get(biped->unit.player_index);
 		boolean impulse = FALSE;
@@ -2488,6 +2514,33 @@ static void biped_update_physics(
 			real_vector3d forward = physics->aiming;
 			real_vector3d left;
 
+#if defined(HALO_MAP_LIST) && !defined(HALO_XBOX_CONSOLE)
+			/* port: Stubbs's hand on a wall goes where the player looks: into
+			the wall means up it, else along the wall the way he aims
+			(Halo's frame below would make "forward" run along the wall
+			and "left" up it: Stubbs mode only, port/linux/game/stubbs_engine.c) */
+			if (stubbs_mode_active() && object_get(physics->biped_index)->object.owner_player_index != NONE &&
+				ground_normal->k < 0.5f && ground_normal->k > -0.5f)
+			{
+				real into = dot_product3d(&physics->aiming, ground_normal);
+				real_vector3d in_plane;
+
+				if (into < -0.5f)
+					in_plane = *global_up3d;
+				else
+					in_plane = physics->aiming;
+				point_from_line3d((real_point3d *)&in_plane, ground_normal, -dot_product3d(&in_plane, ground_normal),
+					(real_point3d *)&in_plane);
+				if (normalize3d(&in_plane) > 0.f)
+				{
+					forward = in_plane;
+					cross_product3d(ground_normal, &forward, &left);
+					normalize3d(&left);
+					/* (left = n x forward, so forward x n is the right; Halo's
+					frame has left = n x forward too) */
+				}
+			}
+#endif
 			cross_product3d(ground_normal, &forward, &left);
 			if (normalize3d(&left) == 0.f)
 			{
@@ -2865,6 +2918,7 @@ static void biped_update_physics(
 		short best_collision_index = NONE;
 		boolean best_walkable = FALSE;
 		boolean best_stuck = FALSE;
+		boolean climber_wall = FALSE; /* port: (Stubbs's hand on a wall, below) */
 		real best_normal_k = -REAL_MAX;
 		real best_velocity_dot = -REAL_MAX;
 
@@ -2895,6 +2949,30 @@ static void biped_update_physics(
 						better = FALSE;
 					else
 						better = velocity_dot > best_velocity_dot;
+#if defined(HALO_MAP_LIST) && !defined(HALO_XBOX_CONSOLE)
+					/* port: Stubbs's hand climbs the wall it is pushed against:
+					a climbing player's wall (a steep plane his movement goes
+					into) is his ground over the floor he stands on, which
+					Halo's choice by velocity never leaves, his velocity into
+					the wall being clipped away (Stubbs mode only:
+					port/linux/game/stubbs_engine.c) */
+					if (climbing && stubbs_mode_active() &&
+						object_get(physics->biped_index)->object.owner_player_index != NONE &&
+						physics->movement_desired.i > 0.f)
+					{
+						boolean steep = collision->plane.n.k < 0.5f && collision->plane.n.k > -0.5f;
+						boolean on_wall = physics->ground_plane.n.k < 0.5f && physics->ground_plane.n.k > -0.5f;
+						/* (the wall in front of him, or the one he is already on) */
+						boolean wall = steep &&
+							(collision->plane.n.i * facing.i + collision->plane.n.j * facing.j < -0.3f ||
+							(on_wall && dot_product3d(&collision->plane.n, &physics->ground_plane.n) > 0.9f));
+
+						if (wall)
+							better = TRUE, climber_wall = TRUE;
+						else if (climber_wall)
+							better = FALSE;
+					}
+#endif
 				}
 				else
 				{
@@ -3646,6 +3724,9 @@ static void biped_update_moving(
 					animation->state_desired = throttle_y >= 0.f ?
 						movement_base + 2 : movement_base + 3;
 				}
+				/* port: Stubbs mode's sprint (port/linux/game/stubbs_player.c) */
+				if (stubbs_mode_active())
+					stubbs_player_sprint(biped_index, &animation->state_desired);
 			}
 		}
 		else
@@ -3859,6 +3940,8 @@ static void biped_update_moving(
 					biped->unit.throttle.j * stun_scale * sideways_speed /
 					TICKS_PER_SECOND;
 				physics.movement_desired.k = 0.f;
+				/* port: MCC-only input scaling; legacy player physics is unchanged. */
+				mcc_movement_apply(biped_index, &physics.movement_desired);
 				physics.airborne_acceleration_maximum =
 					player_information->airborne_acceleration / TICKS_PER_SECOND;
 				if (!TEST_FLAG(
@@ -4009,7 +4092,13 @@ static void biped_update_moving(
 	}
 	physics.in_flags = in_flags;
 
+	/* port: the bipeds' physics, which is the tick's physics too
+	(halo_perf_log.h: the vehicles' alone read 0 in a game with none) */
+	HALO_PERF_BEGIN(_halo_perf_tick_physics);
+	HALO_PERF_BEGIN(_halo_perf_bipeds_physics);
 	biped_update_physics(&physics);
+	HALO_PERF_END(_halo_perf_bipeds_physics);
+	HALO_PERF_END(_halo_perf_tick_physics);
 
 	if (physics.elevator_object_index == NONE)
 	{
@@ -4207,10 +4296,13 @@ static boolean biped_check_discard(
 {
 	struct biped_datum *biped = biped_get(biped_index);
 
+	/* port: not the host's biped on a client, which the host erases: the
+	delete was refused, and logged as done every tick as it fell */
 	if (!game_engine_running() &&
 		(TEST_FLAG(biped->object.flags, _object_outside_of_map_bit) ||
 		biped->object.location.cluster_index==NONE) &&
-		biped->object.position.z<-2000.f)
+		biped->object.position.z<-2000.f &&
+		network_objects_may_delete(biped_index))
 	{
 		long actor_index = biped->unit.swarm_actor_index;
 
@@ -4264,8 +4356,10 @@ boolean biped_update(
 			if (TEST_FLAG(biped->unit.control_flags, _unit_control_action_bit))
 				unit_try_and_exit_seat(biped_index);
 
+			/* (port: below 0 as the Xbox's, but in a network game whose
+			version's layout says another height, network_distributed.c) */
 			if (rider_ejection &&
-				vehicle->object.up.k<0.f &&
+				vehicle->object.up.k<network_distributed_rider_ejection_up() &&
 				TEST_FLAG(vehicle->object.flags, _object_on_ground_bit))
 			{
 				unit_exit_seat_end(biped_index);
@@ -4275,6 +4369,9 @@ boolean biped_update(
 		{
 			animation.state_desired =
 				(char)((parent->object.damage_flags & FLAG(_object_dead_bit)) | 0x20);
+			/* port: MCC seats use seat animations, not infection attachment. */
+			if (mcc_seat_update(biped_index))
+				animation.state_desired = _unit_state_idle;
 		}
 	}
 	else
@@ -4336,8 +4433,14 @@ boolean biped_update(
 		animation.crouching = TEST_FLAG(
 			biped->unit.control_flags,
 			_unit_control_crouch_modifier_bit);
+		/* port: Stubbs mode's crouch button is his sprint
+		(port/linux/game/stubbs_player.c) */
+		if (animation.crouching && stubbs_mode_active() && stubbs_player_never_crouches(biped_index))
+			animation.crouching = FALSE;
 
 		biped_verify_object_vectors(biped_index, "pre-turning");
+		/* port: the movement's time (halo_perf_log.h) */
+		HALO_PERF_BEGIN(_halo_perf_bipeds_movement);
 		if (!TEST_FLAG(biped->object.damage_flags, _object_dead_bit))
 		{
 			biped_update_turning(biped_index, &animation);
@@ -4364,6 +4467,7 @@ boolean biped_update(
 			biped_update_slipping(biped_index, &animation);
 		}
 
+		HALO_PERF_END(_halo_perf_bipeds_movement);
 		biped_verify_object_vectors(biped_index, "post-dead/air/land/slip");
 
 		if (!biped->biped.player_melee_ticks)
@@ -4409,6 +4513,17 @@ boolean biped_update(
 					biped->biped.player_melee_ticks -= melee_speedup_ticks;
 					biped->biped.player_melee_attack_tick -= melee_speedup_ticks;
 				}
+				/* port: Stubbs mode's melee, his hands (port/linux/game/stubbs_player.c) */
+				else if (stubbs_mode_active())
+				{
+					short ticks, attack_tick;
+
+					if (stubbs_player_melee_begin(biped_index, &ticks, &attack_tick))
+					{
+						biped->biped.player_melee_ticks = (char)ticks;
+						biped->biped.player_melee_attack_tick = (char)attack_tick;
+					}
+				}
 			}
 		}
 		else
@@ -4423,8 +4538,10 @@ boolean biped_update(
 		biped_check_discard(biped_index);
 	}
 
+	HALO_PERF_BEGIN(_halo_perf_bipeds_animation);
 	if (unit_update_animation(biped_index, &animation)==1)
 		biped_jump(biped_index);
+	HALO_PERF_END(_halo_perf_bipeds_animation);
 
 	if (TEST_FLAG(biped->object.damage_flags, _object_dead_bit) &&
 		TEST_FLAG(biped->object.flags, _object_at_rest_bit))

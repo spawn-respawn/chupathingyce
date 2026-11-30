@@ -6,7 +6,7 @@ Win32 file API for the Linux build, over POSIX descriptors.
 Xbox paths are translated below two roots. d:\ is the data root, the
 directory holding the game's maps/ folder: paths.data (port_config.c), else the current
 directory when it has maps/, else assets/ in the current directory or two
-levels above the executable (the repository root for build/linux/halo).
+levels above the executable (the repository root for build/linux/chupathingy).
 Every other drive letter X:\ is the subdirectory X/ of the save root (z:\ holds the persistent cache and saves,
 u:\ user data, t:\ title data): paths.saves, else the game's own folder
 (save_folder.c): $XDG_DATA_HOME/chupathingyce or ~/.local/share/chupathingyce,
@@ -23,6 +23,9 @@ game's log, d:\debug.txt (and debug.old.txt), is in logs/.
 #include "port_config.h"
 #include "port_folders.h"
 #include "save_folder.h"
+#include "steam_workshop.h"
+#include "ark_files.h"
+#include "mcc_local_package.h"
 
 #include <ctype.h>
 #include <errno.h>
@@ -30,9 +33,6 @@ game's log, d:\debug.txt (and debug.old.txt), is in logs/.
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
-#ifdef HALO_WINDOW_REBASE
-#include <strings.h>
-#endif
 #include <unistd.h>
 #ifdef __APPLE__
 #include <mach-o/dyld.h>
@@ -116,13 +116,13 @@ const char *platform_data_root(void)
 			}
 			else if (length > 0)
 			{
-				/* <repository>/build/linux/halo -> <repository>/assets */
+				/* <repository>/build/linux/chupathingy -> <repository>/assets */
 				char *slash;
 				int level;
 
 				executable[length] = '\0';
 #ifdef __APPLE__
-				/* ... and <repository>/build/macos/ChupathingyCE.app/Contents/MacOS/halo:
+				/* ... and <repository>/build/macos/ChupathingyCE.app/Contents/MacOS/chupathingy:
 				the nearest assets folder up to five levels up */
 				for (level = 0; level < 6 && (slash = strrchr(executable, '/')); level++)
 				{
@@ -151,17 +151,20 @@ const char *platform_data_root(void)
 			{
 				/* (the macOS application's data goes in its folder in
 				Application Support, not in the application, and an
-				AppImage's in the save root's place: port_config.c) */
+				AppImage's or a packaged install's in the save root's
+				place: port_config.c, packaged_install.h) */
 				char app_folder[MAX_PATH];
+				char offered[MAX_PATH];
 				const char *destination = platform_app_folder(app_folder, sizeof(app_folder))
 					? app_folder : executable_directory;
 
+				snprintf(offered, sizeof(offered), "%s", destination);
 				if (!has_maps(root) && destination[0] && has_maps(destination))
 					snprintf(root, sizeof(root), "%s", destination);
-				else if (!has_maps(root) && destination[0] && platform_offer_game_data(destination) &&
-					has_maps(destination))
+				else if (!has_maps(root) && destination[0] && platform_offer_game_data(offered, sizeof(offered)) &&
+					has_maps(offered))
 				{
-					snprintf(root, sizeof(root), "%s", destination);
+					snprintf(root, sizeof(root), "%s", offered);
 				}
 				/* (with no maps anywhere, the log still goes where it can
 				be written) */
@@ -211,14 +214,17 @@ const char *platform_folder(enum port_folder folder)
 {
 	static char paths[k_port_folder_count][MAX_PATH];
 	char path[MAX_PATH];
+	char logs[MAX_PATH];
 	const char *override = "";
 
 	if ((int)folder < 0 || (int)folder >= k_port_folder_count)
 		return ".";
 	if (paths[folder][0])
 		return paths[folder];
-	if (folder == _port_folder_logs)
-		override = config_string("paths.logs");
+	/* (paths.logs, else a named save root's logs/: port_folders.h) */
+	if (folder == _port_folder_logs && port_folder_logs_override(config_string("paths.logs"),
+			PLATFORM_LOGS_FOLLOW_SAVES ? config_string("paths.saves") : "", logs, sizeof(logs)))
+		override = logs;
 	else if (folder == _port_folder_cache)
 		override = config_string("paths.cache");
 	if (!port_folder_path(folder, override, platform_data_root(),
@@ -270,12 +276,13 @@ static int executable_folder(char *path, unsigned long size)
 
 int platform_logs_folder_early(char *path, unsigned long size)
 {
-	const char *logs = config_string("paths.logs");
 	const char *data = config_string("paths.data");
 	char folder[MAX_PATH];
 
-	if (*logs)
-		snprintf(path, (size_t)size, "%s", logs);
+	/* (paths.logs, else a named save root's logs/, as platform_folder) */
+	if (port_folder_logs_override(config_string("paths.logs"),
+			PLATFORM_LOGS_FOLLOW_SAVES ? config_string("paths.saves") : "", folder, sizeof(folder)))
+		snprintf(path, (size_t)size, "%s", folder);
 	/* (where platform_data_root looks, without asking the player anything) */
 	else if (*data)
 		snprintf(path, (size_t)size, "%s/logs", data);
@@ -376,11 +383,9 @@ const char *platform_save_root(void)
 	return root;
 }
 
-/* whether an Xbox path is the game's log, d:\debug.txt or d:\debug.old.txt
-(errors.c), which is in logs/: its name, or NULL */
-static const char *log_file_name(const char *xbox_path)
+/* whether an Xbox path is d:\<one of names>: its name, or NULL */
+static const char *d_file_name(const char *xbox_path, const char *const *names, unsigned long count)
 {
-	static const char *const names[] = { "debug.txt", "debug.old.txt" };
 	const char *name = xbox_path;
 	unsigned long index;
 
@@ -389,7 +394,7 @@ static const char *log_file_name(const char *xbox_path)
 	name += 2;
 	while (*name == '\\' || *name == '/')
 		name++;
-	for (index = 0; index < sizeof(names) / sizeof(*names); index++)
+	for (index = 0; index < count; index++)
 	{
 		const char *a = name, *b = names[index];
 
@@ -402,6 +407,26 @@ static const char *log_file_name(const char *xbox_path)
 			return names[index];
 	}
 	return NULL;
+}
+
+/* whether an Xbox path is the game's log, d:\debug.txt or d:\debug.old.txt
+(errors.c), which is in logs/: its name, or NULL */
+static const char *log_file_name(const char *xbox_path)
+{
+	static const char *const names[] = { "debug.txt", "debug.old.txt" };
+
+	return d_file_name(xbox_path, names, sizeof(names) / sizeof(*names));
+}
+
+/* whether an Xbox path is one of the player's own files the game keeps on
+d:\, which are in the save root (a test's HALO_SAVE_ROOT keeps them
+there): the debug camera's d:\camera.txt (director.c's
+debug_camera_save and debug_camera_load): its name, or NULL */
+static const char *save_root_file_name(const char *xbox_path)
+{
+	static const char *const names[] = { "camera.txt" };
+
+	return d_file_name(xbox_path, names, sizeof(names) / sizeof(*names));
 }
 #ifdef HALO_WINDOW_REBASE
 /* A saved game is the game state written out raw, pointers and all
@@ -418,8 +443,10 @@ it is. With the window at its linked address the name is the game's own.
 Returns xbox_path, or the renamed path in buffer. */
 static const char *window_save_path(const char *xbox_path, char *buffer, unsigned long buffer_size)
 {
+	static const char save_name[] = "savegame.bin";
 	const char *name = xbox_path;
 	const char *cursor;
+	unsigned long index;
 
 	if (PLATFORM_CONTIGUOUS_BASE == 0x80000000UL)
 		return xbox_path;
@@ -428,13 +455,123 @@ static const char *window_save_path(const char *xbox_path, char *buffer, unsigne
 		if (*cursor == '\\' || *cursor == '/' || *cursor == ':')
 			name = cursor + 1;
 	}
-	if (strcasecmp(name, "savegame.bin"))
-		return xbox_path;
+	/* (in any case; Windows has no strcasecmp) */
+	for (index = 0; index < sizeof(save_name); index++)
+	{
+		if (tolower((unsigned char)name[index]) != save_name[index])
+			return xbox_path;
+	}
 	snprintf(buffer, buffer_size, "%.*ssavegame-%08lx.bin", (int)(name - xbox_path), xbox_path,
 		(unsigned long)PLATFORM_CONTIGUOUS_BASE);
 	return buffer;
 }
 #endif
+
+/* MCC maps' folder in a path: maps_mcc, or GulchCE's mcc_maps (mcc_maps.h),
+its length when cursor starts with one and a separator follows; else 0 */
+static unsigned long mcc_folder_prefix(const char *cursor)
+{
+	static const char *const names[] = { "maps_mcc", "mcc_maps" };
+	unsigned long name, index;
+
+	for (name = 0; name < 2; name++)
+	{
+		for (index = 0; index < 8 && tolower((unsigned char)cursor[index]) == names[name][index]; index++)
+			;
+		if (index == 8 && (cursor[8] == '\\' || cursor[8] == '/'))
+			return 8;
+	}
+	return 0;
+}
+
+/* maps_mcc\<Workshop item id>\... where the data root has no such package folder: the item's maps folder in the
+player's Steam library (steam_workshop.h). The rest of the path after the id in rest (PeterRichardsonGolf's and
+chester's, from GulchCE, on our path translation) */
+static int translate_workshop(const char *cursor, char *resolved, unsigned long size, const char **rest)
+{
+	char id[STEAM_WORKSHOP_ID_SIZE], package[1024], data_folder[1100], local_name[256], folder[16];
+	unsigned long length = 0, prefix;
+
+	while (*cursor == '\\' || *cursor == '/')
+		cursor++;
+	/* a Workshop folder copied whole into the data root, with its nested
+	maps (mcc_local_package.c); no Steam needed */
+	if (mcc_local_package_path(cursor, platform_data_root(), resolved, size))
+	{
+		*rest = cursor + strlen(cursor);
+		return 1;
+	}
+	prefix = mcc_folder_prefix(cursor);
+	if (!prefix)
+		return 0;
+	memcpy(folder, cursor, prefix);
+	folder[prefix] = 0;
+	cursor += prefix + 1;
+	/* MCC-owned resource discovery also serves the virtual fopen path. */
+	if (steam_workshop_resource_path(cursor, platform_data_root(), resolved, size))
+	{
+		*rest = cursor + strlen(cursor);
+		return 1;
+	}
+	while (cursor[length] >= '0' && cursor[length] <= '9' && length + 1 < sizeof(id))
+	{
+		id[length] = cursor[length];
+		length++;
+	}
+	id[length] = 0;
+	if (!length || (cursor[length] && cursor[length] != '\\' && cursor[length] != '/'))
+		return 0;
+	/* a package folder of that name in the data root wins */
+	if (posix_find_entry_case_insensitive(platform_data_root(), folder, local_name, sizeof(local_name)))
+	{
+		snprintf(data_folder, sizeof(data_folder), "%s/%s", platform_data_root(), local_name);
+		if (posix_find_entry_case_insensitive(data_folder, id, local_name, sizeof(local_name)))
+			return 0;
+	}
+	if (!steam_workshop_package_folder(id, package, sizeof(package)) ||
+		strlen(package) >= size)
+		return 0;
+	snprintf(resolved, size, "%s", package);
+	trim_separators(resolved);
+	*rest = cursor + length;
+	return 1;
+}
+
+#ifdef HALO_ARK
+/* maps_ark\... where the data root has no such folder with the mode's maps: their folder in MCC's install in
+the player's Steam library (ark_files.h), read in place. The rest of the path after the folder in rest */
+static void translate_ark(const char *cursor, char *resolved, unsigned long size, const char **rest)
+{
+	static const char folder[] = ARK_FILES_FOLDER;
+	char found[1024];
+	unsigned long length = sizeof(folder) - 1;
+
+	while (*cursor == '\\' || *cursor == '/')
+		cursor++;
+	if (strncasecmp(cursor, folder, length) || (cursor[length] && cursor[length] != '\\' && cursor[length] != '/'))
+		return;
+	if (ark_files_local() || !ark_files_folder(found, sizeof(found)) || strlen(found) >= size)
+		return;
+	snprintf(resolved, size, "%s", found);
+	*rest = cursor + length;
+}
+#endif
+
+/* the save root's folder of the drives (platform_save_drive_folder) */
+static char save_drive_folder[32];
+
+void platform_save_drive_folder(const char *folder)
+{
+	snprintf(save_drive_folder, sizeof(save_drive_folder), "%s", folder ? folder : "");
+}
+
+/* a file by the host's own path (one under a folder platform_folder names),
+opened as it is: the game's units' fopen takes Xbox paths, which a host
+path is not (console.c's history) */
+FILE *platform_host_fopen(const char *path, const char *mode)
+{
+	return fopen(path, mode);
+}
 
 void platform_translate_path(const char *xbox_path, char *host_path, unsigned long host_path_size)
 {
@@ -446,11 +583,17 @@ void platform_translate_path(const char *xbox_path, char *host_path, unsigned lo
 	const char *cursor = xbox_path;
 #endif
 	const char *log_name = log_file_name(xbox_path);
+	const char *save_name = save_root_file_name(xbox_path);
 	unsigned long length;
 
 	if (log_name)
 	{
 		snprintf(host_path, host_path_size, "%s/%s", platform_folder(_port_folder_logs), log_name);
+		return;
+	}
+	if (save_name)
+	{
+		snprintf(host_path, host_path_size, "%s/%s", platform_save_root(), save_name);
 		return;
 	}
 	snprintf(resolved, sizeof(resolved), "%s", platform_data_root());
@@ -462,12 +605,34 @@ void platform_translate_path(const char *xbox_path, char *host_path, unsigned lo
 		{
 			struct posix_file_information information;
 
-			snprintf(resolved, sizeof(resolved), "%s/%c", platform_save_root(), drive);
+			if (save_drive_folder[0])
+			{
+				/* (a mode's own folder: platform_save_drive_folder) */
+				snprintf(resolved, sizeof(resolved), "%s/%s", platform_save_root(), save_drive_folder);
+				if (posix_stat(resolved, &information) != 0)
+					posix_make_directory(resolved);
+				snprintf(resolved, sizeof(resolved), "%s/%s/%c", platform_save_root(), save_drive_folder, drive);
+			}
+			else
+				snprintf(resolved, sizeof(resolved), "%s/%c", platform_save_root(), drive);
 			/* every Xbox drive always exists; create its directory on first use */
 			if (posix_stat(resolved, &information) != 0)
 				posix_make_directory(resolved);
 		}
 		cursor += 2;
+		/* port: an MCC Workshop item's maps, in place (steam_workshop.c) */
+		if (drive == 'd')
+			translate_workshop(cursor, resolved, sizeof(resolved), &cursor);
+#ifdef HALO_ARK
+		/* port: Project Ark's files in MCC's install, in place (ark_files.c) */
+		if (drive == 'd')
+			translate_ark(cursor, resolved, sizeof(resolved), &cursor);
+#endif
+	}
+	else
+	{
+		/* (a path without a drive, as the MCC package resources are named) */
+		translate_workshop(cursor, resolved, sizeof(resolved), &cursor);
 	}
 
 	while (*cursor)
@@ -1268,6 +1433,25 @@ BOOL WINAPI MoveFileA(LPCSTR existing_file_name, LPCSTR new_file_name)
 	}
 	if (rename(from, to) != 0)
 	{
+		/* another file system (a maps folder that is a link to another
+		drive, as Linux players point maps_ce at their Custom Edition
+		install): copied and the original removed, as Windows's MoveFileA
+		does across volumes; a copy that fails leaves nothing behind, but a
+		file that appeared there since the check above is not ours and stays */
+		if (errno == EXDEV)
+		{
+			if (!CopyFileA(existing_file_name, new_file_name, TRUE))
+			{
+				DWORD error = GetLastError();
+
+				if (error != ERROR_ALREADY_EXISTS)
+					unlink(to);
+				SetLastError(error);
+				return FALSE;
+			}
+			unlink(from);
+			return TRUE;
+		}
 		platform_set_last_error_from_errno(errno);
 		return FALSE;
 	}
@@ -1334,6 +1518,129 @@ BOOL WINAPI CopyFileA(LPCSTR existing_file_name, LPCSTR new_file_name, BOOL fail
 	free(buffer);
 	return success;
 }
+
+#ifdef HALO_PORT_SAFE_SAVES
+/* ---------- files written whole or not at all
+
+halo_file_write_whole (halo_linux_source_fixups.h): the data goes to
+path.tmp, is flushed to the disk and read back, and only then takes the
+file's name, in one step (posix_replace_file). Whenever the game stops,
+the file is the old one or the new one, never a part of either; a .tmp left
+by a stop is written over by the next write. A debug build stops itself at
+one of the steps for the tests, as a crash or a power cut would there
+(HALO_TEST_SAVE_CRASH = written, verified or replaced; or step:name, the
+step of the file of that name alone, such as verified:blam.sav) */
+
+static void write_whole_step(const char *step, const char *path)
+{
+#ifndef HALO_RELEASE
+	const char *asked = getenv("HALO_TEST_SAVE_CRASH");
+	size_t length = strlen(step);
+	const char *name = path;
+	const char *at;
+
+	for (at = path; *at; at++)
+	{
+		if (*at == '/' || *at == '\\')
+			name = at + 1;
+	}
+	if (asked && !strncmp(asked, step, length) &&
+		(!asked[length] || (asked[length] == ':' && !strcmp(asked + length + 1, name))))
+	{
+		_exit(86);
+	}
+#else
+	(void)step;
+	(void)path;
+#endif
+}
+
+static BOOL write_whole_all(int descriptor, const void *data, unsigned long size)
+{
+	unsigned long total = 0;
+
+	while (total < size)
+	{
+		ssize_t count = write(descriptor, (const char *)data + total, size - total);
+
+		if (count < 0 && errno == EINTR)
+			continue;
+		if (count <= 0)
+			return FALSE;
+		total += (unsigned long)count;
+	}
+	return TRUE;
+}
+
+/* whether the file at path holds exactly size bytes of data */
+static BOOL write_whole_matches(const char *path, const void *data, unsigned long size)
+{
+	char *contents = (char *)malloc(size + 1);
+	unsigned long total = 0;
+	int descriptor;
+	BOOL matches;
+
+	if (!contents)
+		return FALSE;
+	descriptor = open(path, O_RDONLY | O_CLOEXEC);
+	if (descriptor < 0)
+	{
+		free(contents);
+		return FALSE;
+	}
+	/* (one byte more than asked for: a longer file is not this one) */
+	while (total < size + 1)
+	{
+		ssize_t count = read(descriptor, contents + total, size + 1 - total);
+
+		if (count < 0 && errno == EINTR)
+			continue;
+		if (count <= 0)
+			break;
+		total += (unsigned long)count;
+	}
+	close(descriptor);
+	matches = total == size && !memcmp(contents, data, size);
+	free(contents);
+	return matches;
+}
+
+int halo_file_write_whole(const char *xbox_path, const void *data, unsigned long size)
+{
+	char path[1024], temporary[1040];
+	int descriptor;
+	BOOL written;
+
+	platform_translate_path(xbox_path, path, sizeof(path));
+	if ((size_t)snprintf(temporary, sizeof(temporary), "%s.tmp", path) >= sizeof(temporary))
+		return FALSE;
+	descriptor = open(temporary, O_WRONLY | O_CREAT | O_TRUNC | O_CLOEXEC, 0644);
+	if (descriptor < 0)
+	{
+		platform_set_last_error_from_errno(errno);
+		return FALSE;
+	}
+	written = write_whole_all(descriptor, data, size) && posix_sync(descriptor) == 0;
+	if (!written)
+		platform_set_last_error_from_errno(errno);
+	written = close(descriptor) == 0 && written;
+	write_whole_step("written", path);
+	written = written && write_whole_matches(temporary, data, size);
+	write_whole_step("verified", path);
+	if (written && posix_replace_file(temporary, path) != 0)
+	{
+		platform_set_last_error_from_errno(errno);
+		written = FALSE;
+	}
+	if (!written)
+	{
+		unlink(temporary);
+		return FALSE;
+	}
+	write_whole_step("replaced", path);
+	return TRUE;
+}
+#endif
 
 BOOL WINAPI CreateDirectoryA(LPCSTR path_name, LPSECURITY_ATTRIBUTES security_attributes)
 {

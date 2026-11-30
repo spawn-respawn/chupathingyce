@@ -1,7 +1,7 @@
 /*
 EVENT_LOG.H
 
-Delta Stats' event log (docs/delta.md, "Delta Stats"): what happened in a
+Delta Stats' event log (docs/delta/stats.md, "Delta Stats"): what happened in a
 game this machine hosts, gathered on the game's thread by
 port/linux/game/game_events.c, kept within fixed limits here
 (event_log.c), and made into the game's batch (schema 2, JSON) at its end,
@@ -25,7 +25,7 @@ team and this game's score, place, kills and deaths (event_log.c).
 
 #include <stddef.h>
 
-/* the batch's "schema" (docs/delta.md: later versions only add fields) */
+/* the batch's "schema" (docs/delta/stats.md: later versions only add fields) */
 #define EVENT_LOG_SCHEMA 2
 
 enum
@@ -83,7 +83,8 @@ enum
 	/* the server's minute: value[0] the players, value[1] the frame's
 	milliseconds (x100, average), value[2] the longest (x100), value[3]
 	the process's resident memory (KB, -1 unknown); bits its CPU
-	(thousandths of a core, -1 unknown, as int) */
+	(thousandths of a core, -1 unknown, as int); position[0] and [1] the
+	traffic received and sent over the minute (kilobits a second) */
 	EVENT_LOG_HEALTH,
 	/* player (none: someone not in the game); value[0]
 	EVENT_LOG_MODERATION_*; tag[0] the reason, tag[1] by whom, tag[2] the
@@ -288,7 +289,6 @@ struct event_log_end
 
 /* the most events a game keeps (from the next game) */
 void event_log_set_capacity(int capacity);
-int event_log_capacity(void);
 
 /* a new game (what was kept of the last is forgotten); its ID, 32
 hexadecimal digits, from random bytes (16 of them, given) */

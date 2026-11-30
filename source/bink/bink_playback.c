@@ -389,6 +389,11 @@ void bink_decompress_audio_frame(
 	void);
 static void bink_draw_frame(
 	void);
+#ifndef HALO_XBOX_CONSOLE
+/* sdl_platform.c's (the desktop and Android builds; the server's is
+server_platform.c's) */
+extern int platform_movie_skip_pressed(void) __attribute__((weak));
+#endif
 static boolean bink_query_analog_controller_buttons(
 	void);
 static void bink_free_texture_cache(
@@ -449,6 +454,7 @@ void bink_playback_stop(
 	void)
 {
 	boolean saved_frame_rate_throttle;
+	unsigned long flags;
 
 	if (!bink_globals.initialized)
 		return;
@@ -464,15 +470,42 @@ void bink_playback_stop(
 
 	bink_free_texture_cache();
 
-	if (TEST_FLAG(bink_globals.flags, _bink_playback_return_to_main_menu_when_finished_bit))
-		main_menu_load();
-
+	/* port: the movie's flags and frame rate throttle let go before the main
+	menu loads, not after: a movie the load starts keeps its own. Cleared
+	after, its flags would be lost and the menus' input left suppressed with
+	nothing to lift it (#267, the D-pad and stick dead after the intro) */
+	flags = bink_globals.flags;
 	saved_frame_rate_throttle = bink_saved_frame_rate_throttle;
 	bink_globals.flags = 0;
 	global_frame_rate_throttle = saved_frame_rate_throttle;
+
+	if (TEST_FLAG(flags, _bink_playback_return_to_main_menu_when_finished_bit))
+		main_menu_load();
+
 	attract_mode_reset_timer();
 
 	return;
+}
+
+/* port: a map copy is about to take the texture cache's memory while a
+movie holds it (a game started while the intro still plays: a join from an
+invite, or the network test): the movie is stopped first, as a button
+press would stop it, but without going back to the main menu, since the
+game being started is where the player goes. Two takers at once broke the
+cache: the movie's end gave the memory back to the cache while the copy
+was still writing into it. TRUE when a movie was stopped */
+boolean bink_playback_stop_for_texture_cache(
+	void)
+{
+	if (!bink_globals.initialized || !bink_globals.memory_pool_base)
+		return FALSE;
+	SET_FLAG(bink_globals.flags, _bink_playback_return_to_main_menu_when_finished_bit, FALSE);
+	bink_playback_stop();
+	/* (no movie open, but its memory still taken) */
+	if (bink_globals.memory_pool_base)
+		bink_free_texture_cache();
+
+	return TRUE;
 }
 
 void bink_playback_dispose(
@@ -523,6 +556,14 @@ void bink_playback_start(
 	{ boolean dedicated_server_active(void);
 	  boolean probe_active(void);
 	  if (dedicated_server_active() || probe_active())
+		return; }
+#endif
+#if defined(HALO_MAP_LIST) && !defined(HALO_XBOX_CONSOLE)
+	/* port: Stubbs mode plays no movies (Halo's intro and attract movies are
+	not Stubbs's, and its menu scene is fogged, which a frame drawn under a
+	movie leaves unfinished: port/linux/game/stubbs_mode.c) */
+	{ boolean stubbs_mode_active(void);
+	  if (stubbs_mode_active())
 		return; }
 #endif
 
@@ -649,6 +690,11 @@ void bink_playback_start(
 			bink_globals.screen_geometry.map[0]= &bink_bitmap;
 
 			bink_globals.flags= flags;
+#ifndef HALO_XBOX_CONSOLE
+			/* port: what was pressed before the movie doesn't skip it */
+			if (platform_movie_skip_pressed)
+				platform_movie_skip_pressed();
+#endif
 			if (TEST_FLAG(flags, _bink_playback_prevent_events_to_ui_bit))
 			{
 				bink_get_memory_available("begin event_manager");
@@ -1051,6 +1097,27 @@ static boolean bink_query_analog_controller_buttons(
 {
 	boolean button_pressed= FALSE;
 	short gamepad_index;
+	struct key_stroke key;
+
+	/* tap on touchscreen or mouse click skips */
+	if (input_mouse_button_is_down(0) || input_mouse_button_is_down(1))
+		return TRUE;
+#ifndef HALO_XBOX_CONSOLE
+	/* port: a key, mouse button or touch pressed since the movie started
+	(sdl_platform.c): the keyboard reaches the game only in text and the
+	console, and the mouse isn't the Xbox's (input_mouse_button_is_down is
+	its stub). Weak, as a console's build without it skips by its pad */
+	if (platform_movie_skip_pressed && platform_movie_skip_pressed())
+		return TRUE;
+#endif
+	/* any key press skips */
+	if (input_get_key(&key))
+		return TRUE;
+	if (input_key_is_down(_key_space) || input_key_is_down(_key_return) ||
+		input_key_is_down(_keypad_enter) || input_key_is_down(_key_escape))
+	{
+		return TRUE;
+	}
 
 	for (gamepad_index= 0; gamepad_index<MAXIMUM_GAMEPADS && !button_pressed; gamepad_index++)
 	{

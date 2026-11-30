@@ -18,13 +18,25 @@ much it stands out from its neighbours. SMAA is port/third_party/smaa's,
 compiled as GLSL at its HIGH preset: edges from luma, blending weights from
 its lookup textures, then the blend. Android has FXAA only (d3d8_gl.c's
 anti_aliasing_values).
+
+display.hdr's passes are here too (xgpu_tone_map.h): the tone mapping of a
+window's 3D view in the GL_RGBA16F back buffer, in place as the
+anti-aliasing is (and before it), and the presentation of that back buffer
+into the window, which a blit from a floating-point target would not make
+linear for an HDR display. The game's values are gamma encoded (the Xbox
+sent them to the television as they were): the tone mapping takes them to
+linear light (a power of 2.2), scales them by the exposure, brings what is
+past white into the display's range with its curve, and encodes them
+again. The OpenGL path and the curves are hkmodd's (OpenCE pull request
+280, before its license changed).
 */
 
 #include "xgpu.h"
+#include "xgpu_tone_map.h"
 
 #include <stdlib.h>
 
-#ifndef HALO_ANDROID
+#ifndef HALO_GL_ES
 #include "zlib_prefixed.h"
 
 /* port/third_party/smaa, embedded by tools/embed_assets.py: the shader's
@@ -44,20 +56,34 @@ enum
 	_post_program_smaa_edges,
 	_post_program_smaa_weights,
 	_post_program_smaa_blend,
+	_post_program_tone_map,
+	_post_program_present,
 	NUMBER_OF_POST_PROGRAMS
+};
+
+/* the sets of programs that build or fail together (post.failed) */
+enum
+{
+	_post_set_fxaa,
+	_post_set_smaa,
+	_post_set_hdr,
+	NUMBER_OF_POST_SETS
 };
 
 static struct
 {
 	GLuint vertex_shader;
 	GLuint programs[NUMBER_OF_POST_PROGRAMS];
-	/* each program's metrics uniform, and FXAA's bounds */
+	/* each program's metrics uniform, FXAA's bounds, the tone mapping's
+	settings, and the presentation's rectangle and encoding */
 	GLint metrics[NUMBER_OF_POST_PROGRAMS];
 	GLint bounds;
-	/* FXAA's, and SMAA's, programs or textures could not be made */
-	BOOL failed[2];
-	/* the size of the textures below */
+	GLint tone, rectangle, encoding;
+	/* each set's programs or textures could not be made */
+	BOOL failed[NUMBER_OF_POST_SETS];
+	/* the size of the textures below, and color's internal format */
 	unsigned long width, height;
+	GLenum color_format;
 	/* the target's pixels before the pass, and SMAA's edges and blending
 	weights */
 	GLuint color, edges, weights;
@@ -74,18 +100,17 @@ static struct
 
 static void shader_header(struct xgpu_text *text)
 {
-#ifdef HALO_ANDROID
+#ifdef HALO_GL_ES
 	xgpu_text_append(text,
 		"#version %s\n"
 		"precision highp float;\n"
 		"precision highp int;\n"
 		"precision highp sampler2D;\n",
 		xgpu_capabilities.shading_language);
-#elif defined(__APPLE__)
-	/* (macOS stops at OpenGL 4.1, as nv2a_psh.c says) */
-	xgpu_text_append(text, "#version 410 core\n");
 #else
-	xgpu_text_append(text, "#version 450 core\n");
+	/* (macOS stops at OpenGL 4.1, as nv2a_psh.c says, and an older driver
+	may be older: xgpu.h) */
+	xgpu_text_append(text, "%s", XGPU_GL_VERSION_LINE);
 #endif
 }
 
@@ -191,9 +216,48 @@ static const char fxaa_source[] =
 	"\tresult = vec4(color_at(position + max(varies ? pixel_offset : 0.0, subpixel) * across), 1.0);\n"
 	"}\n";
 
-#ifndef HALO_ANDROID
+/* display.hdr's tone mapping (xgpu_tone_map.h), the pixel's own texel
+alone */
+static const char tone_map_source[] =
+	"uniform sampler2D color_texture;\n"
+	"/* the curve (xgpu.h), the exposure, the peak and the UI's white */\n"
+	"uniform vec4 tone;\n"
+	"out vec4 result;\n"
+	"\n"
+	XGPU_TONE_MAP_GLSL
+	"\n"
+	"void main()\n"
+	"{\n"
+	"\tresult = vec4(tone_map(texelFetch(color_texture, ivec2(gl_FragCoord.xy), 0).rgb, tone), 1.0);\n"
+	"}\n";
+
+/* the back buffer into the window: the window's rows are from the bottom */
+static const char present_source[] =
+	"uniform sampler2D color_texture;\n"
+	"/* the window's rectangle: x, y, 1 / width, 1 / height */\n"
+	"uniform vec4 rectangle;\n"
+	"/* the output (xgpu.h), the paper white in its units, the UI's white and\n"
+	"the peak in whites (xgpu_tone_map_encoding) */\n"
+	"uniform vec4 encoding;\n"
+	"out vec4 result;\n"
+	"\n"
+	"void main()\n"
+	"{\n"
+	"\tvec2 position = (gl_FragCoord.xy - rectangle.xy) * rectangle.zw;\n"
+	"\tvec3 color = max(textureLod(color_texture, vec2(position.x, 1.0 - position.y), 0.0).rgb, vec3(0.0));\n"
+	"\n"
+	"\tif (encoding.x > 1.5)\n"
+	"\t\tcolor = min(pow(color, vec3(2.2)) * encoding.z, vec3(encoding.w)) * encoding.y;\n"
+	"\telse\n"
+	"\t\tcolor = min(color, vec3(1.0));\n"
+	"\tresult = vec4(color, 1.0);\n"
+	"}\n";
+
+#ifndef HALO_GL_ES
 /* the main functions of SMAA's passes, after SMAA.hlsl; its vertex
-functions' offsets are found for each pixel */
+functions' offsets are found for each pixel (the textures passed as SMAA
+passes them: bgfx's Vulkan GLSL has a texture and a sampler for each,
+d3d8_bgfx.inl) */
 static const char *const smaa_mains[] =
 {
 	/* edges */
@@ -205,7 +269,7 @@ static const char *const smaa_mains[] =
 	"\tvec2 texcoord = gl_FragCoord.xy * metrics.xy;\n"
 	"\tvec4 offset[3];\n"
 	"\tSMAAEdgeDetectionVS(texcoord, offset);\n"
-	"\tresult = vec4(SMAALumaEdgeDetectionPS(texcoord, offset, color_texture), 0.0, 0.0);\n"
+	"\tresult = vec4(SMAALumaEdgeDetectionPS(texcoord, offset, SMAATexturePass2D(color_texture)), 0.0, 0.0);\n"
 	"}\n",
 	/* weights */
 	"uniform sampler2D edges_texture;\n"
@@ -219,8 +283,9 @@ static const char *const smaa_mains[] =
 	"\tvec2 pixcoord;\n"
 	"\tvec4 offset[3];\n"
 	"\tSMAABlendingWeightCalculationVS(texcoord, pixcoord, offset);\n"
-	"\tresult = SMAABlendingWeightCalculationPS(texcoord, pixcoord, offset, edges_texture, area_texture,\n"
-	"\t\tsearch_texture, vec4(0.0));\n"
+	"\tresult = SMAABlendingWeightCalculationPS(texcoord, pixcoord, offset,\n"
+	"\t\tSMAATexturePass2D(edges_texture), SMAATexturePass2D(area_texture), SMAATexturePass2D(search_texture),\n"
+	"\t\tvec4(0.0));\n"
 	"}\n",
 	/* blend */
 	"uniform sampler2D color_texture;\n"
@@ -232,10 +297,65 @@ static const char *const smaa_mains[] =
 	"\tvec2 texcoord = gl_FragCoord.xy * metrics.xy;\n"
 	"\tvec4 offset;\n"
 	"\tSMAANeighborhoodBlendingVS(texcoord, offset);\n"
-	"\tresult = SMAANeighborhoodBlendingPS(texcoord, offset, color_texture, weights_texture);\n"
+	"\tresult = SMAANeighborhoodBlendingPS(texcoord, offset, SMAATexturePass2D(color_texture),\n"
+	"\t\tSMAATexturePass2D(weights_texture));\n"
 	"}\n",
 };
 #endif
+
+char *xgpu_post_anti_alias_source(int pass, const char *smaa_language)
+{
+	struct xgpu_text text = { 0 };
+
+	if (pass == 0)
+	{
+		xgpu_text_append(&text, "%s", fxaa_source);
+		return text.buffer;
+	}
+#ifndef HALO_GL_ES
+	if (pass >= 1 && pass <= 3 && xgpu_smaa_shader_size)
+	{
+		xgpu_text_append(&text,
+			"%s"
+			"uniform vec4 metrics;\n"
+			"#define SMAA_RT_METRICS metrics\n"
+			"#define SMAA_PRESET_HIGH 1\n"
+			"%s\n%s",
+			smaa_language ? smaa_language : "#define SMAA_GLSL_4 1\n", (const char *)xgpu_smaa_shader,
+			smaa_mains[pass - 1]);
+		return text.buffer;
+	}
+#endif
+	return NULL;
+}
+
+unsigned char *xgpu_post_smaa_lookup(BOOL search, unsigned long *width, unsigned long *height,
+	unsigned long *texel_size)
+{
+#ifndef HALO_GL_ES
+	const unsigned int *stream = search ? xgpu_smaa_search_texture : xgpu_smaa_area_texture;
+	unsigned long stream_size = search ? xgpu_smaa_search_texture_size : xgpu_smaa_area_texture_size;
+	uLongf size;
+	unsigned char *texels;
+	int result;
+
+	*width = search ? 64 : 160;
+	*height = search ? 16 : 560;
+	*texel_size = search ? 1 : 2;
+	size = (uLongf)(*width * *height * *texel_size);
+	if (!stream_size || (texels = malloc(size)) == NULL)
+		return NULL;
+	result = uncompress(texels, &size, (const Bytef *)stream, (uLong)stream_size);
+	/* (the size says whether it is whole, as with the game's zlib 1.1,
+	which could stop short of saying the stream had ended) */
+	if ((result == Z_OK || result == Z_BUF_ERROR) && size == (uLongf)(*width * *height * *texel_size))
+		return texels;
+	free(texels);
+#else
+	(void)search, (void)width, (void)height, (void)texel_size;
+#endif
+	return NULL;
+}
 
 /* a program, its samplers given their texture units; 0 if it does not
 build */
@@ -243,7 +363,8 @@ static GLuint program_build(int which)
 {
 	static const char *const names[NUMBER_OF_POST_PROGRAMS] =
 	{
-		"FXAA", "SMAA edge detection", "SMAA blending weight", "SMAA neighborhood blending"
+		"FXAA", "SMAA edge detection", "SMAA blending weight", "SMAA neighborhood blending",
+		"HDR tone mapping", "HDR presentation"
 	};
 	static const struct
 	{
@@ -266,27 +387,26 @@ static GLuint program_build(int which)
 		text.length = 0;
 	}
 	shader_header(&text);
-	if (which == _post_program_fxaa)
+	if (which == _post_program_tone_map)
 	{
-		xgpu_text_append(&text, "%s", fxaa_source);
+		xgpu_text_append(&text, "%s", tone_map_source);
 	}
-#ifndef HALO_ANDROID
-	else if (xgpu_smaa_shader_size)
+	else if (which == _post_program_present)
 	{
-		xgpu_text_append(&text,
-			"#define SMAA_GLSL_4 1\n"
-			"uniform vec4 metrics;\n"
-			"#define SMAA_RT_METRICS metrics\n"
-			"#define SMAA_PRESET_HIGH 1\n"
-			"%s\n%s",
-			(const char *)xgpu_smaa_shader, smaa_mains[which - _post_program_smaa_edges]);
+		xgpu_text_append(&text, "%s", present_source);
 	}
-#endif
 	else
 	{
-		platform_log("anti-aliasing: the build has no SMAA");
-		free(text.buffer);
-		return 0;
+		char *source = xgpu_post_anti_alias_source(which - _post_program_fxaa, NULL);
+
+		if (!source)
+		{
+			platform_log("anti-aliasing: the build has no SMAA");
+			free(text.buffer);
+			return 0;
+		}
+		xgpu_text_append(&text, "%s", source);
+		free(source);
 	}
 	fragment_shader = post.vertex_shader ?
 		xgpu_compile_shader(GL_FRAGMENT_SHADER, text.buffer, names[which]) :
@@ -305,6 +425,13 @@ static GLuint program_build(int which)
 	post.metrics[which] = glGetUniformLocation(program, "metrics");
 	if (which == _post_program_fxaa)
 		post.bounds = glGetUniformLocation(program, "bounds");
+	else if (which == _post_program_tone_map)
+		post.tone = glGetUniformLocation(program, "tone");
+	else if (which == _post_program_present)
+	{
+		post.rectangle = glGetUniformLocation(program, "rectangle");
+		post.encoding = glGetUniformLocation(program, "encoding");
+	}
 	return program;
 }
 
@@ -318,8 +445,9 @@ static GLuint texture_new(GLenum format, unsigned long width, unsigned long heig
 	glGenTextures(1, &texture);
 	glBindTexture(GL_TEXTURE_2D, texture);
 	glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MAX_LEVEL, 0);
+	/* (OpenGL ES takes a half float format's texels only as half floats) */
 	glTexImage2D(GL_TEXTURE_2D, 0, (GLint)format, (GLsizei)width, (GLsizei)height, 0, data_format,
-		GL_UNSIGNED_BYTE, data);
+		format == GL_RGBA16F ? GL_HALF_FLOAT : GL_UNSIGNED_BYTE, data);
 	return texture;
 }
 
@@ -337,9 +465,9 @@ static GLuint framebuffer_new(GLuint texture)
 
 /* the passes' textures, of the target's size (SMAA's only for SMAA); color
 is the target's format, so that the copy is exact */
-static void textures_fit(BOOL smaa, unsigned long width, unsigned long height)
+static void textures_fit(BOOL smaa, GLenum format, unsigned long width, unsigned long height)
 {
-	if (post.width != width || post.height != height)
+	if (post.width != width || post.height != height || post.color_format != format)
 	{
 		GLuint textures[3] = { post.color, post.edges, post.weights };
 		GLuint framebuffers[3] = { post.color_framebuffer, post.edges_framebuffer, post.weights_framebuffer };
@@ -349,7 +477,8 @@ static void textures_fit(BOOL smaa, unsigned long width, unsigned long height)
 		post.color = post.edges = post.weights = 0;
 		post.width = width;
 		post.height = height;
-		post.color = texture_new(GL_RGBA8, width, height, GL_RGBA, NULL);
+		post.color_format = format;
+		post.color = texture_new(format, width, height, GL_RGBA, NULL);
 		post.color_framebuffer = framebuffer_new(post.color);
 	}
 	if (smaa && !post.edges)
@@ -361,23 +490,16 @@ static void textures_fit(BOOL smaa, unsigned long width, unsigned long height)
 	}
 }
 
-#ifndef HALO_ANDROID
-/* a lookup texture of SMAA's from its zlib stream; 0 if it does not
+#ifndef HALO_GL_ES
+/* a lookup texture of SMAA's (xgpu_post_smaa_lookup); 0 if it does not
 inflate */
-static GLuint lookup_texture(const unsigned int *stream, unsigned long stream_size, GLenum format,
-	GLenum data_format, unsigned long width, unsigned long height, unsigned long texel_size)
+static GLuint lookup_texture(BOOL search, GLenum format, GLenum data_format)
 {
-	uLongf size = (uLongf)(width * height * texel_size);
-	unsigned char *texels = malloc(size);
+	unsigned long width, height, texel_size;
+	unsigned char *texels = xgpu_post_smaa_lookup(search, &width, &height, &texel_size);
 	GLuint texture = 0;
-	int result;
 
-	if (!texels)
-		return 0;
-	result = uncompress(texels, &size, (const Bytef *)stream, (uLong)stream_size);
-	/* (the size says whether it is whole, as with the game's zlib 1.1,
-	which could stop short of saying the stream had ended) */
-	if ((result == Z_OK || result == Z_BUF_ERROR) && size == (uLongf)(width * height * texel_size))
+	if (texels)
 	{
 		glPixelStorei(GL_UNPACK_ALIGNMENT, 1);
 		texture = texture_new(format, width, height, data_format, texels);
@@ -424,37 +546,9 @@ static void intermediate_clear(GLuint framebuffer)
 	glClear(GL_COLOR_BUFFER_BIT);
 }
 
-BOOL xgpu_post_prepare(BOOL smaa)
+/* the sampler and the vertex array every pass uses */
+static void common_prepare(void)
 {
-	int first = smaa ? _post_program_smaa_edges : _post_program_fxaa;
-	int last = smaa ? _post_program_smaa_blend : _post_program_fxaa;
-	int which;
-
-	if (post.failed[smaa != FALSE])
-		return FALSE;
-	for (which = first; which <= last; which++)
-	{
-		if (!post.programs[which] && !(post.programs[which] = program_build(which)))
-		{
-			post.failed[smaa != FALSE] = TRUE;
-			return FALSE;
-		}
-	}
-#ifndef HALO_ANDROID
-	if (smaa && !post.area)
-	{
-		post.area = lookup_texture(xgpu_smaa_area_texture, xgpu_smaa_area_texture_size, GL_RG8, GL_RG,
-			160, 560, 2);
-		post.search = lookup_texture(xgpu_smaa_search_texture, xgpu_smaa_search_texture_size, GL_R8, GL_RED,
-			64, 16, 1);
-		if (!post.area || !post.search)
-		{
-			platform_log("anti-aliasing: cannot inflate SMAA's lookup textures");
-			post.failed[1] = TRUE;
-			return FALSE;
-		}
-	}
-#endif
 	if (!post.sampler)
 	{
 		glGenSamplers(1, &post.sampler);
@@ -464,33 +558,91 @@ BOOL xgpu_post_prepare(BOOL smaa)
 		glSamplerParameteri(post.sampler, GL_TEXTURE_WRAP_T, GL_CLAMP_TO_EDGE);
 		glGenVertexArrays(1, &post.vertex_array);
 	}
+}
+
+/* a set's programs, built if they are not; FALSE (and the set failed) if one
+does not build */
+static BOOL programs_prepare(int set, int first, int last)
+{
+	int which;
+
+	if (post.failed[set])
+		return FALSE;
+	for (which = first; which <= last; which++)
+	{
+		if (!post.programs[which] && !(post.programs[which] = program_build(which)))
+		{
+			post.failed[set] = TRUE;
+			return FALSE;
+		}
+	}
+	common_prepare();
 	return TRUE;
 }
 
-BOOL xgpu_post_anti_alias(BOOL smaa, GLuint framebuffer, unsigned long width, unsigned long height,
-	const GLint corners[4])
+/* the state a pass draws in, whatever the game's was */
+static void pass_state(void)
 {
-	/* (made already, as the setting was chosen) */
-	if (!xgpu_post_prepare(smaa))
-		return FALSE;
-	textures_fit(smaa, width, height);
-
 	glDisable(GL_SCISSOR_TEST);
 	glDisable(GL_DEPTH_TEST);
 	glDisable(GL_STENCIL_TEST);
 	glDisable(GL_BLEND);
 	glDisable(GL_CULL_FACE);
 	glDisable(GL_POLYGON_OFFSET_FILL);
-#ifndef HALO_ANDROID
+#ifndef HALO_GL_ES
 	glPolygonMode(GL_FRONT_AND_BACK, GL_FILL);
 #endif
 	glBindVertexArray(post.vertex_array);
+}
 
-	/* the target's pixels, read while the target is drawn into */
+/* the target's pixels over the rectangle into color, read while the target
+is drawn into */
+static void color_copy(GLuint framebuffer, const GLint corners[4])
+{
 	glBindFramebuffer(GL_READ_FRAMEBUFFER, framebuffer);
 	glBindFramebuffer(GL_DRAW_FRAMEBUFFER, post.color_framebuffer);
 	glBlitFramebuffer(corners[0], corners[1], corners[2], corners[3], corners[0], corners[1], corners[2], corners[3],
 		GL_COLOR_BUFFER_BIT, GL_NEAREST);
+}
+
+BOOL xgpu_post_prepare(BOOL smaa)
+{
+	if (!(smaa ?
+		programs_prepare(_post_set_smaa, _post_program_smaa_edges, _post_program_smaa_blend) :
+		programs_prepare(_post_set_fxaa, _post_program_fxaa, _post_program_fxaa)))
+	{
+		return FALSE;
+	}
+#ifndef HALO_GL_ES
+	if (smaa && !post.area)
+	{
+		post.area = lookup_texture(FALSE, GL_RG8, GL_RG);
+		post.search = lookup_texture(TRUE, GL_R8, GL_RED);
+		if (!post.area || !post.search)
+		{
+			platform_log("anti-aliasing: cannot inflate SMAA's lookup textures");
+			post.failed[_post_set_smaa] = TRUE;
+			return FALSE;
+		}
+	}
+#endif
+	return TRUE;
+}
+
+BOOL xgpu_post_prepare_hdr(void)
+{
+	return programs_prepare(_post_set_hdr, _post_program_tone_map, _post_program_present);
+}
+
+BOOL xgpu_post_anti_alias(BOOL smaa, GLuint framebuffer, GLenum format, unsigned long width,
+	unsigned long height, const GLint corners[4])
+{
+	/* (made already, as the setting was chosen) */
+	if (!xgpu_post_prepare(smaa))
+		return FALSE;
+	textures_fit(smaa, format, width, height);
+	pass_state();
+	color_copy(framebuffer, corners);
 
 	if (!smaa)
 	{
@@ -523,5 +675,67 @@ BOOL xgpu_post_anti_alias(BOOL smaa, GLuint framebuffer, unsigned long width, un
 		pass_draw(_post_program_smaa_blend, framebuffer, corners, TRUE);
 	}
 	glColorMask(GL_TRUE, GL_TRUE, GL_TRUE, GL_TRUE);
+	return TRUE;
+}
+
+/* ---------- high dynamic range (xgpu_tone_map.h) */
+
+void xgpu_tone_map_set(float tone[4], const struct xgpu_tone_mapping *tone_mapping)
+{
+	tone[0] = (float)tone_mapping->curve;
+	tone[1] = tone_mapping->exposure;
+	tone[2] = tone_mapping->peak >= 1.0f ? tone_mapping->peak : 1.0f;
+	tone[3] = tone_mapping->ui > 0.0f ? tone_mapping->ui : 1.0f;
+}
+
+void xgpu_tone_map_encoding(float encoding[4], int output, float paper_white,
+	const struct xgpu_tone_mapping *tone_mapping)
+{
+	encoding[0] = (float)output;
+	encoding[1] = paper_white;
+	encoding[2] = tone_mapping->ui > 0.0f ? tone_mapping->ui : 1.0f;
+	encoding[3] = tone_mapping->peak >= 1.0f ? tone_mapping->peak : 1.0f;
+}
+
+BOOL xgpu_post_tone_map(GLuint source, GLuint destination, unsigned long width, unsigned long height,
+	const GLint corners[4], const struct xgpu_tone_mapping *tone_mapping)
+{
+	float tone[4];
+
+	if (!xgpu_post_prepare_hdr())
+		return FALSE;
+	textures_fit(FALSE, GL_RGBA16F, width, height);
+	pass_state();
+	color_copy(source, corners);
+
+	xgpu_tone_map_set(tone, tone_mapping);
+	texture_bind(0, post.color);
+	glUseProgram(post.programs[_post_program_tone_map]);
+	glUniform4fv(post.tone, 1, tone);
+	/* (the color alone: the game keeps values of its own in alpha) */
+	pass_draw(_post_program_tone_map, destination, corners, TRUE);
+	glColorMask(GL_TRUE, GL_TRUE, GL_TRUE, GL_TRUE);
+	return TRUE;
+}
+
+BOOL xgpu_post_present(GLuint texture, int x, int y, int width, int height, const float encoding[4])
+{
+	float rectangle[4];
+
+	if (!xgpu_post_prepare_hdr() || width <= 0 || height <= 0)
+		return FALSE;
+	pass_state();
+	rectangle[0] = (float)x;
+	rectangle[1] = (float)y;
+	rectangle[2] = 1.0f / (float)width;
+	rectangle[3] = 1.0f / (float)height;
+	glBindFramebuffer(GL_FRAMEBUFFER, 0);
+	glViewport(x, y, width, height);
+	glColorMask(GL_TRUE, GL_TRUE, GL_TRUE, GL_TRUE);
+	texture_bind(0, texture);
+	glUseProgram(post.programs[_post_program_present]);
+	glUniform4fv(post.rectangle, 1, rectangle);
+	glUniform4fv(post.encoding, 1, encoding);
+	glDrawArrays(GL_TRIANGLES, 0, 3);
 	return TRUE;
 }

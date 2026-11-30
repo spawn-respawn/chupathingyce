@@ -208,9 +208,15 @@ symbols in this file:
 #include "units/units.h"
 #include "units/vehicle_definitions.h"
 #include "units/vehicles.h"
+#include "mcc_seats.h" /* port: port/linux/game/mcc_seats.c */
 
 #include "real_math.h"
 #include "network_coop.h" /* port: port/linux/game/network_coop.c */
+#include "stubbs_mode.h" /* port: port/linux/game/stubbs_mode.c */
+#include "stubbs_functions.h" /* port: port/linux/game/stubbs_functions.c */
+#include "stubbs_engine.h" /* port: port/linux/game/stubbs_engine.c */
+#include "stubbs_possession.h" /* port: port/linux/game/stubbs_possession.c */
+#include "main/console.h" /* port: console_is_active */
 
 /* ---------- constants */
 
@@ -382,6 +388,33 @@ boolean player_magnetism_flag = TRUE;
 boolean controls_swapped = TRUE;
 real player_look_zoomed_scale = 0.5f;
 
+/* port: how much a zoomed view turns, on top of the zoom's own slowing
+(retail's turn divided by the magnification): input.mouse_zoom_sensitivity
+for the mouse and input.stick_zoom_sensitivity for the stick, 1 (100%) by
+default; a build without them (the original Xbox's) reads 0, retail's 1 */
+static real player_control_zoom_sensitivity(
+	boolean mouse)
+{
+	extern double config_real(char const *name);
+	extern unsigned long config_changes(void);
+	static unsigned long read_at = (unsigned long)-1;
+	static real sensitivities[2] = { 1.f, 1.f };
+
+	if (read_at != config_changes())
+	{
+		short index;
+
+		read_at = config_changes();
+		for (index = 0; index < 2; index++)
+		{
+			real value = (real)config_real(index ? "input.mouse_zoom_sensitivity" : "input.stick_zoom_sensitivity");
+
+			sensitivities[index] = valid_real(value) && value > 0.f ? PIN(value, 0.1f, 4.f) : 1.f;
+		}
+	}
+	return sensitivities[mouse ? 1 : 0];
+}
+
 static struct profile_section player_control_update_section = {"player_control_update", NONE, TRUE};
 
 static struct player_control_globals_data *player_control_globals;
@@ -397,6 +430,12 @@ limits were stepped once per input update, a tick on the Xbox, so they step
 by the ticks the frame lasted; an impulse applied from a tick steps by one. */
 static real player_control_angle_step_ticks = 1.f;
 static real player_control_autolevel_time[MAXIMUM_NUMBER_OF_LOCAL_PLAYERS];
+/* port: each local player's movement and look change as player control
+made them from the sticks, keys and mouse (sensitivity and inversion
+applied), kept before the director's inhibit zeroes them: the debug camera
+flies by them (player_control_get_debug_camera_input, director.c) */
+static real_vector2d player_control_debug_camera_throttle[MAXIMUM_NUMBER_OF_LOCAL_PLAYERS];
+static real_euler_angles2d player_control_debug_camera_facing[MAXIMUM_NUMBER_OF_LOCAL_PLAYERS];
 
 /* ---------- public code */
 
@@ -556,6 +595,8 @@ void player_control_get_unit_camera_info(
 			}
 		}
 
+		/* port: MCC biped seats carry the same authored camera as vehicles. */
+		mcc_seat_camera(camera_info);
 		if (camera_info->seat_index == NONE)
 		{
 			camera_info->camera = &unit_definition_get(unit->definition_index)->unit.camera;
@@ -611,11 +652,26 @@ static boolean player_control_port_menu_has_controller(
 	short local_player_index)
 {
 	long player_index = local_player_get_player_index(local_player_index);
+	struct player_datum *player;
 	short gamepad_index;
 
-	if (player_index == NONE)
+	/* (none when the player has just left the game: the local player still
+	names them until the game exits, and player_get faulted, macOS crash
+	report on 0.8.0c) */
+	player = player_index != NONE ? player_try_and_get(player_index) : NULL;
+	if (!player)
 		return FALSE;
-	gamepad_index = player_get(player_index)->local_player_index;
+	gamepad_index = player->local_player_index;
+#ifdef HALO_GUIDE
+	/* (the Guide: the first player's controls are its own while it is
+	open, port/linux/game/guide.c) */
+	{
+		extern boolean guide_takes_player(void);
+
+		if (gamepad_index == 0 && guide_takes_player())
+			return TRUE;
+	}
+#endif
 	return gamepad_index >= 0 && gamepad_index < MAXIMUM_NUMBER_OF_LOCAL_PLAYERS &&
 		ui_widgets_active_for_local_player(gamepad_index);
 }
@@ -652,8 +708,15 @@ static void handle_one_player_input(
 			player->desired_angles.yaw);
 	}
 
-	if (director_inhibited_input(local_player_index) ||
-		player_control_port_menu_has_controller(local_player_index))
+	/* port: (a menu over the player's controller takes its input before
+	the debug camera's copy is kept; the director's inhibit after it) */
+	if (player_control_port_menu_has_controller(local_player_index))
+	{
+		csmemset(&input, 0, sizeof(input));
+	}
+	player_control_debug_camera_throttle[local_player_index] = input.throttle;
+	player_control_debug_camera_facing[local_player_index] = input.facing_delta;
+	if (director_inhibited_input(local_player_index))
 	{
 		csmemset(&input, 0, sizeof(input));
 	}
@@ -674,6 +737,13 @@ static void handle_one_player_input(
 				players_set_local_player_unit(local_player_index, unit_index);
 			}
 		}
+		/* port: Stubbs's hand (Stubbs mode only: port/linux/game/stubbs_engine.c) */
+		if (stubbs_mode_active())
+			stubbs_engine_player_input(local_player_index, &input.player_control_flags,
+				FLAG(_player_control_rotate_grenades_bit), input.unit_control_flags);
+		/* port: and the hand on a human's head (port/linux/game/stubbs_possession.c) */
+		if (stubbs_mode_active())
+			stubbs_possession_player_input(local_player_index, input.unit_control_flags);
 		if (TEST_FLAG(input.player_control_flags, _player_control_debug_ninja_rope_bit) &&
 			player->unit_index != NONE)
 		{
@@ -839,6 +909,26 @@ static void handle_one_player_input(
 	return;
 }
 
+/* port: a local player's movement (throttle, -1 to 1 forward and left) and
+look change (radians this update) as player control last made them, before
+the director's inhibit (the debug camera's: director.c) */
+void player_control_get_debug_camera_input(
+	short local_player_index,
+	real_vector2d *throttle,
+	real_euler_angles2d *facing_delta)
+{
+	if (local_player_index < 0 || local_player_index >= MAXIMUM_NUMBER_OF_LOCAL_PLAYERS)
+	{
+		csmemset(throttle, 0, sizeof(*throttle));
+		csmemset(facing_delta, 0, sizeof(*facing_delta));
+		return;
+	}
+	*throttle = player_control_debug_camera_throttle[local_player_index];
+	*facing_delta = player_control_debug_camera_facing[local_player_index];
+
+	return;
+}
+
 boolean player_control_update(
 	real time_delta_sec)
 {
@@ -942,6 +1032,16 @@ void player_control_unzoom(
 		{
 			player_control_get(player->local_player_index)->zoom_level = NONE;
 		}
+#ifdef HALO_SERVER
+		/* port: a Custom Edition player's choices are kept for it as a local
+		player's are here (server/src/server_ce.c) */
+		else
+		{
+			void server_ce_unzoom(long player_index);
+
+			server_ce_unzoom(player_index);
+		}
+#endif
 	}
 	return;
 }
@@ -984,6 +1084,15 @@ void player_control_set_desired_weapon(
 			player_control_get(player->local_player_index)->desired_weapon_index =
 				desired_weapon_index;
 		}
+#ifdef HALO_SERVER
+		/* port: (as player_control_unzoom's) */
+		else
+		{
+			void server_ce_set_desired_weapon(long player_index, short desired_weapon_index);
+
+			server_ce_set_desired_weapon(unit->unit.player_index, desired_weapon_index);
+		}
+#endif
 	}
 	return;
 }
@@ -1202,6 +1311,8 @@ static void get_local_player_input_blob(
 							player->unit_index,
 							control->zoom_level);
 
+						/* port: input.stick_zoom_sensitivity */
+						inverse_zoom *= player_control_zoom_sensitivity(FALSE);
 						look_delta.yaw *= inverse_zoom;
 						look_delta.pitch *= inverse_zoom;
 					}
@@ -1304,8 +1415,21 @@ static void get_local_player_input_blob(
 						extern int halo_linux_mouse_look(short gamepad_index, real *yaw, real *pitch);
 						real mouse_yaw;
 						real mouse_pitch;
+						boolean mouse_free = TRUE;
 
-						if (halo_linux_mouse_look(gamepad_index, &mouse_yaw, &mouse_pitch))
+#ifndef HALO_CONSOLE_NO_FORGE
+						/* (port: Forge's monitor reads the mouse for its camera,
+						after this, port/linux/game/forge.c; its hidden unit
+						does not take it) */
+						{
+							extern boolean forge_monitor_takes_mouse(short local_player_index);
+
+							mouse_free = !forge_monitor_takes_mouse(local_player_index);
+						}
+#endif
+						/* (port: read, and let go of, while the console is open) */
+						if (mouse_free && halo_linux_mouse_look(gamepad_index, &mouse_yaw, &mouse_pitch) &&
+							!console_is_active())
 						{
 							if (player->unit_index != NONE && control->zoom_level != NONE)
 							{
@@ -1313,6 +1437,8 @@ static void get_local_player_input_blob(
 									player->unit_index,
 									control->zoom_level);
 
+								/* port: input.mouse_zoom_sensitivity */
+								inverse_zoom *= player_control_zoom_sensitivity(TRUE);
 								mouse_yaw *= inverse_zoom;
 								mouse_pitch *= inverse_zoom;
 							}
@@ -1320,19 +1446,21 @@ static void get_local_player_input_blob(
 							input->facing_delta.pitch += mouse_pitch;
 						}
 					}
-#ifdef HALO_SWITCH_CONSOLE
+#ifdef HALO_PORT_GYRO_AIM
 					{
 						/* port: the controller's gyroscope (port/linux/src/xinput_sdl.c),
 						as the mouse's turn above, with its own invert; with
 						input.gyro_aim = "zoom" only while zoomed in, for fine aiming
-						(read and dropped otherwise, so that zooming in does not jump) */
+						(read and dropped otherwise, so that zooming in does not jump;
+						and while the console is open, as the mouse's) */
 						extern int halo_linux_gyro_look(short gamepad_index, real *yaw, real *pitch);
 						extern int halo_linux_gyro_zoom_only(void);
 						real gyro_yaw;
 						real gyro_pitch;
 
 						if (halo_linux_gyro_look(gamepad_index, &gyro_yaw, &gyro_pitch) &&
-							!(control->zoom_level == NONE && halo_linux_gyro_zoom_only()))
+							!(control->zoom_level == NONE && halo_linux_gyro_zoom_only()) &&
+							!console_is_active())
 						{
 							if (player->unit_index != NONE && control->zoom_level != NONE)
 							{
@@ -1485,6 +1613,9 @@ static void get_local_player_input_blob(
 					_button_back))
 				{
 					input->back = gamepad->buttons[_gamepad_analog_button_b];
+					/* port: and the keyboard's key for it */
+					if (!input->back)
+						input->back = input_abstraction_port_back(gamepad_index);
 				}
 				if (!TEST_FLAG(
 					control->inhibited_button_bit_vector,
@@ -1599,6 +1730,14 @@ static void get_local_player_input_blob(
 		}
 	}
 
+	/* port: and Stubbs the Zombie's action tests, beside Halo's (Stubbs mode
+	only: port/linux/game/stubbs_functions.c) */
+	if (stubbs_mode_active())
+	{
+		stubbs_functions_action_note(local_player_index, input->unit_control_flags,
+			TEST_FLAG(input->player_control_flags, _player_control_rotate_grenades_bit),
+			input->throttle.i, input->throttle.j);
+	}
 	player_control_action_test_check_reset_input_blob(input);
 	match_assert_valid_real(
 		"c:\\halo\\SOURCE\\game\\player_control.c",
@@ -1615,6 +1754,9 @@ void player_control_action_test_reset(
 
 	globals->action_flags = 0;
 	globals->action_test_flags = 0;
+	/* port: Stubbs the Zombie's too (Stubbs mode only) */
+	if (stubbs_mode_active())
+		stubbs_functions_action_reset();
 	return;
 }
 
@@ -1796,12 +1938,56 @@ void player_control_action_test_note(
 	}
 }
 
+/* port: the reverts there had been when the skip button was last seen up.
+A cinematic is skipped by reverting to its checkpoint, and a10's start
+checkpoint is its opening cinematic's, so after a revert the cinematic can be
+skipped again: A held on (the skip's own press, or the one that took the
+pause menu's REVERT TO CHECKPOINT) skipped it once more on every tick it was
+down. A press skips only once the button has been let go since the last
+revert. (Let go is read from the controllers and the keyboard themselves:
+the player's input has no accept on some frames while the button is still
+down) */
+static unsigned long player_control_skip_up_reverts;
+
+static boolean player_control_skip_button_down(
+	void)
+{
+	short gamepad_index;
+
+	for (gamepad_index = 0; gamepad_index < MAXIMUM_GAMEPADS; gamepad_index++)
+	{
+		struct gamepad_state const *gamepad = input_has_gamepad(gamepad_index) ?
+			input_get_gamepad_state(gamepad_index) : NULL;
+
+		if ((gamepad && gamepad->buttons[_gamepad_analog_button_a]) ||
+			input_abstraction_port_accept(gamepad_index))
+		{
+			return TRUE;
+		}
+	}
+	return FALSE;
+}
+
+static boolean player_control_skip_press_new(
+	boolean accept)
+{
+	unsigned long reverts = game_state_port_revert_count();
+
+	if (!accept && !player_control_skip_button_down())
+	{
+		player_control_skip_up_reverts = reverts;
+		return FALSE;
+	}
+	return accept && player_control_skip_up_reverts == reverts;
+}
+
 static void player_control_action_test_check_reset_input_blob(
 	struct input_blob *input)
 {
 	struct player_control_globals_data *globals;
 
-	if (input->accept && (cinematic_can_be_skipped() || network_coop_skip_offered()))
+	if (player_control_skip_press_new(input->accept != 0) &&
+		(cinematic_can_be_skipped() || network_coop_skip_offered()))
 	{
 		/* port: in network co-op the players vote to skip (network_coop.c) */
 		if (!network_coop_vote_skip())

@@ -336,6 +336,7 @@ symbols in this file:
 #include "cseries/profile.h"
 #include "cseries/cseries_windows.h"
 #include "main.h"
+#include "mcc_skulls.h" /* port: MCC's skulls on MCC maps */
 #include "real_math.h"
 #include "game.h"
 #include "game_engine.h"
@@ -380,7 +381,11 @@ symbols in this file:
 #include "networking/network_game_manager.h"
 #include "networking/network_server_manager.h" /* port: a co-op game's level won */
 #include "network_coop.h" /* port: port/linux/game/network_coop.c */
+#include "coop_progress.h" /* port: port/linux/game/coop_progress.c */
 #include "camera/director.h"
+#include "units/units.h" /* port: the vehicle field of view */
+#include "units/unit_definitions.h" /* port: a zoomed view's width */
+#include "items/weapons.h" /* port: a zoomed view's width */
 #include "camera/observer.h"
 #include "cutscene/cinematics.h"
 #include "effects/player_effects.h"
@@ -397,6 +402,15 @@ symbols in this file:
 #include "interface/marketing_and_strategic_business_development.h"
 #endif
 #include "halo_perf_log.h" /* port: console.perf_log */
+#include "plasma_lighting.h" /* port: port/linux/game/plasma_lighting.c */
+#include "mcc_cache.h"
+#include "mcc_main.h"
+#include "stubbs_mode.h" /* port: port/linux/game/stubbs_mode.c */
+#include "stubbs_campaign.h" /* port: port/linux/game/stubbs_campaign.c */
+#include "halt_facts.h" /* port: the halt screen's facts */
+#ifdef HALO_GUIDE
+#include "halt_screen.h" /* port: port/linux/game/halt_screen.c */
+#endif
 
 /* port: the main loop's stage, for the console's bring-up watchdog
 (port/xbox/src/xbox_port.c); nothing elsewhere */
@@ -422,6 +436,13 @@ enum
 {
 	_text_justification_left = 0,
 	_text_justification_right,
+};
+
+/* port: a network game's frame this long or longer is noted in debug.txt
+(milliseconds; a client's connection times out after 15 seconds of silence) */
+enum
+{
+	LONG_NETWORK_FRAME_MILLISECONDS = 2000,
 };
 
 /* ---------- macros */
@@ -662,7 +683,15 @@ struct game_options
 typedef char game_options_size_assert[
 	sizeof(struct game_options) == 0x10C ? 1 : -1];
 
+/* port: packed (retail's layout, 0x38B bytes) on the original Xbox only.
+Packed, the structure and its global had no alignment, and the windows'
+cameras' floats sat at odd addresses: PowerPC takes an exception on a
+misaligned float store (the Wii U's main menu with two local players). The
+other builds give it its natural alignment; the fields are where they were,
+only the end is padded. */
+#ifdef HALO_XBOX_CONSOLE
 #pragma pack(push, 1)
+#endif
 struct _screenshot_and_framerate_globals
 {
 	short count;
@@ -676,18 +705,40 @@ struct _screenshot_and_framerate_globals
 	boolean framerate_reset;
 	boolean halt_recursion_lock;
 };
+#ifdef HALO_XBOX_CONSOLE
 #pragma pack(pop)
 
 typedef char screenshot_and_framerate_globals_size_assert[
 	sizeof(struct _screenshot_and_framerate_globals) == 0x38B ? 1 : -1];
+#else
+typedef char screenshot_and_framerate_globals_windows_offset_assert[
+	offsetof(struct _screenshot_and_framerate_globals, windows) == 8 ? 1 : -1];
+typedef char screenshot_and_framerate_globals_framerate_samples_offset_assert[
+	offsetof(struct _screenshot_and_framerate_globals, framerate_samples) ==
+		8 + sizeof(struct render_window) * (MAXIMUM_WINDOWS + 1) ? 1 : -1];
+#endif
 
 #ifndef HALO_XBOX_CONSOLE
 void network_test_update(boolean main_menu_loaded, real seconds);
 void audio_probe_update(unsigned char main_menu_loaded, float seconds);
 void team_change_update(void);
 #endif
+#ifdef HALO_GAME_BROWSER
+void host_rules_update(void);
+void party_teams_update(void);
+void map_share_update(void);
+#ifdef HALO_HOST_MAP_DOWNLOADS
+void browser_screen_host_download_update(void);
+#endif
+#endif
 #ifdef HALO_PORT_CHAT
 void chat_update(void);
+#endif
+#ifdef HALO_CUSTOM_EDITION
+void ce_resources_update(void);
+#endif
+#ifdef HALO_PORT_VOICE
+void voice_game_update(void);
 #endif
 
 /* ---------- prototypes */
@@ -737,6 +788,60 @@ static struct _main_globals main_globals = { 0 };
 static long main_loss_last_tick;
 static long main_respawn_last_tick;
 static long main_save_last_tick;
+#ifdef HALO_CONSOLE_CHECKPOINT_TRACE
+/* port: a test build's trace of a checkpoint's wait, into the log
+(--console-checkpoint-trace, warthog-xbox #84): when it starts, each change
+in which safety check stops it (game_safe_to_save), and how it ends, with
+the ticks waited and the checks that said no */
+static struct
+{
+	boolean waiting;
+	long ticks;
+	long checks;
+	long unsafe_checks;
+	long lines;
+	char const *check;
+} main_save_trace;
+
+static void main_save_trace_check(
+	boolean safe)
+{
+	char const *check = safe ? NULL : game_save_unsafe_check;
+
+	if (!main_save_trace.waiting)
+	{
+		csmemset(&main_save_trace, 0, sizeof(main_save_trace));
+		main_save_trace.waiting = TRUE;
+		error(_error_silent, "checkpoint: waiting for a safe moment (tick %ld)", (long)game_time_get());
+	}
+	main_save_trace.checks++;
+	if (!safe)
+		main_save_trace.unsafe_checks++;
+	/* (a few lines a checkpoint: a check that keeps changing is counted) */
+	if (check != main_save_trace.check && main_save_trace.lines < 16)
+	{
+		main_save_trace.lines++;
+		if (check)
+			error(_error_silent, "checkpoint: not safe: %s (%ld ticks in)", check, main_save_trace.ticks);
+		else
+			error(_error_silent, "checkpoint: safe again after %s (%ld ticks in)", main_save_trace.check,
+				main_save_trace.ticks);
+	}
+	main_save_trace.check = check;
+}
+
+static void main_save_trace_end(
+	char const *how)
+{
+	if (main_save_trace.waiting)
+	{
+		error(_error_silent, "checkpoint: %s after %ld ticks (%ld of %ld checks not safe%s%s)", how,
+			main_save_trace.ticks, main_save_trace.unsafe_checks, main_save_trace.checks,
+			main_save_trace.check ? ", the last: " : "", main_save_trace.check ? main_save_trace.check : "");
+	}
+	main_save_trace.waiting = FALSE;
+}
+#endif
 boolean debug_force_frame_rate_update = FALSE;
 boolean debug_no_drawing = FALSE;
 boolean debug_game_save = FALSE;
@@ -985,6 +1090,16 @@ void main_revert_map(
 	return;
 }
 
+/* port: the network co-op host's RESTART LEVEL (the pause menu), done from
+the main loop rather than from the menu's event (main_coop_restart_private) */
+static boolean main_coop_restart_requested;
+
+void main_coop_restart_level(
+	void)
+{
+	main_coop_restart_requested = TRUE;
+}
+
 void main_skip_cinematic(
 	void)
 {
@@ -1167,9 +1282,9 @@ unsigned long config_changes(void);
 
 /* port: display.field_of_view, the first-person view's width in degrees
 (the Xbox's 70, 50 to 120), as the scale of the tangent of the camera's half
-angle: the unit's and each zoom level's view widen or narrow together, so a
-scope magnifies as much as before. Only what is drawn changes; the observer,
-aim and the game's state keep the original angles. */
+angle. A zoomed view is drawn at the Xbox's own width
+(local_view_zoom_weight). Only what is drawn changes; the observer, aim and
+the game's state keep the original angles. */
 static real first_person_field_of_view_scale(
 	void)
 {
@@ -1192,6 +1307,147 @@ static real first_person_field_of_view_scale(
 	}
 
 	return scale;
+}
+
+/* port: display.vehicle_field_of_view, the view's width in degrees in a
+vehicle's seat, driver, gunner or passenger, first or third person, as the
+tangent scale first_person_field_of_view_scale gives: 50 to 120; 0 (the
+default) as before, a first-person seat at display.field_of_view and a
+third-person one at the game's own. On foot the third-person views (death,
+the neutral one) keep the game's, as before. */
+static real vehicle_field_of_view_scale(
+	short perspective)
+{
+	static unsigned long read_at = (unsigned long)-1;
+	static real scale = 0.f;
+
+	if (read_at != config_changes())
+	{
+		real degrees = (real)config_real("display.vehicle_field_of_view");
+
+		read_at = config_changes();
+		if (!valid_real(degrees) || degrees <= 0.0f)
+			scale = 0.f;
+		else
+		{
+			degrees = PIN(degrees, 50.0f, 120.0f);
+			scale = tangent(DEGREES_TO_RADIANS(degrees) * 0.5f) / tangent(DEGREES_TO_RADIANS(70.0f) * 0.5f);
+		}
+	}
+
+	if (scale > 0.f)
+		return scale;
+	return perspective == _director_perspective_first_person ? first_person_field_of_view_scale() : 1.f;
+}
+
+/* port: whether the local player's unit sits in a vehicle's seat */
+static boolean local_player_seated(
+	short local_player_index)
+{
+	long player_index = local_player_get_player_index(local_player_index);
+	struct player_datum *player = player_index != NONE ? player_try_and_get(player_index) : NULL;
+	struct unit_datum *unit = player && player->unit_index != NONE ? unit_try_and_get(player->unit_index) : NULL;
+
+	return unit && unit->object.parent_object_index != NONE && unit->unit.parent_seat_index != NONE;
+}
+
+/* port: the view's tangent scale for each local player this frame
+(local_view_field_of_view_update): what set_window_camera_values widens
+the view by and the reticle is sized by, so both are the same frame's */
+static real local_view_scales[MAXIMUM_NUMBER_OF_LOCAL_PLAYERS] = { 1.f, 1.f, 1.f, 1.f };
+/* how much of the widening each keeps this frame (local_view_zoom_weight) */
+static real local_view_zoom_weights[MAXIMUM_NUMBER_OF_LOCAL_PLAYERS] = { 1.f, 1.f, 1.f, 1.f };
+/* how far each is into a vehicle's view, 0 on foot to 1 seated, and when */
+static real local_view_vehicle_weights[MAXIMUM_NUMBER_OF_LOCAL_PLAYERS];
+static unsigned long local_view_times[MAXIMUM_NUMBER_OF_LOCAL_PLAYERS];
+
+/* the time getting in or out eases the view between the two widths over */
+#define VEHICLE_VIEW_EASE_MILLISECONDS 500
+
+/* port: how much of display.field_of_view's widening a first-person view
+on foot keeps at the observer's field of view: all of it at the unit's own
+width, none at the weapon's first zoom level or closer, and in between while
+the zoom eases in or out. A zoomed view is drawn at the Xbox's width: the
+scope's mask, its reticle and its ticks are drawn at the Xbox's size, and
+the world inside them has to be too, or the reticle no longer covers what
+it did and its marks don't line up with the target (#1666). In a seat, or
+without a weapon that zooms, all of it, as before. */
+static real local_view_zoom_weight(
+	short local_player_index,
+	real field_of_view)
+{
+	long unit_index = player_control_get_unit_index(local_player_index);
+	struct unit_datum *unit;
+	long weapon_index;
+	real unit_field_of_view;
+	real zoomed;
+
+	if (unit_index == NONE || local_player_seated(local_player_index))
+		return 1.f;
+	unit = unit_get(unit_index);
+	weapon_index = unit_inventory_get_weapon(unit_index, unit->unit.current_weapon_index);
+	if (weapon_index == NONE)
+		return 1.f;
+	/* (a zoom level's view is the unit's angle over its magnification:
+	weapon_get_field_of_view) */
+	zoomed = 1.f / weapon_get_zoom_magnification(weapon_index, 0);
+	unit_field_of_view = unit_definition_get(unit->definition_index)->unit.camera_field_of_view;
+	if (!(zoomed < 1.f) || !(unit_field_of_view > 0.f) || !valid_real(field_of_view))
+		return 1.f;
+	return PIN((field_of_view / unit_field_of_view - zoomed) / (1.f - zoomed), 0.f, 1.f);
+}
+
+/* port: the local player's view scale, once a frame: in first person
+display.field_of_view's; in a vehicle's seat display.vehicle_field_of_view's,
+eased between the two over half a second (smoothstep) as the unit gets in
+or out, turning back from where it is if that reverses; the game's own
+in any other view (a scripted camera, death), which also ends an ease, so
+a respawn starts at the view on foot at once */
+static real local_view_field_of_view_update(
+	short local_player_index,
+	real field_of_view)
+{
+	short perspective;
+	unsigned long now = system_milliseconds();
+	real step, weight, on_foot;
+
+	if (local_player_index < 0 || local_player_index >= MAXIMUM_NUMBER_OF_LOCAL_PLAYERS)
+		return 1.f;
+	perspective = director_get_perspective(local_player_index);
+	step = (real)(now - local_view_times[local_player_index]) / (real)VEHICLE_VIEW_EASE_MILLISECONDS;
+	local_view_times[local_player_index] = now;
+	if (perspective != _director_perspective_first_person && perspective != _director_perspective_third_person)
+	{
+		local_view_vehicle_weights[local_player_index] = 0.f;
+		return local_view_scales[local_player_index] = 1.f;
+	}
+	if (!local_player_seated(local_player_index))
+	{
+		if (perspective != _director_perspective_first_person)
+		{
+			/* (third person on foot: death's view) */
+			local_view_vehicle_weights[local_player_index] = 0.f;
+			return local_view_scales[local_player_index] = 1.f;
+		}
+		step = -step;
+	}
+	weight = PIN(local_view_vehicle_weights[local_player_index] + PIN(step, -1.f, 1.f), 0.f, 1.f);
+	local_view_vehicle_weights[local_player_index] = weight;
+	weight = weight * weight * (3.f - 2.f * weight);
+	/* (the view on foot that a vehicle's eases from: first person's; a seat
+	that the game shows in third person starts at the game's own) */
+	on_foot = perspective == _director_perspective_first_person ? first_person_field_of_view_scale() : 1.f;
+	local_view_scales[local_player_index] = on_foot + (vehicle_field_of_view_scale(perspective) - on_foot) * weight;
+	/* (zoomed: the Xbox's width; at the Xbox's 70 nothing to take back) */
+	local_view_zoom_weights[local_player_index] = 1.f;
+	if (local_view_scales[local_player_index] != 1.f && perspective == _director_perspective_first_person)
+	{
+		weight = local_view_zoom_weight(local_player_index, field_of_view);
+		local_view_zoom_weights[local_player_index] = weight;
+		local_view_scales[local_player_index] = 1.f + (local_view_scales[local_player_index] - 1.f) * weight;
+	}
+
+	return local_view_scales[local_player_index];
 }
 
 /* port: display.viewmodel_field_of_view, the first-person weapon's and
@@ -1220,7 +1476,126 @@ real first_person_weapon_projection_scale(
 		}
 	}
 
-	return weapon_scale > 0.0f ? first_person_field_of_view_scale() / weapon_scale : 1.0f;
+	if (weapon_scale > 0.0f)
+	{
+		real view_scale = first_person_field_of_view_scale();
+
+		/* (the world's frustum it is drawn in is narrowed back as far
+		while a zoom eases out: local_view_zoom_weight) */
+		if (render.local_player_index >= 0 && render.local_player_index < MAXIMUM_NUMBER_OF_LOCAL_PLAYERS)
+			view_scale = 1.0f + (view_scale - 1.0f) * local_view_zoom_weights[render.local_player_index];
+		return view_scale / weapon_scale;
+	}
+	return 1.0f;
+}
+
+/* port: display.crosshair_position (#508), how far down (in the window's
+units, a HUD pixel) a local player's aim point is drawn, and the crosshair
+with it, from the middle of its window, where the Xbox draws both ("retail",
+0). "lowered" puts them a tenth of the view's height below its middle, as
+later Halo games do. (A split screen view's window is put in the view's
+middle by display.hud_safe_zone: compute_window_bounds. "centered", which
+did that here, is retired: port_config.c's config_retire_centered_crosshair.) The view itself moves (render_player_frame moves
+its frustum's bounds, as a tiled screenshot's are), so the aim stays under
+the crosshair: what is seen and where shots go are the same, only framed
+higher or lower. Not while zoomed (the scope's picture is drawn in the
+middle), nor in a cutscene or a view without the player's aim. 0 on the
+original Xbox */
+real first_person_aim_offset(
+	short local_player_index,
+	rectangle2d const *viewport_bounds,
+	rectangle2d const *window_bounds)
+{
+#ifndef HALO_XBOX_CONSOLE
+	extern int config_text(const char *name, char *text, size_t size);
+	static unsigned long read_at = (unsigned long)-1;
+	static short position = 0;
+	short perspective;
+	real viewport_middle;
+	real window_middle;
+
+	if (read_at != config_changes())
+	{
+		char text[32];
+
+		read_at = config_changes();
+		position = 0;
+		if (config_text("display.crosshair_position", text, sizeof(text)))
+		{
+			if (!strcmp(text, "lowered"))
+				position = 2;
+		}
+	}
+	if (!position ||
+		local_player_index < 0 || local_player_index >= MAXIMUM_NUMBER_OF_LOCAL_PLAYERS ||
+		cinematic_in_progress() ||
+		player_control_get_zoom_level(local_player_index) != NONE)
+	{
+		return 0.0f;
+	}
+	perspective = director_get_perspective(local_player_index);
+	if (perspective != _director_perspective_first_person && perspective != _director_perspective_third_person)
+		return 0.0f;
+
+	viewport_middle = (viewport_bounds->y0 + viewport_bounds->y1) * 0.5f;
+	window_middle = (window_bounds->y0 + window_bounds->y1) * 0.5f;
+	if (position == 2)
+		viewport_middle += (viewport_bounds->y1 - viewport_bounds->y0) * 0.1f;
+	return (real)fast_ftol(viewport_middle - window_middle);
+#else
+	(void)local_player_index;
+	(void)viewport_bounds;
+	(void)window_bounds;
+	return 0.0f;
+#endif
+}
+
+/* port: display.reticle_scales_with_fov, what the reticle's size (and its
+items' offsets from the middle) is scaled by in the local player's
+first-person view: the inverse of the field of view's tangent scale, as the
+world's image is (the screen's aspect and the zoom scale both alike), so the
+reticle still covers the weapon's spread. 1 at 70, the Xbox's, in any other
+view, or with the setting off. Times display.reticle_scale, the size the
+player picked (1 the Xbox's), in first person. */
+real first_person_reticle_scale(
+	short local_player_index)
+{
+	extern int config_boolean(char const *name);
+	extern double config_real(char const *name);
+	static unsigned long read_at = (unsigned long)-1;
+	static boolean enabled = FALSE;
+	static real size = 1.0f;
+
+	if (read_at != config_changes())
+	{
+		read_at = config_changes();
+		enabled = config_boolean("display.reticle_scales_with_fov") != 0;
+#ifndef HALO_XBOX_CONSOLE
+		/* (the Xbox's config.toml has no such key: 1 there, as retail) */
+		size = PIN((real)config_real("display.reticle_scale"), 0.5f, 2.0f);
+#endif
+	}
+	if (local_player_index < 0 || local_player_index >= MAXIMUM_NUMBER_OF_LOCAL_PLAYERS ||
+		director_get_perspective(local_player_index) != _director_perspective_first_person)
+	{
+		return 1.0f;
+	}
+	if (!enabled)
+		return size;
+
+	/* (this frame's view's: local_view_field_of_view_update) */
+	return size / local_view_scales[local_player_index];
+}
+
+/* port: TRUE when display.field_of_view has the first-person view at
+other than the stock 70 degrees (the screen fog's canopy redraw,
+rasterizer_xbox_environment_fog.c) */
+boolean first_person_field_of_view_widened(
+	short local_player_index)
+{
+	return local_player_index >= 0 && local_player_index < MAXIMUM_NUMBER_OF_LOCAL_PLAYERS &&
+		director_get_perspective(local_player_index) == _director_perspective_first_person &&
+		local_view_scales[local_player_index] != 1.0f;
 }
 
 /* port: display.far_clip_distance, how far the world is drawn (1024 as on
@@ -1246,20 +1621,49 @@ static real far_clip_distance_floor(
 	return distance;
 }
 
+#ifndef HALO_XBOX_CONSOLE
+/* port: display.shadow_filtering, the object shadows' blur (the
+rasterizer_shadows_convolution console global, on as on the Xbox): set to
+the setting when it changes, so the console global still overrides it
+until the setting itself changes again. The original Xbox keeps its own. */
+static void shadow_filtering_apply(
+	void)
+{
+	extern int config_boolean(char const *name);
+	static unsigned long read_at = (unsigned long)-1;
+	static int applied = -1;
+
+	if (read_at != config_changes())
+	{
+		int value = config_boolean("display.shadow_filtering") != 0;
+
+		read_at = config_changes();
+		/* (only when the setting itself changes: a change of another
+		leaves the console global as it was set) */
+		if (value != applied)
+		{
+			applied = value;
+			rasterizer_debug_options.shadow_convolution_enabled = (boolean)value;
+		}
+	}
+}
+#endif
+
 void set_window_camera_values(
 	struct render_window *window,
 	struct observer_result const *observer)
 {
+#ifndef HALO_XBOX_CONSOLE
+	shadow_filtering_apply();
+#endif
 	if (observer)
 	{
 		real field_of_view_tangent = render_camera_get_adjusted_field_of_view_tangent(observer->field_of_view);
 
-		/* port: display.field_of_view, in first person */
-		if (window->local_player_index != NONE &&
-			director_get_perspective(window->local_player_index) == _director_perspective_first_person)
-		{
-			field_of_view_tangent *= first_person_field_of_view_scale();
-		}
+		/* port: display.field_of_view, in first person, and
+		display.vehicle_field_of_view in a vehicle's seat */
+		if (window->local_player_index != NONE)
+			field_of_view_tangent *= local_view_field_of_view_update(window->local_player_index, observer->field_of_view);
 		window->rasterizer_camera.position = observer->position;
 		window->rasterizer_camera.forward = observer->forward;
 		window->rasterizer_camera.up = observer->up;
@@ -1377,6 +1781,13 @@ short main_get_solo_level_from_name(
 	char lower_name[128] = { 0 };
 	short level;
 
+	/* port: Stubbs mode's levels, and only those (a pack's map's name has
+	@stubbs: port/linux/game/stubbs_campaign.c) */
+	if (stubbs_mode_active())
+		return stubbs_campaign_level_from_name(name, NONE);
+	if (mcc_level_name(name))
+		return NONE;
+
 	/* port: a Halo PC map (name@ce, @pc or @md) is never one of the
 	campaign's levels, whatever its name holds (OpenCE's build-145 found
 	this of its Custom Edition maps) */
@@ -1423,6 +1834,9 @@ char const *main_get_solo_level_name(
 
 	if (level >= 0 && level < NUMBEROF(scenario_paths))
 		result = scenario_paths[level];
+	/* port: Stubbs mode's levels (port/linux/game/stubbs_campaign.c) */
+	if (stubbs_mode_active())
+		result = stubbs_campaign_level_name(level, result);
 
 	return result;
 }
@@ -1466,6 +1880,9 @@ static void compute_subframe_counts(
 	*vertical_count = vertical;
 	return;
 }
+
+/* port: display.hud_safe_zone (hud_draw.c) */
+boolean hud_safe_zone_centers_windows(void);
 
 void compute_window_bounds(
 	long player_index,
@@ -1548,6 +1965,25 @@ void compute_window_bounds(
 	if (vertical_index+1==vertical_count)
 		pixel_bounds->y1 = rasterizer_globals.reserved04.screen_bounds.y1;
 
+	/* port: display.hud_safe_zone other than the Xbox's margins ("pc", or
+	"auto" in split screen): the window, its size kept, in the middle of
+	its view, where the Xbox's sits off it (the frame's share, 4 pixels from
+	the lines between views). Its crosshair, aim, weapon and HUD are in the
+	view's middle, and every view alike. Drawing only: the window is the
+	view's projection's, not the game's (hud_draw.c) */
+	if (num_players>1 && hud_safe_zone_centers_windows())
+	{
+		short dx = (short)(((pixel_bounds->x0+pixel_bounds->x1)-
+			(safe_frame_bounds->x0+safe_frame_bounds->x1))/2);
+		short dy = (short)(((pixel_bounds->y0+pixel_bounds->y1)-
+			(safe_frame_bounds->y0+safe_frame_bounds->y1))/2);
+
+		safe_frame_bounds->x0 += dx;
+		safe_frame_bounds->x1 += dx;
+		safe_frame_bounds->y0 += dy;
+		safe_frame_bounds->y1 += dy;
+	}
+
 	return;
 }
 
@@ -1559,6 +1995,8 @@ short main_get_window_count(
 	return single_window ? 1 : PIN(local_player_count(), 1, MAXIMUM_WINDOWS);
 }
 
+static void main_map_change_failed(char const *map_name, char const *reason); /* port: (below) */
+
 static void main_new_map(
 	struct game_options *options)
 {
@@ -1569,6 +2007,33 @@ static void main_new_map(
 	}
 	else
 	{
+		if (mcc_main_load_failed(options->map_name))
+			return;
+		/* port: a map that doesn't load (its tags damaged) goes back to the
+		main menu with its reason, where the Xbox stopped for good
+		(_error_immediate: halt_and_catch_fire); the main menu's own map
+		failing is as it was. Based on work by goatbutt and the OpenH1 team */
+		if (!main_globals.main_menu_scenario_loaded)
+		{
+			error(_error_silent, "game_load() failed.");
+			main_map_change_failed(options->map_name, NULL);
+			errors_clear();
+			main_goto_main_menu();
+			main_menu_load();
+			return;
+		}
+#ifdef HALO_GAME_BROWSER
+		/* port: the menus' own map that doesn't load (a pack's maps the game
+		can't read, as Stubbs maps a tool unpacked) goes back to the setup
+		screen, which says why, where it stopped on a blue screen. A run
+		nobody watches stops as before */
+		{
+			extern boolean pc_menu_setup_after_failed_menus(char const *map_name);
+
+			if (pc_menu_setup_after_failed_menus(options->map_name))
+				return;
+		}
+#endif
 		error(_error_immediate, "game_load() failed.");
 	}
 
@@ -1603,9 +2068,90 @@ static void main_new_map(
 	return;
 }
 
+/* port: the solo map's name before map_name changed it (main_set_map_name),
+for a change that is refused (main_map_change_failed) */
+static char main_map_name_before_change[NUMBEROF(main_globals.soloplayer_map_name)];
+/* (and whether it was: a change that came another way keeps the name) */
+static boolean main_map_name_before_change_captured;
+
+/* port: a map that can't be loaded (a name typed wrong at the console or in
+init.txt, a map file missing or damaged) is refused before the game it would
+end is left: the reason goes to debug.txt and the console, and to the menus'
+error dialog, and the game stays as it was. The Xbox's precache took a
+missing map for a damaged disc, whose error stopped the game for good
+(display_error_damaged_media, main_loop_of_death). Based on work by goatbutt
+and the OpenH1 team */
+static void main_map_change_failed(
+	char const *map_name,
+	char const *reason)
+{
+	static wchar_t text[320];
+	char message[320];
+	short index;
+
+	error(_error_silent, "can't load map '%s'", map_name);
+	console_warning("can't load map '%s' (debug.txt says why)", map_name);
+	if (reason && reason[0])
+		snprintf(message, sizeof(message), "%s", reason);
+	else
+	{
+		char const *file_name = strrchr(map_name, '\\') ? strrchr(map_name, '\\') + 1 : map_name;
+
+		/* (the map's own name: a level's path doesn't fit the dialog) */
+		snprintf(message, sizeof(message),
+			"Couldn't load the map \"%.63s\". It's missing from the maps folder or damaged.", file_name);
+	}
+	for (index = 0; message[index] && index < NUMBEROF(text) - 1; index++)
+		text[index] = (wchar_t)(unsigned char)message[index];
+	text[index] = 0;
+	if (main_globals.main_menu_scenario_loaded)
+		display_error_text_deferred(text, NONE);
+	else
+		display_error_text_when_main_menu_loaded(text);
+	if (main_map_name_before_change_captured)
+	{
+		csstrncpy(main_globals.soloplayer_map_name, main_map_name_before_change,
+			NUMBEROF(main_globals.soloplayer_map_name) - 1);
+		main_globals.soloplayer_map_name[NUMBEROF(main_globals.soloplayer_map_name) - 1] = 0;
+		main_map_name_before_change_captured = FALSE;
+	}
+	main_globals.defer_map_change = FALSE;
+	main_globals.map_change_load_timer = 0;
+
+	return;
+}
+
+static boolean main_map_change_refused(
+	char const *map_name)
+{
+	char reason[320];
+
+	if (cache_files_map_loadable(map_name, reason, sizeof(reason)))
+		return FALSE;
+	main_map_change_failed(map_name, reason);
+
+	return TRUE;
+}
+
 static void main_change_map_name(
 	void)
 {
+	/* port: an MCC level that isn't there (map_name, a stale list's Load
+	Level), asked for from the menus, never leaves them: its reason is in
+	debug.txt and on the main menu, as for a missing map (#1149) */
+	if (main_globals.main_menu_scenario_loaded == TRUE &&
+		!main_globals.map_change_load_timer &&
+		main_globals.connection == _game_connection_local &&
+		mcc_level_name(main_globals.soloplayer_map_name) &&
+		!mcc_cache_require(main_globals.soloplayer_map_name, 0))
+	{
+		main_globals.defer_map_change = FALSE;
+		main_goto_main_menu();
+		return;
+	}
+	/* port: (a map that can't be loaded refused, the game as it was) */
+	if (!main_globals.map_change_load_timer && main_map_change_refused(main_globals.soloplayer_map_name))
+		return;
 	if (main_globals.main_menu_scenario_loaded == TRUE)
 	{
 		if (!main_globals.map_change_load_timer)
@@ -1635,6 +2181,33 @@ static void main_change_map_name(
 
 	if (main_globals.frame_start_milliseconds >= main_globals.map_change_load_timer)
 	{
+		/* port: a movie still playing is stopped before the map under it is
+		let go, without going back to the main menu (the map being loaded is
+		where the player goes). The menus stop the attract movie with any
+		button, but a map_name typed at the console during it changed the map
+		under the movie: the map was unloaded while the movie played
+		(scenario_unload's assert), and the next map's load found the texture
+		cache's memory still the movie's. A map that has to be copied into the
+		cache first stopped it already (game_precache_new_map); one that was
+		there, or an MCC map, did not (#1284) */
+		if (bink_playback_stop_for_texture_cache())
+			error(_error_silent, "map change: stopped the movie that was playing");
+		/* port: the map copied into the cache before anything of this game
+		is left, as the main menu's map is (main_load_ui_scenario): a map
+		whose copy fails (its file cut short or damaged) is refused and the
+		game stays. The menus the copy's loading screen closed are opened
+		again. (An MCC level has its own checks: #1149) */
+		if (game_in_progress() && main_globals.connection == _game_connection_local &&
+			!mcc_level_name(main_globals.soloplayer_map_name) &&
+			!game_precache_new_map_refusable(main_globals.soloplayer_map_name))
+		{
+			ui_widgets_set_fade_value(-1.0f);
+			ui_widgets_inhibit_processing(FALSE);
+			if (main_globals.main_menu_scenario_loaded)
+				main_screen_shell_load();
+			main_map_change_failed(main_globals.soloplayer_map_name, NULL);
+			return;
+		}
 		ui_widgets_set_fade_value(-1.0f);
 		ui_stop_main_menu_music();
 		main_menu_active(FALSE);
@@ -1654,12 +2227,21 @@ static void main_change_map_name(
 			options.map_name[NUMBEROF(options.map_name) - 1] = 0;
 			options.difficulty = global_difficulty_level;
 			game_dispose_from_old_map();
-			game_precache_new_map(options.map_name, TRUE);
+			/* port: an MCC level that isn't there goes back to the menus
+			with its reason, as one that fails to load does (#1149) */
+			if (!game_precache_new_map(options.map_name, TRUE) && mcc_main_load_failed(options.map_name))
+			{
+				main_globals.map_change_load_timer = 0;
+				return;
+			}
 			game_unload();
 			main_new_map(&options);
 
+			/* port: (Stubbs mode's last two levels are past the ten of Halo's
+			profile) */
 			for (local_player_index = 0;
-				local_player_index < player_spawn_count;
+				local_player_index < player_spawn_count &&
+					(!stubbs_mode_active() || main_get_current_solo_level() < NUMBER_OF_SINGLE_PLAYER_LEVELS);
 				local_player_index++)
 			{
 				player_profile_save_last_level_played(local_player_index);
@@ -1709,6 +2291,9 @@ void main_save_map_safe(
 {
 	if (!main_globals.saving_map || main_globals.save_map_timeout)
 	{
+#ifdef HALO_CONSOLE_CHECKPOINT_TRACE
+		main_save_trace_end("asked again");
+#endif
 		main_globals.saving_map = TRUE;
 		main_globals.save_map_safely = TRUE;
 		main_globals.save_map_timeout = TRUE;
@@ -1726,6 +2311,9 @@ void main_save_map_no_timeout(
 {
 	if (!main_globals.saving_map || main_globals.save_map_timeout)
 	{
+#ifdef HALO_CONSOLE_CHECKPOINT_TRACE
+		main_save_trace_end("asked again");
+#endif
 		main_globals.saving_map = TRUE;
 		main_globals.save_map_safely = TRUE;
 		main_globals.ticks_until_next_save_check = 0;
@@ -1812,6 +2400,14 @@ void main_crash(
 	/* BUG (original, deliberate): the "crash" script command ("crashes (for debugging).")
 	 * faults on purpose by storing this literal through the null pointer; the August and
 	 * September 2001 builds (debug and retail) and January all emit this one store. */
+	/* port: "crash halt" stops the game as a failed assert does, for testing
+	the halt screen (halt_and_catch_fire); any other string faults as before */
+	if (str && !csstrcmp(str, "halt"))
+	{
+		display_assert("crash halt: a halt asked for at the console", "c:\\halo\\SOURCE\\main\\main.c", __LINE__, TRUE);
+		halt_and_catch_fire();
+		return;
+	}
 	*(char **)NULL = "chucky was here!  NULL belongs to me!!!!!";
 	return;
 }
@@ -1923,6 +2519,18 @@ void main_load_ui_scenario(
 {
 	struct game_options options;
 
+#ifdef HALO_GAME_BROWSER
+	/* port: a menus' map that can't be copied into the cache (a pack's maps
+	the game can't read, as Stubbs maps a tool unpacked: no zlib stream)
+	goes back to the setup screen (main_new_map), where the copy's assert
+	stopped the game on a blue screen. Loaded, it is as before */
+	if (!game_precache_new_map_refusable("levels\\ui\\ui"))
+	{
+		extern boolean pc_menu_setup_after_failed_menus(char const *map_name);
+
+		pc_menu_setup_after_failed_menus("levels\\ui\\ui");
+	}
+#endif
 	game_precache_new_map("levels\\ui\\ui", TRUE);
 	match_assert("c:\\halo\\SOURCE\\main\\main.c", 1092,
 		!main_globals.main_menu_scenario_loaded);
@@ -1949,6 +2557,9 @@ void main_load_ui_scenario(
 void main_roll_credits(
 	void)
 {
+	/* port: standalone MCC scenarios finish through their own menu transition. */
+	if (mcc_main_map_completed())
+		return;
 	error(_error_silent, "congratulations, you won the game!");
 	main_menu_load();
 	game_end_credits_start();
@@ -2027,7 +2638,12 @@ static void main_revert_map_private(
 {
 	/* (a network client never reverts on its own: its game is the host's) */
 	if (main_coop_host())
-		main_coop_host_revert();
+	{
+		/* (no saved state to go back to while everyone is dead: the respawn
+		the loss would have given them, whose timer main_revert_map stopped) */
+		if (!main_coop_host_revert() && players_are_all_dead())
+			players_respawn_at_checkpoint();
+	}
 	else if (game_connection() != _game_connection_network_client)
 	{
 		game_state_revert();
@@ -2125,17 +2741,28 @@ static void main_save_map_private(
 
 			while (ticks-- > 0 && !save_map)
 			{
+#ifdef HALO_CONSOLE_CHECKPOINT_TRACE
+				main_save_trace.ticks++;
+#endif
 				if (main_globals.ticks_unable_to_save++ >= 240 &&
 					main_globals.save_map_timeout)
 				{
 					if (debug_game_save)
 						console_printf(FALSE, "gave up trying to save");
+#ifdef HALO_CONSOLE_CHECKPOINT_TRACE
+					main_save_trace_end("gave up");
+#endif
 					main_globals.saving_map = FALSE;
 					return;
 				}
 				else if (main_globals.ticks_until_next_save_check-- <= 0)
 				{
-					if (game_safe_to_save())
+					boolean safe = game_safe_to_save();
+
+#ifdef HALO_CONSOLE_CHECKPOINT_TRACE
+					main_save_trace_check(safe);
+#endif
+					if (safe)
 					{
 						if (main_globals.safe_intervals++ >= 3)
 							save_map = TRUE;
@@ -2157,6 +2784,10 @@ static void main_save_map_private(
 
 		if (save_map)
 		{
+#ifdef HALO_CONSOLE_CHECKPOINT_TRACE
+			if (save_map_safely)
+				main_save_trace_end("saved");
+#endif
 			/* port: remember where the players are, for network co-op respawns */
 			players_note_checkpoint();
 			hud_autosave(TRUE);
@@ -2219,7 +2850,10 @@ static void main_lost_map_private(
 		they were at the last checkpoint, without a revert. A mission the
 		scripts failed (game_lost, with players still alive: d40's timer,
 		a50's Keyes) does revert, or its failure cutscene would never end. */
-		if (game_connection() != _game_connection_network_server)
+		/* port: MCC's Iron skull: a dead solo player's level restarts (mcc_skulls.c) */
+		if (mcc_skulls_restart_on_death())
+			main_reset_map();
+		else if (game_connection() != _game_connection_network_server)
 			game_state_revert();
 		else if (players_are_all_dead() || !main_coop_host_revert())
 			players_respawn_at_checkpoint();
@@ -2384,6 +3018,14 @@ static void main_won_map_private(
 	short level;
 	short local_player_index;
 
+	/* port: explicit MCC campaigns own their mission order and host decision.
+	 * The Xbox/CE level table below cannot represent package mission identities. */
+	if (mcc_main_campaign_won())
+	{
+		main_globals.won_map = FALSE;
+		return;
+	}
+
 	/* port: when a network co-op level is won, the round ends for everyone as
 	in multiplayer, back to the lobby, and the next round is the campaign's
 	next level (The Maw's: The Pillar of Autumn). A level not in the campaign
@@ -2394,13 +3036,44 @@ static void main_won_map_private(
 
 		main_globals.won_map = FALSE;
 		level = game ? main_get_solo_level_from_name(game->map.name) : NONE;
+		/* port: the level from the network game's map, on its difficulty, in
+		every local player's profile (coop_progress.c). The solo map name
+		player_profile_save_level_completed reads is never set by a network
+		game: it recorded nothing, or a level played alone before. The
+		original Xbox's build has no coop_progress.c: as before there */
+#ifdef HALO_XBOX_CONSOLE
 		player_profile_save_level_completed(0);
+#else
+		coop_progress_host_won(level, game ? game->difficulty : NONE);
+#endif
 		network_game_server_port_cooperative_won(level != NONE ?
 			main_get_solo_level_name((level + 1) % NUMBER_OF_SINGLE_PLAYER_LEVELS) : NULL);
 		return;
 	}
 	main_globals.want_to_be_at_main_menu = TRUE;
 	main_globals.won_map = FALSE;
+	/* port: Stubbs mode's next level, its twelve in its order, each
+	profile's finished levels its own (port/linux/game/stubbs_campaign.c);
+	after the last, the main menu */
+	if (stubbs_mode_active())
+	{
+		char const *next;
+
+		/* (the profile's own flags too, for the menus' Load Level list:
+		Halo's ten places hold a10_plaza to c30_lab) */
+		for (local_player_index = 0; local_player_index < player_spawn_count; local_player_index++)
+			player_profile_save_level_completed(local_player_index);
+		next = stubbs_campaign_level_won(main_globals.soloplayer_map_name, player_spawn_count);
+
+		if (next)
+		{
+			main_set_map_name(next);
+			main_disallow_persistent_storage();
+		}
+		else
+			main_goto_main_menu();
+		return;
+	}
 	level = main_get_solo_level_from_name(main_globals.soloplayer_map_name);
 	/* port: a level not in the campaign (a Halo PC map's) has no next one,
 	rather than the first */
@@ -2427,6 +3100,14 @@ void main_set_map_name(
 	map_name = pack_map_name;
 #endif
 	main_globals.want_to_be_at_main_menu = FALSE;
+	/* port: (the name a refused change goes back to: main_map_change_failed) */
+	if (!main_globals.defer_map_change)
+	{
+		csstrncpy(main_map_name_before_change, main_globals.soloplayer_map_name,
+			NUMBEROF(main_map_name_before_change) - 1);
+		main_map_name_before_change[NUMBEROF(main_map_name_before_change) - 1] = 0;
+		main_map_name_before_change_captured = TRUE;
+	}
 	csstrncpy(main_globals.soloplayer_map_name, map_name, NUMBEROF(main_globals.soloplayer_map_name) - 1);
 	main_globals.soloplayer_map_name[NUMBEROF(main_globals.soloplayer_map_name) - 1] = 0;
 	main_globals.allow_persistent_storage = TRUE;
@@ -2517,6 +3198,55 @@ static void main_update_time_unthrottled(
 }
 
 #endif
+#ifdef HALO_CONSOLE_FRAME_RATE
+/* port: the vertical blanks a frame waits on a console whose display does
+not refresh at 60 Hz (halo_console_refresh_rate: a PAL television without
+PAL60 is 50 Hz). The game counted 60 blanks a second; at 50 its interval of
+2 drew 25 frames a second and its clock ran a sixth slow. A frame every
+blank is every blank at any rate. A frame a tick (30) can't be a whole
+number of 50 Hz blanks: the frame waits for the first blank at or after the
+next tick is due, 2, 2 and 1 blanks in turn, so that each frame draws one
+tick, as at 60. With no tick to wait for (a menu, a pause, a held clock) the
+same 2, 2, 1 by count */
+static short main_console_vblank_interval(
+	short refresh_rate,
+	short frames_per_second)
+{
+	static short cadence_index;
+	short longest;
+	short interval;
+	real fraction;
+	real speed;
+
+	if (frames_per_second <= 0 || frames_per_second >= refresh_rate)
+		return 1;
+	if (refresh_rate % frames_per_second == 0)
+		return (short)(refresh_rate / frames_per_second);
+	longest = (short)((refresh_rate + frames_per_second - 1) / frames_per_second);
+	fraction = game_time_get_tick_fraction();
+	speed = game_time_get_speed();
+	if (frames_per_second == TICKS_PER_SECOND && fraction < 1.0f && speed > 0.0f)
+	{
+		/* (the fewest blanks that surely reach the tick, the longest
+		always does: a slack the other way let a frame stop just short of
+		it once the clock's rounding had built up, and that frame drew no
+		tick) */
+		real ticks_per_blank = speed * (real)TICKS_PER_SECOND / (real)refresh_rate;
+
+		interval = 1;
+		while (interval < longest && fraction + (real)interval * ticks_per_blank < 1.0001f)
+			interval++;
+	}
+	else
+	{
+		interval = (short)(((cadence_index + 1) * refresh_rate + frames_per_second - 1) / frames_per_second -
+			(cadence_index * refresh_rate + frames_per_second - 1) / frames_per_second);
+		cadence_index = (short)((cadence_index + 1) % frames_per_second);
+	}
+	return interval < 1 ? 1 : interval;
+}
+
+#endif
 static void main_update_time(
 	void)
 {
@@ -2553,6 +3283,13 @@ static void main_update_time(
 		{
 			requested_interval = (short)(
 				60 / (rasterizer_globals.framerate_throttle_target ? rasterizer_globals.framerate_throttle_target : 30));
+#ifdef HALO_CONSOLE_FRAME_RATE
+			if (halo_console_refresh_rate() != 60)
+			{
+				requested_interval = main_console_vblank_interval(halo_console_refresh_rate(),
+					rasterizer_globals.framerate_throttle_target ? rasterizer_globals.framerate_throttle_target : 30);
+			}
+#endif
 			main_globals.vblank_interval_requested = requested_interval;
 
 			if (rasterizer_globals.framerate_throttle_debug)
@@ -2727,6 +3464,23 @@ static void main_update_time(
 
 	if (framerate_throttle)
 	{
+#ifdef HALO_CONSOLE_FRAME_RATE
+		/* port: the display's own blanks (counted as 60 a second, a 50 Hz
+		console's clock ran a sixth slow, and fell behind everyone else's
+		in a network game). A blank's length is rounded up, as the game's
+		1/60 is: rounded down, a one-blank frame meant to reach the next
+		tick fell a hair short of it and drew no tick */
+		if (halo_console_refresh_rate() != 60)
+		{
+			real seconds_per_blank = 1.0f / (real)halo_console_refresh_rate();
+
+			seconds_per_blank += seconds_per_blank * 0.00000025f;
+			seconds_elapsed =
+				(real)(target_index - (__int64)main_globals.rasterizer_target_index) *
+				seconds_per_blank;
+		}
+		else
+#endif
 		seconds_elapsed =
 			(real)(target_index - (__int64)main_globals.rasterizer_target_index) *
 			0.01666666753590107f;
@@ -2876,6 +3630,13 @@ static void main_setup_connection(
 		main_globals.want_to_be_at_main_menu = TRUE;
 		main_menu_load();
 	}
+	/* port: init.txt's map_name naming a map that can't be loaded: refused,
+	and the main menu loaded in its place (main_map_change_refused) */
+	else if (main_map_change_refused(main_globals.soloplayer_map_name))
+	{
+		main_globals.want_to_be_at_main_menu = TRUE;
+		main_menu_load();
+	}
 	else
 	{
 		main_globals.connection = _game_connection_local;
@@ -2886,7 +3647,20 @@ static void main_setup_connection(
 			NUMBEROF(options.map_name) - 1);
 		options.map_name[NUMBEROF(options.map_name) - 1] = 0;
 		options.difficulty = global_difficulty_level;
-		game_precache_new_map(options.map_name, TRUE);
+		/* port: (as main_change_map_name's, #1149) */
+		if (mcc_level_name(options.map_name))
+		{
+			if (!game_precache_new_map(options.map_name, TRUE) && mcc_main_load_failed(options.map_name))
+				return;
+		}
+		/* port: (and one whose copy fails: game_precache_new_map_refusable) */
+		else if (!game_precache_new_map_refusable(options.map_name))
+		{
+			main_map_change_failed(options.map_name, NULL);
+			main_globals.want_to_be_at_main_menu = TRUE;
+			main_menu_load();
+			return;
+		}
 		game_dispose_from_old_map();
 		main_new_map(&options);
 	}
@@ -2911,11 +3685,23 @@ static void main_reset_map_private(
 {
 	if (!game_time_get_paused())
 	{
+#ifndef HALO_CONSOLE_NO_FORGE
+		/* (port: a Forge game's layout taken while its objects are there,
+		placed again once the reset map's player has spawned:
+		port/linux/game/forge.c, the Forge panel's NEW ROUND) */
+		void forge_map_resetting(void);
+		void forge_map_reset(void);
+
+		forge_map_resetting();
+#endif
 		scenario_switch_structure_bsp(0);
 		game_dispose_from_old_map();
 		input_flush();
 		game_initialize_for_new_map();
 		create_local_players();
+#ifndef HALO_CONSOLE_NO_FORGE
+		forge_map_reset();
+#endif
 		game_time_start();
 		game_initial_pulse();
 		ui_widgets_disable_pause_game(30);
@@ -3035,6 +3821,15 @@ static void main_version_watermark_render(
 		shown = system_milliseconds() - main_version_box_shown < 250;
 	else
 		shown = config_boolean("display.version_watermark") && !ui_widgets_active();
+#ifdef HALO_GUIDE
+	{
+		/* (the Delta Guide over it: hidden, not peeking out under its panel) */
+		extern boolean guide_active(void);
+
+		if (guide_active())
+			shown = FALSE;
+	}
+#endif
 	if (!shown)
 		return;
 	font_tag_index = tag_loaded(FONT_GROUP_TAG, "ui\\small_ui");
@@ -3203,6 +3998,117 @@ void main_framerate_render(
 	return;
 }
 
+/* port: the halt screen's facts (halt_facts.h), gathered once as the game
+stops: no tag lookup, no allocation */
+static struct halt_facts halt_screen_facts;
+/* (the log's end read into it) */
+static char halt_screen_log[8192];
+
+static void halt_screen_gather(
+	void)
+{
+	struct halt_facts *facts = &halt_screen_facts;
+	char const *reason;
+	char const *file;
+	long line;
+	FILE *log;
+
+	csmemset(facts, 0, sizeof(*facts));
+	reason = error_halt_place(&file, &line);
+	csstrncpy(facts->reason, reason[0] ? reason : "No reason given.", sizeof(facts->reason) - 1);
+	halt_facts_place(facts->place, (int)sizeof(facts->place), file, line);
+	halt_facts_map(facts->map, (int)sizeof(facts->map), cache_file_loaded_map_name());
+	if (stubbs_mode_active())
+	{
+		facts->mode = "Stubbs";
+	}
+	else if (mcc_cache_tags_loaded())
+	{
+		facts->mode = "MCC map";
+	}
+	else if (facts->map[0] && CACHE_FILE_TAGS_ARE_CE())
+	{
+		facts->mode = "Custom Edition map";
+	}
+	else
+	{
+		facts->mode = "Xbox map";
+	}
+	facts->build = port_build_identity();
+
+	/* the log's end, as debug.txt has it (its addresses and home folder
+	already taken out as the lines were written) */
+	log = fopen(error_log_path(), "rb");
+	if (log)
+	{
+		long size;
+		long length = 0;
+
+		fseek(log, 0, SEEK_END);
+		size = ftell(log);
+		if (size > 0)
+		{
+			fseek(log, size > (long)sizeof(halt_screen_log) ? size - (long)sizeof(halt_screen_log) : 0, SEEK_SET);
+			length = (long)fread(halt_screen_log, 1, sizeof(halt_screen_log), log);
+		}
+		fclose(log);
+		halt_facts_log_lines(facts, halt_screen_log, (int)length);
+	}
+
+	return;
+}
+
+/* the facts as text, for the game's terminal font (the screen without the
+overlay) */
+static char halt_screen_text[4096];
+
+static void halt_screen_text_build(
+	void)
+{
+	struct halt_facts const *facts = &halt_screen_facts;
+	long length;
+	long index;
+
+	length = snprintf(halt_screen_text, sizeof(halt_screen_text),
+		"The game stopped\r\n\r\n%s\r\n%s%sMap: %s%s%s%s\r\nBuild: %s\r\n\r\n",
+		facts->reason, facts->place, facts->place[0] ? "\r\n" : "", facts->map[0] ? facts->map : "none",
+		facts->map[0] ? " (" : "", facts->map[0] ? facts->mode : "", facts->map[0] ? ")" : "", facts->build);
+	for (index = 0; index < facts->line_count && length > 0 && length < (long)sizeof(halt_screen_text); index++)
+	{
+		length += snprintf(halt_screen_text + length, sizeof(halt_screen_text) - (size_t)length, "%s\r\n",
+			facts->lines[index]);
+	}
+
+	return;
+}
+
+/* port: a halt nobody sees (a run nobody watches, the dedicated server, a
+halt on a thread that cannot draw): its facts in the log, and the game
+ends with a failure, for what runs it to see. immediately: at once, once
+the log has it, without exit()'s handlers (a halt off the window's thread,
+where they could wait on locks the other threads hold) */
+static void halt_screen_exit(
+	boolean immediately)
+{
+	struct halt_facts const *facts = &halt_screen_facts;
+	char line[600];
+
+	snprintf(line, sizeof(line), "halt: %s%s%s (map %s, %s); exiting\r\n", facts->reason,
+		facts->place[0] ? " at " : "", facts->place, facts->map[0] ? facts->map : "none", facts->mode);
+	write_to_error_file(line, TRUE);
+#ifdef HALO_CONSOLE_LOG_BUFFER
+	error_log_flush();
+#endif
+	if (immediately)
+	{
+		/* (unistd.h's, and the C library's on Windows: this file is C89) */
+		void _exit(int status);
+
+		_exit(EXIT_FAILURE);
+	}
+	exit(EXIT_FAILURE);
+}
+
 void halt_and_catch_fire(
 	void)
 {
@@ -3211,6 +4117,7 @@ void halt_and_catch_fire(
 	struct scenario *scenario;
 	struct rasterizer_frame_begin_parameters frame_parameters;
 	struct rasterizer_window_begin_parameters window_parameters;
+	boolean overlay_shown = FALSE;
 
 #ifdef HALO_CONSOLE_HALT_TO_LAUNCHER
 	{
@@ -3239,15 +4146,57 @@ void halt_and_catch_fire(
 			}
 		}
 
-		if (scenario)
+		/* port: what stopped the game, for the screen */
+		halt_screen_gather();
+		halt_screen_text_build();
 		{
-			font_tag_index = interface_get_tag_index(_interface_font_terminal);
+			short choice = 0;
+			boolean exit_immediately = FALSE;
+
+#ifdef HALO_SERVER
+			/* port: the dedicated server stops, so that what runs it sees
+			the failure */
+			choice = 2;
+#endif
+#ifdef HALO_GUIDE
+			/* port: the menus' look and the ways out, when someone watches
+			from the window's own thread (halt_screen.c); else the game
+			ends */
+			int platform_on_event_thread(void);
+
+			switch (halt_screen_choose())
+			{
+			case HALT_SCREEN_SHOWN:
+				choice = 1;
+				break;
+			case HALT_SCREEN_EXIT:
+				choice = 2;
+				exit_immediately = !platform_on_event_thread();
+				break;
+			default:
+				break;
+			}
+#endif
+			overlay_shown = choice == 1;
+			if (choice == 2)
+			{
+				halt_screen_exit(exit_immediately);
+			}
 		}
-		if (!scenario || font_tag_index == NONE)
+
+		font_tag_index = NONE;
+		if (!overlay_shown)
 		{
-			font_tag_index = tag_loaded(
-				FONT_GROUP_TAG,
-				"old tags\\internal system plain");
+			if (scenario)
+			{
+				font_tag_index = interface_get_tag_index(_interface_font_terminal);
+			}
+			if (!scenario || font_tag_index == NONE)
+			{
+				font_tag_index = tag_loaded(
+					FONT_GROUP_TAG,
+					"old tags\\internal system plain");
+			}
 		}
 
 		while (TRUE)
@@ -3283,18 +4232,23 @@ void halt_and_catch_fire(
 				&window_parameters.frustum,
 				TRUE);
 			window_parameters.rasterizer_target = 0;
-			window_parameters.fog.atmospheric_color = *global_real_rgb_blue;
+			/* port: dark, as the menus' backdrop, rather than the Xbox's blue */
+			window_parameters.fog.atmospheric_color = *global_real_rgb_black;
 			window_parameters.fog.atmospheric_maximum_distance = 0.0f;
 			window_parameters.fog.atmospheric_minimum_distance = 0.0f;
 			window_parameters.fog.planar_mode = 0;
 			render.camera = window_parameters.camera;
 			rasterizer_window_begin(&window_parameters);
 
-			if (font_tag_index != NONE)
+			if (!overlay_shown && font_tag_index != NONE)
 			{
 				point2d cursor = { 0, 0 };
 				rectangle2d bounds = rasterizer_globals.reserved04.frame_bounds;
 
+				/* (inset from the screen's edges, as a television may cut
+				them) */
+				bounds.x0 += 24;
+				bounds.y0 += 24;
 				draw_string_set_draw_mode(
 					font_tag_index,
 					NONE,
@@ -3308,15 +4262,14 @@ void halt_and_catch_fire(
 					NULL,
 					&cursor,
 					-4,
-					port_build_identity());
-				bounds.y0 = cursor.y - 1;
-				rasterizer_draw_string(
-					&bounds,
-					NULL,
-					&cursor,
-					-4,
-					error_get());
+					halt_screen_text);
 			}
+#ifdef HALO_GUIDE
+			if (overlay_shown)
+			{
+				halt_screen_frame(&halt_screen_facts);
+			}
+#endif
 
 			rasterizer_transparent_geometry_draw(TRUE);
 			rasterizer_transparent_geometry_draw(FALSE);
@@ -3325,7 +4278,16 @@ void halt_and_catch_fire(
 			rasterizer_windows_end();
 			rasterizer_frame_end();
 			rasterizer_present(NULL, NULL);
+			/* port: the controllers read too, for the overlay's ways out */
+			if (overlay_shown)
+			{
+				input_frame_begin();
+			}
 			input_update();
+			if (overlay_shown)
+			{
+				input_frame_end();
+			}
 		}
 	}
 
@@ -3420,7 +4382,7 @@ static void main_game_render(
 			MAIN_STAGE("render: observer_get_camera");
 			observer = observer_get_camera(window->local_player_index);
 			MAIN_STAGE("render: render_interpolation_camera");
-#ifndef HALO_XBOX_CONSOLE
+#ifdef HALO_PORT_FRAMES_BETWEEN_TICKS
 			observer = render_interpolation_camera(window->local_player_index, observer);
 #endif
 		}
@@ -3571,6 +4533,15 @@ void main_loop(
 				main_won_map_private();
 			}
 
+			/* port: the co-op host's RESTART LEVEL: everyone back to the lobby
+			on the same level (network_server_manager.c) */
+			if (main_coop_restart_requested)
+			{
+				main_coop_restart_requested = FALSE;
+				if (main_coop_host())
+					network_game_server_port_cooperative_restart();
+			}
+
 			if (main_globals.respawn)
 			{
 				MAIN_STAGE("main_respawn_private");
@@ -3661,6 +4632,11 @@ void main_loop(
 		input_frame_begin();
 		MAIN_STAGE("input_update");
 		input_update();
+#ifndef HALO_XBOX_CONSOLE
+		/* port: the console's controller B and Back, and the controllers
+		left alone while it is open (console.c) */
+		console_input_update();
+#endif
 		MAIN_STAGE("input_abstraction_update");
 		input_abstraction_update();
 		MAIN_STAGE("shell_idle");
@@ -3681,16 +4657,62 @@ void main_loop(
 			/* changing teams during a game (port/linux/game/team_change.c) */
 			team_change_update();
 #endif
+#ifdef HALO_GAME_BROWSER
+			/* the host's rules for its players' extras (port/linux/game/host_rules.c) */
+			host_rules_update();
+			/* a party kept on one team in games this machine hosts
+			(port/linux/game/party_teams.c) */
+			party_teams_update();
+			/* map sharing's host (port/linux/game/map_share_host.c) */
+			MAIN_STAGE("map_share_update");
+			map_share_update();
+#endif
+#ifdef HALO_HOST_MAP_DOWNLOADS
+			/* a player's download of a map from the host, whatever screen is
+			up (port/linux/game/browser_screen.c) */
+			MAIN_STAGE("browser_screen_host_download_update");
+			browser_screen_host_download_update();
+#endif
+#ifdef HALO_CUSTOM_EDITION
+			/* what a Custom Edition or HaloMD map's loading left to tell the
+			player (port/linux/game/ce_resources.c) */
+			MAIN_STAGE("ce_resources_update");
+			ce_resources_update();
+#endif
 #ifdef HALO_PORT_CHAT
 			/* text chat (port/linux/game/chat.c; on a console, its client's
 			part) */
 			MAIN_STAGE("chat_update");
 			chat_update();
 #endif
+#ifdef HALO_PORT_VOICE
+			/* voice chat (port/linux/game/voice_game.c; a dedicated server
+			relays it) */
+			MAIN_STAGE("voice_update");
+			voice_game_update();
+#endif
 			/* the audio probe's scripted recording (port/linux/game/audio_probe.c),
 			on the consoles too */
 			MAIN_STAGE("audio_probe_update");
 			audio_probe_update(main_globals.main_menu_scenario_loaded, main_globals.seconds_elapsed);
+			/* port: a frame of a network game that took seconds (a hitch,
+			a stall of the renderer) noted in debug.txt, nothing having been
+			sent or read meanwhile: why a machine timed out of a game, or
+			another lost it, can then be read */
+			{
+				static unsigned long previous_network_frame_milliseconds;
+				unsigned long now = system_milliseconds();
+
+				if ((main_globals.connection==_game_connection_network_client ||
+					main_globals.connection==_game_connection_network_server) && game_in_progress() &&
+					previous_network_frame_milliseconds &&
+					now-previous_network_frame_milliseconds>=LONG_NETWORK_FRAME_MILLISECONDS)
+				{
+					error(_error_silent, "a frame of %lu ms in a network game (nothing sent or read meanwhile)",
+						now-previous_network_frame_milliseconds);
+				}
+				previous_network_frame_milliseconds = now;
+			}
 			HALO_PERF_BEGIN(_halo_perf_network);
 			connection = main_globals.connection;
 			if (connection==_game_connection_network_client)
@@ -3740,7 +4762,6 @@ void main_loop(
 				void dedicated_server_update(void);
 				void probe_update(void);
 				void game_list_claims_update(void);
-				void game_stats_update(void);
 				void discord_game_update(void);
 
 				MAIN_STAGE("dedicated_server_update");
@@ -3749,8 +4770,18 @@ void main_loop(
 				probe_update();
 				MAIN_STAGE("game_list_claims_update");
 				game_list_claims_update();
-				game_stats_update();
 				discord_game_update();
+			}
+#endif
+#ifdef HALO_PORT_GAME_REPORTS
+			{
+				/* the statistics recorder and a joined game's report
+				(port/linux/game/game_stats.c): the desktop builds' game
+				list, or a console's reports (port/console/reports) */
+				void game_stats_update(void);
+
+				MAIN_STAGE("game_stats_update");
+				game_stats_update();
 			}
 #endif
 			MAIN_STAGE("bink_playback_update");
@@ -3802,19 +4833,40 @@ void main_loop(
 					render_frame = main_globals.main_menu_scenario_loaded ||
 						(main_globals.halt_time_scale &&
 							(game_time_get_paused() || game_time_get_elapsed()>0 || game_time_get_speed()<1.0f));
-#ifndef HALO_XBOX_CONSOLE
+#ifdef HALO_PORT_FRAMES_BETWEEN_TICKS
 					/* frames between ticks too (render_interpolation.c) */
 					if (halo_interpolation_enabled())
 						render_frame = main_globals.main_menu_scenario_loaded || main_globals.halt_time_scale;
 #endif
 					render_frame &= !game_engine_running() || game_time_get()>=3;
 
+					/* port: a structure bsp switch that failed left no bsp and
+					the main menu on its way (scenario_switch_structure_bsp):
+					nothing is drawn, and the camera and Forge's monitor don't
+					move, in a bsp that isn't there (game_time_update runs no
+					tick either) */
+					if (!global_structure_bsp_try_and_get())
+						render_frame = FALSE;
+
 					MAIN_STAGE("collision_log_continue_period");
 					collision_log_continue_period(1);
+					if (global_structure_bsp_try_and_get())
+					{
 					MAIN_STAGE("director_update");
 					director_update((real)main_globals.halt_time_scale*main_globals.seconds_elapsed);
 					MAIN_STAGE("observer_update");
 					observer_update((real)main_globals.halt_time_scale*main_globals.seconds_elapsed);
+#ifndef HALO_CONSOLE_NO_FORGE
+					/* (port: Forge's monitor: what it holds goes where the
+					camera just went, before the tick starts;
+					port/linux/game/forge.c) */
+					{
+						void forge_update(void);
+
+						forge_update();
+					}
+#endif
+					}
 					MAIN_STAGE("collision_log_end_period");
 					collision_log_end_period();
 					MAIN_STAGE("game_engine_update_non_deterministic");
@@ -3832,10 +4884,12 @@ void main_loop(
 					MAIN_STAGE("profile_render_start");
 					profile_render_start();
 					MAIN_STAGE("render_interpolation_frame_begin");
-#ifndef HALO_XBOX_CONSOLE
+#ifdef HALO_PORT_FRAMES_BETWEEN_TICKS
 					render_interpolation_frame_begin();
 					MAIN_STAGE("main_game_render");
+					HALO_PERF_BEGIN(_halo_perf_render);
 					main_game_render((double)main_globals.seconds_elapsed);
+					HALO_PERF_END(_halo_perf_render);
 					MAIN_STAGE("render_interpolation_frame_end");
 					render_interpolation_frame_end();
 					MAIN_STAGE("profile_render_end");
@@ -3844,6 +4898,10 @@ void main_loop(
 					main_game_render((double)main_globals.seconds_elapsed);
 					HALO_PERF_END(_halo_perf_render);
 #endif
+					/* port: the lights the Light effects changed for the
+					frame put back before the next tick reads them
+					(port/linux/game/plasma_lighting.c) */
+					plasma_lighting_frame_end();
 					profile_render_end();
 				}
 			}

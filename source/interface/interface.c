@@ -86,6 +86,7 @@ symbols in this file:
 #include "interface/first_person_weapons.h"
 #include "interface/hud.h"
 #include "interface/hud_definitions.h"
+#include "interface/hud_draw.h" /* port: hud_set_screen_effect_mask */
 #include "interface/interface.h"
 #include "interface/hud_messaging.h"
 #include "interface/terminal.h"
@@ -106,6 +107,10 @@ symbols in this file:
 #include "units/unit_definitions.h"
 #include "units/units.h"
 #include "halo_perf_log.h" /* port: console.perf_log */
+#ifndef HALO_XBOX_CONSOLE
+#include "stats_log.h" /* port: port/linux/game/stats_log.c */
+#include "latency_meter.h" /* port: display.ping_meter */
+#endif
 
 /* ---------- constants */
 
@@ -398,7 +403,15 @@ void interface_draw_fullscreen_overlays(
 	cinematic_render();
 	interface_splitscreen_render();
 	hud_render_timer();
+#ifndef HALO_XBOX_CONSOLE
+	/* port: display.ping_meter (port/linux/game/latency_meter.c) */
+	latency_meter_draw();
+#endif
 	terminal_draw();
+#ifndef HALO_XBOX_CONSOLE
+	/* port: display.stats_log, a line a second in the log (stats_log.c) */
+	stats_log_tick();
+#endif
 	main_framerate_render();
 	render_debug_profile();
 
@@ -607,6 +620,9 @@ void interface_draw_screen(
 			struct rasterizer_cinematic_screen_effect_parameters parameters;
 
 			csmemset(&parameters, 0, sizeof(parameters));
+#ifdef HALO_CUSTOM_EDITION
+			hud_set_screen_effect_mask(NULL, NONE);
+#endif
 
 			if (zoomed ||
 				!TEST_FLAG(screen_effect->mask_flags,
@@ -622,6 +638,10 @@ void interface_draw_screen(
 						&bitmap_group_get(mask_tag_index)->bitmaps,
 						0,
 						struct bitmap_data);
+#ifdef HALO_CUSTOM_EDITION
+					/* port: drawn at its group's high resolution scale (hud_draw.c) */
+					hud_set_screen_effect_mask(parameters.convolution_mask, mask_tag_index);
+#endif
 					parameters.filter_light_enhancement_uses_convolution_mask =
 						TEST_FLAG(
 							screen_effect->light_enhancement_flags,
@@ -737,8 +757,12 @@ void interface_draw_screen(
 		rasterizer_screen_effect(NULL);
 	}
 
+	/* port: the HUD in the interface's units, after the screen effect
+	(render_interface_begin) */
+	render_interface_begin(FALSE);
 	hud_draw_screen();
 	game_engine_post_rasterize();
+	render_interface_end(FALSE);
 
 	return;
 }

@@ -188,6 +188,18 @@ real_rgb_color global_default_animation_colors[4];
 real global_default_animation_values[4];
 
 static struct king_globals king_globals = { 0 };
+
+#ifdef HALO_SERVER
+/* port: King of the Hill's scores (by team, a free-for-all's player its
+own) and its hill, as Custom Edition's clients are told them
+(server/src/server_ce.c) */
+long const *game_engine_king_get_state(
+	long *hill_id)
+{
+	*hill_id = king_globals.hill_id;
+	return king_globals.score;
+}
+#endif
 /* king_engine_num_hills: name from the 2003 PC demo PDB (file static short at king_globals+0x1AC),
  * corroborated by January: same .bss contribution offset, width and neighbours */
 static short king_engine_num_hills = 0;
@@ -541,6 +553,8 @@ static boolean king_engine_display_score(
 	boolean result = TRUE;
 	long string_list_index;
 	wchar_t *string;
+	/* port: (the name the scoreboard shows: game_engine_player_shown_name) */
+	wchar_t shown_name[GAME_ENGINE_SHOWN_NAME_LENGTH];
 
 	switch (message)
 	{
@@ -578,7 +592,8 @@ static boolean king_engine_display_score(
 				}
 				else
 					string = L"";
-				usnprintf(buffer, buffer_size, ustring_format_checked(string, "sd"), other_player->name, score);
+				usnprintf(buffer, buffer_size, ustring_format_checked(string, "sd"),
+					game_engine_player_shown_name(message_player_index, shown_name, NUMBEROF(shown_name)), score);
 			}
 			else if (message == king_message_enemy_on_the_hill)
 			{
@@ -591,7 +606,8 @@ static boolean king_engine_display_score(
 				}
 				else
 					string = L"";
-				usnprintf(buffer, buffer_size, ustring_format_checked(string, "sd"), other_player->name, score);
+				usnprintf(buffer, buffer_size, ustring_format_checked(string, "sd"),
+					game_engine_player_shown_name(message_player_index, shown_name, NUMBEROF(shown_name)), score);
 			}
 			else
 			{
@@ -1137,6 +1153,22 @@ struct game_engine king_engine =
 typedef char verify_king_network_state_size[
 	sizeof(struct king_globals) <= GAME_ENGINE_MAXIMUM_NETWORK_STATE_SIZE ? 1 : -1];
 
+#ifdef HALO_PORT_CONSOLE_LIMITS
+/* port: the console's limits: a PC host's state, by its fields
+(game_engine_network_state_fold) */
+static struct game_engine_network_state_field const king_network_state_fields[] =
+{
+	{ sizeof(long), TRUE, 0, sizeof(long) }, /* score (by team: a player's in free for all) */
+	{ sizeof(long), TRUE, 0, sizeof(long) }, /* score_tick */
+	{ sizeof(boolean), TRUE, 0, 0 }, /* on_the_hill */
+	/* the hill, from hill_point_count to hill_timer: every part a long or a
+	real */
+	{ sizeof(struct king_globals) - offsetof(struct king_globals, hill_point_count), FALSE, 0, sizeof(long) },
+};
+
+#define KING_NETWORK_STATE_FIELDS ((long)(sizeof(king_network_state_fields) / sizeof(king_network_state_fields[0])))
+#endif
+
 /* the distributed netcode (port/linux/game/network_distributed.c): the game
 type's state the host sends its clients */
 long game_engine_king_write_network_state(
@@ -1211,9 +1243,18 @@ boolean game_engine_king_read_network_state(
 	struct king_globals state;
 	long team_index;
 
+#ifdef HALO_PORT_CONSOLE_LIMITS
+	long folded = game_engine_network_state_fold(buffer, size, &state, sizeof(state), king_network_state_fields,
+		KING_NETWORK_STATE_FIELDS, "king");
+
+	if (folded == FALSE)
+		return FALSE;
+	if (folded == NONE)
+#endif
 	if (size != (long)sizeof(state))
 		return FALSE;
-	csmemcpy(&state, buffer, sizeof(state));
+	else
+		csmemcpy(&state, buffer, sizeof(state));
 	for (team_index = 0; team_index < (long)NUMBEROF(state.score); team_index++)
 	{
 		if (!first)
@@ -1240,6 +1281,14 @@ void game_engine_king_network_state_byte_swap(
 {
 	struct king_globals *state = (struct king_globals *)buffer;
 
+#ifdef HALO_PORT_CONSOLE_LIMITS
+	/* (a PC host's, at the network's 128 slots, which the read folds) */
+	if (game_engine_network_state_fields_byte_swap(buffer, size, sizeof(*state), king_network_state_fields,
+		KING_NETWORK_STATE_FIELDS))
+	{
+		return;
+	}
+#endif
 	if (size != (long)sizeof(*state))
 		return;
 	GAME_ENGINE_NETWORK_STATE_SWAP(state, score, score_tick, sizeof(long));
