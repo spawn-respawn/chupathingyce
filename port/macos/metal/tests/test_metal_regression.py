@@ -103,12 +103,11 @@ class MetalRegressionSetupTests(TestCase):
     def test_capture_uses_isolation_and_rejects_mismatched_camera(self):
         with tempfile.TemporaryDirectory() as temporary:
             folder = Path(temporary)
-            log = "network test: renderer regression seed 12345678\nnetwork test: tick 150 player 0 local 0 camera (1 2 3)\n"
+            log = "network test: renderer regression seed 12345678\nnetwork test: tick 180 player 0 local 0 camera (1 2 3)\nrenderer regression capture tick 180\n"
             def game(argv, **kwargs):
                 output = Path(argv[1])
                 (output / "run.log").write_text(log)
-                for frame in range(0, 600, 120):
-                    write_bmp(output / "shots" / f"frame{frame:05d}.bmp", Image(1, 1, bytes([1, 2, 3, 4])))
+                write_bmp(output / "shots" / "frame00480.bmp", Image(1, 1, bytes([1, 2, 3, 4])))
                 self.assertEqual(kwargs["env"]["HALO_SOURCE_DATA"], str(folder))
                 self.assertIn("HALO_RENDER_REGRESSION=1", argv)
                 self.assertIn("HALO_ANISOTROPIC_FILTERING=1", argv)
@@ -119,7 +118,7 @@ class MetalRegressionSetupTests(TestCase):
                 image, camera = runner.capture(runner.Case("gameplay-off"), "Metal", Path("app"), folder, folder, 14)
             self.assertEqual(camera, "1 2 3")
             self.assertEqual(image.name, "frame00480.bmp")
-            self.assertEqual(len(list(image.parent.glob("*.bmp"))), 3)
+            self.assertEqual(len(list(image.parent.glob("*.bmp"))), 1)
             with mock.patch.object(runner, "capture", side_effect=[(image, "a"), (image, "b")]), \
                     self.assertRaisesRegex(ValueError, "mismatched camera"):
                 runner.run_cases([runner.Case("bad")], {"OpenGL": image, "Metal": image}, folder, folder, 14)

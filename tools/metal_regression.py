@@ -11,8 +11,8 @@ The fixture fixes the network seed, disables input/interpolation, and uses
 resizing, registration, masking, or tolerance relaxation is done. Gameplay
 captures include the high-resolution HUD. Original images, exact RGB diffs,
 logs and JSON metrics are retained. The menu pauses at simulation tick 30.
-Gameplay is timed idle, not a frame replay: small animation differences
-remain subject to the tolerance.
+Both renderers step the game at 30 Hz and capture one exact simulation tick.
+The wall-clock limit is a watchdog, not the capture trigger.
 """
 import argparse
 import json
@@ -75,7 +75,7 @@ def build_pair(output: Path):
             command(["ninja", "macos"])
             app = destination / (renderer + ".app")
             shutil.copytree(ROOT / "build/macos/ChupathingyCE.app", app, symlinks=True)
-            apps[renderer] = app / "Contents/MacOS/halo"
+            apps[renderer] = app / "Contents/MacOS/chupathingy"
     finally:
         command([sys.executable, "configure.py", "--macos-metal", "--lto=off", "--pgo=off"])
         command(["ninja", "macos"])
@@ -96,7 +96,7 @@ def capture(case: Case, renderer: str, app: Path, data: Path, output: Path, seco
         "HALO_PER_PIXEL_LIGHTING": str(case.lighting).lower(), "HALO_FIELD_OF_VIEW": "70",
         "HALO_ANISOTROPIC_FILTERING": "1", "HALO_INTERPOLATION": "false", "HALO_DIRECT_CAMERA": "false",
         "HALO_HIGH_RES_HUD": "true", "HALO_MATCH_TIMER": "false", "HALO_VERSION_WATERMARK": "false",
-        "HALO_SCREENSHOT_DIR": str(shots), "HALO_SCREENSHOT_EVERY": "60" if case.menu else "120", "MTL_DEBUG_LAYER": "1",
+        "HALO_SCREENSHOT_DIR": str(shots), "HALO_SCREENSHOT_EVERY": "0", "MTL_DEBUG_LAYER": "1",
     }
     argv = [str(ROOT / "tools/metal_scripted_run.sh"), str(folder), str(seconds)]
     argv.extend(f"{name}={value}" for name, value in overrides.items())
@@ -114,18 +114,16 @@ def capture(case: Case, renderer: str, app: Path, data: Path, output: Path, seco
         ticks = [int(value) for value in re.findall(r"network test: tick (\d+) player", log)]
         if not ticks or max(ticks) < 150:
             raise ValueError(f"{case.name}/{renderer}: did not reach stable gameplay")
-        positions = re.findall(r"local 0 camera \(([^)]+)\)", log)
+        positions = re.findall(r"network test: tick 180 player [^\n]*local 0 camera \(([^)]+)\)", log)
         if not positions:
             raise ValueError(f"{renderer}: missing idle camera position")
         camera = positions[-1]
+    tick = 30 if case.menu else 180
+    captured = re.findall(r"renderer regression capture tick (\d+)", log)
     images = sorted(shots.glob("frame[0-9]*.bmp"))
-    if len(images) < 2:
-        raise ValueError(f"{case.name}/{renderer}: no settled frame captured")
-    # Keep the selected frame plus two neighbors for inspection, not hundreds
-    # of redundant high-resolution BMPs from the uncapped hidden GL window.
-    for image in images[:-3]:
-        image.unlink()
-    return images[-1], camera
+    if captured != [str(tick)] or len(images) != 1:
+        raise ValueError(f"{case.name}/{renderer}: expected one capture at tick {tick}; see {folder / 'run.log'}")
+    return images[0], camera
 
 
 def run_cases(selected, apps, data, output, seconds, *, mean_limit=3.0, fraction_limit=0.03,

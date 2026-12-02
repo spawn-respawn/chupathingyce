@@ -8,9 +8,6 @@ int macos_metal_attach(void *window);
 void macos_metal_set_vsync(int vsync);
 /* Native front-end hooks (metal_compat.c). */
 int platform_renderer_metal(void);
-int platform_fixed_timestep(void);
-void platform_clock_frame(void);
-void platform_quiescence_wait(void);
 
 /* metal_frame_limit.c: called once a frame, after gpu_present. */
 void platform_video_frame_limit(void);

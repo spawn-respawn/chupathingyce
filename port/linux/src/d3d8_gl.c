@@ -7380,6 +7380,12 @@ void WINAPI D3DDevice_Present(CONST RECT *source_rectangle, CONST RECT *destinat
 #ifndef HALO_GL_ES
 		visibility_copy_batch();
 #endif
+#if defined(__APPLE__) && !defined(HALO_SERVER) && !defined(HALO_CONSOLE)
+		extern int halo_render_regression_shot(void);
+		if (halo_render_regression_shot())
+			write_screenshot(back_buffer);
+		else
+#endif
 		if (screenshot_every > 0 && !screenshot_window && device.frame % (unsigned long)screenshot_every == 0)
 			write_screenshot(back_buffer);
 #ifdef HALO_CAPTURE

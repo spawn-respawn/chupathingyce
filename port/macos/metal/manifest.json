@@ -254,7 +254,7 @@
       "renderer/gpu_dispatch.c": "The gpu_* entry points (renderer/gpu.h) bound to the Metal backend.",
       "renderer/metal_report.c": "Compatibility and Metal failure reports (renderer/metal_report.h).",
       "platform/metal_frame_limit.c": "Paces frames after native Metal present, without an SDL GL swap.",
-      "platform/metal_compat.c": "Platform hooks the native macOS port does not need (fixed timestep, input replay).",
+      "platform/metal_compat.c": "Native mono platform hooks and optional presentation diagnostics.",
       "platform/mono.c": "Stereo queries answered for one ordinary view."
     },
     "objc": {

@@ -231,14 +231,15 @@ Ordinary unit-test invocations do not launch the game without explicit permissio
 
 The matrix covers the menu, idle Blood Gulch with high-resolution HUD, every AA
 mode, and per-pixel lighting. Eighteen 14-second launches take about 4½ minutes,
-plus builds/comparison time. `--case` restricts a CLI run. Captures, neighboring
-frames, logs, exact RGB difference BMPs and JSON metrics are retained.
+plus builds/comparison time. `--case` restricts a CLI run. Captures,
+logs, exact RGB difference BMPs and JSON metrics are retained.
 
 The no-op-by-default `HALO_RENDER_REGRESSION=1` test hook fixes the hosted game's
-seed and pauses the menu world at simulation tick 30. Capture overrides disable
+seed, steps the simulation at 30 Hz, and takes one capture at menu tick 30
+or Blood Gulch tick 180. Capture overrides disable
 input/interpolation and use 1× anisotropy: the two APIs' 16× filters produce
 substantial high-frequency texture differences. Normal defaults are unchanged.
-Gameplay is timed idle, not a deterministic frame replay. The runner rejects
+The fixture is an idle scene, not a general input recorder. The runner rejects
 camera mismatches and rendering failures; it does not rescale, align or mask
 images. Alpha is excluded because the game uses it as scratch state.
 

@@ -6,11 +6,7 @@
 #include <time.h>
 
 int platform_renderer_metal(void) { return 1; }
-int platform_fixed_timestep(void) { return 0; }
-void platform_clock_frame(void) { }
-void platform_quiescence_wait(void) { }
 void render_interpolation_next_frame_due(unsigned long microseconds) { (void)microseconds; }
-void input_replay_frame(long width, long height) { (void)width; (void)height; }
 double halo_frame_trace_milliseconds(void) {
     struct timespec now;
     clock_gettime(CLOCK_MONOTONIC, &now);

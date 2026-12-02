@@ -19,7 +19,7 @@ repo=$(CDPATH= cd -- "$(dirname -- "$0")/.." && pwd)
 out=$1
 seconds=$2
 shift 2
-app=${HALO_APP:-$repo/build/macos/ChupathingyCE.app/Contents/MacOS/halo}
+app=${HALO_APP:-$repo/build/macos/ChupathingyCE.app/Contents/MacOS/chupathingy}
 case "$app" in /*) ;; *) app="$PWD/$app" ;; esac
 source_root=${HALO_SOURCE_DATA:-"$HOME/Library/Application Support/ChupathingyCE"}
 [ -x "$app" ] || {

@@ -3157,6 +3157,25 @@ static boolean main_framerate_throttle_enabled(
 by vsync, and frames fall between the 30 Hz ticks
 (port/linux/game/render_interpolation.c): no vertical blank throttle, and
 the frame is timed with the performance counter. */
+#if defined(__APPLE__) && !defined(HALO_SERVER) && !defined(HALO_CONSOLE)
+int halo_render_regression_enabled(void)
+{
+	static int enabled = -1;
+	if (enabled < 0)
+	{
+		const char *value = getenv("HALO_RENDER_REGRESSION");
+		enabled = value && !strcmp(value, "1");
+	}
+	return enabled;
+}
+
+static int regression_shot;
+int halo_render_regression_shot(void)
+{
+	return regression_shot;
+}
+#endif
+
 static void main_update_time_unthrottled(
 	void)
 {
@@ -3262,6 +3281,17 @@ static void main_update_time(
 	short short_target_index;
 	real seconds_elapsed;
 
+#if defined(__APPLE__) && !defined(HALO_SERVER) && !defined(HALO_CONSOLE)
+	if (halo_render_regression_enabled())
+	{
+		const real step = 1.0f / TICKS_PER_SECOND;
+		main_globals.frame_start_milliseconds = system_milliseconds();
+		main_globals.seconds_elapsed = step;
+		main_globals.rasterizer_initial_index = rasterizer_globals.frame_and_vertical_blank_index;
+		profile_seconds_elapsed(step);
+		return;
+	}
+#endif
 #ifndef HALO_XBOX_CONSOLE
 	if (halo_interpolation_enabled())
 	{
@@ -4926,7 +4956,25 @@ void main_loop(
 			{
 				MAIN_STAGE("main_present_frame");
 				HALO_PERF_BEGIN(_halo_perf_present);
+#if defined(__APPLE__) && !defined(HALO_SERVER) && !defined(HALO_CONSOLE)
+				static boolean captured;
+				if (!captured && halo_render_regression_enabled() && game_in_progress())
+				{
+					long tick = main_globals.main_menu_scenario_loaded ? 30 : 180;
+					if (game_time_get() == tick &&
+						(!main_globals.main_menu_scenario_loaded || game_time_get_paused()))
+					{
+						regression_shot = TRUE;
+						captured = TRUE;
+						void platform_log(const char *format, ...);
+						platform_log("renderer regression capture tick %ld", tick);
+					}
+				}
+#endif
 				main_present_frame();
+#if defined(__APPLE__) && !defined(HALO_SERVER) && !defined(HALO_CONSOLE)
+				regression_shot = FALSE;
+#endif
 				HALO_PERF_END(_halo_perf_present);
 			}
 		}

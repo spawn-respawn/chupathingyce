@@ -61,7 +61,8 @@ void d3d8_surface_resize(D3DSurface *surface, D3DFORMAT format, unsigned long wi
 /* port/linux/game/render_interpolation.c */
 void render_interpolation_next_frame_due(unsigned long microseconds);
 /* input_replay.c */
-void input_replay_frame(long width, long height);
+int halo_render_regression_enabled(void);
+int halo_render_regression_shot(void);
 /* source/models/models.c: models drawn at each detail level (0 the lowest, 4
 the highest) and models the size cull dropped since the last call */
 void halo_model_counts_take(unsigned long drawn[5], unsigned long *culled);
@@ -1362,7 +1363,7 @@ static void gl_initialize(void)
 	gpu_initialize((config_boolean("debug.gl_debug") ? GPU_INITIALIZE_DEBUG : 0) |
 		(platform_renderer_metal() ? GPU_INITIALIZE_METAL : 0) |
 		(config_boolean("debug.frame_counter") ? GPU_INITIALIZE_FRAME_COUNTER : 0) |
-		(platform_fixed_timestep() ? GPU_INITIALIZE_FIXED_TIMESTEP : 0) | frame_pacing_flags() |
+		(halo_render_regression_enabled() ? GPU_INITIALIZE_FIXED_TIMESTEP : 0) | frame_pacing_flags() |
 		(config_boolean("display.compressed_textures") ? GPU_INITIALIZE_COMPRESSED_TEXTURES : 0) |
 		(!strcmp(config_string("display.upscaler"), "metalfx") ? GPU_INITIALIZE_METALFX : 0) |
 		(config_boolean("display.immersive") ? GPU_INITIALIZE_IMMERSIVE : 0) |
@@ -5344,6 +5345,8 @@ void WINAPI D3DDevice_Present(CONST RECT *source_rectangle, CONST RECT *destinat
 		if (trace_frame())
 			platform_log("present back buffer %08lx texture %u", (unsigned long)device.back_buffer.Data,
 				back_buffer->target.texture);
+		if (halo_render_regression_shot())
+			write_screenshot(back_buffer, "");
 		if (screenshot_every > 0 && device.frame % (unsigned long)screenshot_every == 0)
 		{
 			write_screenshot(back_buffer, "");
@@ -5550,10 +5553,6 @@ void WINAPI D3DDevice_Present(CONST RECT *source_rectangle, CONST RECT *destinat
 	device.frame++;
 	atomic_store_explicit(&metal_report_frame, device.frame, memory_order_relaxed);
 	atomic_store_explicit(&metal_report_draw, 0, memory_order_relaxed);
-	input_replay_frame(lroundf(screen_width * screen_scale[0]), lroundf(SCREEN_HEIGHT * screen_scale[1]));
-	/* debug.fixed_timestep: a frame ends once the workers are idle */
-	platform_quiescence_wait();
-	platform_clock_frame();
 	stats.presents++;
 	if (debug_settings.statistics && device.frame % 60 == 0)
 	{
@@ -5592,7 +5591,7 @@ void WINAPI D3DDevice_Present(CONST RECT *source_rectangle, CONST RECT *destinat
 	paced by the Compositor's frames (host_theater_frame_begin waits for
 	each), at 90 Hz or the rate display.frame_repeat sets, so the Xbox's
 	60 Hz queue never holds it back, interpolation or not */
-	if (halo_interpolation_enabled() || halo_stereo_frame()->eye_count == 2)
+	if (halo_render_regression_enabled() || halo_interpolation_enabled() || halo_stereo_frame()->eye_count == 2)
 	{
 		flip_count++;
 	}
