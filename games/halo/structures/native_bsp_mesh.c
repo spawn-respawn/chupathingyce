@@ -99,3 +99,28 @@ bool halo_bsp_mesh_compile(const struct halo_bsp_mesh_source *source,
 	}
 	return true;
 }
+
+bool halo_bsp_mesh_gather_indices(const uint16_t *mesh_indices,
+	uint32_t first_surface, uint32_t material_surface_count,
+	const int32_t *visible_surfaces, size_t visible_count,
+	uint16_t *indices, size_t index_capacity)
+{
+	if (!mesh_indices || !visible_surfaces || !indices || !visible_count ||
+		visible_count > index_capacity / BSP_SURFACE_INDICES)
+		return false;
+	const uint64_t source_bytes = (uint64_t)material_surface_count * BSP_SURFACE_BYTES;
+	if (source_bytes > SIZE_MAX)
+		return false;
+	for (size_t i = 0; i < visible_count; ++i)
+	{
+		int32_t surface = visible_surfaces[i];
+		if (surface < 0 || (uint32_t)surface < first_surface)
+			return false;
+		uint32_t local = (uint32_t)surface - first_surface;
+		if (local >= material_surface_count)
+			return false;
+		memcpy(indices + i * BSP_SURFACE_INDICES,
+			mesh_indices + (size_t)local * BSP_SURFACE_INDICES, BSP_SURFACE_BYTES);
+	}
+	return true;
+}

@@ -222,11 +222,13 @@ verify the pixels. It requires no game files and uses no D3D8 calls.
 Run the Metal build with `HALO_METAL_NATIVE_BSP=1`. It compiles eligible
 compressed, lightmapped materials from the loaded BSP into immutable Metal
 vertex and index buffers and releases them on unload or BSP switch. The normal
-opaque lightmap pass can draw contiguous visible ranges directly from these
-buffers, without D3D8 geometry submission. It still uses the existing translated
-shaders and material state; other passes, unsupported layouts, cutouts, and
-sparse ranges use the legacy path. MCC and externally stored vertex payloads
-are not supported by this path. The map format and tag layouts are unchanged.
+opaque lightmap pass draws contiguous visibility ranges directly from these
+buffers. For sparse selections it streams only the selected indices, retaining
+Halo's visibility order and the persistent vertex buffer. Both routes bypass
+D3D8 geometry submission but still use the translated shaders and material
+state. Other passes, unsupported layouts, and cutouts use the legacy path.
+MCC and externally stored vertex payloads are not supported by this path.
+The map format and tag layouts are unchanged.
 
 To compare both paths on the same executable at Blood Gulch tick 180:
 
@@ -235,8 +237,10 @@ HALO_ALLOW_LAUNCH=1 python3 tools/metal_regression.py --native-bsp \
   --metal-app build/macos/ChupathingyCE.app/Contents/MacOS/chupathingy
 ```
 
-This requires the native draw to appear in the log before the capture, so an
-all-fallback candidate cannot pass on image similarity alone.
+The fixture runs a private local game with online services disabled. It
+requires a native draw before the capture, and its log reports the captured
+opaque lightmap pass coverage in chunks and triangles: persistent indices,
+streamed indices, unbuffered geometry, and rejected draws.
 
 ### Automated image regression
 

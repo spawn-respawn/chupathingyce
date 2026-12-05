@@ -691,7 +691,7 @@ static void structure_render_pass(
 							&material->vertices);
 #ifdef HALO_MACOS_METAL_EXPERIMENTAL
 						if (draw_triangles == rasterizer_environment_lightmap_draw)
-							native_bsp_draw_selection.mesh = NULL;
+							native_bsp_finish(chunk_count);
 #endif
 					}
 				}
@@ -792,6 +792,13 @@ void structure_render_lightmaps(
 	void)
 {
 	profile_enter(render_structure_lightmaps_section);
+#ifdef HALO_MACOS_METAL_EXPERIMENTAL
+	for (unsigned i = 0; i < NATIVE_BSP_RESULT_COUNT; ++i)
+	{
+		native_bsp_coverage[i].chunks = 0;
+		native_bsp_coverage[i].triangles = 0;
+	}
+#endif
 
 	if (structure_render_globals.environment_geometry_valid)
 	{

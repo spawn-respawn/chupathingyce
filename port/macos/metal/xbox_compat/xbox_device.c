@@ -4208,12 +4208,14 @@ static bool bsp_attribute_offset(const struct vertex_element *e, uint16_t *offse
 	return false;
 }
 
-bool metal_bsp_draw(gpu_buffer vertices, gpu_buffer indices, uint32_t first_index, uint32_t index_count)
+bool metal_bsp_draw(gpu_buffer vertices, gpu_buffer indices,
+	uint32_t first_index, const uint16_t *streamed_indices, uint32_t index_count)
 {
 	struct vertex_shader_object *declaration = device.vertex_shader;
 	uint16_t offsets[XGPU_VERTEX_ATTRIBUTE_COUNT];
 	struct gpu_draw *draw = &draw_packet;
-	if (!vertices || !indices || !index_count || index_count > METAL_DRAW_VERTICES_MAX ||
+	if (!vertices || (!!indices == !!streamed_indices) || (streamed_indices && first_index) ||
+		!index_count || index_count > METAL_DRAW_VERTICES_MAX ||
 		first_index > UINT32_MAX / sizeof(uint16_t) - index_count ||
 		!declaration || target_hud_measured)
 		return false;
@@ -4244,6 +4246,14 @@ bool metal_bsp_draw(gpu_buffer vertices, gpu_buffer indices, uint32_t first_inde
 	draw->count = index_count;
 	draw->index_buffer = indices;
 	draw->index_offset = first_index * sizeof(uint16_t);
+	if (streamed_indices)
+	{
+		uint32_t bytes = index_count * sizeof(uint16_t);
+		draw->index_offset = index_upload(streamed_indices, bytes, &draw->index_buffer);
+		if (!draw->index_buffer)
+			return false;
+		stats.streamed_bytes += bytes;
+	}
 	uint64_t started = draw_profile_now(&draw_profile);
 	bool drawn = metal_bsp_encode(draw, &constant_store, &draw_uniforms);
 	draw_profile_add(&draw_profile, DRAW_PROFILE_SUBMIT, started);
