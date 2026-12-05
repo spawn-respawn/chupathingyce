@@ -45,7 +45,7 @@ class Case:
     map_name: str = "bloodgulch"
     extra_native_passes: tuple[str, ...] = ()
     bsp_fixture: str = ""
-    opaque_preview: bool = False
+    opaque_triangles: int = 0
 
 
 SPECULAR_CASE = Case("gameplay-specular", map_name="damnation",
@@ -55,7 +55,8 @@ SPECULAR_CASE = Case("gameplay-specular", map_name="damnation",
 
 BSP_CASES = (
     SPECULAR_CASE,
-    Case("gameplay-native-opaque", opaque_preview=True),
+    # Stock Blood Gulch at tick 180: 408 existing + 1051 blended + 625 using defaults.
+    Case("gameplay-native-opaque", opaque_triangles=2084),
     Case("gameplay-mirror", map_name="damnation", extra_native_passes=("mirror",), bsp_fixture="mirror"),
     Case("gameplay-fog-screen", extra_native_passes=("fog-screen",), bsp_fixture="fog-screen"),
 )
@@ -109,7 +110,7 @@ def capture(case: Case, renderer: str, app: Path, data: Path, output: Path, seco
     overrides = {
         "HALO_METAL_NATIVE_BSP": "1" if native_bsp else "0",
         "HALO_METAL_BSP_FIXTURE": case.bsp_fixture,
-        "HALO_METAL_NATIVE_OPAQUE": "1" if native_bsp and case.opaque_preview else "0",
+        "HALO_METAL_NATIVE_OPAQUE": "1" if native_bsp and case.opaque_triangles else "0",
         "HALO_RENDER_REGRESSION": "1", "HALO_DISPLAY_MODE": "windowed", "HALO_WINDOW_SIZE": "640x480",
         "HALO_RESOLUTION_SCALING": "native", "HALO_TEST_INPUT": "", "HALO_NETWORK_TEST": "" if case.menu else f"host:{case.map_name}",
         "HALO_NETWORK_TEST_START": "2", "HALO_ANTI_ALIASING": case.aa,
@@ -140,20 +141,31 @@ def capture(case: Case, renderer: str, app: Path, data: Path, output: Path, seco
         camera = positions[-1]
     tick = 30 if case.menu else 180
     before_capture = log.split(f"renderer regression capture tick {tick}", 1)[0]
-    if native_bsp and case.opaque_preview:
+    if native_bsp and case.opaque_triangles:
         opaque = re.findall(r"Metal native opaque: (\d+) triangles at capture", before_capture)
         rows = re.findall(
-            r"^Metal native opaque material: surface=(\d+) tag=(.+) lightmap=native/(\d+) diffuse=native/(\d+)$",
+            r"^Metal native opaque material: surface=(\d+) tag=(.+) lightmap=([^/]+)/(\d+) diffuse=([^/]+)/(\d+)$",
             before_capture, re.M,
         )
-        if (not opaque or len({tag for _, tag, _, _ in rows}) < 2
-                or len({surface for surface, _, _, _ in rows}) != len(rows)
-                or any(not int(light) or light != diffuse for _, _, light, diffuse in rows)
-                or sum(int(light) for _, _, light, _ in rows) != int(opaque[-1])):
-            raise ValueError(f"{case.name}/{renderer}: expected matched native lightmap and diffuse coverage "
-                             f"for multiple material tags (see {folder / 'run.log'})")
+        if (not opaque or int(opaque[-1]) != case.opaque_triangles
+                or len({row[0] for row in rows}) != len(rows)
+                or any(light_mode != "native" or diffuse_mode != "native" or not int(light) or light != diffuse
+                       for _, _, light_mode, light, diffuse_mode, diffuse in rows)
+                or sum(int(row[3]) for row in rows) != case.opaque_triangles):
+            raise ValueError(f"{case.name}/{renderer}: expected all {case.opaque_triangles} triangles to use "
+                             f"the combined native material without fallback (see {folder / 'run.log'})")
     if native_bsp and not case.menu:
         for pass_name in ("lightmap", "diffuse", *case.extra_native_passes):
+            if case.opaque_triangles and pass_name in ("lightmap", "diffuse"):
+                legacy_counts = re.findall(
+                    rf"^Metal native BSP: opaque {pass_name} pass \(chunks/triangles\): "
+                    r"persistent=\d+/(\d+) streamed=\d+/(\d+) unbuffered=\d+/(\d+) draw-rejected=\d+/(\d+)$",
+                    before_capture, re.M,
+                )
+                if not legacy_counts or any(int(count) for count in legacy_counts[-1]):
+                    raise ValueError(f"{case.name}/{renderer}: unexpected legacy {pass_name} submissions "
+                                     f"(see {folder / 'run.log'})")
+                continue
             coverage = re.findall(
                 rf"Metal native BSP: (?:opaque )?{pass_name} pass \(chunks/triangles\): "
                 r"persistent=\d+/(\d+) streamed=\d+/(\d+)",

@@ -6,6 +6,8 @@
 #include "bitmaps/bitmaps.h"
 #include "cache/cache_files.h"
 #include "main/main.h"
+#include "gameplay/game_globals.h"
+#include "scenario/scenario.h"
 #include "tag_files/tag_files.h"
 #include "render/bc_decode.h"
 #include "render/texel_decode.h"
@@ -37,8 +39,8 @@ static const char *const native_opaque_results[] = {
 
 struct native_bsp_opaque_material
 {
-	gpu_texture base, light, detail, micro, bump;
-	float params[12];
+	gpu_texture base, light, detail, secondary, micro, bump;
+	float params[16];
 	enum native_opaque_result prepared;
 	int32_t draw_buffer, draw_first, draw_count;
 	uint32_t draw_window;
@@ -111,7 +113,7 @@ static struct
 	struct {
 		const struct bitmap_data *bitmap;
 		gpu_texture texture;
-	} textures[NATIVE_BSP_MESH_LIMIT * 5];
+	} textures[NATIVE_BSP_MESH_LIMIT * 6];
 	struct {
 		long shader;
 		uint32_t triangles[2];
@@ -353,29 +355,40 @@ static void native_bsp_select(enum native_bsp_pass pass, const struct structure_
 	native_bsp_draw_selection.result = NATIVE_BSP_DRAW_REJECTED;
 }
 
-/* Read the authored mip chain through the map cache, not the D3D texture
- * cache. BC1 blocks are packed by row; RGB565 lightmaps and P8 bump maps
- * are Morton-ordered. */
-static gpu_texture native_bsp_bitmap(const struct bitmap_data *bitmap, bool lightmap)
+/* Read authored levels through the map cache, not the D3D texture cache. */
+static gpu_texture native_bsp_bitmap(const struct bitmap_data *bitmap)
 {
 	if (!bitmap || bitmap->type != 0 || bitmap->depth != 1 || bitmap->width <= 0 ||
 		bitmap->height <= 0 || bitmap->width > 1024 || bitmap->height > 1024 ||
 		bitmap->pixels_offset < 0 || bitmap->mipmap_count < 0 || bitmap->mipmap_count > 10)
 		return 0;
-	const bool bump = bitmap->format == 17 && !lightmap;
-	if (lightmap ? bitmap->format != 6 || !(bitmap->flags & 8) :
-		bump ? !(bitmap->flags & 8) : bitmap->format != 14 || !(bitmap->flags & 2))
+	enum chupa_bc_format bc = 0;
+	enum chupa_texel_format texel = 0;
+	uint32_t texel_bytes = 0;
+	switch (bitmap->format)
+	{
+	case 6: texel = CHUPA_TEXEL_R5G6B5; texel_bytes = 2; break;
+	case 10: texel = CHUPA_TEXEL_X8R8G8B8; texel_bytes = 4; break;
+	case 11: texel = CHUPA_TEXEL_A8R8G8B8; texel_bytes = 4; break;
+	case 14: bc = CHUPA_BC1; break;
+	case 15: bc = CHUPA_BC2; break;
+	case 16: bc = CHUPA_BC3; break;
+	case 17: texel = CHUPA_TEXEL_P8; texel_bytes = 1; break;
+	default: return 0;
+	}
+	if (!(bitmap->flags & (bc ? 2 : 8)))
 		return 0;
+	const bool bump = texel == CHUPA_TEXEL_P8;
 	uint32_t width = bitmap->width, height = bitmap->height;
 	uint32_t levels = 1;
-	/* Stock Xbox BC1 chains stop when the larger axis reaches one block. */
+	/* Stock block-compressed chains stop at one block on the larger axis. */
 	for (uint32_t max = width > height ? width : height;
-		levels <= (uint32_t)bitmap->mipmap_count && max > (lightmap || bump ? 1u : 4u); max /= 2)
+		levels <= (uint32_t)bitmap->mipmap_count && max > (bc ? 4u : 1u); max /= 2)
 		++levels;
 	uint32_t bytes = 0, sizes[11], w = width, h = height;
 	for (uint32_t i = 0; i < levels; ++i)
 	{
-		sizes[i] = lightmap ? w * h * 2 : bump ? w * h : ((w + 3) / 4) * ((h + 3) / 4) * 8;
+		sizes[i] = bc ? ((w + 3) / 4) * ((h + 3) / 4) * (bc == CHUPA_BC1 ? 8 : 16) : w * h * texel_bytes;
 		bytes += sizes[i];
 		if (i + 1 < levels && w == 1 && h == 1)
 			return 0;
@@ -406,11 +419,12 @@ static gpu_texture native_bsp_bitmap(const struct bitmap_data *bitmap, bool ligh
 		for (uint32_t i = 0; texture && i < levels; ++i)
 		{
 			uint32_t pixel_bytes = w * h * 4;
-			const struct chupa_texel_layout layout = {bump ? CHUPA_TEXEL_P8 : CHUPA_TEXEL_R5G6B5,
-				w, h, 1, CHUPA_TEXEL_MORTON, 0};
-			if (!(lightmap || bump ? chupa_texel_decode(&layout, packed + offset, sizes[i],
-				bump ? global_vector_palette : NULL, bump ? sizeof(global_vector_palette) : 0, pixels, pixel_bytes) :
-				chupa_bc_decode(CHUPA_BC1, w, h, 1, packed + offset, sizes[i], pixels, pixel_bytes)))
+			const struct chupa_texel_layout layout = {texel, w, h, 1, CHUPA_TEXEL_MORTON, 0};
+			bool decoded = bc ?
+				chupa_bc_decode(bc, w, h, 1, packed + offset, sizes[i], pixels, pixel_bytes) :
+				chupa_texel_decode(&layout, packed + offset, sizes[i], bump ? global_vector_palette : NULL,
+					bump ? sizeof(global_vector_palette) : 0, pixels, pixel_bytes);
+			if (!decoded)
 			{
 				gpu_texture_destroy(texture);
 				texture = 0;
@@ -427,9 +441,9 @@ static gpu_texture native_bsp_bitmap(const struct bitmap_data *bitmap, bool ligh
 	return texture;
 }
 
-static gpu_texture native_bsp_cached_bitmap(const struct bitmap_data *bitmap, short format)
+static gpu_texture native_bsp_cached_bitmap(const struct bitmap_data *bitmap)
 {
-	if (!bitmap || bitmap->format != format || bitmap->width <= 0 || bitmap->width > 1024 ||
+	if (!bitmap || bitmap->width <= 0 || bitmap->width > 1024 ||
 		bitmap->height <= 0 || bitmap->height > 1024)
 		return 0;
 	for (uint32_t i = 0; i < native_bsp_opaque.texture_count; ++i)
@@ -445,7 +459,7 @@ static gpu_texture native_bsp_cached_bitmap(const struct bitmap_data *bitmap, sh
 	uint32_t slot = native_bsp_opaque.texture_count++;
 	native_bsp_opaque.texture_bytes += bytes;
 	native_bsp_opaque.textures[slot].bitmap = bitmap;
-	native_bsp_opaque.textures[slot].texture = native_bsp_bitmap(bitmap, format == 6);
+	native_bsp_opaque.textures[slot].texture = native_bsp_bitmap(bitmap);
 	return native_bsp_opaque.textures[slot].texture;
 }
 
@@ -457,6 +471,32 @@ static const struct bitmap_data *native_bsp_tag_bitmap(const struct tag_referenc
 	if (!group || group->bitmaps.count <= 0)
 		return NULL;
 	return bitmap_group_try_and_get_bitmap(ref->index, permutation % group->bitmaps.count);
+}
+
+enum native_bsp_bitmap_usage
+{
+	NATIVE_BSP_BASE_MAP = 1,
+	NATIVE_BSP_DETAIL_MAP = 2,
+	NATIVE_BSP_BUMP_MAP = 3,
+};
+
+static const struct bitmap_data *native_bsp_material_bitmap(const struct tag_reference *ref,
+	short permutation, enum native_bsp_bitmap_usage usage)
+{
+	const struct bitmap_data *bitmap = native_bsp_tag_bitmap(ref, permutation);
+	if (bitmap && bitmap->type == 0)
+		return bitmap;
+
+	const struct game_globals *globals = scenario_get_game_globals();
+	if (!globals || globals->rasterizer_data.count <= 0)
+		return NULL;
+	const struct game_globals_rasterizer_data *data = TAG_BLOCK_GET_ELEMENT(
+		&globals->rasterizer_data, 0, struct game_globals_rasterizer_data);
+	const struct tag_reference *defaults = &data->default_textures[0];
+	if (defaults->group_tag != BITMAP_GROUP_TAG || defaults->index == NONE)
+		return NULL;
+	/* Unlike a material permutation, a missing default slot must not wrap. */
+	return bitmap_group_try_and_get_bitmap(defaults->index, (short)usage);
 }
 
 static bool native_bsp_unshifted_texture(short function, float scale)
@@ -475,11 +515,11 @@ static enum native_opaque_result native_bsp_prepare_opaque(struct native_bsp_mes
 		return NATIVE_OPAQUE_SHADER;
 	const struct shader_environment_properties *env = &((const struct shader_environment_definition *)shader)->environment;
 	const struct shader_environment_diffuse_properties *diffuse = &env->diffuse;
-	if (env->flags || env->type != _shader_environment_type_normal ||
+	const bool blended = env->type == _shader_environment_type_blended;
+	if (env->flags || (!blended && env->type != _shader_environment_type_normal) ||
 		env->self_illumination.map.index != NONE ||
 		(diffuse->flags & ~((1u << _shader_environment_diffuse_rescale_detail_maps_bit) |
 			(1u << _shader_environment_diffuse_rescale_bump_map_bit))) ||
-		diffuse->secondary_detail_map.index != NONE ||
 		diffuse->detail_map_function != _detail_map_function_double_biased_multiply ||
 		diffuse->micro_detail_map_function != _detail_map_function_double_biased_multiply)
 		return NATIVE_OPAQUE_COMBINER;
@@ -489,20 +529,23 @@ static enum native_opaque_result native_bsp_prepare_opaque(struct native_bsp_mes
 
 	struct native_bsp_opaque_material *opaque = &mesh->opaque;
 	const short permutation = mesh->material->permutation_index;
-	const struct bitmap_data *base = native_bsp_tag_bitmap(&diffuse->base_map, permutation);
-	const struct bitmap_data *detail = native_bsp_tag_bitmap(&diffuse->primary_detail_map, permutation);
-	const struct bitmap_data *micro = native_bsp_tag_bitmap(&diffuse->micro_detail_map, permutation);
-	const struct bitmap_data *bump = native_bsp_tag_bitmap(&diffuse->bump_map, permutation);
-	if (!base || !detail || !micro || !bump)
+	const struct bitmap_data *base = native_bsp_material_bitmap(&diffuse->base_map, permutation, NATIVE_BSP_BASE_MAP);
+	const struct bitmap_data *detail = native_bsp_material_bitmap(&diffuse->primary_detail_map, permutation, NATIVE_BSP_DETAIL_MAP);
+	const struct bitmap_data *secondary = native_bsp_material_bitmap(&diffuse->secondary_detail_map, permutation, NATIVE_BSP_DETAIL_MAP);
+	const struct bitmap_data *micro = native_bsp_material_bitmap(&diffuse->micro_detail_map, permutation, NATIVE_BSP_DETAIL_MAP);
+	const struct bitmap_data *bump = native_bsp_material_bitmap(&diffuse->bump_map, permutation, NATIVE_BSP_BUMP_MAP);
+	if (!base || !detail || !secondary || !micro || !bump)
 		return NATIVE_OPAQUE_MISSING_MAP;
-	if (detail->width <= 0 || detail->height <= 0 || micro->width <= 0 || micro->height <= 0)
+	if (detail->width <= 0 || detail->height <= 0 || micro->width <= 0 || micro->height <= 0 ||
+		secondary->width <= 0 || secondary->height <= 0 || lightmap->format != 6)
 		return NATIVE_OPAQUE_BITMAP;
 
-	float params[12] = {
+	float params[16] = {
 		diffuse->primary_detail_map_scale, diffuse->primary_detail_map_scale,
 		diffuse->micro_detail_map_scale, diffuse->micro_detail_map_scale,
 		diffuse->runtime_bump_map_scale.i, diffuse->runtime_bump_map_scale.j, 0, 0,
 		diffuse->material_color.red, diffuse->material_color.green, diffuse->material_color.blue, 0,
+		diffuse->secondary_detail_map_scale, diffuse->secondary_detail_map_scale, blended, 1,
 	};
 	if (TEST_FLAG(diffuse->flags, _shader_environment_diffuse_rescale_detail_maps_bit))
 	{
@@ -510,20 +553,26 @@ static enum native_opaque_result native_bsp_prepare_opaque(struct native_bsp_mes
 		params[1] *= (float)base->height / detail->height;
 		params[2] *= (float)base->width / micro->width;
 		params[3] *= (float)base->height / micro->height;
+		params[12] *= (float)base->width / secondary->width;
+		params[13] *= (float)base->height / secondary->height;
 	}
 	for (unsigned i = 0; i < 6; ++i)
-		if (!(params[i] > 0 && params[i] <= 1024))
+		if (!(params[i] >= 0 && params[i] <= 1024))
 			return NATIVE_OPAQUE_COMBINER;
 	for (unsigned channel = 8; channel < 11; ++channel)
 		if (!(params[channel] >= 0 && params[channel] <= 1))
 			return NATIVE_OPAQUE_COMBINER;
 
-	opaque->base = native_bsp_cached_bitmap(base, 14);
-	opaque->detail = native_bsp_cached_bitmap(detail, 14);
-	opaque->micro = native_bsp_cached_bitmap(micro, 14);
-	opaque->bump = native_bsp_cached_bitmap(bump, 17);
-	opaque->light = native_bsp_cached_bitmap(lightmap, 6);
-	if (!opaque->base || !opaque->detail || !opaque->micro || !opaque->bump || !opaque->light)
+	if (!(params[12] >= 0 && params[12] <= 1024 && params[13] >= 0 && params[13] <= 1024))
+		return NATIVE_OPAQUE_COMBINER;
+
+	opaque->base = native_bsp_cached_bitmap(base);
+	opaque->detail = native_bsp_cached_bitmap(detail);
+	opaque->secondary = native_bsp_cached_bitmap(secondary);
+	opaque->micro = native_bsp_cached_bitmap(micro);
+	opaque->bump = native_bsp_cached_bitmap(bump);
+	opaque->light = native_bsp_cached_bitmap(lightmap);
+	if (!opaque->base || !opaque->detail || !opaque->secondary || !opaque->micro || !opaque->bump || !opaque->light)
 		return NATIVE_OPAQUE_BITMAP;
 	memcpy(opaque->params, params, sizeof(params));
 	return NATIVE_OPAQUE_NATIVE;
@@ -588,7 +637,7 @@ static enum native_opaque_result native_bsp_draw_opaque(const struct shader *sha
 		first = 0;
 	}
 	if (!metal_bsp_draw_opaque(mesh->vertices, mesh->indices, first, streamed, selection->count,
-		opaque->base, opaque->light, opaque->detail, opaque->micro, opaque->bump,
+		opaque->base, opaque->light, opaque->detail, opaque->secondary, opaque->micro, opaque->bump,
 		opaque->params, &clip[0][0], logical_size))
 		return NATIVE_OPAQUE_DRAW;
 	opaque->draw_window = native_bsp_opaque.window;

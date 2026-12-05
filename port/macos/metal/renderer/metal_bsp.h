@@ -15,10 +15,11 @@ bool metal_bsp_draw(enum metal_bsp_stream1 stream1, gpu_buffer vertices, gpu_buf
 	uint32_t first_index, const uint16_t *streamed_indices, uint32_t index_count);
 /* Experimental stock opaque variant on the current Metal scene pass.
  * Textures are native GPU handles. params packs two float2 detail scales,
- * a padded float2 bump scale, and a padded RGB tint. logical_size is in
+ * a padded float2 bump scale, padded RGB tint, and secondary detail scale
+ * with blend/enable flags. logical_size is in
  * game viewport pixels, which can differ from the render target dimensions. */
 bool metal_bsp_draw_opaque(gpu_buffer vertices, gpu_buffer indices, uint32_t first_index,
 	const uint16_t *streamed_indices, uint32_t index_count, gpu_texture base, gpu_texture light,
-	gpu_texture detail, gpu_texture micro, gpu_texture bump, const float params[12], const float clip[16],
+	gpu_texture detail, gpu_texture secondary, gpu_texture micro, gpu_texture bump, const float params[16], const float clip[16],
 	const float logical_size[2]);
 #endif
