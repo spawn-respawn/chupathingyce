@@ -73,6 +73,21 @@ int main(void)
 	assert(vertices[0].incident_radiosity == 0);
 	assert(vertices[0].lightmap_uv_packed[0] == 0 && vertices[0].lightmap_uv_packed[1] == 0);
 
+	/* Sparse visibility preserves winding, order and repeated surfaces. */
+	const uint16_t mesh_indices[] = {2,0,1, 5,4,3, 1,0,2};
+	const int32_t visible[] = {10,12,10};
+	const uint16_t expected[] = {2,0,1, 1,0,2, 2,0,1};
+	uint16_t gathered[10] = {0};
+	gathered[9] = 42;
+	assert(halo_bsp_mesh_gather_indices(mesh_indices, 10, 3, visible, 3, gathered, 10));
+	assert(!memcmp(gathered, expected, sizeof(expected)));
+	assert(gathered[9] == 42);
+	const int32_t bad_ids[] = {-1, 9, 13};
+	for (size_t i = 0; i < sizeof(bad_ids) / sizeof(*bad_ids); ++i)
+		assert(!halo_bsp_mesh_gather_indices(mesh_indices, 10, 3, &bad_ids[i], 1, gathered, 10));
+	assert(!halo_bsp_mesh_gather_indices(mesh_indices, 10, 3, visible, 3, gathered, 8));
+	assert(!halo_bsp_mesh_gather_indices(mesh_indices, 10, 3, visible, 0, gathered, 10));
+
 	/* A NaN position and an infinite UV must fail even under fast math. */
 	bytes[1 + 2] = 0xc0;
 	bytes[1 + 3] = 0x7f;

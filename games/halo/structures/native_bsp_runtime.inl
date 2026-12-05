@@ -17,6 +17,7 @@ struct native_bsp_mesh
 {
 	const struct structure_material *material;
 	gpu_buffer vertices, indices;
+	uint16_t *cpu_indices;
 	uint32_t first_surface, surface_count;
 };
 
@@ -28,11 +29,38 @@ static struct
 	bool announced_draw;
 } native_bsp;
 
+enum native_bsp_draw_result
+{
+	NATIVE_BSP_UNBUFFERED, NATIVE_BSP_DRAW_REJECTED, NATIVE_BSP_ENCODED, NATIVE_BSP_STREAMED,
+	NATIVE_BSP_RESULT_COUNT,
+};
+
+static struct
+{
+	uint32_t chunks, triangles;
+} native_bsp_coverage[NATIVE_BSP_RESULT_COUNT];
+
 static struct
 {
 	const struct native_bsp_mesh *mesh;
+	const long *sparse_surfaces; /* borrowed for the duration of the lightmap callback */
 	uint32_t first, count;
+	enum native_bsp_draw_result result;
 } native_bsp_draw_selection;
+
+static uint16_t native_bsp_sparse_indices[MAXIMUM_RENDERED_ENVIRONMENT_SURFACES * 3];
+
+void structure_render_native_bsp_report(void)
+{
+	if (!native_bsp.count)
+		return;
+	fprintf(stderr, "Metal native BSP: opaque lightmap pass (chunks/triangles): "
+		"persistent=%u/%u streamed=%u/%u unbuffered=%u/%u draw-rejected=%u/%u\n",
+		native_bsp_coverage[NATIVE_BSP_ENCODED].chunks, native_bsp_coverage[NATIVE_BSP_ENCODED].triangles,
+		native_bsp_coverage[NATIVE_BSP_STREAMED].chunks, native_bsp_coverage[NATIVE_BSP_STREAMED].triangles,
+		native_bsp_coverage[NATIVE_BSP_UNBUFFERED].chunks, native_bsp_coverage[NATIVE_BSP_UNBUFFERED].triangles,
+		native_bsp_coverage[NATIVE_BSP_DRAW_REJECTED].chunks, native_bsp_coverage[NATIVE_BSP_DRAW_REJECTED].triangles);
+}
 
 static bool native_bsp_contains(const void *base, size_t size, const void *data, size_t bytes)
 {
@@ -61,6 +89,7 @@ void structure_render_native_bsp_dispose(void)
 	{
 		metal_bsp_buffer_destroy(native_bsp.meshes[i].vertices);
 		metal_bsp_buffer_destroy(native_bsp.meshes[i].indices);
+		free(native_bsp.meshes[i].cpu_indices);
 	}
 	fprintf(stderr, "Metal native BSP: released %u meshes\n", native_bsp.count);
 	memset(&native_bsp, 0, sizeof(native_bsp));
@@ -125,9 +154,11 @@ void structure_render_native_bsp_load(const struct structure_bsp *bsp, const voi
 			uint32_t vertex_bytes = source.vertex_count * sizeof(struct halo_bsp_mesh_vertex);
 			uint32_t index_count = source.material_surface_count * 3;
 			uint32_t index_bytes = index_count * sizeof(uint16_t);
-			if (vertex_bytes + index_bytes > NATIVE_BSP_BYTE_LIMIT - decoded_bytes)
+			/* Count both copies of the indices against the load budget. */
+			uint32_t mesh_bytes = vertex_bytes + 2 * index_bytes;
+			if (mesh_bytes > NATIVE_BSP_BYTE_LIMIT - decoded_bytes)
 				goto finished;
-			decoded_bytes += vertex_bytes + index_bytes;
+			decoded_bytes += mesh_bytes;
 			struct halo_bsp_mesh_vertex *vertices = malloc(vertex_bytes);
 			uint16_t *indices = malloc(index_bytes);
 			gpu_buffer vertex_buffer = 0, index_buffer = 0;
@@ -138,15 +169,15 @@ void structure_render_native_bsp_load(const struct structure_bsp *bsp, const voi
 				if (vertex_buffer)
 					index_buffer = metal_bsp_buffer_create(indices, index_bytes);
 			}
-			free(indices);
 			free(vertices);
 			if (!index_buffer)
 			{
+				free(indices);
 				metal_bsp_buffer_destroy(vertex_buffer);
 				continue;
 			}
 			native_bsp.meshes[native_bsp.count++] = (struct native_bsp_mesh){
-				material, vertex_buffer, index_buffer, first, source.material_surface_count,
+				material, vertex_buffer, index_buffer, indices, first, source.material_surface_count,
 			};
 			native_bsp.surface_slot[first] = (uint16_t)native_bsp.count;
 			used_bytes += vertex_bytes + index_bytes;
@@ -159,6 +190,7 @@ finished:
 static void native_bsp_select(const struct structure_material *material, const long *surfaces, short count)
 {
 	native_bsp_draw_selection.mesh = NULL;
+	native_bsp_draw_selection.result = NATIVE_BSP_UNBUFFERED;
 	if (!native_bsp.count || count <= 0 || material->first_surface_index < 0 ||
 		material->first_surface_index >= MAXIMUM_SURFACES_PER_STRUCTURE)
 		return;
@@ -169,24 +201,52 @@ static void native_bsp_select(const struct structure_material *material, const l
 	if (mesh->material != material || surfaces[0] < (long)mesh->first_surface)
 		return;
 	uint32_t first = (uint32_t)surfaces[0] - mesh->first_surface;
-	if (first >= mesh->surface_count || (uint32_t)count > mesh->surface_count - first)
+	if (first >= mesh->surface_count)
 		return;
-	/* Preserve order and visibility exactly. Sparse/duplicate selections fall
-	   back as a whole instead of mixing native and legacy submissions. */
-	for (short i = 1; i < count; ++i)
+	/* Use the immutable GPU indices if the entire selection is a run.
+	   Otherwise gather from the validated CPU copy without reordering. */
+	const long *sparse = (uint32_t)count > mesh->surface_count - first ? surfaces : NULL;
+	for (short i = 1; !sparse && i < count; ++i)
 		if (surfaces[i] != surfaces[0] + i)
-			return;
+			sparse = surfaces;
 	native_bsp_draw_selection.mesh = mesh;
+	native_bsp_draw_selection.sparse_surfaces = sparse;
 	native_bsp_draw_selection.first = first * 3;
 	native_bsp_draw_selection.count = (uint32_t)count * 3;
+	native_bsp_draw_selection.result = NATIVE_BSP_DRAW_REJECTED;
+}
+
+static void native_bsp_finish(short count)
+{
+	native_bsp_draw_selection.mesh = NULL;
+	if (!native_bsp.count || count <= 0)
+		return;
+	enum native_bsp_draw_result result = native_bsp_draw_selection.result;
+	native_bsp_coverage[result].chunks++;
+	native_bsp_coverage[result].triangles += (uint32_t)count;
 }
 
 bool structure_render_native_lightmap_draw(void)
 {
 	const struct native_bsp_mesh *mesh = native_bsp_draw_selection.mesh;
-	if (!mesh || !metal_bsp_draw(mesh->vertices, mesh->indices,
-		native_bsp_draw_selection.first, native_bsp_draw_selection.count))
+	if (!mesh)
 		return false;
+	uint32_t first = native_bsp_draw_selection.first;
+	const uint16_t *streamed = NULL;
+	gpu_buffer index_buffer = mesh->indices;
+	if (native_bsp_draw_selection.sparse_surfaces)
+	{
+		if (!halo_bsp_mesh_gather_indices(mesh->cpu_indices, mesh->first_surface, mesh->surface_count,
+			native_bsp_draw_selection.sparse_surfaces, native_bsp_draw_selection.count / 3,
+			native_bsp_sparse_indices, sizeof(native_bsp_sparse_indices) / sizeof(*native_bsp_sparse_indices)))
+			return false;
+		streamed = native_bsp_sparse_indices;
+		index_buffer = 0;
+		first = 0;
+	}
+	if (!metal_bsp_draw(mesh->vertices, index_buffer, first, streamed, native_bsp_draw_selection.count))
+		return false;
+	native_bsp_draw_selection.result = streamed ? NATIVE_BSP_STREAMED : NATIVE_BSP_ENCODED;
 	if (!native_bsp.announced_draw)
 	{
 		fprintf(stderr, "Metal native BSP: encoded opaque lightmap draw (%u triangles)\n",

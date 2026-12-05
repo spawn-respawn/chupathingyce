@@ -8,6 +8,8 @@ gpu_buffer metal_bsp_buffer_create(const void *data, uint32_t bytes);
 void metal_bsp_buffer_destroy(gpu_buffer buffer);
 bool metal_bsp_encode(const struct gpu_draw *draw, const struct gpu_constant_store *constants,
 	const struct gpu_uniforms *uniforms);
+/* Supply either a persistent index buffer or CPU indices for one transient
+ * upload. The latter must stay valid until this call returns. */
 bool metal_bsp_draw(gpu_buffer vertices, gpu_buffer indices,
-	uint32_t first_index, uint32_t index_count);
+	uint32_t first_index, const uint16_t *streamed_indices, uint32_t index_count);
 #endif

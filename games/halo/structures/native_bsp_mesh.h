@@ -39,4 +39,12 @@ bool halo_bsp_mesh_compile(const struct halo_bsp_mesh_source *source,
 	struct halo_bsp_mesh_vertex *vertices, size_t vertex_capacity,
 	uint16_t *indices, size_t index_capacity);
 
+/* Gather triples from a compiled mesh into the caller's separate index span.
+ * The source has material_surface_count triples. IDs are absolute BSP surface
+ * IDs. Order and duplicates are kept; discard the output on failure. */
+bool halo_bsp_mesh_gather_indices(const uint16_t *mesh_indices,
+	uint32_t first_surface, uint32_t material_surface_count,
+	const int32_t *visible_surfaces, size_t visible_count,
+	uint16_t *indices, size_t index_capacity);
+
 #endif

@@ -336,6 +336,9 @@ symbols in this file:
 #include "cseries/profile.h"
 #include "cseries/cseries_windows.h"
 #include "main.h"
+#ifdef HALO_MACOS_METAL_EXPERIMENTAL
+#include "structures/native_bsp_runtime.h"
+#endif
 #include "mcc_skulls.h" /* port: MCC's skulls on MCC maps */
 #include "real_math.h"
 #include "game.h"
@@ -4951,6 +4954,9 @@ void main_loop(
 						regression_shot = TRUE;
 						captured = TRUE;
 						void platform_log(const char *format, ...);
+#ifdef HALO_MACOS_METAL_EXPERIMENTAL
+						structure_render_native_bsp_report();
+#endif
 						platform_log("renderer regression capture tick %ld", tick);
 					}
 				}
