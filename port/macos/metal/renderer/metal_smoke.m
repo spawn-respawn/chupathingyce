@@ -2,60 +2,44 @@
 #import <Foundation/Foundation.h>
 #import <Metal/Metal.h>
 #include <stdio.h>
+#import "metal_bsp_opaque.h"
 #include "../../../../games/halo/structures/native_bsp_mesh.h"
 
 /* Build selection is enforced by generate_macos_metal_build; this executable
    is never linked into halo, even when the development flag is enabled. */
 
-static id<MTLRenderPipelineState> make_pipeline(id<MTLDevice> device)
+static id<MTLTexture> material_texture(id<MTLDevice> device, const unsigned char pixels[8])
 {
-    NSString *source = @"#include <metal_stdlib>\n"
-        "using namespace metal;\n"
-        "struct MeshVertex { float3 position [[attribute(0)]]; float2 uv [[attribute(1)]]; };\n"
-        "struct RasterVertex { float4 position [[position]]; float2 uv; };\n"
-        "vertex RasterVertex smoke_vertex(MeshVertex in [[stage_in]]) {\n"
-        "  return { float4(in.position, 1), in.uv };\n"
-        "}\n"
-        "fragment float4 smoke_fragment(RasterVertex in [[stage_in]]) {\n"
-        "  return float4(in.uv, 0.75, 1);\n"
-        "}\n";
-    NSError *error = nil;
-    id<MTLLibrary> library = [device newLibraryWithSource:source options:nil error:&error];
-    if (!library) {
-        fprintf(stderr, "Metal shader compilation failed: %s\n", error.description.UTF8String);
-        return nil;
-    }
-    MTLRenderPipelineDescriptor *description = [MTLRenderPipelineDescriptor new];
-    description.vertexFunction = [library newFunctionWithName:@"smoke_vertex"];
-    description.fragmentFunction = [library newFunctionWithName:@"smoke_fragment"];
-    description.colorAttachments[0].pixelFormat = MTLPixelFormatBGRA8Unorm;
-    MTLVertexDescriptor *layout = [MTLVertexDescriptor vertexDescriptor];
-    layout.attributes[0].format = MTLVertexFormatFloat3;
-    layout.attributes[0].offset = offsetof(struct halo_bsp_mesh_vertex, position);
-    layout.attributes[1].format = MTLVertexFormatFloat2;
-    layout.attributes[1].offset = offsetof(struct halo_bsp_mesh_vertex, uv);
-    layout.layouts[0].stride = sizeof(struct halo_bsp_mesh_vertex);
-    description.vertexDescriptor = layout;
-    id<MTLRenderPipelineState> pipeline = [device newRenderPipelineStateWithDescriptor:description error:&error];
-    if (!pipeline)
-        fprintf(stderr, "Metal pipeline creation failed: %s\n", error.description.UTF8String);
-    return pipeline;
+    MTLTextureDescriptor *description = [MTLTextureDescriptor
+        texture2DDescriptorWithPixelFormat:MTLPixelFormatRGBA8Unorm width:2 height:1 mipmapped:NO];
+    description.storageMode = MTLStorageModeShared;
+    description.usage = MTLTextureUsageShaderRead;
+    id<MTLTexture> texture = [device newTextureWithDescriptor:description];
+    [texture replaceRegion:MTLRegionMake2D(0,0,2,1) mipmapLevel:0 withBytes:pixels bytesPerRow:8];
+    return texture;
 }
 
-static BOOL render_and_check(id<MTLDevice> device, id<MTLRenderPipelineState> pipeline)
+static BOOL render_and_check(id<MTLDevice> device, HaloMetalBspOpaque *material)
 {
     /* A synthetic normalized BSP material: vertex zero is unused and the
        selected surface is not the first in the BSP. All UVs are (0.25, 0.5).
        macOS is little-endian, like these float/packed-vector records. */
-    static const uint32_t payload[4][8] = {
-        {0},
-        {0xbf800000, 0xbf800000, 0, 0, 0, 0, 0x3e800000, 0x3f000000},
-        {0x40400000, 0xbf800000, 0, 0, 0, 0, 0x3e800000, 0x3f000000},
-        {0xbf800000, 0x40400000, 0, 0, 0, 0, 0x3e800000, 0x3f000000},
+    static const struct {
+        uint32_t environment[4][8];
+        uint32_t lightmap[4][2];
+    } payload = {
+        .environment = {
+            {0},
+            {0xbf800000, 0xbf800000, 0, 0, 0, 0, 0x3e800000, 0x3f000000},
+            {0x40400000, 0xbf800000, 0, 0, 0, 0, 0x3e800000, 0x3f000000},
+            {0xbf800000, 0x40400000, 0, 0, 0, 0, 0x3e800000, 0x3f000000},
+        },
+        /* Lightmap u near 0.75 selects the other texel. */
+        .lightmap = {{0,0}, {0,0x3fff5fff}, {0,0x3fff5fff}, {0,0x3fff5fff}},
     };
     static const uint16_t surfaces[2][3] = {{0,0,0}, {1,2,3}};
     const struct halo_bsp_mesh_source source = {
-        .vertex_data = payload, .vertex_bytes = sizeof(payload), .vertex_count = 4,
+        .vertex_data = &payload, .vertex_bytes = sizeof(payload), .vertex_count = 4, .lightmap_vertex_count = 4,
         .surfaces = surfaces, .surface_bytes = sizeof(surfaces), .surface_count = 2,
         .first_surface = 1, .material_surface_count = 1,
     };
@@ -76,11 +60,15 @@ static BOOL render_and_check(id<MTLDevice> device, id<MTLRenderPipelineState> pi
     description.storageMode = MTLStorageModePrivate;
     description.usage = MTLTextureUsageRenderTarget;
     id<MTLTexture> texture = [device newTextureWithDescriptor:description];
+    description.pixelFormat = MTLPixelFormatDepth32Float;
+    id<MTLTexture> depth = [device newTextureWithDescriptor:description];
+    id<MTLTexture> base = material_texture(device, (const unsigned char[]){128,128,192,255, 255,0,255,255});
+    id<MTLTexture> light = material_texture(device, (const unsigned char[]){0,255,0,255, 128,255,255,255});
     id<MTLBuffer> readback = [device newBufferWithLength:row_bytes * height
         options:MTLResourceStorageModeShared];
     id<MTLCommandQueue> queue = [device newCommandQueue];
     id<MTLCommandBuffer> command = [queue commandBuffer];
-    if (!vertex_buffer || !index_buffer || !texture || !readback || !command) {
+    if (!vertex_buffer || !index_buffer || !texture || !depth || !base || !light || !readback || !command) {
         fprintf(stderr, "Metal resource allocation failed\n");
         return NO;
     }
@@ -88,13 +76,20 @@ static BOOL render_and_check(id<MTLDevice> device, id<MTLRenderPipelineState> pi
     pass.colorAttachments[0].texture = texture;
     pass.colorAttachments[0].loadAction = MTLLoadActionClear;
     pass.colorAttachments[0].storeAction = MTLStoreActionStore;
+    pass.depthAttachment.texture = depth;
+    pass.depthAttachment.loadAction = MTLLoadActionClear;
+    pass.depthAttachment.clearDepth = 1.0;
     id<MTLRenderCommandEncoder> render = [command renderCommandEncoderWithDescriptor:pass];
     if (!render) return NO;
-    [render setRenderPipelineState:pipeline];
-    [render setVertexBuffer:vertex_buffer offset:0 atIndex:0];
-    [render drawIndexedPrimitives:MTLPrimitiveTypeTriangle indexCount:3
-        indexType:MTLIndexTypeUInt16 indexBuffer:index_buffer indexBufferOffset:0];
+    float clip[16] = {1,0,0,0, 0,1,0,0, 0,0,1,0, 0,0,0.25f,1};
+    BOOL drawn = [material draw:render vertices:vertex_buffer indices:index_buffer firstIndex:0
+        indexCount:3 baseTexture:base lightmap:light clipFromWorld:clip];
+    /* A different color behind the first draw must fail the depth test. */
+    clip[14] = 0.75f;
+    drawn = drawn && [material draw:render vertices:vertex_buffer indices:index_buffer firstIndex:0
+        indexCount:3 baseTexture:light lightmap:base clipFromWorld:clip];
     [render endEncoding];
+    if (!drawn) return NO;
     id<MTLBlitCommandEncoder> blit = [command blitCommandEncoder];
     if (!blit) return NO;
     [blit copyFromTexture:texture sourceSlice:0 sourceLevel:0 sourceOrigin:MTLOriginMake(0,0,0)
@@ -137,9 +132,17 @@ int main(void)
             fprintf(stderr, "No Metal device available\n");
             return 1;
         }
-        id<MTLRenderPipelineState> pipeline = make_pipeline(device);
-        if (!pipeline || !render_and_check(device, pipeline)) return 1;
-        printf("Metal smoke test passed on %s (BSP mesh, indexed draw, GPU readback)\n", device.name.UTF8String);
+        NSError *error = nil;
+        HaloMetalBspOpaque *material = [[HaloMetalBspOpaque alloc] initWithDevice:device
+            colorFormat:MTLPixelFormatBGRA8Unorm depthFormat:MTLPixelFormatDepth32Float sampleCount:1 error:&error];
+        if (!material) {
+            fprintf(stderr, "Native BSP material pipeline creation failed: %s\n",
+                error ? error.description.UTF8String : "invalid configuration");
+            return 1;
+        }
+        if (!render_and_check(device, material)) return 1;
+        printf("Metal smoke test passed on %s (lightmapped BSP material, depth, GPU readback)\n",
+            device.name.UTF8String);
         return 0;
     }
 }

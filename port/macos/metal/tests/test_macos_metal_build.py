@@ -30,6 +30,8 @@ class MetalBuildTests(TestCase):
         graph = self.graph(True)
         self.assertIn("build macos-metal-smoke: phony build/macos/metal-smoke", graph)
         self.assertIn("port/macos/metal/renderer/metal_smoke.m", graph)
+        self.assertIn("port/macos/metal/renderer/metal_bsp_opaque.m", graph)
+        self.assertNotIn("xbox_compat/", graph)
         self.assertIn(HALO_NATIVE_BSP_MESH.as_posix(), graph)
         self.assertNotIn(HALO_NATIVE_BSP_MESH, halo_sources())
         self.assertIn("-fobjc-arc", graph)
