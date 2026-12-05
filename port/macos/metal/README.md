@@ -212,7 +212,16 @@ build/macos/metal-smoke
 ```
 
 The smoke-test target exists only with `--macos-metal`. It is separate from the
-game and tests shader compilation, triangle rendering, and GPU readback.
+game and tests the first tag-to-Metal slice: compile a synthetic BSP material
+with [Halo's native mesh compiler](../../../games/halo/structures/native_bsp_mesh.h),
+upload the resulting vertex and index buffers, draw with handwritten MSL, and
+verify the pixels. It requires no game files and uses no D3D8 calls.
+
+Gameplay still uses the compatibility renderer. The next milestone is to feed
+the compiler bounded material spans from the loaded BSP and retain Metal mesh
+buffers for that BSP's lifetime. Start with an opaque material, keep Halo's
+visibility and the legacy fallback, and compare fixed-tick captures before
+moving more passes. The map format and serialized tag layouts stay unchanged.
 
 ### Automated image regression
 

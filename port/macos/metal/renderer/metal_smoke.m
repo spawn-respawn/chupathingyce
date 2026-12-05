@@ -2,6 +2,7 @@
 #import <Foundation/Foundation.h>
 #import <Metal/Metal.h>
 #include <stdio.h>
+#include "../../../../games/halo/structures/native_bsp_mesh.h"
 
 /* Build selection is enforced by generate_macos_metal_build; this executable
    is never linked into halo, even when the development flag is enabled. */
@@ -10,11 +11,14 @@ static id<MTLRenderPipelineState> make_pipeline(id<MTLDevice> device)
 {
     NSString *source = @"#include <metal_stdlib>\n"
         "using namespace metal;\n"
-        "vertex float4 smoke_vertex(uint i [[vertex_id]]) {\n"
-        "  const float2 p[3] = {float2(-1,-1), float2(3,-1), float2(-1,3)};\n"
-        "  return float4(p[i], 0, 1);\n"
+        "struct MeshVertex { float3 position [[attribute(0)]]; float2 uv [[attribute(1)]]; };\n"
+        "struct RasterVertex { float4 position [[position]]; float2 uv; };\n"
+        "vertex RasterVertex smoke_vertex(MeshVertex in [[stage_in]]) {\n"
+        "  return { float4(in.position, 1), in.uv };\n"
         "}\n"
-        "fragment float4 smoke_fragment() { return float4(0.25,0.5,0.75,1); }\n";
+        "fragment float4 smoke_fragment(RasterVertex in [[stage_in]]) {\n"
+        "  return float4(in.uv, 0.75, 1);\n"
+        "}\n";
     NSError *error = nil;
     id<MTLLibrary> library = [device newLibraryWithSource:source options:nil error:&error];
     if (!library) {
@@ -25,6 +29,13 @@ static id<MTLRenderPipelineState> make_pipeline(id<MTLDevice> device)
     description.vertexFunction = [library newFunctionWithName:@"smoke_vertex"];
     description.fragmentFunction = [library newFunctionWithName:@"smoke_fragment"];
     description.colorAttachments[0].pixelFormat = MTLPixelFormatBGRA8Unorm;
+    MTLVertexDescriptor *layout = [MTLVertexDescriptor vertexDescriptor];
+    layout.attributes[0].format = MTLVertexFormatFloat3;
+    layout.attributes[0].offset = offsetof(struct halo_bsp_mesh_vertex, position);
+    layout.attributes[1].format = MTLVertexFormatFloat2;
+    layout.attributes[1].offset = offsetof(struct halo_bsp_mesh_vertex, uv);
+    layout.layouts[0].stride = sizeof(struct halo_bsp_mesh_vertex);
+    description.vertexDescriptor = layout;
     id<MTLRenderPipelineState> pipeline = [device newRenderPipelineStateWithDescriptor:description error:&error];
     if (!pipeline)
         fprintf(stderr, "Metal pipeline creation failed: %s\n", error.description.UTF8String);
@@ -33,7 +44,31 @@ static id<MTLRenderPipelineState> make_pipeline(id<MTLDevice> device)
 
 static BOOL render_and_check(id<MTLDevice> device, id<MTLRenderPipelineState> pipeline)
 {
-    /* Fixed allocations and exactly one triangle: no caller-controlled sizes. */
+    /* A synthetic normalized BSP material: vertex zero is unused and the
+       selected surface is not the first in the BSP. All UVs are (0.25, 0.5).
+       macOS is little-endian, like these float/packed-vector records. */
+    static const uint32_t payload[4][8] = {
+        {0},
+        {0xbf800000, 0xbf800000, 0, 0, 0, 0, 0x3e800000, 0x3f000000},
+        {0x40400000, 0xbf800000, 0, 0, 0, 0, 0x3e800000, 0x3f000000},
+        {0xbf800000, 0x40400000, 0, 0, 0, 0, 0x3e800000, 0x3f000000},
+    };
+    static const uint16_t surfaces[2][3] = {{0,0,0}, {1,2,3}};
+    const struct halo_bsp_mesh_source source = {
+        .vertex_data = payload, .vertex_bytes = sizeof(payload), .vertex_count = 4,
+        .surfaces = surfaces, .surface_bytes = sizeof(surfaces), .surface_count = 2,
+        .first_surface = 1, .material_surface_count = 1,
+    };
+    struct halo_bsp_mesh_vertex vertices[4];
+    uint16_t indices[3];
+    if (!halo_bsp_mesh_compile(&source, vertices, 4, indices, 3)) {
+        fprintf(stderr, "BSP mesh compilation failed\n");
+        return NO;
+    }
+    id<MTLBuffer> vertex_buffer = [device newBufferWithBytes:vertices length:sizeof(vertices)
+        options:MTLResourceStorageModeShared];
+    id<MTLBuffer> index_buffer = [device newBufferWithBytes:indices length:sizeof(indices)
+        options:MTLResourceStorageModeShared];
     const NSUInteger width = 16, height = 16, row_bytes = 64;
     MTLTextureDescriptor *description = [MTLTextureDescriptor
         texture2DDescriptorWithPixelFormat:MTLPixelFormatBGRA8Unorm
@@ -45,7 +80,7 @@ static BOOL render_and_check(id<MTLDevice> device, id<MTLRenderPipelineState> pi
         options:MTLResourceStorageModeShared];
     id<MTLCommandQueue> queue = [device newCommandQueue];
     id<MTLCommandBuffer> command = [queue commandBuffer];
-    if (!texture || !readback || !command) {
+    if (!vertex_buffer || !index_buffer || !texture || !readback || !command) {
         fprintf(stderr, "Metal resource allocation failed\n");
         return NO;
     }
@@ -56,7 +91,9 @@ static BOOL render_and_check(id<MTLDevice> device, id<MTLRenderPipelineState> pi
     id<MTLRenderCommandEncoder> render = [command renderCommandEncoderWithDescriptor:pass];
     if (!render) return NO;
     [render setRenderPipelineState:pipeline];
-    [render drawPrimitives:MTLPrimitiveTypeTriangle vertexStart:0 vertexCount:3];
+    [render setVertexBuffer:vertex_buffer offset:0 atIndex:0];
+    [render drawIndexedPrimitives:MTLPrimitiveTypeTriangle indexCount:3
+        indexType:MTLIndexTypeUInt16 indexBuffer:index_buffer indexBufferOffset:0];
     [render endEncoding];
     id<MTLBlitCommandEncoder> blit = [command blitCommandEncoder];
     if (!blit) return NO;
@@ -102,7 +139,7 @@ int main(void)
         }
         id<MTLRenderPipelineState> pipeline = make_pipeline(device);
         if (!pipeline || !render_and_check(device, pipeline)) return 1;
-        printf("Metal smoke test passed on %s (shader, triangle, GPU readback)\n", device.name.UTF8String);
+        printf("Metal smoke test passed on %s (BSP mesh, indexed draw, GPU readback)\n", device.name.UTF8String);
         return 0;
     }
 }

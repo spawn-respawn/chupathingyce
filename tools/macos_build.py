@@ -36,6 +36,7 @@ from .lp64_build import (
 )
 from .metal_manifest import MAC_DIRS, MANIFEST, Manifest, ManifestError, drift, load, structure_problems
 from .ninja_syntax import Writer
+from .source_layout import HALO_NATIVE_BSP_MESH
 from .version import version
 
 PORT_DIR = Path("port/macos")
@@ -121,10 +122,11 @@ def generate_macos_metal_build(n: Writer, sln: Any, architectures: list[str]) ->
         return
     build_dir = sln.build_dir / "macos"
     source = METAL_DIR / "renderer" / "metal_smoke.m"
+    bsp_mesh = HALO_NATIVE_BSP_MESH
     n.rule(
         name="macos_metal_smoke",
         command=("clang $target -std=gnu11 -fobjc-arc -Wall -Wextra -Werror "
-                 "-DHALO_MACOS_METAL_EXPERIMENTAL=1 $in -framework Foundation "
+                 "-DHALO_MACOS_METAL_EXPERIMENTAL=1 -Iengine $in -framework Foundation "
                  "-framework Metal -o $out"),
         description="MACOS METAL SMOKE $out",
     )
@@ -132,7 +134,8 @@ def generate_macos_metal_build(n: Writer, sln: Any, architectures: list[str]) ->
     output = build_dir / "metal-smoke"
     for arch in architectures:
         executable = output if len(architectures) == 1 else build_dir / f"metal-smoke-{arch}"
-        n.build(outputs=executable, rule="macos_metal_smoke", inputs=source,
+        n.build(outputs=executable, rule="macos_metal_smoke", inputs=[source, bsp_mesh],
+                implicit=[bsp_mesh.with_suffix(".h"), Path("engine/assets/content_bytes.h")],
                 variables={"target": f"--target={arch}-apple-macos{MACOS_MINIMUM}"})
         slices.append(executable)
     if len(architectures) > 1:
