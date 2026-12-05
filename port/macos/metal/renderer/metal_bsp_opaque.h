@@ -17,6 +17,8 @@
     vertices:(id<MTLBuffer>)vertices indices:(id<MTLBuffer>)indices
     firstIndex:(NSUInteger)firstIndex indexCount:(NSUInteger)indexCount
     baseTexture:(id<MTLTexture>)baseTexture lightmap:(id<MTLTexture>)lightmap
-    clipFromWorld:(const float *)clipFromWorld;
+    detail:(id<MTLTexture>)detail micro:(id<MTLTexture>)micro
+    bump:(id<MTLTexture>)bump materialParams:(const float *)materialParams clipFromWorld:(const float *)clipFromWorld
+    viewportScale:(const float *)viewportScale;
 @end
 #endif

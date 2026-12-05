@@ -266,6 +266,20 @@ phases. Neither edits map tags. Both compare native and legacy draws of the
 same fixture and require native effect triangles with zero fallback at
 capture. The log reports persistent and streamed triangles per pass.
 
+### Stock Blood Gulch opaque material preview
+
+Run the same comparison with `--case gameplay-native-opaque`. The runner
+enables `HALO_METAL_NATIVE_OPAQUE=1` only for the native capture and requires
+a nonzero handwritten-MSL triangle count. The preview replaces the lightmap
+and diffuse draws for one visible stock `cap_cliff01b` chunk. It loads the
+authored base, primary detail, micro-detail, indexed bump, and baked lightmap
+through the map cache, with the stock mip limits and trilinear sampling. The
+shader evaluates the bump/lightmap and detail combiners; it normalizes the
+incident vector directly instead of sampling the legacy normalization cube.
+The preview uses the logical viewport for the half-pixel offset so the existing
+fog pass can depth-match it. Other chunks and passes still use the legacy
+material path, and ordinary gameplay never enables the preview.
+
 ### Automated image regression
 
 ```sh

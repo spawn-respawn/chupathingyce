@@ -3,6 +3,7 @@
 #include "native_bsp_mesh.h"
 #include "metal_bsp.h"
 #include "bitmaps/bitmap_group.h"
+#include "bitmaps/bitmaps.h"
 #include "cache/cache_files.h"
 #include "main/main.h"
 #include "tag_files/tag_files.h"
@@ -83,7 +84,8 @@ static struct
 {
 	bool enabled, attempted, drawn;
 	const struct native_bsp_mesh *mesh;
-	gpu_texture base, light;
+	gpu_texture base, light, detail, micro, bump;
+	float params[8];
 	uint32_t triangles;
 } native_bsp_opaque;
 
@@ -159,6 +161,12 @@ void structure_render_native_bsp_dispose(void)
 		gpu_texture_destroy(native_bsp_opaque.base);
 	if (native_bsp_opaque.light)
 		gpu_texture_destroy(native_bsp_opaque.light);
+	if (native_bsp_opaque.detail)
+		gpu_texture_destroy(native_bsp_opaque.detail);
+	if (native_bsp_opaque.micro)
+		gpu_texture_destroy(native_bsp_opaque.micro);
+	if (native_bsp_opaque.bump)
+		gpu_texture_destroy(native_bsp_opaque.bump);
 	native_bsp_opaque = (typeof(native_bsp_opaque)){0};
 	if (!native_bsp.count)
 		return;
@@ -303,23 +311,39 @@ static void native_bsp_select(enum native_bsp_pass pass, const struct structure_
 	native_bsp_draw_selection.result = NATIVE_BSP_DRAW_REJECTED;
 }
 
-/* Stock fixture formats: BC1 base color and Morton RGB565 lightmap. Read
- * through the same cache file service as the game, not its D3D texture cache. */
+/* Read the authored mip chain through the map cache, not the D3D texture
+ * cache. BC1 blocks are packed by row; RGB565 lightmaps and P8 bump maps
+ * are Morton-ordered. */
 static gpu_texture native_bsp_bitmap(const struct bitmap_data *bitmap, bool lightmap)
 {
 	if (!bitmap || bitmap->type != 0 || bitmap->depth != 1 || bitmap->width <= 0 ||
-		bitmap->height <= 0 || bitmap->width > 1024 || bitmap->height > 1024 || bitmap->pixels_offset < 0)
+		bitmap->height <= 0 || bitmap->width > 1024 || bitmap->height > 1024 ||
+		bitmap->pixels_offset < 0 || bitmap->mipmap_count < 0 || bitmap->mipmap_count > 10)
 		return 0;
-	if (lightmap ? bitmap->format != 6 || !(bitmap->flags & 8) : bitmap->format != 14 || !(bitmap->flags & 2))
+	const bool bump = bitmap->format == 17 && !lightmap;
+	if (lightmap ? bitmap->format != 6 || !(bitmap->flags & 8) :
+		bump ? !(bitmap->flags & 8) : bitmap->format != 14 || !(bitmap->flags & 2))
 		return 0;
 	uint32_t width = bitmap->width, height = bitmap->height;
-	uint32_t bytes = lightmap ? width * height * 2 : ((width + 3) / 4) * ((height + 3) / 4) * 8;
+	uint32_t levels = 1;
+	/* Stock Xbox BC1 chains stop when the larger axis reaches one block. */
+	for (uint32_t max = width > height ? width : height;
+		levels <= (uint32_t)bitmap->mipmap_count && max > (lightmap || bump ? 1u : 4u); max /= 2)
+		++levels;
+	uint32_t bytes = 0, sizes[11], w = width, h = height;
+	for (uint32_t i = 0; i < levels; ++i)
+	{
+		sizes[i] = lightmap ? w * h * 2 : bump ? w * h : ((w + 3) / 4) * ((h + 3) / 4) * 8;
+		bytes += sizes[i];
+		if (i + 1 < levels && w == 1 && h == 1)
+			return 0;
+		w = w > 1 ? w / 2 : 1;
+		h = h > 1 ? h / 2 : 1;
+	}
 	if (bitmap->pixels_size < (int32_t)bytes)
 		return 0;
-	/* cache_file_read rounds up to a full Xbox sector. */
-	void *packed = malloc((bytes + 511) & ~511u);
-	uint32_t pixel_bytes = width * height * 4;
-	void *pixels = malloc(pixel_bytes);
+	unsigned char *packed = malloc((bytes + 511) & ~511u);
+	void *pixels = malloc(width * height * 4);
 	gpu_texture texture = 0;
 	if (packed && pixels)
 	{
@@ -328,17 +352,32 @@ static gpu_texture native_bsp_bitmap(const struct bitmap_data *bitmap, bool ligh
 		while (!*(volatile boolean *)&completed)
 			SwitchToThread();
 		CACHE_FILE_READ_SEEN();
-		const struct chupa_texel_layout layout = {CHUPA_TEXEL_R5G6B5, width, height, 1, CHUPA_TEXEL_MORTON, 0};
-		if (completed == TRUE && (lightmap ? chupa_texel_decode(&layout, packed, bytes, NULL, 0, pixels, pixel_bytes) :
-			chupa_bc_decode(CHUPA_BC1, width, height, 1, packed, bytes, pixels, pixel_bytes)))
-		{
-			const struct gpu_texture_description description = {
-				.type = GPU_TEXTURE_2D, .format = GPU_FORMAT_BGRA8,
-				.width = width, .height = height, .depth = 1, .levels = 1,
-			};
+		const struct gpu_texture_description description = {
+			.type = GPU_TEXTURE_2D, .format = GPU_FORMAT_BGRA8,
+			.width = width, .height = height, .depth = 1, .levels = levels,
+		};
+		if (completed == TRUE)
 			texture = gpu_texture_create(&description);
-			if (texture)
-				gpu_texture_upload(texture, 0, 0, pixels, pixel_bytes);
+		uint32_t offset = 0;
+		w = width;
+		h = height;
+		for (uint32_t i = 0; texture && i < levels; ++i)
+		{
+			uint32_t pixel_bytes = w * h * 4;
+			const struct chupa_texel_layout layout = {bump ? CHUPA_TEXEL_P8 : CHUPA_TEXEL_R5G6B5,
+				w, h, 1, CHUPA_TEXEL_MORTON, 0};
+			if (!(lightmap || bump ? chupa_texel_decode(&layout, packed + offset, sizes[i],
+				bump ? global_vector_palette : NULL, bump ? sizeof(global_vector_palette) : 0, pixels, pixel_bytes) :
+				chupa_bc_decode(CHUPA_BC1, w, h, 1, packed + offset, sizes[i], pixels, pixel_bytes)))
+			{
+				gpu_texture_destroy(texture);
+				texture = 0;
+				break;
+			}
+			gpu_texture_upload(texture, 0, i, pixels, pixel_bytes);
+			offset += sizes[i];
+			w = w > 1 ? w / 2 : 1;
+			h = h > 1 ? h / 2 : 1;
 		}
 	}
 	free(pixels);
@@ -365,37 +404,55 @@ static bool native_bsp_try_opaque(const struct shader *shader, const struct bitm
 		const char *name = tag_get_name(mesh->material->shader.index);
 		if (!name || strcmp(name, "levels\\test\\bloodgulch\\shaders\\cap_cliff01b"))
 			return false;
-		struct tag_reference base;
-		memcpy(&base, (const unsigned char *)shader + 0x88, sizeof(base));
-		if (base.group_tag != BITMAP_GROUP_TAG || base.index == NONE)
+		struct tag_reference base, detail, micro, bump;
+		const unsigned char *tag = (const unsigned char *)shader;
+		memcpy(&base, tag + 0x88, sizeof(base));
+		memcpy(&detail, tag + 0xb8, sizeof(detail));
+		memcpy(&micro, tag + 0xfc, sizeof(micro));
+		memcpy(&bump, tag + 0x128, sizeof(bump));
+		float *params = native_bsp_opaque.params;
+		memcpy(params, tag + 0xb4, sizeof(float));
+		memcpy(params + 1, tag + 0xf8, sizeof(float));
+		memcpy(params + 2, tag + 0x138, 2 * sizeof(float));
+		memcpy(params + 4, tag + 0x10c, 3 * sizeof(float));
+		if (base.group_tag != BITMAP_GROUP_TAG || base.index == NONE ||
+			detail.group_tag != BITMAP_GROUP_TAG || detail.index == NONE ||
+			micro.group_tag != BITMAP_GROUP_TAG || micro.index == NONE ||
+			bump.group_tag != BITMAP_GROUP_TAG || bump.index == NONE ||
+			!(params[0] > 0 && params[0] <= 128) || !(params[1] > 0 && params[1] <= 128))
 			return false;
 		native_bsp_opaque.attempted = true;
 		native_bsp_opaque.mesh = mesh;
 		native_bsp_opaque.base = native_bsp_bitmap(bitmap_group_try_and_get_bitmap(base.index, mesh->material->permutation_index), false);
 		native_bsp_opaque.light = native_bsp_bitmap(lightmap, true);
+		native_bsp_opaque.detail = native_bsp_bitmap(bitmap_group_try_and_get_bitmap(detail.index, 0), false);
+		native_bsp_opaque.micro = native_bsp_bitmap(bitmap_group_try_and_get_bitmap(micro.index, 0), false);
+		native_bsp_opaque.bump = native_bsp_bitmap(bitmap_group_try_and_get_bitmap(bump.index, 0), false);
 		fprintf(stderr, "Metal native opaque: %s at surface %u (%s)\n", name, mesh->first_surface,
-			native_bsp_opaque.base && native_bsp_opaque.light ? "textures loaded" : "unsupported textures");
+			native_bsp_opaque.base && native_bsp_opaque.light && native_bsp_opaque.detail && native_bsp_opaque.micro &&
+			native_bsp_opaque.bump ? "textures loaded" : "unsupported textures");
 	}
-	if (native_bsp_opaque.mesh != mesh || !native_bsp_opaque.base || !native_bsp_opaque.light)
+	if (native_bsp_opaque.mesh != mesh || !native_bsp_opaque.base || !native_bsp_opaque.light ||
+		!native_bsp_opaque.detail || !native_bsp_opaque.micro || !native_bsp_opaque.bump)
 		return false;
 	const struct render_frustum *frustum = &global_window_parameters.frustum;
 	if (!frustum->projection_valid)
 		return false;
-	const real_matrix4x3 *view = &frustum->world_to_view;
-	const float columns[4][4] = {
-		{view->forward.i * view->scale, view->forward.j * view->scale, view->forward.k * view->scale, 0},
-		{view->left.i * view->scale, view->left.j * view->scale, view->left.k * view->scale, 0},
-		{view->up.i * view->scale, view->up.j * view->scale, view->up.k * view->scale, 0},
-		{view->position.x, view->position.y, view->position.z, 1},
-	};
-	float clip[4][4] = {{0}};
+	/* Keep the same operation order as the other world passes: the fog
+	 * pass tests depth for equality against the lightmap pass. */
+	float clip[4][4];
 	for (unsigned c = 0; c < 4; ++c)
 	{
 		for (unsigned r = 0; r < 4; ++r)
-			for (unsigned k = 0; k < 4; ++k)
-				clip[c][r] += frustum->projection_matrix[k][r] * columns[c][k];
-		clip[c][2] = (clip[c][3] - clip[c][2]) * 0.5f;
+		{
+			const float *n = frustum->world_to_view.n[r];
+			clip[c][r] = n[0] * frustum->projection_matrix[0][c] +
+				n[1] * frustum->projection_matrix[1][c] + n[2] * frustum->projection_matrix[2][c];
+		}
+		clip[c][3] += frustum->projection_matrix[3][c];
 	}
+	const rectangle2d *viewport = &global_window_parameters.camera.viewport_bounds;
+	const float logical_size[2] = {viewport->x1 - viewport->x0, viewport->y1 - viewport->y0};
 	const uint16_t *streamed = NULL;
 	uint32_t first = selection->first;
 	if (selection->sparse_surfaces)
@@ -408,7 +465,8 @@ static bool native_bsp_try_opaque(const struct shader *shader, const struct bitm
 		first = 0;
 	}
 	if (!metal_bsp_draw_opaque(mesh->vertices, mesh->indices, first, streamed, selection->count,
-		native_bsp_opaque.base, native_bsp_opaque.light, &clip[0][0]))
+		native_bsp_opaque.base, native_bsp_opaque.light, native_bsp_opaque.detail,
+		native_bsp_opaque.micro, native_bsp_opaque.bump, native_bsp_opaque.params, &clip[0][0], logical_size))
 		return false;
 	native_bsp_opaque.drawn = true;
 	native_bsp_opaque.triangles = selection->count / 3;

@@ -83,11 +83,13 @@ static BOOL render_and_check(id<MTLDevice> device, HaloMetalBspOpaque *material)
     if (!render) return NO;
     float clip[16] = {1,0,0,0, 0,1,0,0, 0,0,1,0, 0,0,0.25f,1};
     BOOL drawn = [material draw:render vertices:vertex_buffer indices:index_buffer firstIndex:0
-        indexCount:3 baseTexture:base lightmap:light clipFromWorld:clip];
+        indexCount:3 baseTexture:base lightmap:light detail:nil micro:nil bump:nil materialParams:NULL
+        clipFromWorld:clip viewportScale:NULL];
     /* A different color behind the first draw must fail the depth test. */
     clip[14] = 0.75f;
     drawn = drawn && [material draw:render vertices:vertex_buffer indices:index_buffer firstIndex:0
-        indexCount:3 baseTexture:light lightmap:base clipFromWorld:clip];
+        indexCount:3 baseTexture:light lightmap:base detail:nil micro:nil bump:nil materialParams:NULL
+        clipFromWorld:clip viewportScale:NULL];
     [render endEncoding];
     if (!drawn) return NO;
     id<MTLBlitCommandEncoder> blit = [command blitCommandEncoder];
