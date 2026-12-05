@@ -120,6 +120,7 @@ symbols in this file:
 
 #include "input/HaloAutoTest.h"
 #include "input.h"
+#include "input/stick_axis.h"
 #include "input/input_abstraction.h"
 #include "interface/player_ui.h"
 #include "main/console.h"
@@ -361,17 +362,7 @@ short fix_dead_zone(
 	short value,
 	short dead_range)
 {
-	if (value > dead_range)
-	{
-		return (short)((value - dead_range) * SHORT_MAX / (SHORT_MAX - dead_range));
-	}
-
-	if (value < -dead_range)
-	{
-		return (short)((value + dead_range) * SHORT_MIN / (SHORT_MIN + dead_range));
-	}
-
-	return 0;
+	return chupa_stick_dead_zone(value, dead_range);
 }
 
 void update_ticks(

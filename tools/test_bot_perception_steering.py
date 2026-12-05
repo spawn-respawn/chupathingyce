@@ -23,7 +23,7 @@ def function(source, name):
 
 
 def run(cc, sanitize=False, perception_only=False):
-    source = (ROOT / "source/features/bots/bots.c").read_text()
+    source = (ROOT / "games/halo/features/bots/bots.c").read_text()
     fixture = (ROOT / "tools/test_bot_perception_steering.c.in").read_text()
     names = ["bot_base_profile", "bot_active_profile", "bot_from_player", "bots_set_player_difficulty",
              "bot_can_see", "bot_perceive", "bot_update_reaction", "bot_update_danger"]
@@ -35,10 +35,10 @@ def run(cc, sanitize=False, perception_only=False):
         path = Path(directory) / "test.c"
         executable = Path(directory) / "test"
         path.write_text(fixture)
-        command = [cc, "-std=gnu89", "-Wall", "-Wextra", "-Werror", "-I", str(ROOT / "source"),
-                   str(path), str(ROOT / "source/features/bots/bot_profile.c"),
-                   str(ROOT / "source/features/bots/bot_reaction.c"),
-                   str(ROOT / "source/features/bots/bot_combat.c"), "-lm", "-o", str(executable)]
+        command = [cc, "-std=gnu89", "-Wall", "-Wextra", "-Werror", "-I", str(ROOT / "source"), "-I", str(ROOT / "games/halo"), "-I", str(ROOT / "engine"),
+                   str(path), str(ROOT / "games/halo/features/bots/bot_profile.c"),
+                   str(ROOT / "games/halo/features/bots/bot_reaction.c"),
+                   str(ROOT / "games/halo/features/bots/bot_combat.c"), "-lm", "-o", str(executable)]
         if perception_only:
             command += ["-DPERCEPTION_ONLY", "-Wno-unused-function"]
         if sanitize:

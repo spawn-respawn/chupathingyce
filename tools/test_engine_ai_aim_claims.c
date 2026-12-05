@@ -1,5 +1,5 @@
-#include "engine_ai/aim.h"
-#include "engine_ai/claims.h"
+#include "ai/aim.h"
+#include "ai/claims.h"
 
 #include <assert.h>
 #include <stdio.h>

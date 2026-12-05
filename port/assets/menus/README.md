@@ -2,7 +2,7 @@
 
 The Chupathingy menus (`display.menus = "chupathingy"`) are XML files in this
 folder, which the game builds into its own widget tags when the menus' map
-(`ui.map`) loads (`port/linux/game/menu_tags.c`). They then work like the
+(`ui.map`) loads (`games/halo/ui/native/menu_tags.c`). They then work like the
 Xbox's menus: with a controller, the keyboard and the mouse, on every port.
 `chupathingy/` has their own screens; `ce/` has the PC version's (Halo Custom
 Edition's) widgets they are built from: its settings screens, profiles,

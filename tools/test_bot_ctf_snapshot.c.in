@@ -3,7 +3,7 @@
 #include <stdint.h>
 #include <stdio.h>
 #include <string.h>
-#include "engine_ai/claims.h"
+#include "ai/claims.h"
 #include "features/bots/bot_ambitions.h"
 #include "features/bots/bot_goal_policy_ce.h"
 typedef int boolean;

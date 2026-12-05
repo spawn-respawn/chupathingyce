@@ -2,7 +2,7 @@
 EXTENSION_API.H
 
 port: the extension interface. The engine calls halo_extensions_* at a small,
-fixed set of points; feature modules (source/features/<name>/) each provide
+fixed set of points; feature modules (games/halo/features/<name>/) each provide
 one struct halo_extension, which the build registers (configure.py,
 tools/features.py, extension_dispatch.c). The engine never names a feature.
 

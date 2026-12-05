@@ -20,9 +20,9 @@ def body(source, name):
 
 
 def test_bot_lobby():
-    source = (ROOT / "source/features/bots/bot_lobby.c").read_text()
-    bots = (ROOT / "source/features/bots/bots.c").read_text()
-    main_source = (ROOT / "source/main/main.c").read_text()
+    source = (ROOT / "games/halo/features/bots/bot_lobby.c").read_text()
+    bots = (ROOT / "games/halo/features/bots/bots.c").read_text()
+    main_source = (ROOT / "games/halo/main/main.c").read_text()
     globals_text = source[source.index("enum {"):source.index("boolean bot_lobby_active")]
     pending = bots[bots.index("static struct\n{\n\tboolean pending;"):bots.index("static short lobby_friendly_count")]
     functions = "\n".join(body(source, name) for name in

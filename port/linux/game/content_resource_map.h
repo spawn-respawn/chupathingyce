@@ -108,8 +108,8 @@ entries) is all in a file of file_size bytes */
 CONTENT_BYTES_INLINE int content_resource_header_within(const struct content_resource_header *header,
 	uint32_t file_size)
 {
-	return header->paths_offset <= header->table_offset && header->table_offset <= file_size &&
-		header->count <= (file_size - header->table_offset) / CONTENT_RESOURCE_ENTRY_SIZE;
+	return header->paths_offset <= header->table_offset &&
+		chupa_asset_range_valid(file_size, header->table_offset, (uint64_t)header->count * CONTENT_RESOURCE_ENTRY_SIZE);
 }
 
 /* an entry's path: NULL when the paths weren't read or its offset is past

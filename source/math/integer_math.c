@@ -6,6 +6,7 @@ INTEGER_MATH.C
 
 #include "cseries.h"
 #include "integer_math.h"
+#include "math/integer_bits.h"
 
 /* ---------- constants */
 
@@ -232,88 +233,32 @@ boolean equal_point2d(
 short floor_log2(
 	unsigned long k)
 {
-	unsigned long counter = k;
-	long result = 0;
-
-	if (k > 0)
-	{
-		for (; counter!=1; result++)
-		{
-			counter>>= 1;
-		}
-	}
-
-	return result;
+	return (short)chupa_floor_log2_u32((uint32_t)k);
 }
 
 short ceiling_log2(
 	unsigned long k)
 {
-	unsigned long counter;
-	long result = 0;
-
-	if (k > 0)
-	{
-		counter = k - 1;
-		for (; counter != 1; result++)
-		{
-			counter >>= 1;
-		}
-	}
-
-	return result + 1;
+	/* Preserve the legacy zero sentinel; one has exponent zero. */
+	return k ? (short)chupa_ceil_log2_u32((uint32_t)k) : 1;
 }
 
 unsigned long floor_power2(
 	word x)
 {
-	long result = 1;
-	while (result*2<= x)
-	{
-		result*= 2;
-	}
-
-	return result;
+	return UINT32_C(1) << chupa_floor_log2_u32(x);
 }
 
 unsigned long ceiling_power2(
 	word x)
 {
-	long result = 1;
-	while (result < x)
-	{
-		result<<= 1;
-	}
-
-	return result;
+	return UINT32_C(1) << chupa_ceil_log2_u32(x);
 }
 
 unsigned long integer_square_root(
 	unsigned long k)
 {
-	unsigned long sum;
-	unsigned long result = 0;
-	unsigned long magic = 0x40000000;
-
-	do
-	{
-		sum = magic + result;
-		if (magic + result <= k)
-		{
-			k -= sum;
-			result = sum + magic;
-		}
-		magic>>= 2;
-		result>>= 1;
-	}
-	while (magic);
-	
-	if (k>result)
-	{
-		result++;
-	}
-
-	return result;
+	return chupa_isqrt_nearest_u32((uint32_t)k);
 }
 
 boolean bit_vector_and(

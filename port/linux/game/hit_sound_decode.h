@@ -15,7 +15,7 @@ checked.
 #ifndef HIT_SOUND_DECODE_H
 #define HIT_SOUND_DECODE_H
 
-#include "content_audio.h"
+#include "../../../engine/audio/ima_adpcm.h"
 
 #include <ctype.h>
 #include <stdlib.h>
@@ -52,9 +52,9 @@ enum
 	HIT_SOUND_PERMUTATION_COMPRESSION_OFFSET = 0x28,
 	HIT_SOUND_PERMUTATION_SAMPLES_OFFSET = 0x40,
 
-	/* (content_audio.h's Xbox ADPCM block: 36 bytes a channel, 64 samples) */
-	HIT_SOUND_ADPCM_BLOCK_BYTES = CONTENT_XBOX_ADPCM_BLOCK_BYTES,
-	HIT_SOUND_ADPCM_BLOCK_SAMPLES = CONTENT_XBOX_ADPCM_BLOCK_SAMPLES,
+	/* (engine/audio/ima_adpcm.h's Xbox ADPCM block: 36 bytes a channel, 64 samples) */
+	HIT_SOUND_ADPCM_BLOCK_BYTES = CHUPA_XBOX_ADPCM_BYTES_PER_CHANNEL,
+	HIT_SOUND_ADPCM_BLOCK_SAMPLES = CHUPA_XBOX_ADPCM_FRAMES_PER_BLOCK,
 };
 
 /* where a sound's samples are, and how they are kept */
@@ -220,7 +220,7 @@ static inline long hit_sound_mono(const unsigned char *data, unsigned long size,
 {
 	long frames = 0;
 
-	if (channels < 1 || channels > 2 || maximum <= 0)
+	if (!data || !out || channels < 1 || channels > 2 || maximum <= 0)
 		return 0;
 	if (compression == HIT_SOUND_COMPRESSION_NONE)
 	{
@@ -239,19 +239,21 @@ static inline long hit_sound_mono(const unsigned char *data, unsigned long size,
 	}
 	if (compression == HIT_SOUND_COMPRESSION_XBOX_ADPCM)
 	{
-		unsigned long block_bytes = HIT_SOUND_ADPCM_BLOCK_BYTES * (unsigned long)channels;
-		unsigned long block;
+		size_t block_bytes = CHUPA_XBOX_ADPCM_BYTES_PER_CHANNEL * (unsigned)channels;
+		size_t blocks = size / block_bytes;
+		size_t block;
 
-		for (block = 0; (block + 1) * block_bytes <= size; block++)
+		for (block = 0; block < blocks && frames < maximum; block++)
 		{
-			const unsigned char *at = data + block * block_bytes;
-			short decoded[2][HIT_SOUND_ADPCM_BLOCK_SAMPLES];
-			int channel, sample;
+			int16_t decoded[2 * CHUPA_XBOX_ADPCM_FRAMES_PER_BLOCK];
+			unsigned frame;
 
-			for (channel = 0; channel < channels; channel++)
-				content_xbox_adpcm_decode(at, channels, channel, decoded[channel], 1);
-			for (sample = 0; sample < HIT_SOUND_ADPCM_BLOCK_SAMPLES && frames < maximum; sample++)
-				out[frames++] = (short)(channels == 2 ? (decoded[0][sample] + decoded[1][sample]) / 2 : decoded[0][sample]);
+			if (!chupa_xbox_adpcm_decode_block(data + block * block_bytes, block_bytes,
+				(unsigned)channels, decoded, sizeof(decoded) / sizeof(decoded[0])))
+				break;
+			for (frame = 0; frame < CHUPA_XBOX_ADPCM_FRAMES_PER_BLOCK && frames < maximum; frame++)
+				out[frames++] = (short)(channels == 2 ?
+					(decoded[frame * 2] + decoded[frame * 2 + 1]) / 2 : decoded[frame]);
 		}
 		return frames;
 	}

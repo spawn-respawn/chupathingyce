@@ -69,6 +69,7 @@ symbols in this file:
 #include "cseries/cseries.h"
 #include "cseries/profile.h"
 #include "array.h"
+#include "memory/fixed_array.h"
 
 /* ---------- constants */
 
@@ -372,20 +373,17 @@ boolean static_array_resize(
 		0xC2,
 		maximum_count<=UNSIGNED_CHAR_MAX);
 
+	/* Legacy resize excludes the full count; append can still fill the array. */
 	if (new_count>=0 && new_count<maximum_count)
 	{
-		if (*count != new_count)
+		struct chupa_fixed_array view = {
+			elements, (size_t)maximum_count, (size_t)element_size, *count, (unsigned char)NONE
+		};
+		if (chupa_fixed_array_resize(&view, (size_t)new_count))
 		{
-			char *old_end = (char *)elements + *count * element_size;
-			char *new_end = (char *)elements + new_count * element_size;
-			if (new_end > old_end)
-				csmemset(old_end, 0, new_end - old_end);
-			else
-				csmemset(new_end, NONE, old_end - new_end);
-			*count = (unsigned char)new_count;
+			*count = (unsigned char)view.count;
+			result = TRUE;
 		}
-
-		result = TRUE;
 	}
 
 	return result;
@@ -418,9 +416,14 @@ short static_array_add_element(
 
 	if (*count < maximum_count)
 	{
-		index = *count;
-		(*count)++;
-		csmemset((char *)elements + index * element_size, 0, element_size);
+		struct chupa_fixed_array view = {
+			elements, (size_t)maximum_count, (size_t)element_size, *count, (unsigned char)NONE
+		};
+		if (chupa_fixed_array_resize(&view, view.count + 1))
+		{
+			index = *count;
+			*count = (unsigned char)view.count;
+		}
 	}
 
 	return index;
@@ -458,23 +461,17 @@ void static_array_delete_element(
 	short element_size,
 	short index)
 {
-	char *element;
-
 	match_assert("c:\\halo\\SOURCE\\memory\\array.c", 265, count && *count>0);
 	match_assert("c:\\halo\\SOURCE\\memory\\array.c", 266, elements);
 	match_assert("c:\\halo\\SOURCE\\memory\\array.c", 267, element_size>0);
 	match_assert("c:\\halo\\SOURCE\\memory\\array.c", 268, index>=0 && index<*count);
 
-	(*count)--;
-	if (index<*count)
-	{
-		element = (char *)elements+index*element_size;
-		csmemmove(
-			element,
-			element+element_size,
-			(*count-index)*element_size);
-	}
-	csmemset((char *)elements+*count*element_size, NONE, element_size);
+	/* Erase only needs the occupied prefix; this interface has no capacity. */
+	struct chupa_fixed_array view = {
+		elements, *count, (size_t)element_size, *count, (unsigned char)NONE
+	};
+	if (chupa_fixed_array_erase(&view, (size_t)index))
+		*count = (unsigned char)view.count;
 
 	return;
 }

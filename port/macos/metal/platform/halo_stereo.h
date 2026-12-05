@@ -243,7 +243,7 @@ on the UI's quad rather than splitting it into the HUD's pieces
 (xbox_device.c notes whether anything drew under it) */
 void halo_stereo_set_ui_span(int on);
 int halo_stereo_ui_span(void);
-/* The widgets' full-screen dim (source/interface/ui_widget.c), the dark
+/* The widgets' full-screen dim (games/halo/ui/ui_widget.c), the dark
 translucent fill behind a menu or a help panel: 1 while it goes to the
 presenter instead of being drawn (a UI span in a frame whose HUD is split,
 where the UI layer's quad would otherwise carry a dark rectangle); then
@@ -268,7 +268,7 @@ game projects onto the HUD (nav points) points where it projected it */
 void halo_stereo_set_hud_tangents(float across, float up);
 void halo_stereo_hud_tangents(float tangents[2]);
 
-/* HEAD mode's look (source/game/player_control.c): the stick turns yaw only,
+/* HEAD mode's look (games/halo/gameplay/player_control.c): the stick turns yaw only,
 as input.turn says (in input.snap_angle steps, smoothly at
 input.smooth_turn_speed, or not at all), and never pitch; it takes the
 stick's yaw (*yaw, -1 to 1), the game's response curve at the stick's own
@@ -327,7 +327,7 @@ float halo_stereo_vignette(void);
 120 degrees per second (0 to 1, more is full) and the time since, in seconds: it eases
 toward the share, in over 0.1 s and out over 0.2 s */
 float halo_stereo_vignette_ease(float strength, float turn_fraction, float time_delta);
-/* HEAD mode's render (source/render/render.c): gives a camera the head's yaw
+/* HEAD mode's render (games/halo/render/render.c): gives a camera the head's yaw
 at render time (the game camera's yaw less the head yaw it holds,
 halo_stereo_camera_head_yaw, plus the head's yaw now: what the look took
 since the camera was posed and what it hasn't taken yet, which it does next
@@ -603,7 +603,7 @@ interpolation fraction; 1.0 gives the game's own whole-tick intensity). Its
 RGB and intensity into rgb_intensity, zero intensity if none; 1 while the
 game has a fade active (it draws one, perhaps at intensity 0) */
 int halo_screen_fade(float tick_fraction, float rgb_intensity[4]);
-/* source/cutscene/cinematics.c, once a frame of the film: 0..1, how far
+/* games/halo/campaign/cutscene/cinematics.c, once a frame of the film: 0..1, how far
 the bars are in: out while the script fade shows, then in at one a second
 while a title is up, out with its fade-out (halo_stereo_title_bars_ease) */
 float halo_cinematic_title_bars(void);

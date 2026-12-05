@@ -6,7 +6,7 @@ engine's own path searches: the knowledge of a level the multiplayer bots
 were given (Chupathingy #1000), kept here so any AI can use it (Forge's
 characters first; the bots' own searches can move onto it).
 
-The engine's searches (source/ai/path.c) walk the level's walkable surfaces
+The engine's searches (games/halo/campaign/ai/path.c) walk the level's walkable surfaces
 across the edges they share, and nothing else: a ledge a player jumps onto,
 a balcony he drops off, a railing he hops over are not ways to them, and
 neither are the teleporters. A character whose goal was on ground its

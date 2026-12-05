@@ -5,12 +5,12 @@
   "game_flags": ["-DXBOX_ADDRESS_SPACE_BASE=0x300000000000ULL"],
   "game_sources": [
     "source/memory/data.c",
-    "port/linux/game/network_distributed.c",
-    {"source": "port/linux/game/network_objects.c", "append": "tools/tests/host_fuzz/distributed_messages/world_setup.c"},
-    "port/linux/game/network_damage.c",
-    "port/linux/game/network_actors.c",
-    "port/linux/game/network_coop.c",
-    "port/linux/game/network_rules.c",
+    "games/halo/multiplayer/native/network_distributed.c",
+    {"source": "games/halo/multiplayer/native/network_objects.c", "append": "tools/tests/host_fuzz/distributed_messages/world_setup.c"},
+    "games/halo/multiplayer/native/network_damage.c",
+    "games/halo/multiplayer/native/network_actors.c",
+    "games/halo/multiplayer/native/network_coop.c",
+    "games/halo/multiplayer/native/network_rules.c",
     "port/linux/src/server_names.c"
   ],
   "max_len": 8192

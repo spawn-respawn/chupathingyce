@@ -44,7 +44,7 @@ level. A Halo 2 campaign level only (skulls_level): none in multiplayer.
 #include "scenario/scenario.h"
 #include "scenario/scenario_definitions.h"
 #include "h2_skulls.h"
-#include "../../src/port_config.h"
+#include "../../../../port/linux/src/port_config.h"
 
 #include <stdlib.h>
 #include <string.h>

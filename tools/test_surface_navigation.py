@@ -14,10 +14,10 @@ WARNINGS = ["-std=c11", "-Wall", "-Wextra", "-Wpedantic", "-Wconversion",
             "-Wsign-conversion", "-Wshadow", "-Wstrict-prototypes",
             "-Wmissing-prototypes", "-Wformat=2", "-Wundef", "-Wwrite-strings", "-Werror"]
 PROGRAMS = {
-    "test_surface_navigation": ["source/engine_ai/surface_navigation.c",
+    "test_surface_navigation": ["engine/navigation/surface_navigation.c",
                                 "tools/test_surface_navigation.c"],
-    "test_surface_navigation_jobs": ["source/engine_ai/surface_navigation.c",
-                                     "source/engine_ai/surface_navigation_jobs.c",
+    "test_surface_navigation_jobs": ["engine/navigation/surface_navigation.c",
+                                     "engine/navigation/surface_navigation_jobs.c",
                                      "tools/test_surface_navigation_jobs.c"],
 }
 

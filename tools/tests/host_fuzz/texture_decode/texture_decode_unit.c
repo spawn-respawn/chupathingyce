@@ -50,7 +50,7 @@ static void texture_decode_fuzz_level(const struct xgpu_texture_description *des
 			abort();
 #else
 		if (kind == _texel_bc7)
-			bc7_decode_level(source, width, height, depth, destination);
+			xgpu_bc_decode_level(CHUPA_BC7, source, width, height, depth, destination);
 		else if (!decode_level(description, level, source, palette, destination))
 			abort();
 #endif

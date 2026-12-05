@@ -54,15 +54,7 @@ symbols in this file:
 
 #include "cseries.h"
 #include "byte_swapping.h"
-
-/* ---------- constants */
-
-/* ---------- macros */
-
-#define SWAP8(q) \
-	(((q)>>56) | (((q)>>40)&0xff00) | (((q)>>24)&0xff0000) | (((q)>>8)&0xff000000) | \
-	 (((q)<<8)&0xff00000000ULL) | (((q)<<24)&0xff0000000000ULL) | \
-	 (((q)<<40)&0xff000000000000ULL) | ((q)<<56))
+#include "../../engine/serialization/byte_swap.h"
 
 /* ---------- structures */
 
@@ -137,46 +129,8 @@ void byte_swap_memory(
 		0x73,
 		code==_2byte || code==_4byte || code==_8byte);
 
-	switch (code)
-	{
-	case _2byte:
-	{
-		unsigned short *values = memory;
-		while (count>0)
-		{
-			*values = SWAP2(*values);
-			values++;
-			count--;
-		}
-		break;
-	}
-
-	case _4byte:
-	{
-		unsigned long *values = memory;
-		while (count>0)
-		{
-			*values = SWAP4(*values);
-			values++;
-			count--;
-		}
-		break;
-	}
-
-	case _8byte:
-	{
-		unsigned __int64 *values = memory;
-		while (count>0)
-		{
-			*values = SWAP8(*values);
-			values++;
-			count--;
-		}
-		break;
-	}
-	}
-
-	return;
+	if (count > 0 && (code == _2byte || code == _4byte || code == _8byte))
+		chupa_byte_swap_elements(memory, (size_t)count, (size_t)-code);
 }
 
 static void _byte_swap_data(
@@ -247,33 +201,12 @@ static void _byte_swap_data(
 			switch (code)
 			{
 			case _2byte:
-				if (data)
-				{
-					unsigned short value = *(unsigned short *)((byte *)data+offset);
-					*(unsigned short *)((byte *)data+offset) = (unsigned short)((value>>8) | (value<<8));
-				}
-				code_index++;
-				offset += 2;
-				break;
-
 			case _4byte:
-				if (data)
-				{
-					*(unsigned long *)((byte *)data+offset) =
-						SWAP4(*(unsigned long *)((byte *)data+offset));
-				}
-				code_index++;
-				offset += 4;
-				break;
-
 			case _8byte:
 				if (data)
-				{
-					*(unsigned __int64 *)((byte *)data+offset) =
-						SWAP8(*(unsigned __int64 *)((byte *)data+offset));
-				}
+					chupa_byte_swap_elements((byte *)data + offset, 1, (size_t)-code);
 				code_index++;
-				offset += 8;
+				offset -= code;
 				break;
 
 			case _begin_bs_array:

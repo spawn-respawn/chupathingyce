@@ -3,7 +3,7 @@ NETWORK_MESSAGES_FUZZ.C
 
 libFuzzer's entry for the game's network messages as a host or a client
 decodes them (tools/test_host_fuzz.py builds it against the game's packet
-table and decoder, source/networking/network_messages.c and
+table and decoder, games/halo/multiplayer/networking/network_messages.c and
 source/memory/data_*.c, as tools/test_network_messages.py does): the input
 is an encoded message (its version byte, fields and type byte, which the
 handlers read first), decoded in every packet class into a buffer of exactly

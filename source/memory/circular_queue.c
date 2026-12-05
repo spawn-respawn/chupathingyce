@@ -35,6 +35,7 @@ symbols in this file:
 #include "cseries/cseries.h"
 
 #include "memory/circular_queue.h"
+#include "memory/byte_queue.h"
 
 /* ---------- constants */
 
@@ -68,7 +69,11 @@ struct circular_queue *circular_queue_new(
 	char const *name,
 	long buffer_size)
 {
-	struct circular_queue *queue = match_malloc("c:\\halo\\SOURCE\\memory\\circular_queue.c", 52, sizeof(*queue) + buffer_size + 1);
+	struct circular_queue *queue;
+
+	if (buffer_size < 0 || buffer_size == LONG_MAX || (size_t)buffer_size > (size_t)-1 - sizeof(*queue) - 1)
+		return NULL;
+	queue = match_malloc("c:\\halo\\SOURCE\\memory\\circular_queue.c", 52, sizeof(*queue) + buffer_size + 1);
 
 	if (queue)
 	{
@@ -91,111 +96,51 @@ void circular_queue_delete(
 	return;
 }
 
-long circular_queue_size(
-	struct circular_queue *queue)
+/* Adapt without changing the layout of Halo's queue. */
+static struct chupa_byte_queue circular_queue_view(struct circular_queue *queue)
 {
-	long size;
+	struct chupa_byte_queue view;
 
 	circular_queue_verify(queue);
-	size = queue->write_offset - queue->read_offset;
-	if (size < 0)
-		size += queue->buffer_size;
-
-	return size;
+	view.storage = queue->buffer;
+	view.storage_bytes = (size_t)queue->buffer_size;
+	view.read_offset = (size_t)queue->read_offset;
+	view.write_offset = (size_t)queue->write_offset;
+	return view;
 }
 
-long circular_queue_free_space(
-	struct circular_queue *queue)
+long circular_queue_size(struct circular_queue *queue)
 {
-	long size;
-
-	circular_queue_verify(queue);
-	size = queue->write_offset - queue->read_offset;
-	if (size < 0)
-		size += queue->buffer_size;
-
-	return queue->buffer_size - size - 1;
+	struct chupa_byte_queue view = circular_queue_view(queue);
+	return (long)chupa_byte_queue_size(&view);
 }
 
-boolean circular_queue_queue_data(
-	struct circular_queue *queue,
-	void const *data,
-	long data_size)
+long circular_queue_free_space(struct circular_queue *queue)
 {
-	long write_offset;
-	long size;
-	long contiguous_size;
+	struct chupa_byte_queue view = circular_queue_view(queue);
+	return (long)chupa_byte_queue_free(&view);
+}
 
-	circular_queue_verify(queue);
+boolean circular_queue_queue_data(struct circular_queue *queue, void const *data, long data_size)
+{
+	struct chupa_byte_queue view = circular_queue_view(queue);
+
 	match_assert("c:\\halo\\SOURCE\\memory\\circular_queue.c", 116, data && data_size>0 && data_size<queue->buffer_size);
-	circular_queue_verify(queue);
-
-	write_offset = queue->write_offset;
-	size = write_offset - queue->read_offset;
-	if (size < 0)
-		size += queue->buffer_size;
-
-	if (size + data_size < queue->buffer_size)
-	{
-		contiguous_size = queue->buffer_size - write_offset;
-		if (data_size >= contiguous_size)
-		{
-			csmemcpy(queue->buffer + write_offset, data, contiguous_size);
-			queue->write_offset = 0;
-			data = (byte const *)data + contiguous_size;
-			data_size -= contiguous_size;
-		}
-
-		if (data_size > 0)
-		{
-			csmemcpy(queue->buffer + queue->write_offset, data, data_size);
-			queue->write_offset += data_size;
-		}
-
-		match_assert("c:\\halo\\SOURCE\\memory\\circular_queue.c", 136, queue->write_offset>=0 && queue->write_offset<queue->buffer_size);
-		return TRUE;
-	}
-
-	return FALSE;
+	if (data_size <= 0 || !chupa_byte_queue_write(&view, data, (size_t)data_size))
+		return FALSE;
+	queue->write_offset = (long)view.write_offset;
+	return TRUE;
 }
 
-boolean circular_queue_dequeue_data(
-	struct circular_queue *queue,
-	void *data,
-	long data_size,
-	boolean advance)
+boolean circular_queue_dequeue_data(struct circular_queue *queue, void *data, long data_size, boolean advance)
 {
-	boolean result = FALSE;
+	struct chupa_byte_queue view = circular_queue_view(queue);
 
-	circular_queue_verify(queue);
 	match_assert("c:\\halo\\SOURCE\\memory\\circular_queue.c", 153, data && data_size>0 && data_size<queue->buffer_size);
-
-	if (data_size <= circular_queue_size(queue))
-	{
-		long contiguous_size = queue->buffer_size - queue->read_offset;
-		long read_offset = queue->read_offset;
-
-		if (data_size >= contiguous_size)
-		{
-			csmemcpy(data, queue->buffer + read_offset, contiguous_size);
-			read_offset = 0;
-			data = (byte *)data + contiguous_size;
-			data_size -= contiguous_size;
-		}
-
-		if (data_size > 0)
-		{
-			csmemcpy(data, queue->buffer + read_offset, data_size);
-			read_offset += data_size;
-		}
-
-		match_assert("c:\\halo\\SOURCE\\memory\\circular_queue.c", 174, read_offset>=0 && read_offset<queue->buffer_size);
-		if (advance)
-			queue->read_offset = read_offset;
-		result = TRUE;
-	}
-
-	return result;
+	if (data_size <= 0 || !chupa_byte_queue_read(&view, data, (size_t)data_size, advance != FALSE))
+		return FALSE;
+	queue->read_offset = (long)view.read_offset;
+	return TRUE;
 }
 
 /* ---------- private code */

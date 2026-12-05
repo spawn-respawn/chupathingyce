@@ -1,23 +1,3 @@
-/*
-CELLULAR_AUTOMATA2D.H
-
-header included in hcex build.
-*/
-
-#ifndef __CELLULAR_AUTOMATA2D_H
-#define __CELLULAR_AUTOMATA2D_H
+/* Halo implementation header; retained for legacy include paths. */
 #pragma once
-
-/* ---------- constants */
-
-/* ---------- macros */
-
-/* ---------- structures */
-
-/* ---------- prototypes/EXAMPLE.C */
-
-/* ---------- globals */
-
-/* ---------- public code */
-
-#endif // __CELLULAR_AUTOMATA2D_H
+#include "../../../games/halo/gameplay/objects/widgets/cellular_automata2d.h"

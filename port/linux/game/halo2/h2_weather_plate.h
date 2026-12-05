@@ -1,5 +1,5 @@
 /* h2_weather_plate.h: a Halo 2 level's weather plates, the one draw between
-source/effects/weather_particle_systems.c and the PC's GL (d3d8_gl.c). NULL on
+games/halo/effects/weather_particle_systems.c and the PC's GL (d3d8_gl.c). NULL on
 the Vita: no plates there */
 #ifndef H2_WEATHER_PLATE_H
 #define H2_WEATHER_PLATE_H

@@ -7,6 +7,10 @@ rendering:
       - any-glob-to-any-file:
           - source/rasterizer/**
           - source/render/**
+          - games/halo/render/**
+          - games/halo/effects/**
+          - games/halo/structures/**
+          - engine/render/**
           - source/shaders/**
           - port/linux/src/d3d8_*.c
           - port/linux/src/gl*
@@ -23,9 +27,10 @@ rendering:
 network:
   - changed-files:
       - any-glob-to-any-file:
+          - games/halo/multiplayer/**
           - source/networking/**
           - source/bungie_net/**
-          - source/game/game_engine.h
+          - games/halo/multiplayer/game_engine.h
           - port/linux/NETCODE.md
           - port/linux/game/network_*
           - port/linux/src/p2p*
@@ -70,14 +75,18 @@ linux:
 maps:
   - changed-files:
       - any-glob-to-any-file:
+          - games/halo/maps/**
+          - games/halo/features/forge/**
+          - games/halo/compatibility/**
+          - games/halo/tags/**
           - port/linux/game/ce_*.c
           - port/linux/game/ce_*.h
-          - port/linux/game/map_families.c
-          - port/linux/game/halomd_map_names.h
-          - port/linux/game/map_packs.c
-          - port/linux/game/xbox_mod_maps.h
+          - games/halo/compatibility/map_families.c
+          - games/halo/compatibility/halomd_map_names.h
+          - games/halo/compatibility/map_packs.c
+          - games/halo/compatibility/xbox_mod_maps.h
           - port/assets/maps/**
-          - port/linux/game/pal_tags.c
+          - games/halo/compatibility/pal_tags.c
 
 documentation:
   - changed-files:

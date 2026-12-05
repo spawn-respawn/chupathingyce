@@ -63,7 +63,7 @@ void render_interpolation_next_frame_due(unsigned long microseconds);
 /* input_replay.c */
 int halo_render_regression_enabled(void);
 int halo_render_regression_shot(void);
-/* source/models/models.c: models drawn at each detail level (0 the lowest, 4
+/* games/halo/models/models.c: models drawn at each detail level (0 the lowest, 4
 the highest) and models the size cull dropped since the last call */
 void halo_model_counts_take(unsigned long drawn[5], unsigned long *culled);
 
@@ -125,7 +125,7 @@ static int32_t screen_maximum_texture_size = 8192;
 first changed */
 static double render_scale_live = -1.0;
 
-/* source/render/render_debug.c: text the frame's debug pass draws */
+/* games/halo/render/render_debug.c: text the frame's debug pass draws */
 void render_debug_string(unsigned char immediate, const char *string);
 /* xbox_kernel.c */
 double halo_frame_trace_milliseconds(void);

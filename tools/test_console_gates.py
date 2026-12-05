@@ -19,6 +19,8 @@ from pathlib import Path
 
 import pytest
 
+from tools.source_layout import halo_sources
+
 ROOT = Path(__file__).resolve().parent.parent
 INCLUDE = ROOT / "port" / "linux" / "include"
 
@@ -66,7 +68,7 @@ XBOX_EXPECTED = {
 
 # what the 360 and the Wii U keep that the other consoles leave out:
 # Chupathingy's loading picture, for a maps folder without loading.tga
-# (port/linux/game/loading_picture.c)
+# (games/halo/ui/native/loading_picture.c)
 BIG_ENDIAN_KEPT = {"HALO_CONSOLE_NO_LOADING_PICTURE"}
 
 
@@ -117,7 +119,7 @@ WORKSHOP_SOURCES = sorted(
      *(ROOT / "port" / "linux" / "src").glob("workshop_*.c"),
      ROOT / "port" / "linux" / "src" / "posix_steam_bridge.c",
      ROOT / "port" / "windows" / "src" / "win32_steam_bridge.c",
-     ROOT / "port" / "linux" / "game" / "guide_workshop.c"])
+     ROOT / "games/halo/ui/native/guide_workshop.c"])
 
 # what the shared code (browser_screen.c, guide.c, settings_rows.c) calls
 # of them: no-ops on a console
@@ -222,12 +224,12 @@ def test_mcc_network_hooks_are_halo_mccs():
     """the MCC network code (the 43 host switch, a server's playlist check,
     the digest hooks, the mcc_maps capability) builds only with HALO_MCC 1:
     a console offers no mcc_maps and calls none of it"""
-    server = (ROOT / "source" / "networking" / "network_server_manager.c").read_text()
+    server = (ROOT / "games/halo/multiplayer/networking/network_server_manager.c").read_text()
     start = server.index("static void network_game_server_mcc_version(")
     gate = server.rfind("#if defined(HALO_MCC) && HALO_MCC", 0, start)
     assert gate != -1 and server.find("#endif", gate) > start
     assert "#define network_game_server_mcc_version(map_name) ((void)sizeof(map_name))" in server
-    identity = (ROOT / "port" / "linux" / "game" / "mcc_identity.h").read_text()
+    identity = (ROOT / "games/halo/compatibility/mcc_identity.h").read_text()
     for hook in ("mcc_identity_host_overlay(", "mcc_identity_wire_record("):
         assert "#define " + hook in identity
     peer = (ROOT / "port" / "linux" / "src" / "delta_peer_game.c").read_text()
@@ -240,12 +242,12 @@ def test_workshop_play_hooks_are_the_guides():
     pause menu's QUIT, a lobby ended, a solo campaign, the screen it opened)
     build only where the Guide and MCC maps are: no console builds them"""
     gate = "#if defined(HALO_GUIDE) && (!defined(HALO_MCC) || HALO_MCC)"
-    for path, names in (("source/interface/ui_widget_event_handler_functions.c",
+    for path, names in (("games/halo/ui/ui_widget_event_handler_functions.c",
                          ("void ui_widget_port_quit_to_main_menu(", "void ui_widget_port_end_network_game(",
                           "void ui_widget_port_campaign_solo(")),
-                        ("source/interface/ui_widget.c",
+                        ("games/halo/ui/ui_widget.c",
                          ("long ui_widget_port_active_screen_tag(", "boolean ui_widget_port_screen_shown_or_behind(")),
-                        ("port/linux/game/menu_functions.c",
+                        ("games/halo/ui/native/menu_functions.c",
                          ("boolean pc_menu_workshop_play(", "void pc_menu_workshop_play_update("))):
         text = (ROOT / path).read_text(encoding="latin-1")
         for name in names:
@@ -309,7 +311,7 @@ def test_only_the_xbox_retries_cache_io_forever(console):
     assert not defined("HALO_CONSOLE_IO_RETRY_FOREVER", ["HALO_ANDROID", "HALO_GAME_BROWSER"])
 
 
-# the desktop menus' hooks (port/linux/game/menu_tags.c, ui_widget_port.c)
+# the desktop menus' hooks (games/halo/ui/native/menu_tags.c, ui_widget_port.c)
 # that warthog-xbox answers itself (port/xbox/src/xbox_port.c, port/xbox/
 # game/xbox_desktop_stubs.c and xbox_ce.c): the Xbox doesn't build the
 # desktop's menus, so a hook the shared code calls on it that isn't one of
@@ -337,7 +339,8 @@ def test_the_xbox_calls_only_the_menu_hooks_it_has():
         pytest.skip("no C compiler")
     head = '#include "{}"\n#include "{}"\n'.format(
         (INCLUDE / "halo_console_features.h").as_posix(), (INCLUDE / "halo_port_features.h").as_posix())
-    sources = sorted(path for folder in ("source", "port/console") for path in (ROOT / folder).rglob("*.c")
+    shared = (ROOT / path for path in halo_sources(checkout=ROOT))
+    sources = sorted(path for path in [*shared, *(ROOT / "port/console").rglob("*.c")]
                      if "pc_menu_" in path.read_text(encoding="utf-8", errors="replace"))
     assert sources
     command = [compiler, "-E", "-P", "-w", "-x", "c", "-"] + ["-D" + define for define in CONSOLES["xbox"]]
@@ -359,7 +362,7 @@ def wire_samples(defines):
     compiler = shutil.which("cc") or shutil.which("clang") or shutil.which("gcc")
     if not compiler:
         pytest.skip("no C compiler")
-    header = (ROOT / "port" / "linux" / "game" / "network_distributed.h").read_text()
+    header = (ROOT / "games/halo/multiplayer/native/network_distributed.h").read_text()
     start = header.index("#if defined(HALO_NETWORK_WIRE_CAPTURE)")
     gate = header[start:header.index("#endif", start) + len("#endif")]
     command = [compiler, "-E", "-dM", "-x", "c", "-"] + ["-D" + define for define in defines]

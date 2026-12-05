@@ -64,6 +64,7 @@ symbols in this file:
 
 #include "cseries.h"
 #include "data.h"
+#include "entities/handle.h"
 
 /* ---------- constants */
 
@@ -288,7 +289,7 @@ long datum_new_at_index(
 
 			datum_initialize(data, header);
 			header->identifier = identifier;
-			result = identifier<<16 | absolute_index;
+			result = (int32_t)chupa_entity_handle((uint16_t)absolute_index, (uint16_t)identifier);
 		}
 	}
 
@@ -323,7 +324,7 @@ long datum_new(
 				data->count = absolute_index+1;
 			}
 
-			result = header->identifier<<16 | absolute_index;
+			result = (int32_t)chupa_entity_handle((uint16_t)absolute_index, (uint16_t)header->identifier);
 			break;
 		}
 
@@ -435,7 +436,7 @@ void *data_iterator_next(
 	header = (struct datum_header *)((byte *)xbox_pointer(iterator->data->data)+size*absolute_index);
 	while (absolute_index<iterator->data->count)
 	{
-		datum_index = header->identifier<<16 | absolute_index;
+		datum_index = (int32_t)chupa_entity_handle((uint16_t)absolute_index, (uint16_t)header->identifier);
 		absolute_index++;
 		if (header->identifier)
 		{

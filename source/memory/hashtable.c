@@ -48,6 +48,7 @@ symbols in this file:
 
 #include "cseries/cseries.h"
 #include "memory/hashtable.h"
+#include "../../engine/memory/hash_probe.h"
 
 /* ---------- constants */
 
@@ -69,7 +70,7 @@ symbols in this file:
 short default_hash_function(
 	const void *key,
 	unsigned long key_size);
-static boolean hashtable_search(
+static enum chupa_hash_result hashtable_search(
 	struct hashtable *table,
 	const void *key,
 	short *element_index);
@@ -170,12 +171,12 @@ void *hashtable_get(
 	short element_index;
 
 	match_assert("c:\\halo\\SOURCE\\memory\\hashtable.c", 77, hashtable_valid(table));
-	if (table->count && hashtable_search(table, key, &element_index))
+	if (table->count && hashtable_search(table, key, &element_index) == CHUPA_HASH_FOUND)
 	{
 		result = (byte *)dynamic_array_get_element(
 			&table->elements,
 			element_index,
-			table->element_size) + table->key_size;
+			table->elements.element_size) + table->key_size;
 	}
 
 	return result;
@@ -190,19 +191,21 @@ void hashtable_remove(
 	short home_index;
 	long hash;
 	void *element;
+	short visited;
 
 	match_assert("c:\\halo\\SOURCE\\memory\\hashtable.c", 195, hashtable_valid(table));
 	match_assert("c:\\halo\\SOURCE\\memory\\hashtable.c", 196, key);
 
-	if (hashtable_search(table, key, &empty_index))
+	if (hashtable_search(table, key, &empty_index) == CHUPA_HASH_FOUND)
 	{
 		element_index = (empty_index + 1) & (table->elements.count - 1);
-		while (BIT_VECTOR_TEST_FLAG(table->used_slots, element_index))
+		for (visited = 1; visited < table->elements.count &&
+			BIT_VECTOR_TEST_FLAG(table->used_slots, element_index); ++visited)
 		{
 			element = dynamic_array_get_element(
 				&table->elements,
 				element_index,
-				table->element_size);
+				table->elements.element_size);
 			if (table->hash_function)
 			{
 				hash = table->hash_function(table->user_data, element);
@@ -213,21 +216,18 @@ void hashtable_remove(
 			}
 
 			home_index = hash & (table->elements.count - 1);
-			if ((home_index < element_index &&
-				empty_index >= home_index &&
-				empty_index < element_index) ||
-				(home_index > element_index &&
-				(empty_index >= home_index || empty_index < element_index)))
+			if (chupa_hash_should_backshift((size_t)table->elements.count - 1,
+				(size_t)home_index, (size_t)element_index, (size_t)empty_index))
 			{
 				csmemcpy(
 					dynamic_array_get_element(
 						&table->elements,
 						empty_index,
-						table->element_size),
+						table->elements.element_size),
 					dynamic_array_get_element(
 						&table->elements,
 						element_index,
-						table->element_size),
+						table->elements.element_size),
 					table->elements.element_size);
 				empty_index = element_index;
 			}
@@ -236,6 +236,7 @@ void hashtable_remove(
 		}
 
 		BIT_VECTOR_SET_FLAG(table->used_slots, empty_index, FALSE);
+		--table->count;
 	}
 	else
 	{
@@ -341,69 +342,39 @@ void *hashtable_put(
 
 /* ---------- private code */
 
-static boolean hashtable_search(
+struct hashtable_probe_context
+{
+	struct hashtable *table;
+	const void *key;
+};
+
+static enum chupa_hash_slot hashtable_inspect_slot(void *context, size_t index)
+{
+	struct hashtable_probe_context *probe = context;
+	struct hashtable *table = probe->table;
+	if (!BIT_VECTOR_TEST_FLAG(table->used_slots, index))
+		return CHUPA_HASH_EMPTY;
+
+	const void *element = dynamic_array_get_element(&table->elements, (short)index, table->elements.element_size);
+	boolean equal = table->compare_function ?
+		table->compare_function(table->user_data, element, probe->key) :
+		!csmemcmp(element, probe->key, table->key_size);
+	return equal ? CHUPA_HASH_MATCH : CHUPA_HASH_OCCUPIED;
+}
+
+static enum chupa_hash_result hashtable_search(
 	struct hashtable *table,
 	const void *key,
 	short *element_index_reference)
 {
-	short element_index;
-	short probe_count = 0;
-	long hash;
-	long equal;
-	boolean result = FALSE;
-
-	if (table->hash_function)
-	{
-		hash = table->hash_function(table->user_data, key);
-	}
-	else
-	{
-		hash = default_hash_function(key, table->key_size);
-	}
-
-	element_index = hash & (table->elements.count - 1);
-	while (BIT_VECTOR_TEST_FLAG(table->used_slots, element_index))
-	{
-		if (probe_count < table->count)
-		{
-			if (table->compare_function)
-			{
-				equal = table->compare_function(
-					table->user_data,
-					dynamic_array_get_element(
-						&table->elements,
-						element_index,
-						table->element_size),
-					key);
-			}
-			else
-			{
-				equal = !csmemcmp(
-					dynamic_array_get_element(
-						&table->elements,
-						element_index,
-						table->element_size),
-					key,
-					table->key_size);
-			}
-
-			if (equal)
-			{
-				result = TRUE;
-				goto done;
-			}
-
-			element_index = (element_index + 1) & (table->elements.count - 1);
-			probe_count++;
-		}
-		else
-		{
-			goto done;
-		}
-	}
-
-done:
-	*element_index_reference = element_index;
+	struct hashtable_probe_context probe = {table, key};
+	long hash = table->hash_function ?
+		table->hash_function(table->user_data, key) : default_hash_function(key, table->key_size);
+	size_t index = 0;
+	enum chupa_hash_result result = chupa_hash_probe((size_t)table->elements.count,
+		(size_t)hash, hashtable_inspect_slot, &probe, &index);
+	if (result != CHUPA_HASH_FULL)
+		*element_index_reference = (short)index;
 	return result;
 }
 
@@ -415,7 +386,8 @@ static void *hashtable_capacious_put(
 	void *element;
 	void *result = NULL;
 
-	if (hashtable_search(table, key, &element_index))
+	enum chupa_hash_result search = hashtable_search(table, key, &element_index);
+	if (search == CHUPA_HASH_FOUND)
 	{
 		match_vassert(
 			"c:\\halo\\SOURCE\\memory\\hashtable.c",
@@ -423,12 +395,12 @@ static void *hashtable_capacious_put(
 			FALSE,
 			"putting key already in hashtable");
 	}
-	else
+	else if (search == CHUPA_HASH_VACANT)
 	{
 		element = dynamic_array_get_element(
 			&table->elements,
 			element_index,
-			table->element_size);
+			table->elements.element_size);
 		csmemcpy(element, key, table->key_size);
 		BIT_VECTOR_SET_FLAG(table->used_slots, element_index, TRUE);
 		result = (byte *)element + table->key_size;

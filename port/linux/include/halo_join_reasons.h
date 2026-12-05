@@ -5,7 +5,7 @@ Why a game can't be joined, in the player's words: one short sentence for
 each reason, the same in every place that says it (docs/delta/versioning.md
 section 6). The Xbox-style Online Games list (port/linux/game/browser_screen.c),
 the PC Server Browser (port/linux/game/menu_functions.c, server_browser.c), a
-failed join (source/networking/network_client_manager.c) and the site's game
+failed join (games/halo/multiplayer/networking/network_client_manager.c) and the site's game
 list (puma, web/site.js JOIN_REASONS) all use these strings.
 
 Only macros: every build includes it, the consoles too (no source file to

@@ -1,7 +1,7 @@
 """Encode every network game message as the game does and compare the bytes.
 
 Builds tools/tests/network_messages_test.c against the game's packet table
-(source/networking/network_messages.c) and encoder (source/memory/data_*.c,
+(games/halo/multiplayer/networking/network_messages.c) and encoder (source/memory/data_*.c,
 byte_swapping.c), compiled with the build's own flags (from build.ninja, so
 `python3 configure.py` first) plus AddressSanitizer, and checks:
 
@@ -139,7 +139,7 @@ def compile_command(build, source, output, extra):
 
 
 def message_names():
-	header = (ROOT / "source/networking/network_messages.h").read_text()
+	header = (ROOT / "games/halo/multiplayer/networking/network_messages.h").read_text()
 	body = header[header.index("enum network_game_message_type"):]
 	body = body[body.index("{") + 1:body.index("NUMBER_OF_NETWORK_GAME_MESSAGE_TYPES")]
 	return [name[1:] for name in re.findall(r"_message_\w+", body)]
@@ -160,15 +160,15 @@ def run(build, show):
 
 		# network_messages.c (rewritten for the build as ninja compiles it) with
 		# the size of each message's structure beside it
-		words, _ = object_command(build, "source/networking/network_messages.c")
-		messages_source = next(word for word in words if word.endswith("source/networking/network_messages.c"))
+		words, _ = object_command(build, "games/halo/multiplayer/networking/network_messages.c")
+		messages_source = next(word for word in words if word.endswith("games/halo/multiplayer/networking/network_messages.c"))
 		sizes = directory / "network_messages_sizes.c"
 		sizes.write_text(
 			f'#include "{(ROOT / messages_source).as_posix()}"\n'
 			"const int network_messages_test_sizes[] =\n{\n"
 			+ "".join(f"\tsizeof({name}),\n" for name in names) + "};\n")
 		output = directory / "network_messages.o"
-		subprocess.run(compile_command(build, "source/networking/network_messages.c", output,
+		subprocess.run(compile_command(build, "games/halo/multiplayer/networking/network_messages.c", output,
 			{"source": str(sizes), "flags": sanitize}), cwd=ROOT, check=True)
 		objects.append(output)
 

@@ -15,18 +15,18 @@ for isolated geometry acceptance tests. Forge nav authoring is not implemented.
 
 ## Modules and contracts
 
-- `source/engine_ai/surface_navigation.*`: dependency-light convex polygon resource,
+- `engine/navigation/surface_navigation.*`: dependency-light convex polygon resource,
   geometry validation, height-aware projection (also looking down,
   `sn_project_below`), static components, budgeted deterministic A* and
   string-pulled routes. No Halo, ECS, timeline, renderer, heap or network types.
-- `source/engine_ai/surface_navigation_jobs.*`: the bots' shared search queue:
+- `engine/navigation/surface_navigation_jobs.*`: the bots' shared search queue:
   four A* workspaces for up to 32 token-scoped requests, with fixed per-tick work.
-- `source/features/bots/bot_navigation.*`: each bot's route, lane goal, following
+- `games/halo/features/bots/bot_navigation.*`: each bot's route, lane goal, following
   and blockage recovery, on the shared queue.
-- `source/features/bots/navigation_world.*`: validated CE collision edge-ring adapter,
+- `games/halo/features/bots/navigation_world.*`: validated CE collision edge-ring adapter,
   actual biped tag dimensions/slope, double-buffer publication, live CE capsule
   checks, temporary region blocking and incremental diagnostic dumps.
-- `source/features/bots/navigation_probe.*`: one consumer that steers a living Bot 1 through
+- `games/halo/features/bots/navigation_probe.*`: one consumer that steers a living Bot 1 through
   the ordinary `player_action` queue. It never sets positions, grants inventory,
   jumps, flies, or bypasses collision/physics. The normal solo-host Slayer gates
   still apply.
@@ -122,7 +122,7 @@ as searched. A single straight run across more than 256 polygons therefore
 stays unsmoothed.
 
 **Scheduling.** Bot searches no longer each own an A* query. They queue, one
-per bot, for four shared workspaces (`source/engine_ai/surface_navigation_jobs.*`),
+per bot, for four shared workspaces (`engine/navigation/surface_navigation_jobs.*`),
 served in order. Per tick, however many bots there are, at most four queries
 begin (each placing its two endpoints, `sn_project_near`, 3 m down / 1 m
 across), 64 polygons are expanded (16 per workspace, as each bot's own search
@@ -171,7 +171,7 @@ usable polygon center (`sn_project_near`) when a target is against a wall or on 
 seam. This is a candidate, not a guarantee that the endpoint is reachable through
 an intervening wall; collision checks still decide whether it can be approached.
 
-**Anchors.** `source/features/bots/map_anchors.*` reads the scenario's starting
+**Anchors.** `games/halo/features/bots/map_anchors.*` reads the scenario's starting
 locations, netgame flags (CTF flags and vehicles, oddball spawns, race, hills,
 teleporter sources and targets) and netgame equipment (weapon and powerup
 spawns with item collection, respawn time and game types), each element count
