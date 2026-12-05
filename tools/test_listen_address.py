@@ -15,7 +15,7 @@ import pytest
 
 ROOT = Path(__file__).resolve().parent.parent
 XNET_C = ROOT / "port/linux/src/xnet.c"
-GLOBALS_C = ROOT / "source/networking/network_game_globals.c"
+GLOBALS_C = ROOT / "games/halo/multiplayer/networking/network_game_globals.c"
 
 
 def compiler():

@@ -1,7 +1,7 @@
 """A rotation naming a map the host hasn't got skips it, and never takes the host down (#1106).
 
-The host's map change (source/networking/network_server_manager.c) keeps the game's map when this machine lacks the
-new one; the test host's map list (port/linux/game/network_test.c) skips such a map to the next installed one; a
+The host's map change (games/halo/multiplayer/networking/network_server_manager.c) keeps the game's map when this machine lacks the
+new one; the test host's map list (games/halo/multiplayer/native/network_test.c) skips such a map to the next installed one; a
 dedicated server (server/src/dedicated.c) whose playlist has no installed map hosts nothing and says so once."""
 import sys
 from pathlib import Path
@@ -38,8 +38,8 @@ CONTROLS = {
 
 
 def generated(control=None):
-    server = read('source/networking/network_server_manager.c')
-    test = read('port/linux/game/network_test.c')
+    server = read('games/halo/multiplayer/networking/network_server_manager.c')
+    test = read('games/halo/multiplayer/native/network_test.c')
     dedicated = read('server/src/dedicated.c')
     code = '\n'.join(
         [f"#define NONE_PLAYABLE_MILLISECONDS {constant(dedicated, 'NONE_PLAYABLE_MILLISECONDS')}"] +

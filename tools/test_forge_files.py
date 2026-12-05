@@ -1,7 +1,7 @@
 # SPDX-FileCopyrightText: 2026 BirchWoodGod
 # SPDX-FileCopyrightText: 2026 The Chupathingy contributors
 # SPDX-License-Identifier: GPL-3.0-or-later
-"""Runs the C tests of Forge's layout files (port/linux/game/forge_files.c,
+"""Runs the C tests of Forge's layout files (games/halo/features/forge/forge_files.c,
 the format and its validator) and their folder (port/linux/src/
 forge_store.c) with the build machine's C compiler, in a scratch folder:
 the writer and its versions, a round trip of every record kind, each kind
@@ -21,7 +21,7 @@ import pytest
 
 ROOT = Path(__file__).resolve().parent.parent
 TEST = ROOT / "port" / "linux" / "tests" / "forge_files_test.c"
-FILES = ROOT / "port" / "linux" / "game" / "forge_files.c"
+FILES = ROOT / "games/halo/features/forge/forge_files.c"
 UNITS = [ROOT / "port" / "linux" / "src" / name for name in ("forge_store.c", "port_folders.c", "posix_files.c")]
 
 

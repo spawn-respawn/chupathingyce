@@ -13,20 +13,20 @@ from harness import CHECK_FAILED, build, enum_with, function, mutated, read, run
 
 # (source file, functions) whose real code the test runs
 SOURCES = [
-    ('source/objects/objects.c', ('object_try_and_get_and_verify_type', 'object_beautify', 'object_scripting_set_collideable',
+    ('games/halo/gameplay/objects/objects.c', ('object_try_and_get_and_verify_type', 'object_beautify', 'object_scripting_set_collideable',
                                   'objects_scripting_set_scale', 'objects_scripting_attach', 'objects_scripting_detach')),
-    ('source/objects/damage.c', ('object_can_take_damage', 'object_cannot_take_damage', 'object_set_ranged_attack_inhibited',
+    ('games/halo/gameplay/objects/damage.c', ('object_can_take_damage', 'object_cannot_take_damage', 'object_set_ranged_attack_inhibited',
                                  'object_set_melee_attack_inhibited')),
-    ('source/objects/scenery.c', ('scenery_get_animation_time', 'scenery_animation_start_private', 'scenery_animation_start',
+    ('games/halo/gameplay/objects/scenery.c', ('scenery_get_animation_time', 'scenery_animation_start_private', 'scenery_animation_start',
                                   'scenery_animation_start_at_frame')),
-    ('source/scenario/scenario.c', ('scenario_trigger_volume_test_object',)),
-    ('source/devices/devices.c', ('device_get_position', 'device_get_power', 'device_set_actual_position',
+    ('games/halo/maps/scenario/scenario.c', ('scenario_trigger_volume_test_object',)),
+    ('games/halo/gameplay/devices/devices.c', ('device_get_position', 'device_get_power', 'device_set_actual_position',
                                   'device_set_desired_position', 'device_set_power')),
-    ('source/cutscene/recorded_animations.c', ('recorded_animation_play_internal', 'recorded_animation_play',
+    ('games/halo/campaign/cutscene/recorded_animations.c', ('recorded_animation_play_internal', 'recorded_animation_play',
                                                'recorded_animation_play_and_delete', 'recorded_animation_play_and_hover')),
-    ('source/units/vehicles.c', ('vehicle_hover',)),
-    ('source/game/players.c', ('player_add_equipment',)),
-    ('source/units/units.c', ('unit_kill', 'unit_kill_silent', 'unit_set_enterable_by_player', 'unit_aim_without_turning',
+    ('games/halo/gameplay/units/vehicles.c', ('vehicle_hover',)),
+    ('games/halo/gameplay/players.c', ('player_add_equipment',)),
+    ('games/halo/gameplay/units/units.c', ('unit_kill', 'unit_kill_silent', 'unit_set_enterable_by_player', 'unit_aim_without_turning',
                               'unit_scripting_can_blink', 'unit_set_desired_flashlight_state', 'unit_scripting_unit_riders',
                               'unit_scripting_vehicle_test_seat_list', 'unit_scripting_vehicle_test_seat',
                               'unit_has_weapon_definition_index', 'unit_scripting_set_emotion_animation',
@@ -35,16 +35,16 @@ SOURCES = [
                               'unit_start_user_animation', 'unit_custom_animation_at_frame', 'unit_stop_custom_animation',
                               'unit_scripting_enter_vehicle', 'vehicle_scripting_unload', 'unit_scripting_exit_vehicle',
                               'vehicle_scripting_load_magic', 'unit_open', 'unit_close')),
-    ('source/units/unit_scripting_commands.c', ('unit_scripting_set_maximum_vitality', 'units_scripting_set_maximum_vitality',
+    ('games/halo/gameplay/units/unit_scripting_commands.c', ('unit_scripting_set_maximum_vitality', 'units_scripting_set_maximum_vitality',
                                                 'unit_scripting_set_current_vitality', 'unit_scripting_set_current_vitality_of',
                                                 'units_scripting_set_current_vitality', 'unit_scripting_has_weapon',
                                                 'unit_scripting_has_weapon_readied')),
-    ('source/ai/ai_script.c', ('ai_scripting_detach_unit', 'ai_scripting_detach_units', 'ai_scripting_stop_looking',
+    ('games/halo/campaign/ai/ai_script.c', ('ai_scripting_detach_unit', 'ai_scripting_detach_units', 'ai_scripting_stop_looking',
                                'ai_scripting_force_active_by_unit', 'ai_scripting_look_at_object',
                                'ai_scripting_vehicle_encounter', 'ai_scripting_magically_see_unit',
                                'ai_scripting_magically_see_units', 'ai_scripting_attach_unit')),
-    ('source/sound/game_sound.c', ('scripted_sound_new', 'scripted_looping_sound_start')),
-    ('source/hs/hs_library_external.c', ('hs_trigger_volume_test_objects', 'hs_unit_can_see_object', 'hs_any_player_can_see',
+    ('games/halo/sound/game_sound.c', ('scripted_sound_new', 'scripted_looping_sound_start')),
+    ('games/halo/campaign/hs/hs_library_external.c', ('hs_trigger_volume_test_objects', 'hs_unit_can_see_object', 'hs_any_player_can_see',
                                          'hs_objects_can_see_object', 'object_is_or_contains_player', 'hs_object_destroy',
                                          'hs_object_set_shield', 'hs_object_set_permutation', 'hs_objects_predict',
                                          'hs_effect_new_from_object_marker', 'hs_damage_object', 'hs_object_orient',
@@ -69,10 +69,10 @@ CONTROLS = [
 
 def generated(control=None):
     config = '\n'.join([
-        enum_with(read('source/objects/object_types.h'), '_object_mask_all'),
-        structure(read('source/objects/objects.h'), 'object_header_datum'),
+        enum_with(read('games/halo/gameplay/objects/object_types.h'), '_object_mask_all'),
+        structure(read('games/halo/gameplay/objects/objects.h'), 'object_header_datum'),
     ]) + '\n'
-    objects = read('source/objects/objects.h')
+    objects = read('games/halo/gameplay/objects/objects.h')
     code = [
         'static ' + function(read('source/memory/data.c'), 'datum_try_and_get'),
         re.search(r'#define object_try_and_get\(index\).*', objects).group(0),

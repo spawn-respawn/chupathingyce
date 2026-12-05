@@ -19,7 +19,7 @@ NEGATIVE_CONTROLS = {
 
 
 def generated(fault=None):
-    manager = read("source/sound/sound_manager.c")
+    manager = read("games/halo/sound/sound_manager.c")
     code = "\n".join(function(manager, name) for name in ["sound_channel_summary_build",
         "sound_find_like_channel", "sound_set_definition_end", "update_channel_for_looping_sound"])
     if fault:

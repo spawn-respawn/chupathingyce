@@ -1037,7 +1037,7 @@ ours, and we don't speak theirs.
 
 Another project's build can announce an OpenCE number but write some
 bytes of its own. A client takes it by a row of facts built into
-`port/linux/game/network_rules.c` ("other projects' hosts"), kept apart
+`games/halo/multiplayer/native/network_rules.c` ("other projects' hosts"), kept apart
 from the table's layouts: a row's marks are ones neither an OpenCE host nor
 ours ever sends, and nothing in it changes how they are read. Today there
 is one row, Content Evolved's

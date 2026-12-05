@@ -23,13 +23,13 @@ from pathlib import Path
 import pytest
 
 ROOT = Path(__file__).resolve().parent.parent
-SERVER_MANAGER_C = ROOT / "source/networking/network_server_manager.c"
-SERVER_HANDLER_C = ROOT / "source/networking/network_server_message_handler.c"
-CLIENT_MANAGER_C = ROOT / "source/networking/network_client_manager.c"
-PROTOCOL_H = ROOT / "source/networking/network_game_protocol.h"
+SERVER_MANAGER_C = ROOT / "games/halo/multiplayer/networking/network_server_manager.c"
+SERVER_HANDLER_C = ROOT / "games/halo/multiplayer/networking/network_server_message_handler.c"
+CLIENT_MANAGER_C = ROOT / "games/halo/multiplayer/networking/network_client_manager.c"
+PROTOCOL_H = ROOT / "games/halo/multiplayer/networking/network_game_protocol.h"
 P2P_C = ROOT / "port/linux/src/p2p.c"
 P2P_LOBBY_C = ROOT / "port/linux/src/p2p_lobby.c"
-MENU_FUNCTIONS_C = ROOT / "port/linux/game/menu_functions.c"
+MENU_FUNCTIONS_C = ROOT / "games/halo/ui/native/menu_functions.c"
 
 
 def compiler():
@@ -54,7 +54,7 @@ def test_rules(tmp_path):
     binary = tmp_path / "join_password_test"
     build = subprocess.run(
         [cc, "-std=c11", "-Wall", "-Wextra", "-Werror", "-O1",
-         str(ROOT / "port/linux/tests/join_password_test.c"), str(ROOT / "port/linux/game/network_rules.c"),
+         str(ROOT / "port/linux/tests/join_password_test.c"), str(ROOT / "games/halo/multiplayer/native/network_rules.c"),
          "-o", str(binary)],
         capture_output=True, text=True)
     assert build.returncode == 0, build.stdout + build.stderr
@@ -87,7 +87,7 @@ def test_every_join_goes_through_the_check():
     Edition cross-play joins all send that request"""
     pattern = re.compile(r"\bnetwork_game_server_accept_client_machine_into_game\(")
     callers = []
-    for folder in ("source", "port", "server"):
+    for folder in ("source", "games/halo", "port", "server"):
         for path in (ROOT / folder).rglob("*.c"):
             if "third_party" in path.parts or "tests" in path.parts:
                 continue
@@ -100,7 +100,7 @@ def test_every_join_goes_through_the_check():
                 if line[:match.start() - text.rfind("\n", 0, match.start()) - 1].count('"') % 2:
                     continue
                 callers.append((path.relative_to(ROOT).as_posix(), line.strip()))
-    assert callers == [("source/networking/network_server_message_handler.c",
+    assert callers == [("games/halo/multiplayer/networking/network_server_message_handler.c",
                         "if (network_game_server_accept_client_machine_into_game(server, server_client_machine))")]
     handler = _function(SERVER_HANDLER_C.read_text(encoding="utf-8"),
                         "static boolean network_game_server_handle_message_client_join_game_request(")

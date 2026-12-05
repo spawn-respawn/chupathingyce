@@ -22,7 +22,7 @@ In the menus the keys drive the controller, to move about them:
 (keys held as the game and the menus switch count only once let go of), the
 on-screen keyboard takes what is typed, and the mouse is free and drives a
 pointer
-(port/linux/include/halo_ui_pointer.h, source/interface/ui_widget.c).
+(port/linux/include/halo_ui_pointer.h, games/halo/ui/ui_widget.c).
 F11 switches between fullscreen and the window, and F12 releases or
 recaptures the mouse, always.
 
@@ -1102,7 +1102,7 @@ static BOOL input_held(const struct platform_input_state *input, int code)
 
 /* ---------- the debug camera's mouse and keyboard
 
-The director's flying camera (source/camera/director.c), as Halo PC's
+The director's flying camera (games/halo/camera/director.c), as Halo PC's
 Custom Edition and Sapien fly it: the middle mouse button held flies it,
 the player's movement keys move it and the mouse looks, R raises it and F
 lowers it, and the wheel turned while the middle button is held changes its

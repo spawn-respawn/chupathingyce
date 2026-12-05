@@ -1,4 +1,4 @@
-"""Online Games (port/linux/game/browser_screen.c) lists the same games as
+"""Online Games (games/halo/ui/native/browser_screen.c) lists the same games as
 the Server Browser (menu_functions.c): browser_get_games (port/linux/src/
 browser.c) has room for every game the list sends, co-op ones too, and
 then for the games heard only on the brokers; and a game with a password,
@@ -10,8 +10,8 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parent.parent
 BROWSER_H = (ROOT / "port" / "linux" / "src" / "browser.h").read_text(encoding="utf-8")
 BROWSER_C = (ROOT / "port" / "linux" / "src" / "browser.c").read_text(encoding="utf-8")
-MENUS = (ROOT / "port" / "linux" / "game" / "menu_functions.c").read_text(encoding="utf-8")
-SCREEN = (ROOT / "port" / "linux" / "game" / "browser_screen.c").read_text(encoding="utf-8")
+MENUS = (ROOT / "games/halo/ui/native/menu_functions.c").read_text(encoding="utf-8")
+SCREEN = (ROOT / "games/halo/ui/native/browser_screen.c").read_text(encoding="utf-8")
 
 
 def function(source, name):
@@ -77,7 +77,7 @@ def test_no_cutouts_under_another_screen():
     # (the browser's only cut-out)
     assert SCREEN.count("ui_overlay_cutout(") == 1
     # (the profile screen's Spartan, the other cut-out, the same way)
-    profile = (ROOT / "port" / "linux" / "game" / "profile_screen.c").read_text(encoding="utf-8")
+    profile = (ROOT / "games/halo/ui/native/profile_screen.c").read_text(encoding="utf-8")
     assert "guide_active()" in function(profile, "profile_screen_covered")
     spartan = function(profile, "draw_spartan")
     assert spartan.index("profile_screen_covered()") < spartan.index("ui_overlay_cutout(")

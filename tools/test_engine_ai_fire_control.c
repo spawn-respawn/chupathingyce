@@ -1,4 +1,4 @@
-#include "../source/engine_ai/fire_control.h"
+#include "../engine/ai/fire_control.h"
 #include <assert.h>
 #include <stdio.h>
 

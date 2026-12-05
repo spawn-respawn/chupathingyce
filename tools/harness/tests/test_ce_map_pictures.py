@@ -10,7 +10,7 @@ import pytest
 sys.path.insert(0, str(Path(__file__).resolve().parents[2]))
 from harness import CHECK_FAILED, build, constant, function, mutated, read, run, structure  # noqa: E402
 
-SOURCE = "port/linux/game/ui_map_list.c"
+SOURCE = "games/halo/ui/native/ui_map_list.c"
 CONSTANTS = ["CE_BITMAPS_MAP_TYPE", "CE_BITMAPS_MAXIMUM_RESOURCES", "CE_BITMAPS_MAXIMUM_PATHS_SIZE"]
 FUNCTIONS = ["ce_bitmaps_header_valid", "ce_bitmaps_resource", "ce_picture_pixels"]
 CASES = ["custom_edition", "halo_pc", "bounds", "headers", "crafted"]

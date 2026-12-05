@@ -1,6 +1,6 @@
 """A machine that joined the last game in progress gets a new lobby like the others, and one machine
 whose map never loads holds the lobby's start no longer than network.pregame_load_timeout (#1049;
-source/networking/network_server_manager.c)."""
+games/halo/multiplayer/networking/network_server_manager.c)."""
 import re
 import sys
 from pathlib import Path
@@ -10,7 +10,7 @@ import pytest
 sys.path.insert(0, str(Path(__file__).resolve().parents[2]))
 from harness import CHECK_FAILED, ROOT, build, enum_with, function, mutated, read, run  # noqa: E402
 
-MANAGER = 'source/networking/network_server_manager.c'
+MANAGER = 'games/halo/multiplayer/networking/network_server_manager.c'
 CASES = ['state-reset', 'late-joiner-reports', 'late-joiner-silent', 'timeout-off', 'timeout-setting',
          'countdown-not-over', 'host-never-dropped']
 FUNCTIONS = (
@@ -58,8 +58,8 @@ def generated(control=None):
     enums = '\n'.join([
         enum_with(source, '_network_client_machine_connected_bit'),
         enum_with(source, '_network_game_server_state_pregame'),
-        enum_with(read('source/networking/network_messages.h'), '_message_server_switch_to_pregame'),
-        enum_with(read('source/game/game.h'), '_team_red'),
+        enum_with(read('games/halo/multiplayer/networking/network_messages.h'), '_message_server_switch_to_pregame'),
+        enum_with(read('games/halo/gameplay/game.h'), '_team_red'),
     ])
     structures = '\n'.join(re.search(r'^struct ' + name + r'\s*\{[^}]+\};', source, re.M).group(0)
                            for name in STRUCTURES)

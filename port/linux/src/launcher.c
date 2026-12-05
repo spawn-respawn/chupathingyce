@@ -961,7 +961,7 @@ static struct family *family_add(int kind, const char *folder, const char *name,
 /* every family's folder read again: the four of the families, then each
 pack's folder (maps_<pack>) */
 /* whether a folder is an OpenSauce mod's: its menus a ui.yelo, and no
-ui.map (port/linux/game/opensauce_maps.c) */
+ui.map (games/halo/compatibility/opensauce_maps.c) */
 static int opensauce_mod_folder(const char *path)
 {
 	char on_disk[256];
@@ -1201,7 +1201,7 @@ static void modes_find(void)
 #endif
 		snprintf(path, sizeof(path), "%s/%s", launcher.root, name);
 		/* (SPV3, early: its menus are its ui.yelo, a Custom Edition map read
-		with OpenSauce's larger tag window, port/linux/game/spv3_mode.c; only
+		with OpenSauce's larger tag window, games/halo/compatibility/spv3_mode.c; only
 		with the player's own install here, never a download) */
 		if (!SDL_strcasecmp(suffix, "spv3"))
 		{
@@ -1219,7 +1219,7 @@ static void modes_find(void)
 		if (!SDL_strcasecmp(suffix, "os"))
 			continue;
 		/* (an OpenSauce mod with its own menus, its ui.yelo: a mode as any
-		map pack is, read as SPV3's is, port/linux/game/opensauce_maps.c) */
+		map pack is, read as SPV3's is, games/halo/compatibility/opensauce_maps.c) */
 		if (opensauce_mod_folder(path))
 		{
 #if defined(HALO_64BIT) && defined(HALO_CUSTOM_EDITION) && !defined(HALO_WINDOW_TRANSLATED)

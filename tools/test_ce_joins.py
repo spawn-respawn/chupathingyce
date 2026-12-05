@@ -650,7 +650,7 @@ def test_joins_held_to_host_limits():
     # (16 players at most with Custom Edition players in: a CE client's game
     # holds 16; a server without them keeps its own limit)
     assert "game->player_count + coming >= CE_GAME_PLAYERS" in join
-    manager = (ROOT / "source/networking/network_game_manager.c").read_text(encoding="utf-8")
+    manager = (ROOT / "games/halo/multiplayer/networking/network_game_manager.c").read_text(encoding="utf-8")
     assert "if (game->player_count >= 16 && server_ce_players_present())" in manager
 
 
@@ -661,7 +661,7 @@ def test_lone_player_starts_a_team_game():
     player into an empty Team Slayer or CTF server was turned away); without
     Custom Edition players the lobby waits for both teams, as the Xbox's
     does"""
-    source = (ROOT / "source/networking/network_server_manager.c").read_text(encoding="utf-8")
+    source = (ROOT / "games/halo/multiplayer/networking/network_server_manager.c").read_text(encoding="utf-8")
     teams = _function(source, "boolean server_needs_more_teams")
     guard = teams.index("if (server_ce_players_present())\n\t\t\treturn FALSE;")
     assert teams.index("#ifdef HALO_SERVER") < guard < teams.index("universal_variant.teams")
@@ -713,7 +713,7 @@ def test_between_games_messages_match_capture():
     assert join.index("CE_PHASE_RECONNECTING") < join.index("network_distributed_banned(")
     # (a lobby of only Custom Edition players, seats of the server's own
     # machine, counts down to the next game without another machine)
-    manager = (ROOT / "source/networking/network_server_manager.c").read_text(encoding="utf-8")
+    manager = (ROOT / "games/halo/multiplayer/networking/network_server_manager.c").read_text(encoding="utf-8")
     countdown = _function(manager, "void network_game_server_update_countdown")
     assert "if (server_ce_players_present())\n\t\t\t\t\t\t\tother_players = TRUE;" in countdown
 
@@ -782,9 +782,9 @@ def test_ctf_reaches_custom_edition():
     assert "ce_payload_put_unit_drop_weapon(reliable" in _function(source, "static void update_items")
     assert "ce_payload_put_hud_add_item(reliable" in _function(source, "static void update_items")
     assert "ce.showing_message" in _function(source, "void server_ce_multiplayer_sound")
-    engine = (ROOT / "source/game/game_engine.c").read_text(encoding="utf-8")
+    engine = (ROOT / "games/halo/multiplayer/game_engine.c").read_text(encoding="utf-8")
     assert "server_ce_multiplayer_message(player_index, message, message_data);" in engine
-    sounds = (ROOT / "source/game/game_engine_multiplayer_sounds.c").read_text(encoding="utf-8")
+    sounds = (ROOT / "games/halo/multiplayer/game_engine_multiplayer_sounds.c").read_text(encoding="utf-8")
     assert "server_ce_multiplayer_sound(sound_index);" in sounds
     # (a capture's message shows the scores its client has: they go first)
     message = _function(source, "void server_ce_multiplayer_message")
@@ -890,16 +890,16 @@ def test_custom_edition_clients_are_machines():
     # machine's player's is)
     take = _function(source, "void server_ce_take_actions")
     assert "update_server_handle_distributed_input(player_index, update_number, &action, &control_flags, 1);" in take
-    queues = (ROOT / "source/game/player_queues_new.c").read_text(encoding="utf-8")
+    queues = (ROOT / "games/halo/gameplay/player_queues_new.c").read_text(encoding="utf-8")
     next_update = _function(queues, "void update_server_next_update")
     assert next_update.index("update_server_take_local_actions();") < next_update.index("server_ce_take_actions(update_number);")
-    control = (ROOT / "source/game/player_control.c").read_text(encoding="utf-8")
+    control = (ROOT / "games/halo/gameplay/player_control.c").read_text(encoding="utf-8")
     assert "server_ce_local_action" not in control
     assert "server_ce_set_desired_weapon(unit->unit.player_index, desired_weapon_index);" in control
     assert "server_ce_unzoom(player_index);" in control
     # (the host's machine loops: a virtual machine is never read, timed out
     # or reset to loading; a kick of one lets its client go)
-    manager = (ROOT / "source/networking/network_server_manager.c").read_text(encoding="utf-8")
+    manager = (ROOT / "games/halo/multiplayer/networking/network_server_manager.c").read_text(encoding="utf-8")
     loop = _function(manager, "static boolean network_game_server_handle_client_machines")
     assert loop.index("network_game_server_client_machine_is_virtual(client_machine)") < \
         loop.index("network_connection_active(client_machine->connection)")
@@ -914,7 +914,7 @@ def test_custom_edition_clients_are_machines():
     assert "FLAG(_network_client_machine_level_loaded_bit) | FLAG(_network_client_machine_precached_bit)" in virtual
     assert "server->client_machines[index].connection = NULL;" in virtual
     # (its players' hits are the host's to deal: no report comes from it)
-    damage = (ROOT / "port/linux/game/network_damage.c").read_text(encoding="utf-8")
+    damage = (ROOT / "games/halo/multiplayer/native/network_damage.c").read_text(encoding="utf-8")
     assert "!network_game_server_port_machine_is_virtual(owner->network_player_data.machine_index)" in damage
     # (and Delta's view of the game leaves it out: no address, not the
     # host's, so the capabilities every machine shares are not cut by it)

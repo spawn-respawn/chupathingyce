@@ -25,7 +25,7 @@ def xbox_defines():
 
 
 def page_enum():
-	source = (ROOT / "source/cache/xbox_sound_cache.c").read_text()
+	source = (ROOT / "games/halo/assets/cache/xbox_sound_cache.c").read_text()
 	start = source.index("SOUND_CACHE_PAGE_SIZE_BITS =")
 	return source[source.rindex("enum", 0, start):source.index("};", start) + 2]
 

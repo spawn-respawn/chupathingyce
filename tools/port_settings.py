@@ -7,7 +7,7 @@ screen, the frame rate, the keyboard's own controls).
 
 A row's spinner sets one of config.toml's settings (setting=, values=), or of
 the profile being edited ("profile.<field>": the controller's settings), by
-port/linux/game/menu_functions.c: "port setting load" shows its value,
+games/halo/ui/native/menu_functions.c: "port setting load" shows its value,
 "port settings save" (OK) writes those changed and applies them, "port
 settings defaults" shows the defaults. A screen's VIEWS are nested lists in
 it, which a row of its list opens. Controls Setup has every device's
@@ -31,7 +31,7 @@ ZOOM_SENSITIVITIES = [(f"{percent}%", f"{percent / 100:g}") for percent in range
 RETICLE_SIZES = [(f"{round(value * 100)}%", f"{value:g}") for value in (0.5, 0.75, 1, 1.25, 1.5, 2)]
 
 # A row that does something rather than set a setting (A runs its function,
-# port/linux/game/menu_functions.c's), with a value its function shows in
+# games/halo/ui/native/menu_functions.c's), with a value its function shows in
 # place of a spinner: Network Setup's INSTALL UPDATE. It stands in a list of
 # rows as a setting's row does, (label, None, function, help, platform, key),
 # and menu_functions.c shows or hides it.
@@ -74,7 +74,7 @@ SCREENS = {
         # menu_functions.c scrolls: views_scroll)
         "scrolls": ["interface"],
         # (rows in the place of the row before them: Window Size in
-        # Resolution's, port/linux/game/menu_functions.c showing the one the
+        # Resolution's, games/halo/ui/native/menu_functions.c showing the one the
         # display mode chosen uses; Android's resolution and anti-aliasing in
         # the desktop's)
         "same_place": ["display.window_size", "resolution_android", "display.interpolation",
@@ -88,11 +88,11 @@ SCREENS = {
              [("FULLSCREEN", "fullscreen"), ("BORDERLESS", "borderless"), ("WINDOWED", "windowed")],
              "Fullscreen, borderless or a window. F11 switches.",
              "desktop"),
-            # (port/linux/game/menu_tags.c adds the display's resolutions)
+            # (games/halo/ui/native/menu_tags.c adds the display's resolutions)
             ("RESOLUTION:", "display.resolution", [("NATIVE", "native")],
              "The resolution for fullscreen and borderless.",
              "desktop"),
-            # (port/linux/game/menu_tags.c puts the sizes that fit the desktop
+            # (games/halo/ui/native/menu_tags.c puts the sizes that fit the desktop
             # in place of this one)
             ("WINDOW SIZE:", "display.window_size", [("1280 x 960", "1280x960")],
              "The size of the window.", "desktop"),
@@ -108,7 +108,7 @@ SCREENS = {
             ("VARIABLE REFRESH:", "display.vrr", [("OFF", "off"), ("ON", "on"), ("AUTO", "auto")],
              "For G-SYNC or FreeSync. V-Sync with the frame rate\nheld under the refresh rate. Auto follows the system.",
              "desktop"),
-            # (port/linux/game/menu_functions.c: 30 also turns display.interpolation
+            # (games/halo/ui/native/menu_functions.c: 30 also turns display.interpolation
             # off, the others on, on every platform. Instant Aim,
             # display.direct_camera, is in config.toml alone)
             ("FRAME RATE:", "display.max_fps",
@@ -285,7 +285,7 @@ SCREENS = {
             ("MUSIC VOLUME:", "audio.music_volume", VOLUMES, "Adjust the music volume.", None),
             ("EFFECTS VOLUME:", "audio.effects_volume", VOLUMES,
              "Adjust the effects and speech volume.", None),
-            # (port/linux/game/menu_tags.c adds the system's outputs; a name
+            # (games/halo/ui/native/menu_tags.c adds the system's outputs; a name
             # too long for the spinner scrolls while its row has the focus:
             # menu_functions.c's pc_menu_text_marquee)
             ("OUTPUT DEVICE:", "audio.device", [("DEFAULT", "default")],
@@ -301,7 +301,7 @@ SCREENS = {
              "Pitch shift of moving sounds, as on the Xbox.", None),
             ("HIT SOUNDS:", "audio.hit_sounds", ON_OFF,
              "A tone when your shot hits another player.", None),
-            # (the mods folder's tag files: port/linux/game/mods.c, docs/mods.md)
+            # (the mods folder's tag files: games/halo/features/mods/mods.c, docs/mods.md)
             ("MODS:", "game.mods", ON_OFF,
              "Sound tags from the mods folder replace a map's.\nLocal games only.", None),
         ],
@@ -440,7 +440,7 @@ GYRO_ROWS = [
 ]
 
 # Controls Setup: the keyboard and mouse's actions, in groups (the order of
-# port/linux/game/menu_functions.c's table of them), then the mouse's
+# games/halo/ui/native/menu_functions.c's table of them), then the mouse's
 # settings (MOUSE_ROWS) in the same list
 CONTROL_GROUPS = ["MOVEMENT", "WEAPONS", "ACTIONS", "MOUSE"]
 CONTROL_ROWS = 9
@@ -528,7 +528,7 @@ def _back_handlers(spec: dict) -> list:
 
 # A screen's VIEWS ("views": (name, label, help, rows)) are nested lists in
 # the same screen: a row of its list (op_link_<name>, its label alone) opens
-# one, and B goes back out of it (port/linux/game/menu_functions.c's "port
+# one, and B goes back out of it (games/halo/ui/native/menu_functions.c's "port
 # settings view" and "port settings back"). Each list's rows follow a mark,
 # an empty widget named view_<name> (view_main for the screen's own rows);
 # rows before any mark are in every list, and a mark of two names
@@ -756,7 +756,7 @@ CONTROLS_DEVICES = ["KEYBOARD/MOUSE", "GAMEPAD"]
 CONTROLLER_PAGES = ["SETTINGS", "BUTTONS"]
 CONTROLLER_PRESETS = ["DEFAULT", "SWAP TRIGGERS", "SWAP A, L TRIGGER", "SWAP B, L TRIGGER", "SWAP B, R STICK",
                       "BUMPER JUMPER", "CUSTOM"]
-# (port/linux/game/menu_functions.c's button_row_actions, in order)
+# (games/halo/ui/native/menu_functions.c's button_row_actions, in order)
 CONTROLLER_ACTIONS = ["FIRE:", "GRENADE:", "MELEE:", "JUMP:", "ACTION / RELOAD:", "SWITCH WEAPON:",
                       "SWITCH GRENADE:", "FLASHLIGHT:", "CROUCH:", "ZOOM:"]
 CONTROLS_SPEC = {"screen": "controls_settings_screen", "spacing": 24, "help_top": 368, "help_text": True,
@@ -953,7 +953,7 @@ CHUPATHINGY_PAGES = [CONTROLS_SCREEN, *SCREENS]
 
 # the Chupathingy menus' own pages, which the PC version's menus have not:
 # Delta Profile's PRIVACY (chupathingy/delta_profile.xml opens it;
-# port/linux/game/profile_screen.c has the same rows for the other menus).
+# games/halo/ui/native/profile_screen.c has the same rows for the other menus).
 # A "site." row is the profile's own setting on the site, which
 # menu_functions.c reads from and writes to it
 DELTA_PRIVACY = "delta_privacy_setup"
@@ -1088,7 +1088,7 @@ PM = "main_menu/profile_manager"
 
 # strings added to the PC version's lists: (at, strings) of each list. Slayer's
 # kills to win goes up to 500, for big games (the Xbox editor's are
-# source/interface/ui_widget.c's kills_to_win_extra_strings): the values,
+# games/halo/ui/ui_widget.c's kills_to_win_extra_strings): the values,
 # and their helps after the five of its own (its helps are the rows' values'
 # in turn: menu_functions.c's gametype_option_help)
 SLAYER_EDIT = "main_menu/settings_select/multiplayer_setup/playlist_edit/slayer_edit"
@@ -1585,7 +1585,7 @@ def _server_settings() -> list:
                      ['<on event="created" run="port setting load"/>', '<on event="deleted" run="port setting save"/>',
                       '<on event="left_mouse" run="mouse spinner 1wide click"/>'])
     rows.append((f"{base}/op_friendly_fire", None, 5))
-    # ... and its EXTRA ENEMIES (port/linux/game/coop_enemies.c), below it:
+    # ... and its EXTRA ENEMIES (games/halo/campaign/coop/coop_enemies.c), below it:
     # NONE, PER PLAYER or STATIC MULTIPLIER, and below that the amount of the
     # one chosen (its own row, the other hidden: menu_functions.c's
     # server_settings_update); each kept in its network.coop_enemies setting
@@ -2069,7 +2069,7 @@ def _map_kind() -> list:
 def _profile_manager_extras() -> list:
     """the profile manager's widgets of the port's (WIDGET_PATCHES places
     them): a Halo profile's "Delta:" line (menu_functions.c), and DELTA,
-    Delta Profile (port/linux/game/profile_screen.c; hidden with
+    Delta Profile (games/halo/ui/native/profile_screen.c; hidden with
     display.delta_profile or without a game list: menu_functions.c)"""
     lines = _widget(f"{PM}/delta_line", [("type", "text"), ("controller", 1), ("width", 150), ("height", 20),
                                          ("font", "ui\\small_ui"), ("color", "#FF2896FF"), ("align", "center")], [])

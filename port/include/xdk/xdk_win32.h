@@ -11,7 +11,7 @@ Win32 declarations the game and the platform layer use.
 /* C runtime headers the game uses without including them itself:
 structured exception handling's filter results and helpers
 (EXCEPTION_EXECUTE_HANDLER in source/cseries/cseries_windows.c), and the
-integer limits (SCHAR_MAX in source/units/bipeds.c), and the character
+integer limits (SCHAR_MAX in games/halo/gameplay/units/bipeds.c), and the character
 classes (isalpha in source/tag_files/files_windows.c). Every game unit reads
 cseries.h, whose own LONG_MAX and CHAR_MAX enumerators come first, before
 these headers. */

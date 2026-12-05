@@ -41,6 +41,8 @@ from pathlib import Path
 from types import ModuleType
 from typing import Any, Dict, Iterator, List, Tuple
 
+from .source_layout import halo_semantics_inputs, halo_sources
+
 # the game's root, where this file's tools/ is
 GAME_ROOT = Path(__file__).resolve().parent.parent
 
@@ -60,21 +62,21 @@ DEBUG_TOOLS_DIRECTORIES = ("source/bitmaps/libtiff/",)
 # every unit the original Xbox's code would be about 380 KB larger, in these
 # 51 KB (warthog-xbox #109)
 INLINE_ACCESSOR_SOURCES = (
-    "source/bitmaps/bitmap_group.c",
-    "source/cache/xbox_texture_cache.c",
+    "games/halo/assets/bitmaps/bitmap_group.c",
+    "games/halo/assets/cache/xbox_texture_cache.c",
     "source/memory/lruv_cache.c",
-    "source/models/models.c",
-    "source/objects/object_lights.c",
-    "source/objects/object_types.c",
-    "source/objects/objects.c",
-    "source/physics/bsp3d.c",
-    "source/physics/collision_bsp.c",
+    "games/halo/models/models.c",
+    "games/halo/gameplay/objects/object_lights.c",
+    "games/halo/gameplay/objects/object_types.c",
+    "games/halo/gameplay/objects/objects.c",
+    "games/halo/maps/bsp3d.c",
+    "games/halo/physics/collision_bsp.c",
     "source/rasterizer/xbox/rasterizer_xbox.c",
-    "source/render/render_objects.c",
-    "source/structures/cluster_partitions.c",
-    "source/structures/structure_render.c",
-    "source/structures/structure_visibility.c",
-    "source/structures/structures.c",
+    "games/halo/render/render_objects.c",
+    "games/halo/structures/cluster_partitions.c",
+    "games/halo/structures/structure_render.c",
+    "games/halo/structures/structure_visibility.c",
+    "games/halo/structures/structures.c",
 )
 
 
@@ -95,7 +97,7 @@ class ConsolePort:
         self.name = self.root.name
 
     def game_path(self, *parts: Any) -> Path:
-        """a path in the game (the game's own spelling: "source/game/game.c")"""
+        """a path in the game (the game's own spelling: "games/halo/gameplay/game.c")"""
         return self.game.joinpath(*parts)
 
     def path(self, *parts: Any) -> Path:
@@ -116,7 +118,7 @@ class ConsolePort:
 
     def game_relative(self, path: Path) -> str:
         """a game path's own spelling, without the game's directory
-        ("source/game/game.c"), for tests against the game's layout"""
+        ("games/halo/gameplay/game.c"), for tests against the game's layout"""
         return Path(os.path.relpath(path, self.game)).as_posix()
 
     def load_port_config(self) -> Dict[str, Any]:
@@ -129,12 +131,8 @@ class ConsolePort:
         """the game's C sources (port.json "game", as tools/linux_build.py's
         game_sources), under the game's directory"""
         game = config["game"]
-        excluded = set(game.get("exclude", []))
-        root = GAME_ROOT / game["root"]
-        return sorted(
-            self.game / source.relative_to(GAME_ROOT) for source in root.rglob("*.c")
-            if source.relative_to(GAME_ROOT).as_posix() not in excluded
-        )
+        return [self.game / source for source in
+                halo_sources(game["root"], checkout=GAME_ROOT, excluded=game.get("exclude", []))]
 
     def game_defines_and_includes(self, config: Dict[str, Any], quote=lambda text: str(text)) -> str:
         """the game sources' defines and include directories (port.json
@@ -163,8 +161,7 @@ class ConsolePort:
     def game_headers(self) -> List[Path]:
         """the game's sources and headers (what tools/linux_msvc_semantics.py
         scans), under the game's directory"""
-        return sorted(self.game / path.relative_to(GAME_ROOT) for path in (GAME_ROOT / "source").rglob("*")
-                      if path.suffix in (".c", ".h"))
+        return [self.game / path for path in halo_semantics_inputs(GAME_ROOT)]
 
 
 # HTTPS on a console (port/console/https, docs/console-https.md): the shared
@@ -218,8 +215,8 @@ def console_defines(sln: Any) -> List[str]:
         # compiled them out, but for the memory checks (cseries.h)
         *(["-DHALO_CONSOLE_NO_DEBUG_ASSERTS"] if getattr(sln, "console_no_debug_asserts", False) else []),
         # --console-checkpoint-trace: a test build's trace of checkpoints'
-        # waits and of one script into the log (source/main/main.c,
-        # source/hs/hs_runtime.c)
+        # waits and of one script into the log (games/halo/main/main.c,
+        # games/halo/campaign/hs/hs_runtime.c)
         *(["-DHALO_CONSOLE_CHECKPOINT_TRACE"] if getattr(sln, "console_checkpoint_trace", False) else []),
         # --console-players: the players the network tables hold
         f"-DHALO_CONSOLE_PLAYERS={int(getattr(sln, 'console_players', 16) or 16)}",

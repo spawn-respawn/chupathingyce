@@ -1,4 +1,4 @@
-"""OpenSauce maps' script functions and globals (port/linux/game/opensauce_scripts.c):
+"""OpenSauce maps' script functions and globals (games/halo/compatibility/opensauce_scripts.c):
 there only on a map with an OpenSauce header, and host-authoritative, so no
 client's simulation runs one of their changes on its own. CI has no
 OpenSauce map, so these read the sources."""
@@ -6,7 +6,7 @@ import re
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
-SCRIPTS = ROOT / "port/linux/game/opensauce_scripts.c"
+SCRIPTS = ROOT / "games/halo/compatibility/opensauce_scripts.c"
 
 
 def source():
@@ -61,7 +61,7 @@ def test_weapon_index_set_is_bounded():
 
 
 def test_clients_never_run_map_scripts():
-    game = (ROOT / "source/game/game.c").read_text(encoding="latin-1")
+    game = (ROOT / "games/halo/gameplay/game.c").read_text(encoding="latin-1")
     assert "if (!(network_game_distributed_client() && network_coop_active()))\n\t\ths_update();" in game
 
 
@@ -92,7 +92,7 @@ def test_scripted_widgets_open_only_listed_definitions():
     assert "ui_widget_load_by_name_or_tag(NULL, tag_index, NULL, NONE, NONE, NONE, NONE)" in call
     assert "if (tag_index != NONE)" in call
     assert text[:text.index(call)].rstrip().endswith("#ifndef HALO_SERVER")
-    lookup = (ROOT / "port/linux/game/opensauce_map.c").read_text(encoding="utf-8")
+    lookup = (ROOT / "games/halo/compatibility/opensauce_map.c").read_text(encoding="utf-8")
     body = lookup[lookup.index("static long opensauce_scripted_widget_in("):]
     body = body[:body.index("\n}\n")]
     assert "ce_loaded_pointer(content_u32(root + offset + 4), (unsigned long)count * SCRIPTED_WIDGET_SIZE)" in body

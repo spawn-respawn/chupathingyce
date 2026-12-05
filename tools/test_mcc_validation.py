@@ -10,7 +10,7 @@ ROOT = Path(__file__).resolve().parents[1]
 
 
 def test_menu_validation_cache(tmp_path):
-    source = (ROOT / "port/linux/game/mcc_cache.c").read_text()
+    source = (ROOT / "games/halo/compatibility/mcc_cache.c").read_text()
     state = re.search(r"static struct \{.*?\} mcc_validation;", source, re.S)
     declarations = state.group()
     names = ["mcc_cache_validation_clear", "mcc_cache_probe"]
@@ -101,7 +101,7 @@ int main(void) {
 '''
     path = tmp_path / "validation.c"
     path.write_text(test)
-    binary = compile_tool(tmp_path, [path, ROOT / "port/linux/game/mcc_errors.c"])
+    binary = compile_tool(tmp_path, [path, ROOT / "games/halo/compatibility/mcc_errors.c"])
     subprocess.run([str(binary)], check=True, capture_output=True)
 
 
@@ -170,7 +170,7 @@ static int mcc_resources_check_step(struct mcc_resource_check *c,uint32_t *sum,u
     *sum=123;memset(digest,42,32);if(changes)stamps.files[0].written_low++;return 1;
 }
 static void mcc_resources_check_end(struct mcc_resource_check *c) {if(c){freed++;free(c);}}
-''' + (ROOT / "port/linux/game/mcc_validation.inl").read_text() + r'''
+''' + (ROOT / "games/halo/compatibility/mcc_validation.inl").read_text() + r'''
 static void finish(char const *name) {
     int i;assert(!mcc_validation_request(name,NULL,NULL));
     for(i=0;i<4;i++)mcc_validation_update();

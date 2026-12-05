@@ -282,7 +282,7 @@ def test_reader_is_gated_whole():
     for name in ("map_compressed.c", "map_compressed_files.c"):
         lines = [line for line in (SOURCE / name).read_text(encoding="utf-8").splitlines() if line.startswith("#")]
         assert lines[0] == "#ifdef HALO_COMPRESSED_MAPS" and lines[-1] == "#endif", name
-    families = (ROOT / "port" / "linux" / "game" / "map_families.c").read_text(encoding="utf-8")
+    families = (ROOT / "games/halo/compatibility/map_families.c").read_text(encoding="utf-8")
     assert families.count("map_compressed_file_resolve(") == 1
     download = (SOURCE / "map_download.c").read_text(encoding="utf-8")
     call = download.index("ok = expand_download(")

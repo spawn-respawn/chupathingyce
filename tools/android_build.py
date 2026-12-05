@@ -31,6 +31,7 @@ from .linux_build import (CUSTOM_EDITION_DEFINES, MODS_DEFINES, LINUX_PROFILE, M
                           musl_math_sources, pgo_mode, pgo_profile,
                           profile_use_flags, updater_defines, xdk_headers)
 from .embed_assets import hud_assets_build, hud_configure_inputs, ui_fonts_build
+from .source_layout import halo_port_game_sources
 from .ninja_syntax import Writer
 from .third_party_notices import ninja_build as ninja_notices
 from .version import VERSION_SOURCES
@@ -167,12 +168,12 @@ MUSL_EXCLUDE = {
 # game files that call variadic functions without a prototype in scope, which
 # only works under x86's calling convention (tools/android_abi_check.py)
 VARIADIC_PROTOTYPE_FILES = {
-    "source/ai/action_uncover.c", "source/ai/ai.c", "source/ai/ai_debug.c",
-    "source/bungie_net/common/public_key_crypt.c", "source/camera/editor_flying_camera.c",
-    "source/game/cheats.c", "source/game/game_engine.c", "source/game/players.c",
-    "source/hs/hs.c", "source/interface/hud_nav_points.c",
-    "source/networking/telnet_console.c", "source/rasterizer/xbox/rasterizer_xbox_errors.c",
-    "source/render/render.c",
+    "games/halo/campaign/ai/action_uncover.c", "games/halo/campaign/ai/ai.c", "games/halo/campaign/ai/ai_debug.c",
+    "games/halo/multiplayer/bungie_net/common/public_key_crypt.c", "games/halo/camera/editor_flying_camera.c",
+    "games/halo/gameplay/cheats.c", "games/halo/multiplayer/game_engine.c", "games/halo/gameplay/players.c",
+    "games/halo/campaign/hs/hs.c", "games/halo/ui/hud_nav_points.c",
+    "games/halo/multiplayer/networking/telnet_console.c", "source/rasterizer/xbox/rasterizer_xbox_errors.c",
+    "games/halo/render/render.c",
 }
 
 HOST_LIBRARIES = ["SDL3", "GLESv3", "EGL", "log", "android", "m", "dl"]
@@ -628,7 +629,7 @@ def generate_android_build(n: Writer, sln: Any) -> None:
         if source.as_posix() in VARIADIC_PROTOTYPE_FILES:
             cflags += f" -include {PORT_DIR}/include/halo_android_variadic_prototypes.h"
         objects.append(guest_object(source, cflags))
-    for source in sorted(Path(config["game_sources"]).glob("*.c")):
+    for source in halo_port_game_sources(config["game_sources"]):
         objects.append(guest_object(source, game_cflags))
     # the dedicated server's director, with the game browser (server/)
     if getattr(sln, "game_browser", False):

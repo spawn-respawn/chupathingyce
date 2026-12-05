@@ -47,11 +47,11 @@ C11 = ["-std=c11"]
 # port/linux/tests/<name>_test.c), flags after them, whether the test is given
 # a scratch folder)
 UNITS = {
-    "console_shell": (C11, [f"{GAME}/console_shell.c"], [], False),
+    "console_shell": (C11, ["games/halo/ui/native/console_shell.c"], [], False),
     "delta_input_rules": (C11, [f"{SRC}/delta_input_rules.c"], [], False),
     "discord_activity": (C11, [f"{SRC}/discord_activity.c"], [], False),
     "discord_register": (C11, [f"{SRC}/discord_register.c"], [], True),
-    "hit_sound": (C11, [f"{GAME}/content_audio.c"], [], False),
+    "hit_sound": (C11, ["engine/audio/ima_adpcm.c"], [], False),
     "link_register": (C11, [f"{SRC}/link_register.c", f"{SRC}/discord_register.c"], [], True),
     "p2p_copies": (C11, [f"{SRC}/p2p_copies.c"], [], False),
     "p2p_host_port": (C11, [], [], False),
@@ -111,7 +111,7 @@ def test_guide_party_actions_are_sent():
     table = re.search(r"social_party_actions\[\] =\s*\{(.*?)\};", social, re.S)
     assert table, "social.c has no social_party_actions table"
     taken = set(re.findall(r'"([a-z]+)"', table.group(1)))
-    guide = (ROOT / "port" / "linux" / "game" / "guide.c").read_text()
+    guide = (ROOT / "games/halo/ui/native/guide.c").read_text()
     sent = set(re.findall(r'party_act\("([a-z]*)"', guide))
     # (and a choice of two: party_act(kick ? "kick" : "lead", ...))
     for pair in re.findall(r'party_act\([^;]*\?\s*"([a-z]+)"\s*:\s*"([a-z]+)"', guide):

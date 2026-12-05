@@ -14,8 +14,8 @@ def run(cc, sanitize=False):
         command = [cc, "-std=c11", "-Wall", "-Wextra", "-Wpedantic", "-Wconversion",
                    "-Wsign-conversion", "-Wshadow", "-Wstrict-prototypes", "-Wmissing-prototypes",
                    "-Wformat=2", "-Wundef", "-Wwrite-strings", "-Werror",
-                   "-I", str(ROOT / "source"),
-                   str(ROOT / "source/features/bots/bot_ambitions.c"),
+                   "-I", str(ROOT / "source"), "-I", str(ROOT / "games/halo"), "-I", str(ROOT / "engine"),
+                   str(ROOT / "games/halo/features/bots/bot_ambitions.c"),
                    str(ROOT / "tools/test_bot_ambitions.c"), "-o", str(executable)]
         if sanitize:
             command += ["-fsanitize=address,undefined", "-fno-omit-frame-pointer"]

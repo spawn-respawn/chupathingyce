@@ -158,8 +158,8 @@ int main(void) {
 
 
 def build_and_run():
-    main = (ROOT / "source/main/main.c").read_text(encoding="utf-8")
-    cameras = (ROOT / "source/render/render_cameras.c").read_text(encoding="utf-8")
+    main = (ROOT / "games/halo/main/main.c").read_text(encoding="utf-8")
+    cameras = (ROOT / "games/halo/render/render_cameras.c").read_text(encoding="utf-8")
     code = PRELUDE + function(main, "first_person_aim_offset") + "\n" + \
         function(cameras, "render_camera_build_frustum_bounds") + "\n" + MAIN
     code = code.replace("\textern int config_text(const char *name, char *text, size_t size);\n", "")
@@ -180,11 +180,11 @@ def test_aim_under_the_crosshair():
 
 
 def test_both_sides_use_the_offset():
-    render = function((ROOT / "source/render/render.c").read_text(encoding="utf-8"), "render_player_frame")
+    render = function((ROOT / "games/halo/render/render.c").read_text(encoding="utf-8"), "render_player_frame")
     assert "first_person_aim_offset(" in render
     # (moved before a tiled screenshot's tile is cut from the bounds)
     assert render.index("first_person_aim_offset(") < render.index("screenshot_combined_index != NULL")
-    hud = function((ROOT / "source/interface/hud_weapon.c").read_text(encoding="utf-8"), "crosshairs_draw")
+    hud = function((ROOT / "games/halo/ui/hud_weapon.c").read_text(encoding="utf-8"), "crosshairs_draw")
     assert "first_person_aim_offset(" in hud
     assert "render.camera.window_bounds = saved_window_bounds;" in hud
     config = (ROOT / "port/linux/src/port_config.c").read_text(encoding="utf-8")

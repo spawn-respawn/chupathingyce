@@ -1,6 +1,6 @@
 """Tests of a host's answer to a game search that came from a port other than
 the game's client port: the C tests (port/linux/tests/search_answer_test.c,
-of port/linux/game/network_rules.c's rule), built with the build machine's C
+of games/halo/multiplayer/native/network_rules.c's rule), built with the build machine's C
 compiler, and what the sources must hold that the C tests cannot reach: the
 rule asked in the search's handler before anything is answered, with
 network.direct_ip_host (off by default); the broadcast answer left as it
@@ -14,8 +14,8 @@ from pathlib import Path
 import pytest
 
 ROOT = Path(__file__).resolve().parent.parent
-SERVER_HANDLER_C = ROOT / "source/networking/network_server_message_handler.c"
-CLIENT_MANAGER_C = ROOT / "source/networking/network_client_manager.c"
+SERVER_HANDLER_C = ROOT / "games/halo/multiplayer/networking/network_server_message_handler.c"
+CLIENT_MANAGER_C = ROOT / "games/halo/multiplayer/networking/network_client_manager.c"
 PORT_CONFIG_C = ROOT / "port/linux/src/port_config.c"
 P2P_PROBE_C = ROOT / "port/linux/src/p2p_probe.c"
 FUZZ_C = ROOT / "tools/tests/host_fuzz/server_messages/server_messages_fuzz.c"
@@ -43,7 +43,7 @@ def test_rules(tmp_path):
     binary = tmp_path / "search_answer_test"
     build = subprocess.run(
         [cc, "-std=c11", "-Wall", "-Wextra", "-Werror", "-O1",
-         str(ROOT / "port/linux/tests/search_answer_test.c"), str(ROOT / "port/linux/game/network_rules.c"),
+         str(ROOT / "port/linux/tests/search_answer_test.c"), str(ROOT / "games/halo/multiplayer/native/network_rules.c"),
          "-o", str(binary)],
         capture_output=True, text=True)
     assert build.returncode == 0, build.stdout + build.stderr
@@ -144,7 +144,7 @@ def test_dangling_else_check_finds_one():
 
 
 def test_networking_has_no_dangling_else():
-    for path in sorted((ROOT / "source/networking").glob("*.c")):
+    for path in sorted((ROOT / "games/halo/multiplayer/networking").glob("*.c")):
         assert _dangling_else(path.read_text(encoding="utf-8", errors="replace")) == [], path
 
 

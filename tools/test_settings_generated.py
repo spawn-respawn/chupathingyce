@@ -133,7 +133,7 @@ def guide_tables():
     for name in ("display", "sound", "game", "guide", "about"):
         lines = re.search(r"static const char \*const " + name + r"_lines\[\] =\s*\{(.*?)\};", rows, re.S).group(1)
         pages[name] = [line for line in re.findall(r'"([^"]+)"', lines) if line[0] not in "#=@"]
-    guide = (ROOT / "port/linux/game/guide.c").read_text()
+    guide = (ROOT / "games/halo/ui/native/guide.c").read_text()
     voice = {}
     for name in ("labels", "keys"):
         found = re.search(r"voice_setting_" + name + r"\[NUMBER_OF_VOICE_SETTINGS\] =\s*\{(.*?)\};", guide, re.S)

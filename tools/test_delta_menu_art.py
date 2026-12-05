@@ -35,9 +35,9 @@ def test_embedded_and_wired():
     main_menu = (MENUS / "chupathingy" / "main_menu.xml").read_text()
     assert re.search(r'<widget name="chupathingy/main_menu_delta"', main_menu)
     assert main_menu.count('run="port delta open"') >= 2
-    menu_tags = (ROOT / "port" / "linux" / "game" / "menu_tags.c").read_text()
+    menu_tags = (ROOT / "games/halo/ui/native/menu_tags.c").read_text()
     assert '"port delta open"' in menu_tags
-    functions = (ROOT / "port" / "linux" / "game" / "menu_functions.c").read_text()
+    functions = (ROOT / "games/halo/ui/native/menu_functions.c").read_text()
     assert '!strcmp(name, "port delta open")' in functions
 
 
@@ -54,13 +54,13 @@ def test_rows_only_with_the_setting():
     android = config[config.index("#ifdef HALO_ANDROID\n\t/* (a touch screen has no Guide button"):]
     assert re.match(r'#ifdef HALO_ANDROID\n(\t/\*[^*]*\*/\n)\t\{ "delta\.menu_item", _config_boolean, "true"', android)
     assert re.search(r'\{ "delta\.hint_shown", _config_integer, "0"', config)
-    menu_tags = (ROOT / "port" / "linux" / "game" / "menu_tags.c").read_text()
+    menu_tags = (ROOT / "games/halo/ui/native/menu_tags.c").read_text()
     offered = menu_tags[menu_tags.index("static boolean main_menu_delta_offered(void)"):]
     offered = offered[:offered.index("\n}\n")]
     assert 'config_boolean("delta.menu_item")' in offered
     body = menu_tags[menu_tags.index("static void main_menu_delta_patch(void)"):]
     body = body[:body.index("\n}\n")]
     assert "main_menu_delta_offered()" in body
-    ui_widget = (ROOT / "source" / "interface" / "ui_widget.c").read_text()
+    ui_widget = (ROOT / "games/halo/ui/ui_widget.c").read_text()
     assert "pc_menu_delta_item_offered()" in ui_widget
     assert "online_games.delta &&" in ui_widget

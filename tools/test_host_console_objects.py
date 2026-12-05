@@ -6,8 +6,8 @@ import re
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
-CHEATS_C = ROOT / "source/game/cheats.c"
-HS_EXTERNAL_C = ROOT / "source/hs/hs_library_external.c"
+CHEATS_C = ROOT / "games/halo/gameplay/cheats.c"
+HS_EXTERNAL_C = ROOT / "games/halo/campaign/hs/hs_library_external.c"
 CONFIG_C = ROOT / "port/linux/src/port_config.c"
 DELTA_PEER_GAME_C = ROOT / "port/linux/src/delta_peer_game.c"
 

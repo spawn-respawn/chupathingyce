@@ -1,4 +1,4 @@
-"""The frames drawn while a client's clock waits for its host stay on the last tick (source/game/game_time.c, #477)."""
+"""The frames drawn while a client's clock waits for its host stay on the last tick (games/halo/gameplay/game_time.c, #477)."""
 import re
 import sys
 from pathlib import Path
@@ -20,8 +20,8 @@ CONTROLS = {
 
 
 def generated(control=None):
-    source = read('source/game/game_time.c')
-    connections = enum_with(read('source/game/game.h'), '_game_connection_local')
+    source = read('games/halo/gameplay/game_time.c')
+    connections = enum_with(read('games/halo/gameplay/game.h'), '_game_connection_local')
     waiting = re.search(r"^static boolean game_time_ticks_waiting = FALSE;", source, re.M).group(0)
     code = '\n'.join([
         'enum { SOME_LARGE_NUMBER_OF_TICKS = %d };' % constant(source, 'SOME_LARGE_NUMBER_OF_TICKS'),

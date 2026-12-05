@@ -58,7 +58,7 @@ def decline(tmp_path_factory):
     exe = work / ("decline.exe" if sys.platform == "win32" else "decline")
     flags = ["--target=i686-pc-windows-msvc", "-fuse-ld=lld", "-D_CRT_SECURE_NO_WARNINGS"] if sys.platform == "win32" else []
     result = subprocess.run([clang, *flags, "-std=gnu89", "-Wall", "-Wextra", "-Werror", "-I", str(GAME),
-                             str(work / "driver.c"), str(GAME / "mcc_share_rules.c"), "-o", str(exe)],
+                             str(work / "driver.c"), str(ROOT / "games/halo/compatibility/mcc_share_rules.c"), "-o", str(exe)],
                             capture_output=True, text=True)
     assert result.returncode == 0, result.stderr
 
@@ -222,7 +222,7 @@ def test_admission_hold_rules(tmp_path):
     exe = tmp_path / ("admission.exe" if sys.platform == "win32" else "admission")
     flags = ["--target=i686-pc-windows-msvc", "-fuse-ld=lld", "-D_CRT_SECURE_NO_WARNINGS"] if sys.platform == "win32" else []
     result = subprocess.run([clang, *flags, "-std=gnu89", "-Wall", "-Wextra", "-Werror", "-I", str(GAME),
-                             str(tmp_path / "driver.c"), str(GAME / "mcc_share_rules.c"), "-o", str(exe)],
+                             str(tmp_path / "driver.c"), str(ROOT / "games/halo/compatibility/mcc_share_rules.c"), "-o", str(exe)],
                             capture_output=True, text=True)
     assert result.returncode == 0, result.stderr
     run = subprocess.run([str(exe)], capture_output=True, text=True)

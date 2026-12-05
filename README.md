@@ -84,7 +84,7 @@ Open **Multiplayer > Online Games** and pick a game, or press **Y** to host one.
 
 - [Settings](docs/settings.md), [mods](docs/mods.md), [running a server](server/README.md), [update channels](docs/install.md#which-build) and [help](docs/help.md)
 - **Our issues:** most are plans, not bugs. The [board](https://github.com/orgs/ChupathingyCE/projects/1) is our roadmap: the 0.9.3 milestone is what's next, and the "what's left" threads are the best place to start.
-- **Build it:** `python3 configure.py && ninja` ([docs/building.md](docs/building.md)). **Contribute:** read [CONTRIBUTING](CONTRIBUTING.md) and come say hi on [Discord](https://discord.gg/chupathingy).
+- **Build it:** `python3 configure.py && ninja` ([docs/building.md](docs/building.md)). The reusable [engine](engine/README.md) can also build on its own; see [Halo code ownership](games/halo/README.md) for the split. **Contribute:** read [CONTRIBUTING](CONTRIBUTING.md) and come say hi on [Discord](https://discord.gg/chupathingy).
 - **Support:** [Ko-fi](https://ko-fi.com/milenko) or [Patreon](https://www.patreon.com/c/chupathingy) pays for the site and the servers.
 
 ## Generative AI

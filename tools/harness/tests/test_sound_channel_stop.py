@@ -18,7 +18,7 @@ NEGATIVE_CONTROLS = {
 
 
 def generated(fault=None):
-    backend = read("source/sound/sound_dsound_xbox.c")
+    backend = read("games/halo/sound/sound_dsound_xbox.c")
     statuses = re.findall(r"^#define XMEDIAPACKET_STATUS_\w+ .*$", read("port/include/xdk/xdk_dsound.h"), re.M)
     types = "\n".join([*statuses, enum_with(backend, "_sound_channel_idle"), structure(backend, "sound_channel")])
     code = function(backend, "dsound_channel_callback") + "\n" + function(backend, "channel_stop")

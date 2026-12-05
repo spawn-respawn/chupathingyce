@@ -165,7 +165,7 @@ int main(int argc,char **argv) {
 
 
 def fixture_source(keyboard=None, inputs=None):
-    keyboard = keyboard or (ROOT / "source/interface/virtual_keyboard.c").read_text()
+    keyboard = keyboard or (ROOT / "games/halo/ui/virtual_keyboard.c").read_text()
     inputs = inputs or (ROOT / "port/linux/src/xinput_sdl.c").read_text()
     constants = keyboard[keyboard.index("enum\n{"):keyboard.index("/* ---------- macros */")]
     state = c_block(keyboard, keyboard.index("struct virtual_keyboard_globals\n")) + ";\n"

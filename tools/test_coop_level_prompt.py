@@ -19,7 +19,7 @@ ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(ROOT / "tools"))
 from harness import function, mutated, read  # noqa: E402
 
-SOURCE = read("source/networking/network_server_manager.c")
+SOURCE = read("games/halo/multiplayer/networking/network_server_manager.c")
 STATE = SOURCE[SOURCE.index("/* (the host's answer: yes, the map it picked) */"):
                SOURCE.index("static short network_game_server_mcc_choosing_difficulty = NONE;") +
                len("static short network_game_server_mcc_choosing_difficulty = NONE;")]

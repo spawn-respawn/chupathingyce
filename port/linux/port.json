@@ -1,7 +1,7 @@
 {
   "comment": "Native build inputs, shared by the Windows and Android builds. See port/linux/README.md.",
   "game": {
-    "comment": "The game: every C file under root but those excluded (zlib's and libtiff's own programs), built with these defines and include directories.",
+    "comment": "Halo and its engine units (see tools/source_layout.py), with these exclusions, defines and include directories.",
     "root": "source",
     "exclude": [
       "source/bitmaps/libtiff/mkg3states.c",
@@ -22,6 +22,8 @@
     ],
     "include_dirs": [
       "source",
+      "engine",
+      "games/halo",
       "port/third_party/stb",
       "source/main",
       "source/cseries",
@@ -43,7 +45,7 @@
       "source/objects",
       "source/objects/widgets",
       "source/networking",
-      "source/models",
+      "games/halo/models",
       "source/memory",
       "source/memory/zlib",
       "source/math",
@@ -53,15 +55,17 @@
       "source/input",
       "source/hs",
       "source/game",
+      "games/halo/multiplayer",
       "source/effects",
       "source/editor",
       "source/dialogs",
-      "source/devices",
+      "games/halo/gameplay/devices",
       "source/cutscene",
-      "source/camera",
+      "games/halo/camera",
       "source/bungie_net",
       "source/bitmaps",
-      "source/ai"
+      "games/halo/campaign",
+      "games/halo/campaign/ai"
     ]
   },
   "game_sources": "port/linux/game",

@@ -11,7 +11,7 @@ plays exactly as before, with anyone.
 
 Nothing but names:
 
-- `source/game/game_engine_bomb.c`, `game_engine_defend.c` and
+- `games/halo/multiplayer/game_engine_bomb.c`, `game_engine_defend.c` and
   `game_engine_terminator.c` were empty ("no symbols in this file").
 - `game_engine_terminator` was 6 in `enum game_engine_type`, and
   `game_engines[]` put `stub_engine` in that slot.
@@ -311,8 +311,8 @@ the same with or without any of this. The cross-play test
 ## Reports
 
 The end-of-game reports (`/v1/report`, the host's, and `/v1/client_report`,
-a client's: `port/linux/game/game_stats.c`, `port/linux/src/browser.c`) and the
-event stream (`/v1/events`: `port/linux/game/game_events.c`) describe a
+a client's: `games/halo/multiplayer/native/game_stats.c`, `port/linux/src/browser.c`) and the
+event stream (`/v1/events`: `games/halo/multiplayer/native/game_events.c`) describe a
 Bomb game as follows. Every existing field keeps its key, type and
 meaning: older site code reads the reports as before. These fields are
 final for this version.

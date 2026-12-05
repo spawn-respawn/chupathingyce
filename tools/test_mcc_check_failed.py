@@ -1,5 +1,5 @@
 """A host's MCC map pick whose package check fails (#1132):
-port/linux/game/mcc_ui_network.inl's mcc_ui_network_update_map lets the pick
+games/halo/compatibility/mcc_ui_network.inl's mcc_ui_network_update_map lets the pick
 go instead of keeping the lobby waiting for good. The lobby stays on its map
 (the menus show it again), the error box is shown once, the refusal is
 handed out once (mcc_ui_network_map_refused: a dedicated server skips the
@@ -23,7 +23,7 @@ ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(ROOT / "tools"))
 from harness import function, mutated, read  # noqa: E402
 
-SOURCE = read("port/linux/game/mcc_ui_network.inl")
+SOURCE = read("games/halo/compatibility/mcc_ui_network.inl")
 STATE = SOURCE[SOURCE.index("static struct network_game_server *mcc_restart_server;"):
                SOURCE.index("boolean mcc_ui_network_defer_map(")]
 FUNCTIONS = ("mcc_ui_network_defer_map", "mcc_ui_network_hold_cooperative", "mcc_ui_network_map_pending", "mcc_ui_network_update_map",
@@ -269,7 +269,7 @@ def test_negative_control_cooperative(tmp_path):
 def test_cooperative_level_holds_while_the_pick_waits():
     """network_server_manager.c asks before it applies, on a co-op pick and
     on the host's yes to the MCC question"""
-    manager = read("source/networking/network_server_manager.c")
+    manager = read("games/halo/multiplayer/networking/network_server_manager.c")
     level = function(manager, "network_game_server_port_change_cooperative_level")
     assert level.index("if (network_game_server_mcc_asking)") < \
         level.index("if (mcc_ui_network_hold_cooperative(server, difficulty))") < \

@@ -4,7 +4,7 @@ OPENSAUCE_TRANSFORM_TAGS.H
 OpenSauce's actor variant transform tags (actor_variant_transform_collection,
 actor_variant_transform_in and actor_variant_transform_out: avtc, avti,
 avto), as the tag validator checks them (port/linux/game/tag_schema_opensauce.c)
-and the transforms read them (port/linux/game/opensauce_transforms.c). Their
+and the transforms read them (games/halo/compatibility/opensauce_transforms.c). Their
 layouts, sizes and block maxima are OpenSauce's (Kornner Studios,
 GPL-3.0-or-later): its unit_transform_definition.hpp, which asserts their
 sizes, and its actor_variant_transform_*.xml tag definitions, read as facts.

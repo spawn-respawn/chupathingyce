@@ -1,5 +1,5 @@
 /* port: copied, host-local objective state; never serialized or retained as
-   engine pointers. source/game/game_engine_ctf.c owns the flag rules. */
+   engine pointers. games/halo/multiplayer/game_engine_ctf.c owns the flag rules. */
 #ifndef HALO_BOT_OBJECTIVES_H
 #define HALO_BOT_OBJECTIVES_H
 #include "cseries/cseries.h"

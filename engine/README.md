@@ -1,0 +1,138 @@
+# Chupa engine
+
+Chupa is a standalone game engine in development. Halo and the room demo are
+consumers; reusable runtime facilities belong here, while game rules and content
+formats stay with their games.
+
+Standalone engine modules do not include Halo headers or depend on game
+assets, platform ports, or Xbox ABI defines. `render/bc_decode.h` decodes BC1, BC2, BC3 and BC7 mip levels
+for both OpenGL and Metal. `render/texel_decode.h` converts uncompressed
+linear and Morton-ordered mips to ARGB using checked source and destination
+spans. Texture headers, guest memory, and GPU uploads stay in the port adapters. `math/convex_clip.h` clips a convex polygon against
+a plane without knowing Halo's BSP tree, tag blocks, or point types.
+`audio/ima_adpcm.h` provides IMA sample coding and Xbox block decoding for
+the mixer, hit sounds, and MCC audio conversion. Audio devices, resource
+lookup, and MCC's alternate block semantics stay with the callers.
+
+- `memory/`: a caller-owned scratch arena, byte queue, bounded hash-table
+  probing, and fixed-capacity packed arrays with ordered removal. Halo retains
+  its array layout and growth policy, movable pools, and hash-table storage.
+- `serialization/`: streaming IEEE CRC-32 and unaligned 2/4/8-byte swaps;
+  Halo retains its raw-CRC interface and byte-swap schema interpreter.
+- `math/transform3.h`: 3D basis/vector operations, uniform-scale transforms,
+  inverses, and composition. Halo retains its legacy matrix layouts.
+- `math/integer_bits.h`: integer logarithms and rounded integer square roots.
+- `core/sort.h`: allocation-free in-place sorting with caller-owned comparison
+  context. Halo retains its typed sort entry points and existing tie order.
+- `math/random_lcg.h`: deterministic 32-bit simulation RNG. Halo owns global
+  seed policy, sampling ranges, and random direction generation.
+- `math/sphere_query.h`: fast segment and ray tests against spheres. Halo
+  retains its point/vector types and no-hit sentinel.
+- `render/frustum.h` and `render/view_geometry.h`: cropped perspective lenses,
+  world-space frustum construction, viewport projection, and sphere culling.
+  The caller owns camera pose, clip-space depth encoding, and near-plane policy.
+- `physics/bsp2d_query.h`: bounded point traversal with caller-supplied nodes;
+  Halo retains tag layouts, packed child indices, and diagnostics.
+- `physics/convex_edge2.h`: closest-feature and line/half-plane queries;
+  Halo retains BSP edge traversal and maps hits back to its surface IDs.
+- `core/frame_pacing.h`: counter conversion, refresh-rate cadence, and bounded
+  tick-aligned blank selection. Halo owns clocks, vsync, and capture policy.
+- `audio/resample.h`: linear interpolation and Kaiser-windowed sinc weights;
+  the mixer retains its filter presets, phase tables, and sample history.
+- `entities/handle.h`: slot/generation packing; Halo retains its datum storage.
+- `animation/quaternion_blend.h`: shortest-hemisphere blending; Halo retains
+  animation tags, clip selection, and pose evaluation.
+- `network/voice_jitter.h`: bounded packet reordering and playout decisions;
+  capture, transport, and the codec stay with the caller.
+- [`assets/`](assets/README.md): bounded file and memory reads, a synchronous
+  catalog and cache, decoder callbacks, and endian-aware binary readers.
+- `input/stick_axis.h`: device-independent dead-zone processing; SDL and Xbox
+  device handling and bindings remain separate.
+
+Build the host static library with:
+
+```sh
+python3 configure.py --engine-only
+ninja engine
+```
+
+Use a Clang/GCC-style toolchain (`CC` defaults to `clang`, `AR` to `ar`).
+Consumers compile with `-Iengine` and link `build/engine/libchupa_engine.a`
+(and `-lm` where the host requires it for navigation). Halo builds the
+same sources with each port's ABI rather than linking this host archive.
+Run `python3 configure.py` without `--engine-only` to restore the Halo targets.
+
+The byte queue uses caller-owned storage; the fixed-step clock bounds
+catch-up after a stall. The [room demo](../games/room_demo/README.md) uses the
+clock, room geometry, and swept collision through the optional SDL3 host
+adapter in `platform/`. SDL is not a dependency of the engine archive.
+
+## Reusable AI and navigation primitives
+
+These bounded, caller-owned C modules were imported from `engine/main` and
+adapted for Halo's native build. They have no ECS or simulation/timeline header
+dependencies. Halo's existing campaign actor AI under `games/halo/campaign/ai/` is unchanged.
+
+- `behavior.*`: iterative priority/sequence/leaf trees, validation, cancellation,
+  reevaluation and bounded traces (128 nodes, 16 levels).
+- `intent.*`: one actor's decision-to-execution batch, with game-owned identity,
+  tick and revision types; up to 32 requests with 64-byte copied payloads.
+  Execution validates epoch/tick/revision and consumes the batch once. Copying a
+  batch is not a safe retry mechanism. There is no global duplicate suppression.
+- `behavior_intent.*`: intent emission from behavior leaves and caller-owned RNG.
+- `navigation.*`: incremental directed-graph route search, at most 256 nodes and
+  2,048 links. Positive link costs, capability gates and revision-scoped routes.
+- `surface_navigation.*`: validated BSP-style convex polygon resources, height-aware
+  projection, budgeted A* and revision-scoped portal routes, string pulling
+  (collision-checked with the search's callback). Separate from the small
+  graph, with no Halo dependencies.
+- `surface_navigation_jobs.*`: a fixed-memory queue of surface searches from up
+  to 32 clients over four shared A* workspaces; per tick at most four begins,
+  64 expansions and one checked string-pull, whatever the client count.
+  Requests are token-scoped; results stay in their workspace until taken.
+- `traversal.*`: route following, smart-link callbacks and reservation cleanup;
+  stale graph revisions require replanning.
+- `fire_control.*`: automatic fire, tap cadence and bounded charged-shot holds,
+  mandatory release ticks, and immediate release on lost firing intent.
+- `aim.*`: a difficulty-owned, nonzero aim-error cone scaled by range, tracking
+  time and movement.
+- `claims.*`: fixed-capacity, independently scoped object claims with expiry,
+  renewal and owner release. Halo uses one scope per team (scope 0 for FFA);
+  claims coordinate teammates, not opponents, and do not reserve objects from
+  humans.
+
+No heap allocation, ECS, timeline, navmesh generation, replicated bot protocol,
+objective policy or weapon selection policy is provided by these modules.
+Graph arrays must remain alive and immutable during a search; changing links
+requires a new graph revision. Snapshot/serialization is the caller's concern;
+raw structs and pointers are not a wire format.
+
+## Consumers
+
+These modules define reusable algorithms and data contracts only. A game-side
+feature owns perception, world queries, player lifecycle, policy and conversion
+to engine actions. The library does not register itself as an extension or
+select a game mode.
+
+## Tests
+
+From the repository root:
+
+```sh
+python3 tools/test_engine_ai_aim_claims.py --sanitize
+python3 tools/test_engine_ai_utility.py --sanitize
+python3 tools/test_engine_ai_navigation.py --sanitize
+python3 tools/test_surface_navigation.py --sanitize
+python3 tools/test_engine_ai_behavior.py --sanitize
+python3 tools/test_engine_ai_traversal.py --sanitize
+cc -std=c99 -Wall -Wextra -Werror -fsanitize=address,undefined \
+  -Iengine tools/test_engine_ai_fire_control.c engine/ai/fire_control.c \
+  -o /tmp/test-bot-fire
+/tmp/test-bot-fire
+ninja macos
+```
+
+The behavior runner covers the available behavior/definition tests. Timeline,
+ECS, standalone intent and behavior-intent runners from the original engine
+are not present here; their former documentation references are not claims of
+coverage in this repository.

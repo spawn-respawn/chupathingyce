@@ -1,5 +1,5 @@
 """Tests of a dedicated server's betrayal and AFK limits: the C tests of
-their rules (port/linux/game/conduct_rules.c, port/linux/tests/
+their rules (games/halo/multiplayer/native/conduct_rules.c, port/linux/tests/
 conduct_rules_test.c), built with the build machine's C compiler, and what
 the sources must keep that the C tests cannot reach: both limits off unless
 set, settings with their environment variables, a game in progress alone,
@@ -14,11 +14,11 @@ import pytest
 
 ROOT = Path(__file__).resolve().parent.parent
 GAME = ROOT / "port" / "linux" / "game"
-RULES_C = GAME / "conduct_rules.c"
+RULES_C = ROOT / "games/halo/multiplayer/native/conduct_rules.c"
 CONDUCT_C = ROOT / "server" / "src" / "server_conduct.c"
 CONFIG_C = ROOT / "server" / "src" / "server_config.c"
 DEDICATED_C = ROOT / "server" / "src" / "dedicated.c"
-DISTRIBUTED_C = GAME / "network_distributed.c"
+DISTRIBUTED_C = ROOT / "games/halo/multiplayer/native/network_distributed.c"
 SETTINGS_MD = ROOT / "server" / "docs" / "settings.md"
 
 
@@ -121,7 +121,7 @@ def test_audited_and_no_address():
 
 def test_no_wire_change():
     """the limits use the host's messages and notices as they are"""
-    for path in (RULES_C, CONDUCT_C, GAME / "conduct_rules.h", ROOT / "server" / "src" / "server_conduct.h"):
+    for path in (RULES_C, CONDUCT_C, RULES_C.with_suffix(".h"), ROOT / "server" / "src" / "server_conduct.h"):
         source = path.read_text(encoding="utf-8")
         assert "_distributed_message_" not in source
         assert "distributed_send" not in source

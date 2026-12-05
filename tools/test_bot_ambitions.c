@@ -1,4 +1,4 @@
-#include "../source/features/bots/bot_ambitions.h"
+#include "../games/halo/features/bots/bot_ambitions.h"
 #include <assert.h>
 #include <math.h>
 #include <stdio.h>

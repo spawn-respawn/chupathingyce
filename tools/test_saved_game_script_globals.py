@@ -62,7 +62,7 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('--cc', default='clang')
     args = parser.parse_args()
-    source = (ROOT / 'source/saved games/game_state.c').read_text()
+    source = (ROOT / 'games/halo/campaign/saved games/game_state.c').read_text()
     unit = PRELUDE + function(source, 'game_state_image_hs_globals_valid') + TESTS
     cc = shutil.which(args.cc) or args.cc
     with tempfile.TemporaryDirectory(prefix='halo-saved-game-globals-') as temp:

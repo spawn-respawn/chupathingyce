@@ -5,8 +5,8 @@ is still dropped unread and unlogged."""
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
-DISTRIBUTED_C = ROOT / "port/linux/game/network_distributed.c"
-CHAT_C = ROOT / "port/linux/game/chat.c"
+DISTRIBUTED_C = ROOT / "games/halo/multiplayer/native/network_distributed.c"
+CHAT_C = ROOT / "games/halo/ui/native/chat.c"
 
 
 def _body(text, signature):

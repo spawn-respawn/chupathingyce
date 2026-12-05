@@ -1,4 +1,4 @@
-"""The vehicle prompts' name (source/interface/hud.c, #1376): each of the
+"""The vehicle prompts' name (games/halo/ui/hud.c, #1376): each of the
 enter, exit and flip prompts names its vehicle through
 hud_vehicle_name_index, which gives "vehicle" (HUD_STATE_TEXT_GENERIC_VEHICLE)
 in place of "<missing string>" when the map's hud icon text has no string at
@@ -8,8 +8,8 @@ import re
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
-HUD = (ROOT / "source" / "interface" / "hud.c").read_text()
-MESSAGING = (ROOT / "source" / "interface" / "hud_messaging.c").read_text()
+HUD = (ROOT / "games/halo/ui/hud.c").read_text()
+MESSAGING = (ROOT / "games/halo/ui/hud_messaging.c").read_text()
 
 
 def case(name):

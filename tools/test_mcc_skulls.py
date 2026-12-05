@@ -1,4 +1,4 @@
-"""MCC's skulls on MCC maps (port/linux/game/mcc_skulls.c, docs/mcc_maps.md
+"""MCC's skulls on MCC maps (games/halo/compatibility/mcc_skulls.c, docs/mcc_maps.md
 "Skulls").
 
 MCC Halo CE keeps every skull as a boolean engine global a map's scripts
@@ -21,12 +21,12 @@ import re
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
-SKULLS_C = ROOT / "port" / "linux" / "game" / "mcc_skulls.c"
-SKULLS_H = ROOT / "port" / "linux" / "game" / "mcc_skulls.h"
-EXTERNALS = ROOT / "source" / "hs" / "hs_globals_external.c"
-CAMPAIGN_C = ROOT / "port" / "linux" / "game" / "mcc_campaign.c"
-CAMPAIGN_H = ROOT / "port" / "linux" / "game" / "mcc_campaign.h"
-SCRIPTS_C = ROOT / "port" / "linux" / "game" / "mcc_scripts.c"
+SKULLS_C = ROOT / "games/halo/compatibility/mcc_skulls.c"
+SKULLS_H = ROOT / "games/halo/compatibility/mcc_skulls.h"
+EXTERNALS = ROOT / "games/halo/campaign/hs/hs_globals_external.c"
+CAMPAIGN_C = ROOT / "games/halo/compatibility/mcc_campaign.c"
+CAMPAIGN_H = ROOT / "games/halo/compatibility/mcc_campaign.h"
+SCRIPTS_C = ROOT / "games/halo/compatibility/mcc_scripts.c"
 CONFIG_C = ROOT / "port" / "linux" / "src" / "port_config.c"
 
 # The MCC HEK's hs_doc (also c20's hs_doc_sapien.txt / hs_doc_standalone.txt
@@ -65,25 +65,25 @@ HS_DOC_GLOBALS = [
 
 # The skulls with an effect here: the shared-code hook and what it asks.
 HOOKS = [
-    ("source/game/game_globals.c", "mcc_skulls_difficulty_scale"),  # Mythic, Anger, Catch
-    ("source/ai/ai.c", "MCC_SKULL_THUNDERSTORM"),
-    ("source/ai/actors.c", "mcc_skulls_actor_grenades"),  # Catch
-    ("source/ai/actors.c", "mcc_skulls_actor_cloaked"),  # Assassins
-    ("source/ai/actor_perception.c", "mcc_skulls_perception_scale"),  # That's Just... Wrong
-    ("source/units/units.c", "mcc_skulls_unit_dropping_weapons"),  # Famine
-    ("source/units/units.c", "MCC_SKULL_GHOST"),
-    ("source/units/units.c", "mcc_campaign_unlimited_ammo"),  # Bandanna's grenades
-    ("source/objects/damage.c", "mcc_skulls_shields_recharge"),  # Black Eye
-    ("source/objects/damage.c", "mcc_skulls_melee_hit"),  # Black Eye
-    ("source/objects/damage.c", "mcc_skulls_blast_scale"),  # Boom
-    ("source/objects/damage.c", "mcc_skulls_impulse_scale"),  # Sputnik
-    ("source/items/weapons.c", "mcc_skulls_rounds_per_shot"),  # Recession
-    ("source/interface/hud_unit.c", "MCC_SKULL_FOG"),
-    ("source/interface/hud.c", "MCC_SKULL_BLIND"),
-    ("source/interface/first_person_weapons.c", "MCC_SKULL_BLIND"),
-    ("source/game/aim_assist.c", "MCC_SKULL_EYE_PATCH"),
-    ("source/main/main.c", "mcc_skulls_restart_on_death"),  # Iron
-    ("port/linux/game/mcc_campaign.c", "MCC_SKULL_BANDANNA"),
+    ("games/halo/gameplay/game_globals.c", "mcc_skulls_difficulty_scale"),  # Mythic, Anger, Catch
+    ("games/halo/campaign/ai/ai.c", "MCC_SKULL_THUNDERSTORM"),
+    ("games/halo/campaign/ai/actors.c", "mcc_skulls_actor_grenades"),  # Catch
+    ("games/halo/campaign/ai/actors.c", "mcc_skulls_actor_cloaked"),  # Assassins
+    ("games/halo/campaign/ai/actor_perception.c", "mcc_skulls_perception_scale"),  # That's Just... Wrong
+    ("games/halo/gameplay/units/units.c", "mcc_skulls_unit_dropping_weapons"),  # Famine
+    ("games/halo/gameplay/units/units.c", "MCC_SKULL_GHOST"),
+    ("games/halo/gameplay/units/units.c", "mcc_campaign_unlimited_ammo"),  # Bandanna's grenades
+    ("games/halo/gameplay/objects/damage.c", "mcc_skulls_shields_recharge"),  # Black Eye
+    ("games/halo/gameplay/objects/damage.c", "mcc_skulls_melee_hit"),  # Black Eye
+    ("games/halo/gameplay/objects/damage.c", "mcc_skulls_blast_scale"),  # Boom
+    ("games/halo/gameplay/objects/damage.c", "mcc_skulls_impulse_scale"),  # Sputnik
+    ("games/halo/gameplay/items/weapons.c", "mcc_skulls_rounds_per_shot"),  # Recession
+    ("games/halo/ui/hud_unit.c", "MCC_SKULL_FOG"),
+    ("games/halo/ui/hud.c", "MCC_SKULL_BLIND"),
+    ("games/halo/ui/first_person_weapons.c", "MCC_SKULL_BLIND"),
+    ("games/halo/gameplay/aim_assist.c", "MCC_SKULL_EYE_PATCH"),
+    ("games/halo/main/main.c", "mcc_skulls_restart_on_death"),  # Iron
+    ("games/halo/compatibility/mcc_campaign.c", "MCC_SKULL_BANDANNA"),
 ]
 
 

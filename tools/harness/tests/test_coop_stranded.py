@@ -17,7 +17,7 @@ CASES = ["inside", "falling", "standing-in-void", "elevator-shaft", "elevator-ai
 
 
 def generated(fault=None):
-    source = read("source/game/players.c")
+    source = read("games/halo/gameplay/players.c")
     code = ""
     for name in ("COOP_STANDING_ON_REACH", "COOP_STANDING_ON_ABOVE"):
         value = re.search(rf"^#define {name}\s+(\S+)", source, re.M)

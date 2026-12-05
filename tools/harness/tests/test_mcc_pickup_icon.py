@@ -4,13 +4,13 @@ from tools.harness import build, function, mutated, read, run, structure
 
 
 def code():
-    source = read("port/linux/game/mcc_hud_draw.c")
+    source = read("games/halo/compatibility/mcc_hud_draw.c")
     return "\n".join(function(source, name) for name in
                      ("mcc_hud_capital_middle", "mcc_hud_bitmap_scale", "mcc_hud_icon_draw"))
 
 
 def execute(source, case):
-    definition = structure(read("source/interface/hud_definitions.h"), "icon_hud_element_definition")
+    definition = structure(read("games/halo/ui/hud_definitions.h"), "icon_hud_element_definition")
     return run(build("mcc_pickup_icon", (("definition.inc", definition),
                                         ("under_test.inc", source))), case)
 

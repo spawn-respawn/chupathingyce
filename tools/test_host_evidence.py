@@ -1,5 +1,5 @@
 """Tests of the host's refusal counts for the server's moderators: the C
-tests of port/linux/game/host_evidence.c (port/linux/tests/
+tests of games/halo/multiplayer/native/host_evidence.c (port/linux/tests/
 host_evidence_test.c), built with the build machine's C compiler, and what
 the sources must keep that the C tests cannot reach: each check that refuses
 a client's word counts it, the counts start over with each game and each new
@@ -14,10 +14,11 @@ import pytest
 
 ROOT = Path(__file__).resolve().parent.parent
 GAME = ROOT / "port" / "linux" / "game"
-DISTRIBUTED_C = GAME / "network_distributed.c"
-OBJECTS_C = GAME / "network_objects.c"
-DAMAGE_C = GAME / "network_damage.c"
-EVIDENCE_C = GAME / "host_evidence.c"
+DISTRIBUTED_C = ROOT / "games/halo/multiplayer/native/network_distributed.c"
+OBJECTS_C = ROOT / "games/halo/multiplayer/native/network_objects.c"
+DAMAGE_C = ROOT / "games/halo/multiplayer/native/network_damage.c"
+EVIDENCE_C = ROOT / "games/halo/multiplayer/native/host_evidence.c"
+EVIDENCE_H = EVIDENCE_C.with_suffix(".h")
 COMMANDS_C = ROOT / "server" / "src" / "server_commands.c"
 ROLES_C = ROOT / "server" / "platform" / "control_roles.c"
 CONTROL_C = ROOT / "server" / "platform" / "server_control.c"
@@ -57,7 +58,7 @@ def test_counts(tmp_path):
 def test_module_needs_no_game():
     """the counts include the C library alone (no game, socket or address)"""
     source = EVIDENCE_C.read_text(encoding="utf-8")
-    header = (GAME / "host_evidence.h").read_text(encoding="utf-8")
+    header = EVIDENCE_H.read_text(encoding="utf-8")
     includes = re.findall(r'#include [<"]([^>"]+)[>"]', source + header)
     assert sorted(set(includes)) == ["host_evidence.h", "stddef.h", "stdio.h", "string.h"]
     assert "address" not in source
@@ -104,7 +105,7 @@ def test_command_and_api():
 
 def test_no_wire_change():
     """the counts are the host's own: no message type, nothing sent"""
-    for path in (EVIDENCE_C, GAME / "host_evidence.h"):
+    for path in (EVIDENCE_C, EVIDENCE_H):
         source = path.read_text(encoding="utf-8")
         assert "_distributed_message_" not in source
         assert "distributed_send" not in source

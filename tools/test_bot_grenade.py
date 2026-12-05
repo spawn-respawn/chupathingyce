@@ -18,8 +18,8 @@ def compile_run(source, strict=False):
                       "-Wstrict-prototypes", "-Wmissing-prototypes", "-Wformat=2", "-Wundef"]
         subprocess.run([os.environ.get("CC", "clang"), "-std=c11", *flags,
                         "-fsanitize=address,undefined", "-fno-omit-frame-pointer",
-                        "-I", str(ROOT / "source"), str(path),
-                        str(ROOT / "source/features/bots/bot_ballistics.c"),
+                        "-I", str(ROOT / "source"), "-I", str(ROOT / "games/halo"), "-I", str(ROOT / "engine"), str(path),
+                        str(ROOT / "games/halo/features/bots/bot_ballistics.c"),
                         "-lm", "-o", str(executable)], check=True, timeout=60)
         subprocess.run([str(executable)], check=True, timeout=30)
 
@@ -27,13 +27,13 @@ def compile_run(source, strict=False):
 def test_ballistics():
     source = (ROOT / "tools/test_bot_ballistics.c").read_text()
     # The temporary translation unit cannot resolve the test's relative include.
-    source = source.replace('../source/features/bots/bot_ballistics.h',
+    source = source.replace('../games/halo/features/bots/bot_ballistics.h',
                             'features/bots/bot_ballistics.h')
     compile_run(source, strict=True)
 
 
 def test_grenade_danger_adapter():
-    source = (ROOT / "source/features/bots/bot_grenade.c").read_text()
+    source = (ROOT / "games/halo/features/bots/bot_grenade.c").read_text()
     # Strip engine includes only, not any production declarations or bodies.
     adapter = source[source.index("struct bot_grenade_parameters"):]
     fixture = (ROOT / "tools/test_bot_grenade.c.in").read_text()

@@ -20,7 +20,7 @@ the code that reads them. So:
   made from the block's address), so the blocks the game reads are swapped,
   element by element; one it never reads keeps its count, address and
   definition swapped and its elements as they are;
-- the tag validator's schemas (port/linux/game/tag_schema_*.c) read more:
+- the tag validator's schemas (games/halo/tags/schema/tag_schema_*.c) read more:
   each group's root structure and each block's element structure they
   declare are views too, so what the validator checks is in the console's
   byte order before it checks it. Where a schema's field and the game's
@@ -75,7 +75,7 @@ SCALARS = {
 
 # Blocks the game reaches by offsets of its own rather than by name, whose
 # elements are composites of the structures it reads them as: the scenario's
-# object placements and palettes (source/objects/object_types.c: each object
+# object placements and palettes (games/halo/gameplay/objects/object_types.c: each object
 # type's placement and palette blocks by offset into the scenario and its
 # placement element size; the types' place functions read an element as the
 # object part, then the permutation, unit or device part, as their
@@ -152,7 +152,7 @@ def game_units(build: Path, target: str) -> List[Tuple[str, List[str], str, str]
         words = shlex.split(command)
         built = words[words.index("-c") + 1]
         source = Path(os.path.relpath((build / built).resolve(), ROOT)).as_posix()
-        if not (source.startswith("source/") or source.startswith("port/linux/game/")):
+        if not source.startswith(("source/", "games/halo/", "port/linux/game/")):
             continue
         flags = [w for i, w in enumerate(words) if w not in ("-c",) and not w.endswith(".o")
                  and words[i - 1] not in ("-o", "-MF", "-c") and w not in ("-MMD", "-MF", "-o")]
@@ -818,7 +818,7 @@ def main() -> int:
     return 0
 
 
-SCHEMA_UNITS = "port/linux/game/tag_schema"
+SCHEMA_UNITS = "games/halo/tags/schema/tag_schema"
 # (TAG_SCHEMA_DEFINITION(name, type, fields), or one written out that ends
 # before the type does: { "name", offsetof(type, field), fields })
 SCHEMA_DEFINITION = re.compile(
@@ -878,7 +878,7 @@ def schema_views(records: Dict[str, List[Tuple[int, Node]]]) -> Tuple[Dict[Tuple
     """the tag validator's schemas' block elements, group roots and members
     read as other structures: the structures each schema definition names"""
     texts = [path.read_text(encoding="utf-8", errors="replace")
-             for path in sorted((ROOT / "port" / "linux" / "game").glob("tag_schema_*.c"))]
+             for path in sorted((ROOT / "games/halo/tags/schema").glob("tag_schema_*.c"))]
     # (static: each file's names are its own; another file's are its
     # extern ones)
     every_file: Dict[str, str] = {}
@@ -919,7 +919,8 @@ def commented_elements() -> Dict[Tuple[str, str], Set[str]]:
     """blocks whose declaration names its element in a comment
     (`struct tag_block seats; // unit_seat`), in the record that declares it"""
     hints: Dict[Tuple[str, str], Set[str]] = {}
-    for path in sorted((ROOT / "source").rglob("*")):
+    roots = (ROOT / "source", ROOT / "games/halo")
+    for path in sorted(path for root in roots for path in root.rglob("*")):
         if path.suffix not in (".c", ".h"):
             continue
         record = None

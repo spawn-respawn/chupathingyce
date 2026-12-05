@@ -1,12 +1,12 @@
 #!/usr/bin/env python3
-"""Writes port/linux/game/halomd_map_names.h, the names of HaloMD's maps by
+"""Writes games/halo/compatibility/halomd_map_names.h, the names of HaloMD's maps by
 their files' names, from HaloMD's public mod list (mods.json or
 mods.json.gz, https://halomd.macgamingmods.com/mods/mods.json.gz):
 
     python3 tools/halomd_map_names.py mods.json.gz
 
 The menus' map list and the server browser name a map played as
-<file>@md by it (port/linux/game/ui_map_list.c). Only each map's file name
+<file>@md by it (games/halo/ui/native/ui_map_list.c). Only each map's file name
 (its "identifier") and its name are taken: no map, art or other data of
 HaloMD's.
 """
@@ -17,7 +17,7 @@ import json
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
-OUTPUT = ROOT / "port/linux/game/halomd_map_names.h"
+OUTPUT = ROOT / "games/halo/compatibility/halomd_map_names.h"
 
 HEADER = """/*
 HALOMD_MAP_NAMES.H

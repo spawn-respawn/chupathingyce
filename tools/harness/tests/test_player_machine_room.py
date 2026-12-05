@@ -18,10 +18,10 @@ CONTROLS = [
 
 
 def generated(fault=None):
-    source = read('source/game/players.c')
-    config = '#define MAXIMUM_LOCAL_PLAYERS %d\n' % constant(read('source/game/players.h'), 'MAXIMUM_LOCAL_PLAYERS')
+    source = read('games/halo/gameplay/players.c')
+    config = '#define MAXIMUM_LOCAL_PLAYERS %d\n' % constant(read('games/halo/gameplay/players.h'), 'MAXIMUM_LOCAL_PLAYERS')
     config += '#define MAXIMUM_NUMBER_OF_LOCAL_PLAYERS %d\n' % constant(
-        read('source/networking/network_connection.h'), 'MAXIMUM_NUMBER_OF_LOCAL_PLAYERS')
+        read('games/halo/multiplayer/networking/network_connection.h'), 'MAXIMUM_NUMBER_OF_LOCAL_PLAYERS')
     # (the consoles' table, halo_port_limits.h: the cases need only a few machines)
     config += '#define MAXIMUM_NETWORK_MACHINE_COUNT 16\n'
     code = '\n'.join(function(source, name) for name in

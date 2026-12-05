@@ -18,7 +18,7 @@ CONTROLS = {
 
 
 def generated(control=None):
-    source = read('source/interface/ui_widget.c')
+    source = read('games/halo/ui/ui_widget.c')
     names = ('ui_widget_delete', 'ui_widget_delete_children_recursive', 'ui_mouse_target_at',
              'ui_mouse_forget_widget')
     functions = {name: function(source, name) for name in names}

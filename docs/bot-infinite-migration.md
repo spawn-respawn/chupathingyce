@@ -111,7 +111,7 @@ interface. Keep all state and work bounded for 31 bots; no hot-path allocation.
 
 ## First increment: scoring seam (implemented)
 
-`source/features/bots/bot_decision.{h,c}` takes an immutable
+`games/halo/features/bots/bot_decision.{h,c}` takes an immutable
 `bot_decision_inputs` snapshot and initially wrote the six original behavior scores.
 `bots.c` gathers engine observations, computes confidence and supplies the
 snapshot. The policy cannot inspect objects, claim items, draw random numbers,

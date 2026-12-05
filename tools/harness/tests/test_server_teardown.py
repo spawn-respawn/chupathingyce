@@ -35,15 +35,15 @@ CONTROLS = {
 
 
 def generated(platform, control=None):
-    server = read('source/networking/network_server_manager.c')
+    server = read('games/halo/multiplayer/networking/network_server_manager.c')
     code = function(server, 'network_game_server_dispose')
     if control:
         before, after, _, _ = CONTROLS[control]
         code = mutated(code, before, after)
-    globals_source = read('source/networking/network_game_globals.c')
+    globals_source = read('games/halo/multiplayer/networking/network_game_globals.c')
     for name in ('dispose_global_network_game_server', 'dispose_global_network_game_client'):
         code += '\n' + function(globals_source, name)
-    widgets = read('source/interface/ui_widget_event_handler_functions.c')
+    widgets = read('games/halo/ui/ui_widget_event_handler_functions.c')
     for name in ('clear_multiplayer_player_joins', 'ui_widget_port_host'):
         code += '\n' + function(widgets, name)
     defines, sleep = PLATFORMS[platform]
@@ -59,7 +59,7 @@ def generated(platform, control=None):
     config += f'#define MILLISECONDS_PER_SECOND {constant(read("source/cseries/cseries.h"), "MILLISECONDS_PER_SECOND")}\n'
     for member in ('_network_game_server_state_pregame', '_network_game_server_game_open_bit'):
         config += enum_with(server, member) + '\n'
-    config += enum_with(read('source/networking/network_messages.h'), '_message_server_graceful_game_exit_pregame') + '\n'
+    config += enum_with(read('games/halo/multiplayer/networking/network_messages.h'), '_message_server_graceful_game_exit_pregame') + '\n'
     for name in ('message_server_graceful_game_exit_pregame', 'message_server_graceful_game_exit_postgame'):
         config += re.search(r'struct ' + name + r'\s*\{[^}]+\};', server).group() + '\n'
     return (('config.inc', config), ('under_test.inc', code))

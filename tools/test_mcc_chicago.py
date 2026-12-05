@@ -14,7 +14,7 @@ def test_chicago_blend(tmp_path):
     compiler = shutil.which("clang")
     if not compiler:
         pytest.skip("clang required")
-    adapter = function((ROOT / "port/linux/game/mcc_chicago.inl").read_text(),
+    adapter = function((ROOT / "games/halo/compatibility/mcc_chicago.inl").read_text(),
                        "mcc_chicago_blend")
     code = r'''
 #include <stdio.h>

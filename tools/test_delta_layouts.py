@@ -22,9 +22,9 @@ import pytest
 ROOT = Path(__file__).resolve().parent.parent
 KIT = ROOT / "tools" / "delta-ref"
 LAYOUTS = ROOT / "docs" / "delta" / "layouts.json"
-RULES_C = ROOT / "port" / "linux" / "game" / "network_rules.c"
+RULES_C = ROOT / "games/halo/multiplayer/native/network_rules.c"
 LIMITS_H = ROOT / "port" / "linux" / "include" / "halo_port_limits.h"
-GAME_LAYOUT_H = ROOT / "port" / "linux" / "game" / "network_game_layout.h"
+GAME_LAYOUT_H = ROOT / "games/halo/multiplayer/native/network_game_layout.h"
 AT = {1: "after_up", 2: "last"}
 
 # (a line a version: the layout's facts, its dropped kinds, its unit parts;
@@ -216,7 +216,7 @@ def test_record_fields_are_the_games():
         at += field["size"]
     assert at == 0x3320
     # (the header's, as the client's asserts have them)
-    handler = (ROOT / "source" / "networking" / "network_client_message_handler.c").read_text()
+    handler = (ROOT / "games/halo/multiplayer/networking/network_client_message_handler.c").read_text()
     for name in ("cooperative_flags", "maximum_players", "machine_count", "machines"):
         offset = re.search(rf"offsetof\(struct network_game, {name}\) == (0x[0-9A-F]+)", handler).group(1)
         assert fields[name]["offset"] == int(offset, 16), name

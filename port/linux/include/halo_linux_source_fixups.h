@@ -75,10 +75,10 @@ float rasterizer_screen_pixel_aspect(void);
 pixel (port/linux/src/d3d8_gl.c, display.per_pixel_lighting) */
 void halo_vertex_shader_lighting(unsigned long handle);
 /* display.anti_aliasing's pass over a window's 3D view, before the HUD and
-menus (source/render/render.c): the window's bounds on the screen */
+menus (games/halo/render/render.c): the window's bounds on the screen */
 void halo_screen_anti_alias(short x0, short y0, short x1, short y1);
 /* display.hdr's tone mapping of a window's 3D view, before its
-anti-aliasing (source/render/render.c), and what the code drawing knows of
+anti-aliasing (games/halo/render/render.c), and what the code drawing knows of
 the draws that follow (HALO_HDR_KIND_*, 0 none: port/linux/src/d3d8_gl.c's
 hdr_draw_tag, xgpu_tone_map.h) */
 /* (the ports with port/linux/src/d3d8_gl.c, the desktop's, Android's and
@@ -135,7 +135,7 @@ left as it was: TRUE once it does (port/linux/src/xbox_files.c,
 halo_port_features.h) */
 int halo_file_write_whole(const char *path, const void *data, unsigned long size);
 #endif
-/* the mouse in the menus (source/interface/ui_widget.c) */
+/* the mouse in the menus (games/halo/ui/ui_widget.c) */
 #include "halo_ui_pointer.h"
 
 #endif

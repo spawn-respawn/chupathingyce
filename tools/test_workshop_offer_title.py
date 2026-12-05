@@ -1,4 +1,4 @@
-"""The Steam offer's Workshop title (port/linux/game/browser_screen.c,
+"""The Steam offer's Workshop title (games/halo/ui/native/browser_screen.c,
 draw_fitted_lines, utf8_whole): a long title wraps to two lines and ends in
 an ellipsis past them, and every cut falls between UTF-8 characters, never
 inside one, for a multi-byte title too; a title that came cut short mid
@@ -19,7 +19,7 @@ from pathlib import Path
 import pytest
 
 ROOT = Path(__file__).resolve().parent.parent
-BROWSER_SCREEN_C = ROOT / "port/linux/game/browser_screen.c"
+BROWSER_SCREEN_C = ROOT / "games/halo/ui/native/browser_screen.c"
 
 
 def function(source, signature):

@@ -9,7 +9,7 @@ players, 2026-11-05), and a player joining again for that controller would
 have too (local_player_set_player_index).
 
 The real player_delete, local_player_get_player_index and
-local_player_set_player_index (source/game/players.c) are compiled on their
+local_player_set_player_index (games/halo/gameplay/players.c) are compiled on their
 own, over a player array that halts as datum_get does on a stale handle. The
 negative control takes the fix out of player_delete and must fail.
 
@@ -24,7 +24,7 @@ import tempfile
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
-PLAYERS_C = ROOT / "source/game/players.c"
+PLAYERS_C = ROOT / "games/halo/gameplay/players.c"
 
 
 def function(source, signature):

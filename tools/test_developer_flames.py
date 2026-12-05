@@ -65,7 +65,7 @@ def test_looks_only():
     for never in ("particle_new(", "global_random", "random_seed", "local_random(", "delta_peer_send",
                   "network_", "game_state"):
         assert never not in flames, never
-    render = (ROOT / "source" / "render" / "render.c").read_text()
+    render = (ROOT / "games/halo/render/render.c").read_text()
     assert re.search(r"render_particles\(\);\s*(?:/\*.*?\*/\s*)?#ifdef HALO_DEVELOPER_FLAMES\s*developer_flames_render\(\);",
                      render, re.S)
     determinism = (ROOT / "port" / "linux" / "game" / "determinism_check.c").read_text()
@@ -76,7 +76,7 @@ def test_only_checked_cards():
     """Who has a flame comes from profile_names_developer alone, which reads
     the card this copy checked (delta_peer_game_player_identity) and the
     rules' developer_flames_card_shows."""
-    names = (ROOT / "port" / "linux" / "game" / "profile_names.c").read_text()
+    names = (ROOT / "games/halo/ui/native/profile_names.c").read_text()
     body = names[names.index("boolean profile_names_developer("):]
     body = body[:body.index("\n}\n")]
     for needed in ("display.developer_flames", "delta_peer_game_player_identity", "verified_name",

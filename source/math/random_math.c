@@ -59,14 +59,13 @@ symbols in this file:
 #include "real_math.h"
 #include "geometry.h"
 #include "game_engine.h"
+#include "math/random_lcg.h"
 
 /* ---------- constants */
 
 enum
 {
-	RANDOM_DIRECTION_TABLE_GEOSPHERE_SEGMENT_COUNT= 16,
-	RANDOM_A= 1664525L,
-	RANDOM_C= 1013904223L
+	RANDOM_DIRECTION_TABLE_GEOSPHERE_SEGMENT_COUNT= 16
 };
 
 /* ---------- macros */
@@ -195,8 +194,10 @@ random_math_dispose(
 unsigned short seed_random(
 	unsigned long *seed)
 {
-	*seed = *seed*RANDOM_A+RANDOM_C;
-	return *seed>>16;
+	uint32_t state = (uint32_t)*seed;
+	uint16_t sample = chupa_lcg32_next_u16(&state);
+	*seed = state;
+	return sample;
 }
 
 short seed_random_range(
@@ -210,8 +211,7 @@ short seed_random_range(
 real real_seed_random(
 	unsigned long *seed)
 {
-	*seed = *seed*RANDOM_A+RANDOM_C;
-	return (real)(*seed>>16)/65535.0f;
+	return (real)seed_random(seed)/65535.0f;
 }
 
 real real_seed_random_range(

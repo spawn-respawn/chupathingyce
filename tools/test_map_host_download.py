@@ -345,7 +345,7 @@ def test_consoles_and_the_server_leave_it_out():
     config = read("port/linux/src/port_config.c")
     block = config[config.index("#ifdef HALO_HOST_MAP_DOWNLOADS\n\t{ \"network.map_downloads_from_host\""):]
     assert "_platform_server" not in block[:block.index("#endif")]
-    client = read("port/linux/game/map_share_client.c")
+    client = read("games/halo/maps/sharing/map_share_client.c")
     assert client.count("#ifdef HALO_HOST_MAP_DOWNLOADS") >= 5
 
 
@@ -353,7 +353,7 @@ def test_the_disclaimer_is_shown_wherever_always_can_be_picked():
     header = read("port/linux/src/map_download.h")
     assert '#define MAP_HOST_DISCLAIMER_FIRST "This map comes straight from the host, not from us,"' in header
     assert '#define MAP_HOST_DISCLAIMER_SECOND "and we haven\'t checked it."' in header
-    screen = read("port/linux/game/browser_screen.c")
+    screen = read("games/halo/ui/native/browser_screen.c")
     asking = screen[screen.index("\tcase _offer_asking_host:\n\t{"):]
     asking = asking[:asking.index("break;")]
     assert "MAP_HOST_DISCLAIMER_FIRST" in asking and "MAP_HOST_DISCLAIMER_SECOND" in asking
@@ -370,7 +370,7 @@ def test_the_disclaimer_is_shown_wherever_always_can_be_picked():
 
 
 def test_blacklist_is_asked_before_a_byte_comes():
-    client = read("port/linux/game/map_share_client.c")
+    client = read("games/halo/maps/sharing/map_share_client.c")
     offer = client[client.index("fetch.offered = TRUE;"):]
     assert offer.index("map_download_host_refused(fetch.hash") < offer.index("fetch.piece_count = map_share_piece_count")
 
@@ -378,13 +378,13 @@ def test_blacklist_is_asked_before_a_byte_comes():
 def test_the_file_goes_into_quarantine_not_maps_ce():
     header = read("port/linux/src/map_host_download.h")
     assert '#define MAP_HOST_QUARANTINE_FOLDER "d:\\\\maps_quarantine"' in header
-    client = read("port/linux/game/map_share_client.c")
+    client = read("games/halo/maps/sharing/map_share_client.c")
     assert "map_download_host_paths(fetch.wanted, part, whole" in client
     assert "maps_ce" not in client[client.index("map_download_host_paths(fetch.wanted"):][:400]
 
 
 def test_no_address_in_what_the_download_logs():
-    client = read("port/linux/game/map_share_client.c")
+    client = read("games/halo/maps/sharing/map_share_client.c")
     download = read("port/linux/src/map_download.c")
     for text in (client, download):
         for line in re.findall(r'platform_log\("map download:[^;]*;', text):
@@ -392,7 +392,7 @@ def test_no_address_in_what_the_download_logs():
 
 
 def test_screen_asks_the_host_only_after_the_repositories():
-    screen = read("port/linux/game/browser_screen.c")
+    screen = read("games/halo/ui/native/browser_screen.c")
     follow = screen[screen.index("static void follow_download("):]
     follow = follow[:follow.index("\n}\n")]
     failed = follow[follow.index("case MAP_DOWNLOAD_FAILED:"):]
@@ -404,11 +404,11 @@ def test_the_fetch_is_driven_every_frame_and_never_left_alone():
     """map_share_fetching() is read by the game's networking whenever a
     player's fetch is set, so it is driven from the main loop whatever screen
     is up, and cancelled once the screen no longer shows it"""
-    main = read("source/main/main.c")
+    main = read("games/halo/main/main.c")
     assert ("#ifdef HALO_HOST_MAP_DOWNLOADS\n\t\t\t/* a player's download of a map from the host, whatever screen is\n"
-            "\t\t\tup (port/linux/game/browser_screen.c) */\n\t\t\tMAIN_STAGE(\"browser_screen_host_download_update\");\n"
+            "\t\t\tup (games/halo/ui/native/browser_screen.c) */\n\t\t\tMAIN_STAGE(\"browser_screen_host_download_update\");\n"
             "\t\t\tbrowser_screen_host_download_update();") in main
-    screen = read("port/linux/game/browser_screen.c")
+    screen = read("games/halo/ui/native/browser_screen.c")
     hook = screen[screen.index("void browser_screen_host_download_update("):]
     hook = hook[:hook.index("\n}\n")]
     assert "(!browser_screen.active || browser_screen.offer != _offer_downloading)" in hook
@@ -416,7 +416,7 @@ def test_the_fetch_is_driven_every_frame_and_never_left_alone():
     assert "map_download_host_sweep();" in hook
     # (the screen itself only reads its progress now)
     assert screen.count("map_share_player_update();") == 1
-    client = read("port/linux/game/map_share_client.c")
+    client = read("games/halo/maps/sharing/map_share_client.c")
     update = client[client.index("void map_share_player_update("):]
     assert update.index("map_download_host_cancelled()") < update.index("switch (fetch.state)")
 
@@ -426,7 +426,7 @@ def test_the_leave_resets_only_the_fetchs_own_network():
     """#1041: the player's fetch waits a second after it ends (LEAVE_DELAY)
     before it starts the network searching again; a game hosted, joined or
     the network reset from the menus in that second is left alone"""
-    client = read("port/linux/game/map_share_client.c")
+    client = read("games/halo/maps/sharing/map_share_client.c")
     update = client[client.index("void map_share_player_update("):]
     update = update[:update.index("\n}\n")]
     leave = update[update.index("case _fetch_leaving:"):]
@@ -452,7 +452,7 @@ def test_no_host_download_without_the_blacklist():
     assert "if (map_repo_index_held())\n\t\treturn 1;" in allowed
     begin = download[download.index("int map_download_host_begin("):]
     assert "!map_download_host_allowed(why, (int)sizeof(why))" in begin[:600]
-    screen = read("port/linux/game/browser_screen.c")
+    screen = read("games/halo/ui/native/browser_screen.c")
     start = screen[screen.index("static void start_host_download("):]
     assert start.index("map_download_host_allowed(") < start.index("map_share_player_start(")
     repo = read("port/linux/src/map_repo.c")
@@ -460,7 +460,7 @@ def test_no_host_download_without_the_blacklist():
 
 
 def test_a_blacklist_refusal_before_the_transfer_is_marked_blocked():
-    client = read("port/linux/game/map_share_client.c")
+    client = read("games/halo/maps/sharing/map_share_client.c")
     refusal = client[client.index("if (map_download_host_refused(fetch.hash"):]
     assert refusal.index("fetch.blocked = TRUE;") < refusal.index("fetch_finish(")
     assert "fetch.cancelled,\n\t\t\t\tfetch.blocked);" in client
@@ -469,7 +469,7 @@ def test_a_blacklist_refusal_before_the_transfer_is_marked_blocked():
 
 
 def test_the_transfer_limit_and_the_setting_agree():
-    client = read("port/linux/game/map_share_client.c")
+    client = read("games/halo/maps/sharing/map_share_client.c")
     assert "MAP_LIMIT = 0x30000000," in client
     header = read("port/linux/src/map_quick_check.h")
     assert "MAP_QUICK_CHECK_MAXIMUM_LIMIT_MB = 768," in header
@@ -489,14 +489,14 @@ def test_shared_state_is_read_under_the_lock():
 
 
 def test_listen_hosts_share_slower_unless_set():
-    host = read("port/linux/game/map_share_host.c")
+    host = read("games/halo/maps/sharing/map_share_host.c")
     assert "LISTEN_HOST_UPLOAD = 256," in host
     assert ('if (!browser_dedicated() && !config_chosen("network.map_share_upload"))\n'
             "\t\tkilobytes = LISTEN_HOST_UPLOAD;") in host
 
 
 def test_listen_hosts_share_behind_the_same_setting():
-    host = read("port/linux/game/map_share_host.c")
+    host = read("games/halo/maps/sharing/map_share_host.c")
     sharing = host[host.index("static boolean host_sharing("):]
     sharing = sharing[:sharing.index("\n}\n")]
     assert 'config_boolean("network.map_share")' in sharing and "browser_dedicated" not in sharing

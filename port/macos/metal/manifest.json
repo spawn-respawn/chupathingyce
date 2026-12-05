@@ -28,8 +28,8 @@
     "xbox_textures.c": {
       "with": "xbox_compat/xbox_textures.c",
       "base": "0aff3050462887f944e03457b4b8dd09fedd7bc8",
-      "seen": "888aa999cdeb164de1c0b6213fe3d88c7be3e97e",
-      "why": "Xbox texture decoding and caching, uploaded through the Metal backend; per-stage texture lookup cache. The acknowledged update byte-swaps big-endian console texels; macOS Metal is little-endian."
+      "seen": "71ee3f4fbb4532913ad1b0e983881c16e8173e4b",
+      "why": "Xbox texture decoding and caching, uploaded through the Metal backend; per-stage texture lookup cache. Both adapters share engine/render's BC and uncompressed texel decoders. The big-endian OpenGL upload swap still does not apply to macOS Metal."
     },
     "nv2a_vsh.c": {
       "with": "shaders/nv2a_vertex.c",
@@ -149,7 +149,6 @@
       "title_tool.c",
       "ui_overlay_style.c",
       "voice.c",
-      "voice_jitter.c",
       "vrr.c",
       "workshop_browser.c",
       "workshop_list.c",

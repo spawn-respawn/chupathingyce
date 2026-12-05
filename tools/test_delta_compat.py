@@ -105,7 +105,7 @@ def test_consoles_join_by_wire():
     """every console's join goes by the host's wire and range, as the
     desktop's does, not by OpenCE's number alone (warthog-xbox #59): the
     client's check takes the Delta path on the consoles' gates too"""
-    source = (ROOT / "source" / "networking" / "network_client_manager.c").read_text()
+    source = (ROOT / "games/halo/multiplayer/networking/network_client_manager.c").read_text()
     gate = re.search(r"#if ([^\n]*)\n#define HALO_PORT_DELTA_WIRE_JOIN 1", source)
     assert gate, "the Delta wire join's gate"
     for name in ("HALO_GAME_BROWSER", "HALO_CONSOLE_DELTA", "HALO_CONSOLE_ONLINE_GAMES"):

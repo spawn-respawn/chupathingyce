@@ -9,8 +9,8 @@ from harness import CHECK_FAILED, build, enum_with, function, mutated, read, run
 
 
 def generated(fault=None):
-    source = read('source/ai/encounters.c')
-    code = enum_with(read('source/ai/actor_types.h'), '_actor_monitor') + '\n'
+    source = read('games/halo/campaign/ai/encounters.c')
+    code = enum_with(read('games/halo/campaign/ai/actor_types.h'), '_actor_monitor') + '\n'
     code += function(source, 'encounter_place_actor') + '\n' + function(source, 'encounter_create')
     if fault == 'squad':
         code = mutated(code, 'actor_type == _actor_monitor ? 0 :', 'FALSE ? 0 :')

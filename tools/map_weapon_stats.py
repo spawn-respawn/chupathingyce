@@ -12,7 +12,7 @@ detonation damage effects.
                                                    weapons with the same path
                                                    as REFERENCE's
 
-Offsets follow source/objects/object_definitions.h (object part 0x17C bytes),
+Offsets follow games/halo/gameplay/objects/object_definitions.h (object part 0x17C bytes),
 items/item_definitions.h (item part 0x18C bytes, so the weapon part starts at
 0x308), items/weapon_definitions.h, items/projectile_definitions.h and
 objects/damage_effect_definitions.h. Reads the maps only.

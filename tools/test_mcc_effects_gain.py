@@ -15,7 +15,7 @@ def test_effects_gain_preserves_music_and_legacy_mix(tmp_path):
     compiler = shutil.which("clang") or shutil.which("cc")
     if not compiler:
         pytest.skip("a C compiler is required")
-    mixer = function((ROOT / "source/sound/sound_manager.c").read_text(),
+    mixer = function((ROOT / "games/halo/sound/sound_manager.c").read_text(),
                      "sound_manager_master_gain")
     source = tmp_path / "mixer.c"
     source.write_text("""

@@ -73,7 +73,7 @@ def test_console_claims_gates():
     """The claim is the consoles' that build it (HALO_CONSOLE_GAME_CLAIMS, no
     game list of their own), made once a game is over, after the joined
     game's report, on the main thread"""
-    stats = (ROOT / "port" / "linux" / "game" / "game_stats.c").read_text()
+    stats = (ROOT / "games/halo/multiplayer/native/game_stats.c").read_text()
     claim = re.search(r"^static void stats_console_claim\(.*?^\}", stats, re.M | re.S).group(0)
     start = stats.index("static void stats_console_claim(")
     gate = "#if !defined(HALO_GAME_BROWSER) && defined(HALO_CONSOLE_GAME_CLAIMS)"

@@ -22,7 +22,7 @@ def transparent_geometry_group(source):
 def transparent_types():
     declarations = []
     for path, names in [
-        ("source/tag_files/tag_groups.h", ["tag_block", "tag_reference"]),
+        ("games/halo/tags/tag_groups.h", ["tag_block", "tag_reference"]),
         ("source/shaders/shader_definitions.h", ["shader_radiosity_properties", "shader_physics_properties", "shader_base", "shader"]),
         ("source/rasterizer/rasterizer_geometry.h", ["vertex_buffer", "triangle_buffer"]),
         ("source/rasterizer/xbox/rasterizer_xbox_transparent_geometry.c", ["shader_transparent_generic", "shader_transparent_generic_definition", "shader_transparent_glass_definition"]),

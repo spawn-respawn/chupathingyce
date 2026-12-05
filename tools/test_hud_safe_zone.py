@@ -250,8 +250,8 @@ int main(void)
 
 
 def build_and_run():
-    main = (ROOT / "source/main/main.c").read_text(encoding="utf-8")
-    hud = (ROOT / "source/interface/hud_draw.c").read_text(encoding="utf-8")
+    main = (ROOT / "games/halo/main/main.c").read_text(encoding="utf-8")
+    hud = (ROOT / "games/halo/ui/hud_draw.c").read_text(encoding="utf-8")
     safe = block(hud, "enum\n{\n\tHUD_SAFE_ZONE_XBOX_COLUMNS", "\n#ifdef HALO_CONSOLE_PERFORMANCE_MODE")
     safe = safe[:-len("\n#ifdef HALO_CONSOLE_PERFORMANCE_MODE")]
     safe = re.sub(r"^(int config_text|unsigned long config_changes|short main_get_window_count)\(.*\);\n", "",
@@ -275,7 +275,7 @@ def test_hud_safe_zone():
 
 
 def test_wired_and_registered():
-    hud = (ROOT / "source/interface/hud_draw.c").read_text(encoding="utf-8")
+    hud = (ROOT / "games/halo/ui/hud_draw.c").read_text(encoding="utf-8")
     point = function(hud, "hud_calculate_point")
     corner = point[point.index("if (corner < _hud_anchor_center)"):point.index("else", point.index("if (corner <"))]
     # (the corners in the safe frame; the middle, the crosshair's, in the window)

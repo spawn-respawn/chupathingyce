@@ -10,7 +10,9 @@ ROOT = Path(__file__).resolve().parent.parent
 OVERLAY = [ROOT / "port" / "linux" / "src" / name for name in ("ui_overlay.c", "ui_overlay_style.c")]
 # (the files every build compiles that may call it; a file of the game list's own is
 # gated whole, below)
-CALLERS = sorted((ROOT / "port" / "linux" / "game").glob("*.c")) + sorted((ROOT / "source").rglob("*.c"))
+CALLERS = sorted(path for directory in ("port/linux/game", "source", "games/halo")
+                 for path in (ROOT / directory).rglob("*.c")
+                 if not path.is_relative_to(ROOT / "games/halo/compatibility/ark"))
 # (each defined only with HALO_GAME_BROWSER: halo_console_features.h)
 GUARDS = ("HALO_GAME_BROWSER", "HALO_GUIDE", "HALO_MEDAL_ICONS", "HALO_HD_BUTTONS")
 DIRECTIVE = re.compile(r"^\s*#\s*(if|ifdef|ifndef|elif|else|endif)\b(.*)")

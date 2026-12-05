@@ -66,7 +66,7 @@ with it under the lock.
 #include <SDL3/SDL_stdinc.h>
 #include <SDL3/SDL_filesystem.h>
 
-/* an Xbox map pack's map's name, pack and tag (port/linux/game/map_packs.c) */
+/* an Xbox map pack's map's name, pack and tag (games/halo/compatibility/map_packs.c) */
 int map_pack_listing(char const *map, char *title, int title_size, char *pack, int pack_size, char *tag, int tag_size);
 
 enum
@@ -2881,7 +2881,7 @@ static void announce(const char *invite, const struct hosted_game *game)
 	form_add(form, sizeof(form), "name", text);
 	form_add(form, sizeof(form), "map", game->map);
 	/* (an Xbox map pack's map: its name, its pack's and the pack's tag, for
-	players without the pack: port/linux/game/map_packs.c) */
+	players without the pack: games/halo/compatibility/map_packs.c) */
 	{
 		char title[96], pack[96], tag[16];
 

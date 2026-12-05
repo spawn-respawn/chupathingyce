@@ -74,7 +74,7 @@ def test_medal_keys_match_the_docs():
 def test_recorders_share_the_rules():
     """The game list's recorder and Delta Stats' log count medals by the
     one set of rules, and the pop-ups are behind display.medals (off)."""
-    stats = (ROOT / "port" / "linux" / "game" / "game_stats.c").read_text()
+    stats = (ROOT / "games/halo/multiplayer/native/game_stats.c").read_text()
     log = (ROOT / "port" / "linux" / "src" / "event_log.c").read_text()
     for source in (stats, log):
         assert '#include "' in source and "medal_rules.h" in source
@@ -188,9 +188,9 @@ def test_kill_feed_lines(tmp_path):
 def test_hud_medals_stay_behind_the_setting():
     """The kill feed's medals (medal_hud.c) only with display.medals on: off,
     nothing is kept and the kill feed is retail's."""
-    hud = (ROOT / "port" / "linux" / "game" / "medal_hud.c").read_text()
+    hud = (ROOT / "games/halo/ui/native/medal_hud.c").read_text()
     assert 'config_boolean("display.medals")' in hud
-    messaging = (ROOT / "source" / "interface" / "hud_messaging.c").read_text()
+    messaging = (ROOT / "games/halo/ui/hud_messaging.c").read_text()
     for call in ("medal_hud_printed(", "medal_hud_flush(", "hud_message_port_medals("):
         assert call in messaging
     assert messaging.count("#ifdef HALO_MEDAL_ICONS") >= 4

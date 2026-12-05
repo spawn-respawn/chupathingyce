@@ -6,7 +6,7 @@ sys.path.insert(0,str(Path(__file__).resolve().parents[2]))
 from harness import CHECK_FAILED,build,function,mutated,read,run
 
 def generated(fault=None):
-    source=read('source/game/player_queues_new.c')
+    source=read('games/halo/gameplay/player_queues_new.c')
     code='\n'.join(function(source,n) for n in ['update_client_start','update_server_start','update_queues_reset_and_fill_with_lies'])
     if fault:code=mutated(code,*fault)
     return (('under_test.inc',code),)

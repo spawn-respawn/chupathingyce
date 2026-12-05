@@ -6543,7 +6543,7 @@ void WINAPI D3DDevice_Clear(DWORD count, CONST D3DRECT *rectangles, DWORD flags,
 /* ---------- the anti-aliasing passes */
 
 /* display.anti_aliasing's pass over a window's 3D view, before the HUD and
-menus are drawn over it (source/render/render.c); the window's bounds in the
+menus are drawn over it (games/halo/render/render.c); the window's bounds in the
 game's units of the screen */
 void halo_screen_anti_alias(short x0, short y0, short x1, short y1)
 {
@@ -7692,5 +7692,5 @@ HRESULT WINAPI D3DDevice_PersistDisplay(void)
 #ifdef HALO_SHADER_PREP
 #include "d3d8_shader_prep.inl"
 #endif
-/* OpenSauce maps' post-processing (port/linux/game/opensauce_postprocess.c) */
+/* OpenSauce maps' post-processing (games/halo/compatibility/opensauce_postprocess.c) */
 #include "opensauce_postprocess_gl.inl"

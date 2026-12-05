@@ -9,4 +9,4 @@ Upstream: https://www.lua.org/ftp/lua-5.4.8.tar.gz (SHA-256
 standalone interpreter and compiler (`lua.c`, `luac.c`) and the Makefile.
 
 It runs mods' Lua scripts written for Chimera's Lua API
-(`port/linux/game/lua_scripting.c`); it builds into the desktop builds only.
+(`games/halo/features/mods/lua_scripting.c`); it builds into the desktop builds only.

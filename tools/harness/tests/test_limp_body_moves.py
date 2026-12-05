@@ -24,17 +24,17 @@ def real_define(source, name):
 
 
 def generated(fault=None):
-    network = read('port/linux/game/network_objects.c')
-    bipeds = read('source/units/bipeds.c')
+    network = read('games/halo/multiplayer/native/network_objects.c')
+    bipeds = read('games/halo/gameplay/units/bipeds.c')
     config = '\n'.join([
-        enum_with(read('source/objects/object_types.h'), '_object_type_biped'),
-        enum_with(read('source/objects/objects.h'), '_object_at_rest_bit'),
-        enum_with(read('source/objects/objects.h'), '_object_dead_bit'),
-        enum_with(read('source/units/bipeds.h'), '_biped_airborne_bit'),
-        enum_with(read('source/units/biped_definitions.h'), '_biped_uses_limp_body_physics_bit'),
+        enum_with(read('games/halo/gameplay/objects/object_types.h'), '_object_type_biped'),
+        enum_with(read('games/halo/gameplay/objects/objects.h'), '_object_at_rest_bit'),
+        enum_with(read('games/halo/gameplay/objects/objects.h'), '_object_dead_bit'),
+        enum_with(read('games/halo/gameplay/units/bipeds.h'), '_biped_airborne_bit'),
+        enum_with(read('games/halo/gameplay/units/biped_definitions.h'), '_biped_uses_limp_body_physics_bit'),
     ]) + '\n'
     config += real_define(network, 'REMOTE_OBJECT_TOLERANCE')
-    config += real_define(read('port/linux/game/network_distributed.h'), 'REMOTE_BLEND_DISTANCE')
+    config += real_define(read('games/halo/multiplayer/native/network_distributed.h'), 'REMOTE_BLEND_DISTANCE')
     code = '\n'.join([
         function(bipeds, 'biped_start_limp_body_physics'),
         function(bipeds, 'biped_stop_limp_body_physics'),
@@ -63,7 +63,7 @@ def test_negative_control(before, after, case):
 
 def test_host_word_on_rest():
     # Each object state takes the host's at rest for a body too, after its own flag, before its correction.
-    states = function(read('port/linux/game/network_objects.c'), 'network_objects_handle_states')
+    states = function(read('games/halo/multiplayer/native/network_objects.c'), 'network_objects_handle_states')
     flag = states.index('SET_FLAG(object->object.flags, _object_at_rest_bit, at_rest);')
     body = states.index('distributed_body_set_at_rest(state->object_index, at_rest);')
     assert flag < body < states.index('network_objects_reconcile(state->object_index', body)

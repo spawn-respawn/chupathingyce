@@ -7,10 +7,10 @@ issued and was tried again for ever (cached_map_issue_async_request); the
 stuck main thread never read SIGTERM. Each piece is taken from the game's
 source and run here under a time limit, so that a hang fails the test:
 
-- game_precache_new_map (source/game/game.c) gives up on an MCC level that
+- game_precache_new_map (games/halo/gameplay/game.c) gives up on an MCC level that
   can't be loaded, without waiting, and a wait for a copy that isn't going
   ends;
-- cached_map_issue_async_request (source/cache/cache_files_windows.c) fails a
+- cached_map_issue_async_request (games/halo/assets/cache/cache_files_windows.c) fails a
   read that can't be issued, and stops retrying one the system is short of
   resources for;
 - the quit watchdog (port/linux/src/sdl_platform.c) ends a process whose
@@ -138,14 +138,14 @@ def precache_source(game_c):
 
 
 def test_missing_mcc_level_is_not_waited_for(cc, tmp_path):
-    binary = build(cc, tmp_path, "precache", precache_source(read("source/game/game.c")))
+    binary = build(cc, tmp_path, "precache", precache_source(read("games/halo/gameplay/game.c")))
     result = run(binary, "mcc_maps\\2886943774\\a30")
     assert result.stdout.split() == ["result", "0", "begins", "1", "status", "0", "ends", "0"], result.stdout
 
 
 def test_a_copy_that_is_not_going_is_not_waited_for(cc, tmp_path):
     # (whatever made precaching stop meanwhile: the wait ends, failed)
-    game_c = read("source/game/game.c").replace(
+    game_c = read("games/halo/gameplay/game.c").replace(
         "if (mcc_level_name(map_name))\n\t\t\t{", "if (0)\n\t\t\t{", 1)
     binary = build(cc, tmp_path, "precache_no_copy", precache_source(game_c))
     result = run(binary, "mcc_maps\\2886943774\\a30")
@@ -155,7 +155,7 @@ def test_a_copy_that_is_not_going_is_not_waited_for(cc, tmp_path):
 def test_negative_control_waits_for_ever(cc, tmp_path):
     # (the fault this test is for: the old wait, which asked a copy that
     # isn't going for its status until it finished)
-    game_c = mutated(read("source/game/game.c"), "if (mcc_level_name(map_name))\n\t\t\t{", "if (0)\n\t\t\t{")
+    game_c = mutated(read("games/halo/gameplay/game.c"), "if (mcc_level_name(map_name))\n\t\t\t{", "if (0)\n\t\t\t{")
     game_c = mutated(game_c, "map_status = cache_files_precache_in_progress() ?",
                      "map_status = 1 ?")
     binary = build(cc, tmp_path, "precache_old", precache_source(game_c))
@@ -239,7 +239,7 @@ def issue_source(cache_c):
 
 @pytest.mark.parametrize("error_code", [0, 6, 8, 1450, 1784])
 def test_a_read_that_cannot_be_issued_fails(cc, tmp_path, error_code):
-    binary = build(cc, tmp_path, "issue", issue_source(read("source/cache/cache_files_windows.c")))
+    binary = build(cc, tmp_path, "issue", issue_source(read("games/halo/assets/cache/cache_files_windows.c")))
     result = run(binary, str(error_code))
     words = result.stdout.split()
     assert words[:4] == ["issued", "0", "flag", "0"], result.stdout

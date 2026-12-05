@@ -55,7 +55,8 @@ def test_capability_is_documented():
 
 def test_only_the_culling_walk_reads_it():
     readers = []
-    for path in list((ROOT / "source").rglob("*.c")) + list((ROOT / "port" / "linux").rglob("*.c")):
+    roots = ("source", "games/halo", "engine", "port/linux")
+    for path in (path for root in roots for path in (ROOT / root).rglob("*.c")):
         if path == PORT_CONFIG:
             continue
         if '"debug.structure_culling"' in path.read_text(encoding="utf-8", errors="replace"):

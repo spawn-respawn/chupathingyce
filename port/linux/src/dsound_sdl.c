@@ -70,7 +70,8 @@ chooses stereo or 5.1 (port_config.c).
 #include "port_config.h"
 #include "thread_stop.h"
 #include "capture.h"
-#include "../game/content_audio.h"
+#include "../../../engine/audio/ima_adpcm.h"
+#include "../../../engine/audio/resample.h"
 
 #include <SDL3/SDL.h>
 #include <math.h>
@@ -92,8 +93,8 @@ sound - at 1024, up to 2.7 ms of the Switch's game thread for each such call
 in a busy firefight) */
 #define MIX_CHUNK_FRAMES 256
 
-#define XBOX_ADPCM_BLOCK_BYTES 36
-#define XBOX_ADPCM_BLOCK_SAMPLES 64
+#define XBOX_ADPCM_BLOCK_BYTES CHUPA_XBOX_ADPCM_BYTES_PER_CHANNEL
+#define XBOX_ADPCM_BLOCK_SAMPLES CHUPA_XBOX_ADPCM_FRAMES_PER_BLOCK
 
 /* the resampler (resampling) */
 #define RESAMPLER_ZERO_CROSSINGS 16
@@ -130,8 +131,10 @@ whole sum into a limiter at -1 dBFS. */
 #define LIMITER_CEILING_LOUDER 0.891f /* -1 dBFS */
 #if defined(__GNUC__) || defined(__clang__)
 #define MIXER_ALIGNED __attribute__((aligned(16)))
+#define MIXER_VECTOR_EXTENSIONS 1
 #else
 #define MIXER_ALIGNED
+#define MIXER_VECTOR_EXTENSIONS 0
 #endif
 
 /* the HRTF (hrtf; dsound_xbox_types.h: its constants and a voice's
@@ -407,55 +410,32 @@ static float lowpass_coefficient(float gain, float cosine)
 	return (b - sqrtf(b * b - a * a)) / a;
 }
 
-/* ---------- decoding (IMA ADPCM's step: content_audio.c) */
+/* ---------- decoding */
 
-/* Xbox ADPCM: per block, a 4-byte header per channel (first sample, step
-index), then 4-byte groups of eight nibbles, low nibble first, alternating
-between channels; 64 samples per channel. The header's sample is the block's
-first, and the nibbles code the 63 after it: the 64th nibble only pads the
-block (the maps' sounds always have 0 there), and decoding it in place of the
-header's sample put a wrong sample in every 64, a buzz at 344 Hz in 22 kHz
-sounds. */
 static short *decode_adpcm(const unsigned char *source, unsigned long size, unsigned long channels,
 	unsigned long *frame_count)
 {
-	unsigned long block_bytes = XBOX_ADPCM_BLOCK_BYTES * channels;
-	unsigned long blocks = size / block_bytes;
-	short *samples = malloc((blocks ? blocks : 1) * XBOX_ADPCM_BLOCK_SAMPLES * channels * sizeof(short));
-	unsigned long block, channel;
+	size_t block_bytes, block_samples, blocks, block;
+	short *samples;
 
-	if (!samples)
-	{
-		*frame_count = 0;
+	*frame_count = 0;
+	if (channels < 1 || channels > 2)
 		return NULL;
-	}
+	block_bytes = XBOX_ADPCM_BLOCK_BYTES * channels;
+	block_samples = XBOX_ADPCM_BLOCK_SAMPLES * channels;
+	blocks = size / block_bytes;
+	if ((blocks && !source) || blocks > SIZE_MAX / sizeof(*samples) / block_samples)
+		return NULL;
+	samples = malloc((blocks ? blocks : 1) * block_samples * sizeof(*samples));
+	if (!samples)
+		return NULL;
 	for (block = 0; block < blocks; block++)
 	{
-		const unsigned char *data = source + block * block_bytes;
-		short *output = samples + block * XBOX_ADPCM_BLOCK_SAMPLES * channels;
-
-		for (channel = 0; channel < channels; channel++)
+		if (!chupa_xbox_adpcm_decode_block(source + block * block_bytes, block_bytes,
+			(unsigned)channels, samples + block * block_samples, block_samples))
 		{
-			const unsigned char *header = data + channel * 4;
-			int predictor = (short)(header[0] | (header[1] << 8));
-			int index = header[2] > 88 ? 88 : header[2];
-			unsigned long group, byte;
-
-			output[channel] = (short)predictor;
-			for (group = 0; group < 8; group++)
-			{
-				const unsigned char *nibbles = data + 4 * channels + (group * channels + channel) * 4;
-
-				for (byte = 0; byte < 4; byte++)
-				{
-					/* nibble n codes sample n + 1 */
-					unsigned long sample = group * 8 + byte * 2 + 1;
-
-					output[sample * channels + channel] = (short)content_ima_expand(nibbles[byte] & 0xf, &predictor, &index);
-					if (sample + 1 < XBOX_ADPCM_BLOCK_SAMPLES)
-						output[(sample + 1) * channels + channel] = (short)content_ima_expand(nibbles[byte] >> 4, &predictor, &index);
-				}
-			}
+			free(samples);
+			return NULL;
 		}
 	}
 	*frame_count = blocks * XBOX_ADPCM_BLOCK_SAMPLES;
@@ -999,19 +979,6 @@ next, so the blend is a multiply and an add a tap */
 static float resampler_phases[RESAMPLER_TABLE_STEPS + 1][RESAMPLER_TAPS] MIXER_ALIGNED;
 static float resampler_deltas[RESAMPLER_TABLE_STEPS][RESAMPLER_TAPS] MIXER_ALIGNED;
 
-static double bessel_i0(double x)
-{
-	double sum = 1.0, term = 1.0;
-	int k;
-
-	for (k = 1; k < 64 && term > 1.0e-12 * sum; k++)
-	{
-		term *= (x / (2.0 * k)) * (x / (2.0 * k));
-		sum += term;
-	}
-	return sum;
-}
-
 static void resampler_initialize(void)
 {
 	unsigned long index;
@@ -1019,12 +986,8 @@ static void resampler_initialize(void)
 	for (index = 0; index <= RESAMPLER_ZERO_CROSSINGS * RESAMPLER_TABLE_STEPS; index++)
 	{
 		double distance = (double)index / RESAMPLER_TABLE_STEPS;
-		double edge = distance / RESAMPLER_ZERO_CROSSINGS;
-		double angle = 3.14159265358979 * RESAMPLER_CUTOFF * distance;
-		double sinc = index ? sin(angle) / angle : 1.0;
-		double window = bessel_i0(RESAMPLER_KAISER_BETA * sqrt(1.0 - edge * edge)) / bessel_i0(RESAMPLER_KAISER_BETA);
-
-		resampler_table[index] = (float)(RESAMPLER_CUTOFF * sinc * window);
+		resampler_table[index] = chupa_audio_sinc_weight(distance, RESAMPLER_ZERO_CROSSINGS,
+			RESAMPLER_CUTOFF, RESAMPLER_KAISER_BETA);
 	}
 	resampler_table[RESAMPLER_ZERO_CROSSINGS * RESAMPLER_TABLE_STEPS + 1] = 0.0f;
 }
@@ -1039,7 +1002,7 @@ static float resampler_weight(float distance)
 	if (index >= RESAMPLER_ZERO_CROSSINGS * RESAMPLER_TABLE_STEPS)
 		return 0.0f;
 	fraction = distance - (float)index;
-	return resampler_table[index] + (resampler_table[index + 1] - resampler_table[index]) * fraction;
+	return chupa_audio_lerp(resampler_table[index], resampler_table[index + 1], fraction);
 }
 
 static void resampler_phases_initialize(void)
@@ -1095,7 +1058,7 @@ static void xbox_resampler_initialize(void)
 		{
 			double distance = (double)((long)tap + 1 - XBOX_RESAMPLER_ZERO_CROSSINGS) -
 				(double)phase / RESAMPLER_TABLE_STEPS;
-			double angle = 3.14159265358979 * distance, edge = distance / XBOX_RESAMPLER_ZERO_CROSSINGS;
+			double edge = distance / XBOX_RESAMPLER_ZERO_CROSSINGS;
 
 			/* (on a frame, exactly it, and 0 at the others) */
 			if (phase % RESAMPLER_TABLE_STEPS == 0)
@@ -1103,11 +1066,8 @@ static void xbox_resampler_initialize(void)
 			else if (fabs(edge) >= 1.0)
 				xbox_phases[phase][tap] = 0.0f;
 			else
-			{
-				xbox_phases[phase][tap] = (float)(sin(angle) / angle *
-					bessel_i0(XBOX_RESAMPLER_KAISER_BETA * sqrt(1.0 - edge * edge)) /
-					bessel_i0(XBOX_RESAMPLER_KAISER_BETA));
-			}
+				xbox_phases[phase][tap] = chupa_audio_sinc_weight(distance, XBOX_RESAMPLER_ZERO_CROSSINGS,
+					1.0, XBOX_RESAMPLER_KAISER_BETA);
 		}
 	}
 	for (phase = 0; phase < RESAMPLER_TABLE_STEPS; phase++)
@@ -1123,7 +1083,7 @@ summed in four lanes, then the lanes together. Only the order of the
 additions differs from tap by tap, a difference of the order of float's
 rounding (-126 dB of the peak at most); MIXER_SCALAR adds them tap by tap,
 the same to the bit as before. */
-#if (defined(__GNUC__) || defined(__clang__)) && !defined(MIXER_SCALAR)
+#if MIXER_VECTOR_EXTENSIONS && !defined(MIXER_SCALAR)
 typedef float resampler_vector __attribute__((vector_size(16)));
 typedef float resampler_unaligned_vector __attribute__((vector_size(16), aligned(4)));
 /* (each row of the phase tables whole vectors, aligned) */
@@ -1461,8 +1421,8 @@ static void mix_voice(struct sdl_stream *stream, float *output, float *send, uns
 			const float *left_frames = stream->history[0] + a, *right_frames = stream->history[1] + a;
 			float fraction = (float)stream->phase;
 
-			sample_left = left_frames[0] + (left_frames[1] - left_frames[0]) * fraction;
-			sample_right = right_frames[0] + (right_frames[1] - right_frames[0]) * fraction;
+			sample_left = chupa_audio_lerp(left_frames[0], left_frames[1], fraction);
+			sample_right = chupa_audio_lerp(right_frames[0], right_frames[1], fraction);
 		}
 		else if (resampling_mode == RESAMPLING_XBOX)
 		{

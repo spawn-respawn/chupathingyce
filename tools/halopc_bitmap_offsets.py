@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Writes port/linux/game/halopc_bitmap_offsets.h, which bitmap of which tag
+"""Writes games/halo/compatibility/halopc_bitmap_offsets.h, which bitmap of which tag
 each pixels' offset in Halo PC's own bitmaps.map holds, from that file:
 
     python3 tools/halopc_bitmap_offsets.py path/to/bitmaps.map
@@ -9,7 +9,7 @@ offset in Halo PC's bitmaps.map (HaloMD's is the same file), not by its
 tag's name, and the tools that made some of them left their stock tags
 renamed: a copy of the HUD's reticles named after the Warthog's tires. The
 game reads those maps with Custom Edition's bitmaps.map, laid out
-differently (port/linux/game/ce_resources.c), and finds each bitmap there by
+differently (games/halo/compatibility/ce_resources.c), and finds each bitmap there by
 its offset's tag: the table keeps, for each offset, a hash of the tag's path
 (FNV-1a, 32 bits, of the path in lowercase) and the bitmap's index in it.
 Only offsets, hashes and indices are written: no names, pixels or other data
@@ -21,7 +21,7 @@ import struct
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
-OUTPUT = ROOT / "port/linux/game/halopc_bitmap_offsets.h"
+OUTPUT = ROOT / "games/halo/compatibility/halopc_bitmap_offsets.h"
 
 HEADER = """/*
 HALOPC_BITMAP_OFFSETS.H

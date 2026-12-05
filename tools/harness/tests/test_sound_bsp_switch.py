@@ -21,10 +21,10 @@ NEGATIVE_CONTROLS = {
 
 
 def generated(fault=None):
-    manager = read("source/sound/sound_manager.c")
+    manager = read("games/halo/sound/sound_manager.c")
     code = "\n".join([function(manager, "track_loop_track_sound"),
                       function(manager, "sound_reconnect_to_structure_bsp"),
-                      function(read("source/sound/game_sound.c"), "sound_obstruction_clusters_valid")])
+                      function(read("games/halo/sound/game_sound.c"), "sound_obstruction_clusters_valid")])
     if fault:
         code = mutated(code, *fault)
     return (("types.inc", manager_types()), ("under_test.inc", code))

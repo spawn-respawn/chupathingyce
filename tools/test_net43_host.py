@@ -4,7 +4,7 @@ build with no table (43 and 44 built in) joins and plays, and a client whose
 table makes the join request without the version word is dropped, silently.
 
 It runs copies of a built game on this machine's loopback
-(port/linux/game/network_test.c's "host:" and "join"), each with its own
+(games/halo/multiplayer/native/network_test.c's "host:" and "join"), each with its own
 data root (maps linked, never copied) and save root, and reads their logs.
 Each copy has an address of its own (127.0.0.40 to .42: Linux has them,
 macOS needs them added), the host's search answers sent to its clients' (no

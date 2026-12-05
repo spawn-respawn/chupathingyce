@@ -1,5 +1,5 @@
-#include "engine_ai/navigation.h"
-#include "engine_ai/traversal.h"
+#include "navigation/navigation.h"
+#include "ai/traversal.h"
 
 #include <assert.h>
 #include <stdio.h>

@@ -1,5 +1,5 @@
 """The Xbox menus' lobby line under a team game (multiplayer_game_directions in
-source/interface/ui_widget_game_data_input_functions.c): a client alone in a
+games/halo/ui/ui_widget_game_data_input_functions.c): a client alone in a
 dedicated server's game, whose host has no players of its own, is told it waits
 for another player, not that it must form 2 teams. With a second player the
 team lines are as on the Xbox. The function is taken from the game's source and
@@ -15,7 +15,7 @@ ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(ROOT / "tools"))
 from harness import enum_with, function, read  # noqa: E402
 
-SOURCE = read("source/interface/ui_widget_game_data_input_functions.c")
+SOURCE = read("games/halo/ui/ui_widget_game_data_input_functions.c")
 
 HARNESS = r"""
 #include <stdio.h>

@@ -308,10 +308,13 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--cc", default=shutil.which("cc") or "cc")
     args = parser.parse_args()
-    observer = (ROOT / "source/camera/observer.c").read_text()
+    observer = (ROOT / "games/halo/camera/observer.c").read_text()
     mixer = (ROOT / "port/linux/src/dsound_sdl.c").read_text()
+    subsonic_sections = re.search(r"^static const double subsonic_sections.*?^\};\n", mixer, re.M | re.S)
+    assert subsonic_sections is not None, "missing mixer subsonic filter coefficients"
     unit_source = (
-        PRELUDE
+        '#include "audio/resample.h"\n'
+        + PRELUDE
         + structure(observer, "observer_tick_velocity")
         + function(observer, "observer_tick_velocity_add")
         + defines(mixer, "RESAMPLER_")
@@ -320,19 +323,18 @@ def main():
         + function(mixer, "doppler_ratio")
         + "static float resampler_table[RESAMPLER_ZERO_CROSSINGS * RESAMPLER_TABLE_STEPS + 2];\n"
         + "static float resampler_phases[RESAMPLER_TABLE_STEPS + 1][2 * RESAMPLER_ZERO_CROSSINGS];\n"
-        + function(mixer, "bessel_i0")
         + function(mixer, "resampler_initialize")
         + function(mixer, "resampler_weight")
         + function(mixer, "resampler_phases_initialize")
         + "static float xbox_phases[RESAMPLER_TABLE_STEPS + 1][XBOX_RESAMPLER_TAPS];\n"
         + "static float xbox_deltas[RESAMPLER_TABLE_STEPS][XBOX_RESAMPLER_TAPS];\n"
         + function(mixer, "xbox_resampler_initialize")
-        + re.search(r"^static const double subsonic_sections.*?^\};\n", mixer, re.M | re.S).group(0)
+        + subsonic_sections.group(0)
         + "static double subsonic_state[MAXIMUM_OUTPUT_CHANNELS][2][2];\n"
         + function(mixer, "subsonic")
         + TESTS
     )
-    compiler = [args.cc, "-std=gnu11", "-O2"]
+    compiler = [args.cc, "-std=gnu11", "-O2", f"-I{ROOT / 'engine'}"]
     if sys.platform != "win32":
         compiler.append("-lm")
     with tempfile.TemporaryDirectory(prefix="halo-doppler-test-") as directory:

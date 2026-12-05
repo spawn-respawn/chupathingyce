@@ -1,4 +1,4 @@
-"""A host's join lock ends when hosting ends or nobody it was for is in (port/linux/game/host_rules.c)."""
+"""A host's join lock ends when hosting ends or nobody it was for is in (games/halo/multiplayer/native/host_rules.c)."""
 import re
 import sys
 from pathlib import Path
@@ -21,7 +21,7 @@ CONTROLS = {
 
 
 def generated(server, control=None):
-    source = read('port/linux/game/host_rules.c')
+    source = read('games/halo/multiplayer/native/host_rules.c')
     globals_ = re.search(r"^static struct\n\{.*?^\} host_rules;", source, re.M | re.S).group(0)
     constants = re.search(r"^enum\n\{\n\t/\* a lock outlives.*?^\};", source, re.M | re.S).group(0)
     code = '\n'.join([constants, globals_] + [function(source, name) for name in (

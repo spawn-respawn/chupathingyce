@@ -13,11 +13,11 @@ import pytest
 ROOT = Path(__file__).resolve().parent.parent
 HEADER = ROOT / "port" / "linux" / "include" / "halo_join_reasons.h"
 USERS = [
-    ROOT / "port" / "linux" / "game" / "browser_screen.c",
-    ROOT / "port" / "linux" / "game" / "menu_functions.c",
-    ROOT / "port" / "linux" / "game" / "server_browser.c",
-    ROOT / "port" / "linux" / "game" / "map_families.c",
-    ROOT / "source" / "networking" / "network_client_manager.c",
+    ROOT / "games/halo/ui/native/browser_screen.c",
+    ROOT / "games/halo/ui/native/menu_functions.c",
+    ROOT / "games/halo/ui/native/server_browser.c",
+    ROOT / "games/halo/compatibility/map_families.c",
+    ROOT / "games/halo/multiplayer/networking/network_client_manager.c",
 ]
 
 # the sentences, as the site has them too (keep both in step)
@@ -79,8 +79,8 @@ def test_opence_server_label():
     text = HEADER.read_text()
     assert f'#define HOST_LABEL_OPENCE_SERVER "{OPENCE_SERVER_LABEL}"' in text
     # (both PC lists show it from the header, never words of their own)
-    for path in (ROOT / "port" / "linux" / "game" / "browser_screen.c",
-                 ROOT / "port" / "linux" / "game" / "menu_functions.c"):
+    for path in (ROOT / "games/halo/ui/native/browser_screen.c",
+                 ROOT / "games/halo/ui/native/menu_functions.c"):
         source = path.read_text()
         assert "HOST_LABEL_OPENCE_SERVER" in source, path
         assert f'"{OPENCE_SERVER_LABEL}"' not in source, path

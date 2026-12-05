@@ -1,4 +1,4 @@
-"""Map packs (port/linux/game/map_packs.c, halo_map_packs.h): the files'
+"""Map packs (games/halo/compatibility/map_packs.c, halo_map_packs.h): the files'
 fingerprints (the C code's against tools/xbox_mod_maps.py's), the packs'
 maplist.txt, the library of known Xbox mod maps (port/assets/maps), the
 names a pack's map is given (the library's, then maplist.txt's, then the
@@ -334,20 +334,20 @@ def build(tmp_path_factory, library_header=None, opensauce=False):
                    "stubbs_mode.h"):
         shutil.copy(ROOT / "port/linux/include" / header, work / header)
     if library_header is None:
-        shutil.copy(ROOT / "port/linux/game/xbox_mod_maps.h", work / "xbox_mod_maps.h")
+        shutil.copy(ROOT / "games/halo/compatibility/xbox_mod_maps.h", work / "xbox_mod_maps.h")
     else:
         (work / "xbox_mod_maps.h").write_text(library_header)
     # (copies of the sources: a quoted include looks beside its file first,
     # where the game's own library header is)
-    shutil.copy(ROOT / "port/linux/game/map_packs.c", work / "map_packs.c")
+    shutil.copy(ROOT / "games/halo/compatibility/map_packs.c", work / "map_packs.c")
     binary = work / "packs"
     extra = ["-DHALO_CUSTOM_EDITION", "-DHALO_64BIT", "-Wno-unused-variable", "-Wno-format",
-             str(ROOT / "port/linux/game/opensauce_maps.c"),
-             str(ROOT / "port/linux/game/opensauce_mod_sets.c")] if opensauce else []
+             str(ROOT / "games/halo/compatibility/opensauce_maps.c"),
+             str(ROOT / "games/halo/compatibility/opensauce_mod_sets.c")] if opensauce else []
     (work / "errors.h").write_text("enum { _error_silent };\nvoid error(int priority, char const *format, ...);\n")
     subprocess.run([cc, "-std=gnu99", "-Wall", "-Werror", "-Wno-unused-function", "-DHALO_MAP_LIST", "-I", str(work),
-                    str(work / "harness.c"), str(work / "map_packs.c"),
-                    str(ROOT / "port/linux/game/map_families.c"), *extra, "-o", str(binary)], check=True)
+                    "-I", str(ROOT / "port/linux/game"), str(work / "harness.c"), str(work / "map_packs.c"),
+                    str(ROOT / "games/halo/compatibility/map_families.c"), *extra, "-o", str(binary)], check=True)
     return work, binary
 
 
@@ -388,7 +388,7 @@ def packs(tmp_path_factory):
 
 def test_library_header_is_the_json():
     packs, maps = xbox_mod_maps.load()
-    assert (ROOT / "port/linux/game/xbox_mod_maps.h").read_text(encoding="utf-8") == xbox_mod_maps.header_text(packs, maps)
+    assert (ROOT / "games/halo/compatibility/xbox_mod_maps.h").read_text(encoding="utf-8") == xbox_mod_maps.header_text(packs, maps)
     assert "cex" in packs and all(row["pack"] in packs for _, row in maps)
 
 

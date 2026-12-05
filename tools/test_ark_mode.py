@@ -29,8 +29,8 @@ HOOKED = [
     ROOT / "port" / "linux" / "src" / "launcher.c",
     ROOT / "port" / "linux" / "src" / "xbox_files.c",
     ROOT / "port" / "linux" / "src" / "steam_workshop.c",
-    ROOT / "source" / "networking" / "network_client_manager.c",
-    ROOT / "source" / "networking" / "network_server_manager.c",
+    ROOT / "games/halo/multiplayer/networking/network_client_manager.c",
+    ROOT / "games/halo/multiplayer/networking/network_server_manager.c",
 ]
 
 
@@ -139,6 +139,18 @@ def test_display_name_in_one_place():
     if listed.returncode > 1:
         pytest.skip("not a git checkout")
     assert listed.stdout.split() == ["port/linux/include/ark_names.h"]
+
+
+def test_ark_units_are_not_shared_halo_sources(monkeypatch):
+    """Only the opt-in 32-bit Linux build should pick up Ark's units."""
+    from tools.linux_build import ark_sources
+    from tools.lp64_build import rewritten_inputs
+    from tools.source_layout import HALO_ARK_ROOT, halo_semantics_inputs, halo_sources
+
+    monkeypatch.chdir(ROOT)
+    assert HALO_ARK_ROOT / "h2_campaign.c" in ark_sources()
+    for paths in (halo_sources(), halo_semantics_inputs(), rewritten_inputs()):
+        assert not any(path.is_relative_to(HALO_ARK_ROOT) for path in paths)
 
 
 def test_hooks_behind_the_define():

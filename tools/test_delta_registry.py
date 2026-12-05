@@ -246,7 +246,7 @@ def test_host_rules_flags_match_delta_wire_h():
 
 
 def test_game_modes_match_network_rules_h():
-    rules = (ROOT / "port" / "linux" / "game" / "network_rules.h").read_text()
+    rules = (ROOT / "games/halo/multiplayer/native/network_rules.h").read_text()
     modes = values(rules, r"\bNETWORK_RULES_MODES_(SWAT|HARDCORE|GUN_GAME|INFECTION) = (0x\w+)")
     assert {mode["name"]: 1 << mode["bit"] for mode in REGISTRY["game_modes"]} == modes
     for mode in REGISTRY["game_modes"]:

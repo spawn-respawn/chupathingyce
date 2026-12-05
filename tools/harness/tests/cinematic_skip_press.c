@@ -1,7 +1,7 @@
 /*
 CINEMATIC_SKIP_PRESS.C (test)
 
-A cinematic's skip (source/game/player_control.c's
+A cinematic's skip (games/halo/gameplay/player_control.c's
 player_control_skip_press_new): a press skips once, and a button held on past
 the revert that skip makes skips nothing more until it is let go. a10's start
 checkpoint is its opening cinematic's, so a revert makes the cinematic

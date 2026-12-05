@@ -22,7 +22,7 @@ def block(source, start):
 
 
 def generated(fault=None):
-    source = read('source/effects/effects.c')
+    source = read('games/halo/effects/effects.c')
     config = '#define MAXIMUM_SPLIT_SCREEN_PARTICLE_COUNT %d\n' % constant(source, 'MAXIMUM_SPLIT_SCREEN_PARTICLE_COUNT')
     code = block(function(source, 'effect_update'), 'if (count > MAXIMUM_SPLIT_SCREEN_PARTICLE_COUNT)')
     if fault:

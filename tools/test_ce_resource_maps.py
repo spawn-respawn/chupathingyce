@@ -1,5 +1,5 @@
 """Checks Custom Edition's resource maps as every map past the Xbox's needs
-them (map_family_resources_ready, port/linux/game/map_families.c): none, one
+them (map_family_resources_ready, games/halo/compatibility/map_families.c): none, one
 missing, Halo PC retail's own in their place (named for their pixels' and
 permutations' numbers, not Custom Edition's <path>__pixels and
 <path>__permutations), a file that is no resource map, and Custom Edition's
@@ -164,16 +164,17 @@ def ready(tmp_path_factory):
         rewrite(stubs / name, work / name)
     for name in ("halo_map_families.h", "halo_join_reasons.h"):
         rewrite(ROOT / "port/linux/include" / name, work / name)
-    # (map_families.c's own includes are relative to it: ../src)
-    rewrite(ROOT / "port/linux/game/map_families.c", work / "game/map_families.c")
-    for name in ("map_stock_pairs.h", "content_resource_map.h", "content_bytes.h"):
-        rewrite(ROOT / "port/linux/game" / name, work / "game" / name)
+    compat = work / "games/halo/compatibility"
+    rewrite(ROOT / "games/halo/compatibility/map_families.c", compat / "map_families.c")
+    for name in ("map_stock_pairs.h", "content_resource_map.h"):
+        rewrite(ROOT / "port/linux/game" / name, compat / name)
+    rewrite(ROOT / "engine/assets/content_bytes.h", compat / "content_bytes.h")
     for name in ("map_archive.h", "map_file_hash.h"):
-        rewrite(ROOT / "port/linux/src" / name, work / "src" / name)
+        rewrite(ROOT / "port/linux/src" / name, work / "port/linux/src" / name)
     binary = work / "ready"
     subprocess.run([cc, "-std=gnu99", "-Wall", "-Werror", "-Wno-unused-variable", "-Wno-format",
                     "-DHALO_CUSTOM_EDITION", "-I", str(work), str(work / "harness.c"),
-                    str(work / "game/map_families.c"), "-o", str(binary)], check=True)
+                    str(compat / "map_families.c"), "-o", str(binary)], check=True)
 
     def run(root):
         lines = subprocess.run([str(binary), str(root)], check=True, capture_output=True,

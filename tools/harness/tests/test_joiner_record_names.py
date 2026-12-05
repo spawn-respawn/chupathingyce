@@ -19,9 +19,9 @@ CONTROLS = [
 def generated(fault=None):
     # (the desktop builds' tables, halo_port_limits.h)
     config = '#define MACHINES 16\n#define PLAYERS 16\n'
-    players = read('source/game/players.c')
+    players = read('games/halo/gameplay/players.c')
     code = '\n'.join(function(players, name) for name in ('player_name_character_ascii', 'player_name_clean'))
-    code += '\n' + function(read('source/networking/network_client_manager.c'), 'network_game_client_clean_record_names')
+    code += '\n' + function(read('games/halo/multiplayer/networking/network_client_manager.c'), 'network_game_client_clean_record_names')
     if fault:
         code = mutated(code, *fault[:2])
     return (('config.inc', config), ('under_test.inc', code))

@@ -20,71 +20,14 @@ symbols in this file:
 
 #include "cseries.h"
 #include "memory/crc.h"
-
-/* ---------- constants */
-
-/* ---------- macros */
-
-/* ---------- structures */
-
-#pragma pack(push, 1)
-struct crc_globals
-{
-	unsigned long table[256];
-	boolean initialized;
-};
-#pragma pack(pop)
-
-/* ---------- prototypes */
-
-/* ---------- globals */
-
-#if !defined(HALO_ANDROID) && !defined(__APPLE__) /* Mach-O section names differ; the default is .bss anyway */
-#pragma bss_seg(".bss")
-#endif
-static struct crc_globals crc_globals;
-#if !defined(HALO_ANDROID) && !defined(__APPLE__)
-#pragma bss_seg()
-#endif
+#include "serialization/crc32.h"
 
 /* ---------- public code */
 
 void crc_new(
 	unsigned long *crc_reference)
 {
-	*crc_reference = 0xFFFFFFFF;
-	return;
-}
-
-/* The descriptive private name follows the recovered cross-build CRC implementation. */
-static void build_crc_table(
-	unsigned long *crc_table)
-{
-	unsigned long byte_index;
-	long byte_count;
-
-	byte_index = 0;
-	byte_count = 256;
-	do
-	{
-		unsigned long crc = byte_index;
-		long bit_count;
-
-		bit_count = 8;
-		do
-		{
-			if (crc & 1)
-				crc = (crc >> 1) ^ 0xEDB88320;
-			else
-				crc >>= 1;
-		} while (--bit_count);
-
-		*crc_table = crc;
-		byte_index++;
-		crc_table++;
-	} while (--byte_count);
-
-	return;
+	*crc_reference = chupa_crc32_begin();
 }
 
 void crc_checksum_buffer(
@@ -92,32 +35,10 @@ void crc_checksum_buffer(
 	void const *buffer,
 	long buffer_size)
 {
-	unsigned long crc;
-	unsigned long table_index;
-
 	match_assert("c:\\halo\\SOURCE\\memory\\crc.c", 42, buffer_size>=0);
 
-	if (!crc_globals.initialized)
-	{
-		build_crc_table(crc_globals.table);
-		crc_globals.initialized = TRUE;
-	}
-
-	crc = *crc_reference;
 	if (buffer_size > 0)
-	{
-		do
-		{
-			table_index = (*(byte const *)buffer ^ crc) & 0xFF;
-			table_index = crc_globals.table[table_index];
-			crc >>= 8;
-			buffer = (byte const *)buffer + 1;
-			crc ^= table_index;
-		} while (--buffer_size);
-	}
-
-	*crc_reference = crc;
-	return;
+		*crc_reference = chupa_crc32_update((uint32_t)*crc_reference, buffer, (size_t)buffer_size);
 }
 
 /* ---------- private code */

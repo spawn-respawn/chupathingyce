@@ -1,5 +1,5 @@
-"""The drop-down console's log (source/interface/terminal.c) and history
-(source/main/console.c): the scrollback keeps 2048 lines; a note with an
+"""The drop-down console's log (games/halo/ui/terminal.c) and history
+(games/halo/main/console.c): the scrollback keeps 2048 lines; a note with an
 error's words is red and a warning's yellow, a count of none ("0 failed")
 no failure; Ctrl+F filters what is shown, Ctrl+Q hides the game's own notes,
 Ctrl+Shift+C copies what is shown; and the history is written to the save
@@ -9,8 +9,8 @@ import re
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
-TERMINAL = (ROOT / "source" / "interface" / "terminal.c").read_text()
-CONSOLE = (ROOT / "source" / "main" / "console.c").read_text()
+TERMINAL = (ROOT / "games/halo/ui/terminal.c").read_text()
+CONSOLE = (ROOT / "games/halo/main/console.c").read_text()
 FILES = (ROOT / "port" / "linux" / "src" / "xbox_files.c").read_text()
 
 

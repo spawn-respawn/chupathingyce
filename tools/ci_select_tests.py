@@ -14,7 +14,7 @@ A test with no line runs on every pull request, as core does (and
 tools/test_ci_select.py fails until it has one).
 
 A test's paths are found, not kept by hand: the repository paths written in
-the test (strings like "source/game/players.c", or ROOT / "port" / "linux"
+the test (strings like "games/halo/gameplay/players.c", or ROOT / "port" / "linux"
 chains), its harness or fuzz files, the tools modules it imports, and the
 paths after its name in the buckets file. A changed header counts as a
 change to every file that includes it, however deep (by #include; a name

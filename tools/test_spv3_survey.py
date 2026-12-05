@@ -1,4 +1,4 @@
-"""The survey of an OpenSauce map (port/linux/game/opensauce_survey.c,
+"""The survey of an OpenSauce map (games/halo/compatibility/opensauce_survey.c,
 opensauce_survey_map), which SPV3 mode also runs on every map, on tag data
 no map tool would write: a tag count whose size wraps in 32 bits, a tag
 index, scenario, structure BSPs or script nodes outside the tag data, and a
@@ -116,7 +116,7 @@ def survey(tmp_path_factory):
     for name in ("spv3_mode.h", "opensauce.h", "opensauce_maps.h", "opensauce_survey.h"):
         rewrite(ROOT / "port/linux/include" / name, work / name)
     for name in ("spv3_mode.c", "opensauce_survey.c"):
-        rewrite(ROOT / "port/linux/game" / name, work / name)
+        rewrite(ROOT / "games/halo/compatibility" / name, work / name)
     binary = work / "survey"
     command = [cc, "-std=gnu99", "-Wall", "-Werror", "-Wno-unused-variable", "-Wno-unused-function", "-Wno-format",
                "-DHALO_MAP_LIST", "-DHALO_64BIT", "-DHALO_CUSTOM_EDITION", "-g", "-I", str(work),

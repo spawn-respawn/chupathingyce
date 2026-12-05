@@ -153,7 +153,7 @@ def test_an_abandoned_game_is_freed_as_allocated(program):
     # (the game's units free through debug_free, cseries.h's free, which
     # takes neither the C library's memory nor NULL: a batch freed there
     # crashed hosts whose game stopped before its end)
-    source = (ROOT / "port" / "linux" / "game" / "game_events.c").read_text()
+    source = (ROOT / "games/halo/multiplayer/native/game_events.c").read_text()
     assert not re.search(r"(?<![\w.>])free\s*\(", source)
     assert "event_log_free(json)" in source
 

@@ -1,8 +1,8 @@
 """Checks how a Custom Edition or HaloMD map's effect flags are read
-(port/linux/game/ce_effect_flags.h, ce_repairs.c). Gearbox's layout keeps
+(games/halo/compatibility/ce_effect_flags.h, ce_repairs.c). Gearbox's layout keeps
 "must be deterministic" in bit 2 and its own "required for gameplay" in bit
 1; the Xbox's keeps "must be deterministic" in bit 1
-(source/effects/effects.c). The header is compiled alone with the build
+(games/halo/effects/effects.c). The header is compiled alone with the build
 machine's C compiler."""
 import re
 import shutil
@@ -12,7 +12,7 @@ from pathlib import Path
 import pytest
 
 ROOT = Path(__file__).resolve().parent.parent
-HEADER = ROOT / "port" / "linux" / "game" / "ce_effect_flags.h"
+HEADER = ROOT / "games/halo/compatibility/ce_effect_flags.h"
 
 HARNESS = r"""
 #include <stdio.h>
@@ -77,7 +77,7 @@ def test_reading_twice_reads_as_once(table):
 
 
 def test_xbox_layout_matches_effects_c():
-    text = (ROOT / "source" / "effects" / "effects.c").read_text()
+    text = (ROOT / "games/halo/effects/effects.c").read_text()
     enum = re.search(r"enum effect_definition_flags\s*\{(.*?)\}", text, re.S).group(1)
     names = re.findall(r"(_effect_definition_\w+_bit)", enum)
     assert names[:2] == ["_effect_definition_deleted_when_inactive_bit",
@@ -85,5 +85,5 @@ def test_xbox_layout_matches_effects_c():
 
 
 def test_repairs_read_every_effect():
-    text = (ROOT / "port" / "linux" / "game" / "ce_repairs.c").read_text()
+    text = (ROOT / "games/halo/compatibility/ce_repairs.c").read_text()
     assert re.search(r"group_tag == 'effe'\)\s*ce_effect_flags_repair\(", text)

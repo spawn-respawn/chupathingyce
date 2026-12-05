@@ -7,7 +7,7 @@ the player's actions themselves, by the bindings in config.toml's
 [controls] (Settings > Controls Setup changes them). The game takes them
 with the first controller's (source/input/input_abstraction.c), so the
 profile's button layout is the controller's alone, and reloading has a key
-of its own (source/game/player_control.c).
+of its own (games/halo/gameplay/player_control.c).
 */
 
 #ifndef HALO_KEYBOARD_H

@@ -1,6 +1,6 @@
 """Tests of the profile a multiplayer profile list starts on (source/saved
 games/player_profile_list.h) and of the names multiplayer takes
-(player_name_valid in source/game/players.c), with the build machine's C
+(player_name_valid in games/halo/gameplay/players.c), with the build machine's C
 compiler.
 
 A fresh install's profile, made in Settings, was not the one player 1 last
@@ -18,8 +18,8 @@ from pathlib import Path
 import pytest
 
 ROOT = Path(__file__).resolve().parent.parent
-PLAYERS = (ROOT / "source" / "game" / "players.c").read_text(encoding="utf-8")
-HANDLERS = (ROOT / "source" / "interface" / "ui_widget_event_handler_functions.c").read_text(encoding="utf-8")
+PLAYERS = (ROOT / "games/halo/gameplay/players.c").read_text(encoding="utf-8")
+HANDLERS = (ROOT / "games/halo/ui/ui_widget_event_handler_functions.c").read_text(encoding="utf-8")
 
 NAME_TEST = r"""
 #include <stddef.h>

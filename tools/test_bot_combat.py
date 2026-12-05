@@ -15,9 +15,9 @@ def run(cc, sanitize=False):
         command = [cc, "-std=c11", "-Wall", "-Wextra", "-Wpedantic", "-Wconversion",
                    "-Wsign-conversion", "-Wshadow", "-Wstrict-prototypes", "-Wmissing-prototypes",
                    "-Wformat=2", "-Wundef", "-Wwrite-strings", "-Werror",
-                   "-I", str(ROOT / "source"),
-                   str(ROOT / "source/features/bots/bot_profile.c"),
-                   str(ROOT / "source/features/bots/bot_combat.c"),
+                   "-I", str(ROOT / "source"), "-I", str(ROOT / "games/halo"), "-I", str(ROOT / "engine"),
+                   str(ROOT / "games/halo/features/bots/bot_profile.c"),
+                   str(ROOT / "games/halo/features/bots/bot_combat.c"),
                    str(ROOT / "tools/test_bot_combat.c"), "-o", str(executable)]
         if sanitize:
             command += ["-fsanitize=address,undefined", "-fno-omit-frame-pointer"]
@@ -37,7 +37,7 @@ def production_body(source, name):
 
 
 def run_adapter(cc, sanitize=False):
-    source = (ROOT / "source/features/bots/bots.c").read_text()
+    source = (ROOT / "games/halo/features/bots/bots.c").read_text()
     names = ("bot_unit_vitality", "bot_unit_melee_active", "bot_unit_combat_busy", "bot_update_combat",
              "bot_combat_inputs", "bot_update_aim_error", "bot_engage")
     fixture = (ROOT / "tools/test_bot_combat_adapter.c.in").read_text()
@@ -46,11 +46,11 @@ def run_adapter(cc, sanitize=False):
         path = Path(directory) / "test.c"
         executable = Path(directory) / "test"
         path.write_text(fixture)
-        command = [cc, "-std=gnu11", "-Wall", "-Wextra", "-Werror", "-I", str(ROOT / "source"),
-                   str(path), str(ROOT / "source/features/bots/bot_combat.c"),
-                   str(ROOT / "source/features/bots/bot_profile.c"),
-                   str(ROOT / "source/features/bots/bot_reaction.c"),
-                   str(ROOT / "source/engine_ai/aim.c"), "-lm", "-o", str(executable)]
+        command = [cc, "-std=gnu11", "-Wall", "-Wextra", "-Werror", "-I", str(ROOT / "source"), "-I", str(ROOT / "games/halo"), "-I", str(ROOT / "engine"),
+                   str(path), str(ROOT / "games/halo/features/bots/bot_combat.c"),
+                   str(ROOT / "games/halo/features/bots/bot_profile.c"),
+                   str(ROOT / "games/halo/features/bots/bot_reaction.c"),
+                   str(ROOT / "engine/ai/aim.c"), "-lm", "-o", str(executable)]
         if sanitize:
             command += ["-fsanitize=address,undefined", "-fno-omit-frame-pointer"]
         subprocess.run(command, check=True, timeout=60)

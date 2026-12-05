@@ -8,9 +8,9 @@ player was detached from it, and the old one's handle went stale (a client's
 HUD then read the unit and faulted). A host decides which unit is whose, so
 any host could do this to its clients.
 
-The real distributed_unit_release_others (port/linux/game/network_distributed.c)
+The real distributed_unit_release_others (games/halo/multiplayer/native/network_distributed.c)
 and the real network_player_attach_unit and network_player_detach_unit
-(source/game/players.c) are compiled on their own, over fake players and
+(games/halo/gameplay/players.c) are compiled on their own, over fake players and
 units. Needs only a C compiler.
 """
 import shutil
@@ -20,8 +20,8 @@ from pathlib import Path
 import pytest
 
 ROOT = Path(__file__).resolve().parent.parent
-DISTRIBUTED_C = ROOT / "port/linux/game/network_distributed.c"
-PLAYERS_C = ROOT / "source/game/players.c"
+DISTRIBUTED_C = ROOT / "games/halo/multiplayer/native/network_distributed.c"
+PLAYERS_C = ROOT / "games/halo/gameplay/players.c"
 
 
 def function(source, signature):

@@ -520,7 +520,7 @@ def test_downloader_never_asks_for_stock_maps():
 def test_stock_message_in_the_missing_map_paths():
     cache = (ROOT / "source" / "cache" / "cache_files.c").read_text(encoding="utf-8")
     assert "Install this map yourself" in cache and "map_family_stock_need(file" in cache
-    browser = (ROOT / "port" / "linux" / "game" / "browser_screen.c").read_text(encoding="utf-8")
+    browser = (ROOT / "games/halo/ui/native/browser_screen.c").read_text(encoding="utf-8")
     assert "MAP_ARCHIVE_STOCK_TITLE" in browser and "map_family_stock_need(" in browser
 
 
@@ -587,7 +587,7 @@ def test_failure_labels():
     download = (ROOT / "port" / "linux" / "src" / "map_download.c").read_text(encoding="utf-8")
     for label in ('"Not found"', '"Blocked"', '"Doesn\'t match"', '"Damaged"', '"Failed"'):
         assert label in download
-    screen = (ROOT / "port" / "linux" / "game" / "browser_screen.c").read_text(encoding="utf-8")
+    screen = (ROOT / "games/halo/ui/native/browser_screen.c").read_text(encoding="utf-8")
     assert "map_download_refusal_label(progress->refusal)" in screen
     assert "progress->message" not in screen
     # (after the failure screen: no "Copy it in" for a map that can't be played anyway)
@@ -701,7 +701,7 @@ def test_real_hashed_map(harness, tmp_path):
 # Edition's resource maps and putput; maps_ce/sneak.map beside it; Linux
 # has every 127.x address, macOS needs `sudo ifconfig lo0 alias 127.0.0.2`
 # and .3). The host's network test plays Blood Gulch, then the next game on
-# a Custom Edition map the client doesn't have (port/linux/game/network_test.c,
+# a Custom Edition map the client doesn't have (games/halo/multiplayer/native/network_test.c,
 # "host:bloodgulch+<map>@ce"); the client, as network.map_downloads says,
 # leaves, downloads it from the real repository and joins the same host again
 # (browser_screen.c), or says the map is missing. A client without Custom

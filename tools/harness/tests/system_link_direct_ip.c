@@ -2,7 +2,7 @@
 SYSTEM_LINK_DIRECT_IP.C
 
 System Link's list of games (#1880): the game's server_list_menu_update
-(source/interface/ui_widget_game_data_input_functions.c) over a fake list
+(games/halo/ui/ui_widget_game_data_input_functions.c) over a fake list
 of nine rows and its description. With the Chupathingy menus
 (pc_menus_direct_ip_list names the list) its last row is DIRECT IP, the only
 one, and chosen, while no game is found; with the Xbox menus (NONE) the

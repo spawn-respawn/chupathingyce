@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Writes port/linux/game/xbox_mod_maps.h, the library of known Xbox-format
+"""Writes games/halo/compatibility/xbox_mod_maps.h, the library of known Xbox-format
 map packs and their maps (each pack in its maps_<pack> folder: maps_cex for
 Halo CE+, ...), from port/assets/maps/xbox_mod_maps.json (its format:
 port/assets/maps/README.md):
@@ -10,7 +10,7 @@ port/assets/maps/README.md):
                                               # entries for a pack's maps
 
 The game names a pack's map by the entry whose fingerprint is its file's
-(port/linux/game/map_packs.c), so a player without the pack's maplist.txt
+(games/halo/compatibility/map_packs.c), so a player without the pack's maplist.txt
 still sees "Abyss (Halo CE+)". The fingerprint is the one a host sends as
 the map's version and a joining machine compares: fingerprint() here and
 map_pack_fingerprint_read() in map_packs.c compute the same.
@@ -24,7 +24,7 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
 LIBRARY = ROOT / "port/assets/maps/xbox_mod_maps.json"
-OUTPUT = ROOT / "port/linux/game/xbox_mod_maps.h"
+OUTPUT = ROOT / "games/halo/compatibility/xbox_mod_maps.h"
 
 # the fingerprint: FNV-1a (32 bits) over the file's size (4 bytes, little
 # endian) and 16 samples of at most 64 KB, at size / 16 * i (the first at

@@ -53,7 +53,7 @@ maps_screen_open
 
 #if defined(HALO_CONSOLE) || defined(HALO_XBOX_CONSOLE)
 
-/* the telnet script console (source/networking/telnet_console.c): a
+/* the telnet script console (games/halo/multiplayer/networking/telnet_console.c): a
 console has no local machine to reach it from */
 #ifndef HALO_CONSOLE_NO_TELNET
 #define HALO_CONSOLE_NO_TELNET
@@ -127,7 +127,7 @@ back; a console makes them all at the tick, as retail */
 #define HALO_CONSOLE_NO_PARTICLE_STREAMS
 #endif
 
-/* the camera shake drawn between ticks (source/effects/player_effects.c):
+/* the camera shake drawn between ticks (games/halo/effects/player_effects.c):
 a console shakes once a tick, as retail */
 #ifndef HALO_CONSOLE_NO_SMOOTH_SHAKE
 #define HALO_CONSOLE_NO_SMOOTH_SHAKE
@@ -165,7 +165,7 @@ developer tools (HALO_CONSOLE_DEBUG_TOOLS) only */
 #define HALO_CONSOLE_NO_GPU_TRACE
 #endif
 
-/* the debug camera flown by mouse and keyboard (source/camera/director.c,
+/* the debug camera flown by mouse and keyboard (games/halo/camera/director.c,
 halo_linux_debug_camera_input in port/linux/src/xinput_sdl.c): a console
 has no mouse, and its controller flies the camera as before */
 #ifndef HALO_CONSOLE_NO_DEBUG_CAMERA_KEYS
@@ -242,7 +242,7 @@ block, the block's address set, a Custom Edition map's tag cache bounds), a
 tag (tag_get, the same header: the index a loaded tag's, its salt, its
 group, its data loaded), a datum (datum_get, source/memory/data.h: the array
 valid, the index in it, its salt) and an object (object_get_and_verify_type,
-source/objects/objects.h: the datum's checks and the object's type). Only
+games/halo/gameplay/objects/objects.h: the datum's checks and the object's type). Only
 what fails a check calls the function, which checks again and asserts,
 logs or gives what it always gave. The debug decomp's accessors are calls
 at each use, tens of thousands a tick; the retail build had them inline.
@@ -372,7 +372,7 @@ HALO_CONSOLE_NO_RAGDOLLS */
 /* a profile (blam.sav) written whole or not at all: to blam.sav.tmp, flushed
 to the disk, read back, and renamed over the old one in one step, with the
 last good one kept as blam.sav.bak and taken back when blam.sav is found
-damaged (source/saved games/player_profile.c, saved_game_files.c;
+damaged (games/halo/campaign/saved games/player_profile.c, saved_game_files.c;
 port/linux/src/xbox_files.c's halo_file_write_whole). The desktop builds'
 and Android's; a console's file layer is its own, and keeps the Xbox's
 write in place until it has been checked there */

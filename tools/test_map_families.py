@@ -1,5 +1,5 @@
 """Checks the names the map families give a map in the game's protocol
-(port/linux/game/map_families.c, halo_map_families.h): a Halo PC map's
+(games/halo/compatibility/map_families.c, halo_map_families.h): a Halo PC map's
 <file>@ce as OpenCE's build-145 names a Custom Edition map, custom_maps\\<file>,
 HaloMD's, Halo PC retail's and a map pack's (<file>@<pack>,
 maps_<pack>\\<file>.<pack>) as names no OpenCE client has, and each read
@@ -142,7 +142,7 @@ def families(tmp_path_factory):
     shutil.copy(ROOT / "port/linux/include/halo_join_reasons.h", work / "halo_join_reasons.h")
     binary = work / "families"
     subprocess.run([cc, "-std=gnu99", "-Wall", "-Werror", "-I", str(work),
-                    str(work / "harness.c"), str(ROOT / "port/linux/game/map_families.c"), "-o", str(binary)],
+                    str(work / "harness.c"), str(ROOT / "games/halo/compatibility/map_families.c"), "-o", str(binary)],
                    check=True)
 
     def run(mode, *names):

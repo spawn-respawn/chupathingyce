@@ -2,7 +2,7 @@
 OPENSAUCE_POSTPROCESS.H
 
 OpenSauce's post-processing for the maps that carry it
-(port/linux/game/opensauce_postprocess.c): the effects of a map's
+(games/halo/compatibility/opensauce_postprocess.c): the effects of a map's
 effect_postprocess_collection tag (efpc, with its effect_postprocess_generic
 and shader_postprocess_generic tags: efpg, shpg), its shader_postprocess_
 globals' bloom (sppg), and the pp_* script functions that drive them, drawn
@@ -123,7 +123,7 @@ int halo_opensauce_pp_bloom(float size, float exposure, float mix_amount, const 
 /* the stage ended: the result put back in the back buffer if any drew */
 void halo_opensauce_pp_stage_end(void);
 
-/* ---------- the game's part (port/linux/game/opensauce_postprocess.c) */
+/* ---------- the game's part (games/halo/compatibility/opensauce_postprocess.c) */
 
 #ifdef OPENSAUCE_POSTPROCESS
 
@@ -134,7 +134,7 @@ only: opensauce_map.c) */
 void opensauce_postprocess_tags_loaded(void *tag_instances, long tag_count);
 /* the map unloaded */
 void opensauce_postprocess_map_unloaded(void);
-/* a render stage of the 3D view (source/render/render.c): pre_alpha_
+/* a render stage of the 3D view (games/halo/render/render.c): pre_alpha_
 blended draws pre_blur, blur and pre_alpha_blended, as OpenSauce does */
 void opensauce_postprocess_render_stage(int stage, const struct render_frustum *frustum, short x0, short y0,
 	short x1, short y1);

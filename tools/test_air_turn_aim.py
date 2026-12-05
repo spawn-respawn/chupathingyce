@@ -199,7 +199,7 @@ int main(void) {
 
 
 def build_and_run():
-    source = (ROOT / "source/units/units.c").read_text(encoding="utf-8")
+    source = (ROOT / "games/halo/gameplay/units/units.c").read_text(encoding="utf-8")
     code = PRELUDE + function(source, "unit_air_turn_aim") + "\n" + \
         function(source, "unit_adjust_projectile_ray") + "\n" + MAIN
     compiler = shutil.which("clang") or shutil.which("cc")
@@ -221,7 +221,7 @@ def test_shots():
 def test_a_host_rule_off_by_default():
     config = (ROOT / "port/linux/src/port_config.c").read_text(encoding="utf-8")
     assert re.search(r'\{ "network\.air_turn_aim", _config_boolean, "false", "HALO_NET_AIR_TURN_AIM"', config)
-    rules = (ROOT / "port/linux/game/host_rules.c").read_text(encoding="utf-8")
+    rules = (ROOT / "games/halo/multiplayer/native/host_rules.c").read_text(encoding="utf-8")
     assert 'config_boolean("network.air_turn_aim")' in rules
     assert "rules.flags |= DELTA_WIRE_HOST_AIR_TURN_AIM" in rules
     assert "DELTA_WIRE_HOST_AIR_TURN_AIM = 0x10" in (ROOT / "port/linux/src/delta_wire.h").read_text(encoding="utf-8")

@@ -184,7 +184,10 @@ def test_closed_after_the_games_frames_is_not_a_failed_start():
 	for path in (ROOT / "port" / "linux").rglob("*.c"):
 		if path.name != "sdl_platform.c":
 			assert "xgpu_bgfx_closing" not in read(path), path
-	assert "xgpu_bgfx_closing" not in read(ROOT / "source" / "main" / "main.c")
+
+
+def test_main_does_not_handle_bgfx_window_close():
+    assert "xgpu_bgfx_closing" not in read(ROOT / "games/halo/main/main.c")
 
 
 def test_fallback_says_what_was_asked_for_and_what_draws():

@@ -68,23 +68,23 @@ SANITIZE = ["-DXBOX_ADDRESS_SPACE_BASE=0x300000000000ULL", "-fsanitize=fuzzer-no
             "-O1", "-gline-tables-only"]
 FUZZ_RUNS = int(os.environ.get("MAP_FUZZ_RUNS", "3000"))
 
-VALIDATOR = ["port/linux/game/tag_validate.c", *sorted(
-    str(path.relative_to(ROOT)) for path in (ROOT / "port/linux/game").glob("tag_schema*.c"))]
+VALIDATOR = ["games/halo/tags/validation/tag_validate.c", *sorted(
+    str(path.relative_to(ROOT)) for path in (ROOT / "games/halo/tags/schema").glob("tag_schema*.c"))]
 CUSTOM_EDITION = [
-    "port/linux/game/ce_map_checks.c",
-    "port/linux/game/ce_resources.c",
-    "port/linux/game/ce_models.c",
-    "port/linux/game/ce_bsp.c",
-    "port/linux/game/ce_hud.c",
-    "port/linux/game/ce_repairs.c",
-    "port/linux/game/ce_functions.c",
+    "games/halo/compatibility/ce_map_checks.c",
+    "games/halo/compatibility/ce_resources.c",
+    "games/halo/compatibility/ce_models.c",
+    "games/halo/compatibility/ce_bsp.c",
+    "games/halo/compatibility/ce_hud.c",
+    "games/halo/compatibility/ce_repairs.c",
+    "games/halo/compatibility/ce_functions.c",
     # (an OpenSauce map's mod data set: its name, ce_map_checks.c)
-    "port/linux/game/opensauce_mod_sets.c",
+    "games/halo/compatibility/opensauce_mod_sets.c",
     # (Halo PC's tag schema, which the tags go through as they load)
     *VALIDATOR,
     # (what the checks read, hashed: ce_map_checks.c)
     "port/linux/game/content_sha256.c",
-    "source/bitmaps/bitmaps.c",
+    "games/halo/assets/bitmaps/bitmaps.c",
     "source/rasterizer/rasterizer_geometry.c",
     "source/rasterizer/rasterizer_swizzle.c",
     # (ce_hud.c's PNG button icons)
@@ -96,9 +96,9 @@ TARGETS = {
     "vorbis": ("MAP_FUZZ_VORBIS", ["port/linux/game/content_vorbis.c"]),
     # (a campaign map read for Forge's AI characters: forge_ai_tags.c)
     "forge_ai": ("MAP_FUZZ_FORGE_AI", [
-        "port/linux/game/forge_ai_tags.c",
+        "games/halo/features/forge/forge_ai_tags.c",
         *VALIDATOR,
-        "source/bitmaps/bitmaps.c",
+        "games/halo/assets/bitmaps/bitmaps.c",
         "source/rasterizer/rasterizer_geometry.c",
         "source/rasterizer/rasterizer_swizzle.c",
         *(f"port/third_party/zlib/{name}.c" for name in ("adler32", "crc32", "inffast", "inflate", "inftrees", "zutil")),
@@ -117,7 +117,7 @@ def build(target, directory, cc):
     define, sources = TARGETS[target]
     directory = Path(directory)
     objects = []
-    words, _ = object_command(BUILD, "port/linux/game/tag_validate.c")
+    words, _ = object_command(BUILD, "games/halo/tags/validation/tag_validate.c")
 
     def compile_unit(source, output, extra_source=None):
         command = compile_command(BUILD, source, output, {"flags": [f"-D{define}", *SANITIZE],
@@ -137,7 +137,7 @@ def build(target, directory, cc):
     subprocess.run([sys.executable, str(ROOT / "tools" / "lp64_rewrite.py"), "--output", str(rewritten),
                     str(HARNESS)], cwd=ROOT, check=True)
     harness = directory / "map_fuzz.o"
-    compile_unit("port/linux/game/tag_validate.c", harness, str(rewritten))
+    compile_unit("games/halo/tags/validation/tag_validate.c", harness, str(rewritten))
     objects.append(harness)
     binary = directory / f"map_fuzz_{target}"
     link_target = [word for word in words if word.startswith("--target=")]
@@ -900,7 +900,7 @@ def test_model_data_reads_stay_within_it(tmp_path):
     offset and size past its end, or wrapping past it, are refused"""
     if BUILD != "macos" or sys.platform != "darwin" or not (ROOT / "build.ninja").is_file():
         pytest.skip("macOS's build, after python3 configure.py")
-    source = "port/linux/game/ce_models.c"
+    source = "games/halo/compatibility/ce_models.c"
     _, target = object_command(BUILD, source)
     written = tmp_path / "model_data_test.c"
     written.write_text(MODEL_DATA_TEST)

@@ -1,4 +1,4 @@
-"""The map choosers' Search, Show and Sort (port/linux/game/ui_map_list.c's
+"""The map choosers' Search, Show and Sort (games/halo/ui/native/ui_map_list.c's
 view): which maps a view shows and in what order, with the list's own
 functions compiled against a small stand-in list, no maps or game needed.
 MCC maps are left out of the rows while a network game is hosted. The
@@ -12,7 +12,7 @@ import pytest
 from harness import function
 
 ROOT = Path(__file__).resolve().parents[1]
-SOURCE = (ROOT / "port/linux/game/ui_map_list.c").read_text()
+SOURCE = (ROOT / "games/halo/ui/native/ui_map_list.c").read_text()
 
 PRELUDE = r"""
 #include <stdio.h>
@@ -211,7 +211,7 @@ def test_desktop_list_has_room_for_the_mcc_catalog():
     import re
     block = SOURCE[SOURCE.index("#ifdef HALO_CONSOLE_MAP_LIST_ROWS\n\tMAXIMUM_MAP_LIST"):]
     desktop = int(re.search(r"#else[^#]*MAXIMUM_MAP_LIST = (\d+),", block).group(1))
-    header = (ROOT / "port/linux/game/mcc_maps.h").read_text()
+    header = (ROOT / "games/halo/compatibility/mcc_maps.h").read_text()
     catalog = int(re.search(r"#define MCC_MAPS_MAXIMUM (\d+)", header).group(1))
     assert desktop >= 13 + catalog + 1024
     kinds = (ROOT / "port/linux/include/halo_ui_map_list.h").read_text()

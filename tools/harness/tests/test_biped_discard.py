@@ -11,12 +11,12 @@ CASES = ['client', 'client-own', 'host', 'above']
 
 
 def generated(fault=None):
-    config = enum_with(read('source/objects/objects.h'), '_object_outside_of_map_bit') + '\n'
+    config = enum_with(read('games/halo/gameplay/objects/objects.h'), '_object_outside_of_map_bit') + '\n'
     code = '\n'.join([
         'static long objects_client_has[MAXIMUM_TRACKED_OBJECTS];',
         'static boolean objects_client_deleting;',
-        function(read('port/linux/game/network_objects.c'), 'network_objects_may_delete'),
-        function(read('source/units/bipeds.c'), 'biped_check_discard'),
+        function(read('games/halo/multiplayer/native/network_objects.c'), 'network_objects_may_delete'),
+        function(read('games/halo/gameplay/units/bipeds.c'), 'biped_check_discard'),
     ])
     if fault:
         code = mutated(code, *fault)

@@ -1,5 +1,5 @@
 """Tests of a host's limit on the machines of one address: the C tests
-(port/linux/tests/address_limit_test.c, of port/linux/game/network_rules.c's
+(port/linux/tests/address_limit_test.c, of games/halo/multiplayer/native/network_rules.c's
 rules), built with the build machine's C compiler, and what the sources must
 hold that the C tests cannot reach: the host's check before a machine is
 added (its own machine and one joining again left out), OpenCE's refusal
@@ -14,9 +14,9 @@ from pathlib import Path
 import pytest
 
 ROOT = Path(__file__).resolve().parent.parent
-SERVER_MANAGER_C = ROOT / "source/networking/network_server_manager.c"
-CLIENT_MANAGER_C = ROOT / "source/networking/network_client_manager.c"
-DISTRIBUTED_C = ROOT / "port/linux/game/network_distributed.c"
+SERVER_MANAGER_C = ROOT / "games/halo/multiplayer/networking/network_server_manager.c"
+CLIENT_MANAGER_C = ROOT / "games/halo/multiplayer/networking/network_client_manager.c"
+DISTRIBUTED_C = ROOT / "games/halo/multiplayer/native/network_distributed.c"
 PORT_CONFIG_C = ROOT / "port/linux/src/port_config.c"
 SERVER_CONFIG_C = ROOT / "server/src/server_config.c"
 SERVER_CONFIG_H = ROOT / "server/src/server_config.h"
@@ -45,7 +45,7 @@ def test_rules(tmp_path):
     binary = tmp_path / "address_limit_test"
     build = subprocess.run(
         [cc, "-std=c11", "-Wall", "-Wextra", "-Werror", "-O1",
-         str(ROOT / "port/linux/tests/address_limit_test.c"), str(ROOT / "port/linux/game/network_rules.c"),
+         str(ROOT / "port/linux/tests/address_limit_test.c"), str(ROOT / "games/halo/multiplayer/native/network_rules.c"),
          "-o", str(binary)],
         capture_output=True, text=True)
     assert build.returncode == 0, build.stdout + build.stderr

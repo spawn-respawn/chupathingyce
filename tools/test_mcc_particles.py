@@ -12,8 +12,8 @@ ROOT = Path(__file__).resolve().parents[1]
 @pytest.fixture(scope="module")
 def particles(tmp_path_factory):
     work = tmp_path_factory.mktemp("mcc-particles")
-    adapter = (ROOT / "port/linux/game/mcc_particles.c").read_text()
-    definitions = (ROOT / "source/effects/particle_system_definitions.h").read_text()
+    adapter = (ROOT / "games/halo/compatibility/mcc_particles.c").read_text()
+    definitions = (ROOT / "games/halo/effects/particle_system_definitions.h").read_text()
     fixture = (ROOT / "tools/harness/tests/mcc_particles.c").read_text()
     implementation = enum_with(definitions, "_particle_system_type_nodraw_first_person_bit")
     implementation += "\n" + "\n".join(function(adapter, name) for name in (

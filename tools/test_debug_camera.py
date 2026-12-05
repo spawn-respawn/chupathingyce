@@ -1,4 +1,4 @@
-"""The debug camera (source/camera/director.c): flown by mouse and keyboard
+"""The debug camera (games/halo/camera/director.c): flown by mouse and keyboard
 as in Custom Edition and Sapien (the middle mouse button held, the movement
 keys, the mouse, R and F, the wheel for speed), by the controller as before
 (the right stick's click turns it on and off), both by the player's own
@@ -17,9 +17,9 @@ from pathlib import Path
 import pytest
 
 ROOT = Path(__file__).resolve().parent.parent
-DIRECTOR = ROOT / "source" / "camera" / "director.c"
-PLAYER_CONTROL = ROOT / "source" / "game" / "player_control.c"
-HS = ROOT / "source" / "hs" / "hs.c"
+DIRECTOR = ROOT / "games" / "halo" / "camera" / "director.c"
+PLAYER_CONTROL = ROOT / "games/halo/gameplay/player_control.c"
+HS = ROOT / "games/halo/campaign/hs/hs.c"
 XINPUT = ROOT / "port" / "linux" / "src" / "xinput_sdl.c"
 XBOX_FILES = ROOT / "port" / "linux" / "src" / "xbox_files.c"
 FEATURES = ROOT / "port" / "linux" / "include" / "halo_port_features.h"

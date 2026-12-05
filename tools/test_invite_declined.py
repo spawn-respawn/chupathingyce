@@ -1,5 +1,5 @@
 """A clipboard invite answered No is not asked about again
-(port/linux/game/invite_prompt.c): its hash is kept in
+(games/halo/ui/native/invite_prompt.c): its hash is kept in
 private/invites_declined.txt, so the same invite left on the clipboard does
 not ask at the next start (#1818). The code itself joins the game, so the
 file never holds it; and a Yes is not kept, so an invite copied again after
@@ -17,7 +17,7 @@ ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(ROOT / "tools"))
 from harness import function, read  # noqa: E402
 
-SOURCE = read("port/linux/game/invite_prompt.c")
+SOURCE = read("games/halo/ui/native/invite_prompt.c")
 MONOCYPHER = ROOT / "port" / "third_party" / "monocypher"
 
 HARNESS = r"""

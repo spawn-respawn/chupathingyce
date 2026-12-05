@@ -1,5 +1,5 @@
 """The host's question before its lobby moves to or from an MCC map
-(port/linux/game/invite_prompt.c's invite_prompt_ask, asked by
+(games/halo/ui/native/invite_prompt.c's invite_prompt_ask, asked by
 network_server_manager.c): it never overwrites a clipboard invite's question
 waiting (it is asked once that is answered), and a question taken back
 (invite_prompt_ask_cancel: the host left its lobby) is never answered. The
@@ -16,7 +16,7 @@ ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(ROOT / "tools"))
 from harness import function, read  # noqa: E402
 
-SOURCE = read("port/linux/game/invite_prompt.c")
+SOURCE = read("games/halo/ui/native/invite_prompt.c")
 STATE = SOURCE[SOURCE.index("static struct\n{"):SOURCE.index("} invite_prompt;") + len("} invite_prompt;")]
 
 HARNESS = r"""

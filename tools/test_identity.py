@@ -109,12 +109,12 @@ def test_delta_names_rules():
     reported for a profile."""
     config = (ROOT / "port" / "linux" / "src" / "port_config.c").read_text()
     assert re.search(r'\{ "display\.verified_mark", _config_boolean, "true"', config)
-    client = (ROOT / "source" / "networking" / "network_client_manager.c").read_text()
+    client = (ROOT / "games/halo/multiplayer/networking/network_client_manager.c").read_text()
     joined = client[client.index("ustrncpy(player.name, profile.player_name"):]
     assert "profile_names_local_game_name(local_player_index, player.name" in joined[:600]
     claims = (ROOT / "port" / "linux" / "game" / "game_list_claims.c").read_text()
     assert "!local_guest(player->local_player_index)" in claims
-    stats = (ROOT / "port" / "linux" / "game" / "game_stats.c").read_text()
+    stats = (ROOT / "games/halo/multiplayer/native/game_stats.c").read_text()
     assert "!stats_local_guest(player->local_player_index)" in stats
 
 
@@ -122,11 +122,11 @@ def test_names_read_the_same_everywhere():
     """A player on Delta reads by the same name in chat, the kill feed, the
     quit line and under the crosshair as on the scoreboard (docs/delta/peer.md,
     "Verified names"): each goes through profile_names_player."""
-    chat = (ROOT / "port" / "linux" / "game" / "chat.c").read_text()
+    chat = (ROOT / "games/halo/ui/native/chat.c").read_text()
     heard = chat[chat.index("static void line_heard("):]
     heard = heard[:heard.index("\n}\n")]
     assert "profile_names_player(line->speaker_player, shown, NAME_LENGTH)" in heard
-    engine = (ROOT / "source" / "game" / "game_engine.c").read_text()
+    engine = (ROOT / "games/halo/multiplayer/game_engine.c").read_text()
     score = engine[re.search(r"static boolean internal_rasterize_score\([^;{]*\)\n\{", engine).start():]
     score = score[:score.index("\n}\n")]
     assert "->name" not in score

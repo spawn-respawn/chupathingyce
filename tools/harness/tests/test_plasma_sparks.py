@@ -1,4 +1,4 @@
-"""display.plasma_sparks (source/effects/particles.c): a particle of one short sequence, the plasma grenade's bolts, is
+"""display.plasma_sparks (games/halo/effects/particles.c): a particle of one short sequence, the plasma grenade's bolts, is
 never drawn when off, as on the Xbox, at any frame rate, and drawn when on, at any frame rate."""
 import sys
 from pathlib import Path
@@ -12,15 +12,15 @@ CASES = ["xbox", "sparks", "frames", "looping"]
 CONTROLS = [
     # (the time the frame took, as before: the bolts showed at high frame rates)
     ("return MAX(dt, 1.0f / TICKS_PER_SECOND);", "return dt;", "xbox"),
-    ("\tif (particles_plasma_sparks)\n\t\treturn 0.0f;\n", "", "sparks"),
+    ("\tif (particles_plasma_sparks)\n\t\treturn 0.0f;\n", "\t(void)particles_plasma_sparks;\n", "sparks"),
     ("\tif (definition->looping_sequence_count > 0 ||\n", "\tif (", "looping"),
     ("struct bitmap_group_sequence)->sprites.count > 1)", "struct bitmap_group_sequence)->sprites.count > 99)", "frames"),
 ]
 
 
 def generated(fault=None):
-    source = read("source/effects/particles.c")
-    header = read("source/effects/particles.h")
+    source = read("games/halo/effects/particles.c")
+    header = read("games/halo/effects/particles.h")
     types = "\n".join([enum_with(source, "_particle_definition_animate_once_per_frame_bit"),
                        enum_with(source, "_particle_state_next_sequence_initial"),
                        enum_with(header, "_particle_datum_animates_backwards_bit")])

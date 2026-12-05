@@ -1,4 +1,4 @@
-"""Network co-op's campaign progress (port/linux/game/coop_progress.c): the host records the level it won, a joiner
+"""Network co-op's campaign progress (games/halo/campaign/coop/coop_progress.c): the host records the level it won, a joiner
 only when the host's lobby comes back on the campaign's next level; a restart, another map or another game records
 nothing."""
 import re
@@ -20,13 +20,13 @@ CONTROLS = [
 
 
 def generated(fault=None):
-    profile = read('source/saved games/player_profile.h')
+    profile = read('games/halo/campaign/saved games/player_profile.h')
     config = '#define NUMBER_OF_SINGLE_PLAYER_LEVELS %d\n' % constant(profile, 'NUMBER_OF_SINGLE_PLAYER_LEVELS')
     # (game.h's enum: the difficulties before its count)
-    game = read('source/game/game.h')
+    game = read('games/halo/gameplay/game.h')
     names = re.search(r'enum\s*\{([^}]*NUMBER_OF_GAME_DIFFICULTY_LEVELS)', game).group(1)
     config += '#define NUMBER_OF_GAME_DIFFICULTY_LEVELS %d\n' % len(re.findall(r'_game_difficulty_level_\w+', names))
-    source = read('port/linux/game/coop_progress.c')
+    source = read('games/halo/campaign/coop/coop_progress.c')
     code = source[source.index('static struct\n{'):]
     if fault:
         code = mutated(code, *fault[:2])

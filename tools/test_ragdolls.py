@@ -30,13 +30,13 @@ ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(ROOT / "tools"))
 
 HOOKS = {
-    "source/units/units.c": "ragdolls_unit_died(",
-    "source/objects/damage.c": "ragdolls_note_damage(",
-    "source/game/game_time.c": "ragdolls_tick(",
-    "source/game/game.c": "ragdolls_new_map(",
-    "source/saved games/game_state.c": "ragdolls_reset,",
-    "source/render/render_objects.c": "ragdolls_find_rendered(",
-    "source/hs/hs.c": "ragdolls_command(",
+    "games/halo/gameplay/units/units.c": "ragdolls_unit_died(",
+    "games/halo/gameplay/objects/damage.c": "ragdolls_note_damage(",
+    "games/halo/gameplay/game_time.c": "ragdolls_tick(",
+    "games/halo/gameplay/game.c": "ragdolls_new_map(",
+    "games/halo/campaign/saved games/game_state.c": "ragdolls_reset,",
+    "games/halo/render/render_objects.c": "ragdolls_find_rendered(",
+    "games/halo/campaign/hs/hs.c": "ragdolls_command(",
     "port/linux/game/render_interpolation.c": "ragdolls_pose(",
 }
 
@@ -86,7 +86,7 @@ def test_configure_can_leave_them_out():
         assert 'getattr(sln, "with_ragdolls", True)' in text, path
         assert "jolt=True" not in text, path
     assert '"--without-ragdolls"' in read("tools/ci_build.py")
-    menus = read("port/linux/game/menu_functions.c")
+    menus = read("games/halo/ui/native/menu_functions.c")
     block = menus[menus.index("#ifndef HALO_PORT_RAGDOLLS"):]
     assert '"op_ragdolls"' in block[:block.index("#endif")]
 

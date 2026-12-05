@@ -1,7 +1,7 @@
 """The About text's version fits its panel (#1150).
 
 A test build's version, "0.9.1-testing.202611122017 (b43619e)", ran past the
-right edge of the menus' ABOUT text (port/linux/game/menu_functions.c) and
+right edge of the menus' ABOUT text (games/halo/ui/native/menu_functions.c) and
 lost its last digit. That line is now "Chupathingy <version>" where it fits,
 the version alone where it doesn't (the description under it says "About
 Chupathingy.", and the lines after it keep their room), and broken at its
@@ -14,8 +14,8 @@ import re
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
-MENUS = (ROOT / "port" / "linux" / "game" / "menu_functions.c").read_text(encoding="utf-8")
-WIDGET = (ROOT / "source" / "interface" / "ui_widget.c").read_text(encoding="utf-8")
+MENUS = (ROOT / "games/halo/ui/native/menu_functions.c").read_text(encoding="utf-8")
+WIDGET = (ROOT / "games/halo/ui/ui_widget.c").read_text(encoding="utf-8")
 ABOUT = (ROOT / "port" / "linux" / "src" / "about.c").read_text(encoding="utf-8")
 
 

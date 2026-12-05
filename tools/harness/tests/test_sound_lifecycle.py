@@ -22,7 +22,7 @@ NEGATIVE_CONTROLS = {
 
 
 def generated(fault=None, case=None):
-    manager = read("source/sound/sound_manager.c")
+    manager = read("games/halo/sound/sound_manager.c")
     names = ["update_potentially_audible_looping_sound", "sound_new_impulse", "sound_calculate_fade",
              "sound_start_fade", "sound_fade_looping_track_components", "sound_refresh_looping"]
     code = []
@@ -38,7 +38,7 @@ def generated(fault=None, case=None):
     constants_section = manager[manager.index("/* ---------- constants */"):]
     for member in ["_sound_promotion_dont", "_sound_compression_xbox_adpcm", "_sound_encoding_mono"]:
         enums += enum_with(constants_section, member) + "\n"
-    enums += enum_with(read("source/sound/sound_classes.h"), "_sound_class_unit_dialog") + "\n"
+    enums += enum_with(read("games/halo/sound/sound_classes.h"), "_sound_class_unit_dialog") + "\n"
     for name in ["sound_fade_exponent", "sound_inaudible_fade_out_time", "speed_of_sound_threshold"]:
         enums += re.search(r"^.*\b" + name + r"\s*=.*;", manager, re.M).group(0) + "\n"
     return (("types.inc", enums), ("under_test.inc", "\n".join(code)))

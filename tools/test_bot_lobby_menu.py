@@ -5,7 +5,7 @@ ROOT = Path(__file__).resolve().parent.parent
 
 
 def test_dynamic_bot_lobby_row():
-    source = (ROOT / "source/interface/ui_widget.c").read_text()
+    source = (ROOT / "games/halo/ui/ui_widget.c").read_text()
     feature_gate = "#if defined(HALO_FEATURE_BOTS) && defined(HALO_GAME_BROWSER)"
 
     assert '#include "features/bots/bot_lobby.h"' in source
@@ -23,6 +23,6 @@ def test_dynamic_bot_lobby_row():
 
 
 def test_feature_off_keeps_the_single_online_games_row():
-    source = (ROOT / "source/interface/ui_widget.c").read_text()
+    source = (ROOT / "games/halo/ui/ui_widget.c").read_text()
     assert "\n#else\n\tONLINE_GAMES_ADDED_ITEMS = 1,\n#endif" in source
     assert "ONLINE_GAMES_MENU_ITEMS = 4" in source

@@ -115,7 +115,7 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
 DELTA = ROOT / "port" / "linux" / "include" / "delta.h"
-RULES = ROOT / "port" / "linux" / "game" / "network_rules.h"
+RULES = ROOT / "games/halo/multiplayer/native/network_rules.h"
 LIMITS = ROOT / "port" / "linux" / "include" / "halo_port_limits.h"
 KEY_HEADER = ROOT / "port" / "linux" / "src" / "delta_key.h"
 

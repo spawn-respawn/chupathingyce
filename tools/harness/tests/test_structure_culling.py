@@ -74,7 +74,7 @@ def generated(control=None):
               "structure_culling_traverse", "structure_culling_set_tests", "structure_culling_debug",
               "structure_culling_render_debug"]
     parts = {name: function(source, name) for name in names}
-    parts["hs_expression_changes_no_game"] = function(read("source/hs/hs.c"), "hs_expression_changes_no_game")
+    parts["hs_expression_changes_no_game"] = function(read("games/halo/campaign/hs/hs.c"), "hs_expression_changes_no_game")
     if control and control not in ("drop-default-bucket-facing", "skip-missing-warning"):
         (before, after), name, _ = CONTROLS[control]
         if control == "different-planes":
@@ -88,12 +88,12 @@ def generated(control=None):
     types = read("source/rasterizer/rasterizer_vertex_byte_order.h") + "\n" + structure(header, "structure_culling_cone") + "\n" + enum_with(header, "_structure_culling_facing_away")
     types += "\n" + structure(header, "structure_culling_split_surface") + "\n" + structure(header, "structure_culling_pairing")
     dependencies = [
-        ("source/tag_files/tag_groups.h", ["tag_block", "tag_reference", "tag_data"]),
-        ("source/render/render.h", ["render_distant_light", "render_lighting"]),
-        ("source/structures/leaf_map.h", ["leaf_map"]),
+        ("games/halo/tags/tag_groups.h", ["tag_block", "tag_reference", "tag_data"]),
+        ("games/halo/render/render.h", ["render_distant_light", "render_lighting"]),
+        ("games/halo/structures/leaf_map.h", ["leaf_map"]),
         ("source/rasterizer/rasterizer_geometry.h", ["vertex_buffer"]),
-        ("source/structures/structure_bsp_definitions.h", ["structure_surface", "structure_material", "structure_lightmap", "structure_bsp"]),
-        ("source/structures/structure_visibility.c", ["structure_visibility_cluster", "structure_visibility_subcluster"]),
+        ("games/halo/structures/structure_bsp_definitions.h", ["structure_surface", "structure_material", "structure_lightmap", "structure_bsp"]),
+        ("games/halo/structures/structure_visibility.c", ["structure_visibility_cluster", "structure_visibility_subcluster"]),
         ("source/shaders/shader_definitions.h", ["shader_radiosity_properties", "shader_physics_properties", "shader_base", "shader"]),
     ]
     for file, structs in dependencies:
@@ -109,7 +109,7 @@ def generated(control=None):
     types += "\nstatic struct structure_culling_data structure_culling;\n" + default + "\n"
     types += "static long structure_culling_submitted, structure_culling_outside, structure_culling_facing;\n"
     types += "static boolean structure_culling_debug_enabled;\nstatic unsigned long structure_culling_recorded[2][4096];\n"
-    cameras = read("source/render/render_cameras.c")
+    cameras = read("games/halo/render/render_cameras.c")
     types += "\n" + enum_with(cameras, "_render_frustum_point_flags_left_bit")
     sign = re.search(r"^#define STRUCTURE_CULLING_FRONT_SIGN .+$", source, re.M).group(0)
     sign += "\n" + "\n".join(re.findall(r"^#define STRUCTURE_CULLING_(?:MAXIMUM_BUCKET_SURFACES|LOOSE_BUCKET_SIZE|CONE_SPLIT_CUTOFF|BUILD_BUDGET|MAXIMUM_DEBUG_TRIANGLES) .+$", source, re.M))
@@ -117,8 +117,8 @@ def generated(control=None):
     math = read("source/math/real_math.h")
     helpers = "\n".join(inline(math, name) for name in ["vector_from_points3d", "dot_product3d", "cross_product3d", "magnitude_squared3d", "scale_vector3d", "plane3d_distance_to_point"])
     helpers += "\n" + function(cameras, "render_frustum_cube_visible")
-    helpers += "\n" + function(read("source/structures/structure_visibility.c"), "structure_visibility_traverse_subclusters")
-    surface_walk = function(read("source/structures/structure_visibility.c"), "structure_visibility_compute")
+    helpers += "\n" + function(read("games/halo/structures/structure_visibility.c"), "structure_visibility_traverse_subclusters")
+    surface_walk = function(read("games/halo/structures/structure_visibility.c"), "structure_visibility_compute")
     if control == "skip-missing-warning":
         surface_walk = mutated(surface_walk, *CONTROLS[control][0])
     surface_walk = surface_walk.split("profile_exit(render_structure_visibility_portal_traversal);", 1)[1]

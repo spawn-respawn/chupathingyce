@@ -62,7 +62,7 @@ bytes in OpenCE's version 35, and the 16 further bytes carry the mode (byte
 0x1C: 0 none, 1 SWAT, 2 Infection, 3 Gun Game), Hardcore (0x1D), and each
 mode's own options (0x1E to 0x25; the rest reserved). Every machine
 sanitizes them the same way: an out-of-range byte becomes its default,
-never clamped. `port/linux/game/network_rules.c` holds the rules and
+never clamped. `games/halo/multiplayer/native/network_rules.c` holds the rules and
 `port/linux/tests/network_rules_test.c` checks the bytes of every built-in.
 
 - **As a client**: our build reads a 35+ host's record and plays SWAT and

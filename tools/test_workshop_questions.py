@@ -1,5 +1,5 @@
 """Every question the Guide's Workshop asks leaves a way out, and a press by
-mistake answers it with no (port/linux/game/guide_workshop.c).
+mistake answers it with no (games/halo/ui/native/guide_workshop.c).
 
 UNLINK STEAM had one button, UNLINK, with the focus: a click on SETTINGS'
 STEAM ACCOUNT row by mistake led to it, and a mouse had no way back but
@@ -22,8 +22,8 @@ import re
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
-WORKSHOP = (ROOT / "port" / "linux" / "game" / "guide_workshop.c").read_text()
-GUIDE = (ROOT / "port" / "linux" / "game" / "guide.c").read_text()
+WORKSHOP = (ROOT / "games/halo/ui/native/guide_workshop.c").read_text()
+GUIDE = (ROOT / "games/halo/ui/native/guide.c").read_text()
 BROWSER = (ROOT / "port" / "linux" / "src" / "workshop_browser.c").read_text()
 
 

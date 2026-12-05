@@ -234,12 +234,12 @@ def structure(source, name):
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('--cc', default='clang')
-    parser.add_argument('--main-source', type=Path, default=ROOT / 'source/main/main.c')
+    parser.add_argument('--main-source', type=Path, default=ROOT / 'games/halo/main/main.c')
     args = parser.parse_args()
     main_source = args.main_source.read_text()
-    camera_source = (ROOT / 'source/camera/dead_camera.c').read_text()
-    camera_header = (ROOT / 'source/camera/dead_camera.h').read_text()
-    players_source = (ROOT / 'source/game/players.c').read_text()
+    camera_source = (ROOT / 'games/halo/camera/dead_camera.c').read_text()
+    camera_header = (ROOT / 'games/halo/camera/dead_camera.h').read_text()
+    players_source = (ROOT / 'games/halo/gameplay/players.c').read_text()
     unit = PRELUDE
     for name in ('camera_control', 'dead_camera_command'):
         unit += structure(camera_source, name)

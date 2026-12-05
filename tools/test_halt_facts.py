@@ -1,4 +1,4 @@
-"""The halt screen's facts (source/main/halt_facts.c): the log lines it
+"""The halt screen's facts (games/halo/main/halt_facts.c): the log lines it
 shows before a halt (the stack walk, the halt's own EXCEPTION line and
 debug.txt's header left out, dates and the port's prefix left off, a line
 repeated in a row made one, errors and warnings kept first), the assert's
@@ -52,11 +52,12 @@ def tool(tmp_path_factory):
     clang = shutil.which("clang")
     if not clang or sys.platform == "win32":
         pytest.skip("clang required")
+    assert clang is not None
     work = tmp_path_factory.mktemp("halt-facts")
     (work / "driver.c").write_text(DRIVER.replace("#include <string.h>", "#include <string.h>\n#include <stdlib.h>"))
     exe = work / "test"
-    result = subprocess.run([clang, "-std=gnu89", "-Wall", "-Wextra", "-Werror", "-I", str(ROOT / "source/main"),
-                             str(ROOT / "source/main/halt_facts.c"), str(work / "driver.c"), "-o", str(exe)],
+    result = subprocess.run([clang, "-std=gnu89", "-Wall", "-Wextra", "-Werror", "-I", str(ROOT / "games/halo/main"),
+                             str(ROOT / "games/halo/main/halt_facts.c"), str(work / "driver.c"), "-o", str(exe)],
                             capture_output=True, text=True)
     assert result.returncode == 0, result.stderr
     return exe

@@ -1,6 +1,6 @@
 """The screen history the Delta Guide's Workshop PLAY gives the screen it
-opens (source/interface/ui_widget.c's ui_widget_port_history_set, called by
-port/linux/game/menu_functions.c's workshop_play_history): back from Create
+opens (games/halo/ui/ui_widget.c's ui_widget_port_history_set, called by
+games/halo/ui/native/menu_functions.c's workshop_play_history): back from Create
 Game or the level select goes where the menus' own would, down to the main
 menu, never to no menu at all (#1133). Each screen in it is on its item
 that opens the next, as the menus leave it, a screen of another menu set
@@ -21,8 +21,8 @@ import pytest
 from harness import function
 
 ROOT = Path(__file__).resolve().parents[1]
-WIDGET = (ROOT / "source/interface/ui_widget.c").read_text(encoding="latin-1")
-MENUS = (ROOT / "port/linux/game/menu_functions.c").read_text(encoding="latin-1")
+WIDGET = (ROOT / "games/halo/ui/ui_widget.c").read_text(encoding="latin-1")
+MENUS = (ROOT / "games/halo/ui/native/menu_functions.c").read_text(encoding="latin-1")
 
 PRELUDE = r"""
 #include <stdio.h>

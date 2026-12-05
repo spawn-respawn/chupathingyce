@@ -455,7 +455,7 @@ def checker(keys, recovery_keys, tmp_path_factory):
     built = subprocess.run(["clang", *flags, "-DHALO_GAME_BROWSER", f"-DHALO_DELTA_TEST_KEY={key}",
                             f"-DHALO_DELTA_TEST_RECOVERY_KEY={recovery}",
                             "-DDELTA_RETRY_INTERVAL=100", "-O1", *link, "-o", str(program),
-                            *sources, "tools/delta_check.c", "port/linux/game/network_rules.c",
+                            *sources, "tools/delta_check.c", "games/halo/multiplayer/native/network_rules.c",
                             "port/third_party/monocypher/monocypher.c",
                             "port/third_party/monocypher/monocypher-ed25519.c", "-lpthread"],
                            capture_output=True, text=True, cwd=ROOT)
@@ -805,7 +805,7 @@ def layout_program(tmp_path_factory):
     # was there listed it, and failed once it was gone)
     source = directory / "network_rules_layout_check.c"
     source.write_text(C_LAYOUT, encoding="utf-8")
-    subprocess.run([cc, "-std=c11", "-Wall", "-Werror", f"-I{game}", str(source), str(game / "network_rules.c"),
+    subprocess.run([cc, "-std=c11", "-Wall", "-Werror", f"-I{game}", str(source), str(ROOT / "games/halo/multiplayer/native/network_rules.c"),
                     "-o", str(directory / "layouts")], check=True, capture_output=True, text=True)
     return directory / "layouts"
 

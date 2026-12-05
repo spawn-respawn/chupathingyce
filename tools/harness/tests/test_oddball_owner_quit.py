@@ -16,8 +16,8 @@ CONTROLS = [
 
 
 def generated(fault=None):
-    source = read('source/game/game_engine_oddball.c')
-    config = '#define MAXIMUM_ODDBALLS %d\n' % constant(read('source/game/game_engine.h'), 'MAXIMUM_ODDBALLS')
+    source = read('games/halo/multiplayer/game_engine_oddball.c')
+    config = '#define MAXIMUM_ODDBALLS %d\n' % constant(read('games/halo/multiplayer/game_engine.h'), 'MAXIMUM_ODDBALLS')
     config += '#define ODDBALL_START_ANNOUNCEMENT_TICKS 60\n'
     code = function(source, 'oddball_engine_update')
     if fault:

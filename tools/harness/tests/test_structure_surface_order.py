@@ -21,7 +21,7 @@ CONTROLS = [
 
 
 def generated(fault=None):
-    source = read('source/structures/structure_render.c')
+    source = read('games/halo/structures/structure_render.c')
     config = '#define LONG_BITS %d\n' % constant(read('source/cseries/cseries.h'), 'LONG_BITS')
     config += '#define NUMBER_OF_VERTICES_PER_TRIANGLE 3\n#define NUMBEROF(a) (sizeof(a) / sizeof((a)[0]))\n'
     config += '#define MAXIMUM_LOCALLY_RENDERED_SURFACES %d\n' % constant(source, 'MAXIMUM_LOCALLY_RENDERED_SURFACES')

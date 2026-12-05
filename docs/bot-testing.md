@@ -33,7 +33,7 @@ python3 tools/test_bot_perception_steering.py --sanitize
 python3 tools/test_bot_fire_safety.py --sanitize
 python3 -m pytest -q tools/test_bot_scenarios.py
 cc -std=c99 -Wall -Wextra -Werror -fsanitize=address,undefined \
-  tools/test_engine_ai_fire_control.c source/engine_ai/fire_control.c \
+  -Iengine tools/test_engine_ai_fire_control.c engine/ai/fire_control.c \
   -o /tmp/test-bot-fire
 /tmp/test-bot-fire
 sh -n tools/run_bot_match.sh

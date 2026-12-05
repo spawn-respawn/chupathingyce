@@ -63,8 +63,8 @@ def check_tables():
 	header = (ROOT / "port/linux/src/controller_layout.h").read_text()
 	input_h = (ROOT / "source/input/input.h").read_text()
 	abstraction = (ROOT / "source/input/input_abstraction.c").read_text()
-	profile = (ROOT / "source/saved games/player_profile.h").read_text()
-	player_ui = (ROOT / "source/interface/player_ui.c").read_text()
+	profile = (ROOT / "games/halo/campaign/saved games/player_profile.h").read_text()
+	player_ui = (ROOT / "games/halo/ui/player_ui.c").read_text()
 
 	# the buttons: the game's analog and binary ones, in its order
 	game_buttons = [name for name in enum_names(input_h, "_gamepad_analog_button_a")
@@ -106,7 +106,7 @@ def check_tables():
 		unit.index("};", unit.index("action_titles["))])))
 	sys.path.insert(0, str(ROOT / "tools"))
 	import port_settings
-	for path in ("port/linux/game/menu_functions.c", "port/linux/game/controls_screen.c"):
+	for path in ("games/halo/ui/native/menu_functions.c", "games/halo/ui/native/controls_screen.c"):
 		source = (ROOT / path).read_text()
 		start = source.index("button_row_actions[BUTTON_ROWS] =")
 		rows = re.findall(r"CONTROLLER_ACTION_\w+", source[start:source.index("};", start)])

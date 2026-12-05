@@ -586,36 +586,36 @@ are not an MCC implementation dependency. The independent components are:
 
 | Component | Responsibility |
 | --- | --- |
-| `port/linux/game/mcc_package.c` | Validated package paths and explicit resource overrides. |
-| `port/linux/game/mcc_maps.c` | Catalog, display identities, names and descriptions. |
-| `port/linux/game/mcc_cache_format.c` | Portable little-endian version-13 reader and file-range audit. |
-| `port/linux/game/mcc_cache.c` | MCC path admission, read-only file lifetime, conversion and streaming dispatch. |
-| `port/linux/game/mcc_identity.c`, `content_sha256.c` and `mcc_precache.c` | SHA-256 session content checks, local package resolution and metadata-based readiness caching. |
-| `port/linux/game/mcc_main.c` | MCC load-failure recovery through the native main-menu lifecycle. |
-| `port/linux/game/mcc_ui.c` and `mcc_ui_network.inl` | MCC in-map widget actions, settings routing, checkpoint/quit behavior and synchronized network restarts. |
-| `port/linux/game/mcc_pause.c` and `mcc_pause_runtime.c` | Generated stock-style pause layouts, objective display, independent UI art and atomic publication/lifetime of the appended tags. |
-| `port/linux/game/mcc_ui_teams.c` | Authenticated team-only requests during MCC multiplayer rounds, with host balance checks and normal respawn replication. |
+| `games/halo/compatibility/mcc_package.c` | Validated package paths and explicit resource overrides. |
+| `games/halo/compatibility/mcc_maps.c` | Catalog, display identities, names and descriptions. |
+| `games/halo/compatibility/mcc_cache_format.c` | Portable little-endian version-13 reader and file-range audit. |
+| `games/halo/compatibility/mcc_cache.c` | MCC path admission, read-only file lifetime, conversion and streaming dispatch. |
+| `games/halo/compatibility/mcc_identity.c`, `content_sha256.c` and `mcc_precache.c` | SHA-256 session content checks, local package resolution and metadata-based readiness caching. |
+| `games/halo/compatibility/mcc_main.c` | MCC load-failure recovery through the native main-menu lifecycle. |
+| `games/halo/compatibility/mcc_ui.c` and `mcc_ui_network.inl` | MCC in-map widget actions, settings routing, checkpoint/quit behavior and synchronized network restarts. |
+| `games/halo/compatibility/mcc_pause.c` and `mcc_pause_runtime.c` | Generated stock-style pause layouts, objective display, independent UI art and atomic publication/lifetime of the appended tags. |
+| `games/halo/compatibility/mcc_ui_teams.c` | Authenticated team-only requests during MCC multiplayer rounds, with host balance checks and normal respawn replication. |
 | `port/linux/src/mcc_memory.c` | Separate 64 MiB linked tag window; never replaces an existing allocation. |
-| `port/linux/game/mcc_geometry.c` | New model descriptors, model vertex/index conversion, external BSP vertex streams and node palettes. |
-| `port/linux/game/mcc_audio.c` | MCC sound decoding, resampling and Xbox ADPCM encoding into an MCC virtual stream. |
-| `port/linux/game/mcc_resources.c` | MCC-only resource selection, dependency fingerprints, indexed reads and file lifetime. |
+| `games/halo/compatibility/mcc_geometry.c` | New model descriptors, model vertex/index conversion, external BSP vertex streams and node palettes. |
+| `games/halo/compatibility/mcc_audio.c` | MCC sound decoding, resampling and Xbox ADPCM encoding into an MCC virtual stream. |
+| `games/halo/compatibility/mcc_resources.c` | MCC-only resource selection, dependency fingerprints, indexed reads and file lifetime. |
 | `port/linux/game/content_vorbis.c` (`mcc_vorbis_decode`) | MCC's Vorbis decoder over the game's one stb_vorbis: bounded Ogg validation and empty residue vector compatibility. |
-| `port/linux/game/mcc_bitmaps.c` | MCC pixel layout, BC7 decoding and shader/HUD channel normalization into an MCC virtual stream. |
-| `port/linux/game/mcc_texture_cache.c` and `port/linux/src/mcc_texture_bridge.c` | Direct bindings of checked MCC pixel allocations and lazy GPU textures, independent of the Xbox/CE staging cache. |
-| `port/linux/game/mcc_tags.c` | MCC metadata, shader-type, HUD placement and widget normalization. |
-| `port/linux/game/mcc_hud.c` | MCC bitmap/placement scaling, including nested weapon and grenade HUD items. |
-| `port/linux/game/mcc_hud_draw.c` | MCC canvas, glyph geometry and text advances; neutral dispatch for Xbox/CE. |
-| `port/linux/game/mcc_terminal.c` | MCC terminal-only font scaling; preserves the map's HUD fonts and all legacy rendering. |
-| `port/linux/game/mcc_scripts.c` | Name-based MCC function/global linking and supported MCC native functions. |
-| `port/linux/game/mcc_campaign.c` | Local-player/authority queries, gravity, campaign markers and scoped global permissions. |
-| `port/linux/game/mcc_syntax.c` | MCC's 32,767-slot syntax validation and traversal workspace. |
-| `port/linux/game/mcc_script_parameters.c`, `mcc_script_runtime.inl`, `mcc_script_threads.inl` | MCC parameter metadata/scopes and bounded, checkpointed interpreter stacks. |
-| `port/linux/game/mcc_objects.c` | MCC multiplayer vehicle placement masks. |
-| `port/linux/game/mcc_grenades.c` | MCC slots 2/3, salted unit inventories, pickup/throw/drop behavior and HUD. |
-| `port/linux/game/mcc_player.c` | MCC grenade selection/action checks and starting-profile counts. |
-| `port/linux/game/mcc_network.c` | MCC host inventory and campaign-state messages over the existing distributed transport. |
-| `port/linux/game/mcc_checkpoint.c` | MCC inventory/campaign snapshot inside proven-unused CPU save memory. |
-| `port/linux/game/mcc_tag_validate.c` | Independent range/ownership state while applying stock tag schemas and their validators. |
+| `games/halo/compatibility/mcc_bitmaps.c` | MCC pixel layout, BC7 decoding and shader/HUD channel normalization into an MCC virtual stream. |
+| `games/halo/compatibility/mcc_texture_cache.c` and `port/linux/src/mcc_texture_bridge.c` | Direct bindings of checked MCC pixel allocations and lazy GPU textures, independent of the Xbox/CE staging cache. |
+| `games/halo/compatibility/mcc_tags.c` | MCC metadata, shader-type, HUD placement and widget normalization. |
+| `games/halo/compatibility/mcc_hud.c` | MCC bitmap/placement scaling, including nested weapon and grenade HUD items. |
+| `games/halo/compatibility/mcc_hud_draw.c` | MCC canvas, glyph geometry and text advances; neutral dispatch for Xbox/CE. |
+| `games/halo/compatibility/mcc_terminal.c` | MCC terminal-only font scaling; preserves the map's HUD fonts and all legacy rendering. |
+| `games/halo/compatibility/mcc_scripts.c` | Name-based MCC function/global linking and supported MCC native functions. |
+| `games/halo/compatibility/mcc_campaign.c` | Local-player/authority queries, gravity, campaign markers and scoped global permissions. |
+| `games/halo/compatibility/mcc_syntax.c` | MCC's 32,767-slot syntax validation and traversal workspace. |
+| `games/halo/compatibility/mcc_script_parameters.c`, `mcc_script_runtime.inl`, `mcc_script_threads.inl` | MCC parameter metadata/scopes and bounded, checkpointed interpreter stacks. |
+| `games/halo/compatibility/mcc_objects.c` | MCC multiplayer vehicle placement masks. |
+| `games/halo/compatibility/mcc_grenades.c` | MCC slots 2/3, salted unit inventories, pickup/throw/drop behavior and HUD. |
+| `games/halo/compatibility/mcc_player.c` | MCC grenade selection/action checks and starting-profile counts. |
+| `games/halo/compatibility/mcc_network.c` | MCC host inventory and campaign-state messages over the existing distributed transport. |
+| `games/halo/compatibility/mcc_checkpoint.c` | MCC inventory/campaign snapshot inside proven-unused CPU save memory. |
+| `games/halo/compatibility/mcc_tag_validate.c` | Independent range/ownership state while applying stock tag schemas and their validators. |
 
 Shared engine entry points have additive MCC dispatch for an MCC-namespaced
 level or active MCC state. They route cache lifetime, raw resources, BSPs,
@@ -2628,7 +2628,7 @@ player's view. In a hidden Windows reproduction, the original firing effect
 and projectile markers both resolved; that did not establish that the
 separate attached particle systems were working.
 
-[mcc_particles.c](../port/linux/game/mcc_particles.c) supplies the missing
+[mcc_particles.c](../games/halo/compatibility/mcc_particles.c) supplies the missing
 MCC behavior. `mcc_particle_system_markers` uses the active local viewmodel's
 marker for first-person-only types; a missing marker, remote or holstered
 weapon, deleted handle or third-person camera does not fall back to the world
@@ -2687,7 +2687,7 @@ That's Just... Wrong, Thunderstorm), reads Sputnik and Bandanna, and resets
 the ones the MCC menu may have turned on; the earlier design, which held
 every skull at false and refused an enable, would not load it.
 
-`port/linux/game/mcc_skulls.c` appends the same 29 globals (28 skulls and
+`games/halo/compatibility/mcc_skulls.c` appends the same 29 globals (28 skulls and
 `force_coop`) to the engine's external global table (after every existing
 entry, so no index a map was compiled with moves), lets an MCC map's scripts set them
 (`mcc_campaign_global_settable`), clears them when a level starts and turns

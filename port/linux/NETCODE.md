@@ -27,7 +27,7 @@ with ideas from VALORANT's netcode articles, keeping the 30 Hz tick:
   impulses) with the units' state, those near a client's players every
   tick and others less often; a client drives each unit with the latest
   it has, as it drives a remote player's, until it hears nothing of it for
-  two seconds (`port/linux/game/network_actors.c`).
+  two seconds (`games/halo/multiplayer/native/network_actors.c`).
 - **Co-op.** A network game on a campaign level with no game engine
   (Create Game's Map screen, its SINGLEPLAYER maps, over LAN and the
   internet) is co-op. Only the host runs the
@@ -153,7 +153,7 @@ update"), and stays in the list of games. Version 1 was the first of this
 netcode; version 2 lets a machine join a game in progress; version 3 puts
 each player in its slot of the host's player list on every machine;
 version 4 plays the European (PAL) maps as the North American ones
-(`port/linux/game/pal_tags.c`); version 5 corrects a client's own player
+(`games/halo/compatibility/pal_tags.c`); version 5 corrects a client's own player
 against where it had them at the tick the host has them at, and checks
 what the machines send each other more closely; version 6 sends a unit's
 state and a player's input without the parts that are their defaults, fills
@@ -199,7 +199,7 @@ A client plays its file of that name and version, or one named for its hash
 (`hugeass_0e2b3ee4.map`, a download beside another version of the name),
 and still takes an older host's header checksum and the hashed level names
 (`custom_maps\hugeass_0e2b3ee4`) its map sharing gave
-(`port/linux/game/map_families.c`, `map_family_find_version`). A host hashes
+(`games/halo/compatibility/map_families.c`, `map_family_find_version`). A host hashes
 a map once a run, when its game is put on it.
 
 Version 30 carries the riders of an elevator by its node's movement of the
@@ -473,7 +473,7 @@ a pregame keep-alive every five seconds from the host
    keeps the clients' count of its ticks.
 2. (Done) Authority: clients skip damage, deaths, spawns, pickups, item
    spawns, and scoring, and apply the host's state for them
-   (`port/linux/game/network_distributed.c`):
+   (`games/halo/multiplayer/native/network_distributed.c`):
    - every tick, every player's unit: which it is, alive or not, the seat
      it rides, shields and health (down, recharging, the damage they show),
      its powerups (camouflage and how long each has left), where it is (a
@@ -501,7 +501,7 @@ a pregame keep-alive every five seconds from the host
 
    The messages are a kind of their own (the game's unused "data" message
    type), unreliable per tick, reliable for what must not be lost.
-3. (Done) Object identity (`port/linux/game/network_objects.c`): the
+3. (Done) Object identity (`games/halo/multiplayer/native/network_objects.c`): the
    game's units, vehicles, weapons and equipment are the host's, at the same
    datum index (identifier and all) on every machine, so a message names
    one by its index.
@@ -589,7 +589,7 @@ a pregame keep-alive every five seconds from the host
    state); the client compares that with where it had the vehicle at that
    tick, and past 4 world units moves it by the difference, as it does
    its own player's unit.
-5. (Done) Hits (`port/linux/game/network_damage.c`):
+5. (Done) Hits (`games/halo/multiplayer/native/network_damage.c`):
    - A client deals no damage. What its own players' shots, grenades,
      melee and vehicles hit, it reports to the host (reliably), with the
      host's latest tick it had heard of when it made the report.
@@ -810,7 +810,7 @@ Unity's Netcode for Entities, lightyear, netfox and the Ares source):
 
 ## Testing
 
-`debug.network_test` (`port/linux/game/network_test.c`) hosts or joins a
+`debug.network_test` (`games/halo/multiplayer/native/network_test.c`) hosts or joins a
 game without the menus (in a team game the joining player takes the other
 team), and `debug.test_input` plays controller 1 with a scripted bot (or,
 `look:<seed>`, one that stands still, only turning and looking up and

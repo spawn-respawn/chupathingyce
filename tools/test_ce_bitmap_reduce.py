@@ -1,5 +1,5 @@
 """Checks how a 64 MB console starts a Custom Edition map's large bitmaps at
-their next level (port/linux/game/ce_bitmap_reduce.h, ce_repairs.c). The
+their next level (games/halo/compatibility/ce_bitmap_reduce.h, ce_repairs.c). The
 header is compiled alone with the build machine's C compiler and run on
 sample bitmaps: the DXT, P8 and 32-bit formats lose their top level (a
 2048x2048 one of more than 2 MB a level two), and one-level, cube, 3D and
@@ -14,7 +14,7 @@ from pathlib import Path
 import pytest
 
 ROOT = Path(__file__).resolve().parent.parent
-HEADER = ROOT / "port" / "linux" / "game" / "ce_bitmap_reduce.h"
+HEADER = ROOT / "games/halo/compatibility/ce_bitmap_reduce.h"
 
 # one bitmap per line on stdin: group type, interface drawn, then the 48
 # bytes as hex; out: the levels dropped and the 48 bytes after
@@ -242,7 +242,7 @@ def test_bits_match_bitmaps_c():
 
 
 def test_repairs_log_reduced_only_when_any():
-    text = (ROOT / "port" / "linux" / "game" / "ce_repairs.c").read_text()
+    text = (ROOT / "games/halo/compatibility/ce_repairs.c").read_text()
     log = re.search(r"static void ce_repairs_log\(.*?\n\}", text, re.S).group(0)
     assert re.search(r"if \(counts->bitmaps_reduced > 0\)\s*snprintf\(reduced", log)
     assert "without their top levels" not in log.split("error(_error_silent")[1]
@@ -252,5 +252,5 @@ def test_setting_is_the_xbox_s():
     text = (ROOT / "port" / "linux" / "src" / "port_config.c").read_text()
     assert re.search(r'\{ "console\.ce_reduce_bitmaps", _config_boolean, "true", NULL, _environment_value, '
                      r'_platform_xbox,', text)
-    repairs = (ROOT / "port" / "linux" / "game" / "ce_repairs.c").read_text()
+    repairs = (ROOT / "games/halo/compatibility/ce_repairs.c").read_text()
     assert 'platform_ce_alias && config_boolean("console.ce_reduce_bitmaps")' in repairs

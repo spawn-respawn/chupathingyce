@@ -19,14 +19,14 @@ CONTROLS = {
 
 
 def generated(control=None):
-    source = read('source/objects/objects.c')
+    source = read('games/halo/gameplay/objects/objects.c')
     marker = re.search(r"^static short objects_port_activating_structure_bsp_index = NONE;", source, re.M).group(0)
     code = marker + '\n' + '\n'.join(function(source, name) for name in (
         'object_pvs_set_camera_point', 'objects_port_set_activating_cluster', 'objects_get_activating_cluster_index'))
     if control:
         before, after, _ = CONTROLS[control]
         code = mutated(code, before, after)
-    config = enum_with(read('source/objects/objects.h'), '_pvs_activation_cluster') + '\n'
+    config = enum_with(read('games/halo/gameplay/objects/objects.h'), '_pvs_activation_cluster') + '\n'
     return (('config.inc', config), ('under_test.inc', code))
 
 

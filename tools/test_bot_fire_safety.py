@@ -28,7 +28,7 @@ def function(source, name):
 
 
 def run(cc, sanitize=False):
-    source = (ROOT / "source/features/bots/bots.c").read_text()
+    source = (ROOT / "games/halo/features/bots/bots.c").read_text()
     constants = "\n".join(line for line in source.splitlines()
                           if re.match(r"#define BOT_(FIRE_LANE_|GRENADE_SAFETY_|GRENADE_FUSE_|MAXIMUM_SPEED_)\w+ ", line))
     bodies = "\n\n".join(function(source, name) for name in NAMES)
@@ -41,9 +41,9 @@ def run(cc, sanitize=False):
         # (bot_control_weapon compares a checked non-negative short with
         # NUMBEROF's size_t, as the game's build allows)
         command = [cc, "-std=gnu89", "-Wall", "-Wextra", "-Werror", "-Wno-unused-function",
-                   "-Wno-sign-compare", "-I", str(ROOT / "source"), str(path),
-                   str(ROOT / "source/features/bots/bot_combat.c"),
-                   str(ROOT / "source/features/bots/bot_profile.c"), "-lm", "-o", str(executable)]
+                   "-Wno-sign-compare", "-I", str(ROOT / "source"), "-I", str(ROOT / "games/halo"), "-I", str(ROOT / "engine"), str(path),
+                   str(ROOT / "games/halo/features/bots/bot_combat.c"),
+                   str(ROOT / "games/halo/features/bots/bot_profile.c"), "-lm", "-o", str(executable)]
         if sanitize:
             command += ["-fsanitize=address,undefined", "-fno-omit-frame-pointer"]
         subprocess.run(command, check=True, timeout=60)

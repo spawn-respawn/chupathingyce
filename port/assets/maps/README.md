@@ -82,7 +82,7 @@ The fingerprint is the one a host sends as the map's version and a joining
 player's game compares: FNV-1a (32 bits) over the file's size (4 bytes,
 little endian) and 16 samples of at most 64 KB at `size / 16 * i` (the
 first at the start of the file), 1 in place of 0. `tools/xbox_mod_maps.py`
-computes it, and `port/linux/game/map_packs.c` the same.
+computes it, and `games/halo/compatibility/map_packs.c` the same.
 
 ## Adding a pack
 
@@ -91,6 +91,6 @@ computes it, and `port/linux/game/map_packs.c` the same.
    named by its `maplist.txt`.
 2. Add the pack to `packs` and the maps to `maps` in `xbox_mod_maps.json`,
    filling in what is known.
-3. `python3 tools/xbox_mod_maps.py` writes `port/linux/game/xbox_mod_maps.h`,
+3. `python3 tools/xbox_mod_maps.py` writes `games/halo/compatibility/xbox_mod_maps.h`,
    which the game is built with (`--check` tells whether it is current). Send
    both in one pull request.

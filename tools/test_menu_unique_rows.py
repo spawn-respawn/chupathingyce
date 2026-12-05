@@ -127,7 +127,7 @@ def test_chupathingy_lists_rows_unique(name, children, widgets):
 
 
 def xbox_added_rows():
-    source = (ROOT / "source/interface/ui_widget.c").read_text()
+    source = (ROOT / "games/halo/ui/ui_widget.c").read_text()
     match = re.search(r"ui_widget_setup_entry_label\(\s*short kind\)\s*\{(.*?)\n\}", source, re.S)
     assert match, "ui_widget.c has no ui_widget_setup_entry_label"
     return re.findall(r'L"([^"]+)"', match.group(1))
@@ -142,6 +142,6 @@ def test_xbox_profile_rows_unique():
 
 def test_xbox_rows_match_ui_widget():
     """the Xbox rows above are as many as ui_widget.c's SETUP_ENTRY_ROWS"""
-    source = (ROOT / "source/interface/ui_widget.c").read_text()
+    source = (ROOT / "games/halo/ui/ui_widget.c").read_text()
     match = re.search(r"SETUP_ENTRY_ROWS = (\d+)", source)
     assert match and int(match.group(1)) == len(XBOX_PROFILE_ROWS)

@@ -16,7 +16,7 @@ ROOT = Path(__file__).resolve().parent.parent
 NAME = "cache_file_tags_are_ce"
 GATE = "HALO_CUSTOM_EDITION"
 # where it is defined and declared, each under the gate itself
-OWN = {Path("source/cache/cache_files.c"), Path("source/cache/cache_files.h")}
+OWN = {Path("games/halo/assets/cache/cache_files.c"), Path("games/halo/assets/cache/cache_files.h")}
 
 DIRECTIVE = re.compile(r"^\s*#\s*(if|ifdef|ifndef|elif|else|endif)\b(.*)")
 

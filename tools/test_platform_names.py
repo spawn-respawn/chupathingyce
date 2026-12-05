@@ -10,7 +10,7 @@ DELTA_H = ROOT / "port/linux/include/delta.h"
 # files that may name several keys: the table itself, the icon font's build
 # (it maps its logo files to the registry's numbers), and Delta Stats' few
 # families (game_events.c: any platform it doesn't list counts as "other")
-ALLOWED = {"port/linux/include/delta.h", "tools/platform_icons_font.py", "port/linux/game/game_events.c"}
+ALLOWED = {"port/linux/include/delta.h", "tools/platform_icons_font.py", "games/halo/multiplayer/native/game_events.c"}
 # where a hand-written list is fine: tests and docs
 SKIPPED_PARTS = {"tests", "docs", "third_party", "build"}
 

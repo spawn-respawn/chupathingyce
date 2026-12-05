@@ -5,7 +5,7 @@
     =ENTER"), which showed a controller's buttons with the keyboard in use,
     in every menu set. Where the menus' prompts are drawn (the keyboard's
     key caps, or the Chupathingy menus' glyphs for any device: the same
-    rule as the footers' pictures, port/linux/game/menu_tags.c), the
+    rule as the footers' pictures, games/halo/ui/native/menu_tags.c), the
     picture is drawn without them and the prompts are drawn in their place.
   - A key cap wider than the picture it stands for (ENTER's, for A) moves
     every piece before it on its line left by as much (#1144), the pieces
@@ -17,10 +17,10 @@ import re
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
-KEYBOARD = (ROOT / "source" / "interface" / "virtual_keyboard.c").read_text(encoding="utf-8")
-WIDGET = (ROOT / "source" / "interface" / "ui_widget.c").read_text(encoding="utf-8")
-WIDGET_H = (ROOT / "source" / "interface" / "ui_widget.h").read_text(encoding="utf-8")
-TAGS = (ROOT / "port" / "linux" / "game" / "menu_tags.c").read_text(encoding="utf-8")
+KEYBOARD = (ROOT / "games/halo/ui/virtual_keyboard.c").read_text(encoding="utf-8")
+WIDGET = (ROOT / "games/halo/ui/ui_widget.c").read_text(encoding="utf-8")
+WIDGET_H = (ROOT / "games/halo/ui/ui_widget.h").read_text(encoding="utf-8")
+TAGS = (ROOT / "games/halo/ui/native/menu_tags.c").read_text(encoding="utf-8")
 
 
 def function(source, name):

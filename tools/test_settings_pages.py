@@ -2,7 +2,7 @@
 the setup screen's Settings follows too.
 
 The pages and their lines live in settings_rows.c alone: the Guide
-(port/linux/game/guide.c) and the setup screen (launcher.c) have no list of
+(games/halo/ui/native/guide.c) and the setup screen (launcher.c) have no list of
 their own. Every key a page names is a setting of port_config.c, and every
 row of settings_rows.c is a key of it. The setup screen's tabs are the
 pages but ABOUT, in their order, then its own."""
@@ -30,7 +30,7 @@ def config_keys():
 
 
 def test_one_list():
-    guide = (GAME / "guide.c").read_text()
+    guide = (ROOT / "games/halo/ui/native/guide.c").read_text()
     launcher = (SRC / "launcher.c").read_text()
     for source in (guide, launcher):
         assert "_lines[] =" not in source

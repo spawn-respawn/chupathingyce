@@ -1,4 +1,4 @@
-/* The client's spiral guard (source/game/game_time.c). A client whose
+/* The client's spiral guard (games/halo/gameplay/game_time.c). A client whose
    machine can't simulate 30 ticks a second (an original Xbox in a game of
    more than about 24 players) ran every tick a frame was due, up to a
    second's, and each frame took longer than the last: one frame a second

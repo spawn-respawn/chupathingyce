@@ -12,9 +12,9 @@ CASES = ['live-unit', 'wrong-type', 'none', 'deleted', 'reused']
 
 
 def generated(fault=None):
-    types = read('source/objects/object_types.h')
-    objects = read('source/objects/objects.h')
-    masks = re.search(r'word const hs_object_type_masks\[NUMBER_OF_HS_OBJECT_TYPES\]=\s*\{[^}]*\};', read('source/hs/hs.c'))
+    types = read('games/halo/gameplay/objects/object_types.h')
+    objects = read('games/halo/gameplay/objects/objects.h')
+    masks = re.search(r'word const hs_object_type_masks\[NUMBER_OF_HS_OBJECT_TYPES\]=\s*\{[^}]*\};', read('games/halo/campaign/hs/hs.c'))
     config = '\n'.join([
         enum_with(types, '_object_mask_all'),
         structure(objects, 'object_header_datum'),
@@ -23,10 +23,10 @@ def generated(fault=None):
     ]) + '\n'
     code = '\n'.join([
         'static ' + function(read('source/memory/data.c'), 'datum_try_and_get'),
-        'static ' + function(read('source/objects/objects.c'), 'object_try_and_get_and_verify_type'),
+        'static ' + function(read('games/halo/gameplay/objects/objects.c'), 'object_try_and_get_and_verify_type'),
         re.search(r'#define object_try_and_get\(index\).*', objects).group(0),
         'static struct object_datum *object_get(long index);',
-        function(read('source/hs/hs_runtime.c'), 'hs_evaluate_object_cast_up'),
+        function(read('games/halo/campaign/hs/hs_runtime.c'), 'hs_evaluate_object_cast_up'),
     ])
     if fault:
         code = mutated(code, *fault)

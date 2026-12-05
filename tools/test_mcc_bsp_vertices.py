@@ -18,7 +18,7 @@ import pytest
 from harness import function
 
 ROOT = Path(__file__).resolve().parents[1]
-GEOMETRY = ROOT / "port/linux/game/mcc_geometry.c"
+GEOMETRY = ROOT / "games/halo/compatibility/mcc_geometry.c"
 RASTERIZER = ROOT / "source/rasterizer/rasterizer_geometry.c"
 
 TEST = r'''
@@ -182,8 +182,8 @@ def test_bsp_material_repairs_before_compressing():
 def test_failed_mcc_load_returns_to_the_menus():
     """A refused BSP fails scenario_load quietly and main_new_map goes back to
     the menus with a message (mcc_main_load_failed), not the modal error."""
-    scenario = (ROOT / "source/scenario/scenario.c").read_text()
+    scenario = (ROOT / "games/halo/maps/scenario/scenario.c").read_text()
     assert re.search(r"mcc_cache_tags_loaded\(\) && old_structure_bsp_index == NONE\)\s*\{\s*"
                      r"error\(_error_silent, \"mcc: failed to load initial structure bsp", scenario)
-    main = function((ROOT / "source/main/main.c").read_text(), "main_new_map")
+    main = function((ROOT / "games/halo/main/main.c").read_text(), "main_new_map")
     assert main.index("mcc_main_load_failed(") < main.index('"game_load() failed."')

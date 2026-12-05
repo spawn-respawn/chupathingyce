@@ -13,9 +13,9 @@ import pytest
 
 ROOT = Path(__file__).resolve().parent.parent
 TEST_C = ROOT / "port" / "linux" / "tests" / "pause_leave_test.c"
-HANDLERS_C = ROOT / "source" / "interface" / "ui_widget_event_handler_functions.c"
-GLOBALS_C = ROOT / "source" / "networking" / "network_game_globals.c"
-GLOBALS_H = ROOT / "source" / "networking" / "network_game_globals.h"
+HANDLERS_C = ROOT / "games/halo/ui/ui_widget_event_handler_functions.c"
+GLOBALS_C = ROOT / "games/halo/multiplayer/networking/network_game_globals.c"
+GLOBALS_H = ROOT / "games/halo/multiplayer/networking/network_game_globals.h"
 
 
 def compiler():

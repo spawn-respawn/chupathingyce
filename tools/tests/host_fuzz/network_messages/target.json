@@ -7,7 +7,7 @@
     "source/memory/data_encoding.c",
     "source/memory/byte_swapping.c",
     {
-      "source": "source/networking/network_messages.c",
+      "source": "games/halo/multiplayer/networking/network_messages.c",
       "append": "tools/tests/host_fuzz/game_messages/messages_sizes.c"
     }
   ],

@@ -28,7 +28,7 @@ def compile_tool(work, sources):
 def ray_tool(tmp_path_factory):
     work = tmp_path_factory.mktemp("mcc-projectiles")
     implementation = "\n".join(line for line in
-        (ROOT / "port/linux/game/mcc_projectiles.c").read_text().splitlines()
+        (ROOT / "games/halo/compatibility/mcc_projectiles.c").read_text().splitlines()
         if not line.startswith("#include"))
     source = work / "test.c"
     source.write_text(r'''
@@ -170,7 +170,7 @@ def test_mcc_projectile_ray(ray_tool, case):
 
 
 def test_aim_assist_query_preserves_authored_zoom_rules(tmp_path):
-    text = (ROOT / "source/game/aim_assist.c").read_text()
+    text = (ROOT / "games/halo/gameplay/aim_assist.c").read_text()
     source = tmp_path / "query.c"
     source.write_text(r'''
 #include <stdio.h>

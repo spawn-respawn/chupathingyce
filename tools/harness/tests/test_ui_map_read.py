@@ -27,7 +27,7 @@ NEGATIVE_CONTROLS = {
 
 
 def generated(fault=None):
-    source = read("port/linux/game/menu_tags.c")
+    source = read("games/halo/ui/native/menu_tags.c")
     code = "".join("#define %s %d\n" % (name, constant(source, name)) for name in CONSTANTS)
     code += '#define UI_MAP_CACHE_FILE "z:\\\\cache002.map"\n'
     code += function(source, "ui_map_read")

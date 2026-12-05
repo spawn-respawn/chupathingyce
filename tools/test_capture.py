@@ -67,7 +67,7 @@ def test_no_picture_keeps_the_ask():
 
 
 def test_screenshot_toast_left_out():
-	guide = read(ROOT / "port" / "linux" / "game" / "guide.c")
+	guide = read(ROOT / "games/halo/ui/native/guide.c")
 	body = function_body(guide, "static void render_toast(")
 	assert "guide.toast_capture && capture_screenshot_wanted()" in body
 

@@ -19,7 +19,7 @@ CONTROLS = {
 
 
 def generated(control=None):
-    source = read('source/networking/network_client_manager.c')
+    source = read('games/halo/multiplayer/networking/network_client_manager.c')
     listening = re.search(r"^static struct\s*\{[^}]*\} network_game_client_listening;", source, re.M).group(0)
     code = '#define NETWORK_GAME_CLIENT_STALL_MILLISECONDS %d\n' % \
         constant(source, 'NETWORK_GAME_CLIENT_STALL_MILLISECONDS') + listening + '\n' + \
@@ -28,7 +28,7 @@ def generated(control=None):
     if control:
         before, after, _ = CONTROLS[control]
         code = mutated(code, before, after)
-    config = enum_with(read('source/interface/ui_widget.h'), '_error_network_trouble_is_brewing') + '\n'
+    config = enum_with(read('games/halo/ui/ui_widget.h'), '_error_network_trouble_is_brewing') + '\n'
     return (('config.inc', config), ('under_test.inc', code))
 
 

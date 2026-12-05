@@ -85,7 +85,7 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('--cc', default='clang')
     args = parser.parse_args()
-    main_source = (ROOT / 'source/main/main.c').read_text()
+    main_source = (ROOT / 'games/halo/main/main.c').read_text()
     unit = PRELUDE
     for name in ('main_save_map_safe', 'main_save_map_no_timeout', 'main_save_map_private'):
         unit += function(main_source, name)

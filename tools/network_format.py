@@ -51,9 +51,17 @@ def items(root=None):
     """the wire format's items, name to value (of this tree, or the source
     tree at root)"""
     ROOT = Path(root) if root else globals()["ROOT"]
-    paths = sorted((ROOT / "port/linux/game").glob("network_*.[ch]"))
-    paths += sorted((ROOT / "port/linux/game").glob("map_share*.[ch]"))
-    paths += [ROOT / "source/networking/network_messages.c", ROOT / "source/networking/network_messages.h"]
+    native = ROOT / "games/halo/multiplayer/native"
+    port = ROOT / "port/linux/game"
+    moved = list(native.glob("network_*.[ch]"))
+    paths = sorted([*moved, *(path for path in port.glob("network_*.[ch]")
+                              if not (native / path.name).is_file())])
+    sharing = ROOT / "games/halo/maps/sharing"
+    paths += sorted((sharing if sharing.is_dir() else ROOT / "port/linux/game").glob("map_share*.[ch]"))
+    networking = ROOT / "games/halo/multiplayer/networking"
+    if not networking.is_dir():
+        networking = ROOT / "source/networking"
+    paths += [networking / f"network_messages.{suffix}" for suffix in ("c", "h")]
     texts = [re.sub(r"/\*.*?\*/|//[^\n]*", " ", path.read_text(encoding="latin-1"), flags=re.S) for path in paths]
     everything = "\n".join(texts)
     result, structs = {}, {}
@@ -106,7 +114,7 @@ def items(root=None):
         if not found:
             if headers is None:
                 headers = "\n".join(re.sub(r"/\*.*?\*/|//[^\n]*", " ", path.read_text(encoding="latin-1"), flags=re.S)
-                                    for root in ("source", "port/linux/include", "port/linux/game", "port/linux/src")
+                                    for root in ("source", "games/halo", "port/linux/include", "port/linux/game", "port/linux/src")
                                     for path in sorted((ROOT / root).rglob("*.h")))
             found = re.findall(pattern, headers, re.M)
         if not found:

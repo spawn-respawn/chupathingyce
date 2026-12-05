@@ -1,5 +1,5 @@
 /* network_messages_test.c: encodes every network game message through the
-game's packet table (source/networking/network_messages.c and
+game's packet table (games/halo/multiplayer/networking/network_messages.c and
 source/memory/data_*.c, linked as built) and prints the bytes each gives the
 wire, then decodes the pregame server messages into buffers of exactly their
 structure's size. tools/test_network_messages.py builds it with

@@ -1,7 +1,7 @@
 """Whether an OpenSauce map loads in the network session played now, through
-the real wiring: port/linux/game/opensauce_session.c (the session, from the
-network game's server or client), port/linux/game/opensauce_maps.c (the
-refusal) and port/linux/game/network_rules.c (which hosts are on the LAN),
+the real wiring: games/halo/compatibility/opensauce_session.c (the session, from the
+network game's server or client), games/halo/compatibility/opensauce_maps.c (the
+refusal) and games/halo/multiplayer/native/network_rules.c (which hosts are on the LAN),
 compiled together through the 64-bit builds' rewrite of long. What stands in
 is what the menus and internet play hold: the game's server and client, the
 hosted game's p2p_set_hosting_allowed (as System Link's Create Game, Online
@@ -382,22 +382,23 @@ def session(tmp_path_factory):
         rewrite(stubs / name, work / name)
     for header in ("opensauce.h", "opensauce_maps.h", "opensauce_mod_sets.h", "opensauce_survey.h", "spv3_mode.h"):
         rewrite(ROOT / "port/linux/include" / header, work / header)
-    rewrite(ROOT / "source/bungie_net/network/transport.h", work / "bungie_net/network/transport.h")
+    rewrite(ROOT / "games/halo/multiplayer/bungie_net/network/transport.h", work / "bungie_net/network/transport.h")
     rewrite(ROOT / "source/memory/byte_swapping.h", work / "memory/byte_swapping.h")
-    rewrite(ROOT / "port/linux/game/network_rules.h", work / "network_rules.h")
+    rewrite(ROOT / "games/halo/multiplayer/native/network_rules.h", work / "network_rules.h")
     rewrite(ROOT / "port/linux/include/halo_map_families.h", work / "halo_map_families.h")
-    # (opensauce_session.c's p2p.h is ../src/p2p.h, beside its folder)
-    rewrite(ROOT / "port/linux/src/p2p.h", work / "src/p2p.h")
-    rewrite(ROOT / "port/linux/game/opensauce_session.c", work / "game/opensauce_session.c")
-    rewrite(ROOT / "port/linux/game/opensauce_maps.c", work / "opensauce_maps.c")
-    rewrite(ROOT / "port/linux/game/opensauce_mod_sets.c", work / "opensauce_mod_sets.c")
+    session_source = Path("games/halo/compatibility/opensauce_session.c")
+    for path in ("port/linux/src/p2p.h", "src/p2p.h"):
+        rewrite(ROOT / "port/linux/src/p2p.h", work / path)
+    rewrite(ROOT / session_source, work / session_source)
+    rewrite(ROOT / "games/halo/compatibility/opensauce_maps.c", work / "opensauce_maps.c")
+    rewrite(ROOT / "games/halo/compatibility/opensauce_mod_sets.c", work / "opensauce_mod_sets.c")
     binary = work / "session"
     command = [cc, "-std=gnu99", "-Wall", "-Werror", "-Wno-unused-function", "-Wno-format",
                "-Wno-unused-parameter", "-DHALO_CUSTOM_EDITION", "-DHALO_MAP_LIST", "-DHALO_64BIT",
                "-DHALO_GAME_BROWSER", "-g", "-I", str(work), str(work / "harness.c"),
-               str(work / "game/opensauce_session.c"), str(work / "opensauce_maps.c"),
+               str(work / session_source), str(work / "opensauce_maps.c"),
                str(work / "opensauce_mod_sets.c"),
-               str(ROOT / "port/linux/game/network_rules.c"), "-o", str(binary)]
+               str(ROOT / "games/halo/multiplayer/native/network_rules.c"), "-o", str(binary)]
     sanitized = command + ["-fsanitize=address,undefined", "-fno-sanitize-recover=all"]
     if subprocess.run(sanitized, capture_output=True).returncode != 0:
         build = subprocess.run(command, capture_output=True, text=True)
@@ -548,7 +549,7 @@ def test_host_drops_machines_without_delta():
     handshake's window is over, with the protocol's own refusal; a Delta
     machine stays and checks its file itself. Nothing new on the legacy
     wire"""
-    source = (ROOT / "source/networking/network_server_manager.c").read_text(encoding="utf-8")
+    source = (ROOT / "games/halo/multiplayer/networking/network_server_manager.c").read_text(encoding="utf-8")
     only = _function(source, "static boolean network_game_server_delta_only(")
     assert "opensauce_maps_host_needs_delta(server->game.map.name)" in only
     refusals = _function(source, "static void network_game_server_delta_refusals(")
@@ -570,18 +571,18 @@ def test_client_and_load_wiring():
     """the map's check asks the rule with its scenario type and keeps a wait
     from being refused for good; a copy that differs from the host's says
     which file is needed; a joined game that can't load says it too"""
-    checks = (ROOT / "port/linux/game/ce_map_checks.c").read_text(encoding="utf-8")
+    checks = (ROOT / "games/halo/compatibility/ce_map_checks.c").read_text(encoding="utf-8")
     assert "opensauce_maps_online_rule(map_name, opensauce_flags, ce_map_multiplayer(file), &session)" in checks
     assert 'ce_refusal_explain("You need %.*s (this exact version).", ce_map_file_name_length(map_name), map_name);' \
         in checks
-    open_map = _function((ROOT / "source/cache/cache_files_windows.c").read_text(encoding="utf-8"),
+    open_map = _function((ROOT / "games/halo/assets/cache/cache_files_windows.c").read_text(encoding="utf-8"),
                          "static boolean ce_map_open(")
     retry = open_map.index("if (ce_map_refusal_retry())")
     assert retry < open_map.index("strncpy(ce_refused_map_name, map_name, sizeof(ce_refused_map_name) - 1);", retry)
     peer = (ROOT / "port/linux/src/delta_peer_game.c").read_text(encoding="utf-8")
     client = _function(peer, "static void client_map(void)")
     assert 'snprintf(message, sizeof(message), "You need %.63s (this exact version).", theirs.name);' in client
-    manager = _function((ROOT / "source/networking/network_game_manager.c").read_text(encoding="utf-8"),
+    manager = _function((ROOT / "games/halo/multiplayer/networking/network_game_manager.c").read_text(encoding="utf-8"),
                         "static void network_game_map_load_failed(")
     assert "opensauce_maps_join_refusal(" in manager
 

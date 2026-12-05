@@ -13,25 +13,35 @@ import sys
 from pathlib import Path
 from types import SimpleNamespace
 
-import tools.features as features
 from tools import ninja_syntax
-from tools.android_build import android_configure_inputs, generate_android_build
-from tools.android64_build import android64_configure_inputs, generate_android64_build
 from tools.console_build import (GAME_ROOT, add_console_arguments, console_configure_inputs, load_console_port,
                                  relative)
-from tools.linux_build import generate_linux_build, linux_configure_inputs
-from tools.linux64_build import generate_linux64_build, linux64_configure_inputs
-from tools.macos_build import generate_macos_build, macos_configure_inputs
-from tools.server_build import generate_server_build, server_configure_inputs
-from tools.unix64_build import generate_unix64_build, unix64_configure_inputs, unix_host
-from tools.update_sign import header_keys
-from tools.version import commit_inputs, release_build
-from tools.windows_build import generate_windows_build, windows_configure_inputs
+from tools.engine_build import engine_configure_inputs, generate_engine_build
 
-# the console ports (--console-port), whose own options join the others
-console_arguments = argparse.ArgumentParser(add_help=False)
-console_arguments.add_argument("--console-port", type=Path, action="append", default=[])
-console_ports = [load_console_port(directory) for directory in console_arguments.parse_known_args()[0].console_port]
+# Read the build mode first: console ports contribute their own arguments,
+# and the engine-only build does not load Halo feature manifests.
+bootstrap = argparse.ArgumentParser(add_help=False)
+bootstrap.add_argument("--console-port", type=Path, action="append", default=[])
+bootstrap.add_argument("--engine-only", action="store_true")
+build_mode, _ = bootstrap.parse_known_args()
+if build_mode.engine_only and build_mode.console_port:
+    bootstrap.error("--engine-only cannot be combined with --console-port")
+
+if not build_mode.engine_only:
+    # Some platform generators read Halo asset manifests on import.
+    import tools.features as features
+    from tools.android_build import android_configure_inputs, generate_android_build
+    from tools.android64_build import android64_configure_inputs, generate_android64_build
+    from tools.linux_build import generate_linux_build, linux_configure_inputs
+    from tools.linux64_build import generate_linux64_build, linux64_configure_inputs
+    from tools.macos_build import generate_macos_build, macos_configure_inputs
+    from tools.server_build import generate_server_build, server_configure_inputs
+    from tools.unix64_build import generate_unix64_build, unix64_configure_inputs, unix_host
+    from tools.update_sign import header_keys
+    from tools.version import commit_inputs, release_build
+    from tools.windows_build import generate_windows_build, windows_configure_inputs
+
+console_ports = [load_console_port(directory) for directory in build_mode.console_port]
 # (run from outside the game's tree, a console repository's root: the
 # console's targets only, the desktop builds' paths being the game's own)
 console_only = relative(GAME_ROOT) != Path(".")
@@ -41,6 +51,9 @@ if console_only and not console_ports:
 
 # arguments
 parser = argparse.ArgumentParser()
+parser.add_argument("--engine-only", action="store_true", help="skip Halo and build the standalone engine")
+parser.add_argument("--room-sdl-prefix", type=Path, metavar="DIR",
+                    help="enable the room-demo target with a native SDL3 installation (macOS/Linux)")
 parser.add_argument(
     "--linux-cc",
     metavar="BINARY",
@@ -65,7 +78,8 @@ parser.add_argument(
     help="every build (Linux, Windows, macOS, Android; always the server's): the game list and server browser of stats.chupathingy.org "
     "(HALO_GAME_BROWSER; port/linux/src/browser.c); on unless --no-game-browser",
 )
-features.add_arguments(parser)
+if not build_mode.engine_only:
+    features.add_arguments(parser)
 parser.add_argument(
     "--macos-metal",
     action=argparse.BooleanOptionalAction,
@@ -102,7 +116,7 @@ parser.add_argument(
     action=argparse.BooleanOptionalAction,
     default=False,
     help="the 32-bit Linux desktop build (ninja linux): Project Ark, an early mode (HALO_ARK; "
-    "port/linux/game/ark_mode.c and port/linux/game/ark), built in only with --ark; without it every unit "
+    "port/linux/game/ark_mode.c and games/halo/compatibility/ark), built in only with --ark; without it every unit "
     "is as it is without the mode",
 )
 parser.add_argument(
@@ -183,10 +197,16 @@ for port in console_ports:
     if hasattr(port.module, "add_arguments"):
         port.module.add_arguments(parser.add_argument_group(f"{port.name} ({port.root})"))
 args = parser.parse_args()
+if args.room_sdl_prefix:
+    if console_only or sys.platform not in ("darwin", "linux"):
+        parser.error("--room-sdl-prefix requires a native macOS or Linux checkout")
+    args.room_sdl_prefix = args.room_sdl_prefix.resolve()
+    if not (args.room_sdl_prefix / "include/SDL3/SDL.h").is_file():
+        parser.error("--room-sdl-prefix must contain include/SDL3/SDL.h")
 
 # (a release's build updates itself, so it must check the updates'
 # signatures: never one whose update keys are all zero)
-if release_build() and not header_keys():
+if not args.engine_only and release_build() and not header_keys():
     sys.exit("configure.py: HALO_RELEASE_BUILD=1, but port/linux/src/update_key.h has no update key "
              "(all zero): a release build would install unsigned updates")
 
@@ -197,7 +217,7 @@ sln = SimpleNamespace(
     compiler_launcher=args.compiler_launcher,
     port_release=args.release,
     game_browser=args.game_browser,
-    **features.selection(args),
+    **({} if args.engine_only else features.selection(args)),
     console_limits=args.console_limits,
     window_rebase=args.window_rebase,
     ark=args.ark,
@@ -242,6 +262,8 @@ n.variable("python", f'"{sys.executable}"')
 n.newline()
 
 if not console_only:
+    generate_engine_build(n, sln.build_dir, sln.compiler_launcher, args.room_sdl_prefix)
+if not console_only and not args.engine_only:
     # (the Linux targets are Linux's: the other Unix hosts' are their own,
     # `ninja freebsd64`: tools/unix64_build.py)
     if unix_host() is None:
@@ -269,7 +291,9 @@ n.build(
     implicit=[
         configure_script,
         relative(GAME_ROOT / "tools" / "ninja_syntax.py"),
-        *([] if console_only else [
+        *([] if console_only else engine_configure_inputs()),
+        relative(GAME_ROOT / "tools" / "source_layout.py"),
+        *([] if console_only or args.engine_only else [
             Path("tools/features.py"),
             *features.manifests(),
             features.FEATURES_DIR,
@@ -285,7 +309,7 @@ n.build(
         ]),
         *(console_configure_inputs(console_ports) if console_ports else []),
         # (the commit the builds record: tools/version.py)
-        *commit_inputs(),
+        *([] if args.engine_only else commit_inputs()),
     ],
 )
 n.newline()
@@ -293,10 +317,14 @@ n.newline()
 # the build for this computer, where it could be generated (the Windows
 # build is left out when SDL cannot be fetched, for instance), or a console
 # repository's own port
-default = ("windows" if is_windows() else "macos" if sys.platform == "darwin"
-           else unix_host().name if unix_host() else "linux")
 if console_only:
     default = console_ports[0].name
+elif args.engine_only:
+    default = "engine"
+else:
+    host = unix_host()
+    default = ("windows" if is_windows() else "macos" if sys.platform == "darwin"
+               else host.name if host else "linux")
 if f"\nbuild {default}: " in out.getvalue():
     n.comment("Default rule: the build for this computer")
     n.default(default)

@@ -1,4 +1,4 @@
-"""A host holds late joiners until the next game, within limits (port/linux/game/late_join.c)."""
+"""A host holds late joiners until the next game, within limits (games/halo/multiplayer/native/late_join.c)."""
 import re
 import sys
 from pathlib import Path
@@ -20,7 +20,7 @@ CONTROLS = {
 
 
 def generated(control=None):
-    source = read('port/linux/game/late_join.c')
+    source = read('games/halo/multiplayer/native/late_join.c')
     constants = re.search(r"^enum\n\{.*?^\};", source, re.M | re.S).group(0)
     globals_ = re.search(r"^static struct\n\{.*?^\} late_join;", source, re.M | re.S).group(0)
     code = '\n'.join([constants, globals_] + [function(source, name) for name in (

@@ -1,4 +1,4 @@
-"""Compile Stubbs mode's region rows (port/linux/game/stubbs_regions.c) and check them.
+"""Compile Stubbs mode's region rows (games/halo/compatibility/stubbs/stubbs_regions.c) and check them.
 
 An object's sixteen region permutations live beside the datum in Stubbs mode,
 and the datum's eight are a copy of the first eight. A checkpoint revert or a
@@ -117,7 +117,7 @@ def main():
     if not cc:
         print("no C compiler")
         return 1
-    game_state = (ROOT / "source/saved games/game_state.c").read_text(encoding="latin-1")
+    game_state = (ROOT / "games/halo/campaign/saved games/game_state.c").read_text(encoding="latin-1")
     procs = game_state[game_state.index("after_load_procs[] ="):]
     procs = procs[:procs.index("};")]
     ok = "stubbs_regions_forget" in procs
@@ -134,7 +134,7 @@ def main():
         exe = work / "regions"
         subprocess.run(
             [cc, "-std=gnu99", "-w", "-I", str(work),
-             str(work / "driver.c"), str(ROOT / "port/linux/game/stubbs_regions.c"), "-o", str(exe)],
+             str(work / "driver.c"), str(ROOT / "games/halo/compatibility/stubbs/stubbs_regions.c"), "-o", str(exe)],
             check=True)
         run = subprocess.run([str(exe)], capture_output=True, text=True)
         print(run.stdout, end="")

@@ -47,10 +47,10 @@ def lists_code():
 
 
 def under_test(fault=None):
-    enums = enum_with(read("source/objects/object_types.h"), "_object_type_biped") + "\n"
-    enums += enum_with(read("source/physics/collisions.h"), "_collision_test_objects_bit") + "\n"
+    enums = enum_with(read("games/halo/gameplay/objects/object_types.h"), "_object_type_biped") + "\n"
+    enums += enum_with(read("games/halo/physics/collisions.h"), "_collision_test_objects_bit") + "\n"
     enums += ("#define MAXIMUM_CLUSTERS_PER_STRUCTURE "
-              f"{constant(read('source/structures/structures.h'), 'MAXIMUM_CLUSTERS_PER_STRUCTURE')}\n")
+              f"{constant(read('games/halo/structures/structures.h'), 'MAXIMUM_CLUSTERS_PER_STRUCTURE')}\n")
     code = lists_code()
     return (("enums.inc", enums), ("under_test.inc", mutated(code, *fault) if fault else code))
 
@@ -71,7 +71,7 @@ def test_negative_control(control):
 def test_partition_counts_each_cluster_change():
     """Joining a cluster, leaving it and every forgetting (a game state loaded, a new map, a copy) count a change to
     the cluster's list; only the desktop builds keep the counts."""
-    partitions = lf(read("source/structures/cluster_partitions.c"))
+    partitions = lf(read("games/halo/structures/cluster_partitions.c"))
     changed = "cluster_partition_port_cluster_changed(partition, cluster_index);"
     for name in ("cluster_partition_reconnect", "cluster_partition_disconnect", "cluster_partition_port_forget"):
         body = function(partitions, name)
@@ -91,7 +91,7 @@ def test_partition_counts_each_cluster_change():
 def test_vector_loop_walks_the_list():
     """Collision's vector loop takes the list when there is one and the cluster's own list when not, and tests each
     object as before; a console walks the cluster's list."""
-    collisions = lf(read("source/physics/collisions.c"))
+    collisions = lf(read("games/halo/physics/collisions.c"))
     call = "object_bounds_cache_cluster_objects((short)cluster_index, flags, &cached_count)"
     loop = collisions[collisions.index(call):]
     loop = loop[:loop.index("object_test_vector(")]

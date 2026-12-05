@@ -14,8 +14,8 @@ import pytest
 ROOT = Path(__file__).resolve().parent.parent
 INCLUDE = ROOT / "port" / "linux" / "include"
 FEATURES_H = INCLUDE / "halo_console_features.h"
-SERVER_C = ROOT / "source" / "networking" / "network_server_manager.c"
-GAME_C = ROOT / "source" / "networking" / "network_game_manager.c"
+SERVER_C = ROOT / "games/halo/multiplayer/networking/network_server_manager.c"
+GAME_C = ROOT / "games/halo/multiplayer/networking/network_game_manager.c"
 DELTA_PEER_GAME_C = ROOT / "port" / "linux" / "src" / "delta_peer_game.c"
 
 

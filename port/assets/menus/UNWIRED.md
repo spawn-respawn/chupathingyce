@@ -1,7 +1,7 @@
 # Menu functions that are not wired yet
 
 The PC version's menus (`ce/`, from `tools/ce_menus.py`) run functions of the game's. These do nothing
-yet (`port/linux/game/menu_functions.c`), so what they fill in (lists, values) is empty, and what they
+yet (`games/halo/ui/native/menu_functions.c`), so what they fill in (lists, values) is empty, and what they
 do (save a setting, join a game) does not happen; the screens open and close as the PC version's.
 
 - The PC version's own functions, which the Xbox's game has not.

@@ -8,7 +8,7 @@ import pytest
 sys.path.insert(0, str(Path(__file__).resolve().parents[2]))
 from harness import CHECK_FAILED, build, enum_with, function, mutated, read, run, structure  # noqa: E402
 
-SOURCE = 'source/interface/ui_widget_game_data_input_functions.c'
+SOURCE = 'games/halo/ui/ui_widget_game_data_input_functions.c'
 CONTROLS = {
     # the row never added: the Chupathingy menus' list is the Xbox's
     'no-row': ([('\t\tif (direct_ip_row)\n\t\t{\n\t\t\tdisplayed_servers[displayed_server_count] = NULL;',
@@ -24,7 +24,7 @@ CONTROLS = {
 
 def generated(control=None):
     source = read(SOURCE)
-    instance = read('source/interface/ui_widget_instance.h')
+    instance = read('games/halo/ui/ui_widget_instance.h')
     update = function(source, 'server_list_menu_update')
     if control:
         for before, after in CONTROLS[control][0]:
@@ -36,7 +36,7 @@ def generated(control=None):
         enum_with(source, '_network_game_platform_xbox,'),
         enum_with(source, '_multiplayer_game_text_string_captures = 22'),
         enum_with(source, '_multiplayer_game_bitmap_ctf = 0'),
-        enum_with(read('source/game/game_engine.h'), 'game_engine_bomb,'),
+        enum_with(read('games/halo/multiplayer/game_engine.h'), 'game_engine_bomb,'),
         structure(source, 'network_advertised_game'),
         structure(instance, 'widget_animation_data'),
         structure(instance, 'widget_instance').replace('ui_widget_animation_data', 'widget_animation_data'),

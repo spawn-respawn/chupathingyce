@@ -13,11 +13,11 @@ from pathlib import Path
 import pytest
 
 ROOT = Path(__file__).resolve().parent.parent
-MESSAGES_H = ROOT / "source/networking/network_messages.h"
-MESSAGES_C = ROOT / "source/networking/network_messages.c"
-SERVER_MANAGER_C = ROOT / "source/networking/network_server_manager.c"
-DISTRIBUTED_H = ROOT / "port/linux/game/network_distributed.h"
-DISTRIBUTED_C = ROOT / "port/linux/game/network_distributed.c"
+MESSAGES_H = ROOT / "games/halo/multiplayer/networking/network_messages.h"
+MESSAGES_C = ROOT / "games/halo/multiplayer/networking/network_messages.c"
+SERVER_MANAGER_C = ROOT / "games/halo/multiplayer/networking/network_server_manager.c"
+DISTRIBUTED_H = ROOT / "games/halo/multiplayer/native/network_distributed.h"
+DISTRIBUTED_C = ROOT / "games/halo/multiplayer/native/network_distributed.c"
 
 
 def compiler():
@@ -38,7 +38,7 @@ def test_rules(tmp_path, defines):
     binary = tmp_path / "network_rules_test"
     build = subprocess.run(
         [cc, "-std=c11", "-Wall", "-Wextra", "-Werror", "-O1", *defines,
-         str(ROOT / "port/linux/tests/network_rules_test.c"), str(ROOT / "port/linux/game/network_rules.c"),
+         str(ROOT / "port/linux/tests/network_rules_test.c"), str(ROOT / "games/halo/multiplayer/native/network_rules.c"),
          "-o", str(binary)],
         capture_output=True, text=True)
     assert build.returncode == 0, build.stdout + build.stderr
@@ -88,7 +88,7 @@ def test_keep_alive_is_sent_zero_and_taken_whatever_it_says():
     value and ignores it (an older sender's last two bytes were its stack)"""
     server = SERVER_MANAGER_C.read_text(encoding="utf-8")
     assert "struct message_server_pregame_keep_alive message_packet = { 0 };" in server
-    client = (ROOT / "source/networking/network_client_message_handler.c").read_text(encoding="utf-8")
+    client = (ROOT / "games/halo/multiplayer/networking/network_client_message_handler.c").read_text(encoding="utf-8")
     handler = client[client.index("static boolean network_game_client_handle_message_server_pregame_keep_alive(\n"):]
     handler = handler[:handler.index("network_game_client_handle_message_server_postgame_keep_alive")]
     assert "keep_alive.unused" not in handler
@@ -127,7 +127,7 @@ def test_shield_effects_are_message_91():
 def test_settings_record_by_the_hosts_version():
     """the client takes the record's size by the host's version, makes a newer
     record the older layout, and leaves a game of OpenCE's own game types"""
-    source = (ROOT / "source/networking/network_client_message_handler.c").read_text(encoding="utf-8")
+    source = (ROOT / "games/halo/multiplayer/networking/network_client_message_handler.c").read_text(encoding="utf-8")
     piece = source[source.index("static boolean network_game_client_receive_game_settings_piece("):]
     piece = piece[:piece.index("\n}\n")]
     # (the host's version; the host's own machine's, told none, the number it announces)
@@ -137,7 +137,7 @@ def test_settings_record_by_the_hosts_version():
     assert "global_network_game_server_get() != NULL, (unsigned int)delta_legacy_announce()" in \
         helper[:helper.index("\n}\n")]
     # (and its version is never noted from a record: it stays the announced one)
-    manager = (ROOT / "source/networking/network_client_manager.c").read_text(encoding="utf-8")
+    manager = (ROOT / "games/halo/multiplayer/networking/network_client_manager.c").read_text(encoding="utf-8")
     assert "network_game_client_joined_version == 0xFFFF && !global_network_game_server_get()" in manager
     assert "network_rules_settings_fold(" in piece and "network_rules_extended_options_sanitize(" in piece
     # (a newer version's layout from the table: the options' bytes by the
@@ -169,7 +169,7 @@ def test_elevator_carry_of_the_tick_is_for_network_games_only():
     """a local game (campaign, single player, film) carries an elevator's
     riders as the game always did; the tick's own carry is sampled and applied
     only in a network game, host or client"""
-    source = (ROOT / "source/devices/device_machines.c").read_text(encoding="utf-8")
+    source = (ROOT / "games/halo/gameplay/devices/device_machines.c").read_text(encoding="utf-8")
     networked = source[source.index("boolean machine_elevator_networked("):]
     networked = networked[:networked.index("\n}")]
     assert "_game_connection_network_client" in networked and "_game_connection_network_server" in networked
@@ -184,7 +184,7 @@ def test_elevator_carry_of_the_tick_is_for_network_games_only():
     assert legacy.index("machine_elevator_carry_riders") < legacy.index("_device_position_changed_bit")
     # objects.c samples through the same gate (the sample is refused locally)
     assert "machine_elevator_sample(object_index, &elevator_sample)" in \
-        (ROOT / "source/objects/objects.c").read_text(encoding="utf-8")
+        (ROOT / "games/halo/gameplay/objects/objects.c").read_text(encoding="utf-8")
 
 
 def _function(source, name):
@@ -223,7 +223,7 @@ def test_epoch_glue_uses_the_rules():
     assert boundary.index("distributed_batches_flush();") < boundary.index("network_rules_epoch_next(")
     assert "network_rules_revert_boundary_to(" in boundary
     assert "distributed_machine_ready[machine_index] = FALSE;" in _function(source, "void network_distributed_machine_gone")
-    manager = (ROOT / "source/networking/network_server_manager.c").read_text(encoding="utf-8")
+    manager = (ROOT / "games/halo/multiplayer/networking/network_server_manager.c").read_text(encoding="utf-8")
     assert "network_distributed_machine_gone(client->machine_index);" in \
         _function(manager, "boolean network_game_server_remove_client_machine_from_game")
     # (the unit state reader checks its length against the rules' walk)
@@ -237,7 +237,7 @@ def test_join_paths_know_the_hosts_number():
     alone (no advertisement) sends the plain request, and once more with the
     newest version word after a silence; the host's own machine sends the
     word of the number it announces"""
-    manager = (ROOT / "source/networking/network_client_manager.c").read_text(encoding="utf-8")
+    manager = (ROOT / "games/halo/multiplayer/networking/network_client_manager.c").read_text(encoding="utf-8")
     invite = _function(manager, "long network_game_client_join_invite_host")
     assert "struct network_advertised_game *game = &client->available_games[game_index];" in invite
     assert "network_game_client_initiate_join_game(client, game, &join_parameters, &address)" in invite

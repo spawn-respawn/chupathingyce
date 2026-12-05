@@ -12,12 +12,11 @@ it changed nothing:
   resampler, mcc_vorbis.c's decode) give the same samples as before on
   tools/tests/vorbis's files, whole, cut short and with bytes changed;
 - the desktop mixer's Xbox ADPCM decoder (dsound_sdl.c) and MCC's IMA coder
-  (mcc_audio.c) give the same samples and codes as before, and their step
-  tables are the retail game's (source/sound/ima_adpcm.c).
+  (mcc_audio.c) give the same samples and codes as before. Bungie's ADPCM
+  adapter also keeps its high-nibble-first format and resumable decode.
 
-Where the cleanup gives a piece one home (content_sha256.c, content_vorbis.c,
-content_audio.c in port/linux/game: #1763, #1766, #1767), the builds take it
-when it is there, and the figures stay as they are.
+The sample codec lives in engine/audio/ima_adpcm.c; the golden figures
+cover all three audio adapters.
 
 Needs a C compiler (clang or cc). The figures were taken from the code as it
 was before the cleanup; a change to them is a change in what players hear or
@@ -83,8 +82,9 @@ def build(name, arguments, source=DRIVER):
     (folder() / "prelude.h").write_text(PRELUDE)
     arguments = [str(folder() / "prelude.h") if word == "@PRELUDE@" else word for word in arguments]
     cc = compiler()
-    if not cc:
+    if cc is None:
         skip("no C compiler")
+        raise AssertionError("skip returned")
     binary = folder() / name
     if not binary.exists():
         result = subprocess.run([cc, "-std=gnu11", "-O1", "-ffp-contract=off", "-o", str(binary), str(source), *arguments, "-lm",
@@ -309,7 +309,7 @@ def vorbis_lines():
 def test_vorbis_decoders_give_the_same_samples():
     got = vorbis_lines().splitlines()
     want = VORBIS_GOLDEN.splitlines()
-    differ = [f"{a}  (was {b})" for a, b in zip(got, want) if a != b]
+    differ = [f"{a}  (was {b})" for a, b in zip(got, want, strict=False) if a != b]
     assert not differ and len(got) == len(want), "\n".join(differ[:20]) or f"{len(got)} lines, {len(want)} kept"
 
 
@@ -332,27 +332,20 @@ def adpcm_code():
     """the mixer's decoder (from its tables to decode_adpcm) and MCC's IMA
     coder (from struct mcc_ima to mcc_ima_quantize), cut out of their files"""
     mixer = (SRC / "dsound_sdl.c").read_text()
-    mcc = (GAME / "mcc_audio.c").read_text()
-    code = ["#define XBOX_ADPCM_BLOCK_BYTES 36", "#define XBOX_ADPCM_BLOCK_SAMPLES 64",
-            "#define CEILING(n, ceiling) ((n) > (ceiling) ? (ceiling) : (n))",
-            "#define PIN(n, floor, ceiling) ((n) < (floor) ? (floor) : CEILING((n), (ceiling)))"]
-    start = mixer.index("/* ---------- decoding")
-    code.append(mixer[start:mixer.index("/* Xbox ADPCM: per block", start)])
+    mcc = (ROOT / "games/halo/compatibility/mcc_audio.c").read_text()
+    code = ['#include "audio/ima_adpcm.h"']
+    code.extend(line for line in mixer.splitlines() if line.startswith("#define XBOX_ADPCM_BLOCK_"))
     code.append(function(mixer, "decode_adpcm"))
     start = mcc.index("struct mcc_ima {")
     code.append(mcc[start:mcc.index("static int mcc_ima_advance", start)])
     code.append(function(mcc, "mcc_ima_advance"))
     code.append(function(mcc, "mcc_ima_quantize"))
-    if CONTENT_AUDIO.exists():
-        code.insert(0, '#include "content_audio.h"')
     return "\n".join(code)
 
 
-# the one IMA ADPCM table and step, once they are there (#1767): the mixer's
-# step is then content_audio.c's
-CONTENT_AUDIO = GAME / "content_audio.c"
-ADPCM_EXPAND = "content_ima_expand" if CONTENT_AUDIO.exists() else "ima_expand"
-ADPCM_UNITS = [f"-I{GAME}", str(CONTENT_AUDIO)] if CONTENT_AUDIO.exists() else []
+ENGINE_AUDIO = ROOT / "engine/audio/ima_adpcm.c"
+ADPCM_EXPAND = "chupa_ima_expand"
+ADPCM_UNITS = [f"-I{ROOT / 'engine'}", str(ENGINE_AUDIO)]
 
 ADPCM_GOLDEN = """
 mixer-1-0 0 cbf29ce484222325
@@ -381,35 +374,30 @@ def adpcm_lines():
 def test_adpcm_coders_give_the_same_samples():
     got = adpcm_lines().splitlines()
     want = ADPCM_GOLDEN.splitlines()
-    differ = [f"{a}  (was {b})" for a, b in zip(got, want) if a != b]
+    differ = [f"{a}  (was {b})" for a, b in zip(got, want, strict=False) if a != b]
     assert not differ and len(got) == len(want), "\n".join(differ) or f"{len(got)} lines, {len(want)} kept"
 
 
-def numbers(text, name):
-    """a C table's numbers, by its name"""
-    match = re.search(name + r"\s*\[[^\]]*\]\s*=\s*\{([^}]*)\}", text)
-    assert match, f"no table {name}"
-    return [int(word) for word in re.findall(r"-?\d+", match.group(1))]
-
-
-def test_adpcm_step_tables_are_the_retail_games():
-    retail = (ROOT / "source" / "sound" / "ima_adpcm.c").read_text()
-    steps = numbers(retail, "step_size_table")
-    changes = numbers(retail, "step_size_adjustment_table")
-    assert len(steps) == 89 and steps[0] == 7 and steps[-1] == 32767
-    assert len(changes) == 16
-    for path, step_name, change_name in ADPCM_TABLES:
-        text = path.read_text()
-        assert numbers(text, step_name) == steps, f"{path.name}'s {step_name}"
-        change = numbers(text, change_name)
-        assert change == changes[:len(change)], f"{path.name}'s {change_name}"
-
-
-# the step tables outside the retail game's, and their adjustment tables
-ADPCM_TABLES = [(CONTENT_AUDIO, "content_ima_steps", "content_ima_changes")] if CONTENT_AUDIO.exists() else [
-    (SRC / "dsound_sdl.c", "ima_step_table", "ima_index_table"),
-    (GAME / "mcc_audio.c", "mcc_ima_steps", "mcc_ima_changes"),
-]
+def test_bungie_adpcm_framing_and_resume():
+    retail = ROOT / "games/halo/sound"
+    shim = folder() / "bungie_shim"
+    (shim / "memory").mkdir(parents=True, exist_ok=True)
+    # Match Halo's 32-bit long fields even when running on an LP64 host.
+    (shim / "cseries.h").write_text(
+        "#include <limits.h>\n#include <stddef.h>\n#include <stdint.h>\n"
+        "#undef LONG_MAX\n#define LONG_MAX INT32_MAX\n"
+        "#define long int\ntypedef unsigned char byte;\n#define FALSE 0\n"
+    )
+    # The adapter's unrelated tag byte swapping is not exercised here.
+    (shim / "memory/byte_swapping.h").write_text(
+        "typedef short byte_swap_code;\n"
+        "enum { _begin_bs_array, _4byte, _2byte, _end_bs_array, BYTE_SWAP_DEFINITION_SIGNATURE };\n"
+        "struct byte_swap_definition { const char *name; int size; short *codes; int signature, verified; };\n"
+        "#define byte_swap_data(definition, header, count) ((void)(definition), (void)(header), (void)(count))\n"
+    )
+    run(build("bungie_adpcm", [f"-I{shim}", f"-I{retail}", "-DHALO_64BIT",
+                               str(retail / "ima_adpcm.c"), *ADPCM_UNITS],
+              ROOT / "tools/tests/bungie_adpcm_test.c"))
 
 
 def main():

@@ -42,7 +42,7 @@ def generated(control=None):
     code += "\n" + function(dynamic, "rasterizer_dynamic_unlit_geometry_z_sort")
     for name in ["sort_depths_cmpfn", "rasterizer_transparent_geometry_sort_depths", "group_sorted_indices_cmpfn"]:
         code += "\n" + function(core, name)
-    particles = read("source/render/render_particles.c")
+    particles = read("games/halo/render/render_particles.c")
     for name in ["render_particles_run_key", "render_particles_cut_run", "render_particles_maximum_part_count"]:
         code += "\n" + function(particles, name)
     if control:

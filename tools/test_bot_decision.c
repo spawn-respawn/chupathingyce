@@ -1,6 +1,6 @@
 /* Recovered evaluator/selector contract, independent of the temporary policy. */
-#include "../source/features/bots/bot_decision.h"
-#include "../source/features/bots/bot_goal_policy_ce.h"
+#include "../games/halo/features/bots/bot_decision.h"
+#include "../games/halo/features/bots/bot_goal_policy_ce.h"
 #include <assert.h>
 #include <math.h>
 #include <stdio.h>

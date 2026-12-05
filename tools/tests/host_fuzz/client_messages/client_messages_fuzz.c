@@ -1,5 +1,5 @@
 /* client_messages_fuzz.c: what a host sends a client machine, through the
-client's own handlers (source/networking/network_client_message_handler.c),
+client's own handlers (games/halo/multiplayer/networking/network_client_message_handler.c),
 its client (network_client_manager.c) and game (network_game_manager.c), as
 the game builds them (tools/test_host_fuzz.py, "game_sources"), past the
 decode network_messages stops at.

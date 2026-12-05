@@ -24,7 +24,7 @@ class MetalRegressionSetupTests(TestCase):
         self.assertIn('"70.0", "HALO_FIELD_OF_VIEW"', metal_match.group())
 
     def test_seed_override_is_opt_in_and_before_host_start(self):
-        source = (ROOT / "port/linux/game/network_test.c").read_text()
+        source = (ROOT / "games/halo/multiplayer/native/network_test.c").read_text()
         begin = source.index('const char *capture = getenv("HALO_RENDER_REGRESSION");')
         end = source.index("network_game_client_request_immediate_start();", begin)
         hook = source[begin:end]
@@ -33,7 +33,7 @@ class MetalRegressionSetupTests(TestCase):
         self.assertEqual(source.count("network_game_set_random_seed(0x12345678)"), 1)
 
     def test_menu_freeze_is_opt_in_and_at_simulation_time(self):
-        source = (ROOT / "port/linux/game/network_test.c").read_text()
+        source = (ROOT / "games/halo/multiplayer/native/network_test.c").read_text()
         begin = source.index("if (network_test.mode == _network_test_off)")
         end = source.index("if (network_test.mode == _network_test_download)", begin)
         hook = source[begin:end]

@@ -12,7 +12,7 @@ import pytest
 
 ROOT = Path(__file__).resolve().parent.parent
 BROWSER_C = (ROOT / "port" / "linux" / "src" / "browser.c").read_text(encoding="utf-8")
-MENUS = (ROOT / "port" / "linux" / "game" / "menu_functions.c").read_text(encoding="utf-8")
+MENUS = (ROOT / "games/halo/ui/native/menu_functions.c").read_text(encoding="utf-8")
 CONFIG = (ROOT / "port" / "linux" / "src" / "port_config.c").read_text(encoding="utf-8")
 README = (ROOT / "port" / "linux" / "README.md").read_text(encoding="utf-8")
 RULES_H = (ROOT / "port" / "linux" / "src" / "game_list_rules.h").read_text(encoding="utf-8")

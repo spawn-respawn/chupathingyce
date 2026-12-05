@@ -15,7 +15,7 @@ def test_menu_readiness(tmp_path, omit_readiness):
     compiler = os.environ.get("CC") or shutil.which("clang") or shutil.which("cc")
     if not compiler:
         pytest.skip("a C compiler is needed")
-    update = function((ROOT / "port/linux/game/network_test.c").read_text(), "network_test_update")
+    update = function((ROOT / "games/halo/multiplayer/native/network_test.c").read_text(), "network_test_update")
     # Extract the existing menu/intro gate, without the unrelated gameplay
     # scripting above it or the host/join implementation below it.
     start = update.index("\tif (!main_menu_loaded")

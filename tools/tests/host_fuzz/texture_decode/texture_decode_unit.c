@@ -40,7 +40,8 @@ static void texture_decode_fuzz_level(const struct xgpu_texture_description *des
 	case _texel_dxt5:
 		/* (the OpenGL ES upload's and the Guide's decoder; the others send
 		DXT as it is) */
-		dxt_decode_level(kind, source, width, height, depth, destination);
+		xgpu_bc_decode_level(kind == _texel_dxt1 ? CHUPA_BC1 : kind == _texel_dxt3 ? CHUPA_BC2 : CHUPA_BC3,
+			source, width, height, depth, destination);
 		break;
 	default:
 #if defined(HALO_BGFX) || defined(HALO_CONSOLE_NATIVE_RENDERER)
@@ -48,7 +49,7 @@ static void texture_decode_fuzz_level(const struct xgpu_texture_description *des
 			abort();
 #else
 		if (kind == _texel_bc7)
-			bc7_decode_level(source, width, height, depth, destination);
+			xgpu_bc_decode_level(CHUPA_BC7, source, width, height, depth, destination);
 		else if (!decode_level(description, level, source, palette, destination))
 			abort();
 #endif

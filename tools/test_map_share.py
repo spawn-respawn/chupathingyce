@@ -30,7 +30,7 @@ def test_settings_registered_off_and_documented():
 
 
 def test_host_clamps_upload_and_reads_its_setting():
-    host = (GAME / "map_share_host.c").read_text(encoding="utf-8")
+    host = (ROOT / "games/halo/maps/sharing/map_share_host.c").read_text(encoding="utf-8")
     assert 'config_boolean("network.map_share")' in host
     assert "kilobytes < 16 ? 16 : kilobytes > 20480 ? 20480 : kilobytes" in host
 
@@ -38,12 +38,12 @@ def test_host_clamps_upload_and_reads_its_setting():
 def test_listen_hosts_share_as_servers_do_and_a_512_mb_fetch_cap():
     # a dedicated server's game and a game hosted from the menus alike, as
     # the setting says (off by default)
-    host = (GAME / "map_share_host.c").read_text(encoding="utf-8")
+    host = (ROOT / "games/halo/maps/sharing/map_share_host.c").read_text(encoding="utf-8")
     assert 'return config_boolean("network.map_share") != 0;' in host
     sharing = host[host.index("static boolean host_sharing("):]
     assert "browser_dedicated" not in sharing[:sharing.index("\n}\n")]
     # the bot takes at most 512 MB
-    client = (GAME / "map_share_client.c").read_text(encoding="utf-8")
+    client = (ROOT / "games/halo/maps/sharing/map_share_client.c").read_text(encoding="utf-8")
     assert "MIN(maximum, 512)) << 20;" in client
     assert "(up to 512)" in read("port/linux/README.md")
 
@@ -51,14 +51,14 @@ def test_listen_hosts_share_as_servers_do_and_a_512_mb_fetch_cap():
 def test_messages_stay_unknown_to_the_distributed_netcode():
     # 83 to 86 are not distributed kinds this build knows: anything but the
     # map share hooks drops them, as before
-    header = read("port/linux/game/network_distributed.h")
+    header = read("games/halo/multiplayer/native/network_distributed.h")
     for number in ("83", "84", "85", "86"):
         assert f"= {number}," not in header
-    assert "NETWORK_VERSION" not in (GAME / "map_share.h").read_text(encoding="utf-8")
+    assert "NETWORK_VERSION" not in (ROOT / "games/halo/maps/sharing/map_share.h").read_text(encoding="utf-8")
 
 
 def test_host_sends_no_other_players_addresses():
-    host = (GAME / "map_share_host.c").read_text(encoding="utf-8")
+    host = (ROOT / "games/halo/maps/sharing/map_share_host.c").read_text(encoding="utf-8")
     # the sources message is the 4-byte header alone, count 0
     assert host.count("MAP_SHARE_MESSAGE_SOURCES, sources, sizeof(sources)") == 2
     assert "unsigned char sources[MAP_SHARE_SOURCES_SIZE];" in host
@@ -66,7 +66,7 @@ def test_host_sends_no_other_players_addresses():
 
 
 def test_fetch_takes_nothing_it_does_not_need():
-    client = (GAME / "map_share_client.c").read_text(encoding="utf-8")
+    client = (ROOT / "games/halo/maps/sharing/map_share_client.c").read_text(encoding="utf-8")
     # no player, no listening port, the map bit alone
     assert "player_ui_local_player_joined_multiplayer_game" not in client
     assert "listen_endpoint" not in client and "bind_endpoint" not in client
@@ -77,15 +77,15 @@ def test_fetch_takes_nothing_it_does_not_need():
     sources = sources[:sources.index("}")]
     assert "body[" not in sources
     # it never loads the game or precaches the host's map
-    manager = read("source/networking/network_client_manager.c")
+    manager = read("games/halo/multiplayer/networking/network_client_manager.c")
     assert "map_share_fetch_game_record(message_packet->map.name" in manager
     assert "if (!map_share_fetching())\n#endif\n\t\t\tnetwork_game_client_update_precache_status(client);" in manager
-    handler = read("source/networking/network_client_message_handler.c")
+    handler = read("games/halo/multiplayer/networking/network_client_message_handler.c")
     assert "if (map_share_fetching())\n\t\t\t\t\tresult = TRUE;" in handler
 
 
 def test_downloading_machines_are_kept():
-    manager = read("source/networking/network_server_manager.c")
+    manager = read("games/halo/multiplayer/networking/network_server_manager.c")
     assert manager.count("!NETWORK_GAME_SERVER_MACHINE_DOWNLOADING(") == 2
 
 
@@ -107,7 +107,7 @@ def test_hash_vectors_of_the_specification():
 
 
 def test_a_download_cannot_keep_a_machine_forever():
-    host = (GAME / "map_share_host.c").read_text(encoding="utf-8")
+    host = (ROOT / "games/halo/maps/sharing/map_share_host.c").read_text(encoding="utf-8")
     # asking again restarts nothing; the stay grows with bytes really sent
     assert "if (!machine->offered_once || machine->total != host.serving_size)" in host
     assert "host_served(stream->address, (unsigned long)size);" in host
@@ -117,5 +117,5 @@ def test_a_download_cannot_keep_a_machine_forever():
 
 
 def test_file_names_are_plain():
-    wire = (GAME / "map_share_wire.c").read_text(encoding="utf-8")
+    wire = (ROOT / "games/halo/maps/sharing/map_share_wire.c").read_text(encoding="utf-8")
     assert "character == '_' || character == '.' || character == '-'" in wire

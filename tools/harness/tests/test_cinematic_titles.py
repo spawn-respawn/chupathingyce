@@ -24,8 +24,8 @@ NEGATIVE_CONTROLS = {
 
 
 def generated(fault=None):
-    cinematics = read("source/cutscene/cinematics.c")
-    header = read("source/cutscene/cinematics.h")
+    cinematics = read("games/halo/campaign/cutscene/cinematics.c")
+    header = read("games/halo/campaign/cutscene/cinematics.h")
     config = "enum { MAXIMUM_QUEUED_CINEMATIC_TITLES = %d };\n" % constant(cinematics,
                                                                           "MAXIMUM_QUEUED_CINEMATIC_TITLES")
     for source, name in ((cinematics, "scenario_cutscene_title"), (header, "cinematic_title"),
@@ -33,7 +33,7 @@ def generated(fault=None):
         config += structure(source, name) + "\n"
     # (ours shifts a title on a wide screen: that function too)
     code = function(cinematics, "cinematic_title_edge_shift") + "\n" + function(cinematics, "cinematic_render")
-    hud = read("port/linux/game/mcc_hud_draw.c")
+    hud = read("games/halo/compatibility/mcc_hud_draw.c")
     code = function(hud, "mcc_hud_title_bounds") + "\n" + function(hud, "mcc_hud_title_fit") + "\n" + code
     if fault:
         code = mutated(code, *fault)

@@ -1,7 +1,7 @@
 /*
 HALO_MAP_FAMILIES.H
 
-The families of maps the native builds play (port/linux/game/map_families.c),
+The families of maps the native builds play (games/halo/compatibility/map_families.c),
 each named in playlists, the menus, the game list and Delta by a suffix to
 its file's name, and each with a folder of its own beside maps\:
 

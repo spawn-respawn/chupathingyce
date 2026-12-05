@@ -64,7 +64,7 @@ MAP_FOOTER_SIGNATURE = b"toof"
 MAP_VERSION_XBOX = 5
 NTSC_BUILD = "01.10.12.2276"
 
-# the language folders the game reads beside maps (source/cache/cache_files.c)
+# the language folders the game reads beside maps (games/halo/assets/cache/cache_files.c)
 DISC_LANGUAGES = ("de", "fr", "es", "it")
 LANGUAGE_NAMES = {"en": "English", "de": "German", "fr": "French", "es": "Spanish", "it": "Italian",
                   "ja": "Japanese"}

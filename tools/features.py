@@ -1,6 +1,6 @@
 """Feature modules: discovery, selection and build flags.
 
-A feature is a directory under source/features/ with a feature.json
+A feature is a directory under games/halo/features/ with a feature.json
 manifest. configure.py offers --<name> / --no-<name> for each, and the build
 generators (linux_build.feature_defines, game_sources) then
 
@@ -39,7 +39,9 @@ from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Any
 
-FEATURES_DIR = Path("source/features")
+from .source_layout import HALO_ROOT
+
+FEATURES_DIR = HALO_ROOT / "features"
 MANIFEST = "feature.json"
 # extension_dispatch.c and port_config.c have this many registry slots
 MAXIMUM_EXTENSIONS = 8
@@ -66,7 +68,7 @@ class Feature:
 
     @property
     def settings_include(self) -> str | None:
-        """the settings file as port_config.c includes it (from source/)"""
+        """The settings file relative to Halo's include root."""
         if not self.settings:
             return None
         return self.settings.relative_to(FEATURES_DIR.parent).as_posix()

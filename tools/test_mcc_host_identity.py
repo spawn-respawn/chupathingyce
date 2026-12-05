@@ -13,7 +13,7 @@ from test_mcc_identity import compile_tool
 import subprocess
 
 ROOT = Path(__file__).resolve().parents[1]
-IDENTITY = ROOT / "port/linux/game/mcc_identity.c"
+IDENTITY = ROOT / "games/halo/compatibility/mcc_identity.c"
 
 
 def build(tmp_path):
@@ -136,11 +136,11 @@ def test_settings_wait_for_identity():
     dedicated server's rotation, the next game) is sized by
     network_game_server_settings_layout: it holds an MCC map's record until
     the identity is ready, and the server's dispose lets the identity go."""
-    handler = (ROOT / "source/networking/network_server_message_handler.c").read_text(encoding="latin-1")
+    handler = (ROOT / "games/halo/multiplayer/networking/network_server_message_handler.c").read_text(encoding="latin-1")
     layout = function(handler, "network_game_server_settings_layout")
     assert "mcc_identity_host_ready(" in layout
     assert layout.index("mcc_identity_host_ready(") < layout.index("if (slot == NONE)")
-    ui = (ROOT / "port/linux/game/mcc_ui_network.inl").read_text()
+    ui = (ROOT / "games/halo/compatibility/mcc_ui_network.inl").read_text()
     assert "mcc_identity_host_clear()" in function(ui, "mcc_ui_network_server_dispose")
     disconnect = function(IDENTITY.read_text(), "mcc_identity_disconnect")
     assert "mcc_host_identity" not in disconnect

@@ -6,7 +6,7 @@ though no game puts it down. Its one trigger is marked "projectiles cannot
 be aimed", so weapons.c fires its flames along the gun's own marker, and the
 Spartan has no animations for it: the flames always landed on the ground in
 front of the player's feet, wherever they looked, and its HUD had no reticle.
-Forge's palette (port/linux/game/forge.c, forge_tag_category) offered it, and
+Forge's palette (games/halo/features/forge/forge.c, forge_tag_category) offered it, and
 its ammunition, as any other weapon.
 
 This builds forge_tag_category and the two checks it now makes
@@ -32,8 +32,8 @@ from pathlib import Path
 import pytest
 
 ROOT = Path(__file__).resolve().parent.parent
-FORGE = ROOT / "port" / "linux" / "game" / "forge.c"
-WEAPON_DEFINITIONS = ROOT / "source" / "items" / "weapon_definitions.h"
+FORGE = ROOT / "games/halo/features/forge/forge.c"
+WEAPON_DEFINITIONS = ROOT / "games/halo/gameplay/items/weapon_definitions.h"
 
 
 def function(source, name):

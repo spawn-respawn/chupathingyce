@@ -9,15 +9,15 @@ import pytest
 
 from tools.harness import CHECK_FAILED, build, enum_with, function, mutated, read, run
 
-CE_HUD = "port/linux/game/ce_hud.c"
-HUD_WEAPON = "source/interface/hud_weapon.c"
+CE_HUD = "games/halo/compatibility/ce_hud.c"
+HUD_WEAPON = "games/halo/ui/hud_weapon.c"
 
 
 def code(ce_hud=None, hud_weapon=None):
     ce_hud = ce_hud or read(CE_HUD)
     hud_weapon = hud_weapon or read(HUD_WEAPON)
     return (
-        ("anchors.inc", enum_with(read("source/interface/hud_definitions.h"), "_hud_anchor_center") + ";\n"),
+        ("anchors.inc", enum_with(read("games/halo/ui/hud_definitions.h"), "_hud_anchor_center") + ";\n"),
         ("under_test.inc", "\n".join([
             function(ce_hud, "ce_hud_child_anchor"),
             function(ce_hud, "ce_hud_tags_unloaded"),

@@ -175,7 +175,7 @@ def statics(source):
 
 
 def build_and_run():
-    main = (ROOT / "source/main/main.c").read_text(encoding="utf-8")
+    main = (ROOT / "games/halo/main/main.c").read_text(encoding="utf-8")
     code = PRELUDE + statics(main) + function(main, "local_view_zoom_weight") + "\n" + \
         function(main, "local_view_field_of_view_update") + "\n" + MAIN
     compiler = shutil.which("clang") or shutil.which("cc")
@@ -195,7 +195,7 @@ def test_zoomed_view_is_the_xboxs():
 
 
 def test_camera_and_weapon_use_it():
-    main = (ROOT / "source/main/main.c").read_text(encoding="utf-8")
+    main = (ROOT / "games/halo/main/main.c").read_text(encoding="utf-8")
     camera = function(main, "set_window_camera_values")
     assert "local_view_field_of_view_update(window->local_player_index, observer->field_of_view)" in camera
     # (the first-person weapon is drawn in the world's frustum: its own

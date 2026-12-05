@@ -89,7 +89,7 @@ def test_console_reports_gates():
     assert re.search(r"game_report_json\(prefix,.*?NULL,\s*NULL\);", body, re.S)
     features = (ROOT / "port/linux/include/halo_port_features.h").read_text()
     assert "defined(HALO_GAME_BROWSER) || defined(HALO_CONSOLE_GAME_REPORTS)" in features
-    stats = (ROOT / "port/linux/game/game_stats.c").read_text()
+    stats = (ROOT / "games/halo/multiplayer/native/game_stats.c").read_text()
     assert "#ifdef HALO_PORT_GAME_REPORTS" in stats
     config = (ROOT / "port/linux/src/port_config.c").read_text()
     gate = config.index("#if defined(HALO_GAME_BROWSER) || defined(HALO_CONSOLE_GAME_REPORTS)")

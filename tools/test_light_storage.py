@@ -35,8 +35,8 @@ def owner_definition(source, declaration, export):
 def run(cc):
     windows = sys.platform == "win32"
     common = (ROOT / "port/linux/src/halo_linker_common.c").read_text()
-    lights = (ROOT / "source/objects/object_lights.c").read_text()
-    partitions = (ROOT / "source/structures/cluster_partitions.c").read_text()
+    lights = (ROOT / "games/halo/gameplay/objects/object_lights.c").read_text()
+    partitions = (ROOT / "games/halo/structures/cluster_partitions.c").read_text()
     # (the macro, with the #ifdef HALO_64BIT its 64-bit size is under, if
     # any: this probe is 32-bit, which takes the other)
     start = common.index("#define HALO_COMMON")
@@ -46,7 +46,7 @@ def run(cc):
     macro = common[start:common.index("HALO_COMMON(ai_globals")]
     fallbacks = "\n".join(re.findall(
         r"^HALO_COMMON\((?:light_cluster_partition|light_data),[^\n]+", common, re.M))
-    header = (ROOT / "source/structures/cluster_partitions.h").as_posix()
+    header = (ROOT / "games/halo/structures/cluster_partitions.h").as_posix()
     prefix = f'''
 /* Suppress header dependencies unrelated to the partition's layout. */
 #define __REAL_MATH_H

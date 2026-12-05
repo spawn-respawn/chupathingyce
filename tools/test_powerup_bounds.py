@@ -220,26 +220,33 @@ def fixture(path):
 def main():
     parser=argparse.ArgumentParser(description=__doc__);parser.add_argument('--cc',default='clang');parser.add_argument('--map',type=Path);args=parser.parse_args()
     read=lambda p:(ROOT/p).read_text()
-    model_source=read('source/models/models.c');mh=read('source/models/model_definitions.h');rh=read('source/rasterizer/rasterizer_geometry.h')
+    model_source=read('games/halo/models/models.c');mh=read('games/halo/models/model_definitions.h');rh=read('source/rasterizer/rasterizer_geometry.h')
     harness=re.sub(r'(?<!\.)\bequipment\b','test_equipment',HARNESS)
     tests=re.sub(r'(?<!\.)\bequipment\b','test_equipment',TESTS)
     unit=PRELUDE+block(mh,'enum\n{\n\tMODELS_GROUP_TAG')+';\n'+block(model_source,'enum\n{\n\t_model_geometry_part_stripped_bit')+';\n'+block(rh,'enum')+';\n'
     for src,names in [(rh,['vertex_buffer','triangle_buffer']), (mh,['model_node','model']),
                       (model_source,['model_geometry','model_geometry_part']),
-                      (read('source/objects/object_definitions.h'),['_object_definition','object_definition']),
-                      (read('source/items/item_definitions.h'),['_item_definition']),
-                      (read('source/items/equipment_definitions.h'),['_equipment_definition','equipment_definition'])]:
+                      (read('games/halo/gameplay/objects/object_definitions.h'),['_object_definition','object_definition']),
+                      (read('games/halo/gameplay/items/item_definitions.h'),['_item_definition']),
+                      (read('games/halo/gameplay/items/equipment_definitions.h'),['_equipment_definition','equipment_definition'])]:
         for name in names:unit+=block(src,'struct '+name+'\n')+';\n'
-    unit+=block(read('source/items/equipment_definitions.h'),'enum equipment_powerup_type')+';\n#define EQUIPMENT_DEFINITION_TAG 0\n'+harness
+    unit+=block(read('games/halo/gameplay/items/equipment_definitions.h'),'enum equipment_powerup_type')+';\n#define EQUIPMENT_DEFINITION_TAG 0\n'+harness
     math=read('source/math/real_math.h')
     for name in ['vector_from_points3d','magnitude_squared3d','distance_squared3d','dot_product3d','plane3d_distance_to_point']:
         marker=('__inline real_vector3d *' if name=='vector_from_points3d' else '__inline real ')+name+'('
         unit+=block(math,marker).replace('__inline','static inline')+'\n'
-    unit+=block(read('source/math/matrix_math.c'),'real_point3d *matrix4x3_transform_point(')+'\n'
+    matrix_math=read('source/math/matrix_math.c')
+    unit+='\n#include "math/transform3.h"\n'
+    for marker in ('static struct chupa_vec3 engine_vector3(real_vector3d value)\n{',
+                   'static struct chupa_transform3 engine_transform3(real_matrix4x3 const *matrix)\n{',
+                   'real_point3d *matrix4x3_transform_point('):
+        unit+=block(matrix_math,marker)+'\n'
     unit+=block(model_source,'static boolean model_rigid_render_radius(')+'\n'+block(model_source,'void models_fix_powerup_render_bounds(')+'\n'
-    unit+=block(read('source/objects/objects.h'),'__inline void object_get_render_bounding_sphere(').replace('__inline','static')+'\n'
-    unit+=block(read('source/render/render_cameras.c'),'short render_frustum_sphere_visible(')+'\n'+tests
-    compiler=[args.cc,'-std=gnu11','-O2','-fuse-ld=lld']+(['--target=i686-pc-windows-msvc'] if sys.platform=='win32' else ['-m32','-lm'])
+    unit+=block(read('games/halo/gameplay/objects/objects.h'),'__inline void object_get_render_bounding_sphere(').replace('__inline','static')+'\n'
+    cameras=read('games/halo/render/render_cameras.c')
+    unit+='\n#include "render/view_geometry.h"\n'+block(cameras,'enum render_frustum_plane\n')+';\n'
+    unit+=block(cameras,'short render_frustum_sphere_visible(')+'\n'+tests
+    compiler=[args.cc,'-std=gnu11','-O2','-fuse-ld=lld',f'-I{ROOT / "engine"}']+(['--target=i686-pc-windows-msvc'] if sys.platform=='win32' else ['-m32','-lm'])
     with tempfile.TemporaryDirectory(prefix='halo-powerup-bounds-') as directory:
         path=Path(directory);(path/'test.c').write_text(unit);command=[str(path/'test.exe')]
         if args.map:(path/'asset.bin').write_bytes(fixture(args.map));command.append(str(path/'asset.bin'))

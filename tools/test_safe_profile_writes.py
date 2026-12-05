@@ -7,7 +7,7 @@ through halo_file_write_whole (port/linux/src/xbox_files.c): to blam.sav.tmp,
 flushed (posix_sync) and read back, then renamed over the old file in one
 step (posix_replace_file). The good file it replaces is kept as
 blam.sav.bak, and a blam.sav whose checksum fails is taken back from it
-(source/saved games/saved_game_files.c).
+(games/halo/campaign/saved games/saved_game_files.c).
 
 The functions are compiled from the game's source with stand-ins, against
 real files. A debug build stops itself at a step when HALO_TEST_SAVE_CRASH
@@ -27,7 +27,7 @@ from harness import function, read  # noqa: E402
 
 FILES = read("port/linux/src/xbox_files.c")
 POSIX = read("port/linux/src/posix_files.c")
-SAVED = read("source/saved games/saved_game_files.c")
+SAVED = read("games/halo/campaign/saved games/saved_game_files.c")
 
 BLOCK_SIZE = 512
 CHECKSUM_DATA_SIZE = 48
@@ -339,5 +339,5 @@ def test_consoles_keep_the_xbox_write():
     for name in ("HALO_CONSOLE", "HALO_SWITCH_CONSOLE", "HALO_WIIU_CONSOLE", "HALO_XBOX_CONSOLE",
                  "HALO_XBOX360_CONSOLE", "HALO_CONSOLE_GL_LAYER"):
         assert f"defined({name})" in gate
-    profile_source = read("source/saved games/player_profile.c")
+    profile_source = read("games/halo/campaign/saved games/player_profile.c")
     assert profile_source.count("#ifdef HALO_PORT_SAFE_SAVES") == 2

@@ -19,16 +19,16 @@ CONTROLS = [
 
 
 def generated(fault=None):
-    units = read('source/units/units.c')
-    damage = read('source/objects/damage.c')
-    network = read('port/linux/game/network_damage.c')
-    config = enum_with(read('source/objects/object_types.h'), '_object_type_biped')
-    config += '\n#define MAXIMUM_ATTACKERS_PER_UNIT %d\n' % constant(read('source/units/units.h'), 'MAXIMUM_ATTACKERS_PER_UNIT')
-    config += structure(read('source/units/units.h'), 'unit_attacker') + '\n'
-    config += structure(read('source/objects/objects.h'), 'location') + '\n'
-    config += structure(read('source/objects/damage.h'), 'damage_data') + '\n'
+    units = read('games/halo/gameplay/units/units.c')
+    damage = read('games/halo/gameplay/objects/damage.c')
+    network = read('games/halo/multiplayer/native/network_damage.c')
+    config = enum_with(read('games/halo/gameplay/objects/object_types.h'), '_object_type_biped')
+    config += '\n#define MAXIMUM_ATTACKERS_PER_UNIT %d\n' % constant(read('games/halo/gameplay/units/units.h'), 'MAXIMUM_ATTACKERS_PER_UNIT')
+    config += structure(read('games/halo/gameplay/units/units.h'), 'unit_attacker') + '\n'
+    config += structure(read('games/halo/gameplay/objects/objects.h'), 'location') + '\n'
+    config += structure(read('games/halo/gameplay/objects/damage.h'), 'damage_data') + '\n'
     code = '\n'.join([
-        function(read('source/networking/network_game_manager.c'), 'network_game_player_forget'),
+        function(read('games/halo/multiplayer/networking/network_game_manager.c'), 'network_game_player_forget'),
         function(units, 'unit_record_damage'),
         function(damage, 'damage_data_validate_owner'),
         function(network, 'network_damage_deals'),
@@ -53,7 +53,7 @@ def test_negative_control(before, after, case):
 def test_admission_before_normalization():
     # A rejected client's hit must retain its original identity for admission;
     # a nonlethal host replay bypasses object_cause_damage and needs its own guard.
-    source = read('source/objects/damage.c')
+    source = read('games/halo/gameplay/objects/damage.c')
     cause = function(source, 'object_cause_damage')
     assert cause.index('network_damage_deals(') < cause.index('return;') < cause.index('damage_data_validate_owner(damage);')
     aftermath = function(source, 'object_damage_aftermath')

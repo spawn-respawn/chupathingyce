@@ -2,14 +2,14 @@
 their meters are drawn over each other, so if one of them is the map's own
 (an MCC campaign mod's bitmaps.map), the high-res HUD stands for none of
 them, and a vehicle's health panel never draws MCC's wrench beside ours
-(port/linux/game/hud_hires_tags.c)."""
+(games/halo/ui/native/hud_hires_tags.c)."""
 import re
 
 import pytest
 
 from tools.harness import CHECK_FAILED, build, function, mutated, read, run, structure
 
-TAGS = "port/linux/game/hud_hires_tags.c"
+TAGS = "games/halo/ui/native/hud_hires_tags.c"
 
 
 def sources(tags=None):

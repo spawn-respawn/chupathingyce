@@ -55,14 +55,14 @@ def main():
 	if keyboard[-2:] != ["HALO_KEYBOARD_ZOOM", "HALO_KEYBOARD_CROUCH"]:
 		print(f"FAIL port_icon_keyboard_actions ends {keyboard[-2:]}, not zoom then crouch")
 		failures += 1
-	for path in ("source/interface/hud_messaging.c", "source/interface/ui_widget.c"):
+	for path in ("games/halo/ui/hud_messaging.c", "games/halo/ui/ui_widget.c"):
 		source = strip_comments((ROOT / path).read_text())
 		icons = [entry.split("=")[0].strip() for entry in entries(
 			source[source.rindex("{", 0, source.index("_icon_a_button,")) + 1:])[:28]]
 		if icons[26:28] != ["_icon_zoom", "_icon_crouch"]:
 			print(f"FAIL {path}: icons 26 and 27 are {icons[26:28]}, not zoom and crouch")
 			failures += 1
-	for path in ("source/interface/hud_messaging.c", "source/interface/ui_widget.c"):
+	for path in ("games/halo/ui/hud_messaging.c", "games/halo/ui/ui_widget.c"):
 		source = (ROOT / path).read_text()
 		table = braces(source, "static char button_mappings[")
 		actual = [int(entry) for entry in entries(table)[:len(expected)]]

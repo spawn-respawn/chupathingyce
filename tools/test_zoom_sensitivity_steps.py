@@ -21,6 +21,6 @@ def test_five_percent_steps():
 
 
 def test_fits_a_spinner():
-    tags = (ROOT / "port" / "linux" / "game" / "menu_tags.c").read_text()
+    tags = (ROOT / "games/halo/ui/native/menu_tags.c").read_text()
     maximum = int(re.search(r"#define MAXIMUM_STRINGS (\d+)", tags).group(1))
     assert len(port_settings.ZOOM_SENSITIVITIES) <= maximum

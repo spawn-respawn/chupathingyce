@@ -70,6 +70,7 @@ from .linux_build import (
     updater_defines,
 )
 from .ninja_syntax import Writer
+from .source_layout import HALO_ARK_ROOT, halo_port_game_sources, halo_semantics_inputs, halo_semantics_scan, halo_source_roots
 from .version import VERSION_SOURCES
 
 LINUX_PORT_DIR = Path("port/linux")
@@ -208,16 +209,14 @@ def rewritten_inputs(extra_roots: Sequence[Path] = ()) -> List[Path]:
     """Every file compiled or included with the Xbox's ABI: the rewrite's
     inputs. Headers come along whole, so that includes relative to the
     including file find the rewritten copies."""
-    roots = [Path("source"), LINUX_PORT_DIR / "game", LINUX_PORT_DIR / "src", LINUX_PORT_DIR / "include",
+    roots = [*halo_source_roots(), LINUX_PORT_DIR / "game", LINUX_PORT_DIR / "src", LINUX_PORT_DIR / "include",
              Path("port/include"), KCP_DIR, TOML_DIR, Path("server/src"), *extra_roots]
-    # (Project Ark's units, port/linux/game/ark, are 32-bit code only: no
-    # 64-bit build compiles or includes them)
-    ark = LINUX_PORT_DIR / "game" / "ark"
+    # Project Ark's sources and headers are only used by the opt-in 32-bit build.
     files = []
     for root in roots:
         for path in sorted(root.rglob("*")):
             if path.is_file() and path.suffix.lower() in (".c", ".h", ".inl", ".inc") and not path.name.startswith("posix_") \
-                    and ark not in path.parents:
+                    and not path.is_relative_to(HALO_ARK_ROOT):
                 files.append(path)
     return files
 
@@ -256,11 +255,11 @@ class Lp64Build:
             description=f"{label} MSVC SEMANTICS $out",
             restat=True,
         )
-        game_headers = sorted(p for p in Path("source").rglob("*") if p.suffix in (".c", ".h"))
+        game_headers = halo_semantics_inputs()
         # (the scan reads the original sources: tags and inline names, not types)
         n.build(outputs=self.semantics_header, rule=f"{name}_msvc_semantics",
                 implicit=[Path("tools/linux_msvc_semantics.py"), *game_headers, *sorted(XDK_INCLUDE.glob("*.h"))],
-                variables={"scan": f"--all-inlines --tags source --inlines source --inlines {XDK_INCLUDE}"})
+                variables={"scan": f"--all-inlines {halo_semantics_scan('--tags', '--inlines')} --inlines {XDK_INCLUDE}"})
         n.build(outputs=self.platform_semantics_header, rule=f"{name}_msvc_semantics",
                 implicit=[Path("tools/linux_msvc_semantics.py"), *sorted(XDK_INCLUDE.glob("*.h"))],
                 variables={"scan": f"--inlines {XDK_INCLUDE}"})
@@ -317,7 +316,7 @@ class Lp64Build:
             if source.as_posix() not in excluded:
                 add(lp64(source), game_cflags)
         # the port's own units that see the game as its sources do (port/linux/game)
-        for source in sorted(Path(linux_config["game_sources"]).glob("*.c")):
+        for source in halo_port_game_sources(linux_config["game_sources"]):
             if source.as_posix() not in excluded:
                 add(lp64(source), game_cflags)
         # the dedicated server's director, with the game browser (server/)

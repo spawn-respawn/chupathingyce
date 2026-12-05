@@ -1,5 +1,5 @@
 """Tests of a host's one line to OpenCE players that this is a Chupathingy
-game: the C tests of its rules (port/linux/game/opence_welcome.c,
+game: the C tests of its rules (games/halo/ui/native/opence_welcome.c,
 port/linux/tests/opence_welcome_test.c: OpenCE machines only, once a join,
 after they spawn, a line that fits OpenCE's chat), built with the build
 machine's C compiler, and what the sources must keep that the C tests
@@ -15,10 +15,10 @@ import pytest
 
 ROOT = Path(__file__).resolve().parent.parent
 GAME = ROOT / "port" / "linux" / "game"
-RULES_C = GAME / "opence_welcome.c"
-CHAT_C = GAME / "chat.c"
-DISTRIBUTED_C = GAME / "network_distributed.c"
-MENUS_C = GAME / "menu_functions.c"
+RULES_C = ROOT / "games/halo/ui/native/opence_welcome.c"
+CHAT_C = ROOT / "games/halo/ui/native/chat.c"
+DISTRIBUTED_C = ROOT / "games/halo/multiplayer/native/network_distributed.c"
+MENUS_C = ROOT / "games/halo/ui/native/menu_functions.c"
 PORT_CONFIG_C = ROOT / "port" / "linux" / "src" / "port_config.c"
 CONFIG_C = ROOT / "server" / "src" / "server_config.c"
 CONFIG_H = ROOT / "server" / "src" / "server_config.h"

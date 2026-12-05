@@ -1,5 +1,5 @@
-#include "../source/features/bots/bot_profile.h"
-#include "../source/features/bots/bot_reaction.h"
+#include "../games/halo/features/bots/bot_profile.h"
+#include "../games/halo/features/bots/bot_reaction.h"
 
 #include <assert.h>
 #include <math.h>

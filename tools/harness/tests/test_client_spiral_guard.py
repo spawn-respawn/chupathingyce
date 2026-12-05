@@ -1,4 +1,4 @@
-"""The client's spiral guard (source/game/game_time.c): a client that can't keep up runs a few ticks a frame
+"""The client's spiral guard (games/halo/gameplay/game_time.c): a client that can't keep up runs a few ticks a frame
 instead of a second's; every frame that keeps up, and every host, local game and film, ticks as before."""
 import sys
 from pathlib import Path
@@ -48,8 +48,8 @@ NOT_CLIENTS = [f'{who}:{model}:16:{hitch}' for who in ('host', 'local', 'film')
 
 
 def generated(control=None):
-    source = read('source/game/game_time.c')
-    connections = enum_with(read('source/game/game.h'), '_game_connection_local')
+    source = read('games/halo/gameplay/game_time.c')
+    connections = enum_with(read('games/halo/gameplay/game.h'), '_game_connection_local')
     code = '\n'.join([
         'enum { SOME_LARGE_NUMBER_OF_TICKS = %d };' % constant(source, 'SOME_LARGE_NUMBER_OF_TICKS'),
         'enum { GAME_TIME_CLIENT_GUARD_TICKS = %d };' % constant(source, 'GAME_TIME_CLIENT_GUARD_TICKS'),
@@ -96,7 +96,7 @@ def test_spiral_trace_differs():
     status, guarded = run(build('client_spiral_guard', generated()), 'client:spiral:16:0')
     assert status == 0, guarded
     status, unguarded = run(build('client_spiral_guard', generated('no-guard')), 'client:spiral:16:0')
-    guard = constant(read('source/game/game_time.c'), 'GAME_TIME_CLIENT_GUARD_TICKS')
+    guard = constant(read('games/halo/gameplay/game_time.c'), 'GAME_TIME_CLIENT_GUARD_TICKS')
     assert ticks(guarded) != ticks(unguarded)
     assert max(int(n) for n in ticks(guarded).split()[100:]) <= guard
     assert max(int(n) for n in ticks(unguarded).split()[100:]) == 30

@@ -17,6 +17,17 @@ from typing import Any, Dict, List, Optional, Sequence, Set, Tuple
 from . import features
 from .embed_assets import hud_assets_build, hud_configure_inputs, ui_fonts_build
 from .ninja_syntax import Writer
+from .source_layout import (
+    ENGINE_ROOT,
+    HALO_ARK_ROOT,
+    HALO_SCHEMA_ROOT,
+    HALO_VALIDATION_ROOT,
+    halo_port_game_sources,
+    halo_semantics_inputs,
+    halo_semantics_scan,
+    halo_source_roots,
+    halo_sources,
+)
 from .version import VERSION_SOURCES, identity_defines, release_build, version
 
 PORT_DIR = Path("port/linux")
@@ -31,14 +42,10 @@ def xdk_headers() -> List[Path]:
 
 
 def game_sources(config: Dict[str, Any], sln: Any = None) -> List[Path]:
-    """the game's C sources (port.json "game"): every one under its root but
-    those excluded"""
+    """Halo's legacy, game and engine units, minus disabled features."""
     game = config["game"]
     excluded = set(game.get("exclude", [])) | features.excluded_sources(sln)
-    return sorted(
-        source for source in Path(game["root"]).rglob("*.c")
-        if source.as_posix() not in excluded
-    )
+    return halo_sources(game["root"], excluded=excluded)
 
 
 def game_defines_and_includes(config: Dict[str, Any]) -> str:
@@ -121,7 +128,7 @@ TOML_DIR = Path("port/third_party/tomlc17")
 EXPAT_DIR = Path("port/third_party/expat")
 EXPAT_SOURCES = ("xmlparse.c", "xmlrole.c", "xmltok.c")
 KCP_DIR = Path("port/third_party/kcp")
-# mods' Lua scripts for Chimera's Lua API (port/linux/game/lua_scripting.c):
+# mods' Lua scripts for Chimera's Lua API (games/halo/features/mods/lua_scripting.c):
 # the desktop builds' (HALO_LUA), not the consoles', Android's or the
 # dedicated server's
 LUA_DIR = Path("port/third_party/lua")
@@ -189,17 +196,16 @@ JOLT_CXX_FLAGS = ["-std=c++17", OPTIMISATION, "-g", "-fno-rtti", "-fno-exception
 
 
 # Project Ark (port/linux/game/ark_mode.c), an early mode: its units are
-# port/linux/game/ark's, built only with HALO_ARK (configure.py --ark, the
-# 32-bit Linux desktop build). Without it no unit of the game differs.
-ARK_DIR = PORT_DIR / "game" / "ark"
+# built only with HALO_ARK (configure.py --ark, the 32-bit Linux desktop
+# build). Without it none of these units are compiled.
 # (what the mode's units, written for Project Ark's engine, take from this
 # one's in its place: force-included ahead of each of them)
-ARK_PORT_HEADER = ARK_DIR / "h2_port.h"
+ARK_PORT_HEADER = HALO_ARK_ROOT / "h2_port.h"
 
 
 def ark_sources() -> List[Path]:
-    """Project Ark's units (port/linux/game/ark)"""
-    return sorted(ARK_DIR.glob("*.c"))
+    """Project Ark's opt-in compilation units, in link order."""
+    return sorted(HALO_ARK_ROOT.glob("*.c"))
 
 
 def jolt_sources() -> List[Path]:
@@ -374,10 +380,10 @@ def musl_math_cflags(abi: str) -> str:
 # and 64-bit: windows_build.py) and Android (android_build.py). Only the
 # Xbox builds (Warthog) do not. With them the port's own menus' map list
 # and map packs' Xbox maps (maps_cex/<name>.map, <name>@cex:
-# port/linux/game/ui_map_list.c, map_packs.c; HALO_MAP_LIST), which the
+# games/halo/ui/native/ui_map_list.c, map_packs.c; HALO_MAP_LIST), which the
 # original Xbox's build has too (port/xbox/build.py).
 CUSTOM_EDITION_DEFINES = ["-DHALO_CUSTOM_EDITION", "-DHALO_MAP_LIST"]
-# ... and the mods folder (port/linux/game/mods.c, mod_sounds.c and
+# ... and the mods folder (games/halo/features/mods/mods.c, mod_sounds.c and
 # port/linux/src/port_mods.c, which need SDL3 and tomlc17): the desktop
 # builds and Android. A console port that takes CUSTOM_EDITION_DEFINES (the
 # Switch) leaves it out until it builds those units too
@@ -608,7 +614,9 @@ def linux_configure_inputs() -> List[Path]:
         return [Path(__file__)]
     # (the folders of the game's sources, so that adding or removing one
     # re-runs it)
-    game_folders = sorted({source.parent for source in game_sources(_load_port_config())})
+    roots = halo_source_roots(_load_port_config()["game"]["root"])
+    game_folders = sorted(folder for root in roots if root != ENGINE_ROOT
+                          for folder in (root, *root.rglob("*")) if folder.is_dir())
     return [PORT_CONFIG, Path(__file__), PORT_DIR / "src", PORT_DIR / "game", XDK_INCLUDE, *game_folders,
             *hud_configure_inputs()]
 
@@ -661,7 +669,7 @@ class Linux32Units:
     # the ragdolls' Jolt Physics (JOLT_DEFINES): the desktop build's, not the
     # server's
     jolt: bool = False
-    # Project Ark's units (ARK_DIR, ark_sources): the 32-bit Linux desktop
+    # Project Ark's units (HALO_ARK_ROOT, ark_sources): the 32-bit Linux desktop
     # build's, unless configure.py --no-ark
     ark: bool = False
 
@@ -737,7 +745,7 @@ def linux32_objects(n: Writer, units: Linux32Units, obj_dir: Path, extra_cflags:
         # the game sources that call them
         f"-iquote {Path(config['game_sources'])}",
         # (and Project Ark's own, for the game sources' calls into it)
-        *([f"-iquote {ARK_DIR}"] if units.ark else []),
+        *([f"-iquote {HALO_ARK_ROOT}"] if units.ark else []),
         game_defines_and_includes(config),
         " ".join(feature_defines(sln)),
         sdk_flags,
@@ -746,11 +754,11 @@ def linux32_objects(n: Writer, units: Linux32Units, obj_dir: Path, extra_cflags:
         add_object(source, game_cflags)
     # Port-specific units that must see the game exactly as its own
     # sources do (port/linux/game).
-    for source in sorted(Path(config["game_sources"]).glob("*.c")):
+    for source in halo_port_game_sources(config["game_sources"]):
         add_object(source, game_cflags)
     for source in units.game_unit_sources:
         add_object(source, game_cflags)
-    # Project Ark's units (port/linux/game/ark), as port/linux/game's
+    # Project Ark uses the port's game flags and its own compatibility header.
     if units.ark:
         for source in ark_sources():
             add_object(source, f"{game_cflags} -include {ARK_PORT_HEADER}")
@@ -896,9 +904,7 @@ def generate_linux_build(n: Writer, sln: Any) -> None:
         description="LINUX MSVC SEMANTICS $out",
         restat=True,
     )
-    game_headers = sorted(
-        p for p in Path("source").rglob("*") if p.suffix in (".c", ".h")
-    )
+    game_headers = halo_semantics_inputs()
     # The game sees its own tags and inline functions and those of the SDK
     # declarations (port/include/xdk); the platform layer only includes the
     # SDK declarations and so only needs their inline functions.
@@ -907,7 +913,7 @@ def generate_linux_build(n: Writer, sln: Any) -> None:
         rule="linux_msvc_semantics",
         implicit=[Path("tools/linux_msvc_semantics.py"), *xdk_headers(), *game_headers],
         variables={
-            "scan": f"--all-inlines --tags source --inlines source --inlines {XDK_INCLUDE}"
+            "scan": f"--all-inlines {halo_semantics_scan('--tags', '--inlines')} --inlines {XDK_INCLUDE}"
         },
     )
     n.build(
@@ -1024,11 +1030,10 @@ def generate_linux_build(n: Writer, sln: Any) -> None:
         if sdl is not None:
             n.build(outputs=output.parent / sdl.libsdl.name, rule="linux_copy", inputs=sdl.libsdl)
 
-        # the tag validator (port/linux/game/tag_validate.c, tag_schema*.c)
+        # the tag validator (games/halo/tags/validation/tag_validate.c, games/halo/tags/schema)
         # alone on map files: the game's objects of it, and a program that
         # reads maps (tools/map_validate.c)
         if validator is not None:
-            game_dir = Path(config["game_sources"])
             platform_dir = Path(config["platform_sources"])
             posix_cflags = " ".join(POSIX_FLAGS + [march_flag(sln), *sysroot_cflags, f"-I{platform_dir}"])
             posix_extra = " ".join(flag for flag in extra_cflags if not flag.startswith("-flto"))
@@ -1044,8 +1049,8 @@ def generate_linux_build(n: Writer, sln: Any) -> None:
                 variables={"cflags": " ".join([posix_cflags, f"-I{ZLIB_DIR}", *ZLIB_DEFINES, posix_extra,
                                                *units.extra_flags])},
             )
-            tool_objects = [tool_object, obj_dir / (game_dir / "tag_validate.o"),
-                            *(obj_dir / source.with_suffix(".o") for source in sorted(game_dir.glob("tag_schema*.c"))),
+            tool_objects = [tool_object, obj_dir / HALO_VALIDATION_ROOT / "tag_validate.o",
+                            *(obj_dir / source.with_suffix(".o") for source in sorted(HALO_SCHEMA_ROOT.glob("tag_schema*.c"))),
                             *(obj_dir / (ZLIB_DIR / name).with_suffix(".o") for name in ZLIB_SOURCES)]
             n.build(
                 outputs=validator,

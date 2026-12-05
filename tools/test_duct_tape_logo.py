@@ -1,5 +1,5 @@
 """Tests of the main menu's duct tape logo: the C tests of its rules
-(port/linux/game/duct_tape_logo.c, port/linux/tests/duct_tape_logo_test.c:
+(games/halo/ui/native/duct_tape_logo.c, port/linux/tests/duct_tape_logo_test.c:
 the Konami code, wrong and partial ones, the B and A it keeps from the menu,
 the swap's timing), built with the build machine's C compiler, and what the
 sources must keep that the C tests cannot reach: the setting (off unless
@@ -18,11 +18,11 @@ import pytest
 
 ROOT = Path(__file__).resolve().parent.parent
 GAME = ROOT / "port" / "linux" / "game"
-RULES_C = GAME / "duct_tape_logo.c"
+RULES_C = ROOT / "games/halo/ui/native/duct_tape_logo.c"
 TEST_C = ROOT / "port" / "linux" / "tests" / "duct_tape_logo_test.c"
-MENUS_C = GAME / "menu_functions.c"
-MENU_TAGS_C = GAME / "menu_tags.c"
-UI_WIDGET_C = ROOT / "source" / "interface" / "ui_widget.c"
+MENUS_C = ROOT / "games/halo/ui/native/menu_functions.c"
+MENU_TAGS_C = ROOT / "games/halo/ui/native/menu_tags.c"
+UI_WIDGET_C = ROOT / "games/halo/ui/ui_widget.c"
 PORT_CONFIG_C = ROOT / "port" / "linux" / "src" / "port_config.c"
 SETTINGS_MD = ROOT / "docs" / "settings.md"
 MENUS = ROOT / "port" / "assets" / "menus"

@@ -1,5 +1,5 @@
-"""SPV3's menus start a level with map_name (port/linux/game/spv3_mode.c,
-source/hs/hs.c's hs_map_name_set): only SPV3's own maps_spv3\\ui.yelo may,
+"""SPV3's menus start a level with map_name (games/halo/compatibility/spv3_mode.c,
+games/halo/campaign/hs/hs.c's hs_map_name_set): only SPV3's own maps_spv3\\ui.yelo may,
 not a ui the loader fell back to, and only for a plain name of one of
 maps_spv3's .yelo levels; any other name is dropped and said once.
 spv3_mode.c is compiled alone as in test_spv3_survey.py, with a file system
@@ -96,7 +96,7 @@ def run(tmp_path_factory):
     rewrite(ROOT / "port/linux/include/spv3_mode.h", work / "spv3_mode.h")
     # (OpenSauce's map log, which SPV3 mode's corrections go to: empty here)
     rewrite(ROOT / "port/linux/include/opensauce_survey.h", work / "opensauce_survey.h")
-    rewrite(ROOT / "port/linux/game/spv3_mode.c", work / "spv3_mode.c")
+    rewrite(ROOT / "games/halo/compatibility/spv3_mode.c", work / "spv3_mode.c")
     binary = work / "levels"
     command = [cc, "-std=gnu99", "-Wall", "-Werror", "-Wno-unused-variable", "-Wno-unused-function", "-Wno-format",
                "-DHALO_MAP_LIST", "-DHALO_64BIT", "-g", "-I", str(work), str(work / "harness.c"), str(work / "spv3_mode.c"),

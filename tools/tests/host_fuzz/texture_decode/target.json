@@ -1,5 +1,5 @@
 {
-  "about": "a map's bitmap texels as the renderers decode them (xbox_textures.c's DXT, BC7 and uncompressed decoders, swizzled, linear, volume and cube, Xbox and Halo PC layouts): every level of every face from exactly its bytes into exactly its texels",
+  "about": "a map's bitmap texels as the renderers decode them (shared BC and uncompressed decoders, swizzled, linear, volume and cube, Xbox and Halo PC layouts): every level of every face from exactly its bytes into exactly its texels",
   "harness": "tools/tests/host_fuzz/texture_decode/texture_decode_fuzz.c",
   "game_sources": [
     {
@@ -7,6 +7,7 @@
       "append": "tools/tests/host_fuzz/texture_decode/texture_decode_unit.c"
     }
   ],
+  "sources": ["engine/render/bc_decode.c", "engine/render/texel_decode.c"],
   "flags": [
     "-std=gnu11"
   ],

@@ -132,7 +132,7 @@ int main(void) {
 }
 ''')
     game = ROOT / "port/linux/game"
-    exe = compile_tool(tmp_path, [source, game / "mcc_workshop.c", game / "mcc_package.c"])
+    exe = compile_tool(tmp_path, [source, ROOT / "games/halo/compatibility/mcc_workshop.c", ROOT / "games/halo/compatibility/mcc_package.c"])
     result = subprocess.run([str(exe)], capture_output=True, text=True)
     assert result.returncode == 0, result.stderr
 
@@ -198,6 +198,6 @@ int main(void) {
 }
 ''')
     game = ROOT / "port/linux/game"
-    exe = compile_tool(tmp_path, [source, game / "mcc_workshop.c", game / "mcc_package.c"])
+    exe = compile_tool(tmp_path, [source, ROOT / "games/halo/compatibility/mcc_workshop.c", ROOT / "games/halo/compatibility/mcc_package.c"])
     result = subprocess.run([str(exe)], cwd=tmp_path, capture_output=True, text=True)
     assert result.returncode == 0, result.stderr

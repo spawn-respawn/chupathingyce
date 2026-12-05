@@ -21,7 +21,7 @@ Based on work by goatbutt and the OpenH1 team (OpenH1 57834197, startupfoundry):
 their render_enumerate.c, which made a map's Metal pipelines at its first
 frame; here it feeds the key lists too.
 
-render_window (source/render/render.c) calls in at each part:
+render_window (games/halo/render/render.c) calls in at each part:
 render_enumerating says whether the window being drawn is one of these.
 */
 

@@ -3634,7 +3634,7 @@ static BOOL android_quit_requested;
 /* the menus asked to quit (platform_request_quit), not Command-Q */
 static BOOL quit_requested;
 
-/* the game's console (source/interface/terminal.c) */
+/* the game's console (games/halo/ui/terminal.c) */
 void terminal_printf(const void *color, const char *format, ...);
 
 /* a line in the game's console and the log */

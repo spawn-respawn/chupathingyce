@@ -1,6 +1,6 @@
 """Checks the original Xbox's match light rule (HALO_CONSOLE_MATCH_LIGHT_LIMITS:
-port/linux/game/match_light_limits.h, source/game/game_engine.c,
-source/objects/object_lights.c).
+port/linux/game/match_light_limits.h, games/halo/multiplayer/game_engine.c,
+games/halo/gameplay/objects/object_lights.c).
 
 The rule decides only what is drawn. The flashlight's simulation (its toggle,
 battery and effect in unit_update, read through
@@ -17,7 +17,7 @@ import pytest
 
 ROOT = Path(__file__).resolve().parent.parent
 HEADER = ROOT / "port" / "linux" / "game" / "match_light_limits.h"
-GAME_ENGINE = ROOT / "source" / "game" / "game_engine.c"
+GAME_ENGINE = ROOT / "games/halo/multiplayer/game_engine.c"
 GATE = "HALO_CONSOLE_MATCH_LIGHT_LIMITS"
 
 HARNESS = r"""
@@ -97,10 +97,8 @@ def test_simulation_reads_are_ungated():
     body = body[:body.index("\n}\n")]
     assert GATE not in body
     assert "flashlight_beams_hidden" not in body
-    for directory in ("units", "items", "physics", "ai", "networking"):
-        for path in (ROOT / "source" / directory).rglob("*.c"):
-            assert GATE not in path.read_text(errors="replace"), path
-    allowed = {GAME_ENGINE, ROOT / "source" / "objects" / "object_lights.c"}
-    for path in (ROOT / "source").rglob("*.c"):
-        if path not in allowed:
-            assert GATE not in path.read_text(errors="replace"), path
+    allowed = {GAME_ENGINE, ROOT / "games/halo/gameplay/objects/object_lights.c"}
+    for directory in ("source", "games/halo", "engine"):
+        for path in (ROOT / directory).rglob("*.c"):
+            if path not in allowed:
+                assert GATE not in path.read_text(errors="replace"), path

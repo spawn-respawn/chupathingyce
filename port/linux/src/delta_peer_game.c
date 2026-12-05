@@ -741,7 +741,7 @@ int delta_peer_protocol(void)
 		local.capabilities |= (delta_u32)1 << _delta_capability_bomb_movement;
 		local.capabilities |= (delta_u32)1 << _delta_capability_bomb_traits;
 		/* (the game modes layer, and which modes this build plays:
-		source/game/game_modes.c, docs/modes.md) */
+		games/halo/multiplayer/game_modes.c, docs/modes.md) */
 		local.capabilities |= (delta_u32)1 << _delta_capability_game_modes;
 		local.modes = NETWORK_RULES_MODES_PLAYED;
 #endif
@@ -940,7 +940,7 @@ static void client_map(void)
 			(unsigned long)((((unsigned long long)mine.size_high << 32) | mine.size_low) >> 20),
 			(unsigned long)((((unsigned long long)theirs.size_high << 32) | theirs.size_low) >> 20));
 		/* (an OpenSauce map, which a host plays online only with machines
-		that have its file: port/linux/game/opensauce_session.c) */
+		that have its file: games/halo/compatibility/opensauce_session.c) */
 		if (theirs.family != _map_family_pack && opensauce_maps_named_flagged(name))
 			snprintf(message, sizeof(message), "You need %.63s (this exact version).", theirs.name);
 		/* (a map pack's, named <file>.<pack> in a MAP: its maps_<pack>) */

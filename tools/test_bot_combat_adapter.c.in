@@ -2,7 +2,7 @@
 #include "features/bots/bot_combat.h"
 #include "features/bots/bot_decision.h"
 #include "features/bots/bot_reaction.h"
-#include "engine_ai/aim.h"
+#include "ai/aim.h"
 #include <assert.h>
 #include <math.h>
 #include <stdio.h>

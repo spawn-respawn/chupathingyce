@@ -19,7 +19,7 @@ import tempfile
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
-SOURCE = ROOT / "source/game/player_queues_new.c"
+SOURCE = ROOT / "games/halo/gameplay/player_queues_new.c"
 
 PRELUDE = r'''
 #include <stdio.h>

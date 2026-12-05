@@ -66,7 +66,7 @@ def harness(tmp_path_factory):
     binary = folder / "harness"
     build = subprocess.run([cc, "-O1", "-DHALO_CUSTOM_EDITION", "-DHALO_MCC=0", "-I", str(GAME),
                             "-I", str(ROOT / "port" / "third_party" / "stb"), str(GAME / "content_vorbis.c"),
-                            str(GAME / "content_audio.c"), str(folder / "harness.c"), "-o", str(binary), "-lm"],
+                            str(ROOT / "engine/audio/ima_adpcm.c"), str(folder / "harness.c"), "-o", str(binary), "-lm"],
                            capture_output=True, text=True)
     assert build.returncode == 0, build.stderr
     return binary
@@ -124,11 +124,11 @@ def test_read_at_map_load_never_at_a_hit():
         assert reader not in play, reader
     assert "tone_read();" in body(source, "void hit_sound_map_loaded(")
     assert "tone_forget();" in body(source, "void hit_sound_map_unloaded(")
-    sounds = (ROOT / "source" / "game" / "game_engine_multiplayer_sounds.c").read_text()
+    sounds = (ROOT / "games/halo/multiplayer/game_engine_multiplayer_sounds.c").read_text()
     assert ("hit_sound_map_loaded(game_engine_multiplayer_sound_exists(_multiplayer_sound_ting));"
             in body(sounds, "void game_engine_intialize_queued_sounds("))
     assert "hit_sound_update();" in body(sounds, "void game_engine_update_multiplayer_sound(")
-    engine = (ROOT / "source" / "game" / "game_engine.c").read_text()
+    engine = (ROOT / "games/halo/multiplayer/game_engine.c").read_text()
     assert "hit_sound_map_unloaded();" in body(engine, "void game_engine_dispose_from_old_map(")
 
 
@@ -330,7 +330,7 @@ def test_nothing_loaded_lets_go_of_nothing(tmp_path):
                             "-DHALO_CUSTOM_EDITION", "-DHALO_GAME_BROWSER", "-DHALO_MCC=0",
                             "-I", str(stubs), "-I", str(GAME), "-I", str(ROOT / "port" / "third_party" / "stb"),
                             str(game / "hit_sound.c"), str(game / "life.c"), str(GAME / "content_vorbis.c"),
-                            str(GAME / "content_audio.c"), "-o", str(binary), "-lm"],
+                            str(ROOT / "engine/audio/ima_adpcm.c"), "-o", str(binary), "-lm"],
                            capture_output=True, text=True)
     assert build.returncode == 0, build.stderr
     (tmp_path / "sounds.map").write_bytes(b"\x07" * 64)

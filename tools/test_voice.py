@@ -15,7 +15,7 @@ from tools import fuzz_support  # noqa: E402
 
 ROOT = Path(__file__).resolve().parent.parent
 OPUS = ROOT / "port" / "third_party" / "opus"
-SOURCES = [ROOT / "port" / "linux" / "tests" / "voice_test.c", ROOT / "port" / "linux" / "src" / "voice_jitter.c",
+SOURCES = [ROOT / "port" / "linux" / "tests" / "voice_test.c", ROOT / "engine/network/voice_jitter.c",
            ROOT / "port" / "linux" / "src" / "delta_wire.c"]
 SANITIZERS = ["-fsanitize=address,undefined", "-fno-sanitize-recover=all"]
 

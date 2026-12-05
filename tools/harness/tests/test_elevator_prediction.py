@@ -12,7 +12,7 @@ import pytest
 sys.path.insert(0, str(Path(__file__).resolve().parents[2]))
 from harness import CHECK_FAILED, build, function, mutated, read, run, structure  # noqa: E402
 
-SOURCE = "port/linux/game/network_distributed.c"
+SOURCE = "games/halo/multiplayer/native/network_distributed.c"
 CASES = ["mcc-host-movement", "riding-up", "elevator-at-rest", "stopped-elevator-standing", "stopped-elevator-left", "on-foot"]
 FUNCTIONS = ("distributed_floor_elevator", "distributed_riding_elevator", "distributed_take_prediction")
 
@@ -34,8 +34,8 @@ def generated(fault=None, faulty_function=None):
     config = f"#define HOST_ACCEPT_TOLERANCE {tolerance.group(1)}\n"
     config += structure(source, "distributed_on_foot_bound") + "\n"
     # (the rules it asks, from network_rules.c, and the contact counter they compare with)
-    rules = read("port/linux/game/network_rules.c")
-    contact = re.search(r"^#define NETWORK_RULES_ELEVATOR_CONTACT_TICKS\s+\S+", read("port/linux/game/network_rules.h"), re.M)
+    rules = read("games/halo/multiplayer/native/network_rules.c")
+    contact = re.search(r"^#define NETWORK_RULES_ELEVATOR_CONTACT_TICKS\s+\S+", read("games/halo/multiplayer/native/network_rules.h"), re.M)
     assert contact, "NETWORK_RULES_ELEVATOR_CONTACT_TICKS not found in network_rules.h"
     config += contact.group(0) + "\n"
     for name in ("network_rules_floor_contact", "network_rules_riding_elevator"):

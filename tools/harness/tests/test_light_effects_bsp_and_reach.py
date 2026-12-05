@@ -42,7 +42,7 @@ def test_new_structure_bsp_sees_its_flares_anew():
     # never on a console (the Xbox's waited tests read their own index's slot)
     console = reset.index("defined(HALO_XBOX_CONSOLE)")
     assert reset.index("#if !(") < console < reset.index(results)
-    switch = function(lf(read("source/scenario/scenario.c")), "scenario_switch_structure_bsp")
+    switch = function(lf(read("games/halo/maps/scenario/scenario.c")), "scenario_switch_structure_bsp")
     assert switch.index("global_structure_bsp_index = structure_bsp_index;") < \
         switch.index("rasterizer_lights_reset_for_new_structure_bsp();")
     assert "void rasterizer_lights_reset_for_new_structure_bsp(" in read("source/rasterizer/rasterizer.h")
@@ -51,7 +51,7 @@ def test_new_structure_bsp_sees_its_flares_anew():
 def test_owned_lights_reach_their_clusters():
     """A light of the Light effects' own (a muzzle flash, an emitter, a Covenant bolt, a rocket) is connected to
     the clusters as far as it lights, before the plasma lights' own reach; consoles build none of them."""
-    sphere = function(lf(read("source/objects/object_lights.c")), "light_compute_bounding_sphere")
+    sphere = function(lf(read("games/halo/gameplay/objects/object_lights.c")), "light_compute_bounding_sphere")
     block = sphere[sphere.index("if (maximum)"):]
     block = block[:block.index("\n\t}\n")]
     calls = ["muzzle_lighting_radius(light_index, light_radius)",

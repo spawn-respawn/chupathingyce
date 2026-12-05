@@ -28,8 +28,9 @@ reproduces both:
 import argparse
 import re
 import sys
+from collections.abc import Iterable
 from pathlib import Path
-from typing import Any, Dict, Iterable, List, Set
+from typing import Any, Dict, List, Set
 
 TAG = re.compile(r"\b(struct|union)\s+([A-Za-z_]\w*)")
 COMMENT = re.compile(r"/\*.*?\*/|//[^\n]*", re.S)
@@ -40,13 +41,15 @@ INLINE_FUNCTION = re.compile(
 SOURCE_SUFFIXES = {".c", ".h", ".inl"}
 
 
-def source_files(roots: Iterable[Path]) -> List[Path]:
-    files: List[Path] = []
+def source_files(roots: Iterable[Path], excluded: Iterable[Path] = ()) -> list[Path]:
+    excluded_roots = tuple(excluded)
+    files: list[Path] = []
     for root in roots:
         files.extend(
             path
             for path in sorted(root.rglob("*"))
             if path.suffix.lower() in SOURCE_SUFFIXES and path.is_file()
+            and not any(path.is_relative_to(directory) for directory in excluded_roots)
         )
     return files
 
@@ -157,7 +160,7 @@ def render(tags: Dict[str, Set[str]], inline_functions: Set[str]) -> str:
 
 
 def main() -> None:
-    parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
+    parser = argparse.ArgumentParser(description=(__doc__ or "").partition("\n")[0])
     parser.add_argument("--output", type=Path, required=True)
     parser.add_argument(
         "--tags", type=Path, action="append", default=[],
@@ -171,12 +174,16 @@ def main() -> None:
         "--all-inlines", action="store_true",
         help="mark every inline function weak, not just prototyped ones",
     )
+    parser.add_argument(
+        "--exclude-root", type=Path, action="append", default=[],
+        help="directory to skip in both scans",
+    )
     args = parser.parse_args()
     for root in args.tags + args.inlines:
         if not root.is_dir():
             sys.exit(f"{root} is not a directory")
-    tag_files = source_files(args.tags)
-    inline_files = source_files(args.inlines)
+    tag_files = source_files(args.tags, args.exclude_root)
+    inline_files = source_files(args.inlines, args.exclude_root)
     text = render(scan_tags(tag_files), scan_inline_functions(inline_files, args.all_inlines))
     args.output.parent.mkdir(parents=True, exist_ok=True)
     if not args.output.exists() or args.output.read_text(encoding="utf-8") != text:

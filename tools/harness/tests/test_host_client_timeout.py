@@ -17,13 +17,13 @@ CONTROLS = {
 
 
 def generated(control=None):
-    source = read('source/networking/network_client_manager.c')
+    source = read('games/halo/multiplayer/networking/network_client_manager.c')
     code = function(source, 'network_game_client_connection_timeout') + '\n' + \
         function(source, 'network_game_client_idle_ingame')
     if control:
         before, after, _ = CONTROLS[control]
         code = mutated(code, before, after)
-    config = enum_with(read('source/interface/ui_widget.h'), '_error_network_connection_lost') + '\n'
+    config = enum_with(read('games/halo/ui/ui_widget.h'), '_error_network_connection_lost') + '\n'
     return (('config.inc', config), ('under_test.inc', code))
 
 

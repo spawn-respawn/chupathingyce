@@ -925,8 +925,8 @@ def test_install_row_wiring():
     assert f'<widget name="{base}/help" type="text" controller="1" left="68" top="376" width="482" height="60" ' \
            'font="ui\\large_ui"' in gearbox
     assert '<string text="INSTALL UPDATE:"/>' in gearbox
-    functions = (ROOT / "port/linux/game/menu_functions.c").read_text()
-    assert '"port update install",' in (ROOT / "port/linux/game/menu_tags.c").read_text()
+    functions = (ROOT / "games/halo/ui/native/menu_functions.c").read_text()
+    assert '"port update install",' in (ROOT / "games/halo/ui/native/menu_tags.c").read_text()
     assert 'else if (!strcmp(name, "port update install"))' in functions
     assert '!strcmp(list->focused_child->name, "op_install_update")' in functions
     assert "updater_install_begin()" in functions and "updater_ready(" in functions
@@ -1167,7 +1167,7 @@ def test_restart_waits_for_lobbies_too():
     """the game restarts into an update only at the main menu with no network
     game: the pregame lobby and the carnage report are main menu screens
     with the game's server or client still up (menu_functions.c)"""
-    functions = (ROOT / "port/linux/game/menu_functions.c").read_text()
+    functions = (ROOT / "games/halo/ui/native/menu_functions.c").read_text()
     body = functions[functions.index("int updater_restart_allowed(void)"):]
     body = body[:body.index("}") + 1]
     assert "main_menu_is_active()" in body

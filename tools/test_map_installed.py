@@ -1,11 +1,11 @@
 """Checks whether a host has a map to set a game on (cache_files_map_installed,
-source/cache/cache_files.c, #1106) over a maps tree written here: an Xbox map in
+games/halo/assets/cache/cache_files.c, #1106) over a maps tree written here: an Xbox map in
 maps, a Custom Edition map in maps_ce with and without Custom Edition's resource
 maps beside it, a HaloMD map in maps_md (and a console that doesn't play them),
 a pack's map (<name>@<pack>) in its maps_<pack>, and an MCC-format map among
 Custom Edition's, which counts as missing; an MCC level
 (mcc_maps\\<package>\\<level>) is installed if its map is. The function is taken from the game's source and compiled with the
-map family code (port/linux/game/map_families.c) and the stand-ins of
+map family code (games/halo/compatibility/map_families.c) and the stand-ins of
 tools/test_ce_resource_maps.py."""
 import shutil
 import struct
@@ -104,7 +104,7 @@ def binaries(tmp_path_factory):
     cc = shutil.which("clang") or shutil.which("cc") or shutil.which("gcc")
     if not cc:
         pytest.skip("no C compiler")
-    installed = function(read("source/cache/cache_files.c"), "cache_files_map_installed")
+    installed = function(read("games/halo/assets/cache/cache_files.c"), "cache_files_map_installed")
     built = {}
     for name, defines in (("desktop", []), ("console", ['-DHALO_CONSOLE_NO_HALOMD_MAPS="the Xbox"'])):
         work = tmp_path_factory.mktemp(name)
@@ -119,15 +119,17 @@ def binaries(tmp_path_factory):
         for file in ("halo_map_families.h", "halo_join_reasons.h", "halo_map_packs.h", "spv3_mode.h",
                      "opensauce_maps.h"):
             rewrite(ROOT / "port/linux/include" / file, work / file)
-        rewrite(ROOT / "port/linux/game/map_families.c", work / "game/map_families.c")
-        for file in ("map_stock_pairs.h", "content_resource_map.h", "content_bytes.h"):
-            rewrite(ROOT / "port/linux/game" / file, work / "game" / file)
+        compat = work / "games/halo/compatibility"
+        rewrite(ROOT / "games/halo/compatibility/map_families.c", compat / "map_families.c")
+        for file in ("map_stock_pairs.h", "content_resource_map.h"):
+            rewrite(ROOT / "port/linux/game" / file, compat / file)
+        rewrite(ROOT / "engine/assets/content_bytes.h", compat / "content_bytes.h")
         for file in ("map_archive.h", "map_file_hash.h"):
-            rewrite(ROOT / "port/linux/src" / file, work / "src" / file)
+            rewrite(ROOT / "port/linux/src" / file, work / "port/linux/src" / file)
         binary = work / "installed"
         subprocess.run([cc, "-std=gnu99", "-Wall", "-Werror", "-Wno-unused-variable", "-Wno-unused-function",
                         "-Wno-format", "-DHALO_CUSTOM_EDITION", "-DHALO_MAP_LIST", *defines, "-I", str(work),
-                        str(work / "harness.c"), str(work / "game/map_families.c"), "-o", str(binary)], check=True)
+                        str(work / "harness.c"), str(compat / "map_families.c"), "-o", str(binary)], check=True)
         built[name] = binary
 
     def run(root, maps, build="desktop"):

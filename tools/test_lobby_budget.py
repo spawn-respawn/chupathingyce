@@ -11,9 +11,9 @@ from pathlib import Path
 import pytest
 
 ROOT = Path(__file__).resolve().parent.parent
-HANDLER_C = ROOT / "source/networking/network_server_message_handler.c"
-SERVER_MANAGER_C = ROOT / "source/networking/network_server_manager.c"
-DISTRIBUTED_C = ROOT / "port/linux/game/network_distributed.c"
+HANDLER_C = ROOT / "games/halo/multiplayer/networking/network_server_message_handler.c"
+SERVER_MANAGER_C = ROOT / "games/halo/multiplayer/networking/network_server_manager.c"
+DISTRIBUTED_C = ROOT / "games/halo/multiplayer/native/network_distributed.c"
 
 
 def compiler():
@@ -32,7 +32,7 @@ def test_budget(tmp_path):
     binary = tmp_path / "lobby_budget_test"
     build = subprocess.run(
         [cc, "-std=c11", "-Wall", "-Wextra", "-Werror", "-O1",
-         str(ROOT / "port/linux/tests/lobby_budget_test.c"), str(ROOT / "port/linux/game/network_rules.c"),
+         str(ROOT / "port/linux/tests/lobby_budget_test.c"), str(ROOT / "games/halo/multiplayer/native/network_rules.c"),
          "-o", str(binary)],
         capture_output=True, text=True)
     assert build.returncode == 0, build.stdout + build.stderr

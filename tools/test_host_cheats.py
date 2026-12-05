@@ -11,9 +11,9 @@ from pathlib import Path
 import pytest
 
 ROOT = Path(__file__).resolve().parent.parent
-HS_C = ROOT / "source/hs/hs.c"
-CHEATS_C = ROOT / "source/game/cheats.c"
-GLOBALS_C = ROOT / "source/networking/network_game_globals.c"
+HS_C = ROOT / "games/halo/campaign/hs/hs.c"
+CHEATS_C = ROOT / "games/halo/gameplay/cheats.c"
+GLOBALS_C = ROOT / "games/halo/multiplayer/networking/network_game_globals.c"
 P2P_C = ROOT / "port/linux/src/p2p.c"
 BROWSER_C = ROOT / "port/linux/src/browser.c"
 CONFIG_C = ROOT / "port/linux/src/port_config.c"

@@ -131,9 +131,9 @@ int main(void) {
 
 
 def test_vehicle_steering_and_ride_estimate():
-    navigation = (ROOT / "source/features/bots/vehicle_navigation.c").read_text()
-    bots = (ROOT / "source/features/bots/bots.c").read_text()
-    header = (ROOT / "source/features/bots/vehicle_navigation.h").read_text()
+    navigation = (ROOT / "games/halo/features/bots/vehicle_navigation.c").read_text()
+    bots = (ROOT / "games/halo/features/bots/bots.c").read_text()
+    header = (ROOT / "games/halo/features/bots/vehicle_navigation.h").read_text()
     structures = "\n".join(re.findall(r"struct vehicle_(?:navigation_command|steer_input)\n\{.*?\n\};", header, re.S))
     functions = "\n".join(body(navigation, name) for name in (
         "vehicle_nav_abs", "vehicle_nav_horizontal", "vehicle_nav_angle", "vehicle_nav_yaw",

@@ -11,7 +11,7 @@ from harness import CHECK_FAILED, build, function, mutated, read, run  # noqa: E
 CASES = ["keys", "bounds"]
 SOURCES = {
     "port/linux/src/port_mods.c": ["lower", "key_hash", "key_make", "names_equal"],
-    "port/linux/game/mods.c": ["mods_in_file"],
+    "games/halo/features/mods/mods.c": ["mods_in_file"],
 }
 # a fault in the code, the function it is in, and the case that must catch it
 NEGATIVE_CONTROLS = {

@@ -28,7 +28,7 @@ def test_every_run_but_a_pull_request_runs_everything():
     buckets = ci.read_buckets()
     expected = {test for test in tests if buckets.get(test, ("core",))[0] not in ("maps", "local")}
     for event in ("merge_group", "push", "workflow_dispatch"):
-        assert set(ci.select(event, [{"filename": "source/game/players.c"}])) == expected, event
+        assert set(ci.select(event, [{"filename": "games/halo/gameplay/players.c"}])) == expected, event
 
 
 def fake(files):

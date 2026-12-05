@@ -38,7 +38,7 @@ int main(void)
 	unsigned char wav[44 + 8];
 	struct hit_sound_samples samples;
 	short out[256], resampled[512];
-	unsigned char adpcm[HIT_SOUND_ADPCM_BLOCK_BYTES];
+	unsigned char adpcm[CHUPA_XBOX_ADPCM_BYTES_PER_CHANNEL];
 	long frames;
 
 	/* the ting's path (the whole of it, any case), and others' */

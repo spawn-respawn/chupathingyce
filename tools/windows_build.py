@@ -44,7 +44,9 @@ from .linux_build import (JOLT_CXX_FLAGS, JOLT_DEFINES, JOLT_DIR, jolt_sources, 
 from .bgfx_build import BgfxTarget, bgfx_build, bgfx_available, bgfx_include_flags
 from .lp64_build import lp64_excluded
 from .embed_assets import hud_assets_build, hud_configure_inputs, ui_fonts_build
+from .source_layout import halo_port_game_sources
 from .ninja_syntax import Writer
+from .source_layout import halo_semantics_inputs, halo_semantics_scan
 from .server_build import (OUTPUT_NAME as SERVER_OUTPUT_NAME, SERVER_EXCLUDED, SERVER_NATIVE_SOURCES,
                            SERVER_PLATFORM_SOURCES, SERVER_WINDOWS_SOURCES, webui_build)
 
@@ -462,11 +464,11 @@ def generate_windows_target(n: Writer, sln: Any, target: WindowsTarget) -> None:
     # does not (the Linux build's generator also writes these declarations)
     n.rule(
         name=f"{prefix}_msvc_tags",
-        command="$python tools/linux_msvc_semantics.py --output $out --tags source",
+        command=f"$python tools/linux_msvc_semantics.py --output $out {halo_semantics_scan('--tags')}",
         description=f"{label} MSVC TAGS $out",
         restat=True,
     )
-    game_headers = sorted(p for p in Path("source").rglob("*") if p.suffix in (".c", ".h"))
+    game_headers = halo_semantics_inputs()
     n.build(outputs=tags_header, rule=f"{prefix}_msvc_tags",
             implicit=[Path("tools/linux_msvc_semantics.py"), *game_headers])
     n.rule(
@@ -619,7 +621,7 @@ def generate_windows_target(n: Writer, sln: Any, target: WindowsTarget) -> None:
         for source in game_sources(linux_config, sln):
             if source.as_posix() not in excluded:
                 add_object(source, game_cflags)
-        for source in sorted(Path(linux_config["game_sources"]).glob("*.c")):
+        for source in halo_port_game_sources(linux_config["game_sources"]):
             add_object(source, game_cflags)
         # the dedicated server's director, with the game browser (server/)
         if getattr(sln, "game_browser", False):

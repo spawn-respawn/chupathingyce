@@ -3,7 +3,7 @@ MOUSE_TARGETS_DELETED.C
 
 The pointer's targets when the menus' widgets are deleted between the frame
 that noted them and the next (#1498): the game's ui_widget_delete and the
-pointer's target lookup (source/interface/ui_widget.c), over a fake screen
+pointer's target lookup (games/halo/ui/ui_widget.c), over a fake screen
 whose deleted widgets are filled with garbage, as the 0.9.1a crash read
 (0x7400...). A target the lookup still finds must be a live widget.
 */

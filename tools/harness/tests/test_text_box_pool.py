@@ -20,9 +20,9 @@ def generated(fault=None):
     ]) + '\n'
     # (the pool's code after its structures: its prototypes, then every function)
     code = pool[pool.index('/* ---------- prototypes */'):] + '\n' + \
-        function(read('source/interface/ui_widget.c'), 'widget_instance_text_box_text_set')
+        function(read('games/halo/ui/ui_widget.c'), 'widget_instance_text_box_text_set')
     # (the spinner's give-back of its item text, from widget_instance_render_spinner_list)
-    render = function(read('source/interface/ui_widget.c'), 'widget_instance_render_spinner_list')
+    render = function(read('games/halo/ui/ui_widget.c'), 'widget_instance_render_spinner_list')
     give_back = re.search(r'\n\t\tif \(definition->text_label_string_list\.index != NONE[^\n]*\n\t\t\tdispose_pointer\(widget_memory_pool, item_text\);',
                           render).group(0)
     code += ('\nstatic void spinner_item_text_dispose(wchar_t *item_text)\n{\n'

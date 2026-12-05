@@ -3,7 +3,7 @@
 The game's menus are the PC version's (Halo Custom Edition's): its main menu
 and every screen it leads to. They are XML files in this folder, which the
 game builds into its own widget tags when the menus' map (`ui.map`) loads
-(`port/linux/game/menu_tags.c`). They then work like the Xbox's menus: with a
+(`games/halo/ui/native/menu_tags.c`). They then work like the Xbox's menus: with a
 controller, the keyboard and the mouse, on every port.
 
 | Path | Contents |

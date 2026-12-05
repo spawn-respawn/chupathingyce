@@ -3,7 +3,7 @@
 Two parts of the real code, compiled on their own and driven as the game
 drives them:
 
-- the menus' routing of a controller's events (source/interface/ui_widget.c:
+- the menus' routing of a controller's events (games/halo/ui/ui_widget.c:
   widget_event_controller, widget_takes_events_of_controller and what they
   call), on the screens split screen goes through: Xbox SELECT PROFILE's four
   quarters (each controller presses A to join its own), a one-person main
@@ -35,7 +35,7 @@ import tempfile
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
-UI_WIDGET = ROOT / "source/interface/ui_widget.c"
+UI_WIDGET = ROOT / "games/halo/ui/ui_widget.c"
 XINPUT = ROOT / "port/linux/src/xinput_sdl.c"
 
 

@@ -28,7 +28,7 @@ HALO_CONSOLE_LIGHT_LIMITS
 	the dynamic light limits on by default: of the dynamic lights on the
 	screen, the 8 largest light the level and the 2 largest add their
 	specular highlights (display.dynamic_light_limit and
-	display.specular_light_limit, source/objects/object_lights.c). The
+	display.specular_light_limit, games/halo/gameplay/objects/object_lights.c). The
 	desktop builds default both to 0, every light lit as before, and opt in
 HALO_CONSOLE_MATCH_LIGHT_LIMITS
 	the Xbox's rule for what a multiplayer match draws, as retail: no
@@ -105,7 +105,7 @@ HALO_CONSOLE_MAP_LOAD_HOOKS
 	d3d8_gl_map_waiting, from game_precache_new_map)
 HALO_CONSOLE_STATUS_LINE
 	terminal_status_printf: one console line kept on screen and rewritten
-	(source/interface/terminal.c)
+	(games/halo/ui/terminal.c)
 HALO_CONSOLE_LOG_THROTTLE
 	a console whose log writes are slow (debug.txt on a card): the host's
 	notices are logged without their blank lines, at most three a second
@@ -180,7 +180,7 @@ HALO_CONSOLE_DEBUG_CHANNEL
 	OutputDebugStringA go to its debug channel (console_debug_print,
 	defined by the port), and the game's log lines too (errors.c)
 HALO_CONSOLE_HALT_TO_LAUNCHER
-	a halt (halt_and_catch_fire, source/main/main.c) logs where it was
+	a halt (halt_and_catch_fire, games/halo/main/main.c) logs where it was
 	(console_log_backtrace) and returns to the console's launcher
 	(console_exit_to_launcher), both defined by the port
 HALO_CONSOLE_GL_LAYER
@@ -276,7 +276,7 @@ HALO_CONSOLE_SETUP_SCREENS
 HALO_CONSOLE_MISSING_MAPS_SCREEN
 	a console with no setup flow before the game: when ui.map is not found
 	the game says so on a plain screen of its own, drawn without any map
-	(source/interface/missing_maps_screen.c), with the folder it looked in
+	(games/halo/ui/missing_maps_screen.c), with the folder it looked in
 	and the maps it needs, until the player quits to the system's menu.
 	The menus' error screen is in ui.map itself. Every console
 HALO_CONSOLE_APP_CERTIFICATES
@@ -337,21 +337,21 @@ HALO_CONSOLE_MENU_PLATFORM
 HALO_CONSOLE_PARTICLE_TICKS
 	the particles not attached to an object moved once a 30 Hz tick, as on
 	the Xbox, and drawn between their ticks, by default
-	(display.particle_ticks, source/effects/particles.c): two in three of
+	(display.particle_ticks, games/halo/effects/particles.c): two in three of
 	their collision tests spared at 60 frames a second. The desktop builds
 	default to moving them at every frame drawn, smooth at high refresh
 	rates, and opt in
 HALO_CONSOLE_ANIMATION_FRAMES
 	an animation's frame index taken from a real frame index by truncation
 	when it is not negative, the same integer as floor's, without the
-	library's floor (source/models/model_animations.c): the keyframe
+	library's floor (games/halo/models/model_animations.c): the keyframe
 	readers take one for each node of each animation a tick. A negative
 	index or a NaN goes through floor as before. From Lord BirchWood's work
 HALO_CONSOLE_FEWER_WALKS
 	fewer walks over a whole array for a few of its entries, with the same
 	results: a deleted object's references cleared by visiting only the
 	objects of the types that hold any (units and projectiles;
-	objects_fix_for_deleted_object, source/objects/objects.c), and an lruv
+	objects_fix_for_deleted_object, games/halo/gameplay/objects/objects.c), and an lruv
 	cache's allocation finding the blocks in its hole along its block list
 	(lruv_block_new, source/memory/lruv_cache.c). And one difference in
 	the picture only: a new decal takes the least recently drawn room among
@@ -360,7 +360,7 @@ HALO_CONSOLE_FEWER_WALKS
 	that goes may not be the oldest of all. From Lord BirchWood's Vita port
 HALO_CONSOLE_MARKER_LOOKUPS
 	the last 128 answers of model_find_marker kept, by model and the
-	name's address (source/models/models.c): a marker is looked up by name
+	name's address (games/halo/models/models.c): a marker is looked up by name
 	every frame for first-person weapons, the HUD and bots, with a binary
 	search of case-insensitive compares. A remembered answer is used only
 	when the marker it names bears the name asked for, and they are
@@ -369,10 +369,10 @@ HALO_CONSOLE_MARKER_LOOKUPS
 HALO_CONSOLE_COLLISION_CACHES
 	the collision tests' caches (#1559), with the same answers: a
 	location's weather and water read from a table by cluster, made once a
-	bsp (scenario_get_current, source/scenario/wind.c, #1620); the sound
+	bsp (scenario_get_current, games/halo/maps/scenario/wind.c, #1620); the sound
 	obstruction rays stop at the first thing they meet and keep a repeated
 	ray's structure test (collision_test_vector_obstructed,
-	source/physics/collisions.c, #1624; its memo 21 KB of statics). The
+	games/halo/physics/collisions.c, #1624; its memo 21 KB of statics). The
 	desktop builds read the tags and test every ray in full until they opt
 	in. From Lord BirchWood's Vita port
 HALO_CONSOLE_XBOX_MAP_SIZES
@@ -382,7 +382,7 @@ HALO_CONSOLE_XBOX_MAP_SIZES
 	not 32,768 (source/rasterizer/rasterizer_lights.c; the most markers in
 	a retail or Halo CE+ map's BSP is d40's 4,616): 96 KB less. The
 	vehicles that respawn where the map put them are 256, not 1,024
-	(source/game/game_engine.c; the most a retail or Halo CE+ map places
+	(games/halo/multiplayer/game_engine.c; the most a retail or Halo CE+ map places
 	is b40's 74): 39 KB less. A map past either limit loses only what is
 	past it: the lens flares past it (said once in debug.txt), or those
 	vehicles' respawn
@@ -761,7 +761,7 @@ not on the consoles, HALO_CONSOLE_NO_TITLE_CHOICE */
 #endif
 
 /* a script that has waited 2 minutes or more in one sleep_until, said once
-in the log (source/hs/hs_runtime.c): on a console a level whose script never
+in the log (games/halo/campaign/hs/hs_runtime.c): on a console a level whose script never
 goes on looks like a hang, and its log is all there is. Not on the original
 Xbox, which keeps retail's. */
 #if (defined(HALO_CONSOLE) || defined(HALO_SWITCH_CONSOLE) || defined(HALO_WIIU_CONSOLE) || \

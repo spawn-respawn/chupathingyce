@@ -4,7 +4,7 @@ import re
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
-MANAGER = ROOT / "source/networking/network_server_manager.c"
+MANAGER = ROOT / "games/halo/multiplayer/networking/network_server_manager.c"
 
 
 def test_setting_registered_and_documented():
@@ -30,8 +30,8 @@ def test_waiting_late_joiner_sees_its_players_and_picks_a_team():
     """X#83: a machine waiting to join the game in progress is sent its players,
     and its players' team picks reach the host's team rule."""
     source = MANAGER.read_text(encoding="utf-8")
-    handler = (ROOT / "source/networking/network_server_message_handler.c").read_text(encoding="utf-8")
-    team_change = (ROOT / "port/linux/game/team_change.c").read_text(encoding="utf-8")
+    handler = (ROOT / "games/halo/multiplayer/networking/network_server_message_handler.c").read_text(encoding="utf-8")
+    team_change = (ROOT / "games/halo/multiplayer/native/team_change.c").read_text(encoding="utf-8")
     assert "network_game_server_show_late_joiner_players(server, client_machine);" in source
     assert "boolean network_game_server_late_joiner_player_settings(" in source
     assert "network_game_server_late_joiner_player_settings(server, client_machine, &player)" in handler
@@ -65,7 +65,7 @@ def test_waiting_late_joiner_picks_are_rate_limited():
 def test_late_join_uses_only_existing_messages():
     """OpenCE compatibility: the waiting late joiner's picks ride the existing
     player settings request, and the answer is the existing settings record."""
-    handler = (ROOT / "source/networking/network_server_message_handler.c").read_text(encoding="utf-8")
+    handler = (ROOT / "games/halo/multiplayer/networking/network_server_message_handler.c").read_text(encoding="utf-8")
     start = handler.index("network_game_server_late_joiner_player_settings(server, client_machine, &player)")
     block = handler[handler.rindex("port: a machine joining the game in progress, in its pregame", 0, start):start]
     assert "short packet_type = _message_client_player_settings_request;" in block
@@ -81,7 +81,7 @@ def test_hold_is_its_own_setting():
     config = (ROOT / "port/linux/src/port_config.c").read_text(encoding="utf-8")
     assert len(re.findall(r'\{ "network\.late_join_wait",', config)) == 1
     assert re.search(r'\{ "network\.late_join_hold", _config_boolean, "false", "HALO_NET_LATE_JOIN_HOLD"', config)
-    rules = (ROOT / "port/linux/game/host_rules.c").read_text(encoding="utf-8")
+    rules = (ROOT / "games/halo/multiplayer/native/host_rules.c").read_text(encoding="utf-8")
     assert 'config_boolean("network.late_join_hold")' in rules
     assert "network.late_join_wait" not in rules
     assert "`network.late_join_hold`" in (ROOT / "docs/settings.md").read_text(encoding="utf-8")

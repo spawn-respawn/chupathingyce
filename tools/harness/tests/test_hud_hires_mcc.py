@@ -1,12 +1,12 @@
 """MCC maps' stock HUD sheets: the high-res HUD stands for a sheet only where
 its tag, bitmap, size and stored pixels are the stock sheet's
-(port/linux/game/hud_hires_tags.c), and reads the map's own texels for the
+(games/halo/ui/native/hud_hires_tags.c), and reads the map's own texels for the
 cells it keeps."""
 import pytest
 
 from tools.harness import CHECK_FAILED, build, function, mutated, read, run, structure
 
-TAGS = "port/linux/game/hud_hires_tags.c"
+TAGS = "games/halo/ui/native/hud_hires_tags.c"
 
 
 def sources(match=None):

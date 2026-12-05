@@ -373,7 +373,7 @@ int server_names_list_blocked_text(const struct server_names_list *list, const c
 	return server_names_list_blocked(list, characters, count);
 }
 
-/* whether a character is one player_name_clean (source/game/players.c)
+/* whether a character is one player_name_clean (games/halo/gameplay/players.c)
 leaves out of a name: a control character, one that draws as nothing, a
 lone surrogate, a non-character or "|" */
 static int rule_left_out(unsigned int character)

@@ -17,9 +17,9 @@ def run(cc, sanitize=False):
             cc, "-std=c11", "-Wall", "-Wextra", "-Wpedantic", "-Wconversion",
             "-Wsign-conversion", "-Wshadow", "-Wstrict-prototypes", "-Wmissing-prototypes",
             "-Wformat=2", "-Wundef", "-Wwrite-strings", "-Werror",
-            "-I", str(ROOT / "source"),
-            str(ROOT / "source/engine_ai/navigation.c"),
-            str(ROOT / "source/engine_ai/traversal.c"),
+            "-I", str(ROOT / "engine"),
+            str(ROOT / "engine/navigation/navigation.c"),
+            str(ROOT / "engine/ai/traversal.c"),
             str(ROOT / "tools/test_engine_ai_traversal.c"),
             "-o", str(executable),
         ]

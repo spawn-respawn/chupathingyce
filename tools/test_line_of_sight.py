@@ -14,7 +14,7 @@ from pathlib import Path
 import pytest
 
 ROOT = Path(__file__).resolve().parent.parent
-DAMAGE_C = ROOT / "port/linux/game/network_damage.c"
+DAMAGE_C = ROOT / "games/halo/multiplayer/native/network_damage.c"
 
 
 def compiler():

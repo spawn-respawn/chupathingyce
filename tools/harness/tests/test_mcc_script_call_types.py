@@ -10,12 +10,12 @@ from tools.harness import function, mutated, read, structure
 
 
 def code():
-    header = read("source/hs/hs.h")
+    header = read("games/halo/campaign/hs/hs.h")
     types = structure(header, "hs_function_definition")
     macro = re.search(r"#define HS_FUNCTION_PARAMETER_TYPE\(.*?\n(?:.*\\\n)*.*\n", header).group(0)
     types += "\n#ifdef HALO_64BIT\n" + macro + "#endif\n"
-    types += structure(read("source/hs/hs_scenario_definitions.h"), "hs_syntax_node")
-    return types, function(read("port/linux/game/mcc_scripts.c"), "mcc_script_call_valid")
+    types += structure(read("games/halo/campaign/hs/hs_scenario_definitions.h"), "hs_syntax_node")
+    return types, function(read("games/halo/compatibility/mcc_scripts.c"), "mcc_script_call_valid")
 
 
 def execute(types, source, case):

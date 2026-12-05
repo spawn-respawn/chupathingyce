@@ -1,5 +1,5 @@
 /* game_messages_fuzz.c: a client's game message, as a host reads it, through
-the game's packet table (source/networking/network_messages.c) and decoder
+the game's packet table (games/halo/multiplayer/networking/network_messages.c) and decoder
 (source/memory/data_*.c), the units as the game builds them
 (tools/test_host_fuzz.py, "game_sources").
 

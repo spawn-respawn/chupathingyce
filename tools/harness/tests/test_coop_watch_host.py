@@ -9,7 +9,7 @@ import pytest
 sys.path.insert(0, str(Path(__file__).resolve().parents[2]))
 from harness import CHECK_FAILED, build, function, mutated, read, run  # noqa: E402
 
-SOURCE = "port/linux/game/network_coop.c"
+SOURCE = "games/halo/multiplayer/native/network_coop.c"
 CASES = ["open", "wall", "wall-at-eyes", "eased"]
 
 

@@ -1,4 +1,4 @@
-"""Network co-op spectating (port/linux/game/coop_spectate.c): a dead player
+"""Network co-op spectating (games/halo/campaign/coop/coop_spectate.c): a dead player
 sees their own body for the first 3 seconds of each death, as the retail
 dead camera shows it, before watching a teammate. The timing helper is
 compiled from the source with the build machine's C compiler."""
@@ -12,7 +12,7 @@ from pathlib import Path
 import pytest
 
 ROOT = Path(__file__).resolve().parent.parent
-SPECTATE_C = ROOT / "port/linux/game/coop_spectate.c"
+SPECTATE_C = ROOT / "games/halo/campaign/coop/coop_spectate.c"
 
 
 def _block(text, start_marker):

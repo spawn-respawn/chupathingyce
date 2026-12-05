@@ -3,21 +3,21 @@ from tools.harness import build, constant, enum_with, function, read, run, struc
 
 
 def damage_code():
-    code = function(read("source/objects/damage.c"), "object_damage_aftermath")
+    code = function(read("games/halo/gameplay/objects/damage.c"), "object_damage_aftermath")
     # Compile the actual dispatch block, retaining its immunity and type gates.
     start = code.index("\tif (object_definition->object.acceleration_scale")
     end = code.index("\n\tif (game_engine_can_score()", start)
-    return (function(read("port/linux/game/mcc_damage.c"), "mcc_damage_acceleration") +
+    return (function(read("games/halo/compatibility/mcc_damage.c"), "mcc_damage_acceleration") +
             "\nstatic void dispatch(void) {\n" + code[start:end] + "\n}\n")
 
 
 def executable(code):
-    definition = structure(read("source/objects/damage_effect_definitions.h"), "damage_definition")
+    definition = structure(read("games/halo/gameplay/objects/damage_effect_definitions.h"), "damage_definition")
     config = "#define MAXIMUM_NUMBER_OF_MATERIAL_TYPES %d\n" % constant(
-        read("source/game/game_globals.h"), "MAXIMUM_NUMBER_OF_MATERIAL_TYPES")
-    config += enum_with(read("source/objects/object_types.h"), "_object_type_biped")
-    config += enum_with(read("source/units/units.h"), "_unit_impervious_bit")
-    config += enum_with(read("source/objects/damage.c"), "_damage_detonates_explosives_bit")
+        read("games/halo/gameplay/game_globals.h"), "MAXIMUM_NUMBER_OF_MATERIAL_TYPES")
+    config += enum_with(read("games/halo/gameplay/objects/object_types.h"), "_object_type_biped")
+    config += enum_with(read("games/halo/gameplay/units/units.h"), "_unit_impervious_bit")
+    config += enum_with(read("games/halo/gameplay/objects/damage.c"), "_damage_detonates_explosives_bit")
     return build("mcc_damage", (("definition.inc", config + definition), ("under_test.inc", code)))
 
 

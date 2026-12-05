@@ -250,7 +250,7 @@ def test_plan_builds_everything_off_pull_requests(fake_gh, event, tier):
 
 
 def test_plan_tier_a_for_shared_code(fake_gh):
-    outputs = plan(fake_gh, files=["source/game/game.c", "port/linux/src/posix_net.c"])
+    outputs = plan(fake_gh, files=["games/halo/gameplay/game.c", "port/linux/src/posix_net.c"])
     assert outputs["tier"] == "a" and running(outputs) == [] and outputs["server_archs"] == '["x64"]'
 
 
@@ -277,7 +277,7 @@ def test_plan_adds_the_platform_changed(fake_gh, files, jobs):
 
 
 @pytest.mark.parametrize("files,extra", [
-    (["source/game/game.c"], []),
+    (["games/halo/gameplay/game.c"], []),
     (["server/src/main.c"], ["server_windows"]),
     (["port/windows/src/win32_net.c"], ["server_windows"]),
 ])
@@ -291,7 +291,7 @@ def test_plan_merge_queue_is_tier_b(fake_gh, files, extra):
 
 @pytest.mark.parametrize("kind", ["batch", "plumbing"])
 def test_plan_full_matrix_on_a_pull_request(fake_gh, kind):
-    outputs = plan(fake_gh, files=["tools/ci_build.py" if kind == "plumbing" else "source/game/game.c"],
+    outputs = plan(fake_gh, files=["tools/ci_build.py" if kind == "plumbing" else "games/halo/gameplay/game.c"],
                    head_ref="batch/2026-11-13" if kind == "batch" else "pr/change")
     assert outputs["tier"] == "c" and running(outputs) == sorted(TIER_C)
     assert outputs["server_archs"] == '["x86","x64","arm64"]'
