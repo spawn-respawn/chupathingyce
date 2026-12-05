@@ -47,7 +47,8 @@ class Case:
 
 
 SPECULAR_CASE = Case("gameplay-specular", map_name="damnation",
-                     extra_native_passes=("specular", "reflection-mask"))
+                     extra_native_passes=("specular", "reflection-mask", "reflection", "fog",
+                                          "specular-light", "diffuse-light", "shadow", "transparent"))
 
 
 def cases():
@@ -130,7 +131,7 @@ def capture(case: Case, renderer: str, app: Path, data: Path, output: Path, seco
     if native_bsp and not case.menu:
         for pass_name in ("lightmap", "diffuse", *case.extra_native_passes):
             coverage = re.findall(
-                rf"Metal native BSP: opaque {pass_name} pass \(chunks/triangles\): "
+                rf"Metal native BSP: (?:opaque )?{pass_name} pass \(chunks/triangles\): "
                 r"persistent=\d+/(\d+) streamed=\d+/(\d+)",
                 before_capture,
             )

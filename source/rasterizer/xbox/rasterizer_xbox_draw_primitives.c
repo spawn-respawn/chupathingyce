@@ -222,6 +222,9 @@ symbols in this file:
 #include "rasterizer/render_device_d3d8.h"
 #include "rasterizer/xbox/rasterizer_xbox.h"
 #include "halo_perf_log.h" /* port: console.perf_log */
+#ifdef HALO_MACOS_METAL_EXPERIMENTAL
+#include "structures/native_bsp_runtime.h"
+#endif
 
 /* ---------- constants */
 
@@ -1232,6 +1235,15 @@ void rasterizer_draw_dynamic_triangles_static_vertices(
 		{
 			break;
 		}
+#ifdef HALO_MACOS_METAL_EXPERIMENTAL
+		if (triangle_count <= RASTERIZER_MAXIMUM_PRIMITIVES_PER_DRAW_COMMAND &&
+			structure_render_native_bsp_draw(vertex_buffer, NULL,
+				dynamic_triangle_buffer_index, first_triangle_index, triangle_count))
+		{
+			HALO_PERF_COUNT(_halo_perf_draws, 1);
+			return;
+		}
+#endif
 		vertex_size = rasterizer_geometry_get_vertex_size(vertex_buffer->type);
 
 		match_assert(
@@ -1339,6 +1351,15 @@ void rasterizer_draw_dynamic_triangles_static_vertices2(
 		{
 			break;
 		}
+#ifdef HALO_MACOS_METAL_EXPERIMENTAL
+		if (triangle_count <= RASTERIZER_MAXIMUM_PRIMITIVES_PER_DRAW_COMMAND &&
+			structure_render_native_bsp_draw(vertex_buffer0, vertex_buffer1,
+				dynamic_triangle_buffer_index, first_triangle_index, triangle_count))
+		{
+			HALO_PERF_COUNT(_halo_perf_draws, 1);
+			return;
+		}
+#endif
 		vertex_size0 = rasterizer_geometry_get_vertex_size(vertex_buffer0->type);
 		vertex_size1 = rasterizer_geometry_get_vertex_size(vertex_buffer1->type);
 

@@ -41,7 +41,8 @@ static struct
 } native_bsp_coverage[NATIVE_BSP_PASS_COUNT][NATIVE_BSP_RESULT_COUNT];
 
 static const char *const native_bsp_pass_names[NATIVE_BSP_PASS_COUNT] = {
-	"lightmap", "diffuse", "specular", "reflection-mask", "mirror",
+	"lightmap", "diffuse", "specular", "reflection-mask", "mirror", "reflection",
+	"fog", "fog-screen", "specular-light", "diffuse-light", "shadow", "transparent",
 };
 
 static void native_bsp_reset_coverage(enum native_bsp_pass pass)
@@ -53,15 +54,31 @@ static void native_bsp_reset_coverage(enum native_bsp_pass pass)
 	}
 }
 
-static struct
+struct native_bsp_selection
 {
 	const struct native_bsp_mesh *mesh;
-	const long *sparse_surfaces; /* borrowed for the duration of the material callback */
+	const struct vertex_buffer *vertices;
+	const long *sparse_surfaces;
 	uint32_t first, count;
+	int32_t buffer, first_triangle, triangle_count;
 	enum native_bsp_draw_result result;
 	enum native_bsp_pass pass;
 	bool requested;
-} native_bsp_draw_selection;
+};
+
+static struct native_bsp_selection native_bsp_draw_selection;
+/* Queued BSP groups borrow the current window's visibility list until
+   the transparent queue is drained. Never carry them to another window. */
+static struct native_bsp_selection native_bsp_deferred[NATIVE_BSP_MESH_LIMIT];
+static uint32_t native_bsp_deferred_count;
+
+static void native_bsp_begin_window(void)
+{
+	native_bsp_draw_selection.vertices = NULL;
+	native_bsp_deferred_count = 0;
+	for (unsigned pass = 0; pass < NATIVE_BSP_PASS_COUNT; ++pass)
+		native_bsp_reset_coverage((enum native_bsp_pass)pass);
+}
 
 static uint16_t native_bsp_sparse_indices[MAXIMUM_RENDERED_ENVIRONMENT_SURFACES * 3];
 
@@ -70,9 +87,9 @@ void structure_render_native_bsp_report(void)
 	if (!native_bsp.count)
 		return;
 	for (unsigned pass = 0; pass < NATIVE_BSP_PASS_COUNT; ++pass)
-		fprintf(stderr, "Metal native BSP: opaque %s pass (chunks/triangles): "
+		fprintf(stderr, "Metal native BSP: %s%s pass (chunks/triangles): "
 			"persistent=%u/%u streamed=%u/%u unbuffered=%u/%u draw-rejected=%u/%u\n",
-			native_bsp_pass_names[pass],
+			pass == NATIVE_BSP_TRANSPARENT ? "" : "opaque ", native_bsp_pass_names[pass],
 			native_bsp_coverage[pass][NATIVE_BSP_ENCODED].chunks, native_bsp_coverage[pass][NATIVE_BSP_ENCODED].triangles,
 			native_bsp_coverage[pass][NATIVE_BSP_STREAMED].chunks, native_bsp_coverage[pass][NATIVE_BSP_STREAMED].triangles,
 			native_bsp_coverage[pass][NATIVE_BSP_UNBUFFERED].chunks, native_bsp_coverage[pass][NATIVE_BSP_UNBUFFERED].triangles,
@@ -99,7 +116,8 @@ static const void *native_bsp_block(const struct tag_block *block, size_t stride
 
 void structure_render_native_bsp_dispose(void)
 {
-	native_bsp_draw_selection.mesh = NULL;
+	native_bsp_draw_selection.vertices = NULL;
+	native_bsp_deferred_count = 0;
 	if (!native_bsp.count)
 		return;
 	for (uint32_t i = 0; i < native_bsp.count; ++i)
@@ -135,7 +153,7 @@ void structure_render_native_bsp_load(const struct structure_bsp *bsp, const voi
 		const struct structure_lightmap *lightmap = &lightmaps[i];
 		const struct structure_material *materials = native_bsp_block(&lightmap->materials,
 			sizeof(*materials), __alignof__(*materials), NATIVE_BSP_MATERIAL_LIMIT, base, size);
-		if (!materials || lightmap->bitmap_index < 0)
+		if (!materials)
 			continue;
 		for (size_t j = 0; j < (size_t)lightmap->materials.count; ++j)
 		{
@@ -146,8 +164,9 @@ void structure_render_native_bsp_load(const struct structure_bsp *bsp, const voi
 				material->surface_count <= 0 || material->surface_count > bsp->surfaces.count - material->first_surface_index ||
 				material->vertices.count <= 0 || material->vertices.count > 65536 ||
 				material->vertices.type != _rasterizer_vertex_type_environment_compressed ||
-				material->lightmap_vertices.type != _rasterizer_vertex_type_environment_lightmap_compressed ||
-				material->vertices.count != material->lightmap_vertices.count ||
+				(material->lightmap_vertices.count != 0 &&
+				 (material->lightmap_vertices.type != _rasterizer_vertex_type_environment_lightmap_compressed ||
+				  material->vertices.count != material->lightmap_vertices.count)) ||
 				material->compressed_vertex_data.size <= 0)
 				continue;
 			uint32_t first = (uint32_t)material->first_surface_index;
@@ -205,12 +224,12 @@ finished:
 }
 
 static void native_bsp_select(enum native_bsp_pass pass, const struct structure_material *material,
-	const long *surfaces, short count)
+	const long *surfaces, short count, int32_t buffer, int32_t first_triangle)
 {
-	native_bsp_draw_selection.mesh = NULL;
-	native_bsp_draw_selection.pass = pass;
-	native_bsp_draw_selection.requested = false;
-	native_bsp_draw_selection.result = NATIVE_BSP_UNBUFFERED;
+	native_bsp_draw_selection = (struct native_bsp_selection){
+		.vertices = &material->vertices, .buffer = buffer, .first_triangle = first_triangle,
+		.triangle_count = count, .pass = pass, .result = NATIVE_BSP_UNBUFFERED,
+	};
 	if (!native_bsp.count || count <= 0 || material->first_surface_index < 0 ||
 		material->first_surface_index >= MAXIMUM_SURFACES_PER_STRUCTURE)
 		return;
@@ -236,50 +255,103 @@ static void native_bsp_select(enum native_bsp_pass pass, const struct structure_
 	native_bsp_draw_selection.result = NATIVE_BSP_DRAW_REJECTED;
 }
 
-static void native_bsp_finish(enum native_bsp_pass pass, short count)
+static void native_bsp_record(const struct native_bsp_selection *selection)
 {
-	native_bsp_draw_selection.mesh = NULL;
-	/* Optional effects skip materials before reaching geometry submission. */
-	bool optional = pass != NATIVE_BSP_LIGHTMAP && pass != NATIVE_BSP_DIFFUSE;
-	if (!native_bsp.count || count <= 0 || (optional && !native_bsp_draw_selection.requested))
+	if (!native_bsp.count || !selection->requested)
 		return;
-	enum native_bsp_draw_result result = native_bsp_draw_selection.result;
-	native_bsp_coverage[pass][result].chunks++;
-	native_bsp_coverage[pass][result].triangles += (uint32_t)count;
+	native_bsp_coverage[selection->pass][selection->result].chunks++;
+	native_bsp_coverage[selection->pass][selection->result].triangles += (uint32_t)selection->triangle_count;
 }
 
-bool structure_render_native_bsp_draw(enum native_bsp_pass pass)
+static void native_bsp_finish(void)
 {
-	const struct native_bsp_mesh *mesh = native_bsp_draw_selection.mesh;
-	if (pass != native_bsp_draw_selection.pass)
-		return false;
-	native_bsp_draw_selection.requested = true;
+	native_bsp_record(&native_bsp_draw_selection);
+	native_bsp_draw_selection.vertices = NULL;
+}
+
+static void native_bsp_defer(void)
+{
+	if (native_bsp.count && native_bsp_deferred_count < NATIVE_BSP_MESH_LIMIT)
+		native_bsp_deferred[native_bsp_deferred_count++] = native_bsp_draw_selection;
+	native_bsp_draw_selection.vertices = NULL;
+}
+
+static bool native_bsp_matches(const struct native_bsp_selection *selection,
+	const struct vertex_buffer *vertices, int32_t buffer, int32_t first, int32_t count)
+{
+	return selection->vertices == vertices && selection->buffer == buffer &&
+		selection->first_triangle == first && selection->triangle_count == count;
+}
+
+static bool native_bsp_encode_selection(struct native_bsp_selection *selection,
+	const struct vertex_buffer *lightmap)
+{
+	const struct native_bsp_mesh *mesh = selection->mesh;
+	enum native_bsp_pass pass = selection->pass;
+	selection->requested = true;
 	if (!mesh)
 		return false;
-	uint32_t first = native_bsp_draw_selection.first;
+	enum metal_bsp_stream1 stream1 = METAL_BSP_STREAM1_NONE;
+	if (lightmap == selection->vertices)
+		stream1 = METAL_BSP_STREAM1_ALIAS;
+	else if (lightmap)
+	{
+		if (lightmap != &mesh->material->lightmap_vertices || !lightmap->count)
+			return false;
+		stream1 = METAL_BSP_STREAM1_LIGHTMAP;
+	}
+	uint32_t first = selection->first;
 	const uint16_t *streamed = NULL;
 	gpu_buffer index_buffer = mesh->indices;
-	if (native_bsp_draw_selection.sparse_surfaces)
+	if (selection->sparse_surfaces)
 	{
 		if (!halo_bsp_mesh_gather_indices(mesh->cpu_indices, mesh->first_surface, mesh->surface_count,
-			native_bsp_draw_selection.sparse_surfaces, native_bsp_draw_selection.count / 3,
+			selection->sparse_surfaces, selection->count / 3,
 			native_bsp_sparse_indices, sizeof(native_bsp_sparse_indices) / sizeof(*native_bsp_sparse_indices)))
 			return false;
 		streamed = native_bsp_sparse_indices;
 		index_buffer = 0;
 		first = 0;
 	}
-	bool lightmap_stream = pass == NATIVE_BSP_LIGHTMAP || pass == NATIVE_BSP_SPECULAR ||
-		pass == NATIVE_BSP_REFLECTION_MASK;
-	if (!metal_bsp_draw(lightmap_stream, mesh->vertices, index_buffer,
-		first, streamed, native_bsp_draw_selection.count))
+	if (!metal_bsp_draw(stream1, mesh->vertices, index_buffer, first, streamed, selection->count))
 		return false;
-	native_bsp_draw_selection.result = streamed ? NATIVE_BSP_STREAMED : NATIVE_BSP_ENCODED;
+	selection->result = streamed ? NATIVE_BSP_STREAMED : NATIVE_BSP_ENCODED;
 	if (!native_bsp.announced_draw[pass])
 	{
-		fprintf(stderr, "Metal native BSP: encoded opaque %s draw (%u triangles)\n",
-			native_bsp_pass_names[pass], native_bsp_draw_selection.count / 3);
+		fprintf(stderr, "Metal native BSP: encoded %s draw (%u triangles)\n",
+			native_bsp_pass_names[pass], selection->count / 3);
 		native_bsp.announced_draw[pass] = true;
 	}
 	return true;
+}
+
+bool structure_render_native_bsp_draw(const struct vertex_buffer *vertices,
+	const struct vertex_buffer *lightmap, int32_t buffer, int32_t first, int32_t count)
+{
+	if (!native_bsp.count)
+		return false;
+	if (native_bsp_draw_selection.vertices)
+	{
+		if (!native_bsp_matches(&native_bsp_draw_selection, vertices, buffer, first, count))
+			return false;
+		return native_bsp_encode_selection(&native_bsp_draw_selection, lightmap);
+	}
+	/* Registrations are in increasing first-triangle order. Sorting of the
+	   transparent queue does not change the original geometry identity. */
+	uint32_t lo = 0, hi = native_bsp_deferred_count;
+	while (lo < hi)
+	{
+		uint32_t mid = lo + (hi - lo) / 2;
+		if (native_bsp_deferred[mid].first_triangle < first)
+			lo = mid + 1;
+		else
+			hi = mid;
+	}
+	if (lo == native_bsp_deferred_count ||
+		!native_bsp_matches(&native_bsp_deferred[lo], vertices, buffer, first, count))
+		return false;
+	struct native_bsp_selection selection = native_bsp_deferred[lo];
+	bool drawn = native_bsp_encode_selection(&selection, lightmap);
+	native_bsp_record(&selection);
+	return drawn;
 }

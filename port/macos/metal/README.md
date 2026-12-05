@@ -220,19 +220,17 @@ verify the pixels. It requires no game files and uses no D3D8 calls.
 ### Opt-in native BSP geometry in gameplay
 
 Run the Metal build with `HALO_METAL_NATIVE_BSP=1`. It compiles eligible
-compressed, lightmapped materials from the loaded BSP into immutable Metal
-vertex and index buffers and releases them on unload or BSP switch. The normal
-opaque lightmap, diffuse texture, specular lightmap, reflection lightmap mask,
-and reflection mirror passes draw contiguous visibility ranges directly from
-these buffers. The mirror pass only changes geometry submission; mirror
-selection, reflected scene rendering, and compositing state are unchanged. For sparse selections they
-stream only the selected indices, retaining Halo's visibility order and the
-persistent vertex buffer. Both routes bypass D3D8 geometry submission but
-still use translated shaders and material state. Other passes and unsupported
-layouts use the legacy path; the lightmap and diffuse passes also fall back
-for alpha-tested materials.
-MCC and externally stored vertex payloads are not supported by this path.
-The map format and tag layouts are unchanged.
+compressed BSP materials into immutable Metal vertex and index buffers and
+releases them on unload or BSP switch. The indexed surface path is shared by
+lightmaps, diffuse texturing, alpha-tested surfaces, specular, reflection
+masks, mirrors, cubemap reflections, fog and fog-screen passes, dynamic
+lights, shadow receivers, and sorted transparent geometry (including water).
+Contiguous selections reuse the index buffer; sparse selections stream
+selected indices in Halo's existing order. Draw order, material state, and
+translated shaders are unchanged. Unsupported layouts, externally stored
+vertex data, and MCC still fall back. Generated geometry that is not a BSP
+surface (e.g. a full-screen fog quad) is outside this path. The map format
+and tag layouts are unchanged.
 
 To compare both paths on the same executable at Blood Gulch tick 180:
 
@@ -243,11 +241,11 @@ HALO_ALLOW_LAUNCH=1 python3 tools/metal_regression.py --native-bsp \
 
 The fixture runs a private local game with online services disabled. It
 requires native lightmap and diffuse triangles at the capture tick. Add
-`--case gameplay-specular` to run on Damnation and also require native specular
-and reflection-mask triangles. The stock fixtures do not verify the mirror
-draw; that needs a map and view with a visible dynamic mirror. The log reports
-coverage in chunks and triangles: persistent indices, streamed indices,
-unbuffered geometry, and rejected draws.
+`--case gameplay-specular` to run on Damnation and also require native specular,
+reflection mask, reflection, fog, dynamic light, shadow, and transparent
+triangles. The fixtures do not exercise visible mirrors or fog-screen BSP
+surfaces. The log reports persistent and streamed triangles and fallback
+counts per pass.
 
 ### Automated image regression
 

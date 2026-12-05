@@ -10,6 +10,7 @@ bool metal_bsp_encode(const struct gpu_draw *draw, const struct gpu_constant_sto
 	const struct gpu_uniforms *uniforms);
 /* Supply either a persistent index buffer or CPU indices for one transient
  * upload. The latter must stay valid until this call returns. */
-bool metal_bsp_draw(bool lightmap_stream, gpu_buffer vertices, gpu_buffer indices,
+enum metal_bsp_stream1 { METAL_BSP_STREAM1_NONE, METAL_BSP_STREAM1_LIGHTMAP, METAL_BSP_STREAM1_ALIAS };
+bool metal_bsp_draw(enum metal_bsp_stream1 stream1, gpu_buffer vertices, gpu_buffer indices,
 	uint32_t first_index, const uint16_t *streamed_indices, uint32_t index_count);
 #endif
