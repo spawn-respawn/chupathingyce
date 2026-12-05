@@ -96,6 +96,24 @@ void structure_render_native_bsp_report(void)
 			native_bsp_coverage[pass][NATIVE_BSP_DRAW_REJECTED].chunks, native_bsp_coverage[pass][NATIVE_BSP_DRAW_REJECTED].triangles);
 }
 
+enum native_bsp_fixture structure_render_native_bsp_fixture(void)
+{
+	extern int halo_render_regression_enabled(void);
+	static bool initialized;
+	static enum native_bsp_fixture fixture;
+
+	if (!initialized)
+	{
+		initialized = true;
+		const char *value = halo_render_regression_enabled() ? getenv("HALO_METAL_BSP_FIXTURE") : NULL;
+		if (value && !strcmp(value, "mirror"))
+			fixture = NATIVE_BSP_FIXTURE_MIRROR;
+		else if (value && !strcmp(value, "fog-screen"))
+			fixture = NATIVE_BSP_FIXTURE_FOG;
+	}
+	return fixture;
+}
+
 static bool native_bsp_contains(const void *base, size_t size, const void *data, size_t bytes)
 {
 	uintptr_t start = (uintptr_t)base, address = (uintptr_t)data;

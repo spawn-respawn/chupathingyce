@@ -70,6 +70,9 @@ symbols in this file:
 #include "structure_bsp_definitions.h"
 #include "effects/player_effects.h"
 #include "structures/structure_visibility.h"
+#ifdef HALO_MACOS_METAL_EXPERIMENTAL
+#include "structures/native_bsp_runtime.h"
+#endif
 #ifdef HALO_SHADER_PREP
 #include "render_enumerate.h" /* port: port/linux/game/render_enumerate.c */
 #endif
@@ -770,6 +773,11 @@ static void render_window(
 	parameters.has_mirror = has_mirror;
 	parameters.window_index = render.window_index;
 	parameters.fog = render.fog;
+#ifdef HALO_MACOS_METAL_EXPERIMENTAL
+	if (rasterizer_target == _render_target_primary && local_player_index != NONE &&
+		structure_render_native_bsp_fixture() == NATIVE_BSP_FIXTURE_FOG)
+		rasterizer_native_bsp_fixture_fog(&parameters.fog);
+#endif
 
 	HALO_PERF_RENDER_PART(_halo_perf_render_world);
 	structure_visibility_compute();
@@ -1196,7 +1204,22 @@ static void render_player_frame(
 	reflections out) */
 	if (main_get_window_count() == 1 && render_tuning_draws(_render_tuning_reflections_bit))
 	{
-		if (structure_visibility_find_mirror(camera, &frustum, &mirror))
+		boolean mirror_found = structure_visibility_find_mirror(camera, &frustum, &mirror);
+#ifdef HALO_MACOS_METAL_EXPERIMENTAL
+		if (!mirror_found && window->local_player_index != NONE && render.cluster_index != NONE &&
+			structure_render_native_bsp_fixture() == NATIVE_BSP_FIXTURE_MIRROR)
+		{
+			/* Synthetic plane just ahead of the fixed fixture camera. Keep the
+			   real secondary render, target sampling, and BSP compositor. */
+			mirror = (struct render_mirror){0};
+			mirror.cluster_index = (short)render.cluster_index;
+			negate_vector3d(&camera->forward, &mirror.plane.n);
+			mirror.plane.d = mirror.plane.n.i * camera->position.x +
+				mirror.plane.n.j * camera->position.y + mirror.plane.n.k * camera->position.z - 2.0f;
+			mirror_found = TRUE;
+		}
+#endif
+		if (mirror_found)
 		{
 			short saved_cluster_index;
 			struct render_camera mirror_camera;

@@ -168,6 +168,9 @@ symbols in this file:
 #include "rasterizer/xbox/rasterizer_xbox_pixel_shader.h"
 #include "rasterizer_xbox_draw_primitives.h"
 #include "rasterizer_xbox_internal.h"
+#ifdef HALO_MACOS_METAL_EXPERIMENTAL
+#include "structures/native_bsp_runtime.h"
+#endif
 
 #include "plasma_lighting.h" /* port: port/linux/game/plasma_falloff.c */
 
@@ -2548,9 +2551,13 @@ void _rasterizer_environment_reflection_mirror_draw(
 		shader_environment = (struct shader_environment_definition *)
 			shader_get_and_verify_type((struct shader *)shader, _shader_type_environment);
 
-		if (TEST_FLAG(
+		if ((TEST_FLAG(
 			shader_environment->environment.reflection.flags,
-			_shader_environment_reflection_dynamic_mirror_bit) &&
+			_shader_environment_reflection_dynamic_mirror_bit)
+#ifdef HALO_MACOS_METAL_EXPERIMENTAL
+			|| structure_render_native_bsp_fixture() == NATIVE_BSP_FIXTURE_MIRROR
+#endif
+			) &&
 			(shader_environment->environment.reflection.view_perpendicular_brightness > 0.0f ||
 			shader_environment->environment.reflection.view_parallel_brightness > 0.0f))
 		{

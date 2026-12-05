@@ -7,6 +7,11 @@
 
 struct structure_bsp;
 struct vertex_buffer;
+struct render_fog;
+/* Explicit fixed-tick rendering fixtures; never change loaded tags. */
+enum native_bsp_fixture { NATIVE_BSP_FIXTURE_NONE, NATIVE_BSP_FIXTURE_MIRROR, NATIVE_BSP_FIXTURE_FOG };
+enum native_bsp_fixture structure_render_native_bsp_fixture(void);
+void rasterizer_native_bsp_fixture_fog(struct render_fog *fog);
 void structure_render_native_bsp_load(const struct structure_bsp *bsp,
 	const void *bsp_bytes, size_t bsp_size);
 void structure_render_native_bsp_dispose(void);

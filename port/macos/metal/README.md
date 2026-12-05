@@ -243,9 +243,13 @@ The fixture runs a private local game with online services disabled. It
 requires native lightmap and diffuse triangles at the capture tick. Add
 `--case gameplay-specular` to run on Damnation and also require native specular,
 reflection mask, reflection, fog, dynamic light, shadow, and transparent
-triangles. The fixtures do not exercise visible mirrors or fog-screen BSP
-surfaces. The log reports persistent and streamed triangles and fallback
-counts per pass.
+triangles. Use `--case gameplay-mirror --case gameplay-fog-screen` for
+synthetic effect fixtures on Damnation and Blood Gulch. The mirror fixture
+supplies a plane and uses reflective BSP materials with the real secondary
+render target; the fog-screen fixture supplies fixed density and texture
+phases. Neither edits map tags. Both compare native and legacy draws of the
+same fixture and require native effect triangles with zero fallback at
+capture. The log reports persistent and streamed triangles per pass.
 
 ### Automated image regression
 

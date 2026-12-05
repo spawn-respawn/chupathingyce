@@ -44,11 +44,19 @@ class Case:
     lighting: bool = False
     map_name: str = "bloodgulch"
     extra_native_passes: tuple[str, ...] = ()
+    bsp_fixture: str = ""
 
 
 SPECULAR_CASE = Case("gameplay-specular", map_name="damnation",
                      extra_native_passes=("specular", "reflection-mask", "reflection", "fog",
                                           "specular-light", "diffuse-light", "shadow", "transparent"))
+
+
+BSP_CASES = (
+    SPECULAR_CASE,
+    Case("gameplay-mirror", map_name="damnation", extra_native_passes=("mirror",), bsp_fixture="mirror"),
+    Case("gameplay-fog-screen", extra_native_passes=("fog-screen",), bsp_fixture="fog-screen"),
+)
 
 
 def cases():
@@ -98,6 +106,7 @@ def capture(case: Case, renderer: str, app: Path, data: Path, output: Path, seco
     env = {**os.environ, "HALO_APP": str(app), "HALO_SOURCE_DATA": str(data)}
     overrides = {
         "HALO_METAL_NATIVE_BSP": "1" if native_bsp else "0",
+        "HALO_METAL_BSP_FIXTURE": case.bsp_fixture,
         "HALO_RENDER_REGRESSION": "1", "HALO_DISPLAY_MODE": "windowed", "HALO_WINDOW_SIZE": "640x480",
         "HALO_RESOLUTION_SCALING": "native", "HALO_TEST_INPUT": "", "HALO_NETWORK_TEST": "" if case.menu else f"host:{case.map_name}",
         "HALO_NETWORK_TEST_START": "2", "HALO_ANTI_ALIASING": case.aa,
@@ -138,6 +147,15 @@ def capture(case: Case, renderer: str, app: Path, data: Path, output: Path, seco
             if not coverage or not any(int(count) for count in coverage[-1]):
                 raise ValueError(f"{case.name}/{renderer}: no native BSP {pass_name} triangles at capture "
                                  f"(see {folder / 'run.log'})")
+            if pass_name == case.bsp_fixture:
+                fallback = re.findall(
+                    rf"Metal native BSP: (?:opaque )?{pass_name} pass \(chunks/triangles\): "
+                    r"[^\n]+ unbuffered=\d+/(\d+) draw-rejected=\d+/(\d+)",
+                    before_capture,
+                )
+                if not fallback or any(int(count) for count in fallback[-1]):
+                    raise ValueError(f"{case.name}/{renderer}: incomplete native BSP {pass_name} coverage "
+                                     f"(see {folder / 'run.log'})")
     captured = re.findall(r"renderer regression capture tick (\d+)", log)
     images = sorted(shots.glob("frame[0-9]*.bmp"))
     if captured != [str(tick)] or len(images) != 1:
@@ -178,7 +196,7 @@ def main(argv=None):
     parser.add_argument("--reference-name", choices=("OpenGL", "MetalReference"), default="OpenGL",
                         help="reference label; MetalReference (an older Metal build) requires prebuilt executables")
     parser.add_argument("--seconds", type=int, default=14)
-    parser.add_argument("--case", action="append", choices=[case.name for case in (*cases(), SPECULAR_CASE)])
+    parser.add_argument("--case", action="append", choices=[case.name for case in (*cases(), *BSP_CASES)])
     parser.add_argument("--mean-limit", type=float, default=3.0)
     parser.add_argument("--fraction-limit", type=float, default=0.03)
     args = parser.parse_args(argv)
@@ -204,14 +222,16 @@ def main(argv=None):
     output.mkdir(parents=True, exist_ok=True)
     print(f"Artifacts: {output}", flush=True)
     selected = [case for case in cases() if not args.case or case.name in args.case]
-    if args.case and SPECULAR_CASE.name in args.case:
+    for case in BSP_CASES:
+        if not args.case or case.name not in args.case:
+            continue
         if not args.native_bsp:
-            parser.error("gameplay-specular requires --native-bsp")
-        specular_map = args.data_root / "maps" / f"{SPECULAR_CASE.map_name}.map"
-        if not specular_map.is_file():
-            print(f"SKIP: missing game data: {specular_map}")
+            parser.error(f"{case.name} requires --native-bsp")
+        fixture_map = args.data_root / "maps" / f"{case.map_name}.map"
+        if not fixture_map.is_file():
+            print(f"SKIP: missing game data: {fixture_map}")
             return 77
-        selected.append(SPECULAR_CASE)
+        selected.append(case)
     reference_name, candidate_name = args.reference_name, "Metal"
     try:
         if args.native_bsp:

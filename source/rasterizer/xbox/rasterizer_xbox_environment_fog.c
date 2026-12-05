@@ -151,6 +151,9 @@ symbols in this file:
 #include "rasterizer/xbox/rasterizer_xbox_pixel_shader.h"
 #include "rasterizer_xbox_draw_primitives.h"
 #include "rasterizer_xbox_water.h"
+#ifdef HALO_MACOS_METAL_EXPERIMENTAL
+#include "structures/native_bsp_runtime.h"
+#endif
 #ifdef HALO_64BIT
 #include "rasterizer/xbox/rasterizer_xbox_draw_primitives.h"
 #include "rasterizer/rasterizer_model_types.h"
@@ -275,6 +278,22 @@ struct fog_screen
 	real wind_acceleration_weight;
 	real wind_perpendicular_weight;
 };
+
+#ifdef HALO_MACOS_METAL_EXPERIMENTAL
+void rasterizer_native_bsp_fixture_fog(struct render_fog *fog)
+{
+	static struct fog_screen fixture = {
+		.flags = FLAG(_fog_screen_no_model_multipass_bit),
+		.layer_count = 4, .near_distance = 1.0f, .far_distance = 30.0f,
+		.near_density = 0.18f, .far_density = 0.45f, .map_scale = 1.0f,
+		.color = 0xffb5c8df,
+	};
+	fixture.map.index = global_rasterizer_data->planar_fog_density.index;
+	fog->screen = &fixture;
+	fog->runtime_flags |= FLAG(_fog_screen_use_fixed_density_bit);
+	fog->screen_external_intensity = 0.8f;
+}
+#endif
 
 struct rasterizer_environment_fog_screen_wind
 {
@@ -1063,6 +1082,14 @@ void _rasterizer_environment_fog_screen_begin(
 
 						layer_state->v = real_local_random();
 						layer_state->u = real_local_random();
+#ifdef HALO_MACOS_METAL_EXPERIMENTAL
+						/* The regression seed does not cover render-local RNG. */
+						if (structure_render_native_bsp_fixture() == NATIVE_BSP_FIXTURE_FOG)
+						{
+							layer_state->u = (real)layer * 0.1875f;
+							layer_state->v = (real)layer * 0.3125f;
+						}
+#endif
 					}
 					/* January copies the first matrix-sized camera bytes here verbatim. */
 					csmemcpy(
