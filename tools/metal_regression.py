@@ -142,8 +142,16 @@ def capture(case: Case, renderer: str, app: Path, data: Path, output: Path, seco
     before_capture = log.split(f"renderer regression capture tick {tick}", 1)[0]
     if native_bsp and case.opaque_preview:
         opaque = re.findall(r"Metal native opaque: (\d+) triangles at capture", before_capture)
-        if not opaque or int(opaque[-1]) == 0:
-            raise ValueError(f"{case.name}/{renderer}: selected material did not draw with handwritten MSL")
+        rows = re.findall(
+            r"^Metal native opaque material: surface=(\d+) tag=(.+) lightmap=native/(\d+) diffuse=native/(\d+)$",
+            before_capture, re.M,
+        )
+        if (not opaque or len({tag for _, tag, _, _ in rows}) < 2
+                or len({surface for surface, _, _, _ in rows}) != len(rows)
+                or any(not int(light) or light != diffuse for _, _, light, diffuse in rows)
+                or sum(int(light) for _, _, light, _ in rows) != int(opaque[-1])):
+            raise ValueError(f"{case.name}/{renderer}: expected matched native lightmap and diffuse coverage "
+                             f"for multiple material tags (see {folder / 'run.log'})")
     if native_bsp and not case.menu:
         for pass_name in ("lightmap", "diffuse", *case.extra_native_passes):
             coverage = re.findall(

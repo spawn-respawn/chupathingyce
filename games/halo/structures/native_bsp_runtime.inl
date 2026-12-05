@@ -9,6 +9,8 @@
 #include "tag_files/tag_files.h"
 #include "render/bc_decode.h"
 #include "render/texel_decode.h"
+#include "rasterizer/rasterizer_console_vars.h"
+#include "shaders/shader_environment_definition.h"
 #include <xtl.h>
 #include <stdio.h>
 #include <stdlib.h>
@@ -21,12 +23,34 @@ enum
 	NATIVE_BSP_MATERIAL_LIMIT = 4096,
 };
 
+enum native_opaque_result
+{
+	NATIVE_OPAQUE_UNSEEN, NATIVE_OPAQUE_NATIVE, NATIVE_OPAQUE_FRAME, NATIVE_OPAQUE_GEOMETRY,
+	NATIVE_OPAQUE_NO_LIGHTMAP, NATIVE_OPAQUE_SHADER, NATIVE_OPAQUE_COMBINER,
+	NATIVE_OPAQUE_ANIMATION, NATIVE_OPAQUE_MISSING_MAP, NATIVE_OPAQUE_BITMAP, NATIVE_OPAQUE_DRAW, NATIVE_OPAQUE_NO_COMBINED,
+};
+
+static const char *const native_opaque_results[] = {
+	"unseen", "native", "frame-state", "geometry", "no-lightmap", "shader-kind", "combiner",
+	"animation", "missing-map", "bitmap-format-or-budget", "draw-rejected", "no-combined-draw",
+};
+
+struct native_bsp_opaque_material
+{
+	gpu_texture base, light, detail, micro, bump;
+	float params[12];
+	enum native_opaque_result prepared;
+	int32_t draw_buffer, draw_first, draw_count;
+	uint32_t draw_window;
+};
+
 struct native_bsp_mesh
 {
 	const struct structure_material *material;
 	gpu_buffer vertices, indices;
 	uint16_t *cpu_indices;
 	uint32_t first_surface, surface_count;
+	struct native_bsp_opaque_material opaque;
 };
 
 static struct
@@ -64,7 +88,7 @@ static void native_bsp_reset_coverage(enum native_bsp_pass pass)
 
 struct native_bsp_selection
 {
-	const struct native_bsp_mesh *mesh;
+	struct native_bsp_mesh *mesh;
 	const struct vertex_buffer *vertices;
 	const long *sparse_surfaces;
 	uint32_t first, count;
@@ -82,19 +106,34 @@ static uint32_t native_bsp_deferred_count;
 
 static struct
 {
-	bool enabled, attempted, drawn;
-	const struct native_bsp_mesh *mesh;
-	gpu_texture base, light, detail, micro, bump;
-	float params[8];
-	uint32_t triangles;
+	bool enabled;
+	uint32_t triangles, window, texture_count, texture_bytes;
+	struct {
+		const struct bitmap_data *bitmap;
+		gpu_texture texture;
+	} textures[NATIVE_BSP_MESH_LIMIT * 5];
+	struct {
+		long shader;
+		uint32_t triangles[2];
+		enum native_opaque_result result[2];
+	} coverage[MAXIMUM_SURFACES_PER_STRUCTURE];
 } native_bsp_opaque;
 
 static void native_bsp_begin_window(void)
 {
 	native_bsp_draw_selection.vertices = NULL;
 	native_bsp_deferred_count = 0;
-	native_bsp_opaque.drawn = false;
-	native_bsp_opaque.triangles = 0;
+	if (native_bsp_opaque.enabled)
+	{
+		if (++native_bsp_opaque.window == 0)
+		{
+			for (uint32_t i = 0; i < native_bsp.count; ++i)
+				native_bsp.meshes[i].opaque.draw_window = 0;
+			native_bsp_opaque.window = 1;
+		}
+		native_bsp_opaque.triangles = 0;
+		memset(native_bsp_opaque.coverage, 0, sizeof(native_bsp_opaque.coverage));
+	}
 	for (unsigned pass = 0; pass < NATIVE_BSP_PASS_COUNT; ++pass)
 		native_bsp_reset_coverage((enum native_bsp_pass)pass);
 }
@@ -103,10 +142,22 @@ static uint16_t native_bsp_sparse_indices[MAXIMUM_RENDERED_ENVIRONMENT_SURFACES 
 
 void structure_render_native_bsp_report(void)
 {
-	if (!native_bsp.count)
+	if (!native_bsp.count && !native_bsp_opaque.enabled)
 		return;
 	if (native_bsp_opaque.enabled)
+	{
 		fprintf(stderr, "Metal native opaque: %u triangles at capture\n", native_bsp_opaque.triangles);
+		for (uint32_t i = 0; i < MAXIMUM_SURFACES_PER_STRUCTURE; ++i)
+		{
+			const typeof(native_bsp_opaque.coverage[0]) *row = &native_bsp_opaque.coverage[i];
+			if (!row->triangles[0] && !row->triangles[1])
+				continue;
+			const char *name = tag_get_name(row->shader);
+			fprintf(stderr, "Metal native opaque material: surface=%u tag=%s lightmap=%s/%u diffuse=%s/%u\n",
+				i, name ? name : "(unnamed)", native_opaque_results[row->result[0]], row->triangles[0],
+				native_opaque_results[row->result[1]], row->triangles[1]);
+		}
+	}
 	for (unsigned pass = 0; pass < NATIVE_BSP_PASS_COUNT; ++pass)
 		fprintf(stderr, "Metal native BSP: %s%s pass (chunks/triangles): "
 			"persistent=%u/%u streamed=%u/%u unbuffered=%u/%u draw-rejected=%u/%u\n",
@@ -157,17 +208,10 @@ void structure_render_native_bsp_dispose(void)
 {
 	native_bsp_draw_selection.vertices = NULL;
 	native_bsp_deferred_count = 0;
-	if (native_bsp_opaque.base)
-		gpu_texture_destroy(native_bsp_opaque.base);
-	if (native_bsp_opaque.light)
-		gpu_texture_destroy(native_bsp_opaque.light);
-	if (native_bsp_opaque.detail)
-		gpu_texture_destroy(native_bsp_opaque.detail);
-	if (native_bsp_opaque.micro)
-		gpu_texture_destroy(native_bsp_opaque.micro);
-	if (native_bsp_opaque.bump)
-		gpu_texture_destroy(native_bsp_opaque.bump);
-	native_bsp_opaque = (typeof(native_bsp_opaque)){0};
+	for (uint32_t slot = 0; slot < native_bsp_opaque.texture_count; ++slot)
+		if (native_bsp_opaque.textures[slot].texture)
+			gpu_texture_destroy(native_bsp_opaque.textures[slot].texture);
+	memset(&native_bsp_opaque, 0, sizeof(native_bsp_opaque));
 	if (!native_bsp.count)
 		return;
 	for (uint32_t i = 0; i < native_bsp.count; ++i)
@@ -190,9 +234,7 @@ void structure_render_native_bsp_load(const struct structure_bsp *bsp, const voi
 
 	extern int halo_render_regression_enabled(void);
 	const char *opaque = halo_render_regression_enabled() ? getenv("HALO_METAL_NATIVE_OPAQUE") : NULL;
-	const char *map = cache_file_loaded_map_name();
-	native_bsp_opaque.enabled = opaque && !strcmp(opaque, "1") &&
-		map && !strcmp(map, "bloodgulch") && !CACHE_FILE_TAGS_ARE_CE();
+	native_bsp_opaque.enabled = opaque && !strcmp(opaque, "1") && !CACHE_FILE_TAGS_ARE_CE();
 
 	/* First cut: only blocks and packed vertices inside the validated BSP
 	   allocation. CE conversions and MCC can have separate allocations. */
@@ -292,7 +334,7 @@ static void native_bsp_select(enum native_bsp_pass pass, const struct structure_
 	uint16_t slot = native_bsp.surface_slot[material->first_surface_index];
 	if (!slot)
 		return;
-	const struct native_bsp_mesh *mesh = &native_bsp.meshes[slot - 1];
+	struct native_bsp_mesh *mesh = &native_bsp.meshes[slot - 1];
 	if (mesh->material != material || surfaces[0] < (long)mesh->first_surface)
 		return;
 	uint32_t first = (uint32_t)surfaces[0] - mesh->first_surface;
@@ -385,59 +427,140 @@ static gpu_texture native_bsp_bitmap(const struct bitmap_data *bitmap, bool ligh
 	return texture;
 }
 
-static bool native_bsp_try_opaque(const struct shader *shader, const struct bitmap_data *lightmap)
+static gpu_texture native_bsp_cached_bitmap(const struct bitmap_data *bitmap, short format)
+{
+	if (!bitmap || bitmap->format != format || bitmap->width <= 0 || bitmap->width > 1024 ||
+		bitmap->height <= 0 || bitmap->height > 1024)
+		return 0;
+	for (uint32_t i = 0; i < native_bsp_opaque.texture_count; ++i)
+		if (native_bsp_opaque.textures[i].bitmap == bitmap)
+			return native_bsp_opaque.textures[i].texture;
+
+	/* Bound both texture storage and decode work, including failed uploads.
+	 * Eight bytes per top-level pixel bounds the full BGRA8 mip chain. */
+	uint32_t bytes = (uint32_t)bitmap->width * bitmap->height * 8;
+	if (native_bsp_opaque.texture_count == sizeof(native_bsp_opaque.textures) / sizeof(native_bsp_opaque.textures[0]) ||
+		bytes > NATIVE_BSP_BYTE_LIMIT - native_bsp_opaque.texture_bytes)
+		return 0;
+	uint32_t slot = native_bsp_opaque.texture_count++;
+	native_bsp_opaque.texture_bytes += bytes;
+	native_bsp_opaque.textures[slot].bitmap = bitmap;
+	native_bsp_opaque.textures[slot].texture = native_bsp_bitmap(bitmap, format == 6);
+	return native_bsp_opaque.textures[slot].texture;
+}
+
+static const struct bitmap_data *native_bsp_tag_bitmap(const struct tag_reference *ref, short permutation)
+{
+	if (ref->group_tag != BITMAP_GROUP_TAG || ref->index == NONE || permutation < 0)
+		return NULL;
+	const struct bitmap_group *group = bitmap_group_get(ref->index);
+	if (!group || group->bitmaps.count <= 0)
+		return NULL;
+	return bitmap_group_try_and_get_bitmap(ref->index, permutation % group->bitmaps.count);
+}
+
+static bool native_bsp_unshifted_texture(short function, float scale)
+{
+	/* A constant-one animation can move by whole repeats without changing
+	 * sampling. Other nonzero animations need UV offsets in the shader. */
+	if (!(scale >= -128 && scale <= 128))
+		return false;
+	return scale == 0 || (function == 0 && (float)(int)scale == scale);
+}
+
+static enum native_opaque_result native_bsp_prepare_opaque(struct native_bsp_mesh *mesh,
+	const struct shader *shader, const struct bitmap_data *lightmap)
+{
+	if (tag_get_group_tag(mesh->material->shader.index) != SHADER_ENVIRONMENT_GROUP_TAG)
+		return NATIVE_OPAQUE_SHADER;
+	const struct shader_environment_properties *env = &((const struct shader_environment_definition *)shader)->environment;
+	const struct shader_environment_diffuse_properties *diffuse = &env->diffuse;
+	if (env->flags || env->type != _shader_environment_type_normal ||
+		env->self_illumination.map.index != NONE ||
+		(diffuse->flags & ~((1u << _shader_environment_diffuse_rescale_detail_maps_bit) |
+			(1u << _shader_environment_diffuse_rescale_bump_map_bit))) ||
+		diffuse->secondary_detail_map.index != NONE ||
+		diffuse->detail_map_function != _detail_map_function_double_biased_multiply ||
+		diffuse->micro_detail_map_function != _detail_map_function_double_biased_multiply)
+		return NATIVE_OPAQUE_COMBINER;
+	if (!native_bsp_unshifted_texture(diffuse->u_animation_function, diffuse->u_animation_scale) ||
+		!native_bsp_unshifted_texture(diffuse->v_animation_function, diffuse->v_animation_scale))
+		return NATIVE_OPAQUE_ANIMATION;
+
+	struct native_bsp_opaque_material *opaque = &mesh->opaque;
+	const short permutation = mesh->material->permutation_index;
+	const struct bitmap_data *base = native_bsp_tag_bitmap(&diffuse->base_map, permutation);
+	const struct bitmap_data *detail = native_bsp_tag_bitmap(&diffuse->primary_detail_map, permutation);
+	const struct bitmap_data *micro = native_bsp_tag_bitmap(&diffuse->micro_detail_map, permutation);
+	const struct bitmap_data *bump = native_bsp_tag_bitmap(&diffuse->bump_map, permutation);
+	if (!base || !detail || !micro || !bump)
+		return NATIVE_OPAQUE_MISSING_MAP;
+	if (detail->width <= 0 || detail->height <= 0 || micro->width <= 0 || micro->height <= 0)
+		return NATIVE_OPAQUE_BITMAP;
+
+	float params[12] = {
+		diffuse->primary_detail_map_scale, diffuse->primary_detail_map_scale,
+		diffuse->micro_detail_map_scale, diffuse->micro_detail_map_scale,
+		diffuse->runtime_bump_map_scale.i, diffuse->runtime_bump_map_scale.j, 0, 0,
+		diffuse->material_color.red, diffuse->material_color.green, diffuse->material_color.blue, 0,
+	};
+	if (TEST_FLAG(diffuse->flags, _shader_environment_diffuse_rescale_detail_maps_bit))
+	{
+		params[0] *= (float)base->width / detail->width;
+		params[1] *= (float)base->height / detail->height;
+		params[2] *= (float)base->width / micro->width;
+		params[3] *= (float)base->height / micro->height;
+	}
+	for (unsigned i = 0; i < 6; ++i)
+		if (!(params[i] > 0 && params[i] <= 1024))
+			return NATIVE_OPAQUE_COMBINER;
+	for (unsigned channel = 8; channel < 11; ++channel)
+		if (!(params[channel] >= 0 && params[channel] <= 1))
+			return NATIVE_OPAQUE_COMBINER;
+
+	opaque->base = native_bsp_cached_bitmap(base, 14);
+	opaque->detail = native_bsp_cached_bitmap(detail, 14);
+	opaque->micro = native_bsp_cached_bitmap(micro, 14);
+	opaque->bump = native_bsp_cached_bitmap(bump, 17);
+	opaque->light = native_bsp_cached_bitmap(lightmap, 6);
+	if (!opaque->base || !opaque->detail || !opaque->micro || !opaque->bump || !opaque->light)
+		return NATIVE_OPAQUE_BITMAP;
+	memcpy(opaque->params, params, sizeof(params));
+	return NATIVE_OPAQUE_NATIVE;
+}
+
+static enum native_opaque_result native_bsp_draw_opaque(const struct shader *shader, const struct bitmap_data *lightmap)
 {
 	struct native_bsp_selection *selection = &native_bsp_draw_selection;
-	const struct native_bsp_mesh *mesh = selection->mesh;
-	if (!native_bsp_opaque.enabled || !mesh || global_window_parameters.has_mirror ||
-		global_window_parameters.rasterizer_target != 0 || render.local_player_index == NONE ||
-		global_window_parameters.window_index != 0 || main_get_window_count() != 1)
-		return false;
+	struct native_bsp_mesh *mesh = selection->mesh;
+	if (global_window_parameters.has_mirror || global_window_parameters.rasterizer_target != 0 ||
+		render.local_player_index == NONE || global_window_parameters.window_index != 0 ||
+		main_get_window_count() != 1)
+		return NATIVE_OPAQUE_FRAME;
+	if (!mesh)
+		return NATIVE_OPAQUE_GEOMETRY;
+	struct native_bsp_opaque_material *opaque = &mesh->opaque;
 	if (selection->pass == NATIVE_BSP_DIFFUSE)
-		return native_bsp_opaque.drawn && native_bsp_opaque.mesh == mesh;
-	if (selection->pass != NATIVE_BSP_LIGHTMAP || !lightmap || !mesh->material->lightmap_vertices.count)
-		return false;
-	if (!native_bsp_opaque.attempted)
 	{
-		/* Select one visible chunk of this specific stock opaque environment tag.
-		   Its base-map reference is at 0x88 (diffuse 0x6c + 0x1c). */
-		const char *name = tag_get_name(mesh->material->shader.index);
-		if (!name || strcmp(name, "levels\\test\\bloodgulch\\shaders\\cap_cliff01b"))
-			return false;
-		struct tag_reference base, detail, micro, bump;
-		const unsigned char *tag = (const unsigned char *)shader;
-		memcpy(&base, tag + 0x88, sizeof(base));
-		memcpy(&detail, tag + 0xb8, sizeof(detail));
-		memcpy(&micro, tag + 0xfc, sizeof(micro));
-		memcpy(&bump, tag + 0x128, sizeof(bump));
-		float *params = native_bsp_opaque.params;
-		memcpy(params, tag + 0xb4, sizeof(float));
-		memcpy(params + 1, tag + 0xf8, sizeof(float));
-		memcpy(params + 2, tag + 0x138, 2 * sizeof(float));
-		memcpy(params + 4, tag + 0x10c, 3 * sizeof(float));
-		if (base.group_tag != BITMAP_GROUP_TAG || base.index == NONE ||
-			detail.group_tag != BITMAP_GROUP_TAG || detail.index == NONE ||
-			micro.group_tag != BITMAP_GROUP_TAG || micro.index == NONE ||
-			bump.group_tag != BITMAP_GROUP_TAG || bump.index == NONE ||
-			!(params[0] > 0 && params[0] <= 128) || !(params[1] > 0 && params[1] <= 128))
-			return false;
-		native_bsp_opaque.attempted = true;
-		native_bsp_opaque.mesh = mesh;
-		native_bsp_opaque.base = native_bsp_bitmap(bitmap_group_try_and_get_bitmap(base.index, mesh->material->permutation_index), false);
-		native_bsp_opaque.light = native_bsp_bitmap(lightmap, true);
-		native_bsp_opaque.detail = native_bsp_bitmap(bitmap_group_try_and_get_bitmap(detail.index, 0), false);
-		native_bsp_opaque.micro = native_bsp_bitmap(bitmap_group_try_and_get_bitmap(micro.index, 0), false);
-		native_bsp_opaque.bump = native_bsp_bitmap(bitmap_group_try_and_get_bitmap(bump.index, 0), false);
-		fprintf(stderr, "Metal native opaque: %s at surface %u (%s)\n", name, mesh->first_surface,
-			native_bsp_opaque.base && native_bsp_opaque.light && native_bsp_opaque.detail && native_bsp_opaque.micro &&
-			native_bsp_opaque.bump ? "textures loaded" : "unsupported textures");
+		if (opaque->draw_window == native_bsp_opaque.window && opaque->draw_buffer == selection->buffer &&
+			opaque->draw_first == selection->first_triangle && opaque->draw_count == selection->triangle_count)
+			return NATIVE_OPAQUE_NATIVE;
+		return NATIVE_OPAQUE_NO_COMBINED;
 	}
-	if (native_bsp_opaque.mesh != mesh || !native_bsp_opaque.base || !native_bsp_opaque.light ||
-		!native_bsp_opaque.detail || !native_bsp_opaque.micro || !native_bsp_opaque.bump)
-		return false;
+	if (!lightmap || !mesh->material->lightmap_vertices.count)
+		return NATIVE_OPAQUE_NO_LIGHTMAP;
+	if (rasterizer_debug_options.drawing_mode || rasterizer_globals.lightmap_mode ||
+		!rasterizer_debug_options.draw_environment_lightmaps || !rasterizer_debug_options.draw_environment_textures ||
+		!rasterizer_debug_options.bump_mapping_enabled || !rasterizer_debug_options.lightmap_incident_radiosity_enabled ||
+		!rasterizer_debug_options.lightmap_filtering_enabled || !rasterizer_debug_options.environment_specular_mask_enabled)
+		return NATIVE_OPAQUE_FRAME;
+	if (opaque->prepared == NATIVE_OPAQUE_UNSEEN)
+		opaque->prepared = native_bsp_prepare_opaque(mesh, shader, lightmap);
+	if (opaque->prepared != NATIVE_OPAQUE_NATIVE)
+		return opaque->prepared;
 	const struct render_frustum *frustum = &global_window_parameters.frustum;
 	if (!frustum->projection_valid)
-		return false;
+		return NATIVE_OPAQUE_FRAME;
 	/* Keep the same operation order as the other world passes: the fog
 	 * pass tests depth for equality against the lightmap pass. */
 	float clip[4][4];
@@ -460,17 +583,40 @@ static bool native_bsp_try_opaque(const struct shader *shader, const struct bitm
 		if (!halo_bsp_mesh_gather_indices(mesh->cpu_indices, mesh->first_surface, mesh->surface_count,
 			selection->sparse_surfaces, selection->count / 3, native_bsp_sparse_indices,
 			sizeof(native_bsp_sparse_indices) / sizeof(*native_bsp_sparse_indices)))
-			return false;
+			return NATIVE_OPAQUE_GEOMETRY;
 		streamed = native_bsp_sparse_indices;
 		first = 0;
 	}
 	if (!metal_bsp_draw_opaque(mesh->vertices, mesh->indices, first, streamed, selection->count,
-		native_bsp_opaque.base, native_bsp_opaque.light, native_bsp_opaque.detail,
-		native_bsp_opaque.micro, native_bsp_opaque.bump, native_bsp_opaque.params, &clip[0][0], logical_size))
+		opaque->base, opaque->light, opaque->detail, opaque->micro, opaque->bump,
+		opaque->params, &clip[0][0], logical_size))
+		return NATIVE_OPAQUE_DRAW;
+	opaque->draw_window = native_bsp_opaque.window;
+	opaque->draw_buffer = selection->buffer;
+	opaque->draw_first = selection->first_triangle;
+	opaque->draw_count = selection->triangle_count;
+	native_bsp_opaque.triangles += selection->count / 3;
+	return NATIVE_OPAQUE_NATIVE;
+}
+
+static bool native_bsp_try_opaque(const struct structure_material *material,
+	const struct shader *shader, const struct bitmap_data *lightmap)
+{
+	const struct native_bsp_selection *selection = &native_bsp_draw_selection;
+	if (!native_bsp_opaque.enabled ||
+		(selection->pass != NATIVE_BSP_LIGHTMAP && selection->pass != NATIVE_BSP_DIFFUSE))
 		return false;
-	native_bsp_opaque.drawn = true;
-	native_bsp_opaque.triangles = selection->count / 3;
-	return true;
+	enum native_opaque_result result = native_bsp_draw_opaque(shader, lightmap);
+	long surface = material->first_surface_index;
+	if (surface >= 0 && surface < MAXIMUM_SURFACES_PER_STRUCTURE)
+	{
+		typeof(native_bsp_opaque.coverage[0]) *row = &native_bsp_opaque.coverage[surface];
+		unsigned pass = selection->pass == NATIVE_BSP_DIFFUSE;
+		row->shader = material->shader.index;
+		row->triangles[pass] += (uint32_t)selection->triangle_count;
+		row->result[pass] = result;
+	}
+	return result == NATIVE_OPAQUE_NATIVE;
 }
 
 static void native_bsp_record(const struct native_bsp_selection *selection)

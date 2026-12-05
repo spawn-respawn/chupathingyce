@@ -270,15 +270,18 @@ capture. The log reports persistent and streamed triangles per pass.
 
 Run the same comparison with `--case gameplay-native-opaque`. The runner
 enables `HALO_METAL_NATIVE_OPAQUE=1` only for the native capture and requires
-a nonzero handwritten-MSL triangle count. The preview replaces the lightmap
-and diffuse draws for one visible stock `cap_cliff01b` chunk. It loads the
+matched handwritten-MSL lightmap and diffuse coverage for multiple shader tags.
+The preview selects compatible visible environment chunks by tag properties
+and bitmap formats, not by tag or map name. It loads the
 authored base, primary detail, micro-detail, indexed bump, and baked lightmap
 through the map cache, with the stock mip limits and trilinear sampling. The
 shader evaluates the bump/lightmap and detail combiners; it normalizes the
 incident vector directly instead of sampling the legacy normalization cube.
 The preview uses the logical viewport for the half-pixel offset so the existing
-fog pass can depth-match it. Other chunks and passes still use the legacy
-material path, and ordinary gameplay never enables the preview.
+fog pass can depth-match it. The capture reports the native or fallback result
+and triangle count per chunk for both passes. Unsupported variants (including
+blended terrain and missing/default textures) and other passes still use the
+legacy material path. Ordinary gameplay never enables the preview.
 
 ### Automated image regression
 
