@@ -6,6 +6,7 @@
 {
     id<MTLRenderPipelineState> _pipeline;
     id<MTLDepthStencilState> _depth;
+    BOOL _reversedDepth;
     MTLWinding _winding;
 }
 
@@ -17,23 +18,61 @@
     if (!self || !device || depthFormat == MTLPixelFormatInvalid ||
         ![device supportsTextureSampleCount:sampleCount]) return nil;
 
-    /* This variant implements only opaque base color modulated by baked RGB.
-       It does not approximate unsupported Halo combiner variants implicitly. */
+    /* Base × baked RGB for the smoke fixture, or the stock cliff combiner. */
     NSString *source = @"#include <metal_stdlib>\n"
         "using namespace metal;\n"
         "struct Vertex { float3 world [[attribute(0)]]; float2 uv [[attribute(1)]];\n"
-        "  float2 lightUV [[attribute(2)]]; };\n"
-        "struct Varying { float4 position [[position]]; float2 uv; float2 lightUV; };\n"
-        "vertex Varying bsp_vertex(Vertex in [[stage_in]], constant float4x4 &clip [[buffer(1)]]) {\n"
-        "  return { clip * float4(in.world, 1), in.uv, in.lightUV };\n"
+        "  float2 lightUV [[attribute(2)]]; uint normal [[attribute(3)]];\n"
+        "  uint binormal [[attribute(4)]]; uint tangent [[attribute(5)]]; uint incident [[attribute(6)]]; };\n"
+        "struct Varying { float4 position [[position, invariant]]; float2 uv; float2 lightUV;\n"
+        "  float3 incident; float incidentWeight; };\n"
+        "float3 unpack_direction(uint p) {\n"
+        "  return float3(int(p << 21) >> 21, int(p << 10) >> 21, int(p) >> 22) / float3(1023, 1023, 511);\n"
+        "}\n"
+        "vertex Varying bsp_vertex(Vertex in [[stage_in]], constant float4x4 &clip [[buffer(1)]],\n"
+        "                          constant float4 &viewport [[buffer(2)]]) {\n"
+        "  float4 p;\n"
+        "  if (viewport.z > 0) {\n"
+        "    for (uint i = 0; i < 4; ++i) p[i] = dot(in.world, clip[i].xyz) + clip[i].w;\n"
+        "    p.xyz = (p.xyz * viewport.xyz + float3(0.5, 0.5, 0) * p.w) / viewport.xyz;\n"
+        "    p.z = p.w - p.z;\n"
+        "  } else p = clip * float4(in.world, 1);\n"
+        "  float3 v = unpack_direction(in.incident);\n"
+        "  float l2 = dot(v, v);\n"
+        "  float3 d = float3(dot(v, unpack_direction(in.tangent)), dot(v, unpack_direction(in.binormal)),\n"
+        "                    dot(v, unpack_direction(in.normal)));\n"
+        "  return { p, in.uv, in.lightUV, d * rsqrt(max(l2, 1e-12f)), saturate(l2) };\n"
         "}\n"
         "fragment float4 bsp_opaque(Varying in [[stage_in]],\n"
-        "  texture2d<float> base [[texture(0)]], texture2d<float> light [[texture(1)]]) {\n"
+        "  texture2d<float> base [[texture(0)]], texture2d<float> light [[texture(1)]],\n"
+        "  texture2d<float> detail [[texture(2)]], texture2d<float> micro [[texture(3)]],\n"
+        "  texture2d<float> bump [[texture(4)]], constant float4 *params [[buffer(0)]]) {\n"
         "  constexpr sampler baseSampler(address::repeat, filter::linear, mip_filter::linear);\n"
         "  constexpr sampler lightSampler(address::clamp_to_edge, filter::linear, mip_filter::linear);\n"
-        "  return float4(base.sample(baseSampler, in.uv).rgb * light.sample(lightSampler, in.lightUV).rgb, 1);\n"
+        "  float4 color = base.sample(baseSampler, in.uv);\n"
+        "  float3 baked = light.sample(lightSampler, in.lightUV).rgb;\n"
+        "  if (params[0].x > 0) {\n"
+        "    float4 primary = detail.sample(baseSampler, in.uv * params[0].x);\n"
+        "    float4 fine = micro.sample(baseSampler, in.uv * params[0].y);\n"
+        "    float4 surface = bump.sample(baseSampler, in.uv * params[0].zw);\n"
+        /* Replace the legacy normalization cube with an analytic direction. */
+        "    float3 direction = in.incident * rsqrt(max(dot(in.incident, in.incident), 1e-12f));\n"
+        "    float incident = saturate(dot(2 * surface.rgb - 1, direction));\n"
+        "    float transfer = mix(1.0f, incident, in.incidentWeight);\n"
+        "    baked = round(saturate(baked * params[1].rgb * transfer) * 255) / 255;\n"
+        "    color.rgb = saturate(2 * color.rgb * primary.rgb);\n"
+        "    color.rgb = saturate(2 * color.rgb * fine.rgb);\n"
+        "    color.a = surface.a * color.a * primary.a * fine.a;\n"
+        "  }\n"
+        "  return float4(color.rgb * baked, params[0].x > 0 ? color.a : 1);\n"
         "}\n";
-    id<MTLLibrary> library = [device newLibraryWithSource:source options:nil error:error];
+    MTLCompileOptions *options = [MTLCompileOptions new];
+    if (@available(macOS 15.0, iOS 18.0, tvOS 18.0, visionOS 2.0, *))
+        options.mathMode = MTLMathModeSafe;
+    else
+        options.fastMathEnabled = NO;
+    options.preserveInvariance = YES;
+    id<MTLLibrary> library = [device newLibraryWithSource:source options:options error:error];
     if (!library) return nil;
 
     MTLVertexDescriptor *layout = [MTLVertexDescriptor vertexDescriptor];
@@ -43,6 +82,13 @@
     layout.attributes[1].offset = offsetof(struct halo_bsp_mesh_vertex, uv);
     layout.attributes[2].format = MTLVertexFormatFloat2;
     layout.attributes[2].offset = offsetof(struct halo_bsp_mesh_vertex, lightmap_uv);
+    const NSUInteger offsets[] = {offsetof(struct halo_bsp_mesh_vertex, normal),
+        offsetof(struct halo_bsp_mesh_vertex, binormal), offsetof(struct halo_bsp_mesh_vertex, tangent),
+        offsetof(struct halo_bsp_mesh_vertex, incident_radiosity)};
+    for (NSUInteger i = 0; i < 4; ++i) {
+        layout.attributes[3 + i].format = MTLVertexFormatUInt;
+        layout.attributes[3 + i].offset = offsets[i];
+    }
     layout.layouts[0].stride = sizeof(struct halo_bsp_mesh_vertex);
 
     MTLRenderPipelineDescriptor *description = [MTLRenderPipelineDescriptor new];
@@ -61,6 +107,7 @@
     depth.depthCompareFunction = reversedDepth ? MTLCompareFunctionGreaterEqual : MTLCompareFunctionLessEqual;
     depth.depthWriteEnabled = YES;
     _depth = [device newDepthStencilStateWithDescriptor:depth];
+    _reversedDepth = reversedDepth;
     _winding = reversedDepth ? MTLWindingClockwise : MTLWindingCounterClockwise;
     return _depth ? self : nil;
 }
@@ -69,7 +116,9 @@
     vertices:(id<MTLBuffer>)vertices indices:(id<MTLBuffer>)indices
     firstIndex:(NSUInteger)firstIndex indexCount:(NSUInteger)indexCount
     baseTexture:(id<MTLTexture>)baseTexture lightmap:(id<MTLTexture>)lightmap
-    clipFromWorld:(const float *)clipFromWorld
+    detail:(id<MTLTexture>)detail micro:(id<MTLTexture>)micro
+    bump:(id<MTLTexture>)bump materialParams:(const float *)materialParams clipFromWorld:(const float *)clipFromWorld
+    viewportScale:(const float *)viewportScale
 {
     if (!encoder || !vertices || !indices || !baseTexture || !lightmap || !clipFromWorld ||
         baseTexture.textureType != MTLTextureType2D || lightmap.textureType != MTLTextureType2D ||
@@ -85,8 +134,16 @@
     [encoder setDepthBias:0 slopeScale:0 clamp:0];
     [encoder setVertexBuffer:vertices offset:0 atIndex:0];
     [encoder setVertexBytes:clipFromWorld length:16 * sizeof(float) atIndex:1];
+    const float noViewport[4] = {0};
+    [encoder setVertexBytes:_reversedDepth && viewportScale ? viewportScale : noViewport
+        length:sizeof(noViewport) atIndex:2];
     [encoder setFragmentTexture:baseTexture atIndex:0];
     [encoder setFragmentTexture:lightmap atIndex:1];
+    [encoder setFragmentTexture:detail ?: baseTexture atIndex:2];
+    [encoder setFragmentTexture:micro ?: baseTexture atIndex:3];
+    [encoder setFragmentTexture:bump ?: baseTexture atIndex:4];
+    const float basic[8] = {0};
+    [encoder setFragmentBytes:materialParams ?: basic length:sizeof(basic) atIndex:0];
     [encoder drawIndexedPrimitives:MTLPrimitiveTypeTriangle indexCount:indexCount
         indexType:MTLIndexTypeUInt16 indexBuffer:indices indexBufferOffset:firstIndex * sizeof(uint16_t)];
     return YES;
