@@ -4208,7 +4208,7 @@ static bool bsp_attribute_offset(const struct vertex_element *e, uint16_t *offse
 	return false;
 }
 
-bool metal_bsp_draw(gpu_buffer vertices, gpu_buffer indices,
+bool metal_bsp_draw(bool lightmap_stream, gpu_buffer vertices, gpu_buffer indices,
 	uint32_t first_index, const uint16_t *streamed_indices, uint32_t index_count)
 {
 	struct vertex_shader_object *declaration = device.vertex_shader;
@@ -4223,12 +4223,13 @@ bool metal_bsp_draw(gpu_buffer vertices, gpu_buffer indices,
 	{
 		const struct vertex_element *e = &declaration->elements[i];
 		if (e->reg >= XGPU_VERTEX_ATTRIBUTE_COUNT ||
-			(e->type != D3DVSDT_NONE && !bsp_attribute_offset(e, &offsets[e->reg])))
+			(e->type != D3DVSDT_NONE &&
+			 ((!lightmap_stream && e->stream != 0) || !bsp_attribute_offset(e, &offsets[e->reg]))))
 			return false;
 	}
 	if (!prepare_draw_profiled(draw, FALSE))
 		return false;
-	declaration_plan(declaration, 3);
+	declaration_plan(declaration, lightmap_stream ? 3 : 1);
 	memcpy(draw->attributes, declaration->attribute_plan, sizeof(draw->attributes));
 	for (unsigned int i = 0; i < XGPU_VERTEX_ATTRIBUTE_COUNT; ++i)
 	{

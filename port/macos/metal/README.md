@@ -222,8 +222,8 @@ verify the pixels. It requires no game files and uses no D3D8 calls.
 Run the Metal build with `HALO_METAL_NATIVE_BSP=1`. It compiles eligible
 compressed, lightmapped materials from the loaded BSP into immutable Metal
 vertex and index buffers and releases them on unload or BSP switch. The normal
-opaque lightmap pass draws contiguous visibility ranges directly from these
-buffers. For sparse selections it streams only the selected indices, retaining
+opaque lightmap and diffuse texture passes draw contiguous visibility ranges
+directly from these buffers. For sparse selections they stream only the selected indices, retaining
 Halo's visibility order and the persistent vertex buffer. Both routes bypass
 D3D8 geometry submission but still use the translated shaders and material
 state. Other passes, unsupported layouts, and cutouts use the legacy path.
@@ -238,9 +238,9 @@ HALO_ALLOW_LAUNCH=1 python3 tools/metal_regression.py --native-bsp \
 ```
 
 The fixture runs a private local game with online services disabled. It
-requires a native draw before the capture, and its log reports the captured
-opaque lightmap pass coverage in chunks and triangles: persistent indices,
-streamed indices, unbuffered geometry, and rejected draws.
+requires native triangles in both opaque passes at the capture tick. Its log
+reports coverage in chunks and triangles: persistent indices, streamed
+indices, unbuffered geometry, and rejected draws.
 
 ### Automated image regression
 

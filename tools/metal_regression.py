@@ -121,8 +121,16 @@ def capture(case: Case, renderer: str, app: Path, data: Path, output: Path, seco
         camera = positions[-1]
     tick = 30 if case.menu else 180
     before_capture = log.split(f"renderer regression capture tick {tick}", 1)[0]
-    if native_bsp and not case.menu and "Metal native BSP: encoded opaque lightmap draw" not in before_capture:
-        raise ValueError(f"{case.name}/{renderer}: no native BSP draw before capture (see {folder / 'run.log'})")
+    if native_bsp and not case.menu:
+        for pass_name in ("lightmap", "diffuse"):
+            coverage = re.findall(
+                rf"Metal native BSP: opaque {pass_name} pass \(chunks/triangles\): "
+                r"persistent=\d+/(\d+) streamed=\d+/(\d+)",
+                before_capture,
+            )
+            if not coverage or not any(int(count) for count in coverage[-1]):
+                raise ValueError(f"{case.name}/{renderer}: no native BSP {pass_name} triangles at capture "
+                                 f"(see {folder / 'run.log'})")
     captured = re.findall(r"renderer regression capture tick (\d+)", log)
     images = sorted(shots.glob("frame[0-9]*.bmp"))
     if captured != [str(tick)] or len(images) != 1:

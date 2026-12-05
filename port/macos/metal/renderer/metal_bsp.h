@@ -1,4 +1,4 @@
-/* Immutable Metal BSP buffers and a bridge to the current lightmap state. */
+/* Immutable Metal BSP buffers and a bridge to the current opaque material state. */
 #ifndef HALO_METAL_BSP_H
 #define HALO_METAL_BSP_H
 #include <stdbool.h>
@@ -10,6 +10,6 @@ bool metal_bsp_encode(const struct gpu_draw *draw, const struct gpu_constant_sto
 	const struct gpu_uniforms *uniforms);
 /* Supply either a persistent index buffer or CPU indices for one transient
  * upload. The latter must stay valid until this call returns. */
-bool metal_bsp_draw(gpu_buffer vertices, gpu_buffer indices,
+bool metal_bsp_draw(bool lightmap_stream, gpu_buffer vertices, gpu_buffer indices,
 	uint32_t first_index, const uint16_t *streamed_indices, uint32_t index_count);
 #endif
