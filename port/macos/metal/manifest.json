@@ -258,6 +258,7 @@
     },
     "objc": {
       "renderer/gpu_metal.m": "The Metal backend.",
+      "renderer/metal_bsp_opaque.m": "Native baked-light material, also exercised by macos-metal-smoke.",
       "renderer/metal_host.m": "The CAMetalLayer and window glue."
     },
     "headers": [
@@ -274,7 +275,6 @@
       "renderer/metal_state_cache.h", "renderer/metal_vsync.h"
     ],
     "tools": {
-      "renderer/metal_bsp_opaque.m": "Standalone native baked-light material, exercised by macos-metal-smoke.",
       "renderer/metal_smoke.m": "ninja macos-metal-smoke: a standalone backend check, not part of the game."
     }
   },

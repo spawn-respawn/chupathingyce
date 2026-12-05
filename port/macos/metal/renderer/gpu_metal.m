@@ -21,6 +21,7 @@ need not return to a Cocoa run loop between frames.
 
 #include "gpu.h"
 #include "metal_bsp.h"
+#import "metal_bsp_opaque.h"
 #include "macos_metal.h"
 #include "metal_msaa.h"
 #include "metal_hdr.h"
@@ -3547,6 +3548,67 @@ bool metal_bsp_encode(const struct gpu_draw *draw, const struct gpu_constant_sto
 	@autoreleasepool
 	{
 		return gpu_metal_draw_in_pool(draw, constants, uniforms, true) != 0;
+	}
+}
+
+bool metal_bsp_draw_opaque(gpu_buffer vertices, gpu_buffer indices, uint32_t first_index,
+	const uint16_t *streamed_indices, uint32_t index_count, gpu_texture base, gpu_texture light,
+	const float clip[16])
+{
+	@autoreleasepool
+	{
+		MetalTexture *color = texture_record(pass_color), *depth = texture_record(pass_depth);
+		MetalTexture *base_record = texture_record(base), *light_record = texture_record(light);
+		if (!encoder || !color || !depth || !base_record || !light_record ||
+			foveation_map(color) || visibility.active || !index_count ||
+			index_count > UINT32_MAX / sizeof(uint16_t))
+			return false;
+
+		static HaloMetalBspOpaque *material;
+		static MTLPixelFormat color_format, depth_format;
+		static NSUInteger samples;
+		if (!material || color_format != color->texture.pixelFormat ||
+			depth_format != depth->texture.pixelFormat || samples != pass_samples)
+		{
+			color_format = color->texture.pixelFormat;
+			depth_format = depth->texture.pixelFormat;
+			samples = pass_samples;
+			NSError *error = nil;
+			material = [[HaloMetalBspOpaque alloc] initWithDevice:device colorFormat:color_format
+				depthFormat:depth_format sampleCount:samples reversedDepth:YES error:&error];
+			if (!material)
+			{
+				platform_log("Metal native opaque pipeline unavailable: %s",
+					error ? error.description.UTF8String : "invalid configuration");
+				return false;
+			}
+		}
+
+		if (streamed_indices)
+		{
+			uint32_t bytes = index_count * sizeof(uint16_t);
+			uint32_t offset = gpu_metal_stream(GPU_STREAM_KIND_INDEX, streamed_indices, bytes, &indices);
+			first_index = offset / sizeof(uint16_t);
+		}
+		MetalBuffer *vertex_record = buffer_record(vertices), *index_record = buffer_record(indices);
+		if (!vertex_record || !index_record)
+			return false;
+		NSUInteger width = color->texture.width, height = color->texture.height;
+		[encoder setViewport:(MTLViewport){0, 0, width, height, 0, 1}];
+		[encoder setScissorRect:(MTLScissorRect){0, 0, width, height}];
+		[encoder setDepthClipMode:MTLDepthClipModeClip];
+		encoder_depth_clamp = 0;
+		metal_state_reset(&state_cache);
+		if (![material draw:encoder vertices:vertex_record->buffer indices:index_record->buffer
+			firstIndex:first_index indexCount:index_count baseTexture:base_record->texture
+			lightmap:light_record->texture clipFromWorld:clip])
+			return false;
+		use_buffer(vertex_record);
+		use_buffer(index_record);
+		use_texture(base_record);
+		use_texture(light_record);
+		pass_commands++;
+		return true;
 	}
 }
 
