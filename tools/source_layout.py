@@ -9,6 +9,8 @@ HALO_COMPAT_ROOT = HALO_ROOT / "compatibility"
 HALO_ARK_ROOT = HALO_COMPAT_ROOT / "ark"
 HALO_SCHEMA_ROOT = HALO_ROOT / "tags/schema"
 HALO_VALIDATION_ROOT = HALO_ROOT / "tags/validation"
+# Linked by the standalone Metal probe until gameplay has a native BSP path.
+HALO_NATIVE_BSP_MESH = HALO_ROOT / "structures/native_bsp_mesh.c"
 NATIVE_HALO_ROOTS = (
     HALO_COMPAT_ROOT, HALO_SCHEMA_ROOT, HALO_VALIDATION_ROOT, HALO_ROOT / "campaign/coop",
     HALO_ROOT / "compatibility/stubbs", HALO_ROOT / "features/forge",
@@ -69,7 +71,7 @@ def _halo_link_order(path):
 
 def halo_sources(legacy_root=LEGACY_ROOT, *, checkout=Path("."), excluded=()):
     """Checkout-relative compilation units, in Halo's link order."""
-    excluded = set(excluded)
+    excluded = {HALO_NATIVE_BSP_MESH.as_posix(), *excluded}
     paths = (
         path.relative_to(checkout)
         for root in halo_source_roots(legacy_root)

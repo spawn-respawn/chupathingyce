@@ -10,6 +10,7 @@ from unittest.mock import patch
 from tools.lp64_build import Lp64Build, Lp64Host, Lp64Unit
 from tools.macos_build import MetalLp64Build, generate_macos_metal_build
 from tools.ninja_syntax import Writer
+from tools.source_layout import HALO_NATIVE_BSP_MESH, halo_sources
 
 
 class MetalBuildTests(TestCase):
@@ -29,6 +30,8 @@ class MetalBuildTests(TestCase):
         graph = self.graph(True)
         self.assertIn("build macos-metal-smoke: phony build/macos/metal-smoke", graph)
         self.assertIn("port/macos/metal/renderer/metal_smoke.m", graph)
+        self.assertIn(HALO_NATIVE_BSP_MESH.as_posix(), graph)
+        self.assertNotIn(HALO_NATIVE_BSP_MESH, halo_sources())
         self.assertIn("-fobjc-arc", graph)
         self.assertIn("-framework Metal", graph)
         self.assertIn("-DHALO_MACOS_METAL_EXPERIMENTAL=1", graph)
