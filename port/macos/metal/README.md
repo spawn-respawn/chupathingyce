@@ -222,11 +222,13 @@ verify the pixels. It requires no game files and uses no D3D8 calls.
 Run the Metal build with `HALO_METAL_NATIVE_BSP=1`. It compiles eligible
 compressed, lightmapped materials from the loaded BSP into immutable Metal
 vertex and index buffers and releases them on unload or BSP switch. The normal
-opaque lightmap and diffuse texture passes draw contiguous visibility ranges
-directly from these buffers. For sparse selections they stream only the selected indices, retaining
-Halo's visibility order and the persistent vertex buffer. Both routes bypass
-D3D8 geometry submission but still use the translated shaders and material
-state. Other passes, unsupported layouts, and cutouts use the legacy path.
+opaque lightmap, diffuse texture, and specular lightmap passes draw contiguous
+visibility ranges directly from these buffers. For sparse selections they
+stream only the selected indices, retaining Halo's visibility order and the
+persistent vertex buffer. Both routes bypass D3D8 geometry submission but
+still use translated shaders and material state. Other passes and unsupported
+layouts use the legacy path; the lightmap and diffuse passes also fall back
+for alpha-tested materials.
 MCC and externally stored vertex payloads are not supported by this path.
 The map format and tag layouts are unchanged.
 
@@ -238,7 +240,9 @@ HALO_ALLOW_LAUNCH=1 python3 tools/metal_regression.py --native-bsp \
 ```
 
 The fixture runs a private local game with online services disabled. It
-requires native triangles in both opaque passes at the capture tick. Its log
+requires native lightmap and diffuse triangles at the capture tick. Add
+`--case gameplay-specular` to run on Damnation and also require native specular
+triangles; Blood Gulch's fixture view does not exercise that pass. The log
 reports coverage in chunks and triangles: persistent indices, streamed
 indices, unbuffered geometry, and rejected draws.
 
