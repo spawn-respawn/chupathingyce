@@ -218,20 +218,6 @@ upload native vertex, index, base-color, and lightmap resources, and verify
 the handwritten MSL result and depth write by reading back the pixels. The
 probe does not link the Xbox graphics adapter or require game files.
 
-The same material can also draw one real Blood Gulch cliff chunk in-game,
-using native geometry and base and lightmap pixels read from the stock tags
-through the map cache. The experimental capture case is
-`--native-bsp --case gameplay-native-opaque --metal-app <Metal executable>`.
-It requires a successful handwritten-MSL draw at the capture tick and
-compares against the stock path without relaxing the image thresholds.
-
-This is still a preview: base color × baked RGB, top mip only, without
-Halo's stock material equations. It replaces the legacy lightmap and diffuse
-callbacks for that chunk only when the direct draw succeeds; other passes
-and materials still use the existing renderer. The preview is disabled
-outside regression mode, and the image comparison is currently expected to
-fail until the stock appearance is reproduced.
-
 ### Opt-in native BSP geometry in gameplay
 
 Run the Metal build with `HALO_METAL_NATIVE_BSP=1`. It compiles eligible
@@ -270,18 +256,20 @@ capture. The log reports persistent and streamed triangles per pass.
 
 Run the same comparison with `--case gameplay-native-opaque`. The runner
 enables `HALO_METAL_NATIVE_OPAQUE=1` only for the native capture and requires
-matched handwritten-MSL lightmap and diffuse coverage for multiple shader tags.
-The preview selects compatible visible environment chunks by tag properties
-and bitmap formats, not by tag or map name. It loads the
-authored base, primary detail, micro-detail, indexed bump, and baked lightmap
-through the map cache, with the stock mip limits and trilinear sampling. The
-shader evaluates the bump/lightmap and detail combiners; it normalizes the
-incident vector directly instead of sampling the legacy normalization cube.
+all 2,084 opaque triangles visible at the stock tick-180 camera to use the
+combined handwritten-MSL material, with zero legacy lightmap or diffuse
+submissions. Image thresholds are unchanged. The preview selects materials
+by tag properties and bitmap formats, not by name. It reads the authored
+base, primary and secondary detail, micro-detail, bump, and lightmap through
+the map cache, with stock mip limits and trilinear sampling. Missing maps
+use the 2D default texture slots in the game globals. The terrain blends
+detail maps by base alpha. The shader normalizes the incident vector directly
+instead of sampling the legacy normalization cube.
 The preview uses the logical viewport for the half-pixel offset so the existing
 fog pass can depth-match it. The capture reports the native or fallback result
-and triangle count per chunk for both passes. Unsupported variants (including
-blended terrain and missing/default textures) and other passes still use the
-legacy material path. Ordinary gameplay never enables the preview.
+and triangle count per chunk for both passes. Other cameras, maps, and
+material variants are not covered by this fixture. Other passes still use
+legacy material setup. Ordinary gameplay never enables the preview.
 
 ### Automated image regression
 

@@ -46,13 +46,16 @@
         "fragment float4 bsp_opaque(Varying in [[stage_in]],\n"
         "  texture2d<float> base [[texture(0)]], texture2d<float> light [[texture(1)]],\n"
         "  texture2d<float> detail [[texture(2)]], texture2d<float> micro [[texture(3)]],\n"
-        "  texture2d<float> bump [[texture(4)]], constant float4 *params [[buffer(0)]]) {\n"
+        "  texture2d<float> bump [[texture(4)]], texture2d<float> secondary [[texture(5)]], constant float4 *params [[buffer(0)]]) {\n"
         "  constexpr sampler baseSampler(address::repeat, filter::linear, mip_filter::linear);\n"
         "  constexpr sampler lightSampler(address::clamp_to_edge, filter::linear, mip_filter::linear);\n"
         "  float4 color = base.sample(baseSampler, in.uv);\n"
         "  float3 baked = light.sample(lightSampler, in.lightUV).rgb;\n"
-        "  if (params[0].x > 0) {\n"
+        "  if (params[3].w > 0) {\n"
         "    float4 primary = detail.sample(baseSampler, in.uv * params[0].xy);\n"
+        "    float4 alternate = secondary.sample(baseSampler, in.uv * params[3].xy);\n"
+        "    float weight = params[3].z > 0 ? color.a : alternate.a;\n"
+        "    float4 detailBlend = mix(alternate, primary, weight);\n"
         "    float4 fine = micro.sample(baseSampler, in.uv * params[0].zw);\n"
         "    float4 surface = bump.sample(baseSampler, in.uv * params[1].xy);\n"
         /* Replace the legacy normalization cube with an analytic direction. */
@@ -60,11 +63,11 @@
         "    float incident = saturate(dot(2 * surface.rgb - 1, direction));\n"
         "    float transfer = mix(1.0f, incident, in.incidentWeight);\n"
         "    baked = round(saturate(baked * params[2].rgb * transfer) * 255) / 255;\n"
-        "    color.rgb = saturate(2 * color.rgb * primary.rgb);\n"
+        "    color.rgb = saturate(2 * color.rgb * detailBlend.rgb);\n"
         "    color.rgb = saturate(2 * color.rgb * fine.rgb);\n"
-        "    color.a = surface.a * color.a * primary.a * fine.a;\n"
+        "    color.a = surface.a * (params[3].z > 0 ? detailBlend.a : color.a * detailBlend.a) * fine.a;\n"
         "  }\n"
-        "  return float4(color.rgb * baked, params[0].x > 0 ? color.a : 1);\n"
+        "  return float4(color.rgb * baked, params[3].w > 0 ? color.a : 1);\n"
         "}\n";
     MTLCompileOptions *options = [MTLCompileOptions new];
     if (@available(macOS 15.0, iOS 18.0, tvOS 18.0, visionOS 2.0, *))
@@ -116,7 +119,7 @@
     vertices:(id<MTLBuffer>)vertices indices:(id<MTLBuffer>)indices
     firstIndex:(NSUInteger)firstIndex indexCount:(NSUInteger)indexCount
     baseTexture:(id<MTLTexture>)baseTexture lightmap:(id<MTLTexture>)lightmap
-    detail:(id<MTLTexture>)detail micro:(id<MTLTexture>)micro
+    detail:(id<MTLTexture>)detail secondary:(id<MTLTexture>)secondary micro:(id<MTLTexture>)micro
     bump:(id<MTLTexture>)bump materialParams:(const float *)materialParams clipFromWorld:(const float *)clipFromWorld
     viewportScale:(const float *)viewportScale
 {
@@ -142,7 +145,8 @@
     [encoder setFragmentTexture:detail ?: baseTexture atIndex:2];
     [encoder setFragmentTexture:micro ?: baseTexture atIndex:3];
     [encoder setFragmentTexture:bump ?: baseTexture atIndex:4];
-    const float basic[12] = {0};
+    [encoder setFragmentTexture:secondary ?: baseTexture atIndex:5];
+    const float basic[16] = {0};
     [encoder setFragmentBytes:materialParams ?: basic length:sizeof(basic) atIndex:0];
     [encoder drawIndexedPrimitives:MTLPrimitiveTypeTriangle indexCount:indexCount
         indexType:MTLIndexTypeUInt16 indexBuffer:indices indexBufferOffset:firstIndex * sizeof(uint16_t)];

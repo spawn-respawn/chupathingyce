@@ -3553,7 +3553,7 @@ bool metal_bsp_encode(const struct gpu_draw *draw, const struct gpu_constant_sto
 
 bool metal_bsp_draw_opaque(gpu_buffer vertices, gpu_buffer indices, uint32_t first_index,
 	const uint16_t *streamed_indices, uint32_t index_count, gpu_texture base, gpu_texture light,
-	gpu_texture detail, gpu_texture micro, gpu_texture bump, const float params[12], const float clip[16],
+	gpu_texture detail, gpu_texture secondary, gpu_texture micro, gpu_texture bump, const float params[16], const float clip[16],
 	const float logical_size[2])
 {
 	@autoreleasepool
@@ -3561,8 +3561,8 @@ bool metal_bsp_draw_opaque(gpu_buffer vertices, gpu_buffer indices, uint32_t fir
 		MetalTexture *color = texture_record(pass_color), *depth = texture_record(pass_depth);
 		MetalTexture *base_record = texture_record(base), *light_record = texture_record(light);
 		MetalTexture *detail_record = texture_record(detail), *micro_record = texture_record(micro);
-		MetalTexture *bump_record = texture_record(bump);
-		if (!encoder || !color || !depth || !base_record || !light_record || !detail_record || !micro_record || !bump_record ||
+		MetalTexture *bump_record = texture_record(bump), *secondary_record = texture_record(secondary);
+		if (!encoder || !color || !depth || !base_record || !light_record || !detail_record || !micro_record || !bump_record || !secondary_record ||
 			foveation_map(color) || visibility.active || !index_count ||
 			index_count > UINT32_MAX / sizeof(uint16_t))
 			return false;
@@ -3604,7 +3604,7 @@ bool metal_bsp_draw_opaque(gpu_buffer vertices, gpu_buffer indices, uint32_t fir
 		metal_state_reset(&state_cache);
 		if (![material draw:encoder vertices:vertex_record->buffer indices:index_record->buffer
 			firstIndex:first_index indexCount:index_count baseTexture:base_record->texture
-			lightmap:light_record->texture detail:detail_record->texture micro:micro_record->texture
+			lightmap:light_record->texture detail:detail_record->texture secondary:secondary_record->texture micro:micro_record->texture
 			bump:bump_record->texture materialParams:params clipFromWorld:clip
 			viewportScale:(const float[4]){logical_size[0] * 0.5f, logical_size[1] * -0.5f, 16777215.0f, 0}])
 			return false;
@@ -3615,6 +3615,7 @@ bool metal_bsp_draw_opaque(gpu_buffer vertices, gpu_buffer indices, uint32_t fir
 		use_texture(detail_record);
 		use_texture(micro_record);
 		use_texture(bump_record);
+		use_texture(secondary_record);
 		pass_commands++;
 		return true;
 	}
