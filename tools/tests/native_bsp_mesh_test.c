@@ -44,6 +44,7 @@ int main(void)
 	assert(vertices[0].normal == 0x67452301 && vertices[0].binormal == 0xefcdab89);
 	assert(vertices[0].tangent == 1 && vertices[0].incident_radiosity == 0x78563412);
 	assert(vertices[0].lightmap_uv[0] == -1 && vertices[0].lightmap_uv[1] == 1);
+	assert(vertices[0].lightmap_uv_packed[0] == 0x8000 && vertices[0].lightmap_uv_packed[1] == 0x7fff);
 	assert(vertices[1].lightmap_uv[0] > 0 && vertices[1].lightmap_uv[1] < 0);
 	assert(vertices[1].lightmap_uv[0] == -vertices[1].lightmap_uv[1]);
 
@@ -70,6 +71,7 @@ int main(void)
 	assert(halo_bsp_mesh_compile(&source, vertices, 4, indices, 7));
 	assert(vertices[0].lightmap_uv[0] == 0 && vertices[0].lightmap_uv[1] == 0);
 	assert(vertices[0].incident_radiosity == 0);
+	assert(vertices[0].lightmap_uv_packed[0] == 0 && vertices[0].lightmap_uv_packed[1] == 0);
 
 	/* A NaN position and an infinite UV must fail even under fast math. */
 	bytes[1 + 2] = 0xc0;

@@ -26,6 +26,8 @@ struct halo_bsp_mesh_vertex
 	float lightmap_uv[2];
 	/* Retain all four directional fields for later NV2A lighting parity. */
 	uint32_t normal, binormal, tangent, incident_radiosity;
+	/* The compatibility shader fetches the original signed-normalized shorts. */
+	uint16_t lightmap_uv_packed[2];
 };
 
 /* Counts are in elements. The source and both output spans must not alias.

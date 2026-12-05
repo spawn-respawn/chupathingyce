@@ -169,6 +169,11 @@ symbols in this file:
 #include "rasterizer_xbox_draw_primitives.h"
 #include "rasterizer_xbox_internal.h"
 
+#ifdef HALO_MACOS_METAL_EXPERIMENTAL
+#include "structures/native_bsp_runtime.h"
+#include "halo_perf_log.h"
+#endif
+
 #include "plasma_lighting.h" /* port: port/linux/game/plasma_falloff.c */
 #include "opensauce_shader_extensions.h" /* port: port/linux/game/opensauce_shader_extensions.c */
 
@@ -1031,6 +1036,16 @@ void _rasterizer_environment_lightmap_draw(
 			&shader_environment->environment.diffuse.runtime_bump_map_scale.i, shader_environment->environment.self_illumination.map.index,
 			!rasterizer_environment_globals.lightmap_missing && rasterizer_globals.lightmap_mode == _rasterizer_lightmap_mode_normal &&
 			rasterizer_debug_options.drawing_mode == _rasterizer_drawing_mode_normal)
+#ifdef HALO_MACOS_METAL_EXPERIMENTAL
+		if (rasterizer_debug_options.drawing_mode == _rasterizer_drawing_mode_normal &&
+			!rasterizer_environment_globals.lightmap_missing &&
+			!TEST_FLAG(shader_environment->environment.flags, _shader_environment_alpha_tested_bit) &&
+			structure_render_native_lightmap_draw())
+		{
+			HALO_PERF_COUNT(_halo_perf_draws, 1);
+		}
+		else
+#endif
 		rasterizer_draw_dynamic_triangles_static_vertices2(
 			dynamic_triangle_buffer_index,
 			first_triangle_index,

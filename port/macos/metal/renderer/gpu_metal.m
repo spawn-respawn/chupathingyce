@@ -20,6 +20,7 @@ need not return to a Cocoa run loop between frames.
 */
 
 #include "gpu.h"
+#include "metal_bsp.h"
 #include "macos_metal.h"
 #include "metal_msaa.h"
 #include "metal_hdr.h"
@@ -1118,6 +1119,32 @@ static void gpu_metal_texture_generate_mipmaps(gpu_texture texture, uint32_t bas
 }
 
 /* ---------- buffers and streams */
+
+gpu_buffer metal_bsp_buffer_create(const void *data, uint32_t bytes)
+{
+	@autoreleasepool
+	{
+		if (!buffers || !data || !bytes)
+			return 0;
+		id<MTLBuffer> storage = [device newBufferWithBytes:data length:bytes
+			options:MTLResourceStorageModeShared];
+		if (!storage)
+			return 0;
+		storage.label = @"Static BSP geometry";
+		MetalBuffer *record = [MetalBuffer new];
+		record->buffer = storage;
+		return [buffers add:record];
+	}
+}
+
+void metal_bsp_buffer_destroy(gpu_buffer buffer)
+{
+	@autoreleasepool
+	{
+		/* Metal command buffers retain bound objects even after handle removal. */
+		[buffers remove:buffer];
+	}
+}
 
 static gpu_buffer gpu_metal_buffer_create(uint32_t size)
 {
@@ -3322,7 +3349,8 @@ static uint32_t convert_primitive(const struct gpu_draw *draw, MTLPrimitiveType 
 /* Caller must provide an autorelease pool. Production uses the per-draw
 wrapper below; the offscreen probe alone trials bounded groups of draws. */
 static uint32_t gpu_metal_draw_in_pool(const struct gpu_draw *draw,
-	const struct gpu_constant_store *constants, const struct gpu_uniforms *uniforms)
+	const struct gpu_constant_store *constants, const struct gpu_uniforms *uniforms,
+	bool require_encoding)
 {
 	assert(draw != NULL);
 	assert(constants != NULL);
@@ -3353,7 +3381,7 @@ static uint32_t gpu_metal_draw_in_pool(const struct gpu_draw *draw,
 			return 0;
 		draw_profile_lap(&metal_profile, DRAW_PROFILE_PIPELINE, &stage_started);
 		if (!pass_begin(draw->color_target, draw->depth_target, NULL))
-			return 1;
+			return !require_encoding;
 		target_size(draw->color_target, draw->depth_target, &width, &height);
 		draw_profile_lap(&metal_profile, DRAW_PROFILE_PASS, &stage_started);
 		/* GL takes a scissor outside the target, Metal doesn't; an empty one
@@ -3364,7 +3392,7 @@ static uint32_t gpu_metal_draw_in_pool(const struct gpu_draw *draw,
 		{
 			if (work_profile.enabled)
 				work_profile.clipped++;
-			return 1;
+			return !require_encoding;
 		}
 		if (visibility.active && !visibility.entry_open)
 		{
@@ -3487,7 +3515,7 @@ static uint32_t gpu_metal_draw_in_pool(const struct gpu_draw *draw,
 			__unsafe_unretained MetalBuffer *record = buffer_record(draw->index_buffer);
 
 			if (!record)
-				return 1;
+				return !require_encoding;
 			use_buffer(record);
 			/* Metal adds this signed offset to vertex_id before vertex pulling;
 			the frontend binds streams starting at the minimum source index. */
@@ -3509,7 +3537,16 @@ static uint32_t gpu_metal_draw(const struct gpu_draw *draw, const struct gpu_con
 {
 	@autoreleasepool
 	{
-		return gpu_metal_draw_in_pool(draw, constants, uniforms);
+		return gpu_metal_draw_in_pool(draw, constants, uniforms, false);
+	}
+}
+
+bool metal_bsp_encode(const struct gpu_draw *draw, const struct gpu_constant_store *constants,
+	const struct gpu_uniforms *uniforms)
+{
+	@autoreleasepool
+	{
+		return gpu_metal_draw_in_pool(draw, constants, uniforms, true) != 0;
 	}
 }
 
