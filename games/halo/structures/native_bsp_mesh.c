@@ -14,7 +14,7 @@ enum
 
 typedef char bsp_float_must_be_binary32[
 	sizeof(float) == 4 && FLT_MANT_DIG == 24 && FLT_MAX_EXP == 128 ? 1 : -1];
-typedef char bsp_vertex_must_be_44_bytes[sizeof(struct halo_bsp_mesh_vertex) == 44 ? 1 : -1];
+typedef char bsp_vertex_must_be_48_bytes[sizeof(struct halo_bsp_mesh_vertex) == 48 ? 1 : -1];
 
 static bool bsp_float_read(const unsigned char *bytes, float *value)
 {
@@ -90,6 +90,8 @@ bool halo_bsp_mesh_compile(const struct halo_bsp_mesh_source *source,
 		{
 			const unsigned char *lightmap = lightmaps + vertex_index * BSP_LIGHTMAP_VERTEX_BYTES;
 			vertex.incident_radiosity = content_u32le(lightmap);
+			vertex.lightmap_uv_packed[0] = content_u16le(lightmap + 4);
+			vertex.lightmap_uv_packed[1] = content_u16le(lightmap + 6);
 			vertex.lightmap_uv[0] = bsp_lightmap_uv(lightmap + 4);
 			vertex.lightmap_uv[1] = bsp_lightmap_uv(lightmap + 6);
 		}

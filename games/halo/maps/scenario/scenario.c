@@ -195,6 +195,9 @@ symbols in this file:
 #include "sound/sound_definitions.h"
 #include "sound/sound_manager.h"
 #include "structures/structure_bsp_definitions.h"
+#ifdef HALO_MACOS_METAL_EXPERIMENTAL
+#include "structures/native_bsp_runtime.h"
+#endif
 #include "units/units.h"
 #include "structure_culling.h" /* port: port/linux/game/structure_culling.c */
 #include "opensauce_bsp_sets.h" /* port: port/linux/game/opensauce_bsp_sets.c */
@@ -1216,6 +1219,11 @@ boolean scenario_switch_structure_bsp(
 			/* port: an OpenSauce map's lightmap and sky sets chosen for this
 			bsp (port/linux/game/opensauce_bsp_sets.c); any other map, none */
 			opensauce_bsp_sets_structure_bsp_loaded(structure_bsp_index);
+#ifdef HALO_MACOS_METAL_EXPERIMENTAL
+			if (!mcc_cache_tags_loaded() && reference->file_size > 0)
+				structure_render_native_bsp_load(global_structure_bsp,
+					xbox_pointer(reference->base_address), (size_t)reference->file_size);
+#endif
 
 			if (had_old_structure_bsp)
 			{

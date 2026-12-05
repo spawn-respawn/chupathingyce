@@ -209,6 +209,8 @@ class MetalLp64Build(Lp64Build):
             result.append(unit)
         if platform_flags is None:
             raise SystemExit("the Metal build replaces port/linux/src/d3d8_gl.c, which the build no longer compiles")
+        result.append(Lp64Unit(self.lp64(HALO_NATIVE_BSP_MESH),
+                               f"-I{self.lp64(Path('engine'))} {includes} {platform_flags} {metal_define}"))
         for source in manifest.mac_sources:
             result.append(Lp64Unit(self.lp64(METAL_DIR / source), f"{includes} {platform_flags} {metal_define}"))
         return result

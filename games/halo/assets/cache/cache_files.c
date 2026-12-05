@@ -139,6 +139,9 @@ symbols in this file:
 #endif
 #include "scenario/scenario_definitions.h"
 #include "scenario/scenario.h"
+#ifdef HALO_MACOS_METAL_EXPERIMENTAL
+#include "structures/native_bsp_runtime.h"
+#endif
 #include "sound/sound_manager.h"
 #include "tag_schema.h"
 #include "halo_map_families.h"
@@ -698,6 +701,9 @@ char const *cache_files_map_directory(
 void scenario_tags_unload(
 	void)
 {
+#ifdef HALO_MACOS_METAL_EXPERIMENTAL
+	structure_render_native_bsp_dispose();
+#endif
 	/* port: the high-res HUD forgets this map's bitmaps (port/linux/game/hud_hires_tags.c) */
 #ifndef HALO_CONSOLE_NO_HIRES
 	{
@@ -2718,6 +2724,9 @@ void scenario_structure_bsp_unload(
 {
 	struct cache_file_tag_instance *tag_instance;
 
+#ifdef HALO_MACOS_METAL_EXPERIMENTAL
+	structure_render_native_bsp_dispose();
+#endif
 	if (mcc_cache_tags_loaded())
 	{
 		mcc_cache_bsp_unload();

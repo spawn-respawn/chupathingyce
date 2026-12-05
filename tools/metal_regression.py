@@ -82,7 +82,7 @@ def build_pair(output: Path):
     return apps
 
 
-def capture(case: Case, renderer: str, app: Path, data: Path, output: Path, seconds: int):
+def capture(case: Case, renderer: str, app: Path, data: Path, output: Path, seconds: int, *, native_bsp=False):
     folder = output / case.name / renderer
     shots = folder / "shots"
     shots.mkdir(parents=True)
@@ -90,6 +90,7 @@ def capture(case: Case, renderer: str, app: Path, data: Path, output: Path, seco
     # particular an empty network test must not become its default host mode.
     env = {**os.environ, "HALO_APP": str(app), "HALO_SOURCE_DATA": str(data)}
     overrides = {
+        "HALO_METAL_NATIVE_BSP": "1" if native_bsp else "0",
         "HALO_RENDER_REGRESSION": "1", "HALO_DISPLAY_MODE": "windowed", "HALO_WINDOW_SIZE": "640x480",
         "HALO_RESOLUTION_SCALING": "native", "HALO_TEST_INPUT": "", "HALO_NETWORK_TEST": "" if case.menu else "host:bloodgulch",
         "HALO_NETWORK_TEST_START": "2", "HALO_ANTI_ALIASING": case.aa,
@@ -119,6 +120,9 @@ def capture(case: Case, renderer: str, app: Path, data: Path, output: Path, seco
             raise ValueError(f"{renderer}: missing idle camera position")
         camera = positions[-1]
     tick = 30 if case.menu else 180
+    before_capture = log.split(f"renderer regression capture tick {tick}", 1)[0]
+    if native_bsp and not case.menu and "Metal native BSP: encoded opaque lightmap draw" not in before_capture:
+        raise ValueError(f"{case.name}/{renderer}: no native BSP draw before capture (see {folder / 'run.log'})")
     captured = re.findall(r"renderer regression capture tick (\d+)", log)
     images = sorted(shots.glob("frame[0-9]*.bmp"))
     if captured != [str(tick)] or len(images) != 1:
@@ -127,11 +131,12 @@ def capture(case: Case, renderer: str, app: Path, data: Path, output: Path, seco
 
 
 def run_cases(selected, apps, data, output, seconds, *, mean_limit=3.0, fraction_limit=0.03,
-              reference_name="OpenGL", candidate_name="Metal"):
+              reference_name="OpenGL", candidate_name="Metal", native_bsp=False):
     reports = []
     for case in selected:
         gl, gl_camera = capture(case, reference_name, apps[reference_name], data, output, seconds)
-        metal, metal_camera = capture(case, candidate_name, apps[candidate_name], data, output, seconds)
+        metal, metal_camera = capture(case, candidate_name, apps[candidate_name], data, output, seconds,
+                                      native_bsp=native_bsp)
         if gl_camera != metal_camera:
             raise ValueError(f"{case.name}: mismatched camera positions: {gl_camera} vs {metal_camera}")
         report, difference = compare(read_bmp(gl), read_bmp(metal), mean_limit=mean_limit,
@@ -153,6 +158,8 @@ def main(argv=None):
     parser.add_argument("--output", type=Path, help="new/empty directory; default a retained temporary directory")
     parser.add_argument("--gl-app", type=Path, help="prebuilt app executable; supply with --metal-app to skip builds")
     parser.add_argument("--metal-app", type=Path)
+    parser.add_argument("--native-bsp", action="store_true",
+                        help="compare the same prebuilt Metal app with the native BSP path off and on")
     parser.add_argument("--reference-name", choices=("OpenGL", "MetalReference"), default="OpenGL",
                         help="reference label; MetalReference (an older Metal build) requires prebuilt executables")
     parser.add_argument("--seconds", type=int, default=14)
@@ -164,10 +171,14 @@ def main(argv=None):
     if reason:
         print(f"SKIP: {reason}")
         return 77
-    if bool(args.gl_app) != bool(args.metal_app):
-        parser.error("provide both --gl-app and --metal-app, or neither to build both")
-    if args.reference_name != "OpenGL" and not args.gl_app:
-        parser.error("custom renderer names require --gl-app and --metal-app prebuilt executables")
+    if args.native_bsp:
+        if not args.metal_app or args.gl_app or args.reference_name != "OpenGL":
+            parser.error("--native-bsp requires --metal-app without --gl-app or --reference-name")
+    else:
+        if bool(args.gl_app) != bool(args.metal_app):
+            parser.error("provide both --gl-app and --metal-app, or neither to build both")
+        if args.reference_name != "OpenGL" and not args.gl_app:
+            parser.error("custom renderer names require --gl-app and --metal-app prebuilt executables")
     if not 10 <= args.seconds <= 120:
         parser.error("--seconds must be 10..120")
     if not 0 <= args.mean_limit <= 255 or not 0 <= args.fraction_limit <= 1:
@@ -178,19 +189,29 @@ def main(argv=None):
     output.mkdir(parents=True, exist_ok=True)
     print(f"Artifacts: {output}", flush=True)
     selected = [case for case in cases() if not args.case or case.name in args.case]
+    reference_name, candidate_name = args.reference_name, "Metal"
     try:
-        apps = ({args.reference_name: args.gl_app.resolve(), "Metal": args.metal_app.resolve()}
-                if args.gl_app else build_pair(output))
+        if args.native_bsp:
+            selected = [case for case in selected if not case.menu and (args.case or case.aa == "off" and not case.lighting)]
+            if not selected:
+                parser.error("--native-bsp requires a gameplay case")
+            reference_name, candidate_name = "MetalLegacyBSP", "MetalNativeBSP"
+            app = args.metal_app.resolve()
+            apps = {reference_name: app, candidate_name: app}
+        else:
+            apps = ({reference_name: args.gl_app.resolve(), candidate_name: args.metal_app.resolve()}
+                    if args.gl_app else build_pair(output))
         for app in apps.values():
             if not app.is_file() or not os.access(app, os.X_OK):
                 raise ValueError(f"missing executable: {app}")
         revision = subprocess.check_output(["git", "rev-parse", "HEAD"], cwd=ROOT, text=True).strip()
         (output / "fixture.json").write_text(json.dumps({"revision": revision, "apps": {k: str(v) for k, v in apps.items()},
             "seconds": args.seconds, "aniso": 1, "interpolation": False, "seed": "12345678", "menu_pause_tick": 30,
-            "cases": [case.name for case in selected]}, indent=2) + "\n")
+            "native_bsp": args.native_bsp, "cases": [case.name for case in selected]}, indent=2) + "\n")
         return 0 if run_cases(selected, apps, args.data_root.resolve(), output, args.seconds,
                              mean_limit=args.mean_limit, fraction_limit=args.fraction_limit,
-                             reference_name=args.reference_name) else 1
+                             reference_name=reference_name, candidate_name=candidate_name,
+                             native_bsp=args.native_bsp) else 1
     except (subprocess.SubprocessError, ValueError, OSError) as error:
         print(f"FAIL: {error}; artifacts: {output}", file=sys.stderr)
         return 1

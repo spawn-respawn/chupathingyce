@@ -51,6 +51,7 @@ class MetalBuildTests(TestCase):
             units = build.units(Lp64Host("macos", [], [], []), [])
         sources = {str(unit.source) for unit in units}
         self.assertIn("build/macos/lp64/port/macos/metal/xbox_compat/xbox_device.c", sources)
+        self.assertIn(f"build/macos/lp64/{HALO_NATIVE_BSP_MESH}", sources)
         self.assertNotIn("build/macos/lp64/port/linux/src/d3d8_gl.c", sources)
         self.assertNotIn("build/macos/lp64/port/linux/src/nv2a_vsh.c", sources)
         self.assertTrue(all("port/macos/visr/" not in source for source in sources))

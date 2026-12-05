@@ -268,7 +268,7 @@
       "platform/frame_limit.h", "platform/halo_stereo.h", "platform/halo_stereo_cutscene.h",
       "platform/halo_stereo_window.h", "platform/hud_preload.h", "platform/metal_platform.h",
       "renderer/draw_profile.h", "renderer/gpu.h", "renderer/gpu_uniforms.h", "renderer/macos_metal.h",
-      "renderer/metal_archive.h", "renderer/metal_attribute_table.h", "renderer/metal_fxaa_source.h", "renderer/metal_hdr.h",
+      "renderer/metal_archive.h", "renderer/metal_attribute_table.h", "renderer/metal_bsp.h", "renderer/metal_fxaa_source.h", "renderer/metal_hdr.h",
       "renderer/metal_msaa.h", "renderer/metal_overlay.h", "renderer/metal_overlay.inc", "renderer/metal_post.inc", "renderer/metal_tone_map.inc",
       "renderer/metal_report.h", "renderer/metal_smaa.inc", "renderer/metal_smaa_source.h",
       "renderer/metal_state_cache.h", "renderer/metal_vsync.h"

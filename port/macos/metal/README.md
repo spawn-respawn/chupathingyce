@@ -217,11 +217,26 @@ with [Halo's native mesh compiler](../../../games/halo/structures/native_bsp_mes
 upload the resulting vertex and index buffers, draw with handwritten MSL, and
 verify the pixels. It requires no game files and uses no D3D8 calls.
 
-Gameplay still uses the compatibility renderer. The next milestone is to feed
-the compiler bounded material spans from the loaded BSP and retain Metal mesh
-buffers for that BSP's lifetime. Start with an opaque material, keep Halo's
-visibility and the legacy fallback, and compare fixed-tick captures before
-moving more passes. The map format and serialized tag layouts stay unchanged.
+### Opt-in native BSP geometry in gameplay
+
+Run the Metal build with `HALO_METAL_NATIVE_BSP=1`. It compiles eligible
+compressed, lightmapped materials from the loaded BSP into immutable Metal
+vertex and index buffers and releases them on unload or BSP switch. The normal
+opaque lightmap pass can draw contiguous visible ranges directly from these
+buffers, without D3D8 geometry submission. It still uses the existing translated
+shaders and material state; other passes, unsupported layouts, cutouts, and
+sparse ranges use the legacy path. MCC and externally stored vertex payloads
+are not supported by this path. The map format and tag layouts are unchanged.
+
+To compare both paths on the same executable at Blood Gulch tick 180:
+
+```sh
+HALO_ALLOW_LAUNCH=1 python3 tools/metal_regression.py --native-bsp \
+  --metal-app build/macos/ChupathingyCE.app/Contents/MacOS/chupathingy
+```
+
+This requires the native draw to appear in the log before the capture, so an
+all-fallback candidate cannot pass on image similarity alone.
 
 ### Automated image regression
 

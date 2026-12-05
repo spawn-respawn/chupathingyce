@@ -9,7 +9,7 @@ HALO_COMPAT_ROOT = HALO_ROOT / "compatibility"
 HALO_ARK_ROOT = HALO_COMPAT_ROOT / "ark"
 HALO_SCHEMA_ROOT = HALO_ROOT / "tags/schema"
 HALO_VALIDATION_ROOT = HALO_ROOT / "tags/validation"
-# Linked by the standalone Metal probe until gameplay has a native BSP path.
+# Selected explicitly by the Metal game and standalone Metal probe builds.
 HALO_NATIVE_BSP_MESH = HALO_ROOT / "structures/native_bsp_mesh.c"
 NATIVE_HALO_ROOTS = (
     HALO_COMPAT_ROOT, HALO_SCHEMA_ROOT, HALO_VALIDATION_ROOT, HALO_ROOT / "campaign/coop",

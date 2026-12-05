@@ -123,6 +123,23 @@ class MetalRegressionSetupTests(TestCase):
                     self.assertRaisesRegex(ValueError, "mismatched camera"):
                 runner.run_cases([runner.Case("bad")], {"OpenGL": image, "Metal": image}, folder, folder, 14)
 
+    def test_native_bsp_capture_rejects_all_fallback(self):
+        with tempfile.TemporaryDirectory() as temporary:
+            folder = Path(temporary)
+            def game(argv, **_kwargs):
+                self.assertIn("HALO_METAL_NATIVE_BSP=1", argv)
+                output = Path(argv[1])
+                (output / "run.log").write_text(
+                    "network test: renderer regression seed 12345678\n"
+                    "network test: tick 180 player 0 local 0 camera (1 2 3)\n"
+                    "renderer regression capture tick 180\n"
+                    "Metal native BSP: encoded opaque lightmap draw (3 triangles)\n"
+                )
+            with mock.patch.object(runner.subprocess, "run", side_effect=game), \
+                    self.assertRaisesRegex(ValueError, "no native BSP draw before capture"):
+                runner.capture(runner.Case("gameplay-off"), "MetalNativeBSP", Path("app"),
+                               folder, folder, 14, native_bsp=True)
+
     def test_real_gl_metal_matrix(self):
         data = Path(os.environ.get("HALO_SOURCE_DATA", str(runner.DEFAULT_DATA)))
         reason = runner.prerequisites(data)

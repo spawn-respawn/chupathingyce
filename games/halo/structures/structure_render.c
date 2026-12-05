@@ -102,6 +102,10 @@ symbols in this file:
 #include "structures/structure_visibility.h"
 #include "tag_files/tag_groups.h"
 
+#ifdef HALO_MACOS_METAL_EXPERIMENTAL
+#include "native_bsp_runtime.inl"
+#endif
+
 /* ---------- constants */
 
 enum
@@ -674,6 +678,10 @@ static void structure_render_pass(
 				{
 					if (draw_triangles)
 					{
+#ifdef HALO_MACOS_METAL_EXPERIMENTAL
+						if (draw_triangles == rasterizer_environment_lightmap_draw)
+							native_bsp_select(material, chunk_start, chunk_count);
+#endif
 						draw_triangles(
 							shader,
 							material->permutation_index,
@@ -681,6 +689,10 @@ static void structure_render_pass(
 							first_triangle_index,
 							chunk_count,
 							&material->vertices);
+#ifdef HALO_MACOS_METAL_EXPERIMENTAL
+						if (draw_triangles == rasterizer_environment_lightmap_draw)
+							native_bsp_draw_selection.mesh = NULL;
+#endif
 					}
 				}
 				else if (draw_transparent_triangles)
