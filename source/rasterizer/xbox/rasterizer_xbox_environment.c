@@ -1027,7 +1027,7 @@ void _rasterizer_environment_lightmap_draw(
 		if (rasterizer_debug_options.drawing_mode == _rasterizer_drawing_mode_normal &&
 			!rasterizer_environment_globals.lightmap_missing &&
 			!TEST_FLAG(shader_environment->environment.flags, _shader_environment_alpha_tested_bit) &&
-			structure_render_native_lightmap_draw())
+			structure_render_native_bsp_draw(NATIVE_BSP_LIGHTMAP))
 		{
 			HALO_PERF_COUNT(_halo_perf_draws, 1);
 		}
@@ -1763,6 +1763,15 @@ void _rasterizer_environment_diffuse_texture_draw(
 			}
 			rasterizer_set_pixel_shader(&pixel_shader);
 
+#ifdef HALO_MACOS_METAL_EXPERIMENTAL
+			if (rasterizer_debug_options.drawing_mode == _rasterizer_drawing_mode_normal &&
+				!TEST_FLAG(shader_environment->environment.flags, _shader_environment_alpha_tested_bit) &&
+				structure_render_native_bsp_draw(NATIVE_BSP_DIFFUSE))
+			{
+				HALO_PERF_COUNT(_halo_perf_draws, 1);
+			}
+			else
+#endif
 			rasterizer_draw_dynamic_triangles_static_vertices(
 				dynamic_triangle_buffer_index,
 				first_triangle_index,

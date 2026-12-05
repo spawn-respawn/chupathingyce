@@ -591,6 +591,13 @@ static void structure_render_pass(
 	long *surface_index_end = surface_indices + surface_count;
 	long first_triangle_index = 0;
 	short lightmap_index;
+#ifdef HALO_MACOS_METAL_EXPERIMENTAL
+	enum native_bsp_pass native_pass = NATIVE_BSP_PASS_COUNT;
+	if (draw_triangles == rasterizer_environment_lightmap_draw)
+		native_pass = NATIVE_BSP_LIGHTMAP;
+	else if (draw_triangles == rasterizer_environment_diffuse_texture_draw)
+		native_pass = NATIVE_BSP_DIFFUSE;
+#endif
 
 	for (lightmap_index = 0;
 		lightmap_index < structure_bsp->lightmaps.count;
@@ -679,8 +686,8 @@ static void structure_render_pass(
 					if (draw_triangles)
 					{
 #ifdef HALO_MACOS_METAL_EXPERIMENTAL
-						if (draw_triangles == rasterizer_environment_lightmap_draw)
-							native_bsp_select(material, chunk_start, chunk_count);
+						if (native_pass != NATIVE_BSP_PASS_COUNT)
+							native_bsp_select(native_pass, material, chunk_start, chunk_count);
 #endif
 						draw_triangles(
 							shader,
@@ -690,8 +697,8 @@ static void structure_render_pass(
 							chunk_count,
 							&material->vertices);
 #ifdef HALO_MACOS_METAL_EXPERIMENTAL
-						if (draw_triangles == rasterizer_environment_lightmap_draw)
-							native_bsp_finish(chunk_count);
+						if (native_pass != NATIVE_BSP_PASS_COUNT)
+							native_bsp_finish(native_pass, chunk_count);
 #endif
 					}
 				}
@@ -793,11 +800,7 @@ void structure_render_lightmaps(
 {
 	profile_enter(render_structure_lightmaps_section);
 #ifdef HALO_MACOS_METAL_EXPERIMENTAL
-	for (unsigned i = 0; i < NATIVE_BSP_RESULT_COUNT; ++i)
-	{
-		native_bsp_coverage[i].chunks = 0;
-		native_bsp_coverage[i].triangles = 0;
-	}
+	native_bsp_reset_coverage(NATIVE_BSP_LIGHTMAP);
 #endif
 
 	if (structure_render_globals.environment_geometry_valid)
@@ -835,6 +838,9 @@ void structure_render_diffuse_texture(
 	void)
 {
 	profile_enter(render_structure_diffuse_textures_section);
+#ifdef HALO_MACOS_METAL_EXPERIMENTAL
+	native_bsp_reset_coverage(NATIVE_BSP_DIFFUSE);
+#endif
 
 	if (structure_render_globals.environment_geometry_valid)
 	{
