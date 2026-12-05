@@ -2,6 +2,13 @@
 #include "native_bsp_runtime.h"
 #include "native_bsp_mesh.h"
 #include "metal_bsp.h"
+#include "bitmaps/bitmap_group.h"
+#include "cache/cache_files.h"
+#include "main/main.h"
+#include "tag_files/tag_files.h"
+#include "render/bc_decode.h"
+#include "render/texel_decode.h"
+#include <xtl.h>
 #include <stdio.h>
 #include <stdlib.h>
 
@@ -72,10 +79,20 @@ static struct native_bsp_selection native_bsp_draw_selection;
 static struct native_bsp_selection native_bsp_deferred[NATIVE_BSP_MESH_LIMIT];
 static uint32_t native_bsp_deferred_count;
 
+static struct
+{
+	bool enabled, attempted, drawn;
+	const struct native_bsp_mesh *mesh;
+	gpu_texture base, light;
+	uint32_t triangles;
+} native_bsp_opaque;
+
 static void native_bsp_begin_window(void)
 {
 	native_bsp_draw_selection.vertices = NULL;
 	native_bsp_deferred_count = 0;
+	native_bsp_opaque.drawn = false;
+	native_bsp_opaque.triangles = 0;
 	for (unsigned pass = 0; pass < NATIVE_BSP_PASS_COUNT; ++pass)
 		native_bsp_reset_coverage((enum native_bsp_pass)pass);
 }
@@ -86,6 +103,8 @@ void structure_render_native_bsp_report(void)
 {
 	if (!native_bsp.count)
 		return;
+	if (native_bsp_opaque.enabled)
+		fprintf(stderr, "Metal native opaque: %u triangles at capture\n", native_bsp_opaque.triangles);
 	for (unsigned pass = 0; pass < NATIVE_BSP_PASS_COUNT; ++pass)
 		fprintf(stderr, "Metal native BSP: %s%s pass (chunks/triangles): "
 			"persistent=%u/%u streamed=%u/%u unbuffered=%u/%u draw-rejected=%u/%u\n",
@@ -136,6 +155,11 @@ void structure_render_native_bsp_dispose(void)
 {
 	native_bsp_draw_selection.vertices = NULL;
 	native_bsp_deferred_count = 0;
+	if (native_bsp_opaque.base)
+		gpu_texture_destroy(native_bsp_opaque.base);
+	if (native_bsp_opaque.light)
+		gpu_texture_destroy(native_bsp_opaque.light);
+	native_bsp_opaque = (typeof(native_bsp_opaque)){0};
 	if (!native_bsp.count)
 		return;
 	for (uint32_t i = 0; i < native_bsp.count; ++i)
@@ -155,6 +179,12 @@ void structure_render_native_bsp_load(const struct structure_bsp *bsp, const voi
 	if (!enabled || strcmp(enabled, "1") || !base ||
 		!native_bsp_contains(base, size, bsp, sizeof(*bsp)))
 		return;
+
+	extern int halo_render_regression_enabled(void);
+	const char *opaque = halo_render_regression_enabled() ? getenv("HALO_METAL_NATIVE_OPAQUE") : NULL;
+	const char *map = cache_file_loaded_map_name();
+	native_bsp_opaque.enabled = opaque && !strcmp(opaque, "1") &&
+		map && !strcmp(map, "bloodgulch") && !CACHE_FILE_TAGS_ARE_CE();
 
 	/* First cut: only blocks and packed vertices inside the validated BSP
 	   allocation. CE conversions and MCC can have separate allocations. */
@@ -271,6 +301,118 @@ static void native_bsp_select(enum native_bsp_pass pass, const struct structure_
 	native_bsp_draw_selection.first = first * 3;
 	native_bsp_draw_selection.count = (uint32_t)count * 3;
 	native_bsp_draw_selection.result = NATIVE_BSP_DRAW_REJECTED;
+}
+
+/* Stock fixture formats: BC1 base color and Morton RGB565 lightmap. Read
+ * through the same cache file service as the game, not its D3D texture cache. */
+static gpu_texture native_bsp_bitmap(const struct bitmap_data *bitmap, bool lightmap)
+{
+	if (!bitmap || bitmap->type != 0 || bitmap->depth != 1 || bitmap->width <= 0 ||
+		bitmap->height <= 0 || bitmap->width > 1024 || bitmap->height > 1024 || bitmap->pixels_offset < 0)
+		return 0;
+	if (lightmap ? bitmap->format != 6 || !(bitmap->flags & 8) : bitmap->format != 14 || !(bitmap->flags & 2))
+		return 0;
+	uint32_t width = bitmap->width, height = bitmap->height;
+	uint32_t bytes = lightmap ? width * height * 2 : ((width + 3) / 4) * ((height + 3) / 4) * 8;
+	if (bitmap->pixels_size < (int32_t)bytes)
+		return 0;
+	/* cache_file_read rounds up to a full Xbox sector. */
+	void *packed = malloc((bytes + 511) & ~511u);
+	uint32_t pixel_bytes = width * height * 4;
+	void *pixels = malloc(pixel_bytes);
+	gpu_texture texture = 0;
+	if (packed && pixels)
+	{
+		boolean completed = FALSE;
+		cache_file_read(bitmap->tag_index, bitmap->pixels_offset, bytes, packed, &completed, TRUE);
+		while (!*(volatile boolean *)&completed)
+			SwitchToThread();
+		CACHE_FILE_READ_SEEN();
+		const struct chupa_texel_layout layout = {CHUPA_TEXEL_R5G6B5, width, height, 1, CHUPA_TEXEL_MORTON, 0};
+		if (completed == TRUE && (lightmap ? chupa_texel_decode(&layout, packed, bytes, NULL, 0, pixels, pixel_bytes) :
+			chupa_bc_decode(CHUPA_BC1, width, height, 1, packed, bytes, pixels, pixel_bytes)))
+		{
+			const struct gpu_texture_description description = {
+				.type = GPU_TEXTURE_2D, .format = GPU_FORMAT_BGRA8,
+				.width = width, .height = height, .depth = 1, .levels = 1,
+			};
+			texture = gpu_texture_create(&description);
+			if (texture)
+				gpu_texture_upload(texture, 0, 0, pixels, pixel_bytes);
+		}
+	}
+	free(pixels);
+	free(packed);
+	return texture;
+}
+
+static bool native_bsp_try_opaque(const struct shader *shader, const struct bitmap_data *lightmap)
+{
+	struct native_bsp_selection *selection = &native_bsp_draw_selection;
+	const struct native_bsp_mesh *mesh = selection->mesh;
+	if (!native_bsp_opaque.enabled || !mesh || global_window_parameters.has_mirror ||
+		global_window_parameters.rasterizer_target != 0 || render.local_player_index == NONE ||
+		global_window_parameters.window_index != 0 || main_get_window_count() != 1)
+		return false;
+	if (selection->pass == NATIVE_BSP_DIFFUSE)
+		return native_bsp_opaque.drawn && native_bsp_opaque.mesh == mesh;
+	if (selection->pass != NATIVE_BSP_LIGHTMAP || !lightmap || !mesh->material->lightmap_vertices.count)
+		return false;
+	if (!native_bsp_opaque.attempted)
+	{
+		/* Select one visible chunk of this specific stock opaque environment tag.
+		   Its base-map reference is at 0x88 (diffuse 0x6c + 0x1c). */
+		const char *name = tag_get_name(mesh->material->shader.index);
+		if (!name || strcmp(name, "levels\\test\\bloodgulch\\shaders\\cap_cliff01b"))
+			return false;
+		struct tag_reference base;
+		memcpy(&base, (const unsigned char *)shader + 0x88, sizeof(base));
+		if (base.group_tag != BITMAP_GROUP_TAG || base.index == NONE)
+			return false;
+		native_bsp_opaque.attempted = true;
+		native_bsp_opaque.mesh = mesh;
+		native_bsp_opaque.base = native_bsp_bitmap(bitmap_group_try_and_get_bitmap(base.index, mesh->material->permutation_index), false);
+		native_bsp_opaque.light = native_bsp_bitmap(lightmap, true);
+		fprintf(stderr, "Metal native opaque: %s at surface %u (%s)\n", name, mesh->first_surface,
+			native_bsp_opaque.base && native_bsp_opaque.light ? "textures loaded" : "unsupported textures");
+	}
+	if (native_bsp_opaque.mesh != mesh || !native_bsp_opaque.base || !native_bsp_opaque.light)
+		return false;
+	const struct render_frustum *frustum = &global_window_parameters.frustum;
+	if (!frustum->projection_valid)
+		return false;
+	const real_matrix4x3 *view = &frustum->world_to_view;
+	const float columns[4][4] = {
+		{view->forward.i * view->scale, view->forward.j * view->scale, view->forward.k * view->scale, 0},
+		{view->left.i * view->scale, view->left.j * view->scale, view->left.k * view->scale, 0},
+		{view->up.i * view->scale, view->up.j * view->scale, view->up.k * view->scale, 0},
+		{view->position.x, view->position.y, view->position.z, 1},
+	};
+	float clip[4][4] = {{0}};
+	for (unsigned c = 0; c < 4; ++c)
+	{
+		for (unsigned r = 0; r < 4; ++r)
+			for (unsigned k = 0; k < 4; ++k)
+				clip[c][r] += frustum->projection_matrix[k][r] * columns[c][k];
+		clip[c][2] = (clip[c][3] - clip[c][2]) * 0.5f;
+	}
+	const uint16_t *streamed = NULL;
+	uint32_t first = selection->first;
+	if (selection->sparse_surfaces)
+	{
+		if (!halo_bsp_mesh_gather_indices(mesh->cpu_indices, mesh->first_surface, mesh->surface_count,
+			selection->sparse_surfaces, selection->count / 3, native_bsp_sparse_indices,
+			sizeof(native_bsp_sparse_indices) / sizeof(*native_bsp_sparse_indices)))
+			return false;
+		streamed = native_bsp_sparse_indices;
+		first = 0;
+	}
+	if (!metal_bsp_draw_opaque(mesh->vertices, mesh->indices, first, streamed, selection->count,
+		native_bsp_opaque.base, native_bsp_opaque.light, &clip[0][0]))
+		return false;
+	native_bsp_opaque.drawn = true;
+	native_bsp_opaque.triangles = selection->count / 3;
+	return true;
 }
 
 static void native_bsp_record(const struct native_bsp_selection *selection)

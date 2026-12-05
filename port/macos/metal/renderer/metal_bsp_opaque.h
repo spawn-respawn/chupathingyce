@@ -9,7 +9,7 @@
 - (instancetype)init NS_UNAVAILABLE;
 - (instancetype)initWithDevice:(id<MTLDevice>)device
     colorFormat:(MTLPixelFormat)colorFormat depthFormat:(MTLPixelFormat)depthFormat
-    sampleCount:(NSUInteger)sampleCount error:(NSError **)error;
+    sampleCount:(NSUInteger)sampleCount reversedDepth:(BOOL)reversedDepth error:(NSError **)error;
 
 /* clipFromWorld is a column-major Metal clip transform. Textures are normalized
  * 2D color textures. Indices must already be validated against the mesh. */

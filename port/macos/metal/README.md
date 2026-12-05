@@ -218,11 +218,19 @@ upload native vertex, index, base-color, and lightmap resources, and verify
 the handwritten MSL result and depth write by reading back the pixels. The
 probe does not link the Xbox graphics adapter or require game files.
 
-This is a basic base-color × baked-RGB material, not a reproduction of Halo's
-stock environment combiner. It is not yet fed by the game's tag and bitmap
-loaders. Rendering a stock Blood Gulch material, or the empty level with
-original visual parity, still needs that integration and an offline reference
-capture.
+The same material can also draw one real Blood Gulch cliff chunk in-game,
+using native geometry and base and lightmap pixels read from the stock tags
+through the map cache. The experimental capture case is
+`--native-bsp --case gameplay-native-opaque --metal-app <Metal executable>`.
+It requires a successful handwritten-MSL draw at the capture tick and
+compares against the stock path without relaxing the image thresholds.
+
+This is still a preview: base color × baked RGB, top mip only, without
+Halo's stock material equations. It replaces the legacy lightmap and diffuse
+callbacks for that chunk only when the direct draw succeeds; other passes
+and materials still use the existing renderer. The preview is disabled
+outside regression mode, and the image comparison is currently expected to
+fail until the stock appearance is reproduced.
 
 ### Opt-in native BSP geometry in gameplay
 

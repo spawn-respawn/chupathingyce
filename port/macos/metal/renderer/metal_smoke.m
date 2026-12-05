@@ -134,7 +134,7 @@ int main(void)
         }
         NSError *error = nil;
         HaloMetalBspOpaque *material = [[HaloMetalBspOpaque alloc] initWithDevice:device
-            colorFormat:MTLPixelFormatBGRA8Unorm depthFormat:MTLPixelFormatDepth32Float sampleCount:1 error:&error];
+            colorFormat:MTLPixelFormatBGRA8Unorm depthFormat:MTLPixelFormatDepth32Float sampleCount:1 reversedDepth:NO error:&error];
         if (!material) {
             fprintf(stderr, "Native BSP material pipeline creation failed: %s\n",
                 error ? error.description.UTF8String : "invalid configuration");

@@ -13,4 +13,9 @@ bool metal_bsp_encode(const struct gpu_draw *draw, const struct gpu_constant_sto
 enum metal_bsp_stream1 { METAL_BSP_STREAM1_NONE, METAL_BSP_STREAM1_LIGHTMAP, METAL_BSP_STREAM1_ALIAS };
 bool metal_bsp_draw(enum metal_bsp_stream1 stream1, gpu_buffer vertices, gpu_buffer indices,
 	uint32_t first_index, const uint16_t *streamed_indices, uint32_t index_count);
+/* Experimental basic material on the current Metal scene pass. No state
+ * is read from the Xbox device; textures are native GPU handles. */
+bool metal_bsp_draw_opaque(gpu_buffer vertices, gpu_buffer indices, uint32_t first_index,
+	const uint16_t *streamed_indices, uint32_t index_count, gpu_texture base, gpu_texture light,
+	const float clip[16]);
 #endif

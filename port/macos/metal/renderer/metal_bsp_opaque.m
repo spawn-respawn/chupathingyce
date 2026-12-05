@@ -6,11 +6,12 @@
 {
     id<MTLRenderPipelineState> _pipeline;
     id<MTLDepthStencilState> _depth;
+    MTLWinding _winding;
 }
 
 - (instancetype)initWithDevice:(id<MTLDevice>)device
     colorFormat:(MTLPixelFormat)colorFormat depthFormat:(MTLPixelFormat)depthFormat
-    sampleCount:(NSUInteger)sampleCount error:(NSError **)error
+    sampleCount:(NSUInteger)sampleCount reversedDepth:(BOOL)reversedDepth error:(NSError **)error
 {
     self = [super init];
     if (!self || !device || depthFormat == MTLPixelFormatInvalid ||
@@ -51,13 +52,16 @@
     description.vertexDescriptor = layout;
     description.colorAttachments[0].pixelFormat = colorFormat;
     description.depthAttachmentPixelFormat = depthFormat;
+    if (depthFormat == MTLPixelFormatDepth32Float_Stencil8)
+        description.stencilAttachmentPixelFormat = depthFormat;
     description.rasterSampleCount = sampleCount;
     _pipeline = [device newRenderPipelineStateWithDescriptor:description error:error];
     if (!_pipeline) return nil;
     MTLDepthStencilDescriptor *depth = [MTLDepthStencilDescriptor new];
-    depth.depthCompareFunction = MTLCompareFunctionLessEqual;
+    depth.depthCompareFunction = reversedDepth ? MTLCompareFunctionGreaterEqual : MTLCompareFunctionLessEqual;
     depth.depthWriteEnabled = YES;
     _depth = [device newDepthStencilStateWithDescriptor:depth];
+    _winding = reversedDepth ? MTLWindingClockwise : MTLWindingCounterClockwise;
     return _depth ? self : nil;
 }
 
@@ -76,7 +80,7 @@
 
     [encoder setRenderPipelineState:_pipeline];
     [encoder setDepthStencilState:_depth];
-    [encoder setFrontFacingWinding:MTLWindingCounterClockwise];
+    [encoder setFrontFacingWinding:_winding];
     [encoder setCullMode:MTLCullModeBack];
     [encoder setDepthBias:0 slopeScale:0 clamp:0];
     [encoder setVertexBuffer:vertices offset:0 atIndex:0];
