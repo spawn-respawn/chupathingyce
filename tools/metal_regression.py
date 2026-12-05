@@ -43,10 +43,11 @@ class Case:
     aa: str = "off"
     lighting: bool = False
     map_name: str = "bloodgulch"
-    require_specular: bool = False
+    extra_native_passes: tuple[str, ...] = ()
 
 
-SPECULAR_CASE = Case("gameplay-specular", map_name="damnation", require_specular=True)
+SPECULAR_CASE = Case("gameplay-specular", map_name="damnation",
+                     extra_native_passes=("specular", "reflection-mask"))
 
 
 def cases():
@@ -127,8 +128,7 @@ def capture(case: Case, renderer: str, app: Path, data: Path, output: Path, seco
     tick = 30 if case.menu else 180
     before_capture = log.split(f"renderer regression capture tick {tick}", 1)[0]
     if native_bsp and not case.menu:
-        required_passes = ("lightmap", "diffuse", "specular") if case.require_specular else ("lightmap", "diffuse")
-        for pass_name in required_passes:
+        for pass_name in ("lightmap", "diffuse", *case.extra_native_passes):
             coverage = re.findall(
                 rf"Metal native BSP: opaque {pass_name} pass \(chunks/triangles\): "
                 r"persistent=\d+/(\d+) streamed=\d+/(\d+)",

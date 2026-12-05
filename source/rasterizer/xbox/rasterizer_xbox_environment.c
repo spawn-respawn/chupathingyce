@@ -2524,6 +2524,13 @@ void _rasterizer_environment_reflection_lightmap_mask_draw(
 				real_alpha_to_pixel32(
 					shader_environment->environment.reflection.lightmap_brightness_scale));
 
+#ifdef HALO_MACOS_METAL_EXPERIMENTAL
+			if (structure_render_native_bsp_draw(NATIVE_BSP_REFLECTION_MASK))
+			{
+				HALO_PERF_COUNT(_halo_perf_draws, 1);
+			}
+			else
+#endif
 			rasterizer_draw_dynamic_triangles_static_vertices2(
 				dynamic_triangle_buffer_index,
 				first_triangle_index,
@@ -2775,6 +2782,13 @@ void _rasterizer_environment_reflection_mirror_draw(
 				0);
 			rasterizer_set_pixel_shader(&pixel_shader);
 
+#ifdef HALO_MACOS_METAL_EXPERIMENTAL
+			if (structure_render_native_bsp_draw(NATIVE_BSP_MIRROR))
+			{
+				HALO_PERF_COUNT(_halo_perf_draws, 1);
+			}
+			else
+#endif
 			rasterizer_draw_dynamic_triangles_static_vertices(
 				dynamic_triangle_buffer_index,
 				first_triangle_index,

@@ -13,7 +13,8 @@ void structure_render_native_bsp_report(void);
 
 enum native_bsp_pass
 {
-	NATIVE_BSP_LIGHTMAP, NATIVE_BSP_DIFFUSE, NATIVE_BSP_SPECULAR, NATIVE_BSP_PASS_COUNT,
+	NATIVE_BSP_LIGHTMAP, NATIVE_BSP_DIFFUSE, NATIVE_BSP_SPECULAR,
+	NATIVE_BSP_REFLECTION_MASK, NATIVE_BSP_MIRROR, NATIVE_BSP_PASS_COUNT,
 };
 
 /* True only if the matching scoped opaque draw was encoded. */

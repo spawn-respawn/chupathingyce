@@ -151,7 +151,7 @@ class MetalRegressionSetupTests(TestCase):
                         with self.assertRaisesRegex(ValueError, "no native BSP diffuse triangles at capture"):
                             runner.capture(*args, native_bsp=True)
 
-    def test_specular_fixture_requires_specular_triangles_at_capture(self):
+    def test_damnation_fixture_requires_reflection_mask_triangles_at_capture(self):
         with tempfile.TemporaryDirectory() as temporary:
             folder = Path(temporary)
 
@@ -162,12 +162,13 @@ class MetalRegressionSetupTests(TestCase):
                     "network test: tick 180 player 0 local 0 camera (1 2 3)\n"
                     "Metal native BSP: opaque lightmap pass (chunks/triangles): persistent=1/3 streamed=0/0\n"
                     "Metal native BSP: opaque diffuse pass (chunks/triangles): persistent=1/3 streamed=0/0\n"
-                    "Metal native BSP: opaque specular pass (chunks/triangles): persistent=0/0 streamed=0/0\n"
+                    "Metal native BSP: opaque specular pass (chunks/triangles): persistent=1/3 streamed=0/0\n"
+                    "Metal native BSP: opaque reflection-mask pass (chunks/triangles): persistent=0/0 streamed=0/0\n"
                     "renderer regression capture tick 180\n"
                 )
 
             with mock.patch.object(runner.subprocess, "run", side_effect=game), \
-                    self.assertRaisesRegex(ValueError, "no native BSP specular triangles at capture"):
+                    self.assertRaisesRegex(ValueError, "no native BSP reflection-mask triangles at capture"):
                 runner.capture(runner.SPECULAR_CASE, "MetalNativeBSP", Path("app"),
                                folder, folder, 14, native_bsp=True)
 
