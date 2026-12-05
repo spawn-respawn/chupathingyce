@@ -599,6 +599,10 @@ static void structure_render_pass(
 		native_pass = NATIVE_BSP_DIFFUSE;
 	else if (draw_triangles == rasterizer_environment_specular_lightmap_draw)
 		native_pass = NATIVE_BSP_SPECULAR;
+	else if (draw_triangles == rasterizer_environment_reflection_lightmap_mask_draw)
+		native_pass = NATIVE_BSP_REFLECTION_MASK;
+	else if (draw_triangles == rasterizer_environment_reflection_mirror_draw)
+		native_pass = NATIVE_BSP_MIRROR;
 #endif
 
 	for (lightmap_index = 0;
@@ -903,6 +907,9 @@ void structure_render_specular_lightmaps(
 void structure_render_reflection_lightmap_masks(
 	void)
 {
+#ifdef HALO_MACOS_METAL_EXPERIMENTAL
+	native_bsp_reset_coverage(NATIVE_BSP_REFLECTION_MASK);
+#endif
 	if (structure_render_globals.environment_geometry_valid)
 	{
 		rasterizer_environment_reflection_lightmap_masks_begin();
@@ -925,6 +932,9 @@ void structure_render_reflection_lightmap_masks(
 void structure_render_reflection_mirrors(
 	void)
 {
+#ifdef HALO_MACOS_METAL_EXPERIMENTAL
+	native_bsp_reset_coverage(NATIVE_BSP_MIRROR);
+#endif
 	if (structure_render_globals.environment_geometry_valid)
 	{
 		rasterizer_environment_reflection_mirrors_begin();
