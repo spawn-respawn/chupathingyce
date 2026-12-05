@@ -212,10 +212,17 @@ build/macos/metal-smoke
 ```
 
 The smoke-test target exists only with `--macos-metal`. It is separate from the
-game and tests the first tag-to-Metal slice: compile a synthetic BSP material
-with [Halo's native mesh compiler](../../../games/halo/structures/native_bsp_mesh.h),
-upload the resulting vertex and index buffers, draw with handwritten MSL, and
-verify the pixels. It requires no game files and uses no D3D8 calls.
+game and exercises a D3D8-free opaque lightmapped material: compile synthetic
+BSP geometry with [Halo's native mesh compiler](../../../games/halo/structures/native_bsp_mesh.h),
+upload native vertex, index, base-color, and lightmap resources, and verify
+the handwritten MSL result and depth write by reading back the pixels. The
+probe does not link the Xbox graphics adapter or require game files.
+
+This is a basic base-color × baked-RGB material, not a reproduction of Halo's
+stock environment combiner. It is not yet fed by the game's tag and bitmap
+loaders. Rendering a stock Blood Gulch material, or the empty level with
+original visual parity, still needs that integration and an offline reference
+capture.
 
 ### Opt-in native BSP geometry in gameplay
 
