@@ -709,7 +709,7 @@ static void structure_render_pass(
 								dynamic_triangles_index, first_triangle_index);
 #endif
 #ifdef HALO_MACOS_METAL_EXPERIMENTAL
-						if (native_pass == NATIVE_BSP_PASS_COUNT || !native_bsp_try_opaque(shader, lightmap_bitmap))
+						if (native_pass == NATIVE_BSP_PASS_COUNT || !native_bsp_try_opaque(material, shader, lightmap_bitmap))
 #endif
 						draw_triangles(
 							shader,

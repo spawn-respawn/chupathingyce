@@ -3553,7 +3553,7 @@ bool metal_bsp_encode(const struct gpu_draw *draw, const struct gpu_constant_sto
 
 bool metal_bsp_draw_opaque(gpu_buffer vertices, gpu_buffer indices, uint32_t first_index,
 	const uint16_t *streamed_indices, uint32_t index_count, gpu_texture base, gpu_texture light,
-	gpu_texture detail, gpu_texture micro, gpu_texture bump, const float params[8], const float clip[16],
+	gpu_texture detail, gpu_texture micro, gpu_texture bump, const float params[12], const float clip[16],
 	const float logical_size[2])
 {
 	@autoreleasepool

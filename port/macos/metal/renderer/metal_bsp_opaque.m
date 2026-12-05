@@ -18,7 +18,7 @@
     if (!self || !device || depthFormat == MTLPixelFormatInvalid ||
         ![device supportsTextureSampleCount:sampleCount]) return nil;
 
-    /* Base × baked RGB for the smoke fixture, or the stock cliff combiner. */
+    /* Base × baked RGB for the smoke fixture, or the stock environment combiner. */
     NSString *source = @"#include <metal_stdlib>\n"
         "using namespace metal;\n"
         "struct Vertex { float3 world [[attribute(0)]]; float2 uv [[attribute(1)]];\n"
@@ -52,14 +52,14 @@
         "  float4 color = base.sample(baseSampler, in.uv);\n"
         "  float3 baked = light.sample(lightSampler, in.lightUV).rgb;\n"
         "  if (params[0].x > 0) {\n"
-        "    float4 primary = detail.sample(baseSampler, in.uv * params[0].x);\n"
-        "    float4 fine = micro.sample(baseSampler, in.uv * params[0].y);\n"
-        "    float4 surface = bump.sample(baseSampler, in.uv * params[0].zw);\n"
+        "    float4 primary = detail.sample(baseSampler, in.uv * params[0].xy);\n"
+        "    float4 fine = micro.sample(baseSampler, in.uv * params[0].zw);\n"
+        "    float4 surface = bump.sample(baseSampler, in.uv * params[1].xy);\n"
         /* Replace the legacy normalization cube with an analytic direction. */
         "    float3 direction = in.incident * rsqrt(max(dot(in.incident, in.incident), 1e-12f));\n"
         "    float incident = saturate(dot(2 * surface.rgb - 1, direction));\n"
         "    float transfer = mix(1.0f, incident, in.incidentWeight);\n"
-        "    baked = round(saturate(baked * params[1].rgb * transfer) * 255) / 255;\n"
+        "    baked = round(saturate(baked * params[2].rgb * transfer) * 255) / 255;\n"
         "    color.rgb = saturate(2 * color.rgb * primary.rgb);\n"
         "    color.rgb = saturate(2 * color.rgb * fine.rgb);\n"
         "    color.a = surface.a * color.a * primary.a * fine.a;\n"
@@ -142,7 +142,7 @@
     [encoder setFragmentTexture:detail ?: baseTexture atIndex:2];
     [encoder setFragmentTexture:micro ?: baseTexture atIndex:3];
     [encoder setFragmentTexture:bump ?: baseTexture atIndex:4];
-    const float basic[8] = {0};
+    const float basic[12] = {0};
     [encoder setFragmentBytes:materialParams ?: basic length:sizeof(basic) atIndex:0];
     [encoder drawIndexedPrimitives:MTLPrimitiveTypeTriangle indexCount:indexCount
         indexType:MTLIndexTypeUInt16 indexBuffer:indices indexBufferOffset:firstIndex * sizeof(uint16_t)];
