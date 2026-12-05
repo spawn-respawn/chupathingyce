@@ -4188,7 +4188,7 @@ static BOOL setup_streams(struct gpu_draw *draw, unsigned long first, unsigned l
 
 /* Match only the canonical compressed environment and lightmap streams.
  * Keep the shader's registers, formats and constants; replace only storage. */
-static bool bsp_attribute_offset(const struct vertex_element *e, uint16_t *offset)
+static bool bsp_attribute_offset(const struct vertex_element *e, enum metal_bsp_stream1 stream1, uint16_t *offset)
 {
 	static const struct { uint8_t stream, offset, type; uint16_t native_offset; } fields[] = {
 		{0, 0, D3DVSDT_FLOAT3, offsetof(struct halo_bsp_mesh_vertex, position)},
@@ -4202,13 +4202,16 @@ static bool bsp_attribute_offset(const struct vertex_element *e, uint16_t *offse
 	for (size_t i = 0; i < sizeof(fields) / sizeof(*fields); ++i)
 		if (e->stream == fields[i].stream && e->offset == fields[i].offset && e->type == fields[i].type)
 		{
-			*offset = fields[i].native_offset;
+			/* Reflections sometimes bind the environment stream twice. Preserve
+			   the second stream's reinterpretation of its first eight bytes. */
+			*offset = e->stream == 1 && stream1 == METAL_BSP_STREAM1_ALIAS ?
+				offsetof(struct halo_bsp_mesh_vertex, position) + e->offset : fields[i].native_offset;
 			return true;
 		}
 	return false;
 }
 
-bool metal_bsp_draw(bool lightmap_stream, gpu_buffer vertices, gpu_buffer indices,
+bool metal_bsp_draw(enum metal_bsp_stream1 stream1, gpu_buffer vertices, gpu_buffer indices,
 	uint32_t first_index, const uint16_t *streamed_indices, uint32_t index_count)
 {
 	struct vertex_shader_object *declaration = device.vertex_shader;
@@ -4224,12 +4227,13 @@ bool metal_bsp_draw(bool lightmap_stream, gpu_buffer vertices, gpu_buffer indice
 		const struct vertex_element *e = &declaration->elements[i];
 		if (e->reg >= XGPU_VERTEX_ATTRIBUTE_COUNT ||
 			(e->type != D3DVSDT_NONE &&
-			 ((!lightmap_stream && e->stream != 0) || !bsp_attribute_offset(e, &offsets[e->reg]))))
+			 ((stream1 == METAL_BSP_STREAM1_NONE && e->stream != 0) ||
+			  !bsp_attribute_offset(e, stream1, &offsets[e->reg]))))
 			return false;
 	}
 	if (!prepare_draw_profiled(draw, FALSE))
 		return false;
-	declaration_plan(declaration, lightmap_stream ? 3 : 1);
+	declaration_plan(declaration, stream1 == METAL_BSP_STREAM1_NONE ? 1 : 3);
 	memcpy(draw->attributes, declaration->attribute_plan, sizeof(draw->attributes));
 	for (unsigned int i = 0; i < XGPU_VERTEX_ATTRIBUTE_COUNT; ++i)
 	{

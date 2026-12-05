@@ -603,6 +603,18 @@ static void structure_render_pass(
 		native_pass = NATIVE_BSP_REFLECTION_MASK;
 	else if (draw_triangles == rasterizer_environment_reflection_mirror_draw)
 		native_pass = NATIVE_BSP_MIRROR;
+	else if (draw_triangles == rasterizer_environment_reflection_draw)
+		native_pass = NATIVE_BSP_REFLECTION;
+	else if (draw_triangles == rasterizer_environment_fog_draw)
+		native_pass = NATIVE_BSP_FOG;
+	else if (draw_triangles == rasterizer_environment_fog_screen_draw)
+		native_pass = NATIVE_BSP_FOG_SCREEN;
+	else if (draw_triangles == rasterizer_environment_specular_light_draw)
+		native_pass = NATIVE_BSP_SPECULAR_LIGHT;
+	else if (draw_triangles == rasterizer_environment_diffuse_light_draw)
+		native_pass = NATIVE_BSP_DIFFUSE_LIGHT;
+	else if (draw_triangles == rasterizer_environment_shadow_draw)
+		native_pass = NATIVE_BSP_SHADOW;
 #endif
 
 	for (lightmap_index = 0;
@@ -693,7 +705,8 @@ static void structure_render_pass(
 					{
 #ifdef HALO_MACOS_METAL_EXPERIMENTAL
 						if (native_pass != NATIVE_BSP_PASS_COUNT)
-							native_bsp_select(native_pass, material, chunk_start, chunk_count);
+							native_bsp_select(native_pass, material, chunk_start, chunk_count,
+								dynamic_triangles_index, first_triangle_index);
 #endif
 						draw_triangles(
 							shader,
@@ -704,12 +717,17 @@ static void structure_render_pass(
 							&material->vertices);
 #ifdef HALO_MACOS_METAL_EXPERIMENTAL
 						if (native_pass != NATIVE_BSP_PASS_COUNT)
-							native_bsp_finish(native_pass, chunk_count);
+							native_bsp_finish();
 #endif
 					}
 				}
 				else if (draw_transparent_triangles)
 				{
+#ifdef HALO_MACOS_METAL_EXPERIMENTAL
+					native_bsp_select(NATIVE_BSP_TRANSPARENT, material, chunk_start, chunk_count,
+						dynamic_triangles_index, first_triangle_index);
+					native_bsp_defer();
+#endif
 					draw_transparent_triangles(
 						shader,
 						material->permutation_index,
@@ -755,6 +773,9 @@ void structure_render_preprocess(
 {
 	struct structure_bsp *structure_bsp = global_structure_bsp_get();
 
+#ifdef HALO_MACOS_METAL_EXPERIMENTAL
+	native_bsp_begin_window();
+#endif
 	profile_enter(render_structure_build_triangle_arrays_section);
 
 	structure_render_globals.environment_triangles_index =
@@ -805,9 +826,6 @@ void structure_render_lightmaps(
 	void)
 {
 	profile_enter(render_structure_lightmaps_section);
-#ifdef HALO_MACOS_METAL_EXPERIMENTAL
-	native_bsp_reset_coverage(NATIVE_BSP_LIGHTMAP);
-#endif
 
 	if (structure_render_globals.environment_geometry_valid)
 	{
@@ -844,9 +862,6 @@ void structure_render_diffuse_texture(
 	void)
 {
 	profile_enter(render_structure_diffuse_textures_section);
-#ifdef HALO_MACOS_METAL_EXPERIMENTAL
-	native_bsp_reset_coverage(NATIVE_BSP_DIFFUSE);
-#endif
 
 	if (structure_render_globals.environment_geometry_valid)
 	{
@@ -872,9 +887,6 @@ void structure_render_diffuse_texture(
 void structure_render_specular_lightmaps(
 	void)
 {
-#ifdef HALO_MACOS_METAL_EXPERIMENTAL
-	native_bsp_reset_coverage(NATIVE_BSP_SPECULAR);
-#endif
 	if (structure_render_globals.environment_geometry_valid)
 	{
 		short saved_lightmap_mode = rasterizer_globals.lightmap_mode;
@@ -907,9 +919,6 @@ void structure_render_specular_lightmaps(
 void structure_render_reflection_lightmap_masks(
 	void)
 {
-#ifdef HALO_MACOS_METAL_EXPERIMENTAL
-	native_bsp_reset_coverage(NATIVE_BSP_REFLECTION_MASK);
-#endif
 	if (structure_render_globals.environment_geometry_valid)
 	{
 		rasterizer_environment_reflection_lightmap_masks_begin();
@@ -932,9 +941,6 @@ void structure_render_reflection_lightmap_masks(
 void structure_render_reflection_mirrors(
 	void)
 {
-#ifdef HALO_MACOS_METAL_EXPERIMENTAL
-	native_bsp_reset_coverage(NATIVE_BSP_MIRROR);
-#endif
 	if (structure_render_globals.environment_geometry_valid)
 	{
 		rasterizer_environment_reflection_mirrors_begin();
@@ -1035,6 +1041,10 @@ void structure_render_fog(
 void structure_render_fog_screen(
 	void)
 {
+#ifdef HALO_MACOS_METAL_EXPERIMENTAL
+	/* Both sorted transparent queues have been drained by this point. */
+	native_bsp_deferred_count = 0;
+#endif
 	if (structure_render_globals.environment_geometry_valid)
 	{
 		rasterizer_environment_fog_screen_begin(FALSE);
