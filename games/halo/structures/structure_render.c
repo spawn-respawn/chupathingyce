@@ -597,6 +597,8 @@ static void structure_render_pass(
 		native_pass = NATIVE_BSP_LIGHTMAP;
 	else if (draw_triangles == rasterizer_environment_diffuse_texture_draw)
 		native_pass = NATIVE_BSP_DIFFUSE;
+	else if (draw_triangles == rasterizer_environment_specular_lightmap_draw)
+		native_pass = NATIVE_BSP_SPECULAR;
 #endif
 
 	for (lightmap_index = 0;
@@ -866,6 +868,9 @@ void structure_render_diffuse_texture(
 void structure_render_specular_lightmaps(
 	void)
 {
+#ifdef HALO_MACOS_METAL_EXPERIMENTAL
+	native_bsp_reset_coverage(NATIVE_BSP_SPECULAR);
+#endif
 	if (structure_render_globals.environment_geometry_valid)
 	{
 		short saved_lightmap_mode = rasterizer_globals.lightmap_mode;

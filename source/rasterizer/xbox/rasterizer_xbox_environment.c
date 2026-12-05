@@ -2352,6 +2352,13 @@ void _rasterizer_environment_specular_lightmap_draw(
 			}
 			rasterizer_set_pixel_shader(&pixel_shader);
 
+#ifdef HALO_MACOS_METAL_EXPERIMENTAL
+			if (structure_render_native_bsp_draw(NATIVE_BSP_SPECULAR))
+			{
+				HALO_PERF_COUNT(_halo_perf_draws, 1);
+			}
+			else
+#endif
 			rasterizer_draw_dynamic_triangles_static_vertices2(
 				dynamic_triangle_buffer_index,
 				first_triangle_index,
