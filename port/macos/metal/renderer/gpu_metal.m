@@ -3551,6 +3551,37 @@ bool metal_bsp_encode(const struct gpu_draw *draw, const struct gpu_constant_sto
 	}
 }
 
+static HaloMetalBspOpaque *metal_bsp_material(MetalTexture *color, MetalTexture *depth)
+{
+	static HaloMetalBspOpaque *material;
+	static MTLPixelFormat color_format, depth_format;
+	static NSUInteger samples;
+	if (!material || color_format != color->texture.pixelFormat ||
+		depth_format != depth->texture.pixelFormat || samples != pass_samples)
+	{
+		color_format = color->texture.pixelFormat;
+		depth_format = depth->texture.pixelFormat;
+		samples = pass_samples;
+		NSError *error = nil;
+		material = [[HaloMetalBspOpaque alloc] initWithDevice:device colorFormat:color_format
+			depthFormat:depth_format sampleCount:samples reversedDepth:YES error:&error];
+		if (!material)
+			platform_log("Metal native BSP material pipeline unavailable: %s",
+				error ? error.description.UTF8String : "invalid configuration");
+	}
+	return material;
+}
+
+static void metal_bsp_material_set_viewport(const MetalTexture *color)
+{
+	NSUInteger width = color->texture.width, height = color->texture.height;
+	[encoder setViewport:(MTLViewport){0, 0, width, height, 0, 1}];
+	[encoder setScissorRect:(MTLScissorRect){0, 0, width, height}];
+	[encoder setDepthClipMode:MTLDepthClipModeClip];
+	encoder_depth_clamp = 0;
+	metal_state_reset(&state_cache);
+}
+
 bool metal_bsp_draw_opaque(gpu_buffer vertices, gpu_buffer indices, uint32_t first_index,
 	const uint16_t *streamed_indices, uint32_t index_count, gpu_texture base, gpu_texture light,
 	gpu_texture detail, gpu_texture secondary, gpu_texture micro, gpu_texture bump, const float params[16], const float clip[16],
@@ -3567,25 +3598,9 @@ bool metal_bsp_draw_opaque(gpu_buffer vertices, gpu_buffer indices, uint32_t fir
 			index_count > UINT32_MAX / sizeof(uint16_t))
 			return false;
 
-		static HaloMetalBspOpaque *material;
-		static MTLPixelFormat color_format, depth_format;
-		static NSUInteger samples;
-		if (!material || color_format != color->texture.pixelFormat ||
-			depth_format != depth->texture.pixelFormat || samples != pass_samples)
-		{
-			color_format = color->texture.pixelFormat;
-			depth_format = depth->texture.pixelFormat;
-			samples = pass_samples;
-			NSError *error = nil;
-			material = [[HaloMetalBspOpaque alloc] initWithDevice:device colorFormat:color_format
-				depthFormat:depth_format sampleCount:samples reversedDepth:YES error:&error];
-			if (!material)
-			{
-				platform_log("Metal native opaque pipeline unavailable: %s",
-					error ? error.description.UTF8String : "invalid configuration");
-				return false;
-			}
-		}
+		HaloMetalBspOpaque *material = metal_bsp_material(color, depth);
+		if (!material)
+			return false;
 
 		if (streamed_indices)
 		{
@@ -3596,12 +3611,7 @@ bool metal_bsp_draw_opaque(gpu_buffer vertices, gpu_buffer indices, uint32_t fir
 		MetalBuffer *vertex_record = buffer_record(vertices), *index_record = buffer_record(indices);
 		if (!vertex_record || !index_record)
 			return false;
-		NSUInteger width = color->texture.width, height = color->texture.height;
-		[encoder setViewport:(MTLViewport){0, 0, width, height, 0, 1}];
-		[encoder setScissorRect:(MTLScissorRect){0, 0, width, height}];
-		[encoder setDepthClipMode:MTLDepthClipModeClip];
-		encoder_depth_clamp = 0;
-		metal_state_reset(&state_cache);
+		metal_bsp_material_set_viewport(color);
 		if (![material draw:encoder vertices:vertex_record->buffer indices:index_record->buffer
 			firstIndex:first_index indexCount:index_count baseTexture:base_record->texture
 			lightmap:light_record->texture detail:detail_record->texture secondary:secondary_record->texture micro:micro_record->texture
@@ -3616,6 +3626,97 @@ bool metal_bsp_draw_opaque(gpu_buffer vertices, gpu_buffer indices, uint32_t fir
 		use_texture(micro_record);
 		use_texture(bump_record);
 		use_texture(secondary_record);
+		pass_commands++;
+		return true;
+	}
+}
+
+bool metal_bsp_draw_fog(gpu_buffer vertices, gpu_buffer indices, uint32_t first_index,
+	const uint16_t *streamed_indices, uint32_t index_count, gpu_texture atmospheric,
+	gpu_texture planar, const struct metal_bsp_fog *fog, const float clip[16],
+	const float logical_size[2])
+{
+	@autoreleasepool
+	{
+		MetalTexture *color = texture_record(pass_color), *depth = texture_record(pass_depth);
+		MetalTexture *atmosphere_record = texture_record(atmospheric), *planar_record = texture_record(planar);
+		if (!encoder || !color || !depth || !atmosphere_record || !planar_record ||
+			pass_samples != 1 || foveation_map(color) || visibility.active ||
+			!index_count || index_count > UINT32_MAX / sizeof(uint16_t))
+			return false;
+		HaloMetalBspOpaque *material = metal_bsp_material(color, depth);
+		if (!material)
+			return false;
+
+		if (streamed_indices)
+		{
+			const uint32_t bytes = index_count * sizeof(uint16_t);
+			uint32_t offset = gpu_metal_stream(GPU_STREAM_KIND_INDEX, streamed_indices, bytes, &indices);
+			first_index = offset / sizeof(uint16_t);
+		}
+		MetalBuffer *vertex_record = buffer_record(vertices), *index_record = buffer_record(indices);
+		if (!vertex_record || !index_record)
+			return false;
+		metal_bsp_material_set_viewport(color);
+		if (![material drawFog:encoder vertices:vertex_record->buffer indices:index_record->buffer
+			firstIndex:first_index indexCount:index_count atmospheric:atmosphere_record->texture
+			planar:planar_record->texture parameters:fog clipFromWorld:clip
+			viewportScale:(const float[4]){logical_size[0] * 0.5f, logical_size[1] * -0.5f, 16777215.0f, 0}])
+			return false;
+		use_buffer(vertex_record);
+		use_buffer(index_record);
+		use_texture(atmosphere_record);
+		use_texture(planar_record);
+		pass_commands++;
+		return true;
+	}
+}
+
+bool metal_bsp_draw_reflection(gpu_buffer vertices, gpu_buffer indices, uint32_t first_index,
+	const uint16_t *streamed_indices, uint32_t index_count, gpu_texture lightmap,
+	gpu_texture bump, gpu_texture normalization, gpu_texture reflection,
+	const struct metal_bsp_reflection *params, const float clip[16], const float logical_size[2])
+{
+	@autoreleasepool
+	{
+		MetalTexture *color = texture_record(pass_color), *depth = texture_record(pass_depth);
+		MetalTexture *light = texture_record(lightmap), *surface = texture_record(bump);
+		MetalTexture *normal = texture_record(normalization), *environment = texture_record(reflection);
+		if (!encoder || !color || !depth || (lightmap ? !light : (!surface || !normal || !environment)) ||
+			(reflection && (reflection == pass_color || reflection == pass_depth)) ||
+			pass_samples != 1 || foveation_map(color) || visibility.active ||
+			!index_count || index_count > UINT32_MAX / sizeof(uint16_t))
+			return false;
+		HaloMetalBspOpaque *material = metal_bsp_material(color, depth);
+		if (!material)
+			return false;
+
+		if (streamed_indices)
+		{
+			uint32_t bytes = index_count * sizeof(uint16_t);
+			uint32_t offset = gpu_metal_stream(GPU_STREAM_KIND_INDEX, streamed_indices, bytes, &indices);
+			first_index = offset / sizeof(uint16_t);
+		}
+		MetalBuffer *vertex_record = buffer_record(vertices), *index_record = buffer_record(indices);
+		if (!vertex_record || !index_record)
+			return false;
+		metal_bsp_material_set_viewport(color);
+		if (![material drawReflection:encoder vertices:vertex_record->buffer indices:index_record->buffer
+			firstIndex:first_index indexCount:index_count lightmap:light ? light->texture : nil
+			bump:surface ? surface->texture : nil normalization:normal ? normal->texture : nil
+			reflection:environment ? environment->texture : nil parameters:params clipFromWorld:clip
+			viewportScale:(const float[4]){logical_size[0] * 0.5f, logical_size[1] * -0.5f, 16777215.0f, 0}])
+			return false;
+		use_buffer(vertex_record);
+		use_buffer(index_record);
+		if (light)
+			use_texture(light);
+		else
+		{
+			use_texture(surface);
+			use_texture(normal);
+			use_texture(environment);
+		}
 		pass_commands++;
 		return true;
 	}

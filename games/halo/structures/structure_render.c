@@ -103,7 +103,9 @@ symbols in this file:
 #include "tag_files/tag_groups.h"
 
 #ifdef HALO_MACOS_METAL_EXPERIMENTAL
+#define HALO_NATIVE_BSP_RUNTIME_IMPLEMENTATION
 #include "native_bsp_runtime.inl"
+#undef HALO_NATIVE_BSP_RUNTIME_IMPLEMENTATION
 #endif
 
 /* ---------- constants */
@@ -615,6 +617,15 @@ static void structure_render_pass(
 		native_pass = NATIVE_BSP_DIFFUSE_LIGHT;
 	else if (draw_triangles == rasterizer_environment_shadow_draw)
 		native_pass = NATIVE_BSP_SHADOW;
+	const bool preview_fog = native_pass == NATIVE_BSP_FOG && native_bsp_opaque.enabled;
+	const bool draw_preview_fog = preview_fog && !rasterizer_debug_options.drawing_mode &&
+		rasterizer_debug_options.draw_environment_fog;
+	bool legacy_fog_started = false;
+	const bool preview_mask = native_pass == NATIVE_BSP_REFLECTION_MASK && native_bsp_opaque.enabled;
+	const bool preview_reflection = native_pass == NATIVE_BSP_REFLECTION && native_bsp_opaque.enabled;
+	bool legacy_masks_started = false;
+	struct native_bsp_fog_pass fog;
+	const bool fog_ready = draw_preview_fog && native_bsp_prepare_fog(&fog);
 #endif
 
 	for (lightmap_index = 0;
@@ -656,6 +667,10 @@ static void structure_render_pass(
 				lightmap->bitmap_index);
 		}
 
+#ifdef HALO_MACOS_METAL_EXPERIMENTAL
+		bool legacy_lightmap_started = false;
+		if (!preview_mask)
+#endif
 		if (begin_lightmap)
 		{
 			begin_lightmap(lightmap_bitmap);
@@ -707,17 +722,50 @@ static void structure_render_pass(
 						if (native_pass != NATIVE_BSP_PASS_COUNT)
 							native_bsp_select(native_pass, material, chunk_start, chunk_count,
 								dynamic_triangles_index, first_triangle_index);
+						bool handled = native_pass != NATIVE_BSP_PASS_COUNT &&
+							native_bsp_try_opaque(material, shader, lightmap_bitmap);
+						if (preview_fog)
+						{
+							handled = !draw_preview_fog || (fog_ready && native_bsp_draw_fog(&fog));
+							if (draw_preview_fog && handled)
+								native_bsp_opaque.fog_triangles += (uint32_t)chunk_count;
+							if (!handled)
+							{
+								native_bsp_opaque.fog_legacy_triangles += (uint32_t)chunk_count;
+								if (!legacy_fog_started)
+								{
+									rasterizer_environment_fog_begin();
+									legacy_fog_started = true;
+								}
+							}
+						}
+						if (preview_mask || preview_reflection)
+						{
+							handled = native_bsp_try_reflection(material, shader, lightmap_bitmap, preview_mask);
+							if (!handled && preview_mask && !legacy_lightmap_started)
+							{
+								if (!legacy_masks_started)
+								{
+									rasterizer_environment_reflection_lightmap_masks_begin();
+									legacy_masks_started = true;
+								}
+								begin_lightmap(lightmap_bitmap);
+								legacy_lightmap_started = true;
+							}
+						}
+						if (native_pass == NATIVE_BSP_MIRROR && native_bsp_opaque.mirror_enabled)
+							handled = native_bsp_try_mirror(material, shader);
+						if (!handled)
 #endif
-#ifdef HALO_MACOS_METAL_EXPERIMENTAL
-						if (native_pass == NATIVE_BSP_PASS_COUNT || !native_bsp_try_opaque(material, shader, lightmap_bitmap))
-#endif
-						draw_triangles(
-							shader,
-							material->permutation_index,
-							dynamic_triangles_index,
-							first_triangle_index,
-							chunk_count,
-							&material->vertices);
+						{
+							draw_triangles(
+								shader,
+								material->permutation_index,
+								dynamic_triangles_index,
+								first_triangle_index,
+								chunk_count,
+								&material->vertices);
+						}
 #ifdef HALO_MACOS_METAL_EXPERIMENTAL
 						if (native_pass != NATIVE_BSP_PASS_COUNT)
 							native_bsp_finish();
@@ -754,11 +802,21 @@ static void structure_render_pass(
 			first_triangle_index += chunk_count;
 		}
 
+#ifdef HALO_MACOS_METAL_EXPERIMENTAL
+		if (!preview_mask || legacy_lightmap_started)
+#endif
 		if (end_lightmap)
 		{
 			end_lightmap();
 		}
 	}
+
+#ifdef HALO_MACOS_METAL_EXPERIMENTAL
+	if (legacy_fog_started)
+		rasterizer_environment_fog_end();
+	if (legacy_masks_started)
+		rasterizer_environment_reflection_lightmap_masks_end();
+#endif
 
 	match_vassert(
 		"c:\\halo\\SOURCE\\structures\\structure_render.c",
@@ -924,7 +982,10 @@ void structure_render_reflection_lightmap_masks(
 {
 	if (structure_render_globals.environment_geometry_valid)
 	{
-		rasterizer_environment_reflection_lightmap_masks_begin();
+#ifdef HALO_MACOS_METAL_EXPERIMENTAL
+		if (!native_bsp_opaque.enabled)
+#endif
+			rasterizer_environment_reflection_lightmap_masks_begin();
 
 		structure_render_pass(
 			render.environment_surface_indices,
@@ -935,7 +996,10 @@ void structure_render_reflection_lightmap_masks(
 			rasterizer_environment_reflection_lightmap_mask_end,
 			NULL);
 
-		rasterizer_environment_reflection_lightmap_masks_end();
+#ifdef HALO_MACOS_METAL_EXPERIMENTAL
+		if (!native_bsp_opaque.enabled)
+#endif
+			rasterizer_environment_reflection_lightmap_masks_end();
 	}
 
 	return;
@@ -1022,7 +1086,11 @@ void structure_render_fog(
 
 	if (structure_render_globals.environment_geometry_valid)
 	{
-		rasterizer_environment_fog_begin();
+#ifdef HALO_MACOS_METAL_EXPERIMENTAL
+		/* For the preview, the pass begins legacy setup only if a draw needs it. */
+		if (!native_bsp_opaque.enabled)
+#endif
+			rasterizer_environment_fog_begin();
 
 		structure_render_pass(
 			render.environment_surface_indices,
@@ -1033,7 +1101,10 @@ void structure_render_fog(
 			NULL,
 			NULL);
 
-		rasterizer_environment_fog_end();
+#ifdef HALO_MACOS_METAL_EXPERIMENTAL
+		if (!native_bsp_opaque.enabled)
+#endif
+			rasterizer_environment_fog_end();
 	}
 
 	profile_exit(render_structure_fog_section);

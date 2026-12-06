@@ -12,6 +12,8 @@ struct render_fog;
 enum native_bsp_fixture { NATIVE_BSP_FIXTURE_NONE, NATIVE_BSP_FIXTURE_MIRROR, NATIVE_BSP_FIXTURE_FOG };
 enum native_bsp_fixture structure_render_native_bsp_fixture(void);
 void rasterizer_native_bsp_fixture_fog(struct render_fog *fog);
+/* Borrow the current secondary render target; never bind it to a legacy texture stage. */
+uint32_t rasterizer_native_bsp_mirror_target(void);
 void structure_render_native_bsp_load(const struct structure_bsp *bsp,
 	const void *bsp_bytes, size_t bsp_size);
 void structure_render_native_bsp_dispose(void);
