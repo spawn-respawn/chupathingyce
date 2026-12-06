@@ -157,6 +157,13 @@ def capture(case: Case, renderer: str, app: Path, data: Path, output: Path, seco
         camera = positions[-1]
     tick = 30 if case.menu else 180
     before_capture = log.split(f"renderer regression capture tick {tick}", 1)[0]
+    if native_bsp and (case.opaque_triangles or case.dynamic_material or case.specular_material
+                       or case.water_triangles or case.bsp_fixture):
+        sealed = re.findall(r"^Metal BSP sealed resources: preload=(\d+) live=(\d+) misses=(\d+) at capture$",
+                            before_capture, re.M)
+        if len(sealed) != 1 or not int(sealed[0][0]) or sealed[0][0] != sealed[0][1] or sealed[0][2] != "0":
+            raise ValueError(f"{case.name}/{renderer}: expected all native textures to be prepared at BSP load "
+                             f"(see {folder / 'run.log'})")
     if native_bsp and case.bsp_fixture == "fog-screen":
         material = re.findall(
             r"^Metal BSP fog-screen material: native=(\d+)/(\d+) legacy=(\d+)/(\d+) at capture$",
@@ -224,6 +231,10 @@ def capture(case: Case, renderer: str, app: Path, data: Path, output: Path, seco
         if opaque_lists != [(str(case.opaque_triangles), str(case.opaque_triangles))]:
             raise ValueError(f"{case.name}/{renderer}: expected both passes to submit the complete native "
                              f"visible draw list (see {folder / 'run.log'})")
+        fog_lists = re.findall(r"^Metal BSP fog list: (\d+) triangles at capture$", before_capture, re.M)
+        if fog_lists != [str(case.opaque_triangles)]:
+            raise ValueError(f"{case.name}/{renderer}: expected fog to submit the native visible draw list "
+                             f"(see {folder / 'run.log'})")
         opaque = re.findall(r"Metal native opaque: (\d+) triangles at capture", before_capture)
         rows = re.findall(
             r"^Metal native opaque material: surface=(\d+) tag=(.+) lightmap=([^/]+)/(\d+) diffuse=([^/]+)/(\d+)$",

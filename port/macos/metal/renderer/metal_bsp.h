@@ -16,6 +16,7 @@ struct metal_bsp_material_maps
 struct metal_bsp_resource_stats
 {
 	uint32_t materials, textures, preload_textures;
+	uint32_t lookup_misses;
 	uint32_t budget_bytes; /* Conservative charge, including failed attempts. */
 	uint64_t resident_bytes; /* Metal allocatedSize summed over live BSP textures. */
 };

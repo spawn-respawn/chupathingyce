@@ -41,6 +41,10 @@ bool structure_render_native_bsp_dynamic_light(const struct shader_environment_p
 	const struct metal_bsp_specular *params);
 
 struct tag_reference;
+struct shader;
+void structure_render_native_bsp_preload_map(const struct tag_reference *map, short permutation, bool default_base);
+void rasterizer_native_bsp_preload_generic(const struct shader *shader, short permutation);
+void rasterizer_native_bsp_preload_water(const struct shader *shader, short permutation);
 struct metal_bsp_additive;
 bool structure_render_native_bsp_transparency_enabled(void);
 bool structure_render_native_bsp_additive(const struct vertex_buffer *vertices, int32_t buffer,

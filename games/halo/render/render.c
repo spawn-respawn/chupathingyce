@@ -867,12 +867,61 @@ static void render_reference_opaque_lighting(boolean decals)
 	structure_render_diffuse_texture();
 }
 
+static void render_world_queue_transparent(boolean primary)
+{
+	HALO_PERF_RENDER_PART(_halo_perf_render_transparent);
+	HALO3_HOOK_FOLIAGE(primary);
+	structure_render_transparent_geometry();
+}
+
+static void render_world_fog(void)
+{
+	HALO_PERF_RENDER_PART(_halo_perf_render_world);
+	structure_render_fog();
+}
+
+static void render_reference_world_finish(boolean decals, boolean specular, boolean reflections,
+	const struct render_camera *rasterizer_camera, boolean primary)
+{
+	if (decals)
+	{
+		render_decal_layer(_decal_layer_primary);
+		render_decal_layer(_decal_layer_secondary);
+	}
+	if (primary)
+		modern_lighting_opaque(rasterizer_camera);
+	if (specular)
+		lights_render_specular();
+	if (primary)
+		modern_lighting_shine(rasterizer_camera);
+	if (specular)
+		structure_render_specular_lightmaps();
+	if (reflections)
+	{
+		structure_render_reflection_lightmap_masks();
+		structure_render_reflection_mirrors();
+		structure_render_reflections();
+	}
+	if (primary)
+		modern_lighting_reflections(rasterizer_camera);
+	render_world_queue_transparent(primary);
+	render_world_fog();
+}
+
 #ifdef HALO_MACOS_METAL_EXPERIMENTAL
 /* Translate scheduler roles into the existing Halo submitters. They already
  * choose native materials or compatibility per surface and per light. */
+struct render_opaque_lighting_context
+{
+	const struct render_camera *rasterizer_camera;
+	boolean primary;
+};
+
 static void render_submit_opaque_lighting(void *scene, enum metal_world_lighting_pass pass)
 {
-	(void)scene;
+	const struct render_opaque_lighting_context *context = scene;
+	const struct render_camera *camera = context ? context->rasterizer_camera : NULL;
+	const boolean primary = context ? context->primary : FALSE;
 	switch (pass)
 	{
 		case METAL_WORLD_BAKED: render_world_baked_lightmaps(); break;
@@ -882,6 +931,27 @@ static void render_submit_opaque_lighting(void *scene, enum metal_world_lighting
 		case METAL_WORLD_LIGHT_DECALS: render_decal_layer(_decal_layer_light); break;
 		case METAL_WORLD_CUTOUT_DECALS: render_decal_layer(_decal_layer_alpha_tested); break;
 		case METAL_WORLD_ALBEDO: structure_render_diffuse_texture(); break;
+		case METAL_WORLD_PRIMARY_DECALS: render_decal_layer(_decal_layer_primary); break;
+		case METAL_WORLD_SECONDARY_DECALS:
+			render_decal_layer(_decal_layer_secondary);
+			if (primary)
+				modern_lighting_opaque(camera);
+			break;
+		case METAL_WORLD_DYNAMIC_SPECULAR:
+			lights_render_specular();
+			if (primary)
+				modern_lighting_shine(camera);
+			break;
+		case METAL_WORLD_BAKED_SPECULAR: structure_render_specular_lightmaps(); break;
+		case METAL_WORLD_REFLECTION_MASK: structure_render_reflection_lightmap_masks(); break;
+		case METAL_WORLD_PLANAR_MIRROR: structure_render_reflection_mirrors(); break;
+		case METAL_WORLD_REFLECTION:
+			structure_render_reflections();
+			if (primary)
+				modern_lighting_reflections(camera);
+			break;
+		case METAL_WORLD_QUEUE_TRANSPARENT: render_world_queue_transparent(primary); break;
+		case METAL_WORLD_FOG: render_world_fog(); break;
 	}
 }
 #endif
@@ -1008,48 +1078,25 @@ static void render_window(
 #ifdef HALO_CONSOLE_FILL_SAVERS
 		render_opaque_sky_late = sky_late;
 #endif
+		const boolean specular = render_tuning_draws(_render_tuning_specular_bit);
+		const boolean reflections = render_tuning_draws(_render_tuning_reflections_bit);
+		const boolean primary_target = rasterizer_target == _render_target_primary;
 #ifdef HALO_MACOS_METAL_EXPERIMENTAL
+		struct render_opaque_lighting_context lighting_context = {
+			.rasterizer_camera = rasterizer_camera,
+			.primary = primary_target,
+		};
 		const struct metal_world_lighting_view lighting = {
-			.decals = decals, .submit = render_submit_opaque_lighting,
+			.decals = decals, .finish_world = true, .specular = specular,
+			.reflections = reflections, .submit = render_submit_opaque_lighting,
+			.scene = &lighting_context,
 		};
 		if (!structure_render_native_bsp_schedule_lighting(&lighting))
 #endif
+		{
 			render_reference_opaque_lighting(decals);
-
-		if (decals)
-		{
-			render_decal_layer(_decal_layer_primary);
-			render_decal_layer(_decal_layer_secondary);
+			render_reference_world_finish(decals, specular, reflections, rasterizer_camera, primary_target);
 		}
-
-		/* port: the lighting passes over
-		the opaque surfaces (port/linux/game/modern_lighting_scene.c) */
-		if (rasterizer_target == _render_target_primary)
-			modern_lighting_opaque(rasterizer_camera);
-
-		/* port: (tuning.effects = "reduced" leaves the shine and the
-		reflections out) */
-		if (render_tuning_draws(_render_tuning_specular_bit))
-			lights_render_specular();
-		/* port: the view before the
-		level's shine, for the traced reflections (the dynamic lights' shine,
-		a muzzle flash's, is not a surface's) */
-		if (rasterizer_target == _render_target_primary)
-			modern_lighting_shine(rasterizer_camera);
-		if (render_tuning_draws(_render_tuning_specular_bit))
-			structure_render_specular_lightmaps();
-		if (render_tuning_draws(_render_tuning_reflections_bit))
-		{
-			structure_render_reflection_lightmap_masks();
-			structure_render_reflection_mirrors();
-			structure_render_reflections();
-		}
-		if (rasterizer_target == _render_target_primary)
-			modern_lighting_reflections(rasterizer_camera);
-		HALO_PERF_RENDER_PART(_halo_perf_render_transparent); HALO3_HOOK_FOLIAGE(rasterizer_target == _render_target_primary);
-		structure_render_transparent_geometry();
-		HALO_PERF_RENDER_PART(_halo_perf_render_world);
-		structure_render_fog();
 		HALO_PERF_RENDER_PART(_halo_perf_render_objects);
 		game_engine_post_rasterize_objects();
 #ifndef HALO_CONSOLE_NO_FORGE

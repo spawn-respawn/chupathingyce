@@ -82,6 +82,7 @@ it. Map formats are unchanged.
 The gameplay fixtures require exactly one native schedule in the opt-in view
 and complete list submission for both passes. The smoke executable also checks
 pass order with and without decals, and rejection of invalid scene inputs.
+
 ## BSP resource lifetime
 
 Metal owns the BSP texture cache and opaque material bindings. The Halo
@@ -96,6 +97,18 @@ than in the visibility walk. Unsupported or over-budget entries stay on
 the reference path. The adapter also rejects a prepared binding if its
 lightmap changes. GPU allocated bytes, preload and live texture counts, and
 the existing conservative 32 MiB upload charge are reported separately.
-This is still synchronous BSP-load work. Shared textures for other passes
-can still populate the cache on demand; compressed uploads and a broader
-streaming policy are follow-up work.
+The BSP load now also prepares supported authored light, reflection, fog,
+shadow-fade, transparent, and water textures. The sealed cache cannot invoke
+the loader after BSP load. Missing or over-budget resources fall back and
+are counted at capture. Generated resources (including the water ripple
+target and shadow maps), light gels and attenuation still come from the
+compatibility renderer. Compression and asynchronous preparation are separate
+follow-ups.
+
+For the native view, the schedule now continues through color decals,
+dynamic and baked specular, reflection mask, mirror, cube reflection,
+transparent queueing, and then opaque fog. Opaque fog reuses the explicit
+draw list, with the legacy traversal handling any suffix Metal rejects.
+Lights, deferred transparency and reflections still use per-pass adapters;
+legacy models, decals and effects are not replaced. Fog screen stays after
+both transparent drains.

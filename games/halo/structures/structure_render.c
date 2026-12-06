@@ -561,6 +561,10 @@ static long structure_render_build_dynamic_triangles(
 	return dynamic_triangles_index;
 }
 
+#ifdef HALO_MACOS_METAL_EXPERIMENTAL
+static uint32_t native_fog_prefix;
+#endif
+
 static void structure_render_pass(
 	long *surface_indices,
 	short surface_count,
@@ -743,8 +747,12 @@ static void structure_render_pass(
 							native_bsp_try_opaque(material, shader, lightmap_bitmap);
 						if (preview_fog)
 						{
-							handled = !draw_preview_fog || (fog_ready && native_bsp_draw_fog(&fog));
-							if (draw_preview_fog && handled)
+							const bool already_drawn = native_fog_prefix != 0;
+							if (already_drawn)
+								--native_fog_prefix;
+							handled = already_drawn || !draw_preview_fog ||
+								(fog_ready && native_bsp_draw_fog(&fog, &native_bsp_draw_selection, NULL));
+							if (draw_preview_fog && handled && !already_drawn)
 								native_bsp_opaque.fog_triangles += (uint32_t)chunk_count;
 							if (!handled)
 							{
@@ -1159,6 +1167,10 @@ void structure_render_fog(
 #endif
 			rasterizer_environment_fog_begin();
 
+#ifdef HALO_MACOS_METAL_EXPERIMENTAL
+		native_fog_prefix = native_bsp_draw_fog_list();
+		if (!native_fog_prefix || native_fog_prefix != native_opaque_list.count)
+#endif
 		structure_render_pass(
 			render.environment_surface_indices,
 			render.environment_surface_count,
@@ -1169,6 +1181,7 @@ void structure_render_fog(
 			NULL);
 
 #ifdef HALO_MACOS_METAL_EXPERIMENTAL
+		native_fog_prefix = 0;
 		if (!native_bsp_opaque.enabled)
 #endif
 			rasterizer_environment_fog_end();

@@ -32,5 +32,26 @@ bool metal_world_render_opaque_lighting(const struct metal_world_lighting_view *
 		submit(scene, METAL_WORLD_CUTOUT_DECALS);
 	}
 	submit(scene, METAL_WORLD_ALBEDO);
+	if (view->finish_world)
+	{
+		if (decals)
+		{
+			submit(scene, METAL_WORLD_PRIMARY_DECALS);
+			submit(scene, METAL_WORLD_SECONDARY_DECALS);
+		}
+		if (view->specular)
+		{
+			submit(scene, METAL_WORLD_DYNAMIC_SPECULAR);
+			submit(scene, METAL_WORLD_BAKED_SPECULAR);
+		}
+		if (view->reflections)
+		{
+			submit(scene, METAL_WORLD_REFLECTION_MASK);
+			submit(scene, METAL_WORLD_PLANAR_MIRROR);
+			submit(scene, METAL_WORLD_REFLECTION);
+		}
+		submit(scene, METAL_WORLD_QUEUE_TRANSPARENT);
+		submit(scene, METAL_WORLD_FOG);
+	}
 	return true;
 }
