@@ -1302,6 +1302,25 @@ static bool transparent_additive_recipe(const struct shader_transparent_generic 
 	return true;
 }
 
+void rasterizer_native_bsp_preload_generic(const struct shader *shader, short permutation)
+{
+	const struct shader_transparent_generic_definition *definition = (const void *)shader;
+	const struct shader_transparent_generic *generic = &definition->generic;
+	if (generic->type != _shader_transparent_generic_type_2d_map || generic->extra_layers.count ||
+		(generic->maps.count != 1 && generic->maps.count != 4) ||
+		generic->stages.count < 0 || generic->stages.count > 7)
+		return;
+	struct pixel_shader_definition recipe;
+	if (!shader_transparent_generic_create(shader, &recipe) || !transparent_additive_recipe(generic, &recipe))
+		return;
+	for (short i = 0; i < generic->maps.count; ++i)
+	{
+		const struct shader_transparent_generic_map *map =
+			TAG_BLOCK_GET_ELEMENT(&generic->maps, i, struct shader_transparent_generic_map);
+		structure_render_native_bsp_preload_map(&map->map, permutation, false);
+	}
+}
+
 static bool transparent_draw_native_additive(const struct transparent_geometry_group *group,
 	const struct shader_transparent_generic *generic, short vertex_permutation, bool dirty)
 {

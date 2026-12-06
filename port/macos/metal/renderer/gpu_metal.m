@@ -3558,6 +3558,7 @@ static struct
 	struct metal_bsp_material_maps bindings[BSP_BINDING_LIMIT];
 	struct metal_bsp_resource_stats stats;
 	uint32_t attempts;
+	bool sealed;
 } bsp_resources;
 
 gpu_texture metal_bsp_texture_acquire(uintptr_t key, uint32_t budget_bytes,
@@ -3568,6 +3569,11 @@ gpu_texture metal_bsp_texture_acquire(uintptr_t key, uint32_t budget_bytes,
 	for (uint32_t i = 0; i < bsp_resources.attempts; ++i)
 		if (bsp_resources.textures[i].key == key)
 			return bsp_resources.textures[i].texture;
+	if (bsp_resources.sealed)
+	{
+		++bsp_resources.stats.lookup_misses;
+		return 0;
+	}
 	if (bsp_resources.attempts == BSP_TEXTURE_LIMIT ||
 		budget_bytes > BSP_TEXTURE_BUDGET - bsp_resources.stats.budget_bytes)
 		return 0;
@@ -3609,6 +3615,7 @@ gpu_texture metal_bsp_material_lightmap(metal_bsp_material_id material)
 void metal_bsp_resources_finish_load(void)
 {
 	bsp_resources.stats.preload_textures = bsp_resources.stats.textures;
+	bsp_resources.sealed = true;
 }
 
 struct metal_bsp_resource_stats metal_bsp_resources_stats(void)
@@ -3618,9 +3625,19 @@ struct metal_bsp_resource_stats metal_bsp_resources_stats(void)
 
 void metal_bsp_resources_dispose(void)
 {
+	uint32_t in_flight = 0;
 	for (uint32_t i = 0; i < bsp_resources.attempts; ++i)
-		if (bsp_resources.textures[i].texture)
-			gpu_metal_texture_destroy(bsp_resources.textures[i].texture);
+	{
+		const gpu_texture texture = bsp_resources.textures[i].texture;
+		if (!texture)
+			continue;
+		MetalTexture *record = texture_record(texture);
+		if (record && busy(record->used))
+			++in_flight;
+		gpu_metal_texture_destroy(texture);
+	}
+	if (bsp_resources.stats.textures)
+		platform_log("Metal native BSP: retired %u textures (%u in flight)", bsp_resources.stats.textures, in_flight);
 	memset(&bsp_resources, 0, sizeof(bsp_resources));
 }
 

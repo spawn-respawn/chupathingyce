@@ -786,6 +786,40 @@ static void render_reference_opaque_lighting(boolean decals)
 	structure_render_diffuse_texture();
 }
 
+static void render_world_queue_transparent(void)
+{
+	HALO_PERF_RENDER_PART(_halo_perf_render_transparent);
+	structure_render_transparent_geometry();
+}
+
+static void render_world_fog(void)
+{
+	HALO_PERF_RENDER_PART(_halo_perf_render_world);
+	structure_render_fog();
+}
+
+static void render_reference_world_finish(boolean decals, boolean specular, boolean reflections)
+{
+	if (decals)
+	{
+		render_decal_layer(_decal_layer_primary);
+		render_decal_layer(_decal_layer_secondary);
+	}
+	if (specular)
+	{
+		lights_render_specular();
+		structure_render_specular_lightmaps();
+	}
+	if (reflections)
+	{
+		structure_render_reflection_lightmap_masks();
+		structure_render_reflection_mirrors();
+		structure_render_reflections();
+	}
+	render_world_queue_transparent();
+	render_world_fog();
+}
+
 #ifdef HALO_MACOS_METAL_EXPERIMENTAL
 /* Translate scheduler roles into the existing Halo submitters. They already
  * choose native materials or compatibility per surface and per light. */
@@ -801,6 +835,15 @@ static void render_submit_opaque_lighting(void *scene, enum metal_world_lighting
 		case METAL_WORLD_LIGHT_DECALS: render_decal_layer(_decal_layer_light); break;
 		case METAL_WORLD_CUTOUT_DECALS: render_decal_layer(_decal_layer_alpha_tested); break;
 		case METAL_WORLD_ALBEDO: structure_render_diffuse_texture(); break;
+		case METAL_WORLD_PRIMARY_DECALS: render_decal_layer(_decal_layer_primary); break;
+		case METAL_WORLD_SECONDARY_DECALS: render_decal_layer(_decal_layer_secondary); break;
+		case METAL_WORLD_DYNAMIC_SPECULAR: lights_render_specular(); break;
+		case METAL_WORLD_BAKED_SPECULAR: structure_render_specular_lightmaps(); break;
+		case METAL_WORLD_REFLECTION_MASK: structure_render_reflection_lightmap_masks(); break;
+		case METAL_WORLD_PLANAR_MIRROR: structure_render_reflection_mirrors(); break;
+		case METAL_WORLD_REFLECTION: structure_render_reflections(); break;
+		case METAL_WORLD_QUEUE_TRANSPARENT: render_world_queue_transparent(); break;
+		case METAL_WORLD_FOG: render_world_fog(); break;
 	}
 }
 #endif
@@ -864,37 +907,19 @@ static void render_window(
 #endif
 		HALO_PERF_RENDER_PART(_halo_perf_render_world);
 		structure_render_preprocess();
+		const boolean specular = render_tuning_draws(_render_tuning_specular_bit);
+		const boolean reflections = render_tuning_draws(_render_tuning_reflections_bit);
 #ifdef HALO_MACOS_METAL_EXPERIMENTAL
 		const struct metal_world_lighting_view lighting = {
-			.decals = decals, .submit = render_submit_opaque_lighting,
+			.decals = decals, .finish_world = true, .specular = specular,
+			.reflections = reflections, .submit = render_submit_opaque_lighting,
 		};
 		if (!structure_render_native_bsp_schedule_lighting(&lighting))
 #endif
+		{
 			render_reference_opaque_lighting(decals);
-
-		if (decals)
-		{
-			render_decal_layer(_decal_layer_primary);
-			render_decal_layer(_decal_layer_secondary);
+			render_reference_world_finish(decals, specular, reflections);
 		}
-
-		/* port: (tuning.effects = "reduced" leaves the shine and the
-		reflections out) */
-		if (render_tuning_draws(_render_tuning_specular_bit))
-		{
-			lights_render_specular();
-			structure_render_specular_lightmaps();
-		}
-		if (render_tuning_draws(_render_tuning_reflections_bit))
-		{
-			structure_render_reflection_lightmap_masks();
-			structure_render_reflection_mirrors();
-			structure_render_reflections();
-		}
-		HALO_PERF_RENDER_PART(_halo_perf_render_transparent);
-		structure_render_transparent_geometry();
-		HALO_PERF_RENDER_PART(_halo_perf_render_world);
-		structure_render_fog();
 		HALO_PERF_RENDER_PART(_halo_perf_render_objects);
 		game_engine_post_rasterize_objects();
 #ifndef HALO_CONSOLE_NO_FORGE

@@ -11,6 +11,7 @@
 #include "math/periodic_functions.h"
 #include "gameplay/game_globals.h"
 #include "scenario/scenario.h"
+#include "scenario/fog_definitions.h"
 #include "tag_files/tag_files.h"
 #include "render/bc_decode.h"
 #include "render/texel_decode.h"
@@ -60,6 +61,7 @@ struct native_bsp_mesh
 	uint16_t *cpu_indices;
 	uint32_t first_surface, surface_count;
 	struct native_bsp_opaque_material opaque;
+	short lightmap_index;
 };
 
 static struct
@@ -126,7 +128,7 @@ static struct
 	uint32_t water_triangles, water_legacy_triangles;
 	uint32_t mirror_triangles, mirror_legacy_triangles;
 	uint32_t triangles, window;
-	uint32_t fog_triangles, fog_legacy_triangles;
+	uint32_t fog_triangles, fog_legacy_triangles, fog_list_triangles;
 	uint32_t shadow_triangles, shadow_legacy_triangles;
 	uint32_t additive_triangles, transparent_legacy_triangles;
 	uint32_t reflection_triangles[2], reflection_legacy_triangles[2];
@@ -170,6 +172,7 @@ static void native_bsp_begin_window(void)
 		}
 		native_bsp_opaque.triangles = 0;
 		native_bsp_opaque.fog_triangles = 0;
+		native_bsp_opaque.fog_list_triangles = 0;
 		native_bsp_opaque.fog_legacy_triangles = 0;
 		native_bsp_opaque.shadow_triangles = 0;
 		native_bsp_opaque.shadow_legacy_triangles = 0;
@@ -267,9 +270,11 @@ void structure_render_native_bsp_report(void)
 	if (native_bsp_opaque.mirror_enabled)
 		fprintf(stderr, "Metal BSP mirror material: native=%u legacy=%u triangles at capture\n",
 			native_bsp_opaque.mirror_triangles, native_bsp_opaque.mirror_legacy_triangles);
+	const struct metal_bsp_resource_stats stats = metal_bsp_resources_stats();
+	fprintf(stderr, "Metal BSP sealed resources: preload=%u live=%u misses=%u at capture\n",
+		stats.preload_textures, stats.textures, stats.lookup_misses);
 	if (native_bsp_opaque.enabled)
 	{
-		const struct metal_bsp_resource_stats stats = metal_bsp_resources_stats();
 		fprintf(stderr, "Metal BSP resources: %u load-prepared materials, %u preload/%u live textures, "
 			"%llu resident bytes, %u budget bytes at capture\n", stats.materials, stats.preload_textures,
 			stats.textures, (unsigned long long)stats.resident_bytes, stats.budget_bytes);
@@ -277,6 +282,7 @@ void structure_render_native_bsp_report(void)
 		fprintf(stderr, "Metal BSP opaque lists: baked=%u albedo=%u triangles at capture\n",
 			native_bsp_opaque.batched_triangles[0], native_bsp_opaque.batched_triangles[1]);
 		fprintf(stderr, "Metal native opaque: %u triangles at capture\n", native_bsp_opaque.triangles);
+		fprintf(stderr, "Metal BSP fog list: %u triangles at capture\n", native_bsp_opaque.fog_list_triangles);
 		fprintf(stderr, "Metal BSP fog material: native=%u legacy=%u triangles at capture\n",
 			native_bsp_opaque.fog_triangles, native_bsp_opaque.fog_legacy_triangles);
 		fprintf(stderr, "Metal BSP shadow material: native=%u legacy=%u triangles at capture\n",
@@ -364,6 +370,7 @@ void structure_render_native_bsp_dispose(void)
 
 static void native_bsp_preload_opaque(struct native_bsp_mesh *mesh, const struct tag_reference *group,
 	short bitmap_index);
+static void native_bsp_preload_pass_maps(const struct structure_bsp *bsp);
 
 void structure_render_native_bsp_load(const struct structure_bsp *bsp, const void *base, size_t size)
 {
@@ -467,6 +474,7 @@ void structure_render_native_bsp_load(const struct structure_bsp *bsp, const voi
 			*mesh = (struct native_bsp_mesh){
 				material, vertex_buffer, index_buffer, indices, first, source.material_surface_count,
 			};
+			mesh->lightmap_index = lightmap->bitmap_index;
 			if (native_bsp_opaque.enabled)
 				native_bsp_preload_opaque(mesh, &bsp->lightmap_group, lightmap->bitmap_index);
 			native_bsp.surface_slot[first] = (uint16_t)native_bsp.count;
@@ -474,6 +482,8 @@ void structure_render_native_bsp_load(const struct structure_bsp *bsp, const voi
 		}
 	}
 finished:
+	if (native_bsp.count)
+		native_bsp_preload_pass_maps(bsp);
 	metal_bsp_resources_finish_load();
 	fprintf(stderr, "Metal native BSP: uploaded %u meshes (%u bytes)\n", native_bsp.count, used_bytes);
 }
@@ -748,6 +758,95 @@ static void native_bsp_preload_opaque(struct native_bsp_mesh *mesh, const struct
 	mesh->opaque.prepared = NATIVE_OPAQUE_SHADER;
 	if (shader != NONE && tag_get_group_tag(shader) == SHADER_ENVIRONMENT_GROUP_TAG)
 		mesh->opaque.prepared = native_bsp_prepare_opaque(mesh, shader_definition_get(shader), bitmap);
+}
+
+void structure_render_native_bsp_preload_map(const struct tag_reference *map, short permutation, bool default_base)
+{
+	const struct bitmap_data *bitmap = default_base ?
+		native_bsp_material_bitmap(map, permutation, NATIVE_BSP_BASE_MAP) : native_bsp_tag_bitmap(map, permutation);
+	native_bsp_cached_bitmap(bitmap);
+}
+
+static void native_bsp_preload_fog_screens(void)
+{
+	struct tag_iterator iterator;
+	tag_iterator_new(&iterator, FOG_TAG);
+	for (unsigned i = 0; i < 256; ++i)
+	{
+		const long index = tag_iterator_next(&iterator);
+		if (index == NONE)
+			break;
+		const struct fog_definition *fog = fog_definition_get(index);
+		if (!fog || fog->screen_map.group_tag != BITMAP_GROUP_TAG || fog->screen_map.index == NONE)
+			continue;
+		const struct bitmap_group *group = bitmap_group_get(fog->screen_map.index);
+		for (short frame = 0; group && frame < group->bitmaps.count && frame < 256; ++frame)
+			structure_render_native_bsp_preload_map(&fog->screen_map, frame, false);
+	}
+}
+
+static void native_bsp_preload_pass_maps(const struct structure_bsp *bsp)
+{
+	const bool lighting = native_bsp_opaque.dynamic_enabled || native_bsp_opaque.specular_enabled ||
+		native_bsp_opaque.point_specular_enabled;
+	const bool reflection = native_bsp_opaque.enabled || native_bsp_opaque.mirror_enabled;
+	const struct game_globals *globals = scenario_get_game_globals();
+	if (globals && globals->rasterizer_data.count > 0)
+	{
+		const struct game_globals_rasterizer_data *data = TAG_BLOCK_GET_ELEMENT(
+			&globals->rasterizer_data, 0, struct game_globals_rasterizer_data);
+		if (lighting || reflection || native_bsp_opaque.water_enabled)
+			structure_render_native_bsp_preload_map(&data->vector_normalization, 0, false);
+		if (native_bsp_opaque.enabled)
+		{
+			structure_render_native_bsp_preload_map(&data->atmospheric_fog_density, 0, false);
+			structure_render_native_bsp_preload_map(&data->linear_corner_fade, 0, false);
+		}
+		if (native_bsp_opaque.enabled || native_bsp_opaque.fog_screen_enabled)
+			structure_render_native_bsp_preload_map(&data->planar_fog_density, 0, false);
+	}
+	if (native_bsp_opaque.fog_screen_enabled)
+		native_bsp_preload_fog_screens();
+	if (!lighting && !reflection && !native_bsp_opaque.water_enabled)
+		return;
+	for (uint32_t i = 0; i < native_bsp.count; ++i)
+	{
+		const struct native_bsp_mesh *mesh = &native_bsp.meshes[i];
+		const long tag = mesh->material->shader.index;
+		if (tag == NONE)
+			continue;
+		const short permutation = mesh->material->permutation_index;
+		switch (tag_get_group_tag(tag))
+		{
+		case SHADER_ENVIRONMENT_GROUP_TAG:
+		{
+			const struct shader_environment_definition *shader = (const void *)shader_definition_get(tag);
+			const struct shader_environment_properties *env = &shader->environment;
+			if (lighting || (reflection && (env->reflection.view_perpendicular_brightness > 0 ||
+				env->reflection.view_parallel_brightness > 0)))
+				native_bsp_cached_bitmap(native_bsp_material_bitmap(&env->diffuse.bump_map, permutation, NATIVE_BSP_BUMP_MAP));
+			if (native_bsp_opaque.dynamic_enabled && TEST_FLAG(env->flags, _shader_environment_bump_map_is_specular_mask_bit))
+			{
+				const struct tag_reference missing = {.index = NONE};
+				native_bsp_cached_bitmap(native_bsp_material_bitmap(&missing, permutation, NATIVE_BSP_BUMP_MAP));
+			}
+			if (native_bsp_opaque.specular_enabled && mesh->lightmap_index >= 0 && bsp->lightmap_group.index != NONE &&
+				env->specular.brightness > 0 && TEST_FLAG(env->specular.flags, _shader_environment_specular_lightmap_bit))
+				native_bsp_cached_bitmap(bitmap_group_try_and_get_bitmap(bsp->lightmap_group.index, mesh->lightmap_index));
+			if (reflection)
+				structure_render_native_bsp_preload_map(&env->reflection.cube_map, permutation, false);
+			break;
+		}
+		case 'sotr':
+			if (native_bsp_opaque.enabled)
+				rasterizer_native_bsp_preload_generic(shader_definition_get(tag), permutation);
+			break;
+		case 'swat':
+			if (native_bsp_opaque.water_enabled)
+				rasterizer_native_bsp_preload_water(shader_definition_get(tag), permutation);
+			break;
+		}
+	}
 }
 
 static void native_bsp_clip_transform(const struct render_frustum *frustum, float clip[4][4])
@@ -1322,19 +1421,45 @@ static bool native_bsp_prepare_fog(struct native_bsp_fog_pass *pass)
 	return pass->logical_size[0] > 0 && pass->logical_size[1] > 0;
 }
 
-static bool native_bsp_draw_fog(const struct native_bsp_fog_pass *pass)
+static bool native_bsp_draw_fog(const struct native_bsp_fog_pass *pass,
+	const struct native_bsp_selection *selection, const struct metal_bsp_opaque_draw *prepared)
 {
-	const struct native_bsp_selection *selection = &native_bsp_draw_selection;
 	/* Depth equality is guaranteed only for the same native baked selection. */
 	if (!native_bsp_baked_depth_matches(selection))
 		return false;
 	const uint16_t *streamed;
 	uint32_t first;
-	if (!native_bsp_material_indices(selection, &first, &streamed))
+	if (prepared)
+	{
+		first = prepared->first;
+		streamed = prepared->streamed;
+	}
+	else if (!native_bsp_material_indices(selection, &first, &streamed))
 		return false;
 	const struct native_bsp_mesh *mesh = selection->mesh;
 	return metal_bsp_draw_fog(mesh->vertices, mesh->indices, first, streamed, selection->count,
 		pass->atmospheric, pass->planar, &pass->params, &pass->clip[0][0], pass->logical_size);
+}
+
+/* Reuse the already gathered opaque selections and index ranges. On a
+ * rejected draw, leave the suffix for the normal mixed fog traversal. */
+static uint32_t native_bsp_draw_fog_list(void)
+{
+	struct native_bsp_fog_pass fog;
+	if (!native_bsp_lighting || !native_opaque_list.complete[0] || rasterizer_debug_options.drawing_mode ||
+		!rasterizer_debug_options.draw_environment_fog || !native_bsp_prepare_fog(&fog))
+		return 0;
+	uint32_t count = 0;
+	while (count < native_opaque_list.count)
+	{
+		const struct native_bsp_selection *selection = &native_opaque_list.selections[count];
+		if (!native_bsp_draw_fog(&fog, selection, &native_opaque_list.draws[count]))
+			break;
+		native_bsp_opaque.fog_triangles += selection->count / 3;
+		native_bsp_opaque.fog_list_triangles += selection->count / 3;
+		++count;
+	}
+	return count;
 }
 
 struct native_bsp_reflection_pass

@@ -88,7 +88,7 @@ def child_rss(pid):
                 break
             descendants.update(found)
         children = [{"pid": int(child), "rss_kib": int(rss)} for child, _, rss, command in rows
-                    if int(child) in descendants and Path(command).name == "halo"]
+                    if int(child) in descendants and Path(command).name in {"halo", "chupathingy"}]
         if sys.platform == "darwin":
             libproc = ctypes.CDLL("/usr/lib/libproc.dylib", use_errno=True)
             libproc.proc_pid_rusage.argtypes = [ctypes.c_int, ctypes.c_int, ctypes.c_void_p]

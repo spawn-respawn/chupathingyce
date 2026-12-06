@@ -611,6 +611,15 @@ void rasterizer_water_build_bumpmap(
 }
 
 #ifdef HALO_MACOS_METAL_EXPERIMENTAL
+void rasterizer_native_bsp_preload_water(const struct shader *shader, short permutation)
+{
+	const struct shader_transparent_water_definition *water = (const void *)shader;
+	structure_render_native_bsp_preload_map(&water->reflection_map, permutation, false);
+	if (TEST_FLAG(water->flags, _shader_transparent_water_base_map_alpha_modulates_reflection_bit) ||
+		TEST_FLAG(water->flags, _shader_transparent_water_base_map_color_modulates_background_bit))
+		structure_render_native_bsp_preload_map(&water->base_map, permutation, true);
+}
+
 static boolean rasterizer_water_draw_native(const struct transparent_geometry_group *group,
 	const struct shader_transparent_water_definition *water, boolean depth_only)
 {

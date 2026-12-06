@@ -438,7 +438,7 @@ static BOOL render_and_check(id<MTLDevice> device, HaloMetalBspOpaque *material,
 }
 
 struct lighting_trace {
-    enum metal_world_lighting_pass passes[7];
+    enum metal_world_lighting_pass passes[16];
     unsigned count;
 };
 
@@ -475,6 +475,16 @@ static bool check_lighting_schedule(void)
         memcmp(trace.passes, without_decals, sizeof(without_decals)))
         return false;
     trace.count = 0;
+    const enum metal_world_lighting_pass extended[] = { METAL_WORLD_BAKED, METAL_WORLD_FLARE_OCCLUSION,
+        METAL_WORLD_SHADOW_RECEIVERS, METAL_WORLD_DYNAMIC_DIFFUSE, METAL_WORLD_LIGHT_DECALS,
+        METAL_WORLD_CUTOUT_DECALS, METAL_WORLD_ALBEDO, METAL_WORLD_PRIMARY_DECALS, METAL_WORLD_SECONDARY_DECALS,
+        METAL_WORLD_DYNAMIC_SPECULAR, METAL_WORLD_BAKED_SPECULAR, METAL_WORLD_REFLECTION_MASK,
+        METAL_WORLD_PLANAR_MIRROR, METAL_WORLD_REFLECTION, METAL_WORLD_QUEUE_TRANSPARENT, METAL_WORLD_FOG };
+    view.decals = view.finish_world = view.specular = view.reflections = true;
+    if (!metal_world_render_opaque_lighting(&view) || trace.count != sizeof(extended) / sizeof(extended[0]) ||
+        memcmp(trace.passes, extended, sizeof(extended)))
+        return false;
+    trace.count = 0;
     inputs.depth_stencil = inputs.color;
     if (metal_world_render_opaque_lighting(&view) || trace.count != 0)
         return false;
@@ -488,6 +498,43 @@ static bool check_lighting_schedule(void)
         !metal_world_render_opaque_lighting(&view) && trace.count == 0;
 }
 
+/* Model consecutive BSP lifetimes on the GPU: old resource owners go away
+ * and new ones allocate before any of the queued copies can run. */
+static bool check_in_flight_retirement(id<MTLDevice> device)
+{
+    enum { cycles = 4, stride = 256 };
+    id<MTLSharedEvent> gate = [device newSharedEvent];
+    id<MTLCommandQueue> queue = [device newCommandQueue];
+    id<MTLBuffer> result = [device newBufferWithLength:cycles * stride options:MTLResourceStorageModeShared];
+    if (!gate || !queue || !result) return false;
+    id<MTLCommandBuffer> submitted[cycles] = {nil};
+    for (unsigned i = 0; i < cycles; ++i) {
+        @autoreleasepool {
+            const uint8_t value = (uint8_t)(17 + i * 37);
+            id<MTLTexture> texture = material_texture(device, (const unsigned char[8]){value,0,0,255,0,0,0,255});
+            id<MTLCommandBuffer> commands = [queue commandBuffer];
+            if (!texture || !commands) break;
+            [commands encodeWaitForEvent:gate value:1];
+            id<MTLBlitCommandEncoder> blit = [commands blitCommandEncoder];
+            if (!blit) break;
+            [blit copyFromTexture:texture sourceSlice:0 sourceLevel:0 sourceOrigin:MTLOriginMake(0,0,0)
+                sourceSize:MTLSizeMake(1,1,1) toBuffer:result destinationOffset:i * stride
+                destinationBytesPerRow:stride destinationBytesPerImage:stride];
+            [blit endEncoding];
+            submitted[i] = commands;
+            [commands commit];
+        }
+    }
+    gate.signaledValue = 1;
+    const uint8_t *bytes = result.contents;
+    bool ok = bytes != NULL;
+    for (unsigned i = 0; i < cycles; ++i) {
+        [submitted[i] waitUntilCompleted];
+        ok = ok && submitted[i].status == MTLCommandBufferStatusCompleted && bytes[i * stride] == 17 + i * 37;
+    }
+    return ok;
+}
+
 int main(void)
 {
     if (!check_lighting_schedule()) {
@@ -498,6 +545,10 @@ int main(void)
         id<MTLDevice> device = MTLCreateSystemDefaultDevice();
         if (!device) {
             fprintf(stderr, "No Metal device available\n");
+            return 1;
+        }
+        if (!check_in_flight_retirement(device)) {
+            fprintf(stderr, "BSP texture retirement readback did not match\n");
             return 1;
         }
         NSError *error = nil;

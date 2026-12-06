@@ -34,7 +34,7 @@ mkdir -p "$out/data"
 out=$(CDPATH= cd -- "$out" && pwd)
 ln -sfn "$source_root/maps" "$out/data/maps"
 [ -d "$source_root/maps_ce" ] && ln -sfn "$source_root/maps_ce" "$out/data/maps_ce"
-rm -f "$out/data/debug.txt"
+rm -f "$out/debug.txt" "$out/data/debug.txt" "$out/data/logs/debug.txt"
 (
 	cd "$out"
 	env HALO_DATA_ROOT="$out/data" HALO_SAVE_ROOT="$out/data" \
@@ -51,5 +51,9 @@ rm -f "$out/data/debug.txt"
 		"$@" \
 		perl -e 'alarm shift; exec { $ARGV[0] } @ARGV or die "exec: $!\n"' $((seconds + 90)) "$app"
 ) >"$out/run.log" 2>&1 || status=$?
-cp "$out/data/debug.txt" "$out/debug.txt" 2>/dev/null || true
+if [ -f "$out/data/logs/debug.txt" ]; then
+	cp "$out/data/logs/debug.txt" "$out/debug.txt"
+elif [ -f "$out/data/debug.txt" ]; then
+	cp "$out/data/debug.txt" "$out/debug.txt"
+fi
 exit ${status:-0}
