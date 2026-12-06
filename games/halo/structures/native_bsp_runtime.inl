@@ -1,4 +1,5 @@
-/* Included by structure_render.c for the macOS Metal game build only. */
+/* Requires structure_render.c's private material and render declarations. */
+#ifdef HALO_NATIVE_BSP_RUNTIME_IMPLEMENTATION
 #include "native_bsp_runtime.h"
 #include "native_bsp_mesh.h"
 #include "metal_bsp.h"
@@ -14,6 +15,7 @@
 #include "rasterizer/rasterizer_console_vars.h"
 #include "shaders/shader_environment_definition.h"
 #include <xtl.h>
+#include <math.h>
 #include <stdio.h>
 #include <stdlib.h>
 
@@ -108,8 +110,11 @@ static uint32_t native_bsp_deferred_count;
 
 static struct
 {
-	bool enabled;
+	bool enabled, mirror_enabled;
+	uint32_t mirror_triangles, mirror_legacy_triangles;
 	uint32_t triangles, window, texture_count, texture_bytes;
+	uint32_t fog_triangles, fog_legacy_triangles;
+	uint32_t reflection_triangles[2], reflection_legacy_triangles[2];
 	struct {
 		const struct bitmap_data *bitmap;
 		gpu_texture texture;
@@ -125,6 +130,8 @@ static void native_bsp_begin_window(void)
 {
 	native_bsp_draw_selection.vertices = NULL;
 	native_bsp_deferred_count = 0;
+	native_bsp_opaque.mirror_triangles = 0;
+	native_bsp_opaque.mirror_legacy_triangles = 0;
 	if (native_bsp_opaque.enabled)
 	{
 		if (++native_bsp_opaque.window == 0)
@@ -134,6 +141,10 @@ static void native_bsp_begin_window(void)
 			native_bsp_opaque.window = 1;
 		}
 		native_bsp_opaque.triangles = 0;
+		native_bsp_opaque.fog_triangles = 0;
+		native_bsp_opaque.fog_legacy_triangles = 0;
+		memset(native_bsp_opaque.reflection_triangles, 0, sizeof(native_bsp_opaque.reflection_triangles));
+		memset(native_bsp_opaque.reflection_legacy_triangles, 0, sizeof(native_bsp_opaque.reflection_legacy_triangles));
 		memset(native_bsp_opaque.coverage, 0, sizeof(native_bsp_opaque.coverage));
 	}
 	for (unsigned pass = 0; pass < NATIVE_BSP_PASS_COUNT; ++pass)
@@ -144,11 +155,20 @@ static uint16_t native_bsp_sparse_indices[MAXIMUM_RENDERED_ENVIRONMENT_SURFACES 
 
 void structure_render_native_bsp_report(void)
 {
-	if (!native_bsp.count && !native_bsp_opaque.enabled)
+	if (!native_bsp.count && !native_bsp_opaque.enabled && !native_bsp_opaque.mirror_enabled)
 		return;
+	if (native_bsp_opaque.mirror_enabled)
+		fprintf(stderr, "Metal BSP mirror material: native=%u legacy=%u triangles at capture\n",
+			native_bsp_opaque.mirror_triangles, native_bsp_opaque.mirror_legacy_triangles);
 	if (native_bsp_opaque.enabled)
 	{
 		fprintf(stderr, "Metal native opaque: %u triangles at capture\n", native_bsp_opaque.triangles);
+		fprintf(stderr, "Metal BSP fog material: native=%u legacy=%u triangles at capture\n",
+			native_bsp_opaque.fog_triangles, native_bsp_opaque.fog_legacy_triangles);
+		for (unsigned slot = 0; slot < 2; ++slot)
+			fprintf(stderr, "Metal BSP %s material: native=%u legacy=%u triangles at capture\n",
+				slot == 0 ? "reflection-mask" : "reflection", native_bsp_opaque.reflection_triangles[slot],
+				native_bsp_opaque.reflection_legacy_triangles[slot]);
 		for (uint32_t i = 0; i < MAXIMUM_SURFACES_PER_STRUCTURE; ++i)
 		{
 			const typeof(native_bsp_opaque.coverage[0]) *row = &native_bsp_opaque.coverage[i];
@@ -237,6 +257,8 @@ void structure_render_native_bsp_load(const struct structure_bsp *bsp, const voi
 	extern int halo_render_regression_enabled(void);
 	const char *opaque = halo_render_regression_enabled() ? getenv("HALO_METAL_NATIVE_OPAQUE") : NULL;
 	native_bsp_opaque.enabled = opaque && !strcmp(opaque, "1") && !CACHE_FILE_TAGS_ARE_CE();
+	const char *mirror = halo_render_regression_enabled() ? getenv("HALO_METAL_NATIVE_MIRROR") : NULL;
+	native_bsp_opaque.mirror_enabled = mirror && !strcmp(mirror, "1") && !CACHE_FILE_TAGS_ARE_CE();
 
 	/* First cut: only blocks and packed vertices inside the validated BSP
 	   allocation. CE conversions and MCC can have separate allocations. */
@@ -358,7 +380,8 @@ static void native_bsp_select(enum native_bsp_pass pass, const struct structure_
 /* Read authored levels through the map cache, not the D3D texture cache. */
 static gpu_texture native_bsp_bitmap(const struct bitmap_data *bitmap)
 {
-	if (!bitmap || bitmap->type != 0 || bitmap->depth != 1 || bitmap->width <= 0 ||
+	if (!bitmap || (bitmap->type != 0 && bitmap->type != 2) ||
+		(bitmap->type == 2 && bitmap->width != bitmap->height) || bitmap->depth != 1 || bitmap->width <= 0 ||
 		bitmap->height <= 0 || bitmap->width > 1024 || bitmap->height > 1024 ||
 		bitmap->pixels_offset < 0 || bitmap->mipmap_count < 0 || bitmap->mipmap_count > 10)
 		return 0;
@@ -367,6 +390,10 @@ static gpu_texture native_bsp_bitmap(const struct bitmap_data *bitmap)
 	uint32_t texel_bytes = 0;
 	switch (bitmap->format)
 	{
+	case 0: texel = CHUPA_TEXEL_A8; texel_bytes = 1; break;
+	case 1: texel = CHUPA_TEXEL_L8; texel_bytes = 1; break;
+	case 2: texel = CHUPA_TEXEL_AL8; texel_bytes = 1; break;
+	case 3: texel = CHUPA_TEXEL_A8L8; texel_bytes = 2; break;
 	case 6: texel = CHUPA_TEXEL_R5G6B5; texel_bytes = 2; break;
 	case 10: texel = CHUPA_TEXEL_X8R8G8B8; texel_bytes = 4; break;
 	case 11: texel = CHUPA_TEXEL_A8R8G8B8; texel_bytes = 4; break;
@@ -395,45 +422,52 @@ static gpu_texture native_bsp_bitmap(const struct bitmap_data *bitmap)
 		w = w > 1 ? w / 2 : 1;
 		h = h > 1 ? h / 2 : 1;
 	}
-	if (bitmap->pixels_size < (int32_t)bytes)
+	const uint32_t faces = bitmap->type == 2 ? 6 : 1;
+	const uint32_t alignment = D3DTEXTURE_CUBEFACE_ALIGNMENT;
+	const uint32_t face_stride = (bytes + alignment - 1) & ~(alignment - 1);
+	const uint32_t read_bytes = (faces - 1) * face_stride + bytes;
+	if (bitmap->pixels_size < (int32_t)read_bytes)
 		return 0;
-	unsigned char *packed = malloc((bytes + 511) & ~511u);
+	unsigned char *packed = malloc((read_bytes + 511) & ~511u);
 	void *pixels = malloc(width * height * 4);
 	gpu_texture texture = 0;
 	if (packed && pixels)
 	{
 		boolean completed = FALSE;
-		cache_file_read(bitmap->tag_index, bitmap->pixels_offset, bytes, packed, &completed, TRUE);
+		cache_file_read(bitmap->tag_index, bitmap->pixels_offset, read_bytes, packed, &completed, TRUE);
 		while (!*(volatile boolean *)&completed)
 			SwitchToThread();
 		CACHE_FILE_READ_SEEN();
 		const struct gpu_texture_description description = {
-			.type = GPU_TEXTURE_2D, .format = GPU_FORMAT_BGRA8,
+			.type = faces == 6 ? GPU_TEXTURE_CUBE : GPU_TEXTURE_2D, .format = GPU_FORMAT_BGRA8,
 			.width = width, .height = height, .depth = 1, .levels = levels,
 		};
 		if (completed == TRUE)
 			texture = gpu_texture_create(&description);
-		uint32_t offset = 0;
-		w = width;
-		h = height;
-		for (uint32_t i = 0; texture && i < levels; ++i)
+		for (uint32_t face = 0; texture && face < faces; ++face)
 		{
-			uint32_t pixel_bytes = w * h * 4;
-			const struct chupa_texel_layout layout = {texel, w, h, 1, CHUPA_TEXEL_MORTON, 0};
-			bool decoded = bc ?
-				chupa_bc_decode(bc, w, h, 1, packed + offset, sizes[i], pixels, pixel_bytes) :
-				chupa_texel_decode(&layout, packed + offset, sizes[i], bump ? global_vector_palette : NULL,
-					bump ? sizeof(global_vector_palette) : 0, pixels, pixel_bytes);
-			if (!decoded)
+			uint32_t offset = face * face_stride;
+			w = width;
+			h = height;
+			for (uint32_t i = 0; texture && i < levels; ++i)
 			{
-				gpu_texture_destroy(texture);
-				texture = 0;
-				break;
+				uint32_t pixel_bytes = w * h * 4;
+				const struct chupa_texel_layout layout = {texel, w, h, 1, CHUPA_TEXEL_MORTON, 0};
+				bool decoded = bc ? chupa_bc_decode(bc, w, h, 1, packed + offset,
+					sizes[i], pixels, pixel_bytes) : chupa_texel_decode(&layout, packed + offset,
+					sizes[i], bump ? global_vector_palette : NULL,
+					bump ? sizeof(global_vector_palette) : 0, pixels, pixel_bytes);
+				if (!decoded)
+				{
+					gpu_texture_destroy(texture);
+					texture = 0;
+					break;
+				}
+				gpu_texture_upload(texture, face, i, pixels, pixel_bytes);
+				offset += sizes[i];
+				w = w > 1 ? w / 2 : 1;
+				h = h > 1 ? h / 2 : 1;
 			}
-			gpu_texture_upload(texture, 0, i, pixels, pixel_bytes);
-			offset += sizes[i];
-			w = w > 1 ? w / 2 : 1;
-			h = h > 1 ? h / 2 : 1;
 		}
 	}
 	free(pixels);
@@ -452,7 +486,7 @@ static gpu_texture native_bsp_cached_bitmap(const struct bitmap_data *bitmap)
 
 	/* Bound both texture storage and decode work, including failed uploads.
 	 * Eight bytes per top-level pixel bounds the full BGRA8 mip chain. */
-	uint32_t bytes = (uint32_t)bitmap->width * bitmap->height * 8;
+	uint32_t bytes = (uint32_t)bitmap->width * bitmap->height * 8 * (bitmap->type == 2 ? 6 : 1);
 	if (native_bsp_opaque.texture_count == sizeof(native_bsp_opaque.textures) / sizeof(native_bsp_opaque.textures[0]) ||
 		bytes > NATIVE_BSP_BYTE_LIMIT - native_bsp_opaque.texture_bytes)
 		return 0;
@@ -578,6 +612,48 @@ static enum native_opaque_result native_bsp_prepare_opaque(struct native_bsp_mes
 	return NATIVE_OPAQUE_NATIVE;
 }
 
+static void native_bsp_clip_transform(const struct render_frustum *frustum, float clip[4][4])
+{
+	/* Keep the same operation order as the other world passes. */
+	for (unsigned c = 0; c < 4; ++c)
+	{
+		for (unsigned r = 0; r < 4; ++r)
+		{
+			const float *n = frustum->world_to_view.n[r];
+			clip[c][r] = n[0] * frustum->projection_matrix[0][c] +
+				n[1] * frustum->projection_matrix[1][c] + n[2] * frustum->projection_matrix[2][c];
+		}
+		clip[c][3] += frustum->projection_matrix[3][c];
+	}
+}
+
+static bool native_bsp_combined_depth_matches(const struct native_bsp_selection *selection)
+{
+	if (!selection->mesh)
+		return false;
+	const struct native_bsp_opaque_material *opaque = &selection->mesh->opaque;
+	return opaque->draw_window == native_bsp_opaque.window && opaque->draw_buffer == selection->buffer &&
+		opaque->draw_first == selection->first_triangle && opaque->draw_count == selection->triangle_count;
+}
+
+static bool native_bsp_material_indices(const struct native_bsp_selection *selection,
+	uint32_t *first, const uint16_t **streamed)
+{
+	*first = selection->first;
+	*streamed = NULL;
+	if (selection->sparse_surfaces)
+	{
+		const struct native_bsp_mesh *mesh = selection->mesh;
+		if (!halo_bsp_mesh_gather_indices(mesh->cpu_indices, mesh->first_surface, mesh->surface_count,
+			selection->sparse_surfaces, selection->count / 3, native_bsp_sparse_indices,
+			sizeof(native_bsp_sparse_indices) / sizeof(*native_bsp_sparse_indices)))
+			return false;
+		*streamed = native_bsp_sparse_indices;
+		*first = 0;
+	}
+	return true;
+}
+
 static enum native_opaque_result native_bsp_draw_opaque(const struct shader *shader, const struct bitmap_data *lightmap)
 {
 	struct native_bsp_selection *selection = &native_bsp_draw_selection;
@@ -591,8 +667,7 @@ static enum native_opaque_result native_bsp_draw_opaque(const struct shader *sha
 	struct native_bsp_opaque_material *opaque = &mesh->opaque;
 	if (selection->pass == NATIVE_BSP_DIFFUSE)
 	{
-		if (opaque->draw_window == native_bsp_opaque.window && opaque->draw_buffer == selection->buffer &&
-			opaque->draw_first == selection->first_triangle && opaque->draw_count == selection->triangle_count)
+		if (native_bsp_combined_depth_matches(selection))
 			return NATIVE_OPAQUE_NATIVE;
 		return NATIVE_OPAQUE_NO_COMBINED;
 	}
@@ -610,32 +685,14 @@ static enum native_opaque_result native_bsp_draw_opaque(const struct shader *sha
 	const struct render_frustum *frustum = &global_window_parameters.frustum;
 	if (!frustum->projection_valid)
 		return NATIVE_OPAQUE_FRAME;
-	/* Keep the same operation order as the other world passes: the fog
-	 * pass tests depth for equality against the lightmap pass. */
 	float clip[4][4];
-	for (unsigned c = 0; c < 4; ++c)
-	{
-		for (unsigned r = 0; r < 4; ++r)
-		{
-			const float *n = frustum->world_to_view.n[r];
-			clip[c][r] = n[0] * frustum->projection_matrix[0][c] +
-				n[1] * frustum->projection_matrix[1][c] + n[2] * frustum->projection_matrix[2][c];
-		}
-		clip[c][3] += frustum->projection_matrix[3][c];
-	}
+	native_bsp_clip_transform(frustum, clip);
 	const rectangle2d *viewport = &global_window_parameters.camera.viewport_bounds;
 	const float logical_size[2] = {viewport->x1 - viewport->x0, viewport->y1 - viewport->y0};
-	const uint16_t *streamed = NULL;
-	uint32_t first = selection->first;
-	if (selection->sparse_surfaces)
-	{
-		if (!halo_bsp_mesh_gather_indices(mesh->cpu_indices, mesh->first_surface, mesh->surface_count,
-			selection->sparse_surfaces, selection->count / 3, native_bsp_sparse_indices,
-			sizeof(native_bsp_sparse_indices) / sizeof(*native_bsp_sparse_indices)))
-			return NATIVE_OPAQUE_GEOMETRY;
-		streamed = native_bsp_sparse_indices;
-		first = 0;
-	}
+	const uint16_t *streamed;
+	uint32_t first;
+	if (!native_bsp_material_indices(selection, &first, &streamed))
+		return NATIVE_OPAQUE_GEOMETRY;
 	if (!metal_bsp_draw_opaque(mesh->vertices, mesh->indices, first, streamed, selection->count,
 		opaque->base, opaque->light, opaque->detail, opaque->secondary, opaque->micro, opaque->bump,
 		opaque->params, &clip[0][0], logical_size))
@@ -666,6 +723,249 @@ static bool native_bsp_try_opaque(const struct structure_material *material,
 		row->result[pass] = result;
 	}
 	return result == NATIVE_OPAQUE_NATIVE;
+}
+
+struct native_bsp_fog_pass
+{
+	struct metal_bsp_fog params;
+	gpu_texture atmospheric, planar;
+	float clip[4][4], logical_size[2];
+};
+
+static float native_bsp_fog_byte(float value)
+{
+	return (float)(nearbyint((double)PIN(value, 0.0f, 1.0f) * 255.0) / 255.0);
+}
+
+static void native_bsp_fog_parameters(struct metal_bsp_fog *params, const struct render_fog *fog,
+	const struct render_camera *camera)
+{
+	const float range = 1.0f / (fog->atmospheric_maximum_distance - fog->atmospheric_minimum_distance);
+	const float depth = 1.0f / fog->planar_maximum_depth;
+	const float distance = 1.0f / fog->planar_maximum_distance;
+	const float view = dot_product3d((const real_vector3d *)&camera->position, &camera->forward);
+	const float height = plane3d_distance_to_point(&fog->plane, &camera->position);
+	float eye_atmosphere = PIN(height / fog->atmospheric_maximum_distance, 0.0f, 1.0f);
+	const float eye_planar = PIN(-(height / fog->planar_maximum_depth), 0.0f, 1.0f);
+	/* Matches the atmosphere-dominant flag in the legacy environment fog pass. */
+	if (TEST_FLAG(fog->fog_definition_flags, 1))
+		eye_atmosphere = 1.0f;
+	*params = (struct metal_bsp_fog){
+		.coordinates = {
+			{camera->forward.i * range, camera->forward.j * range, camera->forward.k * range,
+				-((fog->atmospheric_minimum_distance + view) * range)},
+			{-fog->plane.n.i * depth, -fog->plane.n.j * depth, -fog->plane.n.k * depth,
+				fog->plane.d * depth},
+			{camera->forward.i * distance, camera->forward.j * distance, camera->forward.k * distance,
+				-(distance * view)},
+		},
+		.atmosphere = {native_bsp_fog_byte(fog->atmospheric_color.red),
+			native_bsp_fog_byte(fog->atmospheric_color.green), native_bsp_fog_byte(fog->atmospheric_color.blue),
+			native_bsp_fog_byte(eye_atmosphere)},
+		.planar = {native_bsp_fog_byte(fog->planar_color.red), native_bsp_fog_byte(fog->planar_color.green),
+			native_bsp_fog_byte(fog->planar_color.blue)},
+		.density = {native_bsp_fog_byte(fog->atmospheric_maximum_density),
+			native_bsp_fog_byte(eye_atmosphere * fog->atmospheric_maximum_density),
+			native_bsp_fog_byte((1.0f - eye_planar) * fog->planar_maximum_density),
+			native_bsp_fog_byte(eye_planar * fog->planar_maximum_density)},
+	};
+}
+
+static bool native_bsp_prepare_fog(struct native_bsp_fog_pass *pass)
+{
+	const struct render_fog *fog = &global_window_parameters.fog;
+	const struct render_camera *camera = &global_window_parameters.camera;
+	const struct render_frustum *frustum = &global_window_parameters.frustum;
+	if (!frustum->projection_valid || !(fog->atmospheric_maximum_distance > 0) ||
+		!(fog->atmospheric_maximum_distance > fog->atmospheric_minimum_distance) ||
+		!(fog->planar_maximum_depth > 0) || !(fog->planar_maximum_distance > 0))
+		return false;
+	const struct game_globals *globals = scenario_get_game_globals();
+	if (!globals || globals->rasterizer_data.count <= 0)
+		return false;
+	const struct game_globals_rasterizer_data *data = TAG_BLOCK_GET_ELEMENT(
+		&globals->rasterizer_data, 0, struct game_globals_rasterizer_data);
+	pass->atmospheric = native_bsp_cached_bitmap(native_bsp_tag_bitmap(&data->atmospheric_fog_density, 0));
+	pass->planar = native_bsp_cached_bitmap(native_bsp_tag_bitmap(&data->planar_fog_density, 0));
+	if (!pass->atmospheric || !pass->planar)
+		return false;
+	native_bsp_fog_parameters(&pass->params, fog, camera);
+	native_bsp_clip_transform(frustum, pass->clip);
+	pass->logical_size[0] = camera->viewport_bounds.x1 - camera->viewport_bounds.x0;
+	pass->logical_size[1] = camera->viewport_bounds.y1 - camera->viewport_bounds.y0;
+	return pass->logical_size[0] > 0 && pass->logical_size[1] > 0;
+}
+
+static bool native_bsp_draw_fog(const struct native_bsp_fog_pass *pass)
+{
+	const struct native_bsp_selection *selection = &native_bsp_draw_selection;
+	/* Depth equality is guaranteed only for the same native opaque selection. */
+	if (!native_bsp_combined_depth_matches(selection))
+		return false;
+	const uint16_t *streamed;
+	uint32_t first;
+	if (!native_bsp_material_indices(selection, &first, &streamed))
+		return false;
+	const struct native_bsp_mesh *mesh = selection->mesh;
+	return metal_bsp_draw_fog(mesh->vertices, mesh->indices, first, streamed, selection->count,
+		pass->atmospheric, pass->planar, &pass->params, &pass->clip[0][0], pass->logical_size);
+}
+
+struct native_bsp_reflection_pass
+{
+	struct metal_bsp_reflection params;
+	gpu_texture light, bump, normalization, reflection;
+};
+
+static bool native_bsp_reflection_textures(struct native_bsp_reflection_pass *pass,
+	const struct shader_environment_properties *env, short permutation, bool mirror)
+{
+	const struct game_globals *globals = scenario_get_game_globals();
+	if (!globals || globals->rasterizer_data.count <= 0)
+		return false;
+	const struct game_globals_rasterizer_data *data = TAG_BLOCK_GET_ELEMENT(
+		&globals->rasterizer_data, 0, struct game_globals_rasterizer_data);
+	if (mirror)
+		pass->reflection = rasterizer_native_bsp_mirror_target();
+	else
+	{
+		const struct bitmap_data *cube = native_bsp_tag_bitmap(&env->reflection.cube_map, permutation);
+		if (!cube || cube->type != 2)
+			return false;
+		pass->reflection = native_bsp_cached_bitmap(cube);
+	}
+	const struct bitmap_data *normal = native_bsp_tag_bitmap(&data->vector_normalization, 0);
+	if (!normal || normal->type != 2)
+		return false;
+	pass->normalization = native_bsp_cached_bitmap(normal);
+	pass->bump = native_bsp_cached_bitmap(native_bsp_material_bitmap(
+		&env->diffuse.bump_map, permutation, NATIVE_BSP_BUMP_MAP));
+	return pass->reflection && pass->normalization && pass->bump;
+}
+
+static bool native_bsp_reflection_parameters(struct metal_bsp_reflection *params,
+	const struct shader_environment_properties *env, const struct shader *shader, bool mirror)
+{
+	const struct render_camera *camera = &global_window_parameters.camera;
+	const real_rgb_color perpendicular = env->specular.view_perpendicular_color;
+	const real_rgb_color parallel = env->specular.view_parallel_color;
+	const bool has_bump = env->diffuse.bump_map.index != NONE;
+	const bool use_mask = TEST_FLAG(env->flags, _shader_environment_bump_map_is_specular_mask_bit);
+	const short mode = env->reflection.type;
+	if (!mirror && (mode < METAL_BSP_REFLECTION_BUMPED || mode > METAL_BSP_REFLECTION_RADIOSITY))
+		return false;
+	*params = (struct metal_bsp_reflection){
+		.eye = {camera->position.x, camera->position.y, camera->position.z},
+		.facing = {2 * native_bsp_fog_byte(0.5f - 0.5f * camera->forward.i) - 1,
+			2 * native_bsp_fog_byte(0.5f - 0.5f * camera->forward.j) - 1,
+			2 * native_bsp_fog_byte(0.5f - 0.5f * camera->forward.k) - 1},
+		.perpendicular = {native_bsp_fog_byte(perpendicular.red), native_bsp_fog_byte(perpendicular.green),
+			native_bsp_fog_byte(perpendicular.blue), native_bsp_fog_byte(env->reflection.view_perpendicular_brightness)},
+		.parallel = {native_bsp_fog_byte(parallel.red), native_bsp_fog_byte(parallel.green),
+			native_bsp_fog_byte(parallel.blue), native_bsp_fog_byte(env->reflection.view_parallel_brightness)},
+		.uv = {env->diffuse.runtime_bump_map_scale.i, env->diffuse.runtime_bump_map_scale.j},
+		.mode = !has_bump || use_mask ? METAL_BSP_REFLECTION_FLAT : mode,
+		.has_bump = has_bump,
+		.mask_with_bump = use_mask,
+	};
+	shader_environment_texture_animation_evaluate(shader, global_frame_parameters.game_time_sec,
+		&params->uv[2], &params->uv[3]);
+	if (mirror)
+	{
+		params->mode = METAL_BSP_REFLECTION_PLANAR;
+		params->eye[0] = -camera->forward.i;
+		params->eye[1] = -camera->forward.j;
+		params->eye[2] = -camera->forward.k;
+	}
+	return true;
+}
+
+static bool native_bsp_draw_reflection(const struct shader_environment_properties *env,
+	const struct shader *shader, bool mask)
+{
+	const struct native_bsp_selection *selection = &native_bsp_draw_selection;
+	const struct render_frustum *frustum = &global_window_parameters.frustum;
+	const bool mirror = selection->pass == NATIVE_BSP_MIRROR;
+	const struct native_bsp_mesh *mesh = selection->mesh;
+	if (!frustum->projection_valid || !mesh || (!mirror && !native_bsp_combined_depth_matches(selection)))
+		return false;
+	struct native_bsp_reflection_pass pass = {0};
+	if (mask)
+	{
+		if (!rasterizer_debug_options.lightmap_filtering_enabled)
+			return false;
+		pass.light = mesh->opaque.light;
+		pass.params.parallel[3] = native_bsp_fog_byte(env->reflection.lightmap_brightness_scale);
+	}
+	else if (!native_bsp_reflection_parameters(&pass.params, env, shader, mirror) ||
+		!native_bsp_reflection_textures(&pass, env, mesh->material->permutation_index, mirror))
+		return false;
+	uint32_t first;
+	const uint16_t *streamed;
+	if (!native_bsp_material_indices(selection, &first, &streamed))
+		return false;
+	const rectangle2d *viewport = &global_window_parameters.camera.viewport_bounds;
+	const float size[2] = {viewport->x1 - viewport->x0, viewport->y1 - viewport->y0};
+	float clip[4][4];
+	native_bsp_clip_transform(frustum, clip);
+	return metal_bsp_draw_reflection(mesh->vertices, mesh->indices, first, streamed, selection->count,
+		pass.light, pass.bump, pass.normalization, pass.reflection, &pass.params, &clip[0][0], size);
+}
+
+static bool native_bsp_try_reflection(const struct structure_material *material,
+	const struct shader *shader, const struct bitmap_data *lightmap, bool mask)
+{
+	if (rasterizer_debug_options.drawing_mode || !rasterizer_debug_options.draw_environment_reflections ||
+		(mask && (!rasterizer_debug_options.draw_environment_reflection_lightmap_masks ||
+			rasterizer_globals.lightmap_mode || !lightmap)))
+		return true;
+	const unsigned slot = mask ? 0 : 1;
+	const uint32_t count = (uint32_t)native_bsp_draw_selection.triangle_count;
+	if (tag_get_group_tag(material->shader.index) != SHADER_ENVIRONMENT_GROUP_TAG)
+	{
+		native_bsp_opaque.reflection_legacy_triangles[slot] += count;
+		return false;
+	}
+	const struct shader_environment_properties *env = &((const struct shader_environment_definition *)shader)->environment;
+	const struct shader_environment_reflection_properties *reflection = &env->reflection;
+	if (!(reflection->view_perpendicular_brightness > 0 || reflection->view_parallel_brightness > 0) ||
+		(mask ? !(reflection->lightmap_brightness_scale < 1) : reflection->cube_map.index == NONE))
+		return true;
+	if (native_bsp_draw_reflection(env, shader, mask))
+	{
+		native_bsp_opaque.reflection_triangles[slot] += count;
+		return true;
+	}
+	native_bsp_opaque.reflection_legacy_triangles[slot] += count;
+	return false;
+}
+
+static bool native_bsp_try_mirror(const struct structure_material *material, const struct shader *shader)
+{
+	if (rasterizer_debug_options.drawing_mode || !rasterizer_debug_options.draw_environment_reflection_mirrors ||
+		!global_window_parameters.has_mirror || global_window_parameters.rasterizer_target != 0)
+		return true;
+	struct native_bsp_selection *selection = &native_bsp_draw_selection;
+	const uint32_t count = (uint32_t)selection->triangle_count;
+	if (tag_get_group_tag(material->shader.index) == SHADER_ENVIRONMENT_GROUP_TAG)
+	{
+		const struct shader_environment_properties *env = &((const struct shader_environment_definition *)shader)->environment;
+		const struct shader_environment_reflection_properties *reflection = &env->reflection;
+		enum { reflection_dynamic_mirror_bit = 0 };
+		if ((!TEST_FLAG(reflection->flags, reflection_dynamic_mirror_bit) &&
+			structure_render_native_bsp_fixture() != NATIVE_BSP_FIXTURE_MIRROR) ||
+			!(reflection->view_perpendicular_brightness > 0 || reflection->view_parallel_brightness > 0))
+			return true;
+		if (native_bsp_draw_reflection(env, shader, false))
+		{
+			native_bsp_opaque.mirror_triangles += count;
+			selection->requested = true;
+			selection->result = selection->sparse_surfaces ? NATIVE_BSP_STREAMED : NATIVE_BSP_ENCODED;
+			return true;
+		}
+	}
+	native_bsp_opaque.mirror_legacy_triangles += count;
+	return false;
 }
 
 static void native_bsp_record(const struct native_bsp_selection *selection)
@@ -768,3 +1068,4 @@ bool structure_render_native_bsp_draw(const struct vertex_buffer *vertices,
 	native_bsp_record(&selection);
 	return drawn;
 }
+#endif /* HALO_NATIVE_BSP_RUNTIME_IMPLEMENTATION */

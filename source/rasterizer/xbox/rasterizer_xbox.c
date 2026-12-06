@@ -420,6 +420,10 @@ symbols in this file:
 #include "rasterizer_xbox_vertex_shaders.h"
 
 #include "plasma_model_shader.h" /* port: port/linux/game/plasma_lighting.c */
+#ifdef HALO_MACOS_METAL_EXPERIMENTAL
+#include "structures/native_bsp_runtime.h"
+#include "xgpu.h"
+#endif
 
 /* ---------- constants */
 
@@ -1449,6 +1453,22 @@ boolean rasterizer_set_texture_non_blocking(
 	}
 	return FALSE;
 }
+
+#ifdef HALO_MACOS_METAL_EXPERIMENTAL
+uint32_t rasterizer_native_bsp_mirror_target(void)
+{
+	if (!global_d3d_texture_render_secondary || !global_d3d_texture_render_secondary->Data)
+		return 0;
+	const struct xgpu_render_target *target =
+		xgpu_render_target_find(global_d3d_texture_render_secondary->Data);
+	/* Shader 51 projects to the secondary target's full 320x240 logical extent. */
+	if (!target || !target->written || target->sample_count > 1 || target->foveated_eye ||
+		target->width != RASTERIZER_TARGET_RENDER_SECONDARY_WIDTH ||
+		target->height != RASTERIZER_TARGET_RENDER_SECONDARY_HEIGHT)
+		return 0;
+	return target->texture;
+}
+#endif
 
 void rasterizer_set_target_as_texture(
 	short stage,

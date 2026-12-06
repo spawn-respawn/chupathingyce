@@ -19,7 +19,44 @@ static id<MTLTexture> material_texture(id<MTLDevice> device, const unsigned char
     return texture;
 }
 
-static BOOL render_and_check(id<MTLDevice> device, HaloMetalBspOpaque *material)
+static id<MTLTexture> solid_cube(id<MTLDevice> device, const unsigned char rgba[4])
+{
+    MTLTextureDescriptor *description = [MTLTextureDescriptor
+        textureCubeDescriptorWithPixelFormat:MTLPixelFormatRGBA8Unorm size:1 mipmapped:NO];
+    description.storageMode = MTLStorageModeShared;
+    description.usage = MTLTextureUsageShaderRead;
+    id<MTLTexture> texture = [device newTextureWithDescriptor:description];
+    for (NSUInteger face = 0; face < 6; ++face)
+        [texture replaceRegion:MTLRegionMake2D(0,0,1,1) mipmapLevel:0 slice:face
+            withBytes:rgba bytesPerRow:4 bytesPerImage:4];
+    return texture;
+}
+
+enum smoke_pass { SMOKE_OPAQUE, SMOKE_FOG, SMOKE_REFLECTION, SMOKE_MIRROR };
+
+static BOOL draw_reflection(id<MTLDevice> device, HaloMetalBspOpaque *material,
+    id<MTLRenderCommandEncoder> render, id<MTLBuffer> vertices, id<MTLBuffer> indices,
+    const float clip[16], BOOL mirror)
+{
+    id<MTLTexture> light = material_texture(device, (const unsigned char[]){128,0,0,255, 128,0,0,255});
+    id<MTLTexture> normal = solid_cube(device, (const unsigned char[]){128,128,255,255});
+    id<MTLTexture> source = mirror ?
+        material_texture(device, (const unsigned char[]){0,0,0,255, 0,0,128,255}) :
+        solid_cube(device, (const unsigned char[]){0,0,64,255});
+    if (!light || !normal || !source) return NO;
+    const struct metal_bsp_reflection mask = {.parallel = {0,0,0,0.5f}};
+    const struct metal_bsp_reflection reflection = {
+        .eye = {0,0,1}, .facing = {0,0,1}, .perpendicular = {1,1,1,1},
+        .parallel = {1,1,1,1}, .mode = mirror ? METAL_BSP_REFLECTION_PLANAR : METAL_BSP_REFLECTION_FLAT,
+    };
+    const float viewport[4] = {0};
+    return [material drawReflection:render vertices:vertices indices:indices firstIndex:0 indexCount:3
+        lightmap:light bump:nil normalization:nil reflection:nil parameters:&mask clipFromWorld:clip viewportScale:viewport] &&
+        [material drawReflection:render vertices:vertices indices:indices firstIndex:0 indexCount:3
+        lightmap:nil bump:light normalization:normal reflection:source parameters:&reflection clipFromWorld:clip viewportScale:viewport];
+}
+
+static BOOL render_and_check(id<MTLDevice> device, HaloMetalBspOpaque *material, enum smoke_pass effect)
 {
     /* A synthetic normalized BSP material: vertex zero is unused and the
        selected surface is not the first in the BSP. All UVs are (0.25, 0.5).
@@ -30,9 +67,9 @@ static BOOL render_and_check(id<MTLDevice> device, HaloMetalBspOpaque *material)
     } payload = {
         .environment = {
             {0},
-            {0xbf800000, 0xbf800000, 0, 0, 0, 0, 0x3e800000, 0x3f000000},
-            {0x40400000, 0xbf800000, 0, 0, 0, 0, 0x3e800000, 0x3f000000},
-            {0xbf800000, 0x40400000, 0, 0, 0, 0, 0x3e800000, 0x3f000000},
+            {0xbf800000, 0xbf800000, 0, 0x7fc00000, 0, 0, 0x3e800000, 0x3f000000},
+            {0x40400000, 0xbf800000, 0, 0x7fc00000, 0, 0, 0x3e800000, 0x3f000000},
+            {0xbf800000, 0x40400000, 0, 0x7fc00000, 0, 0, 0x3e800000, 0x3f000000},
         },
         /* Lightmap u near 0.75 selects the other texel. */
         .lightmap = {{0,0}, {0,0x3fff5fff}, {0,0x3fff5fff}, {0,0x3fff5fff}},
@@ -90,6 +127,25 @@ static BOOL render_and_check(id<MTLDevice> device, HaloMetalBspOpaque *material)
     drawn = drawn && [material draw:render vertices:vertex_buffer indices:index_buffer firstIndex:0
         indexCount:3 baseTexture:light lightmap:base detail:nil secondary:nil micro:nil bump:nil materialParams:NULL
         clipFromWorld:clip viewportScale:NULL];
+    if (effect == SMOKE_FOG) {
+        const struct metal_bsp_fog fog = {
+            .atmosphere = {1, 0, 0, 0}, .planar = {0, 0, 1, 0}, .density = {0.5f, 0, 0.25f, 0},
+        };
+        const float viewport[4] = {0};
+        /* Even a nearer triangle must not fog the surface unless depth matches. */
+        const float depths[] = {0.125f, 0.25f};
+        for (unsigned i = 0; i < 2; ++i) {
+            clip[14] = depths[i];
+            drawn = drawn && [material drawFog:render vertices:vertex_buffer indices:index_buffer
+                firstIndex:0 indexCount:3 atmospheric:base planar:light parameters:&fog
+                clipFromWorld:clip viewportScale:viewport];
+        }
+    }
+    if (effect == SMOKE_REFLECTION || effect == SMOKE_MIRROR) {
+        clip[14] = 0.25f;
+        drawn = drawn && draw_reflection(device, material, render, vertex_buffer, index_buffer,
+            clip, effect == SMOKE_MIRROR);
+    }
     [render endEncoding];
     if (!drawn) return NO;
     id<MTLBlitCommandEncoder> blit = [command blitCommandEncoder];
@@ -118,9 +174,15 @@ static BOOL render_and_check(id<MTLDevice> device, HaloMetalBspOpaque *material)
         return NO;
     }
     const unsigned char *pixel = bytes + 8 * row_bytes + 8 * 4;
-    if (pixel[0] < 190 || pixel[0] > 192 || pixel[1] < 127 ||
-        pixel[1] > 129 || pixel[2] < 63 || pixel[2] > 65 || pixel[3] != 255) {
-        fprintf(stderr, "Metal readback did not match the rendered color\n");
+    /* Fog combines 50% atmosphere and 25% planar, leaving 37.5% of the background. */
+    /* A red lightmap of 128 gives alpha 160; 40 of the cube's 64 blue levels are added. */
+    /* The mirror projects U=0.53125, sampling blue=72 instead of the mesh UV's blue=0. */
+    const int expected[][4] = {{192,128,64,255}, {136,48,120,255}, {232,128,64,160}, {237,128,64,160}};
+    const int *bgra = expected[effect];
+    if (abs(pixel[0] - bgra[0]) > 1 || abs(pixel[1] - bgra[1]) > 1 ||
+        abs(pixel[2] - bgra[2]) > 1 || abs(pixel[3] - bgra[3]) > 1) {
+        fprintf(stderr, "Metal readback did not match effect %d: BGRA=%u,%u,%u,%u\n",
+            effect, pixel[0], pixel[1], pixel[2], pixel[3]);
         return NO;
     }
     return YES;
@@ -142,8 +204,11 @@ int main(void)
                 error ? error.description.UTF8String : "invalid configuration");
             return 1;
         }
-        if (!render_and_check(device, material)) return 1;
-        printf("Metal smoke test passed on %s (lightmapped BSP material, depth, GPU readback)\n",
+        if (!render_and_check(device, material, SMOKE_OPAQUE) ||
+            !render_and_check(device, material, SMOKE_FOG) ||
+            !render_and_check(device, material, SMOKE_REFLECTION) ||
+            !render_and_check(device, material, SMOKE_MIRROR)) return 1;
+        printf("Metal smoke test passed on %s (lightmapped BSP, fog, reflection, mirror, depth, GPU readback)\n",
             device.name.UTF8String);
         return 0;
     }

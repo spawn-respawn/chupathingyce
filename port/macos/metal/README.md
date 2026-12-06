@@ -211,12 +211,13 @@ ninja macos-metal-smoke
 build/macos/metal-smoke
 ```
 
-The smoke-test target exists only with `--macos-metal`. It is separate from the
-game and exercises a D3D8-free opaque lightmapped material: compile synthetic
-BSP geometry with [Halo's native mesh compiler](../../../games/halo/structures/native_bsp_mesh.h),
-upload native vertex, index, base-color, and lightmap resources, and verify
-the handwritten MSL result and depth write by reading back the pixels. The
-probe does not link the Xbox graphics adapter or require game files.
+The smoke-test target exists only with `--macos-metal`. It compiles synthetic
+BSP geometry with [Halo's native mesh compiler](../../../games/halo/structures/native_bsp_mesh.h)
+and verifies the handwritten MSL lightmap, fog, and reflection materials by
+reading back pixels. It checks depth equality and fog blending, and verifies
+that the reflection mask writes only alpha and the cubemap reflection reads
+that alpha when adding RGB. The probe does not link the Xbox graphics adapter
+or require game files.
 
 ### Opt-in native BSP geometry in gameplay
 
@@ -247,10 +248,13 @@ reflection mask, reflection, fog, dynamic light, shadow, and transparent
 triangles. Use `--case gameplay-mirror --case gameplay-fog-screen` for
 synthetic effect fixtures on Damnation and Blood Gulch. The mirror fixture
 supplies a plane and uses reflective BSP materials with the real secondary
-render target; the fog-screen fixture supplies fixed density and texture
-phases. Neither edits map tags. Both compare native and legacy draws of the
-same fixture and require native effect triangles with zero fallback at
-capture. The log reports persistent and streamed triangles per pass.
+render target. The runner enables `HALO_METAL_NATIVE_MIRROR=1` only for the
+native capture and requires native mirror material draws with zero fallback.
+The planar compositor projects the reflected-camera image onto the BSP,
+tests against the primary depth, and adds RGB using destination alpha.
+It does not change the reflected-camera render itself. The fog-screen
+fixture supplies fixed density and texture phases and checks native geometry
+coverage. Neither fixture edits map tags.
 
 ### Stock Blood Gulch opaque material preview
 
@@ -258,18 +262,25 @@ Run the same comparison with `--case gameplay-native-opaque`. The runner
 enables `HALO_METAL_NATIVE_OPAQUE=1` only for the native capture and requires
 all 2,084 opaque triangles visible at the stock tick-180 camera to use the
 combined handwritten-MSL material, with zero legacy lightmap or diffuse
-submissions. Image thresholds are unchanged. The preview selects materials
-by tag properties and bitmap formats, not by name. It reads the authored
+submissions. It also requires 2,084 native fog triangles and 495 triangles
+in each of the reflection mask and cubemap reflection passes, with zero
+legacy material fallback in those passes. Image thresholds are unchanged.
+The preview selects materials by tag properties and bitmap formats, not by name. It reads the authored
 base, primary and secondary detail, micro-detail, bump, and lightmap through
 the map cache, with stock mip limits and trilinear sampling. Missing maps
 use the 2D default texture slots in the game globals. The terrain blends
 detail maps by base alpha. The shader normalizes the incident vector directly
 instead of sampling the legacy normalization cube.
-The preview uses the logical viewport for the half-pixel offset so the existing
-fog pass can depth-match it. The capture reports the native or fallback result
-and triangle count per chunk for both passes. Other cameras, maps, and
-material variants are not covered by this fixture. Other passes still use
-legacy material setup. Ordinary gameplay never enables the preview.
+The native atmospheric/planar fog pass reads the authored density textures,
+shares the opaque clip transform for depth equality, and blends only RGB.
+The native reflection mask modulates destination alpha using the lightmap;
+the cubemap pass uses that alpha to add the authored environment reflection
+without changing it. Both test against the same native opaque depth. Legacy
+setup runs when a chunk needs fallback, such as when matching native depth is
+unavailable or MSAA is active. Other cameras, maps, and material variants are
+not covered by this fixture. Shadow receivers, transparent passes, and the
+separate fog-screen effect still use legacy material setup. Ordinary gameplay
+never enables the material previews.
 
 ### Automated image regression
 

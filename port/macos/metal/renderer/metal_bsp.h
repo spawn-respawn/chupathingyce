@@ -3,6 +3,7 @@
 #define HALO_METAL_BSP_H
 #include <stdbool.h>
 #include "gpu.h"
+#include "metal_bsp_opaque.h"
 
 gpu_buffer metal_bsp_buffer_create(const void *data, uint32_t bytes);
 void metal_bsp_buffer_destroy(gpu_buffer buffer);
@@ -22,4 +23,12 @@ bool metal_bsp_draw_opaque(gpu_buffer vertices, gpu_buffer indices, uint32_t fir
 	const uint16_t *streamed_indices, uint32_t index_count, gpu_texture base, gpu_texture light,
 	gpu_texture detail, gpu_texture secondary, gpu_texture micro, gpu_texture bump, const float params[16], const float clip[16],
 	const float logical_size[2]);
+bool metal_bsp_draw_fog(gpu_buffer vertices, gpu_buffer indices, uint32_t first_index,
+	const uint16_t *streamed_indices, uint32_t index_count, gpu_texture atmospheric,
+	gpu_texture planar, const struct metal_bsp_fog *fog, const float clip[16],
+	const float logical_size[2]);
+bool metal_bsp_draw_reflection(gpu_buffer vertices, gpu_buffer indices, uint32_t first_index,
+	const uint16_t *streamed_indices, uint32_t index_count, gpu_texture lightmap,
+	gpu_texture bump, gpu_texture normalization, gpu_texture reflection,
+	const struct metal_bsp_reflection *params, const float clip[16], const float logical_size[2]);
 #endif

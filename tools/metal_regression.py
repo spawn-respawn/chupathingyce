@@ -110,6 +110,7 @@ def capture(case: Case, renderer: str, app: Path, data: Path, output: Path, seco
     overrides = {
         "HALO_METAL_NATIVE_BSP": "1" if native_bsp else "0",
         "HALO_METAL_BSP_FIXTURE": case.bsp_fixture,
+        "HALO_METAL_NATIVE_MIRROR": "1" if native_bsp and case.bsp_fixture == "mirror" else "0",
         "HALO_METAL_NATIVE_OPAQUE": "1" if native_bsp and case.opaque_triangles else "0",
         "HALO_RENDER_REGRESSION": "1", "HALO_DISPLAY_MODE": "windowed", "HALO_WINDOW_SIZE": "640x480",
         "HALO_RESOLUTION_SCALING": "native", "HALO_TEST_INPUT": "", "HALO_NETWORK_TEST": "" if case.menu else f"host:{case.map_name}",
@@ -141,6 +142,12 @@ def capture(case: Case, renderer: str, app: Path, data: Path, output: Path, seco
         camera = positions[-1]
     tick = 30 if case.menu else 180
     before_capture = log.split(f"renderer regression capture tick {tick}", 1)[0]
+    if native_bsp and case.bsp_fixture == "mirror":
+        mirrors = re.findall(r"^Metal BSP mirror material: native=(\d+) legacy=(\d+) triangles at capture$",
+                             before_capture, re.M)
+        if len(mirrors) != 1 or not int(mirrors[0][0]) or mirrors[0][1] != "0":
+            raise ValueError(f"{case.name}/{renderer}: expected native mirror material with zero legacy fallback "
+                             f"(see {folder / 'run.log'})")
     if native_bsp and case.opaque_triangles:
         opaque = re.findall(r"Metal native opaque: (\d+) triangles at capture", before_capture)
         rows = re.findall(
@@ -154,6 +161,13 @@ def capture(case: Case, renderer: str, app: Path, data: Path, output: Path, seco
                 or sum(int(row[3]) for row in rows) != case.opaque_triangles):
             raise ValueError(f"{case.name}/{renderer}: expected all {case.opaque_triangles} triangles to use "
                              f"the combined native material without fallback (see {folder / 'run.log'})")
+        # Stock Blood Gulch reaches both reflection passes on the same 495 triangles.
+        for pass_name, count in (("fog", case.opaque_triangles), ("reflection-mask", 495), ("reflection", 495)):
+            coverage = re.findall(rf"^Metal BSP {pass_name} material: native=(\d+) legacy=(\d+) triangles at capture$",
+                                  before_capture, re.M)
+            if coverage != [(str(count), "0")]:
+                raise ValueError(f"{case.name}/{renderer}: expected {count} native {pass_name} material triangles "
+                                 f"and zero legacy {pass_name} triangles (see {folder / 'run.log'})")
     if native_bsp and not case.menu:
         for pass_name in ("lightmap", "diffuse", *case.extra_native_passes):
             if case.opaque_triangles and pass_name in ("lightmap", "diffuse"):
