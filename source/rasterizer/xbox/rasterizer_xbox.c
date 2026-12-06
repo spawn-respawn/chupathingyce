@@ -421,6 +421,7 @@ symbols in this file:
 
 #include "plasma_model_shader.h" /* port: port/linux/game/plasma_lighting.c */
 #ifdef HALO_MACOS_METAL_EXPERIMENTAL
+#include <stdbool.h>
 #include "structures/native_bsp_runtime.h"
 #include "xgpu.h"
 #endif
@@ -1467,6 +1468,26 @@ uint32_t rasterizer_native_bsp_mirror_target(void)
 		target->height != RASTERIZER_TARGET_RENDER_SECONDARY_HEIGHT)
 		return 0;
 	return target->texture;
+}
+
+uint32_t rasterizer_native_bsp_shadow_target(bool convolved)
+{
+	const D3DTexture *texture = convolved ? global_d3d_texture_shadow_secondary :
+		global_d3d_texture_shadow_primary;
+	if (!texture || !texture->Data)
+		return 0;
+	const struct xgpu_render_target *target = xgpu_render_target_find(texture->Data);
+	if (!target || !target->written || target->sample_count > 1 || target->foveated_eye)
+		return 0;
+	return target->texture;
+}
+
+uint32_t rasterizer_native_bsp_water_ripples(short levels)
+{
+	if (levels < 0 || levels > RASTERIZER_TARGET_WATER_MAX_MIPMAP_LEVELS)
+		return 0;
+	return xgpu_bsp_water_ripples((const D3DBaseTexture *)global_d3d_texture_water,
+		levels ? levels : RASTERIZER_TARGET_WATER_MAX_MIPMAP_LEVELS);
 }
 #endif
 

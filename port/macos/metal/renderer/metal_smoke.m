@@ -32,7 +32,60 @@ static id<MTLTexture> solid_cube(id<MTLDevice> device, const unsigned char rgba[
     return texture;
 }
 
-enum smoke_pass { SMOKE_OPAQUE, SMOKE_FOG, SMOKE_REFLECTION, SMOKE_MIRROR };
+enum smoke_pass { SMOKE_OPAQUE, SMOKE_FOG, SMOKE_REFLECTION, SMOKE_MIRROR,
+    SMOKE_SHADOW, SMOKE_STENCIL_REJECT, SMOKE_ADDITIVE, SMOKE_SHIELD, SMOKE_WATER };
+
+static BOOL draw_water(id<MTLDevice> device, HaloMetalBspOpaque *material,
+    id<MTLRenderCommandEncoder> render, id<MTLBuffer> vertices, id<MTLBuffer> indices,
+    const float clip[16])
+{
+    id<MTLTexture> base = material_texture(device, (const unsigned char[]){128,128,128,128, 128,128,128,128});
+    id<MTLTexture> ripple = material_texture(device, (const unsigned char[]){128,128,255,255, 128,128,255,255});
+    id<MTLTexture> normal = solid_cube(device, (const unsigned char[]){128,128,255,255});
+    id<MTLTexture> reflected = solid_cube(device, (const unsigned char[]){128,0,0,255});
+    const struct metal_bsp_water params = {
+        .eye = {0,0,1}, .tint = {1,1,1}, .opacity = {0.5f,0.5f},
+        .alpha_mask = 1, .background = 1,
+    };
+    const float viewport[4] = {0};
+    return [material drawWater:render vertices:vertices indices:indices firstIndex:0 indexCount:3
+        base:base ripple:ripple normal:normal reflection:reflected parameters:&params
+        clipFromWorld:clip viewportScale:viewport];
+}
+
+static BOOL draw_additive(id<MTLDevice> device, HaloMetalBspOpaque *material,
+    id<MTLRenderCommandEncoder> render, id<MTLBuffer> vertices, id<MTLBuffer> indices,
+    const float clip[16], BOOL shield)
+{
+    id<MTLTexture> a = material_texture(device, (const unsigned char[]){128,0,0,128, 128,0,0,128});
+    id<MTLTexture> d = material_texture(device, (const unsigned char[]){48,0,32,0, 48,0,32,0});
+    id<MTLSamplerState> sampler = [device newSamplerStateWithDescriptor:[MTLSamplerDescriptor new]];
+    id<MTLTexture> maps[] = {a, a, a, d};
+    id<MTLSamplerState> samplers[] = {sampler, sampler, sampler, sampler};
+    const struct metal_bsp_additive params = {.weight = {0,0,0,0.5f}, .shield = {shield,0,1,0}};
+    const float viewport[4] = {0};
+    return [material drawAdditive:render vertices:vertices indices:indices firstIndex:0 indexCount:3
+        maps:maps samplers:samplers parameters:&params clipFromWorld:clip viewportScale:viewport];
+}
+
+static BOOL draw_shadow(id<MTLDevice> device, HaloMetalBspOpaque *material,
+    id<MTLRenderCommandEncoder> render, id<MTLBuffer> vertices, id<MTLBuffer> indices, float clip[16])
+{
+    id<MTLTexture> map = material_texture(device, (const unsigned char[]){128,0,0,255, 128,0,0,255});
+    id<MTLTexture> fade = material_texture(device, (const unsigned char[]){0,0,0,255, 0,0,0,255});
+    if (!map || !fade) return NO;
+    const struct metal_bsp_shadow params = {
+        .projection = {{0,0,0,0.5f}, {0,0,0,0.5f}, {0}, {0}, {0,0,-1,0}},
+    };
+    const float viewport[4] = {0}, depths[] = {0.125f, 0.25f};
+    for (unsigned i = 0; i < 2; ++i) {
+        clip[14] = depths[i];
+        if (![material drawShadow:render vertices:vertices indices:indices firstIndex:0 indexCount:3
+            shadowMap:map cornerFade:fade rejectStencil:YES parameters:&params clipFromWorld:clip
+            viewportScale:viewport]) return NO;
+    }
+    return YES;
+}
 
 static BOOL draw_reflection(id<MTLDevice> device, HaloMetalBspOpaque *material,
     id<MTLRenderCommandEncoder> render, id<MTLBuffer> vertices, id<MTLBuffer> indices,
@@ -97,7 +150,7 @@ static BOOL render_and_check(id<MTLDevice> device, HaloMetalBspOpaque *material,
     description.storageMode = MTLStorageModePrivate;
     description.usage = MTLTextureUsageRenderTarget;
     id<MTLTexture> texture = [device newTextureWithDescriptor:description];
-    description.pixelFormat = MTLPixelFormatDepth32Float;
+    description.pixelFormat = MTLPixelFormatDepth32Float_Stencil8;
     id<MTLTexture> depth = [device newTextureWithDescriptor:description];
     id<MTLTexture> base = material_texture(device, (const unsigned char[]){128,128,192,255, 255,0,255,255});
     id<MTLTexture> light = material_texture(device, (const unsigned char[]){0,255,0,255, 128,255,255,255});
@@ -116,6 +169,9 @@ static BOOL render_and_check(id<MTLDevice> device, HaloMetalBspOpaque *material,
     pass.depthAttachment.texture = depth;
     pass.depthAttachment.loadAction = MTLLoadActionClear;
     pass.depthAttachment.clearDepth = 1.0;
+    pass.stencilAttachment.texture = depth;
+    pass.stencilAttachment.loadAction = MTLLoadActionClear;
+    pass.stencilAttachment.clearStencil = effect == SMOKE_STENCIL_REJECT ? 1 : 2;
     id<MTLRenderCommandEncoder> render = [command renderCommandEncoderWithDescriptor:pass];
     if (!render) return NO;
     float clip[16] = {1,0,0,0, 0,1,0,0, 0,0,1,0, 0,0,0.25f,1};
@@ -145,6 +201,17 @@ static BOOL render_and_check(id<MTLDevice> device, HaloMetalBspOpaque *material,
         clip[14] = 0.25f;
         drawn = drawn && draw_reflection(device, material, render, vertex_buffer, index_buffer,
             clip, effect == SMOKE_MIRROR);
+    }
+    if (effect == SMOKE_SHADOW || effect == SMOKE_STENCIL_REJECT)
+        drawn = drawn && draw_shadow(device, material, render, vertex_buffer, index_buffer, clip);
+    if (effect == SMOKE_ADDITIVE || effect == SMOKE_SHIELD) {
+        clip[14] = 0.25f;
+        drawn = drawn && draw_additive(device, material, render, vertex_buffer, index_buffer,
+            clip, effect == SMOKE_SHIELD);
+    }
+    if (effect == SMOKE_WATER) {
+        clip[14] = 0.25f;
+        drawn = drawn && draw_water(device, material, render, vertex_buffer, index_buffer, clip);
     }
     [render endEncoding];
     if (!drawn) return NO;
@@ -177,7 +244,14 @@ static BOOL render_and_check(id<MTLDevice> device, HaloMetalBspOpaque *material,
     /* Fog combines 50% atmosphere and 25% planar, leaving 37.5% of the background. */
     /* A red lightmap of 128 gives alpha 160; 40 of the cube's 64 blue levels are added. */
     /* The mirror projects U=0.53125, sampling blue=72 instead of the mesh UV's blue=0. */
-    const int expected[][4] = {{192,128,64,255}, {136,48,120,255}, {232,128,64,160}, {237,128,64,160}};
+    /* Only matching depth and clear stencil bit zero permit the 50% red and alpha blend. */
+    const int expected[][4] = {
+        {192,128,64,255}, {136,48,120,255}, {232,128,64,160},
+        {237,128,64,160}, {192,128,32,127}, {192,128,64,255},
+        {192,128,128,255}, {208,128,88,255},
+        /* Half background RGB plus the red reflection at quarter opacity. */
+        {96,64,64,64},
+    };
     const int *bgra = expected[effect];
     if (abs(pixel[0] - bgra[0]) > 1 || abs(pixel[1] - bgra[1]) > 1 ||
         abs(pixel[2] - bgra[2]) > 1 || abs(pixel[3] - bgra[3]) > 1) {
@@ -198,7 +272,7 @@ int main(void)
         }
         NSError *error = nil;
         HaloMetalBspOpaque *material = [[HaloMetalBspOpaque alloc] initWithDevice:device
-            colorFormat:MTLPixelFormatBGRA8Unorm depthFormat:MTLPixelFormatDepth32Float sampleCount:1 reversedDepth:NO error:&error];
+            colorFormat:MTLPixelFormatBGRA8Unorm depthFormat:MTLPixelFormatDepth32Float_Stencil8 sampleCount:1 reversedDepth:NO error:&error];
         if (!material) {
             fprintf(stderr, "Native BSP material pipeline creation failed: %s\n",
                 error ? error.description.UTF8String : "invalid configuration");
@@ -207,8 +281,13 @@ int main(void)
         if (!render_and_check(device, material, SMOKE_OPAQUE) ||
             !render_and_check(device, material, SMOKE_FOG) ||
             !render_and_check(device, material, SMOKE_REFLECTION) ||
-            !render_and_check(device, material, SMOKE_MIRROR)) return 1;
-        printf("Metal smoke test passed on %s (lightmapped BSP, fog, reflection, mirror, depth, GPU readback)\n",
+            !render_and_check(device, material, SMOKE_MIRROR) ||
+            !render_and_check(device, material, SMOKE_SHADOW) ||
+            !render_and_check(device, material, SMOKE_STENCIL_REJECT) ||
+            !render_and_check(device, material, SMOKE_ADDITIVE) ||
+            !render_and_check(device, material, SMOKE_SHIELD) ||
+            !render_and_check(device, material, SMOKE_WATER)) return 1;
+        printf("Metal smoke test passed on %s (BSP materials, shadow stencil, depth, GPU readback)\n",
             device.name.UTF8String);
         return 0;
     }

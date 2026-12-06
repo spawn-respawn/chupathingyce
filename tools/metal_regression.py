@@ -46,6 +46,7 @@ class Case:
     extra_native_passes: tuple[str, ...] = ()
     bsp_fixture: str = ""
     opaque_triangles: int = 0
+    water_triangles: int = 0
 
 
 SPECULAR_CASE = Case("gameplay-specular", map_name="damnation",
@@ -59,6 +60,7 @@ BSP_CASES = (
     Case("gameplay-native-opaque", opaque_triangles=2084),
     Case("gameplay-mirror", map_name="damnation", extra_native_passes=("mirror",), bsp_fixture="mirror"),
     Case("gameplay-fog-screen", extra_native_passes=("fog-screen",), bsp_fixture="fog-screen"),
+    Case("gameplay-water", map_name="beavercreek", water_triangles=9),
 )
 
 
@@ -111,6 +113,7 @@ def capture(case: Case, renderer: str, app: Path, data: Path, output: Path, seco
         "HALO_METAL_NATIVE_BSP": "1" if native_bsp else "0",
         "HALO_METAL_BSP_FIXTURE": case.bsp_fixture,
         "HALO_METAL_NATIVE_MIRROR": "1" if native_bsp and case.bsp_fixture == "mirror" else "0",
+        "HALO_METAL_NATIVE_WATER": "1" if native_bsp and case.water_triangles else "0",
         "HALO_METAL_NATIVE_OPAQUE": "1" if native_bsp and case.opaque_triangles else "0",
         "HALO_RENDER_REGRESSION": "1", "HALO_DISPLAY_MODE": "windowed", "HALO_WINDOW_SIZE": "640x480",
         "HALO_RESOLUTION_SCALING": "native", "HALO_TEST_INPUT": "", "HALO_NETWORK_TEST": "" if case.menu else f"host:{case.map_name}",
@@ -148,6 +151,13 @@ def capture(case: Case, renderer: str, app: Path, data: Path, output: Path, seco
         if len(mirrors) != 1 or not int(mirrors[0][0]) or mirrors[0][1] != "0":
             raise ValueError(f"{case.name}/{renderer}: expected native mirror material with zero legacy fallback "
                              f"(see {folder / 'run.log'})")
+    if native_bsp and case.water_triangles:
+        water = re.findall(r"^Metal BSP water material: native=(\d+) legacy=(\d+) triangles at capture$",
+                           before_capture, re.M)
+        if water != [(str(case.water_triangles), "0")]:
+            raise ValueError(f"{case.name}/{renderer}: expected {case.water_triangles} native water triangles "
+                             f"and zero legacy water triangles "
+                             f"(see {folder / 'run.log'})")
     if native_bsp and case.opaque_triangles:
         opaque = re.findall(r"Metal native opaque: (\d+) triangles at capture", before_capture)
         rows = re.findall(
@@ -162,7 +172,8 @@ def capture(case: Case, renderer: str, app: Path, data: Path, output: Path, seco
             raise ValueError(f"{case.name}/{renderer}: expected all {case.opaque_triangles} triangles to use "
                              f"the combined native material without fallback (see {folder / 'run.log'})")
         # Stock Blood Gulch reaches both reflection passes on the same 495 triangles.
-        for pass_name, count in (("fog", case.opaque_triangles), ("reflection-mask", 495), ("reflection", 495)):
+        for pass_name, count in (("fog", case.opaque_triangles), ("reflection-mask", 495),
+                                 ("reflection", 495), ("shadow", 588), ("transparent", 92)):
             coverage = re.findall(rf"^Metal BSP {pass_name} material: native=(\d+) legacy=(\d+) triangles at capture$",
                                   before_capture, re.M)
             if coverage != [(str(count), "0")]:

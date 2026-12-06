@@ -89,6 +89,10 @@ symbols in this file:
 #include "rasterizer/xbox/rasterizer_xbox.h"
 #include "rasterizer/xbox/rasterizer_xbox_pixel_shader.h"
 #include "rasterizer/xbox/rasterizer_xbox_draw_primitives.h"
+#ifdef HALO_MACOS_METAL_EXPERIMENTAL
+#include "structures/native_bsp_runtime.h"
+#include "metal_bsp_opaque.h"
+#endif
 #ifdef HALO_64BIT
 #include "rasterizer/rasterizer_model_types.h"
 #endif
@@ -575,6 +579,68 @@ void _rasterizer_environment_shadow_end(
 	return;
 }
 
+static void shadow_receiver_projection(real vertex_constants[5][4])
+{
+	real inverse_radius;
+	real inverse_radius_quarter;
+	real inverse_radius_double;
+	real position_dot_up;
+
+	inverse_radius = 1.0f / local_object_bounding_radius;
+	inverse_radius_quarter = 1.0f / (local_object_bounding_radius * 4.0f);
+	inverse_radius_double = 1.0f / (local_object_bounding_radius * 0.5f);
+
+	vertex_constants[0][0] = local_shadow_matrix.forward.i * inverse_radius * 0.5f;
+	vertex_constants[0][1] = local_shadow_matrix.forward.j * inverse_radius * 0.5f;
+	vertex_constants[0][2] = local_shadow_matrix.forward.k * inverse_radius * 0.5f;
+	vertex_constants[0][3] =
+		(1.0f -
+		dot_product3d(
+			(real_vector3d const *)&local_shadow_matrix.position,
+			&local_shadow_matrix.forward) *
+		inverse_radius) * 0.5f;
+	vertex_constants[1][0] = local_shadow_matrix.left.i * inverse_radius * -0.5f;
+	vertex_constants[1][1] = local_shadow_matrix.left.j * inverse_radius * -0.5f;
+	vertex_constants[1][2] = local_shadow_matrix.left.k * inverse_radius * -0.5f;
+	vertex_constants[1][3] =
+		(dot_product3d(
+			(real_vector3d const *)&local_shadow_matrix.position,
+			&local_shadow_matrix.left) *
+		inverse_radius + 1.0f) * 0.5f;
+	vertex_constants[2][0] = local_shadow_matrix.up.i * inverse_radius_quarter;
+	vertex_constants[2][1] = local_shadow_matrix.up.j * inverse_radius_quarter;
+	vertex_constants[2][2] = local_shadow_matrix.up.k * inverse_radius_quarter;
+	position_dot_up = dot_product3d(
+		(real_vector3d const *)&local_shadow_matrix.position,
+		&local_shadow_matrix.up);
+	vertex_constants[2][3] =
+		-(position_dot_up * inverse_radius_quarter);
+	vertex_constants[3][0] = -(local_shadow_matrix.up.i * inverse_radius_double);
+	vertex_constants[3][1] = -(local_shadow_matrix.up.j * inverse_radius_double);
+	vertex_constants[3][2] = -(local_shadow_matrix.up.k * inverse_radius_double);
+	vertex_constants[3][3] = position_dot_up * inverse_radius_double;
+	vertex_constants[4][0] = local_shadow_matrix.up.i;
+	vertex_constants[4][1] = local_shadow_matrix.up.j;
+	vertex_constants[4][2] = local_shadow_matrix.up.k;
+	vertex_constants[4][3] = 0.0f;
+}
+
+#ifdef HALO_MACOS_METAL_EXPERIMENTAL
+static bool shadow_draw_native_receiver(void)
+{
+	struct metal_bsp_shadow params = {0};
+	shadow_receiver_projection(params.projection);
+	const pixel32 color = real_rgb_color_to_pixel32(&local_shadow_color);
+	params.color[0] = ((color >> 16) & 0xff) / 255.0f;
+	params.color[1] = ((color >> 8) & 0xff) / 255.0f;
+	params.color[2] = (color & 0xff) / 255.0f;
+	const bool convolved = rasterizer_debug_options.shadow_convolution_enabled != FALSE;
+	const uint32_t map = rasterizer_debug_options.shadow_debug_enabled ? 0 :
+		rasterizer_native_bsp_shadow_target(convolved);
+	return structure_render_native_bsp_shadow(map, rasterizer_debug_options.stencil_mask_enabled, &params);
+}
+#endif
+
 void _rasterizer_environment_shadow_draw(
 	struct shader const *shader,
 	short bitmap_index,
@@ -584,10 +650,7 @@ void _rasterizer_environment_shadow_draw(
 	struct vertex_buffer const *vertex_buffer)
 {
 	real vertex_constants[5][4];
-	real inverse_radius;
-	real inverse_radius_quarter;
-	real inverse_radius_double;
-	real position_dot_up;
+	boolean drawn = FALSE;
 
 	match_assert(
 		"c:\\halo\\SOURCE\\rasterizer\\xbox\\rasterizer_xbox_shadows.c",
@@ -598,13 +661,20 @@ void _rasterizer_environment_shadow_draw(
 			_rasterizer_target_render_primary &&
 		rasterizer_debug_options.draw_environment_shadows)
 	{
-		if (!shadow_setup)
+		/* Finish the caster's map once, even if a later receiver falls back. */
+		if (!shadow_restored)
 		{
 			if (rasterizer_debug_options.shadow_convolution_enabled)
-			{
 				rasterizer_shadow_convolve();
-			}
-
+			rasterizer_set_target(global_window_parameters.rasterizer_target, 0, 0, FALSE, TRUE);
+			shadow_restored = TRUE;
+		}
+#ifdef HALO_MACOS_METAL_EXPERIMENTAL
+		if (structure_render_native_bsp_shadow_enabled())
+			drawn = shadow_draw_native_receiver();
+#endif
+		if (!drawn && !shadow_setup)
+		{
 			rasterizer_set_target_as_texture(
 				0,
 				(rasterizer_debug_options.shadow_convolution_enabled != FALSE) + 2,
@@ -779,69 +849,26 @@ void _rasterizer_environment_shadow_draw(
 				vertex_buffer->type,
 				shader_get_vertex_shader_permutation(shader));
 
-			inverse_radius = 1.0f / local_object_bounding_radius;
-			inverse_radius_quarter = 1.0f / (local_object_bounding_radius * 4.0f);
-			inverse_radius_double = 1.0f / (local_object_bounding_radius * 0.5f);
-
-			vertex_constants[0][0] = local_shadow_matrix.forward.i * inverse_radius * 0.5f;
-			vertex_constants[0][1] = local_shadow_matrix.forward.j * inverse_radius * 0.5f;
-			vertex_constants[0][2] = local_shadow_matrix.forward.k * inverse_radius * 0.5f;
-			vertex_constants[0][3] =
-				(1.0f -
-				dot_product3d(
-					(real_vector3d const *)&local_shadow_matrix.position,
-					&local_shadow_matrix.forward) *
-				inverse_radius) * 0.5f;
-			vertex_constants[1][0] = local_shadow_matrix.left.i * inverse_radius * -0.5f;
-			vertex_constants[1][1] = local_shadow_matrix.left.j * inverse_radius * -0.5f;
-			vertex_constants[1][2] = local_shadow_matrix.left.k * inverse_radius * -0.5f;
-			vertex_constants[1][3] =
-				(dot_product3d(
-					(real_vector3d const *)&local_shadow_matrix.position,
-					&local_shadow_matrix.left) *
-				inverse_radius + 1.0f) * 0.5f;
-			vertex_constants[2][0] = local_shadow_matrix.up.i * inverse_radius_quarter;
-			vertex_constants[2][1] = local_shadow_matrix.up.j * inverse_radius_quarter;
-			vertex_constants[2][2] = local_shadow_matrix.up.k * inverse_radius_quarter;
-			position_dot_up = dot_product3d(
-				(real_vector3d const *)&local_shadow_matrix.position,
-				&local_shadow_matrix.up);
-			vertex_constants[2][3] =
-				-(position_dot_up * inverse_radius_quarter);
-			vertex_constants[3][0] = -(local_shadow_matrix.up.i * inverse_radius_double);
-			vertex_constants[3][1] = -(local_shadow_matrix.up.j * inverse_radius_double);
-			vertex_constants[3][2] = -(local_shadow_matrix.up.k * inverse_radius_double);
-			vertex_constants[3][3] = position_dot_up * inverse_radius_double;
-			vertex_constants[4][0] = local_shadow_matrix.up.i;
-			vertex_constants[4][1] = local_shadow_matrix.up.j;
-			vertex_constants[4][2] = local_shadow_matrix.up.k;
-			vertex_constants[4][3] = 0.0f;
+			shadow_receiver_projection(vertex_constants);
 			IDirect3DDevice8_SetVertexShaderConstant(
 				global_d3d_device,
 				-81,
 				vertex_constants,
 				5);
 
-			if (!shadow_restored)
-			{
-				rasterizer_set_target(
-					global_window_parameters.rasterizer_target,
-					0,
-					0,
-					FALSE,
-					TRUE);
-				shadow_restored = TRUE;
-			}
-
 			shadow_setup = TRUE;
 		}
 
+		/* Preserve the compatibility stencil state seen by later world passes. */
 		rasterizer_set_stencil_mode(RASTERIZER_STENCIL_MODE_REJECT);
-		rasterizer_draw_dynamic_triangles_static_vertices(
-			dynamic_triangle_buffer_index,
-			first_triangle_index,
-			triangle_count,
-			vertex_buffer);
+		if (!drawn)
+		{
+			rasterizer_draw_dynamic_triangles_static_vertices(
+				dynamic_triangle_buffer_index,
+				first_triangle_index,
+				triangle_count,
+				vertex_buffer);
+		}
 
 		if (rasterizer_debug_options.statistics_mode ==
 			_rasterizer_statistics_mode_enabled)
