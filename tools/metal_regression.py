@@ -49,6 +49,7 @@ class Case:
     water_triangles: int = 0
     specular_material: bool = False
     dynamic_material: bool = False
+    world_lighting: bool = False
 
 
 SPECULAR_CASE = Case("gameplay-specular", map_name="damnation",
@@ -62,6 +63,8 @@ BSP_CASES = (
          extra_native_passes=("specular",)),
     Case("gameplay-native-dynamic", map_name="damnation", dynamic_material=True,
          extra_native_passes=("diffuse-light",)),
+    Case("gameplay-native-world-lighting", map_name="damnation", opaque_triangles=2044,
+         dynamic_material=True, world_lighting=True, extra_native_passes=("diffuse-light",)),
     # Stock Blood Gulch at tick 180: 408 existing + 1051 blended + 625 using defaults.
     Case("gameplay-native-opaque", opaque_triangles=2084),
     Case("gameplay-mirror", map_name="damnation", extra_native_passes=("mirror",), bsp_fixture="mirror"),
@@ -179,9 +182,17 @@ def capture(case: Case, renderer: str, app: Path, data: Path, output: Path, seco
             r"^Metal BSP dynamic diffuse material: native=(\d+) legacy=(\d+) triangles at capture$",
             before_capture, re.M,
         )
-        if len(coverage) != 1 or not int(coverage[0][0]):
+        if len(coverage) != 1 or not int(coverage[0][0]) or (case.world_lighting and coverage[0][1] != "0"):
             raise ValueError(f"{case.name}/{renderer}: expected native dynamic diffuse material draws "
                              f"(see {folder / 'run.log'})")
+        if case.world_lighting:
+            shared = re.findall(
+                r"^Metal BSP world lighting: (\d+) dynamic triangles overlap (\d+) paired material surfaces$",
+                before_capture, re.M,
+            )
+            if len(shared) != 1 or shared[0][0] != coverage[0][0] or not int(shared[0][1]):
+                raise ValueError(f"{case.name}/{renderer}: expected every native dynamic diffuse draw to hit "
+                                 f"surfaces with native baked and albedo passes (see {folder / 'run.log'})")
     if native_bsp and case.water_triangles:
         water = re.findall(r"^Metal BSP water material: native=(\d+) legacy=(\d+) triangles at capture$",
                            before_capture, re.M)
@@ -189,6 +200,14 @@ def capture(case: Case, renderer: str, app: Path, data: Path, output: Path, seco
             raise ValueError(f"{case.name}/{renderer}: expected {case.water_triangles} native water triangles "
                              f"and zero legacy water triangles "
                              f"(see {folder / 'run.log'})")
+    schedules = re.findall(r"^Metal BSP opaque lighting schedules: (\d+) at capture$", before_capture, re.M)
+    if native_bsp and case.opaque_triangles:
+        if schedules != ["1"]:
+            raise ValueError(f"{case.name}/{renderer}: expected exactly one native opaque lighting schedule "
+                             f"(see {folder / 'run.log'})")
+    elif any(int(count) for count in schedules):
+        raise ValueError(f"{case.name}/{renderer}: unexpected native opaque lighting schedule "
+                         f"(see {folder / 'run.log'})")
     if native_bsp and case.opaque_triangles:
         opaque = re.findall(r"Metal native opaque: (\d+) triangles at capture", before_capture)
         rows = re.findall(
@@ -201,7 +220,8 @@ def capture(case: Case, renderer: str, app: Path, data: Path, output: Path, seco
                        for _, _, light_mode, light, diffuse_mode, diffuse in rows)
                 or sum(int(row[3]) for row in rows) != case.opaque_triangles):
             raise ValueError(f"{case.name}/{renderer}: expected all {case.opaque_triangles} triangles to use "
-                             f"the combined native material without fallback (see {folder / 'run.log'})")
+                             f"both native material passes without fallback (see {folder / 'run.log'})")
+    if native_bsp and case.name == "gameplay-native-opaque":
         # Stock Blood Gulch reaches both reflection passes on the same 495 triangles.
         for pass_name, count in (("fog", case.opaque_triangles), ("reflection-mask", 495),
                                  ("reflection", 495), ("shadow", 588), ("transparent", 92)):

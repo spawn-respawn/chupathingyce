@@ -4,6 +4,9 @@
 #include <stdbool.h>
 #include "gpu.h"
 #include "metal_bsp_opaque.h"
+#include "metal_world_schedule.h"
+
+bool metal_bsp_schedule_lighting(const struct metal_world_lighting_view *view);
 
 gpu_buffer metal_bsp_buffer_create(const void *data, uint32_t bytes);
 void metal_bsp_buffer_destroy(gpu_buffer buffer);
@@ -14,17 +17,17 @@ bool metal_bsp_encode(const struct gpu_draw *draw, const struct gpu_constant_sto
 enum metal_bsp_stream1 { METAL_BSP_STREAM1_NONE, METAL_BSP_STREAM1_LIGHTMAP, METAL_BSP_STREAM1_ALIAS };
 bool metal_bsp_draw(enum metal_bsp_stream1 stream1, gpu_buffer vertices, gpu_buffer indices,
 	uint32_t first_index, const uint16_t *streamed_indices, uint32_t index_count);
-/* Experimental stock opaque variant on the current Metal scene pass.
+/* Experimental stock opaque passes on the same scene attachments.
  * Textures are native GPU handles. params packs primary/micro scales, bump
  * scale and UV offset, RGB tint and detail operations, and secondary scale
  * with environment mode and enable flag. logical_size is in
  * game viewport pixels, which can differ from the render target dimensions. */
-bool metal_bsp_draw_opaque(gpu_buffer vertices, gpu_buffer indices, uint32_t first_index,
+bool metal_bsp_draw_opaque(const struct metal_world_lighting_inputs *inputs, enum metal_bsp_opaque_stage stage,
+	bool reject_stencil, const struct gpu_depth_stencil_state *baked_depth,
+	gpu_buffer vertices, gpu_buffer indices, uint32_t first_index,
 	const uint16_t *streamed_indices, uint32_t index_count, gpu_texture base, gpu_texture light,
 	gpu_texture detail, gpu_texture secondary, gpu_texture micro, gpu_texture bump,
-	const float params[16], gpu_texture emission, const struct metal_bsp_emission *emission_params,
-	const float clip[16],
-	const float logical_size[2]);
+	const float params[16], gpu_texture emission, const struct metal_bsp_emission *emission_params);
 bool metal_bsp_draw_fog(gpu_buffer vertices, gpu_buffer indices, uint32_t first_index,
 	const uint16_t *streamed_indices, uint32_t index_count, gpu_texture atmospheric,
 	gpu_texture planar, const struct metal_bsp_fog *fog, const float clip[16],
@@ -41,7 +44,7 @@ bool metal_bsp_draw_reflection(gpu_buffer vertices, gpu_buffer indices, uint32_t
 	const uint16_t *streamed_indices, uint32_t index_count, gpu_texture lightmap,
 	gpu_texture bump, gpu_texture normalization, gpu_texture reflection,
 	const struct metal_bsp_reflection *params, const float clip[16], const float logical_size[2]);
-bool metal_bsp_draw_specular(gpu_buffer vertices, gpu_buffer indices, uint32_t first_index,
+bool metal_bsp_draw_specular(const struct metal_world_lighting_inputs *inputs, gpu_buffer vertices, gpu_buffer indices, uint32_t first_index,
 	const uint16_t *streamed, uint32_t index_count, gpu_texture bump, gpu_texture lightmap,
 	gpu_texture normalization, gpu_texture attenuation, const struct gpu_sampler_state *sampler,
 	const struct metal_bsp_specular *params,

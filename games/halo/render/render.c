@@ -72,6 +72,7 @@ symbols in this file:
 #include "structures/structure_visibility.h"
 #ifdef HALO_MACOS_METAL_EXPERIMENTAL
 #include "structures/native_bsp_runtime.h"
+#include "metal_world_schedule.h"
 #endif
 #ifdef HALO_SHADER_PREP
 #include "render_enumerate.h" /* port: port/linux/game/render_enumerate.c */
@@ -745,6 +746,65 @@ struct rendered_cluster *rendered_cluster_get(
 	return &render.rendered_clusters[rendered_cluster_index];
 }
 
+static void render_decal_layer(short layer)
+{
+	rasterizer_decals_begin(layer);
+	for (short i = 0; i < render.rendered_cluster_count; ++i)
+		rasterizer_decals_draw(rendered_cluster_get(i)->cluster_index);
+	rasterizer_decals_end();
+}
+
+static void render_world_flare_occlusion(void)
+{
+	HALO_PERF_RENDER_PART(_halo_perf_render_lens_flares);
+	rasterizer_lens_flares_submit_occlusion_tests();
+}
+
+static void render_world_shadow_receivers(void)
+{
+	HALO_PERF_RENDER_PART(_halo_perf_render_objects);
+	render_object_shadows();
+}
+
+static void render_world_dynamic_diffuse(void)
+{
+	HALO_PERF_RENDER_PART(_halo_perf_render_world);
+	lights_render_diffuse();
+}
+
+static void render_reference_opaque_lighting(boolean decals)
+{
+	structure_render_lightmaps();
+	render_world_flare_occlusion();
+	render_world_shadow_receivers();
+	render_world_dynamic_diffuse();
+	if (decals)
+	{
+		render_decal_layer(_decal_layer_light);
+		render_decal_layer(_decal_layer_alpha_tested);
+	}
+	structure_render_diffuse_texture();
+}
+
+#ifdef HALO_MACOS_METAL_EXPERIMENTAL
+/* Translate scheduler roles into the existing Halo submitters. They already
+ * choose native materials or compatibility per surface and per light. */
+static void render_submit_opaque_lighting(void *scene, enum metal_world_lighting_pass pass)
+{
+	(void)scene;
+	switch (pass)
+	{
+		case METAL_WORLD_BAKED: structure_render_lightmaps(); break;
+		case METAL_WORLD_FLARE_OCCLUSION: render_world_flare_occlusion(); break;
+		case METAL_WORLD_SHADOW_RECEIVERS: render_world_shadow_receivers(); break;
+		case METAL_WORLD_DYNAMIC_DIFFUSE: render_world_dynamic_diffuse(); break;
+		case METAL_WORLD_LIGHT_DECALS: render_decal_layer(_decal_layer_light); break;
+		case METAL_WORLD_CUTOUT_DECALS: render_decal_layer(_decal_layer_alpha_tested); break;
+		case METAL_WORLD_ALBEDO: structure_render_diffuse_texture(); break;
+	}
+}
+#endif
+
 static void render_window(
 	short local_player_index,
 	const struct render_camera *camera,
@@ -755,7 +815,6 @@ static void render_window(
 	boolean has_mirror)
 {
 	struct rasterizer_window_begin_parameters parameters;
-	short rendered_cluster_index;
 	/* port: the pass [tuning]'s tuning.effects leaves out (render_tuning_update):
 	"minimal" the decals' five layers */
 	boolean decals = render_tuning_draws(_render_tuning_decals_bit);
@@ -805,62 +864,18 @@ static void render_window(
 #endif
 		HALO_PERF_RENDER_PART(_halo_perf_render_world);
 		structure_render_preprocess();
-		structure_render_lightmaps();
-		HALO_PERF_RENDER_PART(_halo_perf_render_lens_flares);
-		rasterizer_lens_flares_submit_occlusion_tests();
-		HALO_PERF_RENDER_PART(_halo_perf_render_objects);
-		render_object_shadows();
-		HALO_PERF_RENDER_PART(_halo_perf_render_world);
-		lights_render_diffuse();
+#ifdef HALO_MACOS_METAL_EXPERIMENTAL
+		const struct metal_world_lighting_view lighting = {
+			.decals = decals, .submit = render_submit_opaque_lighting,
+		};
+		if (!structure_render_native_bsp_schedule_lighting(&lighting))
+#endif
+			render_reference_opaque_lighting(decals);
 
 		if (decals)
 		{
-			rasterizer_decals_begin(_decal_layer_light);
-			for (rendered_cluster_index = 0;
-				rendered_cluster_index < render.rendered_cluster_count;
-				rendered_cluster_index++)
-			{
-				rasterizer_decals_draw(rendered_cluster_get(rendered_cluster_index)->cluster_index);
-			}
-			rasterizer_decals_end();
-		}
-
-		if (decals)
-		{
-			rasterizer_decals_begin(_decal_layer_alpha_tested);
-			for (rendered_cluster_index = 0;
-				rendered_cluster_index < render.rendered_cluster_count;
-				rendered_cluster_index++)
-			{
-				rasterizer_decals_draw(rendered_cluster_get(rendered_cluster_index)->cluster_index);
-			}
-			rasterizer_decals_end();
-		}
-
-		structure_render_diffuse_texture();
-
-		if (decals)
-		{
-			rasterizer_decals_begin(_decal_layer_primary);
-			for (rendered_cluster_index = 0;
-				rendered_cluster_index < render.rendered_cluster_count;
-				rendered_cluster_index++)
-			{
-				rasterizer_decals_draw(rendered_cluster_get(rendered_cluster_index)->cluster_index);
-			}
-			rasterizer_decals_end();
-		}
-
-		if (decals)
-		{
-			rasterizer_decals_begin(_decal_layer_secondary);
-			for (rendered_cluster_index = 0;
-				rendered_cluster_index < render.rendered_cluster_count;
-				rendered_cluster_index++)
-			{
-				rasterizer_decals_draw(rendered_cluster_get(rendered_cluster_index)->cluster_index);
-			}
-			rasterizer_decals_end();
+			render_decal_layer(_decal_layer_primary);
+			render_decal_layer(_decal_layer_secondary);
 		}
 
 		/* port: (tuning.effects = "reduced" leaves the shine and the
@@ -918,16 +933,7 @@ static void render_window(
 		HALO_PERF_RENDER_PART(_halo_perf_render_world);
 
 		if (decals)
-		{
-			rasterizer_decals_begin(_decal_layer_water);
-			for (rendered_cluster_index = 0;
-				rendered_cluster_index < render.rendered_cluster_count;
-				rendered_cluster_index++)
-			{
-				rasterizer_decals_draw(rendered_cluster_get(rendered_cluster_index)->cluster_index);
-			}
-			rasterizer_decals_end();
-		}
+			render_decal_layer(_decal_layer_water);
 
 		if (render_tuning_draws(_render_tuning_detail_objects_bit))
 			structure_render_detail_objects();

@@ -53,6 +53,7 @@ struct metal_bsp_specular {
 	float gel[4][4]; /* Three cube axes, then the spotlight fade plane. */
 };
 
+enum metal_bsp_opaque_stage { METAL_BSP_BAKED_ILLUMINATION, METAL_BSP_ALBEDO };
 struct metal_bsp_emission {
 	float primary[4], secondary[4], plasma_on[4], plasma_off[4];
 	float controls[4]; /* Enabled, UV scale, plasma phase, nearest filtering. */
@@ -96,7 +97,9 @@ struct metal_bsp_water {
 
 /* clipFromWorld is a column-major Metal clip transform. Textures are normalized
  * 2D color textures. Indices must already be validated against the mesh. */
-- (BOOL)draw:(id<MTLRenderCommandEncoder>)encoder
+- (BOOL)drawOpaque:(id<MTLRenderCommandEncoder>)encoder
+    stage:(enum metal_bsp_opaque_stage)stage rejectStencil:(BOOL)rejectStencil
+    bakedDepth:(id<MTLDepthStencilState>)bakedDepth
     vertices:(id<MTLBuffer>)vertices indices:(id<MTLBuffer>)indices
     firstIndex:(NSUInteger)firstIndex indexCount:(NSUInteger)indexCount
     baseTexture:(id<MTLTexture>)baseTexture lightmap:(id<MTLTexture>)lightmap

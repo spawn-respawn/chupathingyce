@@ -3,6 +3,7 @@
 #include "native_bsp_runtime.h"
 #include "native_bsp_mesh.h"
 #include "metal_bsp.h"
+#include "metal_world_schedule.h"
 #include "bitmaps/bitmap_group.h"
 #include "bitmaps/bitmaps.h"
 #include "cache/cache_files.h"
@@ -34,12 +35,12 @@ enum native_opaque_result
 {
 	NATIVE_OPAQUE_UNSEEN, NATIVE_OPAQUE_NATIVE, NATIVE_OPAQUE_FRAME, NATIVE_OPAQUE_GEOMETRY,
 	NATIVE_OPAQUE_NO_LIGHTMAP, NATIVE_OPAQUE_SHADER, NATIVE_OPAQUE_COMBINER,
-	NATIVE_OPAQUE_MISSING_MAP, NATIVE_OPAQUE_BITMAP, NATIVE_OPAQUE_DRAW, NATIVE_OPAQUE_NO_COMBINED,
+	NATIVE_OPAQUE_MISSING_MAP, NATIVE_OPAQUE_BITMAP, NATIVE_OPAQUE_DRAW, NATIVE_OPAQUE_NO_BAKED,
 };
 
 static const char *const native_opaque_results[] = {
 	"unseen", "native", "frame-state", "geometry", "no-lightmap", "shader-kind", "combiner",
-	"missing-map", "bitmap-format-or-budget", "draw-rejected", "no-combined-draw",
+	"missing-map", "bitmap-format-or-budget", "draw-rejected", "no-baked-draw",
 };
 
 struct native_bsp_opaque_material
@@ -117,6 +118,9 @@ static struct
 	bool dynamic_enabled, fog_screen_enabled;
 	uint32_t fog_screen_masks[2], fog_screen_composites[2];
 	uint32_t dynamic_triangles[2], dynamic_legacy_triangles[2];
+	uint32_t paired_light_triangles, paired_lit_surfaces;
+	uint32_t lighting_schedules;
+	uint32_t light_draws[MAXIMUM_SURFACES_PER_STRUCTURE];
 	uint32_t specular_triangles, specular_legacy_triangles, point_specular_triangles;
 	uint32_t water_triangles, water_legacy_triangles;
 	uint32_t mirror_triangles, mirror_legacy_triangles;
@@ -140,6 +144,7 @@ static void native_bsp_begin_window(void)
 {
 	native_bsp_draw_selection.vertices = NULL;
 	native_bsp_deferred_count = 0;
+	native_bsp_opaque.lighting_schedules = 0;
 	memset(native_bsp_opaque.fog_screen_masks, 0, sizeof(native_bsp_opaque.fog_screen_masks));
 	memset(native_bsp_opaque.fog_screen_composites, 0, sizeof(native_bsp_opaque.fog_screen_composites));
 	native_bsp_opaque.mirror_triangles = 0;
@@ -151,6 +156,12 @@ static void native_bsp_begin_window(void)
 	memset(native_bsp_opaque.dynamic_legacy_triangles, 0, sizeof(native_bsp_opaque.dynamic_legacy_triangles));
 	native_bsp_opaque.water_triangles = 0;
 	native_bsp_opaque.water_legacy_triangles = 0;
+	if (native_bsp_opaque.enabled && native_bsp_opaque.dynamic_enabled)
+	{
+		native_bsp_opaque.paired_light_triangles = 0;
+		native_bsp_opaque.paired_lit_surfaces = 0;
+		memset(native_bsp_opaque.light_draws, 0, sizeof(native_bsp_opaque.light_draws));
+	}
 	if (native_bsp_opaque.enabled)
 	{
 		if (++native_bsp_opaque.window == 0)
@@ -174,6 +185,52 @@ static void native_bsp_begin_window(void)
 		native_bsp_reset_coverage((enum native_bsp_pass)pass);
 }
 
+struct native_bsp_lighting_scope
+{
+	struct metal_world_lighting_inputs inputs;
+	struct gpu_depth_stencil_state baked_depth;
+	bool reject_albedo_stencil;
+};
+
+/* Old synchronous submitters have no scene argument yet. Borrow this scope
+ * only during the schedule, never between windows or frames. */
+static const struct native_bsp_lighting_scope *native_bsp_lighting;
+static void native_bsp_clip_transform(const struct render_frustum *frustum, float clip[4][4]);
+
+bool structure_render_native_bsp_schedule_lighting(const struct metal_world_lighting_view *view)
+{
+	if (!view || !view->submit || native_bsp_lighting || !native_bsp_opaque.enabled ||
+		!native_bsp.count || !render.environment_surface_count ||
+		global_window_parameters.has_mirror || global_window_parameters.rasterizer_target != 0 ||
+		global_window_parameters.window_index != 0 || render.local_player_index == NONE ||
+		!global_window_parameters.frustum.projection_valid || main_get_window_count() != 1)
+		return false;
+	const rectangle2d *viewport = &global_window_parameters.camera.viewport_bounds;
+	const int width = viewport->x1 - viewport->x0, height = viewport->y1 - viewport->y0;
+	struct native_bsp_lighting_scope scope = {0};
+	if (width <= 0 || height <= 0 ||
+		!xgpu_shadow_receiver_targets(&scope.inputs.color, &scope.inputs.depth_stencil, width, height))
+		return false;
+	scope.inputs.logical_size[0] = width;
+	scope.inputs.logical_size[1] = height;
+	native_bsp_clip_transform(&global_window_parameters.frustum, scope.inputs.clip);
+	/* Baked inherits stencil from the preceding object pass; albedo selects
+	 * the legacy mode-5 test independently after the decal passes. */
+	xgpu_bsp_additive_depth(&scope.baked_depth);
+	scope.baked_depth.depth_test = scope.baked_depth.depth_write = 1;
+	scope.baked_depth.depth_function = GPU_COMPARE_LESS_EQUAL;
+	scope.reject_albedo_stencil = rasterizer_debug_options.stencil_mask_enabled;
+	struct metal_world_lighting_view request = *view;
+	request.inputs = &scope.inputs;
+	native_bsp_lighting = &scope;
+	const bool scheduled = metal_bsp_schedule_lighting(&request);
+	native_bsp_lighting = NULL;
+	if (!scheduled)
+		return false;
+	++native_bsp_opaque.lighting_schedules;
+	return true;
+}
+
 static uint16_t native_bsp_sparse_indices[MAXIMUM_RENDERED_ENVIRONMENT_SURFACES * 3];
 
 void structure_render_native_bsp_report(void)
@@ -192,6 +249,9 @@ void structure_render_native_bsp_report(void)
 			fprintf(stderr, "Metal BSP %s material: native=%u legacy=%u triangles at capture\n",
 				i ? "spot specular" : "dynamic diffuse", native_bsp_opaque.dynamic_triangles[i],
 				native_bsp_opaque.dynamic_legacy_triangles[i]);
+	if (native_bsp_opaque.enabled && native_bsp_opaque.dynamic_enabled)
+		fprintf(stderr, "Metal BSP world lighting: %u dynamic triangles overlap %u paired material surfaces\n",
+			native_bsp_opaque.paired_light_triangles, native_bsp_opaque.paired_lit_surfaces);
 	if (native_bsp_opaque.point_specular_enabled)
 		fprintf(stderr, "Metal BSP point specular material: native=%u triangles at capture\n",
 			native_bsp_opaque.point_specular_triangles);
@@ -206,6 +266,7 @@ void structure_render_native_bsp_report(void)
 			native_bsp_opaque.mirror_triangles, native_bsp_opaque.mirror_legacy_triangles);
 	if (native_bsp_opaque.enabled)
 	{
+		fprintf(stderr, "Metal BSP opaque lighting schedules: %u at capture\n", native_bsp_opaque.lighting_schedules);
 		fprintf(stderr, "Metal native opaque: %u triangles at capture\n", native_bsp_opaque.triangles);
 		fprintf(stderr, "Metal BSP fog material: native=%u legacy=%u triangles at capture\n",
 			native_bsp_opaque.fog_triangles, native_bsp_opaque.fog_legacy_triangles);
@@ -315,10 +376,6 @@ void structure_render_native_bsp_load(const struct structure_bsp *bsp, const voi
 	native_bsp_opaque.point_specular_enabled = point && !strcmp(point, "1") && !CACHE_FILE_TAGS_ARE_CE();
 	const char *dynamic = halo_render_regression_enabled() ? getenv("HALO_METAL_NATIVE_DYNAMIC") : NULL;
 	native_bsp_opaque.dynamic_enabled = dynamic && !strcmp(dynamic, "1") && !CACHE_FILE_TAGS_ARE_CE();
-	/* Keep dynamic diffuse and light decals in the light buffer until the
-	 * original albedo pass, rather than adding unmodulated light afterward. */
-	if (native_bsp_opaque.dynamic_enabled)
-		native_bsp_opaque.enabled = false;
 	const char *water = halo_render_regression_enabled() ? getenv("HALO_METAL_NATIVE_WATER") : NULL;
 	native_bsp_opaque.water_enabled = water && !strcmp(water, "1") && !CACHE_FILE_TAGS_ARE_CE();
 
@@ -691,7 +748,7 @@ static void native_bsp_clip_transform(const struct render_frustum *frustum, floa
 	}
 }
 
-static bool native_bsp_combined_depth_matches(const struct native_bsp_selection *selection)
+static bool native_bsp_baked_depth_matches(const struct native_bsp_selection *selection)
 {
 	if (!selection->mesh)
 		return false;
@@ -752,23 +809,41 @@ static bool native_bsp_emission_params(const struct shader_environment_self_illu
 	return true;
 }
 
+/* Successful native draws have already validated these index selections. */
+static void native_bsp_record_shared_lighting(const struct native_bsp_selection *selection, bool light)
+{
+	if (!native_bsp_opaque.enabled || !native_bsp_opaque.dynamic_enabled)
+		return;
+	const uint32_t start = selection->mesh->first_surface + selection->first / 3;
+	for (uint32_t i = 0; i < selection->count / 3; ++i)
+	{
+		const long surface = selection->sparse_surfaces ? selection->sparse_surfaces[i] : start + i;
+		if (!VALID_INDEX(surface, MAXIMUM_SURFACES_PER_STRUCTURE))
+			continue;
+		uint32_t *draws = &native_bsp_opaque.light_draws[surface];
+		if (light)
+			++*draws;
+		else if (*draws)
+		{
+			native_bsp_opaque.paired_light_triangles += *draws;
+			native_bsp_opaque.paired_lit_surfaces++;
+		}
+	}
+}
+
 static enum native_opaque_result native_bsp_draw_opaque(const struct shader *shader, const struct bitmap_data *lightmap)
 {
 	struct native_bsp_selection *selection = &native_bsp_draw_selection;
 	struct native_bsp_mesh *mesh = selection->mesh;
-	if (global_window_parameters.has_mirror || global_window_parameters.rasterizer_target != 0 ||
-		render.local_player_index == NONE || global_window_parameters.window_index != 0 ||
-		main_get_window_count() != 1)
+	const struct native_bsp_lighting_scope *lighting = native_bsp_lighting;
+	if (!lighting)
 		return NATIVE_OPAQUE_FRAME;
 	if (!mesh)
 		return NATIVE_OPAQUE_GEOMETRY;
 	struct native_bsp_opaque_material *opaque = &mesh->opaque;
-	if (selection->pass == NATIVE_BSP_DIFFUSE)
-	{
-		if (native_bsp_combined_depth_matches(selection))
-			return NATIVE_OPAQUE_NATIVE;
-		return NATIVE_OPAQUE_NO_COMBINED;
-	}
+	const bool baked = selection->pass == NATIVE_BSP_LIGHTMAP;
+	if (!baked && !native_bsp_baked_depth_matches(selection))
+		return NATIVE_OPAQUE_NO_BAKED;
 	if (!lightmap || !mesh->material->lightmap_vertices.count)
 		return NATIVE_OPAQUE_NO_LIGHTMAP;
 	if (rasterizer_debug_options.drawing_mode || rasterizer_globals.lightmap_mode ||
@@ -780,13 +855,6 @@ static enum native_opaque_result native_bsp_draw_opaque(const struct shader *sha
 		opaque->prepared = native_bsp_prepare_opaque(mesh, shader, lightmap);
 	if (opaque->prepared != NATIVE_OPAQUE_NATIVE)
 		return opaque->prepared;
-	const struct render_frustum *frustum = &global_window_parameters.frustum;
-	if (!frustum->projection_valid)
-		return NATIVE_OPAQUE_FRAME;
-	float clip[4][4];
-	native_bsp_clip_transform(frustum, clip);
-	const rectangle2d *viewport = &global_window_parameters.camera.viewport_bounds;
-	const float logical_size[2] = {viewport->x1 - viewport->x0, viewport->y1 - viewport->y0};
 	const uint16_t *streamed;
 	uint32_t first;
 	if (!native_bsp_material_indices(selection, &first, &streamed))
@@ -802,17 +870,25 @@ static enum native_opaque_result native_bsp_draw_opaque(const struct shader *sha
 		rasterizer_debug_options.environment_alpha_testing_enabled)
 		params[15] = 2;
 	struct metal_bsp_emission emission = {0};
-	if (opaque->emission && !native_bsp_emission_params(&env->self_illumination, &emission))
+	if (baked && opaque->emission && !native_bsp_emission_params(&env->self_illumination, &emission))
 		return NATIVE_OPAQUE_FRAME;
-	if (!metal_bsp_draw_opaque(mesh->vertices, mesh->indices, first, streamed, selection->count,
-		opaque->base, opaque->light, opaque->detail, opaque->secondary, opaque->micro, opaque->bump,
-		params, opaque->emission, &emission, &clip[0][0], logical_size))
+	const enum metal_bsp_opaque_stage stage = baked ? METAL_BSP_BAKED_ILLUMINATION : METAL_BSP_ALBEDO;
+	if (!metal_bsp_draw_opaque(&lighting->inputs, stage, !baked && lighting->reject_albedo_stencil,
+		baked ? &lighting->baked_depth : NULL,
+		mesh->vertices, mesh->indices, first, streamed, selection->count, opaque->base, opaque->light,
+		opaque->detail, opaque->secondary, opaque->micro, opaque->bump, params,
+		baked ? opaque->emission : 0, &emission))
 		return NATIVE_OPAQUE_DRAW;
-	opaque->draw_window = native_bsp_opaque.window;
-	opaque->draw_buffer = selection->buffer;
-	opaque->draw_first = selection->first_triangle;
-	opaque->draw_count = selection->triangle_count;
-	native_bsp_opaque.triangles += selection->count / 3;
+	if (baked)
+	{
+		opaque->draw_window = native_bsp_opaque.window;
+		opaque->draw_buffer = selection->buffer;
+		opaque->draw_first = selection->first_triangle;
+		opaque->draw_count = selection->triangle_count;
+		native_bsp_opaque.triangles += selection->count / 3;
+	}
+	else
+		native_bsp_record_shared_lighting(selection, false);
 	return NATIVE_OPAQUE_NATIVE;
 }
 
@@ -888,12 +964,18 @@ static bool native_bsp_encode_specular(const struct shader_environment_propertie
 	for (unsigned i = 0; i < 4; ++i)
 		if (!isfinite(params->uv[i]))
 			return false;
-	float clip[4][4];
-	native_bsp_clip_transform(frustum, clip);
-	const rectangle2d *viewport = &camera->viewport_bounds;
-	const float size[2] = {viewport->x1 - viewport->x0, viewport->y1 - viewport->y0};
-	if (!metal_bsp_draw_specular(mesh->vertices, mesh->indices, first, streamed, selection->count,
-		bump, light, normalization, attenuation, sampler, params, &clip[0][0], size))
+	const struct metal_world_lighting_inputs *inputs = native_bsp_lighting && params->mode == METAL_BSP_LIGHT_DIFFUSE ?
+		&native_bsp_lighting->inputs : NULL;
+	float clip[4][4], size[2];
+	if (!inputs)
+	{
+		native_bsp_clip_transform(frustum, clip);
+		size[0] = camera->viewport_bounds.x1 - camera->viewport_bounds.x0;
+		size[1] = camera->viewport_bounds.y1 - camera->viewport_bounds.y0;
+	}
+	if (!metal_bsp_draw_specular(inputs, mesh->vertices, mesh->indices, first, streamed, selection->count,
+		bump, light, normalization, attenuation, sampler, params,
+		inputs ? &inputs->clip[0][0] : &clip[0][0], inputs ? inputs->logical_size : size))
 		return false;
 	selection->requested = true;
 	selection->result = streamed ? NATIVE_BSP_STREAMED : NATIVE_BSP_ENCODED;
@@ -987,7 +1069,11 @@ bool structure_render_native_bsp_dynamic_light(const struct shader_environment_p
 	if (point)
 		native_bsp_opaque.point_specular_triangles += drawn ? count : 0;
 	else if (drawn)
+	{
 		native_bsp_opaque.dynamic_triangles[!diffuse] += count;
+		if (diffuse)
+			native_bsp_record_shared_lighting(selection, true);
+	}
 	else
 		native_bsp_opaque.dynamic_legacy_triangles[!diffuse] += count;
 	return drawn;
@@ -1144,8 +1230,8 @@ static bool native_bsp_prepare_fog(struct native_bsp_fog_pass *pass)
 static bool native_bsp_draw_fog(const struct native_bsp_fog_pass *pass)
 {
 	const struct native_bsp_selection *selection = &native_bsp_draw_selection;
-	/* Depth equality is guaranteed only for the same native opaque selection. */
-	if (!native_bsp_combined_depth_matches(selection))
+	/* Depth equality is guaranteed only for the same native baked selection. */
+	if (!native_bsp_baked_depth_matches(selection))
 		return false;
 	const uint16_t *streamed;
 	uint32_t first;
@@ -1232,7 +1318,7 @@ static bool native_bsp_draw_reflection(const struct shader_environment_propertie
 	const struct render_frustum *frustum = &global_window_parameters.frustum;
 	const bool mirror = selection->pass == NATIVE_BSP_MIRROR;
 	const struct native_bsp_mesh *mesh = selection->mesh;
-	if (!frustum->projection_valid || !mesh || (!mirror && !native_bsp_combined_depth_matches(selection)))
+	if (!frustum->projection_valid || !mesh || (!mirror && !native_bsp_baked_depth_matches(selection)))
 		return false;
 	struct native_bsp_reflection_pass pass = {0};
 	if (mask)
@@ -1338,23 +1424,16 @@ static bool native_bsp_encode_shadow(const struct native_bsp_selection *selectio
 		global_window_parameters.window_index != 0 || main_get_window_count() != 1)
 		return false;
 	const gpu_texture fade = native_bsp_shadow_fade();
-	if (!fade)
-		return false;
-	const rectangle2d *viewport = &global_window_parameters.camera.viewport_bounds;
-	const int width = viewport->x1 - viewport->x0, height = viewport->y1 - viewport->y0;
-	gpu_texture color, depth;
-	if (width <= 0 || height <= 0 || !xgpu_shadow_receiver_targets(&color, &depth, width, height))
+	if (!fade || !native_bsp_lighting)
 		return false;
 	uint32_t first;
 	const uint16_t *streamed;
 	if (!native_bsp_material_indices(selection, &first, &streamed))
 		return false;
 	const struct native_bsp_mesh *mesh = selection->mesh;
-	float clip[4][4];
-	native_bsp_clip_transform(frustum, clip);
-	const float size[2] = {width, height};
-	return metal_bsp_draw_shadow(color, depth, mesh->vertices, mesh->indices, first, streamed,
-		selection->count, shadow_map, fade, reject_stencil, params, &clip[0][0], size);
+	const struct metal_world_lighting_inputs *inputs = &native_bsp_lighting->inputs;
+	return metal_bsp_draw_shadow(inputs->color, inputs->depth_stencil, mesh->vertices, mesh->indices, first, streamed,
+		selection->count, shadow_map, fade, reject_stencil, params, &inputs->clip[0][0], inputs->logical_size);
 }
 
 bool structure_render_native_bsp_shadow(uint32_t shadow_map, bool reject_stencil,

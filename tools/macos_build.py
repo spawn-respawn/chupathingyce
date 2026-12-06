@@ -123,6 +123,7 @@ def generate_macos_metal_build(n: Writer, sln: Any, architectures: list[str]) ->
     build_dir = sln.build_dir / "macos"
     source = METAL_DIR / "renderer" / "metal_smoke.m"
     material = METAL_DIR / "renderer" / "metal_bsp_opaque.m"
+    schedule = METAL_DIR / "renderer" / "metal_world_schedule.c"
     bsp_mesh = HALO_NATIVE_BSP_MESH
     n.rule(
         name="macos_metal_smoke",
@@ -135,8 +136,9 @@ def generate_macos_metal_build(n: Writer, sln: Any, architectures: list[str]) ->
     output = build_dir / "metal-smoke"
     for arch in architectures:
         executable = output if len(architectures) == 1 else build_dir / f"metal-smoke-{arch}"
-        n.build(outputs=executable, rule="macos_metal_smoke", inputs=[source, material, bsp_mesh],
-                implicit=[material.with_suffix(".h"), bsp_mesh.with_suffix(".h"), Path("engine/assets/content_bytes.h")],
+        n.build(outputs=executable, rule="macos_metal_smoke", inputs=[source, material, schedule, bsp_mesh],
+                implicit=[material.with_suffix(".h"), schedule.with_suffix(".h"),
+                          bsp_mesh.with_suffix(".h"), Path("engine/assets/content_bytes.h")],
                 variables={"target": f"--target={arch}-apple-macos{MACOS_MINIMUM}"})
         slices.append(executable)
     if len(architectures) > 1:

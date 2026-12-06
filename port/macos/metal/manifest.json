@@ -252,6 +252,7 @@
       "shaders/nv2a_msl.c": "Metal Shading Language output for the NV2A translators.",
       "renderer/gpu_dispatch.c": "The gpu_* entry points (renderer/gpu.h) bound to the Metal backend.",
       "renderer/metal_report.c": "Compatibility and Metal failure reports (renderer/metal_report.h).",
+      "renderer/metal_world_schedule.c": "Native world pass scheduling with synchronous scene adapters.",
       "platform/metal_frame_limit.c": "Paces frames after native Metal present, without an SDL GL swap.",
       "platform/metal_compat.c": "Native mono platform hooks and optional presentation diagnostics.",
       "platform/mono.c": "Stereo queries answered for one ordinary view."
@@ -272,7 +273,7 @@
       "renderer/metal_archive.h", "renderer/metal_attribute_table.h", "renderer/metal_bsp.h", "renderer/metal_bsp_opaque.h", "renderer/metal_fxaa_source.h", "renderer/metal_hdr.h",
       "renderer/metal_msaa.h", "renderer/metal_overlay.h", "renderer/metal_overlay.inc", "renderer/metal_post.inc", "renderer/metal_tone_map.inc",
       "renderer/metal_report.h", "renderer/metal_smaa.inc", "renderer/metal_smaa_source.h",
-      "renderer/metal_state_cache.h", "renderer/metal_vsync.h"
+      "renderer/metal_state_cache.h", "renderer/metal_vsync.h", "renderer/metal_world_schedule.h"
     ],
     "tools": {
       "renderer/metal_smoke.m": "ninja macos-metal-smoke: a standalone backend check, not part of the game."
