@@ -1162,6 +1162,15 @@ static BOOL draw_targets(gpu_texture *color_texture, gpu_texture *depth_texture)
 	return TRUE;
 }
 
+BOOL xgpu_shadow_receiver_targets(gpu_texture *color, gpu_texture *depth,
+	uint32_t width, uint32_t height)
+{
+	if (device.viewport.X || device.viewport.Y || device.viewport.Width != width ||
+		device.viewport.Height != height || device.viewport.MinZ != 0 || device.viewport.MaxZ != 1)
+		return FALSE;
+	return draw_targets(color, depth) && *color && *depth && target_color_samples == 1;
+}
+
 /* what the shader translators emit for this context */
 static struct nv2a_dialect shader_dialect;
 
@@ -3079,6 +3088,21 @@ static gpu_texture mip_composite_get(const struct xgpu_texture_description *desc
 	return composite->texture;
 }
 
+gpu_texture xgpu_bsp_water_ripples(const D3DBaseTexture *resource, unsigned levels)
+{
+	if (!resource || !resource->Data || !levels || levels > 4)
+		return 0;
+	struct xgpu_texture_description description;
+	xgpu_texture_describe(resource->Format, resource->Size, &description);
+	struct xgpu_render_target *target = xgpu_render_target_find(resource->Data);
+	if (!target || !target->written || target->sample_count > 1 || target->foveated_eye ||
+		description.linear || description.cube_map ||
+		target->width != description.width || target->height != description.height)
+		return 0;
+	description.levels = levels;
+	return levels == 1 ? target->texture : mip_composite_get(&description, resource->Data);
+}
+
 /* fills the packet's stages from the texture stages, uploading textures and
 composing mips as it goes, and the key's sampler types */
 static void stages_fill(struct nv2a_pixel_shader_key *key, float texture_scale[4][4], struct gpu_stage stages[4])
@@ -3230,6 +3254,11 @@ static void draw_depth_fill(BOOL has_depth, struct gpu_depth_stencil_state *dept
 	xbox_state_depth(&prepared_state, &draw_profile, D3D__RenderState, has_depth, depth);
 }
 
+
+void xgpu_bsp_additive_depth(struct gpu_depth_stencil_state *depth)
+{
+	draw_depth_fill(TRUE, depth);
+}
 
 static void draw_blend_fill(struct gpu_blend_state *blend)
 {

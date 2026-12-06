@@ -31,4 +31,17 @@ bool metal_bsp_draw_reflection(gpu_buffer vertices, gpu_buffer indices, uint32_t
 	const uint16_t *streamed_indices, uint32_t index_count, gpu_texture lightmap,
 	gpu_texture bump, gpu_texture normalization, gpu_texture reflection,
 	const struct metal_bsp_reflection *params, const float clip[16], const float logical_size[2]);
+bool metal_bsp_draw_shadow(gpu_texture color, gpu_texture depth, gpu_buffer vertices,
+	gpu_buffer indices, uint32_t first_index, const uint16_t *streamed_indices, uint32_t index_count,
+	gpu_texture map, gpu_texture fade, bool reject_stencil, const struct metal_bsp_shadow *params,
+	const float clip[16], const float logical_size[2]);
+bool metal_bsp_draw_additive(gpu_texture color, gpu_texture depth, gpu_buffer vertices,
+	gpu_buffer indices, uint32_t first_index, const uint16_t *streamed_indices, uint32_t index_count,
+	const gpu_texture maps[4], const struct gpu_sampler_state samplers[4],
+	const struct gpu_depth_stencil_state *depth_state,
+	float bias, const struct metal_bsp_additive *params, const float clip[16], const float logical_size[2]);
+bool metal_bsp_draw_water(gpu_texture color, gpu_texture depth, gpu_buffer vertices,
+	gpu_buffer indices, uint32_t first_index, const uint16_t *streamed, uint32_t index_count,
+	const gpu_texture textures[4], const struct gpu_depth_stencil_state *depth_params,
+	const struct metal_bsp_water *params, const float clip[16], const float logical_size[2]);
 #endif

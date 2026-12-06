@@ -6,6 +6,11 @@ _Static_assert(sizeof(struct metal_bsp_fog) == 6 * 4 * sizeof(float), "MSL Fog l
 
 _Static_assert(sizeof(struct metal_bsp_reflection) == 6 * 16, "MSL Reflection layout");
 
+_Static_assert(sizeof(struct metal_bsp_shadow) == 6 * 16, "MSL Shadow layout");
+_Static_assert(sizeof(struct metal_bsp_additive) == 15 * 16, "MSL Additive layout");
+
+_Static_assert(sizeof(struct metal_bsp_water) == 6 * 16, "MSL Water layout");
+
 @implementation HaloMetalBspOpaque
 {
     id<MTLRenderPipelineState> _pipeline;
@@ -13,6 +18,9 @@ _Static_assert(sizeof(struct metal_bsp_reflection) == 6 * 16, "MSL Reflection la
     id<MTLRenderPipelineState> _fogPipeline;
     id<MTLDepthStencilState> _equalDepth;
     id<MTLRenderPipelineState> _reflectionMaskPipeline, _reflectionPipeline, _mirrorPipeline;
+    id<MTLRenderPipelineState> _shadowPipeline, _additivePipeline;
+    id<MTLDepthStencilState> _shadowRejectDepth;
+    id<MTLRenderPipelineState> _waterDepth, _waterOpacity, _waterBackground, _waterReflect[2];
     BOOL _reversedDepth;
     MTLWinding _winding;
 }
@@ -171,6 +179,99 @@ _Static_assert(sizeof(struct metal_bsp_reflection) == 6 * 16, "MSL Reflection la
         "  float incidence = saturate(dot(2 * normalization.sample(normalSampler, n).rgb - 1, facing));\n"
         "  float2 uv = in.projected.xy / (in.projected.z != 0 ? in.projected.z : 1);\n"
         "  return bsp_reflection_color(secondary.sample(mirrorSampler, uv).rgb, incidence, bumpRGB, p);\n"
+        "}\n"
+        "struct Shadow { float4 projection[5]; float4 color; };\n"
+        "struct ShadowVarying { float4 position [[position, invariant]]; float2 uv, fadeUV; float facing; };\n"
+        "vertex ShadowVarying bsp_shadow_vertex(Vertex in [[stage_in]],\n"
+        "    constant float4x4 &clip [[buffer(1)]], constant float4 &viewport [[buffer(2)]],\n"
+        "    constant Shadow &p [[buffer(3)]]) {\n"
+        "  float4 uv;\n"
+        "  for (uint i = 0; i < 4; ++i) uv[i] = dot(in.world, p.projection[i].xyz) + p.projection[i].w;\n"
+        "  float facing = saturate(dot(-p.projection[4].xyz, unpack_direction(in.normal)));\n"
+        "  return {bsp_position(in.world, clip, viewport), uv.xy, uv.zw, facing};\n"
+        "}\n"
+        "fragment float4 bsp_shadow(ShadowVarying in [[stage_in]], constant Shadow &p [[buffer(0)]],\n"
+        "    texture2d<float> shadowMap [[texture(0)]], texture2d<float> fadeMap [[texture(1)]]) {\n"
+        "  constexpr sampler maskSampler(address::clamp_to_zero, filter::linear);\n"
+        "  constexpr sampler fadeSampler(address::clamp_to_edge, filter::linear, mip_filter::linear);\n"
+        "  float3 fade = 1 - fadeMap.sample(fadeSampler, in.fadeUV).rgb;\n"
+        "  float3 shadow = shadowMap.sample(maskSampler, in.uv).rgb * (1 - p.color.rgb) * fade * in.facing;\n"
+        "  float alpha = saturate(shadow.r + shadow.g + shadow.b);\n"
+        "  if (alpha < 0.5f / 255.0f) discard_fragment();\n"
+        "  return float4(shadow, alpha);\n"
+        "}\n"
+        "struct Additive { float4 uv[8], fog[3], weight, facing, shield, tint; };\n"
+        "struct AdditiveVarying { float4 position [[position, invariant]]; float4 uv01, uv23; float visibility; };\n"
+        "vertex AdditiveVarying bsp_additive_vertex(Vertex in [[stage_in]], constant float4x4 &clip [[buffer(1)]],\n"
+        "    constant float4 &viewport [[buffer(2)]], constant Additive &p [[buffer(3)]]) {\n"
+        "  float4 uv01, uv23;\n"
+        "  for (uint i = 0; i < 4; ++i) {\n"
+        "    uv01[i] = dot(in.uv, p.uv[i].xy) + p.uv[i].w;\n"
+        "    uv23[i] = dot(in.uv, p.uv[i+4].xy) + p.uv[i+4].w;\n"
+        "  }\n"
+        "  float3 d;\n"
+        "  for (uint i = 0; i < 3; ++i) d[i] = saturate(dot(in.world, p.fog[i].xyz) + p.fog[i].w);\n"
+        "  float planar = min(dot(d.yz,d.yz), 1.0f);\n"
+        "  planar = mix(planar * planar, 1.0f, p.weight.y) * p.weight.z;\n"
+        "  float visibility = saturate((1 - d.x * p.weight.x) * (1 - planar) * p.weight.w);\n"
+        "  if (p.shield.x && p.facing.w) {\n"
+        "    visibility = saturate(abs(dot(p.facing.xyz, unpack_direction(in.normal))) * visibility);\n"
+        "  }\n"
+        "  return { bsp_position(in.world, clip, viewport), uv01, uv23, visibility };\n"
+        "}\n"
+        "fragment float4 bsp_additive(AdditiveVarying in [[stage_in]], constant Additive &p [[buffer(0)]],\n"
+        "    array<texture2d<float>, 4> maps [[texture(0)]], array<sampler, 4> samplers [[sampler(0)]]) {\n"
+        "  float4 a = maps[0].sample(samplers[0], in.uv01.xy);\n"
+        "  if (!p.shield.x) return float4(a.rgb * in.visibility, 0);\n"
+        "  float b = maps[1].sample(samplers[1], in.uv01.zw).a;\n"
+        "  float c = maps[2].sample(samplers[2], in.uv23.xy).a;\n"
+        "  float4 d = maps[3].sample(samplers[3], in.uv23.zw);\n"
+        "  float intensity = mix(mix(c, a.a, p.shield.z), 0.5f, d.a);\n"
+        "  float edge = mix(mix(0.5f, b, p.shield.y), 0.5f, d.a);\n"
+        /* The two mux stages choose their right operand at alpha >= 0.5. */
+        "  float alpha = edge + (0.5f - intensity);\n"
+        "  float ramp = max(alpha >= 0.5f ? intensity + (0.5f - edge) : alpha, 0.0f);\n"
+        "  alpha = saturate(4 * ramp * ramp);\n"
+        "  ramp = alpha >= 0.5f ? 2 * alpha - 1 : 0;\n"
+        "  alpha = ramp * ramp;\n"
+        "  alpha = alpha * (2 - alpha);\n"
+        "  float3 rgb = saturate((alpha + p.tint.rgb) * d.rgb);\n"
+        "  return float4(rgb * in.visibility, 0);\n"
+        "}\n"
+        "struct Water { float4 eye, ripple, fog, tint, opacity; uint4 flags; };\n"
+        "struct WaterVarying { float4 position [[position, invariant]]; float2 uv, waveUV;\n"
+        "    float3 normal, binormal, tangent, eye, tangentEye; float fog; };\n"
+        "vertex WaterVarying bsp_water_vertex(Vertex in [[stage_in]], constant float4x4 &clip [[buffer(1)]],\n"
+        "    constant float4 &viewport [[buffer(2)]], constant Water &p [[buffer(3)]]) {\n"
+        "  float3 n = unpack_direction(in.normal), b = unpack_direction(in.binormal), t = unpack_direction(in.tangent);\n"
+        "  float3 eye = p.eye.xyz - in.world;\n"
+        "  return { bsp_position(in.world, clip, viewport), in.uv, in.uv * p.ripple.xy + p.ripple.zw,\n"
+        "    n, b, t, eye, float3(dot(eye,t), dot(eye,b), dot(eye,n)), dot(in.world, p.fog.xyz) + p.fog.w };\n"
+        "}\n"
+        "fragment float4 bsp_water_opacity(WaterVarying in [[stage_in]], constant Water &p [[buffer(0)]],\n"
+        "    texture2d<float> base [[texture(0)]], texturecube<float> normal [[texture(2)]]) {\n"
+        "  constexpr sampler smooth(address::clamp_to_edge, filter::linear, mip_filter::linear);\n"
+        "  float4 n = normal.sample(smooth, in.tangentEye);\n"
+        "  float opacity = (1 - n.b) * p.opacity.x + n.b * p.opacity.y;\n"
+        "  return float4(0, 0, 0, opacity * base.sample(smooth, in.uv).a);\n"
+        "}\n"
+        "fragment float4 bsp_water_background(WaterVarying in [[stage_in]], constant Water &p [[buffer(0)]],\n"
+        "    texture2d<float> base [[texture(0)]]) {\n"
+        "  constexpr sampler smooth(address::clamp_to_edge, filter::linear, mip_filter::linear);\n"
+        "  float fog = p.opacity.w ? saturate(in.fog) : 0;\n"
+        "  return float4(mix(base.sample(smooth, in.uv).rgb, float3(1), fog), 0);\n"
+        "}\n"
+        "fragment float4 bsp_water_reflect(WaterVarying in [[stage_in]], constant Water &p [[buffer(0)]],\n"
+        "    texture2d<float> ripple [[texture(1)]], texturecube<float> reflection [[texture(3)]]) {\n"
+        "  constexpr sampler wave(address::repeat, filter::linear, mip_filter::linear);\n"
+        "  constexpr sampler smooth(address::clamp_to_edge, filter::linear, mip_filter::linear);\n"
+        "  float3 bump = (ripple.sample(wave, in.waveUV, bias(p.opacity.z)).rgb * 255 - 128) / 127;\n"
+        "  float3 n = in.tangent * bump.x + in.binormal * bump.y + in.normal * bump.z;\n"
+        "  float3 direction = 2 * n * dot(n, in.eye) / max(dot(n,n), 1.0e-20f) - in.eye;\n"
+        "  float3 color = reflection.sample(smooth, direction).rgb;\n"
+        "  float3 soft = color * color; soft *= soft; soft *= soft;\n"
+        "  float fog = p.opacity.w ? saturate(in.fog) : 1;\n"
+        "  return float4(mix(soft, color, p.tint.rgb) * fog, 0);\n"
         "}\n";
     MTLCompileOptions *options = [MTLCompileOptions new];
     if (@available(macOS 15.0, iOS 18.0, tvOS 18.0, visionOS 2.0, *))
@@ -251,6 +352,68 @@ _Static_assert(sizeof(struct metal_bsp_reflection) == 6 * 16, "MSL Reflection la
         description.fragmentFunction = [library newFunctionWithName:@"bsp_mirror"];
         _mirrorPipeline = [device newRenderPipelineStateWithDescriptor:description error:error];
         if (!_mirrorPipeline) return nil;
+
+        description.label = @"Native BSP shadow receiver";
+        description.vertexFunction = [library newFunctionWithName:@"bsp_shadow_vertex"];
+        description.fragmentFunction = [library newFunctionWithName:@"bsp_shadow"];
+        attachment.writeMask = MTLColorWriteMaskAll;
+        attachment.sourceRGBBlendFactor = MTLBlendFactorZero;
+        attachment.destinationRGBBlendFactor = MTLBlendFactorOneMinusSourceColor;
+        attachment.sourceAlphaBlendFactor = MTLBlendFactorZero;
+        attachment.destinationAlphaBlendFactor = MTLBlendFactorOneMinusSourceAlpha;
+        _shadowPipeline = [device newRenderPipelineStateWithDescriptor:description error:error];
+        if (!_shadowPipeline) return nil;
+        if (description.stencilAttachmentPixelFormat != MTLPixelFormatInvalid) {
+            MTLStencilDescriptor *stencil = [MTLStencilDescriptor new];
+            stencil.stencilCompareFunction = MTLCompareFunctionEqual;
+            stencil.readMask = 1;
+            stencil.writeMask = 0;
+            depth.frontFaceStencil = stencil;
+            depth.backFaceStencil = stencil;
+            _shadowRejectDepth = [device newDepthStencilStateWithDescriptor:depth];
+            if (!_shadowRejectDepth) return nil;
+        }
+
+        description.label = @"Native BSP additive transparency";
+        description.vertexFunction = [library newFunctionWithName:@"bsp_additive_vertex"];
+        description.fragmentFunction = [library newFunctionWithName:@"bsp_additive"];
+        attachment.writeMask = MTLColorWriteMaskRed | MTLColorWriteMaskGreen | MTLColorWriteMaskBlue;
+        attachment.sourceRGBBlendFactor = MTLBlendFactorOne;
+        attachment.destinationRGBBlendFactor = MTLBlendFactorOne;
+        _additivePipeline = [device newRenderPipelineStateWithDescriptor:description error:error];
+        if (!_additivePipeline) return nil;
+
+        description.vertexFunction = [library newFunctionWithName:@"bsp_water_vertex"];
+        description.label = @"Native BSP water depth";
+        description.fragmentFunction = nil;
+        attachment.writeMask = MTLColorWriteMaskNone;
+        attachment.blendingEnabled = NO;
+        _waterDepth = [device newRenderPipelineStateWithDescriptor:description error:error];
+        if (!_waterDepth) return nil;
+
+        description.label = @"Native BSP water opacity";
+        description.fragmentFunction = [library newFunctionWithName:@"bsp_water_opacity"];
+        attachment.writeMask = MTLColorWriteMaskAlpha;
+        _waterOpacity = [device newRenderPipelineStateWithDescriptor:description error:error];
+        if (!_waterOpacity) return nil;
+
+        description.label = @"Native BSP water background";
+        description.fragmentFunction = [library newFunctionWithName:@"bsp_water_background"];
+        attachment.writeMask = MTLColorWriteMaskRed | MTLColorWriteMaskGreen | MTLColorWriteMaskBlue;
+        attachment.blendingEnabled = YES;
+        attachment.sourceRGBBlendFactor = MTLBlendFactorZero;
+        attachment.destinationRGBBlendFactor = MTLBlendFactorSourceColor;
+        _waterBackground = [device newRenderPipelineStateWithDescriptor:description error:error];
+        if (!_waterBackground) return nil;
+
+        description.label = @"Native BSP water reflection";
+        description.fragmentFunction = [library newFunctionWithName:@"bsp_water_reflect"];
+        attachment.destinationRGBBlendFactor = MTLBlendFactorOne;
+        for (unsigned mask = 0; mask < 2; ++mask) {
+            attachment.sourceRGBBlendFactor = mask ? MTLBlendFactorDestinationAlpha : MTLBlendFactorOne;
+            _waterReflect[mask] = [device newRenderPipelineStateWithDescriptor:description error:error];
+            if (!_waterReflect[mask]) return nil;
+        }
     }
     _reversedDepth = reversedDepth;
     _winding = reversedDepth ? MTLWindingClockwise : MTLWindingCounterClockwise;
@@ -365,6 +528,115 @@ _Static_assert(sizeof(struct metal_bsp_reflection) == 6 * 16, "MSL Reflection la
     }
     [encoder drawIndexedPrimitives:MTLPrimitiveTypeTriangle indexCount:indexCount
         indexType:MTLIndexTypeUInt16 indexBuffer:indices indexBufferOffset:firstIndex * sizeof(uint16_t)];
+    return YES;
+}
+- (BOOL)drawShadow:(id<MTLRenderCommandEncoder>)encoder
+    vertices:(id<MTLBuffer>)vertices indices:(id<MTLBuffer>)indices
+    firstIndex:(NSUInteger)firstIndex indexCount:(NSUInteger)indexCount
+    shadowMap:(id<MTLTexture>)map cornerFade:(id<MTLTexture>)fade rejectStencil:(BOOL)rejectStencil
+    parameters:(const struct metal_bsp_shadow *)params clipFromWorld:(const float *)clip
+    viewportScale:(const float *)viewport
+{
+    id<MTLDepthStencilState> depth = rejectStencil ? _shadowRejectDepth : _equalDepth;
+    if (!_shadowPipeline || !depth || !encoder || !vertices || !indices || !params || !clip || !viewport ||
+        !map || !fade || map.textureType != MTLTextureType2D || fade.textureType != MTLTextureType2D ||
+        vertices.length < sizeof(struct halo_bsp_mesh_vertex) || !indexCount || indexCount % 3)
+        return NO;
+    NSUInteger capacity = indices.length / sizeof(uint16_t);
+    if (firstIndex > capacity || indexCount > capacity - firstIndex) return NO;
+
+    [encoder setRenderPipelineState:_shadowPipeline];
+    [encoder setDepthStencilState:depth];
+    [encoder setStencilReferenceValue:0];
+    [encoder setFrontFacingWinding:_winding];
+    [encoder setCullMode:MTLCullModeBack];
+    [encoder setDepthBias:0 slopeScale:0 clamp:0];
+    [encoder setVertexBuffer:vertices offset:0 atIndex:0];
+    [encoder setVertexBytes:clip length:16 * sizeof(float) atIndex:1];
+    [encoder setVertexBytes:viewport length:4 * sizeof(float) atIndex:2];
+    [encoder setVertexBytes:params length:sizeof(*params) atIndex:3];
+    [encoder setFragmentBytes:params length:sizeof(*params) atIndex:0];
+    [encoder setFragmentTexture:map atIndex:0];
+    [encoder setFragmentTexture:fade atIndex:1];
+    [encoder drawIndexedPrimitives:MTLPrimitiveTypeTriangle indexCount:indexCount
+        indexType:MTLIndexTypeUInt16 indexBuffer:indices indexBufferOffset:firstIndex * sizeof(uint16_t)];
+    return YES;
+}
+- (BOOL)drawAdditive:(id<MTLRenderCommandEncoder>)encoder
+    vertices:(id<MTLBuffer>)vertices indices:(id<MTLBuffer>)indices
+    firstIndex:(NSUInteger)firstIndex indexCount:(NSUInteger)indexCount
+    maps:(id<MTLTexture> const *)maps samplers:(id<MTLSamplerState> const *)samplers
+    parameters:(const struct metal_bsp_additive *)params clipFromWorld:(const float *)clip
+    viewportScale:(const float *)viewport
+{
+    if (!_additivePipeline || !encoder || !vertices || !indices || !params || !clip || !viewport ||
+        !maps || !samplers ||
+        vertices.length < sizeof(struct halo_bsp_mesh_vertex) || !indexCount || indexCount % 3)
+        return NO;
+    NSUInteger capacity = indices.length / sizeof(uint16_t);
+    if (firstIndex > capacity || indexCount > capacity - firstIndex) return NO;
+    for (unsigned i = 0; i < 4; ++i)
+        if (!maps[i] || !samplers[i] || maps[i].textureType != MTLTextureType2D) return NO;
+    [encoder setRenderPipelineState:_additivePipeline];
+    [encoder setFrontFacingWinding:_winding];
+    [encoder setCullMode:params->shield[0] ? MTLCullModeNone : MTLCullModeBack];
+    [encoder setVertexBuffer:vertices offset:0 atIndex:0];
+    [encoder setVertexBytes:clip length:16 * sizeof(float) atIndex:1];
+    [encoder setVertexBytes:viewport length:4 * sizeof(float) atIndex:2];
+    [encoder setVertexBytes:params length:sizeof(*params) atIndex:3];
+    [encoder setFragmentBytes:params length:sizeof(*params) atIndex:0];
+    [encoder setFragmentTextures:maps withRange:NSMakeRange(0, 4)];
+    [encoder setFragmentSamplerStates:samplers withRange:NSMakeRange(0, 4)];
+    [encoder drawIndexedPrimitives:MTLPrimitiveTypeTriangle indexCount:indexCount
+        indexType:MTLIndexTypeUInt16 indexBuffer:indices indexBufferOffset:firstIndex * sizeof(uint16_t)];
+    return YES;
+}
+- (BOOL)drawWater:(id<MTLRenderCommandEncoder>)encoder
+    vertices:(id<MTLBuffer>)vertices indices:(id<MTLBuffer>)indices
+    firstIndex:(NSUInteger)firstIndex indexCount:(NSUInteger)indexCount
+    base:(id<MTLTexture>)base ripple:(id<MTLTexture>)ripple
+    normal:(id<MTLTexture>)normal reflection:(id<MTLTexture>)reflection
+    parameters:(const struct metal_bsp_water *)params clipFromWorld:(const float *)clip
+    viewportScale:(const float *)viewport
+{
+    if (!_waterDepth || !encoder || !vertices || !indices || !params || !clip || !viewport ||
+        vertices.length < sizeof(struct halo_bsp_mesh_vertex) || !indexCount || indexCount % 3)
+        return NO;
+    NSUInteger capacity = indices.length / sizeof(uint16_t);
+    if (firstIndex > capacity || indexCount > capacity - firstIndex) return NO;
+    if (!params->depth_only &&
+        (!ripple || ripple.textureType != MTLTextureType2D ||
+         !reflection || reflection.textureType != MTLTextureTypeCube ||
+         ((params->alpha_mask || params->background) && (!base || base.textureType != MTLTextureType2D)) ||
+         (params->alpha_mask && (!normal || normal.textureType != MTLTextureTypeCube))))
+        return NO;
+
+    [encoder setFrontFacingWinding:_winding];
+    [encoder setCullMode:MTLCullModeNone];
+    [encoder setVertexBuffer:vertices offset:0 atIndex:0];
+    [encoder setVertexBytes:clip length:16 * sizeof(float) atIndex:1];
+    [encoder setVertexBytes:viewport length:4 * sizeof(float) atIndex:2];
+    [encoder setVertexBytes:params length:sizeof(*params) atIndex:3];
+    [encoder setFragmentBytes:params length:sizeof(*params) atIndex:0];
+    [encoder setFragmentTexture:base atIndex:0];
+    [encoder setFragmentTexture:ripple atIndex:1];
+    [encoder setFragmentTexture:normal atIndex:2];
+    [encoder setFragmentTexture:reflection atIndex:3];
+
+    id<MTLRenderPipelineState> passes[3];
+    unsigned pass_count = 0;
+    if (params->depth_only) {
+        passes[pass_count++] = _waterDepth;
+    } else {
+        if (params->alpha_mask) passes[pass_count++] = _waterOpacity;
+        if (params->background) passes[pass_count++] = _waterBackground;
+        passes[pass_count++] = _waterReflect[params->alpha_mask != 0];
+    }
+    for (unsigned i = 0; i < pass_count; ++i) {
+        [encoder setRenderPipelineState:passes[i]];
+        [encoder drawIndexedPrimitives:MTLPrimitiveTypeTriangle indexCount:indexCount
+            indexType:MTLIndexTypeUInt16 indexBuffer:indices indexBufferOffset:firstIndex * sizeof(uint16_t)];
+    }
     return YES;
 }
 @end

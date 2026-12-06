@@ -216,8 +216,9 @@ BSP geometry with [Halo's native mesh compiler](../../../games/halo/structures/n
 and verifies the handwritten MSL lightmap, fog, and reflection materials by
 reading back pixels. It checks depth equality and fog blending, and verifies
 that the reflection mask writes only alpha and the cubemap reflection reads
-that alpha when adding RGB. The probe does not link the Xbox graphics adapter
-or require game files.
+that alpha when adding RGB. It also verifies that shadow receivers darken
+only matching depth and reject stencil bit 0 when set. The probe does not
+link the Xbox graphics adapter or require game files.
 
 ### Opt-in native BSP geometry in gameplay
 
@@ -263,8 +264,10 @@ enables `HALO_METAL_NATIVE_OPAQUE=1` only for the native capture and requires
 all 2,084 opaque triangles visible at the stock tick-180 camera to use the
 combined handwritten-MSL material, with zero legacy lightmap or diffuse
 submissions. It also requires 2,084 native fog triangles and 495 triangles
-in each of the reflection mask and cubemap reflection passes, with zero
-legacy material fallback in those passes. Image thresholds are unchanged.
+in each of the reflection mask and cubemap reflection passes, plus 588
+native shadow-receiver triangles and 92 native transparent triangles. All
+must have zero legacy material fallback.
+Image thresholds are unchanged.
 The preview selects materials by tag properties and bitmap formats, not by name. It reads the authored
 base, primary and secondary detail, micro-detail, bump, and lightmap through
 the map cache, with stock mip limits and trilinear sampling. Missing maps
@@ -278,9 +281,24 @@ the cubemap pass uses that alpha to add the authored environment reflection
 without changing it. Both test against the same native opaque depth. Legacy
 setup runs when a chunk needs fallback, such as when matching native depth is
 unavailable or MSAA is active. Other cameras, maps, and material variants are
-not covered by this fixture. Shadow receivers, transparent passes, and the
-separate fog-screen effect still use legacy material setup. Ordinary gameplay
-never enables the material previews.
+not covered by this fixture. The native shadow receiver samples the existing
+shadow map and corner-fade texture; shadow casting and blur are unchanged.
+The native transparency pass implements the stock one-map additive and
+four-map shield materials at their existing positions in the sort order.
+Other transparency recipes and the separate fog-screen effect still use
+legacy material setup. Ordinary gameplay never enables the previews.
+
+### Beaver Creek water material preview
+
+Add `--case gameplay-water` to the native BSP comparison. The fixed
+Beaver Creek (`beavercreek.map`) camera faces the river at tick 180.
+The runner enables `HALO_METAL_NATIVE_WATER=1` only for the candidate and
+requires all nine river triangles to use native water materials with zero
+fallback. The native draw uses the existing ripple target and cubemap, and
+preserves the order of the opacity mask, background modulation, and
+reflection. Ripple generation and the separate far-plane fog draw for
+water beyond the world edge are unchanged. The fixture does not validate
+other water variants or cameras.
 
 ### Automated image regression
 

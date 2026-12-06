@@ -253,4 +253,10 @@ struct xgpu_render_target
 /* the GL texture holding a render target with this physical address, or 0 */
 struct xgpu_render_target *xgpu_render_target_find(unsigned long data);
 
+/* Resolve the bound full-window targets after the shadow-map pass. */
+BOOL xgpu_shadow_receiver_targets(gpu_texture *color, gpu_texture *depth,
+	uint32_t width, uint32_t height);
+void xgpu_bsp_additive_depth(struct gpu_depth_stencil_state *depth);
+gpu_texture xgpu_bsp_water_ripples(const D3DBaseTexture *resource, unsigned levels);
+
 #endif
