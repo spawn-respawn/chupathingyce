@@ -209,13 +209,28 @@ def capture(case: Case, renderer: str, app: Path, data: Path, output: Path, seco
         raise ValueError(f"{case.name}/{renderer}: unexpected native opaque lighting schedule "
                          f"(see {folder / 'run.log'})")
     if native_bsp and case.opaque_triangles:
+        resources = re.findall(
+            r"^Metal BSP resources: (\d+) load-prepared materials, (\d+) preload/(\d+) live textures, "
+            r"(\d+) resident bytes, (\d+) budget bytes at capture$", before_capture, re.M,
+        )
+        if len(resources) != 1:
+            raise ValueError(f"{case.name}/{renderer}: missing native resource stats (see {folder / 'run.log'})")
+        materials, preloaded, live, resident, budget = map(int, resources[0])
+        if not (materials > 0 and 0 < preloaded <= live and resident > 0 and 0 < budget <= 32 * 1024 * 1024):
+            raise ValueError(f"{case.name}/{renderer}: expected bounded BSP preload and resident resources "
+                             f"(see {folder / 'run.log'})")
+        opaque_lists = re.findall(r"^Metal BSP opaque lists: baked=(\d+) albedo=(\d+) triangles at capture$",
+                                  before_capture, re.M)
+        if opaque_lists != [(str(case.opaque_triangles), str(case.opaque_triangles))]:
+            raise ValueError(f"{case.name}/{renderer}: expected both passes to submit the complete native "
+                             f"visible draw list (see {folder / 'run.log'})")
         opaque = re.findall(r"Metal native opaque: (\d+) triangles at capture", before_capture)
         rows = re.findall(
             r"^Metal native opaque material: surface=(\d+) tag=(.+) lightmap=([^/]+)/(\d+) diffuse=([^/]+)/(\d+)$",
             before_capture, re.M,
         )
         if (not opaque or int(opaque[-1]) != case.opaque_triangles
-                or len({row[0] for row in rows}) != len(rows)
+                or len({row[0] for row in rows}) != len(rows) or len(rows) > materials
                 or any(light_mode != "native" or diffuse_mode != "native" or not int(light) or light != diffuse
                        for _, _, light_mode, light, diffuse_mode, diffuse in rows)
                 or sum(int(row[3]) for row in rows) != case.opaque_triangles):
