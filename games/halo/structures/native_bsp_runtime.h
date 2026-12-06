@@ -25,6 +25,13 @@ void structure_render_native_bsp_dispose(void);
 /* Coverage of the latest window's BSP passes, for fixed-tick captures. */
 void structure_render_native_bsp_report(void);
 
+struct shader_environment_properties;
+struct metal_bsp_specular;
+/* The caller supplies the authored light projection and the per-material UV transform.
+ * The draw borrows the game's current light textures. */
+bool structure_render_native_bsp_dynamic_light(const struct shader_environment_properties *env,
+	const struct metal_bsp_specular *params);
+
 struct tag_reference;
 struct metal_bsp_additive;
 bool structure_render_native_bsp_transparency_enabled(void);

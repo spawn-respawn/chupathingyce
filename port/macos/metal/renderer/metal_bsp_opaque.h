@@ -26,9 +26,33 @@ struct metal_bsp_reflection {
 	unsigned mode, has_bump, mask_with_bump, reserved;
 };
 
+enum metal_bsp_light_mode {
+	METAL_BSP_LIGHT_BAKED, METAL_BSP_LIGHT_POINT, METAL_BSP_LIGHT_SPOT, METAL_BSP_LIGHT_DIFFUSE,
+};
+
+struct metal_bsp_specular {
+	float eye[4]; /* Camera position and byte-quantized brightness. */
+	float uv[4];  /* Bump scale followed by offset before scaling. */
+	float perpendicular[4], parallel[4];
+	unsigned bump_is_mask, extra_shiny, overbright, mode;
+	float light[4]; /* World-space position and half inverse radius. */
+	float gel[4][4]; /* Three cube axes, then the spotlight fade plane. */
+};
+
+struct metal_bsp_emission {
+	float primary[4], secondary[4], plasma_on[4], plasma_off[4];
+	float controls[4]; /* Enabled, UV scale, plasma phase, nearest filtering. */
+};
+
 struct metal_bsp_shadow {
 	float projection[5][4]; /* Shadow UV, fade UV, then world-space up. */
 	float color[4];         /* Authored, byte-quantized shadow color. */
+};
+
+enum metal_bsp_transparent_blend {
+	METAL_BSP_BLEND_ADD, METAL_BSP_BLEND_ALPHA, METAL_BSP_BLEND_MULTIPLY,
+	METAL_BSP_BLEND_DOUBLE_MULTIPLY, METAL_BSP_BLEND_SUBTRACT, METAL_BSP_BLEND_MIN,
+	METAL_BSP_BLEND_MAX, METAL_BSP_BLEND_ALPHA_MULTIPLY_ADD, METAL_BSP_BLEND_COUNT,
 };
 
 struct metal_bsp_additive {
@@ -37,6 +61,7 @@ struct metal_bsp_additive {
 	float facing[4]; /* Camera forward and whether the fog/facing fade stage is active. */
 	float shield[4]; /* Enabled, blue constant, alpha constant, padding. */
 	float tint[4]; /* Shield's final RGB tint. */
+	unsigned blend, two_sided, alpha_test, reserved;
 };
 
 struct metal_bsp_water {
@@ -62,7 +87,9 @@ struct metal_bsp_water {
     firstIndex:(NSUInteger)firstIndex indexCount:(NSUInteger)indexCount
     baseTexture:(id<MTLTexture>)baseTexture lightmap:(id<MTLTexture>)lightmap
     detail:(id<MTLTexture>)detail secondary:(id<MTLTexture>)secondary micro:(id<MTLTexture>)micro
-    bump:(id<MTLTexture>)bump materialParams:(const float *)materialParams clipFromWorld:(const float *)clipFromWorld
+    bump:(id<MTLTexture>)bump materialParams:(const float *)materialParams
+    emission:(id<MTLTexture>)emission emissionParams:(const struct metal_bsp_emission *)emissionParams
+    clipFromWorld:(const float *)clipFromWorld
     viewportScale:(const float *)viewportScale;
 - (BOOL)drawFog:(id<MTLRenderCommandEncoder>)encoder
     vertices:(id<MTLBuffer>)vertices indices:(id<MTLBuffer>)indices
@@ -77,6 +104,14 @@ struct metal_bsp_water {
     lightmap:(id<MTLTexture>)lightmap bump:(id<MTLTexture>)bump
     normalization:(id<MTLTexture>)normalization reflection:(id<MTLTexture>)reflection
     parameters:(const struct metal_bsp_reflection *)params clipFromWorld:(const float *)clip
+    viewportScale:(const float *)viewport;
+- (BOOL)drawSpecular:(id<MTLRenderCommandEncoder>)encoder
+    vertices:(id<MTLBuffer>)vertices indices:(id<MTLBuffer>)indices
+    firstIndex:(NSUInteger)firstIndex indexCount:(NSUInteger)indexCount
+    bump:(id<MTLTexture>)bump lightmap:(id<MTLTexture>)lightmap
+    normalization:(id<MTLTexture>)normalization attenuation:(id<MTLTexture>)attenuation
+    attenuationSampler:(id<MTLSamplerState>)attenuationSampler
+    parameters:(const struct metal_bsp_specular *)params clipFromWorld:(const float *)clip
     viewportScale:(const float *)viewport;
 - (BOOL)drawShadow:(id<MTLRenderCommandEncoder>)encoder
     vertices:(id<MTLBuffer>)vertices indices:(id<MTLBuffer>)indices

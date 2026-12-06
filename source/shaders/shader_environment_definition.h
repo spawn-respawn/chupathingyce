@@ -116,6 +116,13 @@ struct shader_environment_reflection_properties
 	long unused4[4];
 };
 
+enum
+{
+	_shader_environment_specular_overbright_bit = 0,
+	_shader_environment_specular_extra_shiny_bit,
+	_shader_environment_specular_lightmap_bit,
+};
+
 struct shader_environment_specular_properties
 {
 	word flags;

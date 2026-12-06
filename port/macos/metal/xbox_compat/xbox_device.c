@@ -3088,6 +3088,73 @@ static gpu_texture mip_composite_get(const struct xgpu_texture_description *desc
 	return composite->texture;
 }
 
+gpu_texture xgpu_bsp_light_texture(unsigned stage, uint32_t expected_type,
+	struct gpu_sampler_state *sampler)
+{
+	if (stage >= D3DTSS_MAXSTAGES)
+		return 0;
+	const D3DBaseTexture *texture = device.textures[stage];
+	if (!texture || !texture->Data || xgpu_render_target_find(texture->Data))
+		return 0;
+	struct xgpu_texture_description desc = {0};
+	uint32_t type = 0;
+	const D3DPalette *palette = device.palettes[stage];
+	gpu_texture handle = xgpu_texture_stage_get(stage, (const DWORD *)texture,
+		palette && palette->Data ? (const D3DCOLOR *)PLATFORM_PHYSICAL_TO_VIRTUAL(palette->Data) : NULL,
+		&type, &desc);
+	if (!handle || type != expected_type || desc.linear || desc.hires)
+		return 0;
+	struct gpu_sampler_state live;
+	sampler_state_fill(stage, desc.levels > 1, FALSE, &live);
+	if (expected_type == GPU_TEXTURE_CUBE)
+	{
+		if (live.mag_filter != GPU_FILTER_LINEAR || live.min_filter != GPU_FILTER_LINEAR ||
+			(desc.levels > 1 && (live.mip_filter != GPU_FILTER_LINEAR || live.max_mip_level ||
+				live.lod_bias != 0)))
+			return 0;
+	}
+	else if (desc.levels != 1 || (live.border_color & 0xffffff) ||
+		live.address_u != GPU_ADDRESS_BORDER || live.address_v != GPU_ADDRESS_BORDER ||
+		live.address_w != GPU_ADDRESS_BORDER)
+		return 0;
+	if (sampler)
+		*sampler = live;
+	return handle;
+}
+
+BOOL xgpu_bsp_spot_vertex_fade(void)
+{
+	/* In the combiner the spotlight fade is one minus the fog alpha. */
+	return D3D__RenderState[D3DRS_FOGENABLE] &&
+		D3D__RenderState[D3DRS_FOGTABLEMODE] == D3DFOG_NONE;
+}
+
+gpu_texture xgpu_bsp_point_attenuation(void)
+{
+	/* Stock point specular, or the current Light effects replacement. Borrow
+	 * the resolved texture for this draw; the Xbox cache still owns it. */
+	enum { attenuation_stage = 1 };
+	const D3DBaseTexture *texture = device.textures[attenuation_stage];
+	if (!texture || !texture->Data)
+		return 0;
+	struct xgpu_texture_description description = {0};
+	uint32_t type = 0;
+	gpu_texture handle = xgpu_texture_stage_get(attenuation_stage, (const DWORD *)texture,
+		NULL, &type, &description);
+	if (type != GPU_TEXTURE_3D || description.linear)
+		return 0;
+	/* The handwritten pass uses a zero border and no mip bias, matching the
+	 * single-level stock and Light effects volumes. */
+	struct gpu_sampler_state sampler;
+	sampler_state_fill(attenuation_stage, description.levels > 1, description.hires, &sampler);
+	if (description.levels != 1 || (sampler.border_color & 0xffffff) ||
+		sampler.min_filter != GPU_FILTER_LINEAR || sampler.mag_filter != GPU_FILTER_LINEAR ||
+		sampler.address_u != GPU_ADDRESS_BORDER || sampler.address_v != GPU_ADDRESS_BORDER ||
+		sampler.address_w != GPU_ADDRESS_BORDER)
+		return 0;
+	return handle;
+}
+
 gpu_texture xgpu_bsp_water_ripples(const D3DBaseTexture *resource, unsigned levels)
 {
 	if (!resource || !resource->Data || !levels || levels > 4)

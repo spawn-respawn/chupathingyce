@@ -15,13 +15,15 @@ enum metal_bsp_stream1 { METAL_BSP_STREAM1_NONE, METAL_BSP_STREAM1_LIGHTMAP, MET
 bool metal_bsp_draw(enum metal_bsp_stream1 stream1, gpu_buffer vertices, gpu_buffer indices,
 	uint32_t first_index, const uint16_t *streamed_indices, uint32_t index_count);
 /* Experimental stock opaque variant on the current Metal scene pass.
- * Textures are native GPU handles. params packs two float2 detail scales,
- * a padded float2 bump scale, padded RGB tint, and secondary detail scale
- * with blend/enable flags. logical_size is in
+ * Textures are native GPU handles. params packs primary/micro scales, bump
+ * scale and UV offset, RGB tint and detail operations, and secondary scale
+ * with environment mode and enable flag. logical_size is in
  * game viewport pixels, which can differ from the render target dimensions. */
 bool metal_bsp_draw_opaque(gpu_buffer vertices, gpu_buffer indices, uint32_t first_index,
 	const uint16_t *streamed_indices, uint32_t index_count, gpu_texture base, gpu_texture light,
-	gpu_texture detail, gpu_texture secondary, gpu_texture micro, gpu_texture bump, const float params[16], const float clip[16],
+	gpu_texture detail, gpu_texture secondary, gpu_texture micro, gpu_texture bump,
+	const float params[16], gpu_texture emission, const struct metal_bsp_emission *emission_params,
+	const float clip[16],
 	const float logical_size[2]);
 bool metal_bsp_draw_fog(gpu_buffer vertices, gpu_buffer indices, uint32_t first_index,
 	const uint16_t *streamed_indices, uint32_t index_count, gpu_texture atmospheric,
@@ -31,6 +33,11 @@ bool metal_bsp_draw_reflection(gpu_buffer vertices, gpu_buffer indices, uint32_t
 	const uint16_t *streamed_indices, uint32_t index_count, gpu_texture lightmap,
 	gpu_texture bump, gpu_texture normalization, gpu_texture reflection,
 	const struct metal_bsp_reflection *params, const float clip[16], const float logical_size[2]);
+bool metal_bsp_draw_specular(gpu_buffer vertices, gpu_buffer indices, uint32_t first_index,
+	const uint16_t *streamed, uint32_t index_count, gpu_texture bump, gpu_texture lightmap,
+	gpu_texture normalization, gpu_texture attenuation, const struct gpu_sampler_state *sampler,
+	const struct metal_bsp_specular *params,
+	const float clip[16], const float logical_size[2]);
 bool metal_bsp_draw_shadow(gpu_texture color, gpu_texture depth, gpu_buffer vertices,
 	gpu_buffer indices, uint32_t first_index, const uint16_t *streamed_indices, uint32_t index_count,
 	gpu_texture map, gpu_texture fade, bool reject_stencil, const struct metal_bsp_shadow *params,

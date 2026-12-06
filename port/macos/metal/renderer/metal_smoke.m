@@ -33,7 +33,83 @@ static id<MTLTexture> solid_cube(id<MTLDevice> device, const unsigned char rgba[
 }
 
 enum smoke_pass { SMOKE_OPAQUE, SMOKE_FOG, SMOKE_REFLECTION, SMOKE_MIRROR,
-    SMOKE_SHADOW, SMOKE_STENCIL_REJECT, SMOKE_ADDITIVE, SMOKE_SHIELD, SMOKE_WATER };
+    SMOKE_SHADOW, SMOKE_STENCIL_REJECT, SMOKE_ADDITIVE, SMOKE_SHIELD, SMOKE_WATER,
+    SMOKE_SPECULAR, SMOKE_POINT_SPECULAR, SMOKE_OPAQUE_VARIANT, SMOKE_SPOT, SMOKE_DIFFUSE,
+    SMOKE_CUTOUT, SMOKE_EMISSION, SMOKE_ALPHA_BLEND };
+
+static BOOL draw_opaque_variant(id<MTLDevice> device, HaloMetalBspOpaque *material,
+    id<MTLRenderCommandEncoder> render, id<MTLBuffer> vertices, id<MTLBuffer> indices,
+    id<MTLTexture> base, id<MTLTexture> light, const float clip[16], enum smoke_pass effect)
+{
+    id<MTLTexture> primary = material_texture(device, (const unsigned char[]){64,128,192,0, 64,128,192,0});
+    id<MTLTexture> micro = material_texture(device, (const unsigned char[]){128,160,128,128, 128,160,128,128});
+    const float params[16] = {
+        1,1,1,1, 1,1,0.5f,0, 1,1,1,9, 1,1,2,effect == SMOKE_CUTOUT ? 2 : 1,
+    };
+    id<MTLTexture> emission = effect == SMOKE_EMISSION ?
+        material_texture(device, (const unsigned char[]){255,0,0,0, 255,0,0,0}) : nil;
+    const struct metal_bsp_emission emit = {.primary = {0.5f,0,0}, .controls = {emission != nil,1}};
+    return [material draw:render vertices:vertices indices:indices firstIndex:0
+        indexCount:3 baseTexture:base lightmap:light detail:primary secondary:base
+        micro:micro bump:effect == SMOKE_CUTOUT ? primary : base materialParams:params
+        emission:emission emissionParams:&emit clipFromWorld:clip viewportScale:NULL];
+}
+
+static BOOL draw_specular(id<MTLDevice> device, HaloMetalBspOpaque *material,
+    id<MTLRenderCommandEncoder> render, id<MTLBuffer> vertices, id<MTLBuffer> indices,
+    id<MTLTexture> light, float clip[16], enum metal_bsp_light_mode mode)
+{
+    const unsigned char flat[] = {128,128,255,255, 128,128,255,255};
+    id<MTLTexture> bump = material_texture(device, flat);
+    id<MTLTexture> normalization = solid_cube(device, (const unsigned char[]){127,127,255,255});
+    id<MTLTexture> black = material_texture(device, (const unsigned char[8]){0});
+    const struct metal_bsp_reflection mask = {.parallel = {0,0,0,0.5f}};
+    id<MTLTexture> attenuation = nil;
+    id<MTLSamplerState> sampler = nil;
+    if (mode == METAL_BSP_LIGHT_POINT || mode == METAL_BSP_LIGHT_DIFFUSE) {
+        MTLTextureDescriptor *volume = [MTLTextureDescriptor new];
+        volume.textureType = MTLTextureType3D;
+        volume.pixelFormat = MTLPixelFormatRGBA8Unorm;
+        volume.storageMode = MTLStorageModeShared;
+        volume.usage = MTLTextureUsageShaderRead;
+        attenuation = [device newTextureWithDescriptor:volume];
+        if (!attenuation) return NO;
+        const unsigned char falloff[] = {64,64,64,255};
+        [attenuation replaceRegion:MTLRegionMake3D(0,0,0,1,1,1) mipmapLevel:0 slice:0
+            withBytes:falloff bytesPerRow:4 bytesPerImage:4];
+        if (mode == METAL_BSP_LIGHT_POINT)
+            light = attenuation;
+        else
+            sampler = [device newSamplerStateWithDescriptor:[MTLSamplerDescriptor new]];
+    }
+    if (mode == METAL_BSP_LIGHT_SPOT)
+        light = solid_cube(device, (const unsigned char[]){64,0,0,255});
+    if (mode == METAL_BSP_LIGHT_DIFFUSE)
+        light = solid_cube(device, (const unsigned char[]){255,255,255,255});
+    const struct metal_bsp_specular specular = {
+        .eye = {0,0,1,mode == METAL_BSP_LIGHT_POINT ? 0.5f : 1},
+        .perpendicular = {1,0,0}, .parallel = {mode == METAL_BSP_LIGHT_DIFFUSE,0,0},
+        .uv = {1,1}, .mode = mode, .light = {0,0,1,0.00001f},
+        .gel = {{1,0,0}, {0,1,0}, {0,0,1}, {0,0,0,0.5f}},
+    };
+    const float viewport[4] = {0};
+    clip[14] = 0.25f;
+    if (![material drawReflection:render vertices:vertices indices:indices firstIndex:0 indexCount:3
+        lightmap:black bump:nil normalization:nil reflection:nil parameters:&mask
+        clipFromWorld:clip viewportScale:viewport])
+        return NO;
+    /* The nearer draw must not add a second highlight or disturb destination alpha. */
+    const float depths[] = {0.125f, 0.25f};
+    for (unsigned i = 0; i < 2; ++i) {
+        clip[14] = depths[i];
+        if (![material drawSpecular:render vertices:vertices indices:indices firstIndex:0 indexCount:3
+            bump:bump lightmap:light normalization:normalization attenuation:attenuation attenuationSampler:sampler
+            parameters:&specular
+            clipFromWorld:clip viewportScale:viewport])
+            return NO;
+    }
+    return YES;
+}
 
 static BOOL draw_water(id<MTLDevice> device, HaloMetalBspOpaque *material,
     id<MTLRenderCommandEncoder> render, id<MTLBuffer> vertices, id<MTLBuffer> indices,
@@ -55,14 +131,17 @@ static BOOL draw_water(id<MTLDevice> device, HaloMetalBspOpaque *material,
 
 static BOOL draw_additive(id<MTLDevice> device, HaloMetalBspOpaque *material,
     id<MTLRenderCommandEncoder> render, id<MTLBuffer> vertices, id<MTLBuffer> indices,
-    const float clip[16], BOOL shield)
+    const float clip[16], enum smoke_pass effect)
 {
     id<MTLTexture> a = material_texture(device, (const unsigned char[]){128,0,0,128, 128,0,0,128});
     id<MTLTexture> d = material_texture(device, (const unsigned char[]){48,0,32,0, 48,0,32,0});
     id<MTLSamplerState> sampler = [device newSamplerStateWithDescriptor:[MTLSamplerDescriptor new]];
     id<MTLTexture> maps[] = {a, a, a, d};
     id<MTLSamplerState> samplers[] = {sampler, sampler, sampler, sampler};
-    const struct metal_bsp_additive params = {.weight = {0,0,0,0.5f}, .shield = {shield,0,1,0}};
+    const struct metal_bsp_additive params = {
+        .weight = {0,0,0,0.5f}, .shield = {effect == SMOKE_SHIELD,0,1,0},
+        .blend = effect == SMOKE_ALPHA_BLEND ? METAL_BSP_BLEND_ALPHA : METAL_BSP_BLEND_ADD,
+    };
     const float viewport[4] = {0};
     return [material drawAdditive:render vertices:vertices indices:indices firstIndex:0 indexCount:3
         maps:maps samplers:samplers parameters:&params clipFromWorld:clip viewportScale:viewport];
@@ -175,13 +254,15 @@ static BOOL render_and_check(id<MTLDevice> device, HaloMetalBspOpaque *material,
     id<MTLRenderCommandEncoder> render = [command renderCommandEncoderWithDescriptor:pass];
     if (!render) return NO;
     float clip[16] = {1,0,0,0, 0,1,0,0, 0,0,1,0, 0,0,0.25f,1};
-    BOOL drawn = [material draw:render vertices:vertex_buffer indices:index_buffer firstIndex:0
-        indexCount:3 baseTexture:base lightmap:light detail:nil secondary:nil micro:nil bump:nil materialParams:NULL
-        clipFromWorld:clip viewportScale:NULL];
+    BOOL drawn = effect == SMOKE_OPAQUE_VARIANT || effect == SMOKE_CUTOUT || effect == SMOKE_EMISSION ?
+        draw_opaque_variant(device, material, render, vertex_buffer, index_buffer, base, light, clip, effect) :
+        [material draw:render vertices:vertex_buffer indices:index_buffer firstIndex:0
+            indexCount:3 baseTexture:base lightmap:light detail:nil secondary:nil micro:nil bump:nil materialParams:NULL emission:nil emissionParams:NULL
+            clipFromWorld:clip viewportScale:NULL];
     /* A different color behind the first draw must fail the depth test. */
     clip[14] = 0.75f;
     drawn = drawn && [material draw:render vertices:vertex_buffer indices:index_buffer firstIndex:0
-        indexCount:3 baseTexture:light lightmap:base detail:nil secondary:nil micro:nil bump:nil materialParams:NULL
+        indexCount:3 baseTexture:light lightmap:base detail:nil secondary:nil micro:nil bump:nil materialParams:NULL emission:nil emissionParams:NULL
         clipFromWorld:clip viewportScale:NULL];
     if (effect == SMOKE_FOG) {
         const struct metal_bsp_fog fog = {
@@ -204,14 +285,21 @@ static BOOL render_and_check(id<MTLDevice> device, HaloMetalBspOpaque *material,
     }
     if (effect == SMOKE_SHADOW || effect == SMOKE_STENCIL_REJECT)
         drawn = drawn && draw_shadow(device, material, render, vertex_buffer, index_buffer, clip);
-    if (effect == SMOKE_ADDITIVE || effect == SMOKE_SHIELD) {
+    if (effect == SMOKE_ADDITIVE || effect == SMOKE_SHIELD || effect == SMOKE_ALPHA_BLEND) {
         clip[14] = 0.25f;
         drawn = drawn && draw_additive(device, material, render, vertex_buffer, index_buffer,
-            clip, effect == SMOKE_SHIELD);
+            clip, effect);
     }
     if (effect == SMOKE_WATER) {
         clip[14] = 0.25f;
         drawn = drawn && draw_water(device, material, render, vertex_buffer, index_buffer, clip);
+    }
+    if (effect == SMOKE_SPECULAR || effect == SMOKE_POINT_SPECULAR ||
+        effect == SMOKE_SPOT || effect == SMOKE_DIFFUSE) {
+        const enum metal_bsp_light_mode mode = effect == SMOKE_POINT_SPECULAR ? METAL_BSP_LIGHT_POINT :
+            effect == SMOKE_SPOT ? METAL_BSP_LIGHT_SPOT :
+            effect == SMOKE_DIFFUSE ? METAL_BSP_LIGHT_DIFFUSE : METAL_BSP_LIGHT_BAKED;
+        drawn = drawn && draw_specular(device, material, render, vertex_buffer, index_buffer, light, clip, mode);
     }
     [render endEncoding];
     if (!drawn) return NO;
@@ -251,6 +339,22 @@ static BOOL render_and_check(id<MTLDevice> device, HaloMetalBspOpaque *material,
         {192,128,128,255}, {208,128,88,255},
         /* Half background RGB plus the red reflection at quarter opacity. */
         {96,64,64,64},
+        /* Summed lightmap RGB saturates; the half-strength highlight is masked by 0.5 alpha. */
+        {192,128,128,128},
+        /* The quarter-strength attenuation volume leaves 32 red levels after blending. */
+        {192,128,96,128},
+        /* Animated magenta base, primary multiply and micro biased-add. Mask ignores primary alpha. */
+        {193,65,33,128},
+        /* The spotlight's half-faded red gel still blends through the destination mask. */
+        {192,128,96,128},
+        /* Diffuse adds 64 red levels independently of destination alpha. */
+        {192,128,128,128},
+        /* A cutout writes neither color nor depth; the farther draw shows through. */
+        {0,0,0,255},
+        /* Red emission raises the red lighting term to one before albedo. */
+        {193,65,65,128},
+        /* Half visibility × half texture alpha = quarter-strength alpha blend. */
+        {144,96,80,255},
     };
     const int *bgra = expected[effect];
     if (abs(pixel[0] - bgra[0]) > 1 || abs(pixel[1] - bgra[1]) > 1 ||
@@ -286,7 +390,15 @@ int main(void)
             !render_and_check(device, material, SMOKE_STENCIL_REJECT) ||
             !render_and_check(device, material, SMOKE_ADDITIVE) ||
             !render_and_check(device, material, SMOKE_SHIELD) ||
-            !render_and_check(device, material, SMOKE_WATER)) return 1;
+            !render_and_check(device, material, SMOKE_WATER) ||
+            !render_and_check(device, material, SMOKE_SPECULAR) ||
+            !render_and_check(device, material, SMOKE_POINT_SPECULAR) ||
+            !render_and_check(device, material, SMOKE_OPAQUE_VARIANT) ||
+            !render_and_check(device, material, SMOKE_SPOT) ||
+            !render_and_check(device, material, SMOKE_DIFFUSE) ||
+            !render_and_check(device, material, SMOKE_CUTOUT) ||
+            !render_and_check(device, material, SMOKE_EMISSION) ||
+            !render_and_check(device, material, SMOKE_ALPHA_BLEND)) return 1;
         printf("Metal smoke test passed on %s (BSP materials, shadow stencil, depth, GPU readback)\n",
             device.name.UTF8String);
         return 0;
