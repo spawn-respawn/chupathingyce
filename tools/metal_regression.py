@@ -118,6 +118,7 @@ def capture(case: Case, renderer: str, app: Path, data: Path, output: Path, seco
     overrides = {
         "HALO_METAL_NATIVE_BSP": "1" if native_bsp else "0",
         "HALO_METAL_BSP_FIXTURE": case.bsp_fixture,
+        "HALO_METAL_NATIVE_FOG_SCREEN": "1" if native_bsp and case.bsp_fixture == "fog-screen" else "0",
         "HALO_METAL_NATIVE_MIRROR": "1" if native_bsp and case.bsp_fixture == "mirror" else "0",
         "HALO_METAL_NATIVE_WATER": "1" if native_bsp and case.water_triangles else "0",
         "HALO_METAL_NATIVE_DYNAMIC": "1" if native_bsp and case.dynamic_material else "0",
@@ -153,6 +154,14 @@ def capture(case: Case, renderer: str, app: Path, data: Path, output: Path, seco
         camera = positions[-1]
     tick = 30 if case.menu else 180
     before_capture = log.split(f"renderer regression capture tick {tick}", 1)[0]
+    if native_bsp and case.bsp_fixture == "fog-screen":
+        material = re.findall(
+            r"^Metal BSP fog-screen material: native=(\d+)/(\d+) legacy=(\d+)/(\d+) at capture$",
+            before_capture, re.M,
+        )
+        if len(material) != 1 or not int(material[0][0]) or material[0][1:] != ("2", "0", "0"):
+            raise ValueError(f"{case.name}/{renderer}: expected native BSP fog masks and both fullscreen "
+                             f"passes without fallback (see {folder / 'run.log'})")
     if native_bsp and case.bsp_fixture == "mirror":
         mirrors = re.findall(r"^Metal BSP mirror material: native=(\d+) legacy=(\d+) triangles at capture$",
                              before_capture, re.M)

@@ -13,11 +13,15 @@ _Static_assert(sizeof(struct metal_bsp_additive) == 16 * 16, "MSL Additive layou
 
 _Static_assert(sizeof(struct metal_bsp_water) == 6 * 16, "MSL Water layout");
 
+_Static_assert(sizeof(struct metal_bsp_fog_screen) == 13 * 16, "MSL FogScreen layout");
+
 @implementation HaloMetalBspOpaque
 {
     id<MTLRenderPipelineState> _pipeline;
     id<MTLDepthStencilState> _depth;
-    id<MTLRenderPipelineState> _fogPipeline;
+    id<MTLRenderPipelineState> _fogPipeline, _fogScreenMask;
+    id<MTLRenderPipelineState> _fogScreenComposite[METAL_BSP_FOG_SCREEN_COMPOSITE_COUNT];
+    id<MTLDepthStencilState> _fogScreenEqualWrite, _fogScreenNoDepth;
     id<MTLDepthStencilState> _equalDepth;
     id<MTLRenderPipelineState> _reflectionMaskPipeline, _reflectionPipeline, _mirrorPipeline;
     id<MTLRenderPipelineState> _specularPipeline, _pointSpecularPipeline, _spotPipeline, _diffusePipeline;
@@ -147,6 +151,39 @@ _Static_assert(sizeof(struct metal_bsp_water) == 6 * 16, "MSL Water layout");
         "  float3 rgb = fog.atmosphere.rgb * atmosphereWeight * (1 - (1 - fog.atmosphere.a) * planarWeight)\n"
         "             + fog.planar.rgb * planarWeight * (1 - a * fog.density.y);\n"
         "  return saturate(float4(rgb, alpha));\n"
+        "}\n"
+        "struct FogScreenMask { float4 plane; float nearRatio; };\n"
+        "struct FogScreenVarying { float4 position [[position, invariant]]; float2 uv; };\n"
+        "vertex FogScreenVarying fog_screen_mask_vertex(Vertex in [[stage_in]],\n"
+        "    constant float4x4 &clip [[buffer(1)]], constant float4 &viewport [[buffer(2)]],\n"
+        "    constant FogScreenMask &p [[buffer(3)]]) {\n"
+        "  return {bsp_position(in.world, clip, viewport), float2(dot(in.world, p.plane.xyz) + p.plane.w, 0)};\n"
+        "}\n"
+        "fragment float4 fog_screen_mask(FogScreenVarying in [[stage_in]],\n"
+        "    constant FogScreenMask &p [[buffer(0)]], texture2d<float> density [[texture(0)]]) {\n"
+        "  constexpr sampler s(address::clamp_to_edge, filter::linear, mip_filter::linear);\n"
+        "  return float4(0, 0, 0, mix(p.nearRatio, 1.0f, density.sample(s, in.uv).b));\n"
+        "}\n"
+        "struct FogScreen { float4 uv[4][2]; float4 weights[4]; float4 tint; };\n"
+        "vertex FogScreenVarying fog_screen_quad(uint id [[vertex_id]], constant float4 &viewport [[buffer(2)]]) {\n"
+        "  float2 xy = float2((id & 1) ? 1 : -1, (id & 2) ? -1 : 1);\n"
+        "  return {bsp_screen(float4(xy, 0.5f, 1), viewport), xy};\n"
+        "}\n"
+        "float fog_screen_layer(texture2d<float> map, float2 xy, constant float4 *uv, float3 weight) {\n"
+        "  constexpr sampler s(address::repeat, filter::linear, mip_filter::linear);\n"
+        "  float2 st = float2(dot(xy, uv[0].xy) + uv[0].w, dot(xy, uv[1].xy) + uv[1].w);\n"
+        "  return saturate(dot(map.sample(s, st).rgb, weight));\n"
+        "}\n"
+        "fragment float4 fog_screen_composite(FogScreenVarying in [[stage_in]],\n"
+        "    constant FogScreen &p [[buffer(0)]], constant uint &layers [[buffer(1)]],\n"
+        "    texture2d<float> t0 [[texture(0)]], texture2d<float> t1 [[texture(1)]],\n"
+        "    texture2d<float> t2 [[texture(2)]], texture2d<float> t3 [[texture(3)]]) {\n"
+        "  float a = fog_screen_layer(t0,in.uv,p.uv[0],p.weights[0].rgb);\n"
+        "  float b = layers > 1 ? fog_screen_layer(t1,in.uv,p.uv[1],p.weights[1].rgb) : 0;\n"
+        "  float c = layers > 2 ? fog_screen_layer(t2,in.uv,p.uv[2],p.weights[2].rgb) : 0;\n"
+        "  float d = layers > 3 ? fog_screen_layer(t3,in.uv,p.uv[3],p.weights[3].rgb) : 0;\n"
+        "  float transmittance = ((1-a)*(1-b))*((1-c)*(1-d));\n"
+        "  return float4((a + (1-a)*(b + (1-b)*(c + (1-c)*d))) * p.tint.rgb, transmittance);\n"
         "}\n"
         "struct Reflection { float4 eye, facing, perpendicular, parallel, uv; uint4 flags; };\n"
         "struct ReflectionVarying { float4 position [[position, invariant]]; float2 uv;\n"
@@ -569,6 +606,40 @@ _Static_assert(sizeof(struct metal_bsp_water) == 6 * 16, "MSL Water layout");
             _waterReflect[mask] = [device newRenderPipelineStateWithDescriptor:description error:error];
             if (!_waterReflect[mask]) return nil;
         }
+
+        description.label = @"Native BSP fog-screen density mask";
+        description.vertexFunction = [library newFunctionWithName:@"fog_screen_mask_vertex"];
+        description.fragmentFunction = [library newFunctionWithName:@"fog_screen_mask"];
+        attachment.writeMask = MTLColorWriteMaskAlpha;
+        attachment.blendingEnabled = NO;
+        _fogScreenMask = [device newRenderPipelineStateWithDescriptor:description error:error];
+        if (!_fogScreenMask) return nil;
+
+        description.label = @"Native fog-screen layer composite";
+        description.vertexFunction = [library newFunctionWithName:@"fog_screen_quad"];
+        description.fragmentFunction = [library newFunctionWithName:@"fog_screen_composite"];
+        description.vertexDescriptor = nil;
+        attachment.blendingEnabled = YES;
+        for (unsigned mode = 0; mode < METAL_BSP_FOG_SCREEN_COMPOSITE_COUNT; ++mode) {
+            attachment.writeMask = mode == METAL_BSP_FOG_SCREEN_TRANSMITTANCE ? MTLColorWriteMaskAlpha :
+                MTLColorWriteMaskRed | MTLColorWriteMaskGreen | MTLColorWriteMaskBlue;
+            attachment.sourceAlphaBlendFactor = MTLBlendFactorOneMinusDestinationAlpha;
+            attachment.destinationAlphaBlendFactor = MTLBlendFactorOne;
+            attachment.sourceRGBBlendFactor = mode == METAL_BSP_FOG_SCREEN_DIRECT ?
+                MTLBlendFactorOne : MTLBlendFactorOneMinusDestinationAlpha;
+            attachment.destinationRGBBlendFactor = mode == METAL_BSP_FOG_SCREEN_DIRECT ?
+                MTLBlendFactorSourceAlpha : MTLBlendFactorOne;
+            _fogScreenComposite[mode] = [device newRenderPipelineStateWithDescriptor:description error:error];
+            if (!_fogScreenComposite[mode]) return nil;
+        }
+        MTLDepthStencilDescriptor *maskDepth = [MTLDepthStencilDescriptor new];
+        maskDepth.depthCompareFunction = MTLCompareFunctionEqual;
+        maskDepth.depthWriteEnabled = YES;
+        _fogScreenEqualWrite = [device newDepthStencilStateWithDescriptor:maskDepth];
+        maskDepth.depthCompareFunction = MTLCompareFunctionAlways;
+        maskDepth.depthWriteEnabled = NO;
+        _fogScreenNoDepth = [device newDepthStencilStateWithDescriptor:maskDepth];
+        if (!_fogScreenEqualWrite || !_fogScreenNoDepth) return nil;
     }
     _reversedDepth = reversedDepth;
     _winding = reversedDepth ? MTLWindingClockwise : MTLWindingCounterClockwise;
@@ -650,6 +721,59 @@ _Static_assert(sizeof(struct metal_bsp_water) == 6 * 16, "MSL Water layout");
         indexType:MTLIndexTypeUInt16 indexBuffer:indices indexBufferOffset:firstIndex * sizeof(uint16_t)];
     return YES;
 }
+- (BOOL)drawFogScreenMask:(id<MTLRenderCommandEncoder>)encoder
+    vertices:(id<MTLBuffer>)vertices indices:(id<MTLBuffer>)indices
+    firstIndex:(NSUInteger)firstIndex indexCount:(NSUInteger)indexCount
+    density:(id<MTLTexture>)density plane:(const float *)plane nearRatio:(float)nearRatio
+    equalDepth:(BOOL)equalDepth writeDepth:(BOOL)writeDepth
+    clipFromWorld:(const float *)clip viewportScale:(const float *)viewport
+{
+    if (!_fogScreenMask || !encoder || !vertices || !indices || !density || !plane || !clip || !viewport ||
+        density.textureType != MTLTextureType2D || (!equalDepth && !writeDepth) ||
+        vertices.length < sizeof(struct halo_bsp_mesh_vertex) || !indexCount || indexCount % 3)
+        return NO;
+    NSUInteger capacity = indices.length / sizeof(uint16_t);
+    if (firstIndex > capacity || indexCount > capacity - firstIndex) return NO;
+    const float params[8] = {plane[0], plane[1], plane[2], plane[3], nearRatio};
+    [encoder setRenderPipelineState:_fogScreenMask];
+    [encoder setDepthStencilState:equalDepth ? (writeDepth ? _fogScreenEqualWrite : _equalDepth) : _depth];
+    [encoder setFrontFacingWinding:_winding];
+    [encoder setCullMode:MTLCullModeBack];
+    [encoder setDepthBias:0 slopeScale:0 clamp:0];
+    [encoder setVertexBuffer:vertices offset:0 atIndex:0];
+    [encoder setVertexBytes:clip length:16 * sizeof(float) atIndex:1];
+    [encoder setVertexBytes:viewport length:4 * sizeof(float) atIndex:2];
+    [encoder setVertexBytes:params length:sizeof(params) atIndex:3];
+    [encoder setFragmentBytes:params length:sizeof(params) atIndex:0];
+    [encoder setFragmentTexture:density atIndex:0];
+    [encoder drawIndexedPrimitives:MTLPrimitiveTypeTriangle indexCount:indexCount
+        indexType:MTLIndexTypeUInt16 indexBuffer:indices indexBufferOffset:firstIndex * sizeof(uint16_t)];
+    return YES;
+}
+
+- (BOOL)drawFogScreen:(id<MTLRenderCommandEncoder>)encoder
+    textures:(id<MTLTexture> const *)textures layerCount:(unsigned)layerCount
+    parameters:(const struct metal_bsp_fog_screen *)params
+    composite:(enum metal_bsp_fog_screen_composite)composite viewportScale:(const float *)viewport
+{
+    if ((unsigned)composite >= METAL_BSP_FOG_SCREEN_COMPOSITE_COUNT || !_fogScreenComposite[composite] ||
+        !encoder || !textures || !params || !viewport || !layerCount || layerCount > METAL_BSP_FOG_SCREEN_LAYERS)
+        return NO;
+    for (unsigned i = 0; i < layerCount; ++i)
+        if (!textures[i] || textures[i].textureType != MTLTextureType2D) return NO;
+    [encoder setRenderPipelineState:_fogScreenComposite[composite]];
+    [encoder setDepthStencilState:_fogScreenNoDepth];
+    [encoder setCullMode:MTLCullModeNone];
+    [encoder setDepthBias:0 slopeScale:0 clamp:0];
+    [encoder setVertexBytes:viewport length:4 * sizeof(float) atIndex:2];
+    [encoder setFragmentBytes:params length:sizeof(*params) atIndex:0];
+    [encoder setFragmentBytes:&layerCount length:sizeof(layerCount) atIndex:1];
+    for (unsigned i = 0; i < METAL_BSP_FOG_SCREEN_LAYERS; ++i)
+        [encoder setFragmentTexture:textures[i < layerCount ? i : 0] atIndex:i];
+    [encoder drawPrimitives:MTLPrimitiveTypeTriangleStrip vertexStart:0 vertexCount:4];
+    return YES;
+}
+
 - (BOOL)drawReflection:(id<MTLRenderCommandEncoder>)encoder
     vertices:(id<MTLBuffer>)vertices indices:(id<MTLBuffer>)indices
     firstIndex:(NSUInteger)firstIndex indexCount:(NSUInteger)indexCount

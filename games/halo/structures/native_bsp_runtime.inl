@@ -114,7 +114,8 @@ static uint32_t native_bsp_deferred_count;
 static struct
 {
 	bool enabled, mirror_enabled, water_enabled, specular_enabled, point_specular_enabled;
-	bool dynamic_enabled;
+	bool dynamic_enabled, fog_screen_enabled;
+	uint32_t fog_screen_masks[2], fog_screen_composites[2];
 	uint32_t dynamic_triangles[2], dynamic_legacy_triangles[2];
 	uint32_t specular_triangles, specular_legacy_triangles, point_specular_triangles;
 	uint32_t water_triangles, water_legacy_triangles;
@@ -139,6 +140,8 @@ static void native_bsp_begin_window(void)
 {
 	native_bsp_draw_selection.vertices = NULL;
 	native_bsp_deferred_count = 0;
+	memset(native_bsp_opaque.fog_screen_masks, 0, sizeof(native_bsp_opaque.fog_screen_masks));
+	memset(native_bsp_opaque.fog_screen_composites, 0, sizeof(native_bsp_opaque.fog_screen_composites));
 	native_bsp_opaque.mirror_triangles = 0;
 	native_bsp_opaque.mirror_legacy_triangles = 0;
 	native_bsp_opaque.specular_triangles = 0;
@@ -177,8 +180,13 @@ void structure_render_native_bsp_report(void)
 {
 	if (!native_bsp.count && !native_bsp_opaque.enabled && !native_bsp_opaque.mirror_enabled &&
 		!native_bsp_opaque.water_enabled && !native_bsp_opaque.specular_enabled &&
-		!native_bsp_opaque.point_specular_enabled && !native_bsp_opaque.dynamic_enabled)
+		!native_bsp_opaque.point_specular_enabled && !native_bsp_opaque.dynamic_enabled &&
+		!native_bsp_opaque.fog_screen_enabled)
 		return;
+	if (native_bsp_opaque.fog_screen_enabled)
+		fprintf(stderr, "Metal BSP fog-screen material: native=%u/%u legacy=%u/%u at capture\n",
+			native_bsp_opaque.fog_screen_masks[0], native_bsp_opaque.fog_screen_composites[0],
+			native_bsp_opaque.fog_screen_masks[1], native_bsp_opaque.fog_screen_composites[1]);
 	if (native_bsp_opaque.dynamic_enabled)
 		for (unsigned i = 0; i < 2; ++i)
 			fprintf(stderr, "Metal BSP %s material: native=%u legacy=%u triangles at capture\n",
@@ -297,6 +305,8 @@ void structure_render_native_bsp_load(const struct structure_bsp *bsp, const voi
 	extern int halo_render_regression_enabled(void);
 	const char *opaque = halo_render_regression_enabled() ? getenv("HALO_METAL_NATIVE_OPAQUE") : NULL;
 	native_bsp_opaque.enabled = opaque && !strcmp(opaque, "1") && !CACHE_FILE_TAGS_ARE_CE();
+	const char *fog_screen = halo_render_regression_enabled() ? getenv("HALO_METAL_NATIVE_FOG_SCREEN") : NULL;
+	native_bsp_opaque.fog_screen_enabled = fog_screen && !strcmp(fog_screen, "1") && !CACHE_FILE_TAGS_ARE_CE();
 	const char *mirror = halo_render_regression_enabled() ? getenv("HALO_METAL_NATIVE_MIRROR") : NULL;
 	native_bsp_opaque.mirror_enabled = mirror && !strcmp(mirror, "1") && !CACHE_FILE_TAGS_ARE_CE();
 	const char *specular = halo_render_regression_enabled() ? getenv("HALO_METAL_NATIVE_SPECULAR") : NULL;
@@ -980,6 +990,95 @@ bool structure_render_native_bsp_dynamic_light(const struct shader_environment_p
 		native_bsp_opaque.dynamic_triangles[!diffuse] += count;
 	else
 		native_bsp_opaque.dynamic_legacy_triangles[!diffuse] += count;
+	return drawn;
+}
+
+static bool native_bsp_fog_screen_targets(gpu_texture *color, gpu_texture *depth, float size[2])
+{
+	const rectangle2d *bounds = &global_window_parameters.camera.viewport_bounds;
+	const int width = bounds->x1 - bounds->x0, height = bounds->y1 - bounds->y0;
+	if (!native_bsp.count || global_window_parameters.window_index != 0 ||
+		global_window_parameters.rasterizer_target != 0 || main_get_window_count() != 1 ||
+		width <= 0 || height <= 0)
+		return false;
+	struct gpu_depth_stencil_state state;
+	xgpu_bsp_additive_depth(&state);
+	if (state.stencil_test)
+		return false;
+	size[0] = width;
+	size[1] = height;
+	return xgpu_shadow_receiver_targets(color, depth, width, height);
+}
+
+static gpu_texture native_bsp_fog_screen_map(long tag, short frame)
+{
+	const struct tag_reference ref = {.group_tag = BITMAP_GROUP_TAG, .index = tag};
+	const struct bitmap_data *bitmap = native_bsp_tag_bitmap(&ref, frame);
+	return bitmap && bitmap->type == 0 ? native_bsp_cached_bitmap(bitmap) : 0;
+}
+
+static bool native_bsp_encode_fog_screen_mask(struct native_bsp_selection *selection,
+	long density_tag, const float plane[4], float near_ratio, bool equal_depth, bool write_depth)
+{
+	const struct render_frustum *frustum = &global_window_parameters.frustum;
+	const struct native_bsp_mesh *mesh = selection->mesh;
+	if (!mesh || !frustum->projection_valid || !plane || !isfinite(near_ratio))
+		return false;
+	for (unsigned i = 0; i < 4; ++i)
+		if (!isfinite(plane[i]))
+			return false;
+	gpu_texture color, depth;
+	float size[2];
+	if (!native_bsp_fog_screen_targets(&color, &depth, size))
+		return false;
+	const gpu_texture density = native_bsp_fog_screen_map(density_tag, 0);
+	const uint16_t *streamed;
+	uint32_t first;
+	if (!density || !native_bsp_material_indices(selection, &first, &streamed))
+		return false;
+	float clip[4][4];
+	native_bsp_clip_transform(frustum, clip);
+	if (!metal_bsp_draw_fog_screen_mask(color, depth, mesh->vertices, mesh->indices, first, streamed,
+		selection->count, density, plane, native_bsp_fog_byte(near_ratio), equal_depth, write_depth,
+		&clip[0][0], size))
+		return false;
+	selection->requested = true;
+	selection->result = streamed ? NATIVE_BSP_STREAMED : NATIVE_BSP_ENCODED;
+	return true;
+}
+
+bool structure_render_native_bsp_fog_screen_mask(long density_tag, const float plane[4],
+	float near_ratio, bool equal_depth, bool write_depth)
+{
+	struct native_bsp_selection *selection = &native_bsp_draw_selection;
+	if (!native_bsp_opaque.fog_screen_enabled || !selection->vertices || selection->pass != NATIVE_BSP_FOG_SCREEN)
+		return false;
+	const bool drawn = native_bsp_encode_fog_screen_mask(selection, density_tag, plane, near_ratio,
+		equal_depth, write_depth);
+	native_bsp_opaque.fog_screen_masks[!drawn] += (uint32_t)selection->triangle_count;
+	return drawn;
+}
+
+bool structure_render_native_bsp_fog_screen(long map_tag, unsigned layers, const short *frames,
+	const struct metal_bsp_fog_screen *params, bool multipass, bool second_pass)
+{
+	if (!native_bsp_opaque.fog_screen_enabled || !layers || layers > METAL_BSP_FOG_SCREEN_LAYERS)
+		return false;
+	gpu_texture color, depth, maps[METAL_BSP_FOG_SCREEN_LAYERS] = {0};
+	float size[2];
+	bool ready = native_bsp_fog_screen_targets(&color, &depth, size);
+	for (unsigned i = 0; ready && i < layers; ++i)
+	{
+		for (unsigned row = 0; row < 2; ++row)
+			for (unsigned j = 0; j < 4; ++j)
+				ready = ready && isfinite(params->uv[i][row][j]);
+		maps[i] = ready ? native_bsp_fog_screen_map(map_tag, frames[i]) : 0;
+		ready = maps[i] != 0;
+	}
+	const enum metal_bsp_fog_screen_composite mode = !multipass ? METAL_BSP_FOG_SCREEN_DIRECT :
+		second_pass ? METAL_BSP_FOG_SCREEN_ADDITIVE : METAL_BSP_FOG_SCREEN_TRANSMITTANCE;
+	const bool drawn = ready && metal_bsp_draw_fog_screen(color, depth, maps, layers, params, mode, size);
+	native_bsp_opaque.fog_screen_composites[!drawn]++;
 	return drawn;
 }
 
