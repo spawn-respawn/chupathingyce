@@ -29,6 +29,14 @@ bool metal_bsp_draw_fog(gpu_buffer vertices, gpu_buffer indices, uint32_t first_
 	const uint16_t *streamed_indices, uint32_t index_count, gpu_texture atmospheric,
 	gpu_texture planar, const struct metal_bsp_fog *fog, const float clip[16],
 	const float logical_size[2]);
+bool metal_bsp_draw_fog_screen_mask(gpu_texture color, gpu_texture depth, gpu_buffer vertices,
+	gpu_buffer indices, uint32_t first_index, const uint16_t *streamed, uint32_t index_count,
+	gpu_texture density, const float plane[4], float near_ratio, bool equal_depth, bool write_depth,
+	const float clip[16], const float logical_size[2]);
+bool metal_bsp_draw_fog_screen(gpu_texture color, gpu_texture depth,
+	const gpu_texture maps[METAL_BSP_FOG_SCREEN_LAYERS], unsigned layer_count,
+	const struct metal_bsp_fog_screen *params, enum metal_bsp_fog_screen_composite composite,
+	const float logical_size[2]);
 bool metal_bsp_draw_reflection(gpu_buffer vertices, gpu_buffer indices, uint32_t first_index,
 	const uint16_t *streamed_indices, uint32_t index_count, gpu_texture lightmap,
 	gpu_texture bump, gpu_texture normalization, gpu_texture reflection,

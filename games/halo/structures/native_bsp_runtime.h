@@ -16,6 +16,11 @@ void rasterizer_native_bsp_fixture_fog(struct render_fog *fog);
 uint32_t rasterizer_native_bsp_mirror_target(void);
 uint32_t rasterizer_native_bsp_shadow_target(bool convolved);
 bool structure_render_native_bsp_shadow_enabled(void);
+struct metal_bsp_fog_screen;
+bool structure_render_native_bsp_fog_screen_mask(long density_tag, const float plane[4],
+	float near_ratio, bool equal_depth, bool write_depth);
+bool structure_render_native_bsp_fog_screen(long map_tag, unsigned layers, const short *frames,
+	const struct metal_bsp_fog_screen *params, bool multipass, bool second_pass);
 struct metal_bsp_shadow;
 bool structure_render_native_bsp_shadow(uint32_t shadow_map, bool reject_stencil,
 	const struct metal_bsp_shadow *params);

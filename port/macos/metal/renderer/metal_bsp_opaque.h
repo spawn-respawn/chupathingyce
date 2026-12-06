@@ -10,6 +10,20 @@ struct metal_bsp_fog {
 	float density[4];    /* atmosphere, atmosphere at eye, planar away from eye, planar at eye */
 };
 
+enum { METAL_BSP_FOG_SCREEN_LAYERS = 4 };
+struct metal_bsp_fog_screen {
+	float uv[METAL_BSP_FOG_SCREEN_LAYERS][2][4];
+	float weights[METAL_BSP_FOG_SCREEN_LAYERS][4];
+	float tint[4];
+};
+
+enum metal_bsp_fog_screen_composite {
+	METAL_BSP_FOG_SCREEN_TRANSMITTANCE,
+	METAL_BSP_FOG_SCREEN_ADDITIVE,
+	METAL_BSP_FOG_SCREEN_DIRECT,
+	METAL_BSP_FOG_SCREEN_COMPOSITE_COUNT,
+};
+
 enum metal_bsp_reflection_mode {
 	METAL_BSP_REFLECTION_BUMPED = 0,
 	METAL_BSP_REFLECTION_FLAT,
@@ -97,6 +111,16 @@ struct metal_bsp_water {
     atmospheric:(id<MTLTexture>)atmospheric planar:(id<MTLTexture>)planar
     parameters:(const struct metal_bsp_fog *)fog clipFromWorld:(const float *)clipFromWorld
     viewportScale:(const float *)viewportScale;
+- (BOOL)drawFogScreenMask:(id<MTLRenderCommandEncoder>)encoder
+    vertices:(id<MTLBuffer>)vertices indices:(id<MTLBuffer>)indices
+    firstIndex:(NSUInteger)firstIndex indexCount:(NSUInteger)indexCount
+    density:(id<MTLTexture>)density plane:(const float *)plane nearRatio:(float)nearRatio
+    equalDepth:(BOOL)equalDepth writeDepth:(BOOL)writeDepth
+    clipFromWorld:(const float *)clip viewportScale:(const float *)viewport;
+- (BOOL)drawFogScreen:(id<MTLRenderCommandEncoder>)encoder
+    textures:(id<MTLTexture> const *)textures layerCount:(unsigned)layerCount
+    parameters:(const struct metal_bsp_fog_screen *)params
+    composite:(enum metal_bsp_fog_screen_composite)composite viewportScale:(const float *)viewport;
 /* A non-null lightmap selects the alpha-only mask pass. */
 - (BOOL)drawReflection:(id<MTLRenderCommandEncoder>)encoder
     vertices:(id<MTLBuffer>)vertices indices:(id<MTLBuffer>)indices

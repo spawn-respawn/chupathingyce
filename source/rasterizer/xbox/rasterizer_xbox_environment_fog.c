@@ -153,6 +153,7 @@ symbols in this file:
 #include "rasterizer_xbox_water.h"
 #ifdef HALO_MACOS_METAL_EXPERIMENTAL
 #include "structures/native_bsp_runtime.h"
+#include "metal_bsp_opaque.h"
 #endif
 #ifdef HALO_64BIT
 #include "rasterizer/xbox/rasterizer_xbox_draw_primitives.h"
@@ -423,6 +424,16 @@ static word local_fog_screen_layer_bitmap_indices[MAXIMUM_ENVIRONMENT_FOG_SCREEN
 static real_rgb_color local_fog_screen_layer_colors[MAXIMUM_ENVIRONMENT_FOG_SCREEN_LAYERS] = {0};
 static real local_fog_eye_density = 0.0f;
 static short local_fog_pass = 0;
+#ifdef HALO_MACOS_METAL_EXPERIMENTAL
+_Static_assert((int)MAXIMUM_ENVIRONMENT_FOG_SCREEN_LAYERS == (int)METAL_BSP_FOG_SCREEN_LAYERS,
+	"fog-screen layer capacity must match Metal");
+/* Prepared once in pass zero, shared with the reference draws. No second
+ * wind update or RNG use when a draw runs on Metal or falls back. */
+static struct metal_bsp_fog_screen native_fog_screen;
+static float native_fog_screen_plane[4];
+static boolean native_fog_screen_ready;
+static boolean native_fog_screen_equal_depth;
+#endif
 static struct rasterizer_environment_fog_screen_window windows[MAXIMUM_WINDOWS] = {0};
 static struct transparent_geometry_group *opaque_model_submit_parameters = NULL;
 static long opaque_model_count = 0;
@@ -1031,6 +1042,10 @@ void _rasterizer_environment_fog_screen_begin(
 		global_d3d_device);
 
 	local_fog_pass = pass;
+#ifdef HALO_MACOS_METAL_EXPERIMENTAL
+	if (pass == 0)
+		native_fog_screen_ready = FALSE;
+#endif
 	if (pass == 0)
 		rasterizer_profile_begin(_rasterizer_profile_environment_fog_screen);
 	if (rasterizer_environment_fog_screen_is_active())
@@ -1378,6 +1393,21 @@ void _rasterizer_environment_fog_screen_begin(
 				screen_constants,
 				5);
 
+#ifdef HALO_MACOS_METAL_EXPERIMENTAL
+			const pixel32 tint = screen->color ? screen->color : real_rgb_color_to_pixel32(&global_window_parameters.fog.planar_color);
+			for (layer = 0; layer < screen->layer_count; ++layer)
+			{
+				csmemcpy(native_fog_screen.uv[layer], texture_transforms[layer], sizeof(texture_transforms[layer]));
+				const pixel32 weight = real_rgb_color_to_pixel32(&local_fog_screen_layer_colors[layer]);
+				for (unsigned channel = 0; channel < 3; ++channel)
+				{
+					const unsigned shift = 16 - 8 * channel;
+					native_fog_screen.weights[layer][channel] = ((weight >> shift) & 255) / 255.0f;
+					native_fog_screen.tint[channel] = ((tint >> shift) & 255) / 255.0f;
+				}
+			}
+			native_fog_screen_ready = TRUE;
+#endif
 			if (screen->near_density == screen->far_density)
 			{
 				local_environment_fog_screen_flag = FALSE;
@@ -1431,6 +1461,9 @@ void _rasterizer_environment_fog_screen_begin(
 			}
 			if (stick_to_drawn_surface)
 				clear_z_buffer = FALSE;
+#ifdef HALO_MACOS_METAL_EXPERIMENTAL
+			native_fog_screen_equal_depth = pass != 0 || stick_to_drawn_surface;
+#endif
 
 			success = IDirect3DDevice8_Clear(
 				global_d3d_device,
@@ -1478,6 +1511,9 @@ void _rasterizer_environment_fog_screen_begin(
 					global_window_parameters.camera.position.z *
 						global_window_parameters.camera.forward.k +
 					screen->near_distance) * inverse_depth);
+#ifdef HALO_MACOS_METAL_EXPERIMENTAL
+				csmemcpy(native_fog_screen_plane, vsh_constants__texscale[0], sizeof(native_fog_screen_plane));
+#endif
 				success = IDirect3DDevice8_SetVertexShaderConstant(
 					global_d3d_device,
 					VSH_CONSTANTS__TEXSCALE_OFFSET,
@@ -1674,6 +1710,14 @@ void _rasterizer_environment_fog_screen_draw(
 				global_window_parameters.window_index>=0 &&
 					global_window_parameters.window_index<MAXIMUM_WINDOWS);
 
+#ifdef HALO_MACOS_METAL_EXPERIMENTAL
+			const struct fog_screen *screen = global_window_parameters.fog.screen;
+			if (native_fog_screen_ready && structure_render_native_bsp_fog_screen_mask(
+				TEST_FLAG(screen->flags, _fog_screen_no_texture_bit) ? NONE : global_rasterizer_data->planar_fog_density.index,
+				native_fog_screen_plane, screen->far_density != 0 ? screen->near_density / screen->far_density : 0,
+				native_fog_screen_equal_depth, local_fog_pass == 0))
+				return;
+#endif
 			rasterizer_set_vertex_shader_permutation(
 				_rasterizer_vertex_shader_environment_fog_screen,
 				vertex_buffer->type,
@@ -1732,6 +1776,33 @@ void _rasterizer_environment_fog_screen_end(
 			global_window_parameters.window_index>=0 &&
 				global_window_parameters.window_index<MAXIMUM_WINDOWS);
 
+#ifdef HALO_MACOS_METAL_EXPERIMENTAL
+		if (native_fog_screen_ready)
+		{
+			short frames[MAXIMUM_ENVIRONMENT_FOG_SCREEN_LAYERS];
+			for (layer = 0; layer < screen->layer_count; ++layer)
+				frames[layer] = local_fog_screen_layer_bitmap_indices[(window->animation_index + layer) % screen->layer_count];
+			if (structure_render_native_bsp_fog_screen(screen->map.index, screen->layer_count, frames,
+				&native_fog_screen, fog_screen_drawn, local_fog_pass != 0))
+			{
+				/* Match the outgoing state of the legacy RGB draw; its pass-zero
+				 * black quad adds zero and can be omitted. */
+				IDirect3DDevice8_SetRenderState(global_d3d_device, D3DRS_CULLMODE, D3DCULL_CCW);
+				IDirect3DDevice8_SetRenderState(global_d3d_device, D3DRS_COLORWRITEENABLE,
+					D3DCOLORWRITEENABLE_RED | D3DCOLORWRITEENABLE_GREEN | D3DCOLORWRITEENABLE_BLUE);
+				IDirect3DDevice8_SetRenderState(global_d3d_device, D3DRS_ALPHABLENDENABLE, TRUE);
+				IDirect3DDevice8_SetRenderState(global_d3d_device, D3DRS_SRCBLEND,
+					fog_screen_drawn ? D3DBLEND_INVDESTALPHA : D3DBLEND_ONE);
+				IDirect3DDevice8_SetRenderState(global_d3d_device, D3DRS_DESTBLEND,
+					fog_screen_drawn ? D3DBLEND_ONE : D3DBLEND_SRCALPHA);
+				IDirect3DDevice8_SetRenderState(global_d3d_device, D3DRS_BLENDOP, D3DBLENDOP_ADD);
+				IDirect3DDevice8_SetRenderState(global_d3d_device, D3DRS_ALPHATESTENABLE, FALSE);
+				IDirect3DDevice8_SetRenderState(global_d3d_device, D3DRS_ZENABLE, FALSE);
+				IDirect3DDevice8_SetRenderState(global_d3d_device, D3DRS_ZBIAS, 0);
+				goto profile_end;
+			}
+		}
+#endif
 		for (layer = 0; layer < screen->layer_count; layer++)
 		{
 			word animation_index = window->animation_index + layer;
@@ -1930,6 +2001,9 @@ void _rasterizer_environment_fog_screen_end(
 			IDirect3DDevice8_End(global_d3d_device);
 		}
 	}
+#ifdef HALO_MACOS_METAL_EXPERIMENTAL
+profile_end:
+#endif
 	if (local_fog_pass != 0)
 		rasterizer_profile_end(_rasterizer_profile_environment_fog_screen);
 

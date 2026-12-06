@@ -3680,6 +3680,80 @@ bool metal_bsp_draw_fog(gpu_buffer vertices, gpu_buffer indices, uint32_t first_
 	}
 }
 
+static HaloMetalBspOpaque *metal_bsp_fog_screen_material(gpu_texture color, gpu_texture depth)
+{
+	MetalTexture *c = texture_record(color), *d = texture_record(depth);
+	if (!c || !d || c->multisample || d->multisample || foveation_map(c) || visibility.active ||
+		!pass_begin(color, depth, NULL))
+		return nil;
+	return metal_bsp_material(c, d);
+}
+
+bool metal_bsp_draw_fog_screen_mask(gpu_texture color, gpu_texture depth, gpu_buffer vertices,
+	gpu_buffer indices, uint32_t first_index, const uint16_t *streamed, uint32_t index_count,
+	gpu_texture density, const float plane[4], float near_ratio, bool equal_depth, bool write_depth,
+	const float clip[16], const float logical_size[2])
+{
+	@autoreleasepool
+	{
+		MetalTexture *map = texture_record(density);
+		if (!map || density == color || density == depth || !index_count || index_count > UINT32_MAX / sizeof(uint16_t))
+			return false;
+		HaloMetalBspOpaque *material = metal_bsp_fog_screen_material(color, depth);
+		if (!material)
+			return false;
+		if (streamed)
+			first_index = gpu_metal_stream(GPU_STREAM_KIND_INDEX, streamed,
+				index_count * sizeof(uint16_t), &indices) / sizeof(uint16_t);
+		MetalBuffer *v = buffer_record(vertices), *i = buffer_record(indices);
+		if (!v || !i)
+			return false;
+		metal_bsp_material_set_viewport(texture_record(color));
+		if (![material drawFogScreenMask:encoder vertices:v->buffer indices:i->buffer firstIndex:first_index
+			indexCount:index_count density:map->texture plane:plane nearRatio:near_ratio equalDepth:equal_depth
+			writeDepth:write_depth clipFromWorld:clip
+			viewportScale:(const float[4]){logical_size[0] * 0.5f, logical_size[1] * -0.5f, 16777215.0f, 0}])
+			return false;
+		use_buffer(v);
+		use_buffer(i);
+		use_texture(map);
+		pass_commands++;
+		return true;
+	}
+}
+
+bool metal_bsp_draw_fog_screen(gpu_texture color, gpu_texture depth,
+	const gpu_texture maps[METAL_BSP_FOG_SCREEN_LAYERS], unsigned layer_count,
+	const struct metal_bsp_fog_screen *params, enum metal_bsp_fog_screen_composite composite,
+	const float logical_size[2])
+{
+	@autoreleasepool
+	{
+		if (!layer_count || layer_count > METAL_BSP_FOG_SCREEN_LAYERS)
+			return false;
+		MetalTexture *records[METAL_BSP_FOG_SCREEN_LAYERS];
+		id<MTLTexture> textures[METAL_BSP_FOG_SCREEN_LAYERS] = {nil};
+		for (unsigned i = 0; i < layer_count; ++i)
+		{
+			records[i] = texture_record(maps[i]);
+			if (!records[i] || maps[i] == color || maps[i] == depth)
+				return false;
+			textures[i] = records[i]->texture;
+		}
+		HaloMetalBspOpaque *material = metal_bsp_fog_screen_material(color, depth);
+		if (!material)
+			return false;
+		metal_bsp_material_set_viewport(texture_record(color));
+		if (![material drawFogScreen:encoder textures:textures layerCount:layer_count parameters:params
+			composite:composite viewportScale:(const float[4]){logical_size[0] * 0.5f, logical_size[1] * -0.5f, 16777215.0f, 0}])
+			return false;
+		for (unsigned i = 0; i < layer_count; ++i)
+			use_texture(records[i]);
+		pass_commands++;
+		return true;
+	}
+}
+
 bool metal_bsp_draw_reflection(gpu_buffer vertices, gpu_buffer indices, uint32_t first_index,
 	const uint16_t *streamed_indices, uint32_t index_count, gpu_texture lightmap,
 	gpu_texture bump, gpu_texture normalization, gpu_texture reflection,
