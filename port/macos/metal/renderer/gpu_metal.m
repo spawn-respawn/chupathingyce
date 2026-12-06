@@ -3556,12 +3556,13 @@ static HaloMetalBspOpaque *metal_bsp_material(MetalTexture *color, MetalTexture 
 	static HaloMetalBspOpaque *material;
 	static MTLPixelFormat color_format, depth_format;
 	static NSUInteger samples;
+	const NSUInteger target_samples = color->multisample ? color->multisample.sampleCount : 1;
 	if (!material || color_format != color->texture.pixelFormat ||
-		depth_format != depth->texture.pixelFormat || samples != pass_samples)
+		depth_format != depth->texture.pixelFormat || samples != target_samples)
 	{
 		color_format = color->texture.pixelFormat;
 		depth_format = depth->texture.pixelFormat;
-		samples = pass_samples;
+		samples = target_samples;
 		NSError *error = nil;
 		material = [[HaloMetalBspOpaque alloc] initWithDevice:device colorFormat:color_format
 			depthFormat:depth_format sampleCount:samples reversedDepth:YES error:&error];
@@ -3582,25 +3583,47 @@ static void metal_bsp_material_set_viewport(const MetalTexture *color)
 	metal_state_reset(&state_cache);
 }
 
-bool metal_bsp_draw_opaque(gpu_buffer vertices, gpu_buffer indices, uint32_t first_index,
-	const uint16_t *streamed_indices, uint32_t index_count, gpu_texture base, gpu_texture light,
-	gpu_texture detail, gpu_texture secondary, gpu_texture micro, gpu_texture bump,
-	const float params[16], gpu_texture emission, const struct metal_bsp_emission *emission_params,
-	const float clip[16],
-	const float logical_size[2])
+bool metal_bsp_schedule_lighting(const struct metal_world_lighting_view *view)
 {
+	if (!view || !view->inputs || visibility.active)
+		return false;
 	@autoreleasepool
 	{
-		MetalTexture *color = texture_record(pass_color), *depth = texture_record(pass_depth);
+		const struct metal_world_lighting_inputs *inputs = view->inputs;
+		MetalTexture *color = texture_record(inputs->color), *depth = texture_record(inputs->depth_stencil);
+		if (!color || !depth || color->multisample || depth->multisample ||
+			color->texture.pixelFormat != MTLPixelFormatBGRA8Unorm ||
+			depth->texture.pixelFormat != MTLPixelFormatDepth32Float_Stencil8 ||
+			color->texture.width != depth->texture.width || color->texture.height != depth->texture.height ||
+			foveation_map(color) || foveation_map(depth) || !metal_bsp_material(color, depth))
+			return false;
+		return metal_world_render_opaque_lighting(view);
+	}
+}
+
+bool metal_bsp_draw_opaque(const struct metal_world_lighting_inputs *inputs, enum metal_bsp_opaque_stage stage,
+	bool reject_stencil, const struct gpu_depth_stencil_state *baked_depth,
+	gpu_buffer vertices, gpu_buffer indices, uint32_t first_index,
+	const uint16_t *streamed_indices, uint32_t index_count, gpu_texture base, gpu_texture light,
+	gpu_texture detail, gpu_texture secondary, gpu_texture micro, gpu_texture bump,
+	const float params[16], gpu_texture emission, const struct metal_bsp_emission *emission_params)
+{
+	if (!inputs)
+		return false;
+	@autoreleasepool
+	{
+		MetalTexture *color = texture_record(inputs->color), *depth = texture_record(inputs->depth_stencil);
 		MetalTexture *base_record = texture_record(base), *light_record = texture_record(light);
 		MetalTexture *detail_record = texture_record(detail), *micro_record = texture_record(micro);
 		MetalTexture *bump_record = texture_record(bump), *secondary_record = texture_record(secondary);
 		MetalTexture *emission_record = texture_record(emission);
-		if ((emission && !emission_record) || (params[15] > 1 && pass_samples != 1))
+		const bool baked = stage == METAL_BSP_BAKED_ILLUMINATION;
+		if (!color || !depth || visibility.active || !index_count || index_count > UINT32_MAX / sizeof(uint16_t))
 			return false;
-		if (!encoder || !color || !depth || !base_record || !light_record || !detail_record || !micro_record || !bump_record || !secondary_record ||
-			foveation_map(color) || visibility.active || !index_count ||
-			index_count > UINT32_MAX / sizeof(uint16_t))
+		if (baked ? (!light_record || !bump_record || (emission && !emission_record)) :
+			(!base_record || !detail_record || !micro_record || !secondary_record))
+			return false;
+		if (!pass_begin(inputs->color, inputs->depth_stencil, NULL))
 			return false;
 
 		HaloMetalBspOpaque *material = metal_bsp_material(color, depth);
@@ -3617,23 +3640,38 @@ bool metal_bsp_draw_opaque(gpu_buffer vertices, gpu_buffer indices, uint32_t fir
 		if (!vertex_record || !index_record)
 			return false;
 		metal_bsp_material_set_viewport(color);
-		if (![material draw:encoder vertices:vertex_record->buffer indices:index_record->buffer
-			firstIndex:first_index indexCount:index_count baseTexture:base_record->texture
-			lightmap:light_record->texture detail:detail_record->texture secondary:secondary_record->texture micro:micro_record->texture
-			bump:bump_record->texture materialParams:params
-			emission:emission_record ? emission_record->texture : nil emissionParams:emission_params clipFromWorld:clip
-			viewportScale:(const float[4]){logical_size[0] * 0.5f, logical_size[1] * -0.5f, 16777215.0f, 0}])
+		id<MTLDepthStencilState> baked_stencil = nil;
+		if (baked_depth && baked_depth->stencil_test)
+		{
+			baked_stencil = depth_state(baked_depth);
+			if (!baked_stencil)
+				return false;
+			[encoder setStencilReferenceValue:baked_depth->stencil_reference & 0xff];
+		}
+		if (![material drawOpaque:encoder stage:stage rejectStencil:reject_stencil bakedDepth:baked_stencil
+			vertices:vertex_record->buffer indices:index_record->buffer firstIndex:first_index indexCount:index_count
+			baseTexture:baked ? nil : base_record->texture lightmap:baked ? light_record->texture : nil
+			detail:baked ? nil : detail_record->texture secondary:baked ? nil : secondary_record->texture
+			micro:baked ? nil : micro_record->texture bump:baked ? bump_record->texture : nil materialParams:params
+			emission:emission_record ? emission_record->texture : nil emissionParams:emission_params clipFromWorld:&inputs->clip[0][0]
+			viewportScale:(const float[4]){inputs->logical_size[0] * 0.5f, inputs->logical_size[1] * -0.5f, 16777215.0f, 0}])
 			return false;
 		use_buffer(vertex_record);
 		use_buffer(index_record);
-		use_texture(base_record);
-		use_texture(light_record);
-		use_texture(detail_record);
-		use_texture(micro_record);
-		use_texture(bump_record);
-		use_texture(secondary_record);
-		if (emission_record)
-			use_texture(emission_record);
+		if (baked)
+		{
+			use_texture(light_record);
+			use_texture(bump_record);
+			if (emission_record)
+				use_texture(emission_record);
+		}
+		else
+		{
+			use_texture(base_record);
+			use_texture(detail_record);
+			use_texture(micro_record);
+			use_texture(secondary_record);
+		}
 		pass_commands++;
 		return true;
 	}
@@ -3804,7 +3842,7 @@ bool metal_bsp_draw_reflection(gpu_buffer vertices, gpu_buffer indices, uint32_t
 	}
 }
 
-bool metal_bsp_draw_specular(gpu_buffer vertices, gpu_buffer indices, uint32_t first_index,
+bool metal_bsp_draw_specular(const struct metal_world_lighting_inputs *inputs, gpu_buffer vertices, gpu_buffer indices, uint32_t first_index,
 	const uint16_t *streamed, uint32_t index_count, gpu_texture bump, gpu_texture lightmap,
 	gpu_texture normalization, gpu_texture attenuation, const struct gpu_sampler_state *sampler,
 	const struct metal_bsp_specular *params,
@@ -3812,15 +3850,19 @@ bool metal_bsp_draw_specular(gpu_buffer vertices, gpu_buffer indices, uint32_t f
 {
 	@autoreleasepool
 	{
-		MetalTexture *color = texture_record(pass_color), *depth = texture_record(pass_depth);
+		const gpu_texture color_target = inputs ? inputs->color : pass_color;
+		const gpu_texture depth_target = inputs ? inputs->depth_stencil : pass_depth;
+		MetalTexture *color = texture_record(color_target), *depth = texture_record(depth_target);
 		MetalTexture *surface = texture_record(bump), *light = texture_record(lightmap);
 		MetalTexture *normal = texture_record(normalization);
 		MetalTexture *volume = texture_record(attenuation);
-		if (!encoder || !color || !depth || !surface || !light || !normal || !params ||
+		if ((!inputs && !encoder) || !color || !depth || !surface || !light || !normal || !params ||
 			(params->mode == METAL_BSP_LIGHT_DIFFUSE && (!volume || !sampler || !border_colors)) ||
 			(params->mode == METAL_BSP_LIGHT_POINT && !border_colors) ||
-			pass_samples != 1 || foveation_map(color) || visibility.active ||
+			(!inputs && (pass_samples != 1 || foveation_map(color))) || visibility.active ||
 			!index_count || index_count > UINT32_MAX / sizeof(uint16_t))
+			return false;
+		if (inputs && !pass_begin(color_target, depth_target, NULL))
 			return false;
 		HaloMetalBspOpaque *material = metal_bsp_material(color, depth);
 		if (!material)

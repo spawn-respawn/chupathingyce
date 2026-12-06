@@ -17,8 +17,8 @@ _Static_assert(sizeof(struct metal_bsp_fog_screen) == 13 * 16, "MSL FogScreen la
 
 @implementation HaloMetalBspOpaque
 {
-    id<MTLRenderPipelineState> _pipeline;
-    id<MTLDepthStencilState> _depth;
+    id<MTLRenderPipelineState> _bakedPipeline, _albedoPipeline;
+    id<MTLDepthStencilState> _depth, _albedoRejectDepth;
     id<MTLRenderPipelineState> _fogPipeline, _fogScreenMask;
     id<MTLRenderPipelineState> _fogScreenComposite[METAL_BSP_FOG_SCREEN_COMPOSITE_COUNT];
     id<MTLDepthStencilState> _fogScreenEqualWrite, _fogScreenNoDepth;
@@ -40,7 +40,7 @@ _Static_assert(sizeof(struct metal_bsp_fog_screen) == 13 * 16, "MSL FogScreen la
     if (!self || !device || depthFormat == MTLPixelFormatInvalid ||
         ![device supportsTextureSampleCount:sampleCount]) return nil;
 
-    /* Base × baked RGB for the smoke fixture, or the stock environment combiner. */
+    /* Separate baked and albedo passes share one invariant vertex transform. */
     NSString *source = @"#include <metal_stdlib>\n"
         "using namespace metal;\n"
         "struct Vertex { float3 world [[attribute(0)]]; float2 uv [[attribute(1)]];\n"
@@ -90,45 +90,49 @@ _Static_assert(sizeof(struct metal_bsp_fog_screen) == 13 * 16, "MSL FogScreen la
         "  float3 plasma = saturate(p.on.rgb * (ramp * ramp) + p.off.rgb);\n"
         "  return saturate(p.primary.rgb * mask.r + p.secondary.rgb * mask.g + plasma * mask.b);\n"
         "}\n"
-        "fragment float4 bsp_opaque(Varying in [[stage_in]],\n"
-        "  texture2d<float> base [[texture(0)]], texture2d<float> light [[texture(1)]],\n"
-        "  texture2d<float> detail [[texture(2)]], texture2d<float> micro [[texture(3)]],\n"
-        "  texture2d<float> bump [[texture(4)]], texture2d<float> secondary [[texture(5)]],\n"
+        "fragment float4 bsp_baked(Varying in [[stage_in]],\n"
+        "  texture2d<float> light [[texture(1)]], texture2d<float> bump [[texture(4)]],\n"
         "  texture2d<float> emission [[texture(6)]], constant float4 *params [[buffer(0)]],\n"
         "  constant Emission &emit [[buffer(1)]]) {\n"
         "  constexpr sampler baseSampler(address::repeat, filter::linear, mip_filter::linear);\n"
         "  constexpr sampler lightSampler(address::clamp_to_edge, filter::linear, mip_filter::linear);\n"
         "  float2 uv = in.uv + params[1].zw;\n"
-        "  float4 color = base.sample(baseSampler, uv);\n"
         "  float3 baked = light.sample(lightSampler, in.lightUV).rgb;\n"
-        "  if (params[3].w > 0) {\n"
-        "    float4 primary = detail.sample(baseSampler, uv * params[0].xy);\n"
-        "    float4 alternate = secondary.sample(baseSampler, uv * params[3].xy);\n"
-        "    uint mode = uint(params[3].z);\n"
-        "    float weight = mode != 0 ? color.a : alternate.a;\n"
-        "    float4 detailBlend = mix(alternate, primary, weight);\n"
-        "    float4 fine = micro.sample(baseSampler, uv * params[0].zw);\n"
-        "    float4 surface = bump.sample(baseSampler, uv * params[1].xy);\n"
-        "    if (params[3].w > 1 && surface.a < 0.5f) discard_fragment();\n"
+        "  if (params[3].w == 0) return float4(baked, 1);\n"
+        "  float4 surface = bump.sample(baseSampler, uv * params[1].xy);\n"
+        "  if (params[3].w > 1 && surface.a < 0.5f) discard_fragment();\n"
         /* Replace the legacy normalization cube with an analytic direction. */
-        "    float3 direction = in.incident * rsqrt(max(dot(in.incident, in.incident), 1e-12f));\n"
-        "    float incident = saturate(dot(2 * surface.rgb - 1, direction));\n"
-        "    float transfer = mix(1.0f, incident, in.incidentWeight);\n"
-        "    baked *= params[2].rgb * transfer;\n"
-        "    if (emit.controls.x > 0) {\n"
-        "      constexpr sampler nearestSampler(address::repeat, filter::nearest, mip_filter::nearest);\n"
-        "      float2 emitUV = uv * emit.controls.y;\n"
-        "      float4 mask = emit.controls.w > 0 ? emission.sample(nearestSampler, emitUV) : emission.sample(baseSampler, emitUV);\n"
-        "      baked += bsp_emission(mask, emit);\n"
-        "    }\n"
-        "    baked = round(saturate(baked) * 255) / 255;\n"
-        "    uint operation = uint(params[2].w);\n"
-        "    color.rgb = bsp_detail(color.rgb, detailBlend.rgb, operation & 3);\n"
-        "    color.rgb = bsp_detail(color.rgb, fine.rgb, operation >> 2);\n"
-        "    float mask = mode == 2 ? color.a : detailBlend.a * (mode == 0 ? color.a : 1);\n"
-        "    color.a = surface.a * mask * fine.a;\n"
+        "  float3 direction = in.incident * rsqrt(max(dot(in.incident, in.incident), 1e-12f));\n"
+        "  float incident = saturate(dot(2 * surface.rgb - 1, direction));\n"
+        "  float transfer = mix(1.0f, incident, in.incidentWeight);\n"
+        "  baked *= params[2].rgb * transfer;\n"
+        "  if (emit.controls.x > 0) {\n"
+        "    constexpr sampler nearestSampler(address::repeat, filter::nearest, mip_filter::nearest);\n"
+        "    float2 emitUV = uv * emit.controls.y;\n"
+        "    float4 mask = emit.controls.w > 0 ? emission.sample(nearestSampler, emitUV) : emission.sample(baseSampler, emitUV);\n"
+        "    baked += bsp_emission(mask, emit);\n"
         "  }\n"
-        "  return float4(color.rgb * baked, params[3].w > 0 ? color.a : 1);\n"
+        /* Bump alpha is written here, before shadows and albedo multiply it. */
+        "  return float4(saturate(baked), surface.a);\n"
+        "}\n"
+        "fragment float4 bsp_albedo(Varying in [[stage_in]],\n"
+        "  texture2d<float> base [[texture(0)]], texture2d<float> detail [[texture(2)]],\n"
+        "  texture2d<float> micro [[texture(3)]], texture2d<float> secondary [[texture(5)]],\n"
+        "  constant float4 *params [[buffer(0)]]) {\n"
+        "  constexpr sampler s(address::repeat, filter::linear, mip_filter::linear);\n"
+        "  float2 uv = in.uv + params[1].zw;\n"
+        "  float4 color = base.sample(s, uv);\n"
+        "  if (params[3].w == 0) return float4(color.rgb, 1);\n"
+        "  float4 primary = detail.sample(s, uv * params[0].xy);\n"
+        "  float4 alternate = secondary.sample(s, uv * params[3].xy);\n"
+        "  uint mode = uint(params[3].z);\n"
+        "  float4 detailBlend = mix(alternate, primary, mode != 0 ? color.a : alternate.a);\n"
+        "  float4 fine = micro.sample(s, uv * params[0].zw);\n"
+        "  uint operation = uint(params[2].w);\n"
+        "  color.rgb = bsp_detail(color.rgb, detailBlend.rgb, operation & 3);\n"
+        "  color.rgb = bsp_detail(color.rgb, fine.rgb, operation >> 2);\n"
+        "  float mask = mode == 2 ? color.a : detailBlend.a * (mode == 0 ? color.a : 1);\n"
+        "  return float4(color.rgb, mask * fine.a);\n"
         "}\n"
         "struct FogVarying { float4 position [[position, invariant]]; float atmospheric; float2 planar; };\n"
         "struct Fog { float4 coordinates[3]; float4 atmosphere; float4 planar; float4 density; };\n"
@@ -162,7 +166,8 @@ _Static_assert(sizeof(struct metal_bsp_fog_screen) == 13 * 16, "MSL FogScreen la
         "fragment float4 fog_screen_mask(FogScreenVarying in [[stage_in]],\n"
         "    constant FogScreenMask &p [[buffer(0)]], texture2d<float> density [[texture(0)]]) {\n"
         "  constexpr sampler s(address::clamp_to_edge, filter::linear, mip_filter::linear);\n"
-        "  return float4(0, 0, 0, mix(p.nearRatio, 1.0f, density.sample(s, in.uv).b));\n"
+        /* The legacy final combiner inverts R0.a: destination alpha holds visibility. */
+        "  return float4(0, 0, 0, 1 - mix(p.nearRatio, 1.0f, density.sample(s, in.uv).b));\n"
         "}\n"
         "struct FogScreen { float4 uv[4][2]; float4 weights[4]; float4 tint; };\n"
         "vertex FogScreenVarying fog_screen_quad(uint id [[vertex_id]], constant float4 &viewport [[buffer(2)]]) {\n"
@@ -461,26 +466,36 @@ _Static_assert(sizeof(struct metal_bsp_fog_screen) == 13 * 16, "MSL FogScreen la
     layout.layouts[0].stride = sizeof(struct halo_bsp_mesh_vertex);
 
     MTLRenderPipelineDescriptor *description = [MTLRenderPipelineDescriptor new];
-    description.label = @"Native opaque baked-light BSP";
+    description.label = @"Native BSP baked illumination";
     description.vertexFunction = [library newFunctionWithName:@"bsp_vertex"];
-    description.fragmentFunction = [library newFunctionWithName:@"bsp_opaque"];
+    description.fragmentFunction = [library newFunctionWithName:@"bsp_baked"];
     description.vertexDescriptor = layout;
     description.colorAttachments[0].pixelFormat = colorFormat;
     description.depthAttachmentPixelFormat = depthFormat;
     if (depthFormat == MTLPixelFormatDepth32Float_Stencil8)
         description.stencilAttachmentPixelFormat = depthFormat;
     description.rasterSampleCount = sampleCount;
-    _pipeline = [device newRenderPipelineStateWithDescriptor:description error:error];
-    if (!_pipeline) return nil;
+    _bakedPipeline = [device newRenderPipelineStateWithDescriptor:description error:error];
+    if (!_bakedPipeline) return nil;
     MTLDepthStencilDescriptor *depth = [MTLDepthStencilDescriptor new];
     depth.depthCompareFunction = reversedDepth ? MTLCompareFunctionGreaterEqual : MTLCompareFunctionLessEqual;
     depth.depthWriteEnabled = YES;
     _depth = [device newDepthStencilStateWithDescriptor:depth];
     if (sampleCount == 1) {
+        MTLRenderPipelineColorAttachmentDescriptor *attachment = description.colorAttachments[0];
+        description.label = @"Native BSP albedo and specular mask";
+        description.fragmentFunction = [library newFunctionWithName:@"bsp_albedo"];
+        attachment.blendingEnabled = YES;
+        attachment.sourceRGBBlendFactor = MTLBlendFactorDestinationColor;
+        attachment.sourceAlphaBlendFactor = MTLBlendFactorDestinationAlpha;
+        attachment.destinationRGBBlendFactor = MTLBlendFactorZero;
+        attachment.destinationAlphaBlendFactor = MTLBlendFactorZero;
+        _albedoPipeline = [device newRenderPipelineStateWithDescriptor:description error:error];
+        if (!_albedoPipeline) return nil;
+
         description.label = @"Native BSP atmospheric and planar fog";
         description.vertexFunction = [library newFunctionWithName:@"bsp_fog_vertex"];
         description.fragmentFunction = [library newFunctionWithName:@"bsp_fog"];
-        MTLRenderPipelineColorAttachmentDescriptor *attachment = description.colorAttachments[0];
         attachment.writeMask = MTLColorWriteMaskRed | MTLColorWriteMaskGreen | MTLColorWriteMaskBlue;
         attachment.blendingEnabled = YES;
         attachment.sourceRGBBlendFactor = MTLBlendFactorOne;
@@ -553,6 +568,11 @@ _Static_assert(sizeof(struct metal_bsp_fog_screen) == 13 * 16, "MSL FogScreen la
             depth.backFaceStencil = stencil;
             _shadowRejectDepth = [device newDepthStencilStateWithDescriptor:depth];
             if (!_shadowRejectDepth) return nil;
+            stencil.readMask = 3;
+            depth.frontFaceStencil = stencil;
+            depth.backFaceStencil = stencil;
+            _albedoRejectDepth = [device newDepthStencilStateWithDescriptor:depth];
+            if (!_albedoRejectDepth) return nil;
         }
 
         description.label = @"Native BSP transparency";
@@ -646,7 +666,9 @@ _Static_assert(sizeof(struct metal_bsp_fog_screen) == 13 * 16, "MSL FogScreen la
     return _depth ? self : nil;
 }
 
-- (BOOL)draw:(id<MTLRenderCommandEncoder>)encoder
+- (BOOL)drawOpaque:(id<MTLRenderCommandEncoder>)encoder
+    stage:(enum metal_bsp_opaque_stage)stage rejectStencil:(BOOL)rejectStencil
+    bakedDepth:(id<MTLDepthStencilState>)bakedDepth
     vertices:(id<MTLBuffer>)vertices indices:(id<MTLBuffer>)indices
     firstIndex:(NSUInteger)firstIndex indexCount:(NSUInteger)indexCount
     baseTexture:(id<MTLTexture>)baseTexture lightmap:(id<MTLTexture>)lightmap
@@ -656,17 +678,27 @@ _Static_assert(sizeof(struct metal_bsp_fog_screen) == 13 * 16, "MSL FogScreen la
     clipFromWorld:(const float *)clipFromWorld
     viewportScale:(const float *)viewportScale
 {
-    if (!encoder || !vertices || !indices || !baseTexture || !lightmap || !clipFromWorld ||
-        baseTexture.textureType != MTLTextureType2D || lightmap.textureType != MTLTextureType2D ||
-        (emissionParams && emissionParams->controls[0] &&
-            (!emission || emission.textureType != MTLTextureType2D)) ||
+    if (stage != METAL_BSP_BAKED_ILLUMINATION && stage != METAL_BSP_ALBEDO) return NO;
+    const BOOL baked = stage == METAL_BSP_BAKED_ILLUMINATION;
+    id<MTLRenderPipelineState> pipeline = baked ? _bakedPipeline : _albedoPipeline;
+    id<MTLDepthStencilState> depth = baked ? (bakedDepth ?: _depth) :
+        (rejectStencil ? _albedoRejectDepth : _equalDepth);
+    if (!pipeline || !depth || !encoder || !vertices || !indices || !clipFromWorld ||
         vertices.length < sizeof(struct halo_bsp_mesh_vertex) || !indexCount || indexCount % 3)
         return NO;
+    if (baked) {
+        if (rejectStencil || !lightmap || !bump || lightmap.textureType != MTLTextureType2D ||
+            bump.textureType != MTLTextureType2D || (emission && emission.textureType != MTLTextureType2D) ||
+            (emissionParams && emissionParams->controls[0] && !emission)) return NO;
+    } else if (!baseTexture || !detail || !secondary || !micro || baseTexture.textureType != MTLTextureType2D ||
+        detail.textureType != MTLTextureType2D || secondary.textureType != MTLTextureType2D ||
+        micro.textureType != MTLTextureType2D) return NO;
     NSUInteger capacity = indices.length / sizeof(uint16_t);
     if (firstIndex > capacity || indexCount > capacity - firstIndex) return NO;
 
-    [encoder setRenderPipelineState:_pipeline];
-    [encoder setDepthStencilState:_depth];
+    [encoder setRenderPipelineState:pipeline];
+    [encoder setDepthStencilState:depth];
+    if (rejectStencil) [encoder setStencilReferenceValue:0];
     [encoder setFrontFacingWinding:_winding];
     [encoder setCullMode:MTLCullModeBack];
     [encoder setDepthBias:0 slopeScale:0 clamp:0];
@@ -675,15 +707,18 @@ _Static_assert(sizeof(struct metal_bsp_fog_screen) == 13 * 16, "MSL FogScreen la
     const float noViewport[4] = {0};
     [encoder setVertexBytes:_reversedDepth && viewportScale ? viewportScale : noViewport
         length:sizeof(noViewport) atIndex:2];
-    [encoder setFragmentTexture:baseTexture atIndex:0];
-    [encoder setFragmentTexture:lightmap atIndex:1];
-    [encoder setFragmentTexture:detail ?: baseTexture atIndex:2];
-    [encoder setFragmentTexture:micro ?: baseTexture atIndex:3];
-    [encoder setFragmentTexture:bump ?: baseTexture atIndex:4];
-    [encoder setFragmentTexture:secondary ?: baseTexture atIndex:5];
-    [encoder setFragmentTexture:emission ?: baseTexture atIndex:6];
-    const struct metal_bsp_emission noEmission = {0};
-    [encoder setFragmentBytes:emissionParams ?: &noEmission length:sizeof(noEmission) atIndex:1];
+    if (baked) {
+        [encoder setFragmentTexture:lightmap atIndex:1];
+        [encoder setFragmentTexture:bump atIndex:4];
+        [encoder setFragmentTexture:emission ?: bump atIndex:6];
+        const struct metal_bsp_emission noEmission = {0};
+        [encoder setFragmentBytes:emissionParams ?: &noEmission length:sizeof(noEmission) atIndex:1];
+    } else {
+        [encoder setFragmentTexture:baseTexture atIndex:0];
+        [encoder setFragmentTexture:detail atIndex:2];
+        [encoder setFragmentTexture:micro atIndex:3];
+        [encoder setFragmentTexture:secondary atIndex:5];
+    }
     const float basic[16] = {0};
     [encoder setFragmentBytes:materialParams ?: basic length:sizeof(basic) atIndex:0];
     [encoder drawIndexedPrimitives:MTLPrimitiveTypeTriangle indexCount:indexCount

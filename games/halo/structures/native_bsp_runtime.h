@@ -27,6 +27,9 @@ bool structure_render_native_bsp_shadow(uint32_t shadow_map, bool reject_stencil
 void structure_render_native_bsp_load(const struct structure_bsp *bsp,
 	const void *bsp_bytes, size_t bsp_size);
 void structure_render_native_bsp_dispose(void);
+struct metal_world_lighting_view;
+/* Called after BSP visibility preparation. False means no passes were submitted. */
+bool structure_render_native_bsp_schedule_lighting(const struct metal_world_lighting_view *view);
 /* Coverage of the latest window's BSP passes, for fixed-tick captures. */
 void structure_render_native_bsp_report(void);
 

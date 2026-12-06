@@ -2,7 +2,9 @@
 #import <Foundation/Foundation.h>
 #import <Metal/Metal.h>
 #include <stdio.h>
+#include <string.h>
 #import "metal_bsp_opaque.h"
+#include "metal_world_schedule.h"
 #include "../../../../games/halo/structures/native_bsp_mesh.h"
 
 /* Build selection is enforced by generate_macos_metal_build; this executable
@@ -35,7 +37,24 @@ static id<MTLTexture> solid_cube(id<MTLDevice> device, const unsigned char rgba[
 enum smoke_pass { SMOKE_OPAQUE, SMOKE_FOG, SMOKE_REFLECTION, SMOKE_MIRROR,
     SMOKE_SHADOW, SMOKE_STENCIL_REJECT, SMOKE_ADDITIVE, SMOKE_SHIELD, SMOKE_WATER,
     SMOKE_SPECULAR, SMOKE_POINT_SPECULAR, SMOKE_OPAQUE_VARIANT, SMOKE_SPOT, SMOKE_DIFFUSE,
-    SMOKE_CUTOUT, SMOKE_EMISSION, SMOKE_ALPHA_BLEND };
+    SMOKE_CUTOUT, SMOKE_EMISSION, SMOKE_ALPHA_BLEND,
+    SMOKE_FOG_SCREEN_TRANSMITTANCE, SMOKE_FOG_SCREEN_ADDITIVE, SMOKE_FOG_SCREEN_DIRECT,
+    SMOKE_WORLD_LIGHTING, SMOKE_WORLD_LIGHTING_DECAL };
+
+static BOOL draw_opaque_pair(HaloMetalBspOpaque *material, id<MTLRenderCommandEncoder> render,
+    id<MTLBuffer> vertices, id<MTLBuffer> indices, id<MTLTexture> base, id<MTLTexture> light,
+    id<MTLTexture> detail, id<MTLTexture> secondary, id<MTLTexture> micro, id<MTLTexture> bump,
+    const float *params, id<MTLTexture> emission, const struct metal_bsp_emission *emit, const float clip[16])
+{
+    return [material drawOpaque:render stage:METAL_BSP_BAKED_ILLUMINATION rejectStencil:NO bakedDepth:nil
+        vertices:vertices indices:indices firstIndex:0 indexCount:3 baseTexture:nil lightmap:light
+        detail:nil secondary:nil micro:nil bump:bump materialParams:params
+        emission:emission emissionParams:emit clipFromWorld:clip viewportScale:NULL] &&
+        [material drawOpaque:render stage:METAL_BSP_ALBEDO rejectStencil:NO bakedDepth:nil
+        vertices:vertices indices:indices firstIndex:0 indexCount:3 baseTexture:base lightmap:nil
+        detail:detail secondary:secondary micro:micro bump:nil materialParams:params
+        emission:nil emissionParams:NULL clipFromWorld:clip viewportScale:NULL];
+}
 
 static BOOL draw_opaque_variant(id<MTLDevice> device, HaloMetalBspOpaque *material,
     id<MTLRenderCommandEncoder> render, id<MTLBuffer> vertices, id<MTLBuffer> indices,
@@ -49,15 +68,13 @@ static BOOL draw_opaque_variant(id<MTLDevice> device, HaloMetalBspOpaque *materi
     id<MTLTexture> emission = effect == SMOKE_EMISSION ?
         material_texture(device, (const unsigned char[]){255,0,0,0, 255,0,0,0}) : nil;
     const struct metal_bsp_emission emit = {.primary = {0.5f,0,0}, .controls = {emission != nil,1}};
-    return [material draw:render vertices:vertices indices:indices firstIndex:0
-        indexCount:3 baseTexture:base lightmap:light detail:primary secondary:base
-        micro:micro bump:effect == SMOKE_CUTOUT ? primary : base materialParams:params
-        emission:emission emissionParams:&emit clipFromWorld:clip viewportScale:NULL];
+    return draw_opaque_pair(material, render, vertices, indices, base, light, primary, base,
+        micro, effect == SMOKE_CUTOUT ? primary : base, params, emission, &emit, clip);
 }
 
 static BOOL draw_specular(id<MTLDevice> device, HaloMetalBspOpaque *material,
     id<MTLRenderCommandEncoder> render, id<MTLBuffer> vertices, id<MTLBuffer> indices,
-    id<MTLTexture> light, float clip[16], enum metal_bsp_light_mode mode)
+    id<MTLTexture> light, float clip[16], enum metal_bsp_light_mode mode, BOOL maskAlpha)
 {
     const unsigned char flat[] = {128,128,255,255, 128,128,255,255};
     id<MTLTexture> bump = material_texture(device, flat);
@@ -74,7 +91,8 @@ static BOOL draw_specular(id<MTLDevice> device, HaloMetalBspOpaque *material,
         volume.usage = MTLTextureUsageShaderRead;
         attenuation = [device newTextureWithDescriptor:volume];
         if (!attenuation) return NO;
-        const unsigned char falloff[] = {64,64,64,255};
+        const unsigned char contribution = maskAlpha ? 64 : 96;
+        const unsigned char falloff[] = {contribution,contribution,contribution,255};
         [attenuation replaceRegion:MTLRegionMake3D(0,0,0,1,1,1) mipmapLevel:0 slice:0
             withBytes:falloff bytesPerRow:4 bytesPerImage:4];
         if (mode == METAL_BSP_LIGHT_POINT)
@@ -94,7 +112,7 @@ static BOOL draw_specular(id<MTLDevice> device, HaloMetalBspOpaque *material,
     };
     const float viewport[4] = {0};
     clip[14] = 0.25f;
-    if (![material drawReflection:render vertices:vertices indices:indices firstIndex:0 indexCount:3
+    if (maskAlpha && ![material drawReflection:render vertices:vertices indices:indices firstIndex:0 indexCount:3
         lightmap:black bump:nil normalization:nil reflection:nil parameters:&mask
         clipFromWorld:clip viewportScale:viewport])
         return NO;
@@ -250,20 +268,36 @@ static BOOL render_and_check(id<MTLDevice> device, HaloMetalBspOpaque *material,
     pass.depthAttachment.clearDepth = 1.0;
     pass.stencilAttachment.texture = depth;
     pass.stencilAttachment.loadAction = MTLLoadActionClear;
-    pass.stencilAttachment.clearStencil = effect == SMOKE_STENCIL_REJECT ? 1 : 2;
+    pass.stencilAttachment.clearStencil = effect == SMOKE_STENCIL_REJECT ? 1 :
+        effect == SMOKE_WORLD_LIGHTING ? 0 : 2;
     id<MTLRenderCommandEncoder> render = [command renderCommandEncoderWithDescriptor:pass];
     if (!render) return NO;
     float clip[16] = {1,0,0,0, 0,1,0,0, 0,0,1,0, 0,0,0.25f,1};
-    BOOL drawn = effect == SMOKE_OPAQUE_VARIANT || effect == SMOKE_CUTOUT || effect == SMOKE_EMISSION ?
-        draw_opaque_variant(device, material, render, vertex_buffer, index_buffer, base, light, clip, effect) :
-        [material draw:render vertices:vertex_buffer indices:index_buffer firstIndex:0
-            indexCount:3 baseTexture:base lightmap:light detail:nil secondary:nil micro:nil bump:nil materialParams:NULL emission:nil emissionParams:NULL
-            clipFromWorld:clip viewportScale:NULL];
-    /* A different color behind the first draw must fail the depth test. */
-    clip[14] = 0.75f;
-    drawn = drawn && [material draw:render vertices:vertex_buffer indices:index_buffer firstIndex:0
-        indexCount:3 baseTexture:light lightmap:base detail:nil secondary:nil micro:nil bump:nil materialParams:NULL emission:nil emissionParams:NULL
-        clipFromWorld:clip viewportScale:NULL];
+    BOOL drawn;
+    if (effect == SMOKE_WORLD_LIGHTING || effect == SMOKE_WORLD_LIGHTING_DECAL) {
+        id<MTLTexture> baked = material_texture(device, (const unsigned char[]){255,255,255,255, 255,255,255,255});
+        drawn = [material drawOpaque:render stage:METAL_BSP_BAKED_ILLUMINATION rejectStencil:NO bakedDepth:nil
+            vertices:vertex_buffer indices:index_buffer firstIndex:0 indexCount:3 baseTexture:nil lightmap:baked
+            detail:nil secondary:nil micro:nil bump:base materialParams:NULL
+            emission:nil emissionParams:NULL clipFromWorld:clip viewportScale:NULL];
+        drawn = drawn && draw_shadow(device, material, render, vertex_buffer, index_buffer, clip);
+        for (unsigned i = 0; i < 2; ++i)
+            drawn = drawn && draw_specular(device, material, render, vertex_buffer, index_buffer,
+                light, clip, METAL_BSP_LIGHT_DIFFUSE, NO);
+        drawn = drawn && [material drawOpaque:render stage:METAL_BSP_ALBEDO rejectStencil:YES bakedDepth:nil
+            vertices:vertex_buffer indices:index_buffer firstIndex:0 indexCount:3 baseTexture:base lightmap:nil
+            detail:base secondary:base micro:base bump:nil materialParams:NULL
+            emission:nil emissionParams:NULL clipFromWorld:clip viewportScale:NULL];
+    } else {
+        drawn = effect == SMOKE_OPAQUE_VARIANT || effect == SMOKE_CUTOUT || effect == SMOKE_EMISSION ?
+            draw_opaque_variant(device, material, render, vertex_buffer, index_buffer, base, light, clip, effect) :
+            draw_opaque_pair(material, render, vertex_buffer, index_buffer, base, light,
+                base, base, base, base, NULL, nil, NULL, clip);
+        /* A different color behind the first draw must fail the depth test. */
+        clip[14] = 0.75f;
+        drawn = drawn && draw_opaque_pair(material, render, vertex_buffer, index_buffer, light, base,
+            light, light, light, light, NULL, nil, NULL, clip);
+    }
     if (effect == SMOKE_FOG) {
         const struct metal_bsp_fog fog = {
             .atmosphere = {1, 0, 0, 0}, .planar = {0, 0, 1, 0}, .density = {0.5f, 0, 0.25f, 0},
@@ -277,6 +311,33 @@ static BOOL render_and_check(id<MTLDevice> device, HaloMetalBspOpaque *material,
                 firstIndex:0 indexCount:3 atmospheric:base planar:light parameters:&fog
                 clipFromWorld:clip viewportScale:viewport];
         }
+    }
+    if (effect >= SMOKE_FOG_SCREEN_TRANSMITTANCE && effect <= SMOKE_FOG_SCREEN_DIRECT) {
+        const enum metal_bsp_fog_screen_composite composite = effect - SMOKE_FOG_SCREEN_TRANSMITTANCE;
+        const float viewport[4] = {0};
+        const float mask_uv[4] = {0,0,0,0.25f}, rejected_uv[4] = {0,0,0,0.75f};
+        if (composite != METAL_BSP_FOG_SCREEN_DIRECT) {
+            /* One-fifth on the blue ramp gives 0.4 density, stored as 0.6 visibility. */
+            id<MTLTexture> density = material_texture(device, (const unsigned char[]){0,0,51,0, 0,0,255,0});
+            clip[14] = 0.25f;
+            drawn = drawn && [material drawFogScreenMask:render vertices:vertex_buffer indices:index_buffer
+                firstIndex:0 indexCount:3 density:density plane:mask_uv nearRatio:0.25f equalDepth:YES
+                writeDepth:composite == METAL_BSP_FOG_SCREEN_TRANSMITTANCE clipFromWorld:clip viewportScale:viewport];
+            /* A nearer but nonmatching surface would overwrite alpha with 0. */
+            clip[14] = 0.125f;
+            drawn = drawn && [material drawFogScreenMask:render vertices:vertex_buffer indices:index_buffer
+                firstIndex:0 indexCount:3 density:density plane:rejected_uv nearRatio:0.25f equalDepth:YES
+                writeDepth:NO clipFromWorld:clip viewportScale:viewport];
+        }
+        id<MTLTexture> layers = material_texture(device, (const unsigned char[]){255,0,0,0, 128,0,0,0});
+        id<MTLTexture> maps[METAL_BSP_FOG_SCREEN_LAYERS] = {layers,layers};
+        const struct metal_bsp_fog_screen screen = {
+            /* Distinct animated offsets, with the second texture coordinate wrapping. */
+            .uv = {{{0,0,0,0.25f}}, {{0,0,0,1.75f}}},
+            .weights = {{0.5f,0,0}, {0.5f,0,0}}, .tint = {1,0,0},
+        };
+        drawn = drawn && [material drawFogScreen:render textures:maps layerCount:2 parameters:&screen
+            composite:composite viewportScale:viewport];
     }
     if (effect == SMOKE_REFLECTION || effect == SMOKE_MIRROR) {
         clip[14] = 0.25f;
@@ -299,7 +360,7 @@ static BOOL render_and_check(id<MTLDevice> device, HaloMetalBspOpaque *material,
         const enum metal_bsp_light_mode mode = effect == SMOKE_POINT_SPECULAR ? METAL_BSP_LIGHT_POINT :
             effect == SMOKE_SPOT ? METAL_BSP_LIGHT_SPOT :
             effect == SMOKE_DIFFUSE ? METAL_BSP_LIGHT_DIFFUSE : METAL_BSP_LIGHT_BAKED;
-        drawn = drawn && draw_specular(device, material, render, vertex_buffer, index_buffer, light, clip, mode);
+        drawn = drawn && draw_specular(device, material, render, vertex_buffer, index_buffer, light, clip, mode, YES);
     }
     [render endEncoding];
     if (!drawn) return NO;
@@ -355,6 +416,16 @@ static BOOL render_and_check(id<MTLDevice> device, HaloMetalBspOpaque *material,
         {193,65,65,128},
         /* Half visibility × half texture alpha = quarter-strength alpha blend. */
         {144,96,80,255},
+        /* Two layers leave ~0.375 transmission over the unmasked 40%. */
+        {192,128,64,191},
+        /* Add ~0.625 fog to that same 40%, leaving the mask untouched. */
+        {192,128,128,153},
+        /* No mask: ~37.5% of the original RGB remains, with red fog over it. */
+        {72,48,183,255},
+        /* Red 127 after shadow + two 96 contributions saturates before half-red albedo. */
+        {192,128,128,127},
+        /* Alpha-tested decal's stencil bit prevents the albedo multiply, not the light draws. */
+        {255,255,255,127},
     };
     const int *bgra = expected[effect];
     if (abs(pixel[0] - bgra[0]) > 1 || abs(pixel[1] - bgra[1]) > 1 ||
@@ -366,8 +437,63 @@ static BOOL render_and_check(id<MTLDevice> device, HaloMetalBspOpaque *material,
     return YES;
 }
 
+struct lighting_trace {
+    enum metal_world_lighting_pass passes[7];
+    unsigned count;
+};
+
+static void record_lighting_pass(void *scene, enum metal_world_lighting_pass pass)
+{
+    struct lighting_trace *trace = scene;
+    if (trace->count < sizeof(trace->passes) / sizeof(trace->passes[0]))
+        trace->passes[trace->count] = pass;
+    ++trace->count;
+}
+
+static bool check_lighting_schedule(void)
+{
+    const enum metal_world_lighting_pass full[] = { METAL_WORLD_BAKED, METAL_WORLD_FLARE_OCCLUSION,
+        METAL_WORLD_SHADOW_RECEIVERS, METAL_WORLD_DYNAMIC_DIFFUSE, METAL_WORLD_LIGHT_DECALS,
+        METAL_WORLD_CUTOUT_DECALS, METAL_WORLD_ALBEDO };
+    const enum metal_world_lighting_pass without_decals[] = { METAL_WORLD_BAKED, METAL_WORLD_FLARE_OCCLUSION,
+        METAL_WORLD_SHADOW_RECEIVERS, METAL_WORLD_DYNAMIC_DIFFUSE, METAL_WORLD_ALBEDO };
+    struct lighting_trace trace = {0};
+    struct metal_world_lighting_inputs inputs = {
+        .color = 1, .depth_stencil = 2, .logical_size = {640,480},
+        .clip = {{1,0,0,0}, {0,1,0,0}, {0,0,1,0}, {0,0,0,1}},
+    };
+    struct metal_world_lighting_view view = {
+        .inputs = &inputs, .decals = true, .submit = record_lighting_pass, .scene = &trace,
+    };
+    if (!metal_world_render_opaque_lighting(&view) || trace.count != sizeof(full) / sizeof(full[0]) ||
+        memcmp(trace.passes, full, sizeof(full)))
+        return false;
+    trace.count = 0;
+    view.decals = false;
+    if (!metal_world_render_opaque_lighting(&view) ||
+        trace.count != sizeof(without_decals) / sizeof(without_decals[0]) ||
+        memcmp(trace.passes, without_decals, sizeof(without_decals)))
+        return false;
+    trace.count = 0;
+    inputs.depth_stencil = inputs.color;
+    if (metal_world_render_opaque_lighting(&view) || trace.count != 0)
+        return false;
+    inputs.depth_stencil = 2;
+    inputs.logical_size[1] = 0;
+    if (metal_world_render_opaque_lighting(&view) || trace.count != 0)
+        return false;
+    inputs.logical_size[1] = 480;
+    view.submit = NULL;
+    return !metal_world_render_opaque_lighting(NULL) &&
+        !metal_world_render_opaque_lighting(&view) && trace.count == 0;
+}
+
 int main(void)
 {
+    if (!check_lighting_schedule()) {
+        fprintf(stderr, "Native opaque lighting schedule did not preserve pass order\n");
+        return 1;
+    }
     @autoreleasepool {
         id<MTLDevice> device = MTLCreateSystemDefaultDevice();
         if (!device) {
@@ -398,8 +524,13 @@ int main(void)
             !render_and_check(device, material, SMOKE_DIFFUSE) ||
             !render_and_check(device, material, SMOKE_CUTOUT) ||
             !render_and_check(device, material, SMOKE_EMISSION) ||
-            !render_and_check(device, material, SMOKE_ALPHA_BLEND)) return 1;
-        printf("Metal smoke test passed on %s (BSP materials, shadow stencil, depth, GPU readback)\n",
+            !render_and_check(device, material, SMOKE_ALPHA_BLEND) ||
+            !render_and_check(device, material, SMOKE_FOG_SCREEN_TRANSMITTANCE) ||
+            !render_and_check(device, material, SMOKE_FOG_SCREEN_ADDITIVE) ||
+            !render_and_check(device, material, SMOKE_FOG_SCREEN_DIRECT) ||
+            !render_and_check(device, material, SMOKE_WORLD_LIGHTING) ||
+            !render_and_check(device, material, SMOKE_WORLD_LIGHTING_DECAL)) return 1;
+        printf("Metal smoke test passed on %s (world schedule, BSP materials, stencil, depth, GPU readback)\n",
             device.name.UTF8String);
         return 0;
     }
