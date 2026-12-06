@@ -6,7 +6,53 @@
 #include "metal_bsp_opaque.h"
 #include "metal_world_schedule.h"
 
-bool metal_bsp_schedule_lighting(const struct metal_world_lighting_view *view);
+typedef uint32_t metal_bsp_material_id;
+
+struct metal_bsp_material_maps
+{
+	gpu_texture base, light, detail, secondary, micro, bump, emission;
+};
+
+struct metal_bsp_resource_stats
+{
+	uint32_t materials, textures, preload_textures;
+	uint32_t budget_bytes; /* Conservative charge, including failed attempts. */
+	uint64_t resident_bytes; /* Metal allocatedSize summed over live BSP textures. */
+};
+
+/* One synchronous BSP lifetime. Keys are opaque and not dereferenced by Metal.
+ * load transfers ownership of a newly uploaded texture, or returns zero. */
+gpu_texture metal_bsp_texture_acquire(uintptr_t key, uint32_t budget_bytes,
+	gpu_texture (*load)(const void *source), const void *source);
+metal_bsp_material_id metal_bsp_material_register(const struct metal_bsp_material_maps *maps);
+gpu_texture metal_bsp_material_lightmap(metal_bsp_material_id material);
+void metal_bsp_resources_finish_load(void);
+struct metal_bsp_resource_stats metal_bsp_resources_stats(void);
+void metal_bsp_resources_dispose(void);
+
+struct metal_bsp_opaque_draw
+{
+	gpu_buffer vertices, indices;
+	const uint16_t *streamed;
+	uint32_t first, count;
+	metal_bsp_material_id material;
+	float params[16];
+	struct metal_bsp_emission emission_params;
+};
+
+struct metal_bsp_opaque_batch
+{
+	const struct metal_bsp_opaque_draw *draws;
+	uint32_t count;
+	struct gpu_depth_stencil_state baked_depth;
+	bool reject_albedo_stencil;
+	/* Called with the encoded prefix, before compatibility handles the suffix. */
+	void (*complete)(enum metal_world_lighting_pass pass, uint32_t encoded, uint32_t count);
+};
+
+/* All input storage is borrowed for the duration of the synchronous schedule. */
+bool metal_bsp_schedule_lighting(const struct metal_world_lighting_view *view,
+	const struct metal_bsp_opaque_batch *opaque);
 
 gpu_buffer metal_bsp_buffer_create(const void *data, uint32_t bytes);
 void metal_bsp_buffer_destroy(gpu_buffer buffer);
@@ -24,10 +70,7 @@ bool metal_bsp_draw(enum metal_bsp_stream1 stream1, gpu_buffer vertices, gpu_buf
  * game viewport pixels, which can differ from the render target dimensions. */
 bool metal_bsp_draw_opaque(const struct metal_world_lighting_inputs *inputs, enum metal_bsp_opaque_stage stage,
 	bool reject_stencil, const struct gpu_depth_stencil_state *baked_depth,
-	gpu_buffer vertices, gpu_buffer indices, uint32_t first_index,
-	const uint16_t *streamed_indices, uint32_t index_count, gpu_texture base, gpu_texture light,
-	gpu_texture detail, gpu_texture secondary, gpu_texture micro, gpu_texture bump,
-	const float params[16], gpu_texture emission, const struct metal_bsp_emission *emission_params);
+	const struct metal_bsp_opaque_draw *draw);
 bool metal_bsp_draw_fog(gpu_buffer vertices, gpu_buffer indices, uint32_t first_index,
 	const uint16_t *streamed_indices, uint32_t index_count, gpu_texture atmospheric,
 	gpu_texture planar, const struct metal_bsp_fog *fog, const float clip[16],

@@ -64,14 +64,38 @@ reuse that view descriptor. The shadow-map producer can still bind its own
 temporary targets; returning to the scene preserves its color, depth and
 stencil contents.
 
-The scheduler does not interpret tags or query Xbox state. The game-side
-adapter still borrows the scene targets and stencil state from compatibility,
-and the existing submitters own visibility and material fallback. The view
-is synchronous and never retained; an unsupported view runs the reference
-sequence. Resource ownership, save/load, and material preparation are unchanged.
+The scheduler does not interpret tags or query Xbox state. Halo now prepares
+one ordered list of visible opaque draws for baked illumination and albedo.
+Each entry describes geometry ranges, native texture handles and evaluated
+material parameters. The Metal scheduler submits the list at both stages;
+the old pass hooks still perform their state handoff, but skip the legacy
+surface walk when the native list finishes. Halo still owns visibility,
+breakable-surface checks and tag interpretation. Models, decals, and other
+pass callbacks are unchanged.
 
-The gameplay fixture requires exactly one native schedule in the opt-in view
-and none in the reference. The smoke executable checks pass order with and
-without decals, and rejects invalid inputs before submitting anything. Next:
-move native draw submission out of the compatibility callbacks, starting with
-an explicit visible-surface list for baked illumination and albedo.
+The list uses bounded view-local storage and is never retained by Metal. An
+unsupported material makes the view use the existing mixed submission path.
+If a backend draw rejects a prepared list, Metal stops at that draw; the
+compatibility walker skips the already-encoded prefix rather than replaying
+it. Map formats are unchanged.
+
+The gameplay fixtures require exactly one native schedule in the opt-in view
+and complete list submission for both passes. The smoke executable also checks
+pass order with and without decals, and rejection of invalid scene inputs.
+## BSP resource lifetime
+
+Metal owns the BSP texture cache and opaque material bindings. The Halo
+adapter resolves tags, palettes, and map offsets and supplies a loader for
+each authored bitmap. A cache hit returns the existing native texture; the
+opaque draw list carries a material handle instead of seven texture handles.
+The backend drops the bindings and releases the textures together on BSP
+unload. Metal's command buffers retain resources for in-flight draws.
+
+Opaque material preparation now runs in the existing BSP-load hook rather
+than in the visibility walk. Unsupported or over-budget entries stay on
+the reference path. The adapter also rejects a prepared binding if its
+lightmap changes. GPU allocated bytes, preload and live texture counts, and
+the existing conservative 32 MiB upload charge are reported separately.
+This is still synchronous BSP-load work. Shared textures for other passes
+can still populate the cache on demand; compressed uploads and a broader
+streaming policy are follow-up work.

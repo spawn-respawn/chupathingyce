@@ -714,6 +714,21 @@ static void structure_render_pass(
 
 			chunk_count = (short)(surface_index_cursor - chunk_start);
 
+#ifdef HALO_MACOS_METAL_EXPERIMENTAL
+			if (native_opaque_list.collecting)
+			{
+				if (breakable_surface_extant(material->breakable_surface_index) &&
+					!shader_type_is_transparent(shader->base.type))
+				{
+					native_bsp_select(NATIVE_BSP_LIGHTMAP, material, chunk_start, chunk_count,
+						dynamic_triangles_index, first_triangle_index);
+					native_bsp_collect_draw(shader, lightmap_bitmap);
+					native_bsp_draw_selection.vertices = NULL;
+				}
+				first_triangle_index += chunk_count;
+				continue;
+			}
+#endif
 			if (breakable_surface_extant(material->breakable_surface_index))
 			{
 				if (!shader_type_is_transparent(shader->base.type))
@@ -845,6 +860,28 @@ static void structure_render_pass(
 	return;
 }
 
+#ifdef HALO_MACOS_METAL_EXPERIMENTAL
+static bool structure_render_collect_opaque(struct metal_bsp_opaque_batch *batch)
+{
+	native_opaque_list.count = 0;
+	native_opaque_list.index_count = 0;
+	native_opaque_list.rejected = false;
+	native_opaque_list.complete[0] = native_opaque_list.complete[1] = false;
+	if (!structure_render_globals.environment_geometry_valid)
+		return false;
+	native_opaque_list.collecting = true;
+	structure_render_pass(render.environment_surface_indices, render.environment_surface_count,
+		structure_render_globals.environment_triangles_index, NULL, NULL, NULL, NULL);
+	native_opaque_list.collecting = false;
+	if (native_opaque_list.rejected || !native_opaque_list.count)
+		return false;
+	batch->draws = native_opaque_list.draws;
+	batch->count = native_opaque_list.count;
+	batch->complete = native_bsp_complete_list;
+	return true;
+}
+#endif
+
 /* ---------- public code */
 
 void structure_render_preprocess(
@@ -918,6 +955,9 @@ void structure_render_lightmaps(
 
 		rasterizer_environment_lightmaps_begin();
 
+#ifdef HALO_MACOS_METAL_EXPERIMENTAL
+		if (!native_bsp_lighting || !native_opaque_list.complete[0])
+#endif
 		structure_render_pass(
 			render.environment_surface_indices,
 			render.environment_surface_count,
@@ -946,6 +986,9 @@ void structure_render_diffuse_texture(
 	{
 		rasterizer_environment_diffuse_textures_begin();
 
+#ifdef HALO_MACOS_METAL_EXPERIMENTAL
+		if (!native_bsp_lighting || !native_opaque_list.complete[1])
+#endif
 		structure_render_pass(
 			render.environment_surface_indices,
 			render.environment_surface_count,
