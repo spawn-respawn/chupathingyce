@@ -3584,7 +3584,9 @@ static void metal_bsp_material_set_viewport(const MetalTexture *color)
 
 bool metal_bsp_draw_opaque(gpu_buffer vertices, gpu_buffer indices, uint32_t first_index,
 	const uint16_t *streamed_indices, uint32_t index_count, gpu_texture base, gpu_texture light,
-	gpu_texture detail, gpu_texture secondary, gpu_texture micro, gpu_texture bump, const float params[16], const float clip[16],
+	gpu_texture detail, gpu_texture secondary, gpu_texture micro, gpu_texture bump,
+	const float params[16], gpu_texture emission, const struct metal_bsp_emission *emission_params,
+	const float clip[16],
 	const float logical_size[2])
 {
 	@autoreleasepool
@@ -3593,6 +3595,9 @@ bool metal_bsp_draw_opaque(gpu_buffer vertices, gpu_buffer indices, uint32_t fir
 		MetalTexture *base_record = texture_record(base), *light_record = texture_record(light);
 		MetalTexture *detail_record = texture_record(detail), *micro_record = texture_record(micro);
 		MetalTexture *bump_record = texture_record(bump), *secondary_record = texture_record(secondary);
+		MetalTexture *emission_record = texture_record(emission);
+		if ((emission && !emission_record) || (params[15] > 1 && pass_samples != 1))
+			return false;
 		if (!encoder || !color || !depth || !base_record || !light_record || !detail_record || !micro_record || !bump_record || !secondary_record ||
 			foveation_map(color) || visibility.active || !index_count ||
 			index_count > UINT32_MAX / sizeof(uint16_t))
@@ -3615,7 +3620,8 @@ bool metal_bsp_draw_opaque(gpu_buffer vertices, gpu_buffer indices, uint32_t fir
 		if (![material draw:encoder vertices:vertex_record->buffer indices:index_record->buffer
 			firstIndex:first_index indexCount:index_count baseTexture:base_record->texture
 			lightmap:light_record->texture detail:detail_record->texture secondary:secondary_record->texture micro:micro_record->texture
-			bump:bump_record->texture materialParams:params clipFromWorld:clip
+			bump:bump_record->texture materialParams:params
+			emission:emission_record ? emission_record->texture : nil emissionParams:emission_params clipFromWorld:clip
 			viewportScale:(const float[4]){logical_size[0] * 0.5f, logical_size[1] * -0.5f, 16777215.0f, 0}])
 			return false;
 		use_buffer(vertex_record);
@@ -3626,6 +3632,8 @@ bool metal_bsp_draw_opaque(gpu_buffer vertices, gpu_buffer indices, uint32_t fir
 		use_texture(micro_record);
 		use_texture(bump_record);
 		use_texture(secondary_record);
+		if (emission_record)
+			use_texture(emission_record);
 		pass_commands++;
 		return true;
 	}
@@ -3717,6 +3725,54 @@ bool metal_bsp_draw_reflection(gpu_buffer vertices, gpu_buffer indices, uint32_t
 			use_texture(normal);
 			use_texture(environment);
 		}
+		pass_commands++;
+		return true;
+	}
+}
+
+bool metal_bsp_draw_specular(gpu_buffer vertices, gpu_buffer indices, uint32_t first_index,
+	const uint16_t *streamed, uint32_t index_count, gpu_texture bump, gpu_texture lightmap,
+	gpu_texture normalization, gpu_texture attenuation, const struct gpu_sampler_state *sampler,
+	const struct metal_bsp_specular *params,
+	const float clip[16], const float logical_size[2])
+{
+	@autoreleasepool
+	{
+		MetalTexture *color = texture_record(pass_color), *depth = texture_record(pass_depth);
+		MetalTexture *surface = texture_record(bump), *light = texture_record(lightmap);
+		MetalTexture *normal = texture_record(normalization);
+		MetalTexture *volume = texture_record(attenuation);
+		if (!encoder || !color || !depth || !surface || !light || !normal || !params ||
+			(params->mode == METAL_BSP_LIGHT_DIFFUSE && (!volume || !sampler || !border_colors)) ||
+			(params->mode == METAL_BSP_LIGHT_POINT && !border_colors) ||
+			pass_samples != 1 || foveation_map(color) || visibility.active ||
+			!index_count || index_count > UINT32_MAX / sizeof(uint16_t))
+			return false;
+		HaloMetalBspOpaque *material = metal_bsp_material(color, depth);
+		if (!material)
+			return false;
+
+		if (streamed)
+			first_index = gpu_metal_stream(GPU_STREAM_KIND_INDEX, streamed,
+				index_count * sizeof(uint16_t), &indices) / sizeof(uint16_t);
+		MetalBuffer *v = buffer_record(vertices), *i = buffer_record(indices);
+		if (!v || !i)
+			return false;
+		metal_bsp_material_set_viewport(color);
+		const float viewport[4] = {logical_size[0] * 0.5f, logical_size[1] * -0.5f, 16777215, 0};
+		id<MTLSamplerState> attenuation_sampler = sampler ? sampler_state(sampler, NO) : nil;
+		if (![material drawSpecular:encoder vertices:v->buffer indices:i->buffer
+			firstIndex:first_index indexCount:index_count bump:surface->texture lightmap:light->texture
+			normalization:normal->texture attenuation:volume ? volume->texture : nil
+			attenuationSampler:attenuation_sampler parameters:params clipFromWorld:clip viewportScale:viewport])
+			return false;
+		use_buffer(v);
+		use_buffer(i);
+		use_texture(surface);
+		use_texture(light);
+		use_texture(normal);
+		if (volume)
+			use_texture(volume);
 		pass_commands++;
 		return true;
 	}

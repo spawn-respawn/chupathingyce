@@ -283,10 +283,43 @@ setup runs when a chunk needs fallback, such as when matching native depth is
 unavailable or MSAA is active. Other cameras, maps, and material variants are
 not covered by this fixture. The native shadow receiver samples the existing
 shadow map and corner-fade texture; shadow casting and blur are unchanged.
-The native transparency pass implements the stock one-map additive and
-four-map shield materials at their existing positions in the sort order.
-Other transparency recipes and the separate fog-screen effect still use
-legacy material setup. Ordinary gameplay never enables the previews.
+The native transparency pass handles one-map generic shaders that pass
+texture RGB and alpha through, with all eight framebuffer blend modes,
+as well as the stock four-map additive shield. These draws keep their
+positions in the sort order. Other combiner recipes, Chicago and
+multilayer materials, and the separate fog-screen effect still use legacy
+material setup. Ordinary gameplay never enables the previews.
+
+### Baked and point-light specular material previews
+
+Add `--case gameplay-native-specular` to the native BSP comparison to
+compare the handwritten baked specular pass against the translated path on
+Damnation. The candidate sets `HALO_METAL_NATIVE_SPECULAR=1` and requires
+native **material** draws, not merely native geometry, with no legacy
+specular material fallback. The native pass reads the authored bump and
+lightmap textures, honors brightness and the shiny/overbright flags, and
+uses depth equality and destination-alpha RGB blending without writing alpha.
+
+For fixed-tick development captures, `HALO_METAL_NATIVE_POINT_SPECULAR=1`
+also routes eligible point-light specular draws through native Metal. It
+borrows the active attenuation volume, including compatible Light effects
+volumes, and reports its material triangle count separately.
+
+Add `--case gameplay-native-dynamic` to compare the dynamic-light preview
+on Damnation. It requires a native dynamic diffuse **material** draw at the
+capture tick. `HALO_METAL_NATIVE_DYNAMIC=1` uses handwritten shaders for
+eligible diffuse and gel-projected spotlight specular draws and reports
+separate native and fallback counts. Diffuse samples the active attenuation
+volume and rotated gel and accumulates before the legacy albedo pass. This
+preview disables the combined opaque preview to preserve that order. Spot
+specular uses the cube gel and the authored distance fade; unsupported
+textures, samplers, and fog modes fall back. The offscreen Metal smoke test
+checks both draws independently of map content.
+
+The combined opaque preview also handles blended-base-specular, UV
+animation, multiply and double-biased-add detail and micro-detail, single-
+sample cutouts, and animated primary, secondary, and plasma emission masks.
+Cutouts use the baked pass's bump alpha threshold before writing depth.
 
 ### Beaver Creek water material preview
 
@@ -299,6 +332,20 @@ preserves the order of the opacity mask, background modulation, and
 reflection. Ripple generation and the separate far-plane fog draw for
 water beyond the world edge are unchanged. The fixture does not validate
 other water variants or cameras.
+
+### Toward a self-contained world renderer
+
+Finish the remaining BSP passes before replacing the pass orchestration.
+Both diffuse lighting paths add to the lighting buffer **before** albedo is
+applied; a fully native schedule must preserve that order, rather than add
+unmodulated light to the combined opaque output. Keep gel projection and
+Light effects attenuation in the parity coverage when moving dynamic lights.
+
+The world renderer should own pass order, pipelines, BSP-lifetime buffers
+and material textures, and frame-lifetime lighting data. Halo should supply
+the view, visible surfaces, and selected lights. As each native pass takes
+ownership, move its target and texture selection off the compatibility
+device; the dynamic light volumes and gels are still borrowed today.
 
 ### Automated image regression
 

@@ -622,8 +622,10 @@ static void structure_render_pass(
 		rasterizer_debug_options.draw_environment_fog;
 	bool legacy_fog_started = false;
 	const bool preview_mask = native_pass == NATIVE_BSP_REFLECTION_MASK && native_bsp_opaque.enabled;
+	const bool preview_specular = native_pass == NATIVE_BSP_SPECULAR && native_bsp_opaque.specular_enabled;
 	const bool preview_reflection = native_pass == NATIVE_BSP_REFLECTION && native_bsp_opaque.enabled;
 	bool legacy_masks_started = false;
+	bool legacy_specular_started = false;
 	struct native_bsp_fog_pass fog;
 	const bool fog_ready = draw_preview_fog && native_bsp_prepare_fog(&fog);
 #endif
@@ -669,7 +671,7 @@ static void structure_render_pass(
 
 #ifdef HALO_MACOS_METAL_EXPERIMENTAL
 		bool legacy_lightmap_started = false;
-		if (!preview_mask)
+		if (!preview_mask && !preview_specular)
 #endif
 		if (begin_lightmap)
 		{
@@ -739,6 +741,20 @@ static void structure_render_pass(
 								}
 							}
 						}
+						if (preview_specular)
+						{
+							handled = native_bsp_try_specular(material, shader, lightmap_bitmap);
+							if (!handled && !legacy_lightmap_started)
+							{
+								if (!legacy_specular_started)
+								{
+									rasterizer_environment_specular_lightmaps_begin();
+									legacy_specular_started = true;
+								}
+								begin_lightmap(lightmap_bitmap);
+								legacy_lightmap_started = true;
+							}
+						}
 						if (preview_mask || preview_reflection)
 						{
 							handled = native_bsp_try_reflection(material, shader, lightmap_bitmap, preview_mask);
@@ -803,7 +819,7 @@ static void structure_render_pass(
 		}
 
 #ifdef HALO_MACOS_METAL_EXPERIMENTAL
-		if (!preview_mask || legacy_lightmap_started)
+		if ((!preview_mask && !preview_specular) || legacy_lightmap_started)
 #endif
 		if (end_lightmap)
 		{
@@ -816,6 +832,8 @@ static void structure_render_pass(
 		rasterizer_environment_fog_end();
 	if (legacy_masks_started)
 		rasterizer_environment_reflection_lightmap_masks_end();
+	if (legacy_specular_started)
+		rasterizer_environment_specular_lightmaps_end();
 #endif
 
 	match_vassert(
@@ -958,6 +976,9 @@ void structure_render_specular_lightmaps(
 			rasterizer_globals.lightmap_mode = _rasterizer_lightmap_mode_no_lightmap;
 		}
 
+#ifdef HALO_MACOS_METAL_EXPERIMENTAL
+		if (!native_bsp_opaque.specular_enabled)
+#endif
 		rasterizer_environment_specular_lightmaps_begin();
 
 		structure_render_pass(
@@ -969,6 +990,9 @@ void structure_render_specular_lightmaps(
 			rasterizer_environment_specular_lightmap_end,
 			NULL);
 
+#ifdef HALO_MACOS_METAL_EXPERIMENTAL
+		if (!native_bsp_opaque.specular_enabled)
+#endif
 		rasterizer_environment_specular_lightmaps_end();
 
 		rasterizer_globals.lightmap_mode = saved_lightmap_mode;

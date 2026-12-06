@@ -170,6 +170,7 @@ symbols in this file:
 #include "rasterizer_xbox_internal.h"
 #ifdef HALO_MACOS_METAL_EXPERIMENTAL
 #include "structures/native_bsp_runtime.h"
+#include "metal_bsp_opaque.h"
 #endif
 
 #include "plasma_lighting.h" /* port: port/linux/game/plasma_falloff.c */
@@ -189,13 +190,6 @@ enum
 	_rasterizer_drawing_mode_diffuse_texture_times_bump_edge,
 	_rasterizer_drawing_mode_vectors,
 	NUMBER_OF_RASTERIZER_DRAWING_MODES,
-};
-
-enum
-{
-	_shader_environment_specular_overbright_bit = 0,
-	_shader_environment_specular_extra_shiny_bit,
-	_shader_environment_specular_lightmap_bit,
 };
 
 enum
@@ -379,6 +373,37 @@ static struct rasterizer_environment_globals rasterizer_environment_globals;
 static boolean warned = FALSE;
 extern struct pixel_shader_definition pixel_shader;
 static short specular_light_vertex_shader_permutation_index= NONE;
+#ifdef HALO_MACOS_METAL_EXPERIMENTAL
+static struct metal_bsp_specular native_bsp_light;
+
+static void native_bsp_light_projection(unsigned mode, const float constants[20])
+{
+	native_bsp_light = (struct metal_bsp_specular){.mode = mode};
+	memcpy(native_bsp_light.light, constants, sizeof(native_bsp_light.light));
+	if (mode != METAL_BSP_LIGHT_POINT)
+		memcpy(native_bsp_light.gel, constants + 4, sizeof(native_bsp_light.gel));
+}
+
+static void native_bsp_light_rgb(float out[4], uint32_t pixel)
+{
+	out[0] = (float)((pixel >> 16) & 255) / 255;
+	out[1] = (float)((pixel >> 8) & 255) / 255;
+	out[2] = (float)(pixel & 255) / 255;
+}
+
+static bool native_bsp_light_draw(const struct shader_environment_properties *env,
+	const real_vector4d transform[3], uint32_t brightness, uint32_t perpendicular, uint32_t parallel)
+{
+	native_bsp_light.uv[0] = transform[0].i;
+	native_bsp_light.uv[1] = transform[0].j;
+	native_bsp_light.uv[2] = transform[1].l;
+	native_bsp_light.uv[3] = transform[2].l;
+	native_bsp_light.eye[3] = (float)(brightness >> 24) / 255;
+	native_bsp_light_rgb(native_bsp_light.perpendicular, perpendicular);
+	native_bsp_light_rgb(native_bsp_light.parallel, parallel);
+	return structure_render_native_bsp_dynamic_light(env, &native_bsp_light);
+}
+#endif
 
 /* ---------- public code */
 
@@ -1117,6 +1142,10 @@ void _rasterizer_environment_diffuse_light_begin(
 				vertex_constants[17] = 0.0f;
 				vertex_constants[18] = 0.0f;
 				vertex_constants[19] = 1.0f;
+#ifdef HALO_MACOS_METAL_EXPERIMENTAL
+				native_bsp_light_projection(METAL_BSP_LIGHT_DIFFUSE, vertex_constants);
+				native_bsp_light_rgb(native_bsp_light.perpendicular, real_rgb_color_to_pixel32(&light->color));
+#endif
 				D3DDevice_SetVertexShaderConstant(-81, vertex_constants, 5);
 			}
 		}
@@ -1199,10 +1228,17 @@ void _rasterizer_environment_diffuse_light_draw(
 				&texture_transform_constants[1].l,
 				&texture_transform_constants[2].l);
 			D3DDevice_SetVertexShaderConstant(-84, texture_transform_constants, 3);
-			D3DDevice_SetRenderState(
-				D3DRS_PSFINALCOMBINERCONSTANT0,
-				real_rgb_color_to_pixel32(&shader_environment->environment.diffuse.material_color));
-
+			const unsigned long tint =
+				real_rgb_color_to_pixel32(&shader_environment->environment.diffuse.material_color);
+			D3DDevice_SetRenderState(D3DRS_PSFINALCOMBINERCONSTANT0, tint);
+#ifdef HALO_MACOS_METAL_EXPERIMENTAL
+			native_bsp_light.uv[0] = texture_transform_constants[0].i;
+			native_bsp_light.uv[1] = texture_transform_constants[0].j;
+			native_bsp_light.uv[2] = texture_transform_constants[1].l;
+			native_bsp_light.uv[3] = texture_transform_constants[2].l;
+			native_bsp_light_rgb(native_bsp_light.parallel, tint);
+			if (!structure_render_native_bsp_dynamic_light(&shader_environment->environment, &native_bsp_light))
+#endif
 			rasterizer_draw_dynamic_triangles_static_vertices(
 				dynamic_triangle_buffer_index,
 				first_triangle_index,
@@ -1641,6 +1677,9 @@ void _rasterizer_environment_diffuse_texture_draw(
 void _rasterizer_environment_specular_light_end(
 	void)
 {
+#ifdef HALO_MACOS_METAL_EXPERIMENTAL
+	native_bsp_light.light[3] = 0;
+#endif
 	plasma_falloff_end(); /* port: the stock attenuation back */
 	return;
 }
@@ -1740,6 +1779,13 @@ void _rasterizer_environment_specular_light_begin(
 			vertex_constants[0].j = light->position.y;
 			vertex_constants[0].k = light->position.z;
 			vertex_constants[0].l = inverse_radius * 0.5f;
+#ifdef HALO_MACOS_METAL_EXPERIMENTAL
+			native_bsp_light = (struct metal_bsp_specular){
+				.mode = METAL_BSP_LIGHT_POINT,
+				.light = {vertex_constants[0].i, vertex_constants[0].j,
+					vertex_constants[0].k, vertex_constants[0].l},
+			};
+#endif
 			vertex_constants[1].i = 0.0f;
 			vertex_constants[1].j = 0.0f;
 			vertex_constants[1].k = 0.0f;
@@ -1890,6 +1936,12 @@ void _rasterizer_environment_specular_light_draw(
 			pixel_shader.constant_0[3] = plasma_specular_color(pixel_shader.constant_0[3]);
 			pixel_shader.constant_1[3] = plasma_specular_color(pixel_shader.constant_1[3]);
 
+#ifdef HALO_MACOS_METAL_EXPERIMENTAL
+			if (native_bsp_light_draw(&shader_environment->environment, texture_transform_constants,
+				pixel_shader.constant_0[2], pixel_shader.constant_0[3], pixel_shader.constant_1[3]))
+				goto record_specular_light_statistics;
+#endif
+
 			if (TEST_FLAG(
 				shader_environment->environment.flags,
 				_shader_environment_bump_map_is_specular_mask_bit))
@@ -1936,6 +1988,9 @@ void _rasterizer_environment_specular_light_draw(
 				first_triangle_index,
 				triangle_count,
 				vertex_buffer);
+#ifdef HALO_MACOS_METAL_EXPERIMENTAL
+		record_specular_light_statistics:
+#endif
 			if (rasterizer_debug_options.statistics_mode == _rasterizer_statistics_mode_enabled)
 			{
 				rasterizer_frame_statistics.specular_light_dynamic_draw_count++;
@@ -3201,6 +3256,12 @@ static void rasterizer_environment_specular_spot_light_begin(
 		vertex_constants[4].j = light_matrix.forward.j * cone_scale;
 		vertex_constants[4].k = light_matrix.forward.k * cone_scale;
 		vertex_constants[4].l = -cone_scale * inner_radius;
+#ifdef HALO_MACOS_METAL_EXPERIMENTAL
+		_Static_assert(sizeof(real_vector4d) == 4 * sizeof(float), "light projection layout");
+		float projection[20];
+		memcpy(projection, vertex_constants, sizeof(projection));
+		native_bsp_light_projection(METAL_BSP_LIGHT_SPOT, projection);
+#endif
 		D3DDevice_SetVertexShaderConstant(-81, vertex_constants, 5);
 
 		rasterizer_set_texture(1, 2, 1, gel_bitmap_index, 0);

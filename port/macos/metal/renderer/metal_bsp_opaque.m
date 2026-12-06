@@ -6,8 +6,10 @@ _Static_assert(sizeof(struct metal_bsp_fog) == 6 * 4 * sizeof(float), "MSL Fog l
 
 _Static_assert(sizeof(struct metal_bsp_reflection) == 6 * 16, "MSL Reflection layout");
 
+_Static_assert(sizeof(struct metal_bsp_emission) == 5 * 16, "MSL Emission layout");
+_Static_assert(sizeof(struct metal_bsp_specular) == 10 * 16, "MSL Specular layout");
 _Static_assert(sizeof(struct metal_bsp_shadow) == 6 * 16, "MSL Shadow layout");
-_Static_assert(sizeof(struct metal_bsp_additive) == 15 * 16, "MSL Additive layout");
+_Static_assert(sizeof(struct metal_bsp_additive) == 16 * 16, "MSL Additive layout");
 
 _Static_assert(sizeof(struct metal_bsp_water) == 6 * 16, "MSL Water layout");
 
@@ -18,7 +20,8 @@ _Static_assert(sizeof(struct metal_bsp_water) == 6 * 16, "MSL Water layout");
     id<MTLRenderPipelineState> _fogPipeline;
     id<MTLDepthStencilState> _equalDepth;
     id<MTLRenderPipelineState> _reflectionMaskPipeline, _reflectionPipeline, _mirrorPipeline;
-    id<MTLRenderPipelineState> _shadowPipeline, _additivePipeline;
+    id<MTLRenderPipelineState> _specularPipeline, _pointSpecularPipeline, _spotPipeline, _diffusePipeline;
+    id<MTLRenderPipelineState> _shadowPipeline, _transparentPipelines[METAL_BSP_BLEND_COUNT];
     id<MTLDepthStencilState> _shadowRejectDepth;
     id<MTLRenderPipelineState> _waterDepth, _waterOpacity, _waterBackground, _waterReflect[2];
     BOOL _reversedDepth;
@@ -69,29 +72,57 @@ _Static_assert(sizeof(struct metal_bsp_water) == 6 * 16, "MSL Water layout");
         "                    dot(v, unpack_direction(in.normal)));\n"
         "  return { p, in.uv, in.lightUV, d * rsqrt(max(l2, 1e-12f)), saturate(l2) };\n"
         "}\n"
+        "float3 bsp_detail(float3 base, float3 detail, uint operation) {\n"
+        "  if (operation == 1) return base * detail;\n"
+        "  if (operation == 2) return saturate(base + 2 * detail - 1);\n"
+        "  return saturate(2 * base * detail);\n"
+        "}\n"
+        "struct Emission { float4 primary, secondary, on, off, controls; };\n"
+        "float3 bsp_emission(float4 mask, constant Emission &p) {\n"
+        "  float a = clamp(p.controls.z + 0.5f - mask.b, -1.0f, 1.0f);\n"
+        "  float b = clamp(mask.a + 0.5f - p.controls.z, -1.0f, 1.0f);\n"
+        "  float phase = a >= 0.5f ? b : a;\n"
+        "  float ramp = saturate(8 * phase * phase - 1);\n"
+        "  float3 plasma = saturate(p.on.rgb * (ramp * ramp) + p.off.rgb);\n"
+        "  return saturate(p.primary.rgb * mask.r + p.secondary.rgb * mask.g + plasma * mask.b);\n"
+        "}\n"
         "fragment float4 bsp_opaque(Varying in [[stage_in]],\n"
         "  texture2d<float> base [[texture(0)]], texture2d<float> light [[texture(1)]],\n"
         "  texture2d<float> detail [[texture(2)]], texture2d<float> micro [[texture(3)]],\n"
-        "  texture2d<float> bump [[texture(4)]], texture2d<float> secondary [[texture(5)]], constant float4 *params [[buffer(0)]]) {\n"
+        "  texture2d<float> bump [[texture(4)]], texture2d<float> secondary [[texture(5)]],\n"
+        "  texture2d<float> emission [[texture(6)]], constant float4 *params [[buffer(0)]],\n"
+        "  constant Emission &emit [[buffer(1)]]) {\n"
         "  constexpr sampler baseSampler(address::repeat, filter::linear, mip_filter::linear);\n"
         "  constexpr sampler lightSampler(address::clamp_to_edge, filter::linear, mip_filter::linear);\n"
-        "  float4 color = base.sample(baseSampler, in.uv);\n"
+        "  float2 uv = in.uv + params[1].zw;\n"
+        "  float4 color = base.sample(baseSampler, uv);\n"
         "  float3 baked = light.sample(lightSampler, in.lightUV).rgb;\n"
         "  if (params[3].w > 0) {\n"
-        "    float4 primary = detail.sample(baseSampler, in.uv * params[0].xy);\n"
-        "    float4 alternate = secondary.sample(baseSampler, in.uv * params[3].xy);\n"
-        "    float weight = params[3].z > 0 ? color.a : alternate.a;\n"
+        "    float4 primary = detail.sample(baseSampler, uv * params[0].xy);\n"
+        "    float4 alternate = secondary.sample(baseSampler, uv * params[3].xy);\n"
+        "    uint mode = uint(params[3].z);\n"
+        "    float weight = mode != 0 ? color.a : alternate.a;\n"
         "    float4 detailBlend = mix(alternate, primary, weight);\n"
-        "    float4 fine = micro.sample(baseSampler, in.uv * params[0].zw);\n"
-        "    float4 surface = bump.sample(baseSampler, in.uv * params[1].xy);\n"
+        "    float4 fine = micro.sample(baseSampler, uv * params[0].zw);\n"
+        "    float4 surface = bump.sample(baseSampler, uv * params[1].xy);\n"
+        "    if (params[3].w > 1 && surface.a < 0.5f) discard_fragment();\n"
         /* Replace the legacy normalization cube with an analytic direction. */
         "    float3 direction = in.incident * rsqrt(max(dot(in.incident, in.incident), 1e-12f));\n"
         "    float incident = saturate(dot(2 * surface.rgb - 1, direction));\n"
         "    float transfer = mix(1.0f, incident, in.incidentWeight);\n"
-        "    baked = round(saturate(baked * params[2].rgb * transfer) * 255) / 255;\n"
-        "    color.rgb = saturate(2 * color.rgb * detailBlend.rgb);\n"
-        "    color.rgb = saturate(2 * color.rgb * fine.rgb);\n"
-        "    color.a = surface.a * (params[3].z > 0 ? detailBlend.a : color.a * detailBlend.a) * fine.a;\n"
+        "    baked *= params[2].rgb * transfer;\n"
+        "    if (emit.controls.x > 0) {\n"
+        "      constexpr sampler nearestSampler(address::repeat, filter::nearest, mip_filter::nearest);\n"
+        "      float2 emitUV = uv * emit.controls.y;\n"
+        "      float4 mask = emit.controls.w > 0 ? emission.sample(nearestSampler, emitUV) : emission.sample(baseSampler, emitUV);\n"
+        "      baked += bsp_emission(mask, emit);\n"
+        "    }\n"
+        "    baked = round(saturate(baked) * 255) / 255;\n"
+        "    uint operation = uint(params[2].w);\n"
+        "    color.rgb = bsp_detail(color.rgb, detailBlend.rgb, operation & 3);\n"
+        "    color.rgb = bsp_detail(color.rgb, fine.rgb, operation >> 2);\n"
+        "    float mask = mode == 2 ? color.a : detailBlend.a * (mode == 0 ? color.a : 1);\n"
+        "    color.a = surface.a * mask * fine.a;\n"
         "  }\n"
         "  return float4(color.rgb * baked, params[3].w > 0 ? color.a : 1);\n"
         "}\n"
@@ -180,6 +211,92 @@ _Static_assert(sizeof(struct metal_bsp_water) == 6 * 16, "MSL Water layout");
         "  float2 uv = in.projected.xy / (in.projected.z != 0 ? in.projected.z : 1);\n"
         "  return bsp_reflection_color(secondary.sample(mirrorSampler, uv).rgb, incidence, bumpRGB, p);\n"
         "}\n"
+        "struct Specular { float4 eye, uv, perpendicular, parallel; uint4 flags; float4 light; float4 gel[4]; };\n"
+        "struct SpecularVarying { float4 position [[position, invariant]];\n"
+        "  float2 uv; float3 lightUV, eye, incident, gel; float fade; };\n"
+        "float3 bsp_tangent_direction(Vertex in, float3 direction) {\n"
+        "  return float3(dot(direction, unpack_direction(in.tangent)),\n"
+        "                dot(direction, unpack_direction(in.binormal)),\n"
+        "                dot(direction, unpack_direction(in.normal)));\n"
+        "}\n"
+        "vertex SpecularVarying bsp_specular_vertex(Vertex in [[stage_in]],\n"
+        "    constant float4x4 &clip [[buffer(1)]], constant float4 &viewport [[buffer(2)]],\n"
+        "    constant Specular &p [[buffer(3)]]) {\n"
+        "  float3 incident = unpack_direction(in.incident);\n"
+        "  incident *= rsqrt(max(dot(incident, incident), 1e-20f));\n"
+        "  float3 lightUV = float3(in.lightUV, 0);\n"
+        "  if (p.flags.w) {\n"
+        "    incident = p.light.xyz - in.world;\n"
+        "    lightUV = 0.5f - incident * p.light.w;\n"
+        "  }\n"
+        "  float3 gel = float3(dot(incident,p.gel[0].xyz), dot(incident,p.gel[1].xyz),\n"
+        "                      dot(incident,p.gel[2].xyz));\n"
+        "  float fade = dot(-incident, p.gel[3].xyz) + p.gel[3].w;\n"
+        "  return {bsp_position(in.world, clip, viewport), (in.uv + p.uv.zw) * p.uv.xy,\n"
+        "    lightUV, bsp_tangent_direction(in, p.eye.xyz - in.world),\n"
+        "    bsp_tangent_direction(in, incident), gel, fade};\n"
+        "}\n"
+        "float bsp_square(float x) { return x * x; }\n"
+        "float4 bsp_specular_lobe(SpecularVarying in, texture2d<float> bump,\n"
+        "    texturecube<float> normalization, constant Specular &p, float3 light) {\n"
+        "  constexpr sampler surfaceSampler(address::repeat, filter::linear, mip_filter::linear);\n"
+        "  constexpr sampler normalSampler(address::clamp_to_edge, filter::linear, mip_filter::linear);\n"
+        "  float3 surface = bump.sample(surfaceSampler, in.uv).rgb;\n"
+        "  float3 eye = 2 * normalization.sample(normalSampler, in.eye).rgb - 1;\n"
+        "  float3 incident = 2 * normalization.sample(normalSampler, in.incident).rgb - 1;\n"
+        "  float3 n = p.flags.x ? float3(0,0,1) : 2 * surface - 1;\n"
+        "  float incidence = clamp(dot(n, eye), -1.0f, 1.0f);\n"
+        /* The reflection enters the next dot product as a signed combiner result. */
+        "  float3 reflected = clamp(2 * n * incidence - eye, -1.0f, 1.0f);\n"
+        "  float highlight = saturate(dot(reflected, incident));\n"
+        "  float fourth = bsp_square(bsp_square(highlight));\n"
+        "  float lobe = bsp_square(fourth);\n"
+        "  if (p.flags.y) lobe = bsp_square(bsp_square(lobe));\n"
+        "  float3 tint = mix(p.parallel.rgb, p.perpendicular.rgb, saturate(incidence));\n"
+        "  if (p.flags.x) light *= surface;\n"
+        "  float scale = p.flags.z ? 4.0f : 2.0f;\n"
+        "  float3 color = saturate(tint * light * scale);\n"
+        "  if (3 * saturate(dot(tint, light) * scale) * fourth < 0.5f / 255) discard_fragment();\n"
+        "  float weight = saturate(8 * bsp_square(eye.z)) * saturate(8 * bsp_square(incident.z));\n"
+        "  return float4(color * (weight * p.eye.w * lobe), 0);\n"
+        "}\n"
+        "fragment float4 bsp_specular(SpecularVarying in [[stage_in]],\n"
+        "    texture2d<float> bump [[texture(0)]], texture2d<float> lightmap [[texture(1)]],\n"
+        "    texturecube<float> normalization [[texture(2)]], constant Specular &p [[buffer(0)]]) {\n"
+        "  constexpr sampler lightSampler(address::clamp_to_edge, filter::linear, mip_filter::linear);\n"
+        "  float3 rgb = lightmap.sample(lightSampler, in.lightUV.xy).rgb;\n"
+        "  float baked = saturate(dot(rgb, float3(128.0f / 255)));\n"
+        "  return bsp_specular_lobe(in, bump, normalization, p, float3(baked)) * (128.0f / 255);\n"
+        "}\n"
+        "fragment float4 bsp_point_specular(SpecularVarying in [[stage_in]],\n"
+        "    texture2d<float> bump [[texture(0)]], texture3d<float> volume [[texture(1)]],\n"
+        "    texturecube<float> normalization [[texture(2)]], constant Specular &p [[buffer(0)]]) {\n"
+        "  constexpr sampler lightSampler(address::clamp_to_zero, filter::linear, mip_filter::linear);\n"
+        "  float3 falloff = volume.sample(lightSampler, in.lightUV).rgb;\n"
+        "  return bsp_specular_lobe(in, bump, normalization, p, falloff);\n"
+        "}\n"
+        "fragment float4 bsp_spot_specular(SpecularVarying in [[stage_in]],\n"
+        "    texture2d<float> bump [[texture(0)]], texturecube<float> gel [[texture(1)]],\n"
+        "    texturecube<float> normalization [[texture(2)]], constant Specular &p [[buffer(0)]]) {\n"
+        "  constexpr sampler gelSampler(address::clamp_to_edge, filter::linear, mip_filter::linear);\n"
+        "  float3 projected = gel.sample(gelSampler, in.gel).rgb;\n"
+        "  return bsp_specular_lobe(in, bump, normalization, p, projected) * (1 - saturate(in.fade));\n"
+        "}\n"
+        "fragment float4 bsp_dynamic_diffuse(SpecularVarying in [[stage_in]],\n"
+        "    texture2d<float> bump [[texture(0)]], texturecube<float> gel [[texture(1)]],\n"
+        "    texturecube<float> normalization [[texture(2)]], texture3d<float> volume [[texture(3)]],\n"
+        "    sampler volumeSampler [[sampler(0)]], constant Specular &p [[buffer(0)]]) {\n"
+        "  constexpr sampler surfaceSampler(address::repeat, filter::linear, mip_filter::linear);\n"
+        "  constexpr sampler gelSampler(address::clamp_to_edge, filter::linear, mip_filter::linear);\n"
+        "  constexpr sampler normalSampler(address::clamp_to_edge, mag_filter::linear, min_filter::nearest, mip_filter::nearest);\n"
+        "  float3 incident = 2 * normalization.sample(normalSampler, in.incident).rgb - 1;\n"
+        "  float3 n = 2 * bump.sample(surfaceSampler, in.uv).rgb - 1;\n"
+        "  float3 projected = gel.sample(gelSampler, in.gel).rgb;\n"
+        "  float3 lit = projected * volume.sample(volumeSampler, in.lightUV).rgb;\n"
+        "  lit *= saturate(dot(n, incident)) * saturate(8 * bsp_square(incident.z));\n"
+        "  if (dot(lit, p.perpendicular.rgb) < 0.5f / 255) discard_fragment();\n"
+        "  return float4(lit * p.perpendicular.rgb * p.parallel.rgb, 0);\n"
+        "}\n"
         "struct Shadow { float4 projection[5]; float4 color; };\n"
         "struct ShadowVarying { float4 position [[position, invariant]]; float2 uv, fadeUV; float facing; };\n"
         "vertex ShadowVarying bsp_shadow_vertex(Vertex in [[stage_in]],\n"
@@ -200,7 +317,7 @@ _Static_assert(sizeof(struct metal_bsp_water) == 6 * 16, "MSL Water layout");
         "  if (alpha < 0.5f / 255.0f) discard_fragment();\n"
         "  return float4(shadow, alpha);\n"
         "}\n"
-        "struct Additive { float4 uv[8], fog[3], weight, facing, shield, tint; };\n"
+        "struct Additive { float4 uv[8], fog[3], weight, facing, shield, tint; uint4 flags; };\n"
         "struct AdditiveVarying { float4 position [[position, invariant]]; float4 uv01, uv23; float visibility; };\n"
         "vertex AdditiveVarying bsp_additive_vertex(Vertex in [[stage_in]], constant float4x4 &clip [[buffer(1)]],\n"
         "    constant float4 &viewport [[buffer(2)]], constant Additive &p [[buffer(3)]]) {\n"
@@ -222,7 +339,15 @@ _Static_assert(sizeof(struct metal_bsp_water) == 6 * 16, "MSL Water layout");
         "fragment float4 bsp_additive(AdditiveVarying in [[stage_in]], constant Additive &p [[buffer(0)]],\n"
         "    array<texture2d<float>, 4> maps [[texture(0)]], array<sampler, 4> samplers [[sampler(0)]]) {\n"
         "  float4 a = maps[0].sample(samplers[0], in.uv01.xy);\n"
-        "  if (!p.shield.x) return float4(a.rgb * in.visibility, 0);\n"
+        "  if (!p.shield.x) {\n"
+        "    uint blend = p.flags.x;\n"
+        "    float alpha = a.a;\n"
+        "    if (blend == 1 || blend == 7) alpha *= in.visibility;\n"
+        "    if (p.flags.z && alpha < 0.5f) discard_fragment();\n"
+        "    if (blend == 1) return float4(a.rgb, alpha);\n"
+        "    float neutral = blend == 3 ? 0.5f : (blend == 2 || blend == 5 ? 1.0f : 0.0f);\n"
+        "    return float4(mix(float3(neutral), a.rgb, in.visibility), alpha);\n"
+        "  }\n"
         "  float b = maps[1].sample(samplers[1], in.uv01.zw).a;\n"
         "  float c = maps[2].sample(samplers[2], in.uv23.xy).a;\n"
         "  float4 d = maps[3].sample(samplers[3], in.uv23.zw);\n"
@@ -353,6 +478,25 @@ _Static_assert(sizeof(struct metal_bsp_water) == 6 * 16, "MSL Water layout");
         _mirrorPipeline = [device newRenderPipelineStateWithDescriptor:description error:error];
         if (!_mirrorPipeline) return nil;
 
+        description.label = @"Native BSP baked specular";
+        description.vertexFunction = [library newFunctionWithName:@"bsp_specular_vertex"];
+        description.fragmentFunction = [library newFunctionWithName:@"bsp_specular"];
+        _specularPipeline = [device newRenderPipelineStateWithDescriptor:description error:error];
+        if (!_specularPipeline) return nil;
+        description.label = @"Native BSP point specular";
+        description.fragmentFunction = [library newFunctionWithName:@"bsp_point_specular"];
+        _pointSpecularPipeline = [device newRenderPipelineStateWithDescriptor:description error:error];
+        if (!_pointSpecularPipeline) return nil;
+        description.label = @"Native BSP gel spotlight";
+        description.fragmentFunction = [library newFunctionWithName:@"bsp_spot_specular"];
+        _spotPipeline = [device newRenderPipelineStateWithDescriptor:description error:error];
+        if (!_spotPipeline) return nil;
+        description.label = @"Native BSP dynamic diffuse";
+        description.fragmentFunction = [library newFunctionWithName:@"bsp_dynamic_diffuse"];
+        attachment.sourceRGBBlendFactor = MTLBlendFactorOne;
+        _diffusePipeline = [device newRenderPipelineStateWithDescriptor:description error:error];
+        if (!_diffusePipeline) return nil;
+
         description.label = @"Native BSP shadow receiver";
         description.vertexFunction = [library newFunctionWithName:@"bsp_shadow_vertex"];
         description.fragmentFunction = [library newFunctionWithName:@"bsp_shadow"];
@@ -374,14 +518,25 @@ _Static_assert(sizeof(struct metal_bsp_water) == 6 * 16, "MSL Water layout");
             if (!_shadowRejectDepth) return nil;
         }
 
-        description.label = @"Native BSP additive transparency";
+        description.label = @"Native BSP transparency";
         description.vertexFunction = [library newFunctionWithName:@"bsp_additive_vertex"];
         description.fragmentFunction = [library newFunctionWithName:@"bsp_additive"];
         attachment.writeMask = MTLColorWriteMaskRed | MTLColorWriteMaskGreen | MTLColorWriteMaskBlue;
-        attachment.sourceRGBBlendFactor = MTLBlendFactorOne;
-        attachment.destinationRGBBlendFactor = MTLBlendFactorOne;
-        _additivePipeline = [device newRenderPipelineStateWithDescriptor:description error:error];
-        if (!_additivePipeline) return nil;
+        for (unsigned mode = 0; mode < METAL_BSP_BLEND_COUNT; ++mode) {
+            attachment.rgbBlendOperation = mode == METAL_BSP_BLEND_MIN ? MTLBlendOperationMin :
+                mode == METAL_BSP_BLEND_MAX ? MTLBlendOperationMax :
+                mode == METAL_BSP_BLEND_SUBTRACT ? MTLBlendOperationReverseSubtract : MTLBlendOperationAdd;
+            attachment.sourceRGBBlendFactor = mode == METAL_BSP_BLEND_ALPHA ? MTLBlendFactorSourceAlpha :
+                mode == METAL_BSP_BLEND_MULTIPLY || mode == METAL_BSP_BLEND_DOUBLE_MULTIPLY ?
+                    MTLBlendFactorDestinationColor : MTLBlendFactorOne;
+            attachment.destinationRGBBlendFactor = mode == METAL_BSP_BLEND_ALPHA ||
+                mode == METAL_BSP_BLEND_ALPHA_MULTIPLY_ADD ? MTLBlendFactorOneMinusSourceAlpha :
+                mode == METAL_BSP_BLEND_MULTIPLY ? MTLBlendFactorZero :
+                mode == METAL_BSP_BLEND_DOUBLE_MULTIPLY ? MTLBlendFactorSourceColor : MTLBlendFactorOne;
+            _transparentPipelines[mode] = [device newRenderPipelineStateWithDescriptor:description error:error];
+            if (!_transparentPipelines[mode]) return nil;
+        }
+        attachment.rgbBlendOperation = MTLBlendOperationAdd;
 
         description.vertexFunction = [library newFunctionWithName:@"bsp_water_vertex"];
         description.label = @"Native BSP water depth";
@@ -425,11 +580,15 @@ _Static_assert(sizeof(struct metal_bsp_water) == 6 * 16, "MSL Water layout");
     firstIndex:(NSUInteger)firstIndex indexCount:(NSUInteger)indexCount
     baseTexture:(id<MTLTexture>)baseTexture lightmap:(id<MTLTexture>)lightmap
     detail:(id<MTLTexture>)detail secondary:(id<MTLTexture>)secondary micro:(id<MTLTexture>)micro
-    bump:(id<MTLTexture>)bump materialParams:(const float *)materialParams clipFromWorld:(const float *)clipFromWorld
+    bump:(id<MTLTexture>)bump materialParams:(const float *)materialParams
+    emission:(id<MTLTexture>)emission emissionParams:(const struct metal_bsp_emission *)emissionParams
+    clipFromWorld:(const float *)clipFromWorld
     viewportScale:(const float *)viewportScale
 {
     if (!encoder || !vertices || !indices || !baseTexture || !lightmap || !clipFromWorld ||
         baseTexture.textureType != MTLTextureType2D || lightmap.textureType != MTLTextureType2D ||
+        (emissionParams && emissionParams->controls[0] &&
+            (!emission || emission.textureType != MTLTextureType2D)) ||
         vertices.length < sizeof(struct halo_bsp_mesh_vertex) || !indexCount || indexCount % 3)
         return NO;
     NSUInteger capacity = indices.length / sizeof(uint16_t);
@@ -451,6 +610,9 @@ _Static_assert(sizeof(struct metal_bsp_water) == 6 * 16, "MSL Water layout");
     [encoder setFragmentTexture:micro ?: baseTexture atIndex:3];
     [encoder setFragmentTexture:bump ?: baseTexture atIndex:4];
     [encoder setFragmentTexture:secondary ?: baseTexture atIndex:5];
+    [encoder setFragmentTexture:emission ?: baseTexture atIndex:6];
+    const struct metal_bsp_emission noEmission = {0};
+    [encoder setFragmentBytes:emissionParams ?: &noEmission length:sizeof(noEmission) atIndex:1];
     const float basic[16] = {0};
     [encoder setFragmentBytes:materialParams ?: basic length:sizeof(basic) atIndex:0];
     [encoder drawIndexedPrimitives:MTLPrimitiveTypeTriangle indexCount:indexCount
@@ -530,6 +692,61 @@ _Static_assert(sizeof(struct metal_bsp_water) == 6 * 16, "MSL Water layout");
         indexType:MTLIndexTypeUInt16 indexBuffer:indices indexBufferOffset:firstIndex * sizeof(uint16_t)];
     return YES;
 }
+- (BOOL)drawSpecular:(id<MTLRenderCommandEncoder>)encoder
+    vertices:(id<MTLBuffer>)vertices indices:(id<MTLBuffer>)indices
+    firstIndex:(NSUInteger)firstIndex indexCount:(NSUInteger)indexCount
+    bump:(id<MTLTexture>)bump lightmap:(id<MTLTexture>)lightmap
+    normalization:(id<MTLTexture>)normalization attenuation:(id<MTLTexture>)attenuation
+    attenuationSampler:(id<MTLSamplerState>)attenuationSampler
+    parameters:(const struct metal_bsp_specular *)params clipFromWorld:(const float *)clip
+    viewportScale:(const float *)viewport
+{
+    if (!params) return NO;
+    id<MTLRenderPipelineState> pipeline = nil;
+    MTLTextureType lightType;
+    switch (params->mode) {
+        case METAL_BSP_LIGHT_BAKED: pipeline = _specularPipeline; lightType = MTLTextureType2D; break;
+        case METAL_BSP_LIGHT_POINT: pipeline = _pointSpecularPipeline; lightType = MTLTextureType3D; break;
+        case METAL_BSP_LIGHT_SPOT: pipeline = _spotPipeline; lightType = MTLTextureTypeCube; break;
+        case METAL_BSP_LIGHT_DIFFUSE:
+            if (!attenuationSampler || !attenuation || attenuation.textureType != MTLTextureType3D) return NO;
+            pipeline = _diffusePipeline;
+            lightType = MTLTextureTypeCube;
+            break;
+        default: return NO;
+    }
+    if (!pipeline || !_equalDepth || !encoder || !clip || !viewport ||
+        !vertices || vertices.length < sizeof(struct halo_bsp_mesh_vertex) ||
+        !indices || !indexCount || indexCount % 3 ||
+        !bump || bump.textureType != MTLTextureType2D ||
+        !lightmap || lightmap.textureType != lightType ||
+        !normalization || normalization.textureType != MTLTextureTypeCube)
+        return NO;
+    NSUInteger capacity = indices.length / sizeof(uint16_t);
+    if (firstIndex > capacity || indexCount > capacity - firstIndex) return NO;
+
+    [encoder setRenderPipelineState:pipeline];
+    [encoder setDepthStencilState:_equalDepth];
+    [encoder setFrontFacingWinding:_winding];
+    [encoder setCullMode:MTLCullModeBack];
+    [encoder setDepthBias:0 slopeScale:0 clamp:0];
+    [encoder setVertexBuffer:vertices offset:0 atIndex:0];
+    [encoder setVertexBytes:clip length:16 * sizeof(float) atIndex:1];
+    [encoder setVertexBytes:viewport length:4 * sizeof(float) atIndex:2];
+    [encoder setVertexBytes:params length:sizeof(*params) atIndex:3];
+    [encoder setFragmentBytes:params length:sizeof(*params) atIndex:0];
+    [encoder setFragmentTexture:bump atIndex:0];
+    [encoder setFragmentTexture:lightmap atIndex:1];
+    [encoder setFragmentTexture:normalization atIndex:2];
+    if (params->mode == METAL_BSP_LIGHT_DIFFUSE) {
+        [encoder setFragmentTexture:attenuation atIndex:3];
+        [encoder setFragmentSamplerState:attenuationSampler atIndex:0];
+    }
+    [encoder drawIndexedPrimitives:MTLPrimitiveTypeTriangle indexCount:indexCount
+        indexType:MTLIndexTypeUInt16 indexBuffer:indices indexBufferOffset:firstIndex * sizeof(uint16_t)];
+    return YES;
+}
+
 - (BOOL)drawShadow:(id<MTLRenderCommandEncoder>)encoder
     vertices:(id<MTLBuffer>)vertices indices:(id<MTLBuffer>)indices
     firstIndex:(NSUInteger)firstIndex indexCount:(NSUInteger)indexCount
@@ -569,17 +786,17 @@ _Static_assert(sizeof(struct metal_bsp_water) == 6 * 16, "MSL Water layout");
     parameters:(const struct metal_bsp_additive *)params clipFromWorld:(const float *)clip
     viewportScale:(const float *)viewport
 {
-    if (!_additivePipeline || !encoder || !vertices || !indices || !params || !clip || !viewport ||
-        !maps || !samplers ||
+    if (!params || params->blend >= METAL_BSP_BLEND_COUNT || !_transparentPipelines[params->blend] ||
+        !encoder || !vertices || !indices || !clip || !viewport || !maps || !samplers ||
         vertices.length < sizeof(struct halo_bsp_mesh_vertex) || !indexCount || indexCount % 3)
         return NO;
     NSUInteger capacity = indices.length / sizeof(uint16_t);
     if (firstIndex > capacity || indexCount > capacity - firstIndex) return NO;
     for (unsigned i = 0; i < 4; ++i)
         if (!maps[i] || !samplers[i] || maps[i].textureType != MTLTextureType2D) return NO;
-    [encoder setRenderPipelineState:_additivePipeline];
+    [encoder setRenderPipelineState:_transparentPipelines[params->blend]];
     [encoder setFrontFacingWinding:_winding];
-    [encoder setCullMode:params->shield[0] ? MTLCullModeNone : MTLCullModeBack];
+    [encoder setCullMode:params->shield[0] || params->two_sided ? MTLCullModeNone : MTLCullModeBack];
     [encoder setVertexBuffer:vertices offset:0 atIndex:0];
     [encoder setVertexBytes:clip length:16 * sizeof(float) atIndex:1];
     [encoder setVertexBytes:viewport length:4 * sizeof(float) atIndex:2];

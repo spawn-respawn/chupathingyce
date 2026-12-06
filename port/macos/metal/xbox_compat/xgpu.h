@@ -257,6 +257,10 @@ struct xgpu_render_target *xgpu_render_target_find(unsigned long data);
 BOOL xgpu_shadow_receiver_targets(gpu_texture *color, gpu_texture *depth,
 	uint32_t width, uint32_t height);
 void xgpu_bsp_additive_depth(struct gpu_depth_stencil_state *depth);
+gpu_texture xgpu_bsp_point_attenuation(void);
+gpu_texture xgpu_bsp_light_texture(unsigned stage, uint32_t expected_type,
+	struct gpu_sampler_state *sampler);
+BOOL xgpu_bsp_spot_vertex_fade(void);
 gpu_texture xgpu_bsp_water_ripples(const D3DBaseTexture *resource, unsigned levels);
 
 #endif

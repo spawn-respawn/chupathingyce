@@ -47,6 +47,8 @@ class Case:
     bsp_fixture: str = ""
     opaque_triangles: int = 0
     water_triangles: int = 0
+    specular_material: bool = False
+    dynamic_material: bool = False
 
 
 SPECULAR_CASE = Case("gameplay-specular", map_name="damnation",
@@ -56,6 +58,10 @@ SPECULAR_CASE = Case("gameplay-specular", map_name="damnation",
 
 BSP_CASES = (
     SPECULAR_CASE,
+    Case("gameplay-native-specular", map_name="damnation", specular_material=True,
+         extra_native_passes=("specular",)),
+    Case("gameplay-native-dynamic", map_name="damnation", dynamic_material=True,
+         extra_native_passes=("diffuse-light",)),
     # Stock Blood Gulch at tick 180: 408 existing + 1051 blended + 625 using defaults.
     Case("gameplay-native-opaque", opaque_triangles=2084),
     Case("gameplay-mirror", map_name="damnation", extra_native_passes=("mirror",), bsp_fixture="mirror"),
@@ -114,6 +120,8 @@ def capture(case: Case, renderer: str, app: Path, data: Path, output: Path, seco
         "HALO_METAL_BSP_FIXTURE": case.bsp_fixture,
         "HALO_METAL_NATIVE_MIRROR": "1" if native_bsp and case.bsp_fixture == "mirror" else "0",
         "HALO_METAL_NATIVE_WATER": "1" if native_bsp and case.water_triangles else "0",
+        "HALO_METAL_NATIVE_DYNAMIC": "1" if native_bsp and case.dynamic_material else "0",
+        "HALO_METAL_NATIVE_SPECULAR": "1" if native_bsp and case.specular_material else "0",
         "HALO_METAL_NATIVE_OPAQUE": "1" if native_bsp and case.opaque_triangles else "0",
         "HALO_RENDER_REGRESSION": "1", "HALO_DISPLAY_MODE": "windowed", "HALO_WINDOW_SIZE": "640x480",
         "HALO_RESOLUTION_SCALING": "native", "HALO_TEST_INPUT": "", "HALO_NETWORK_TEST": "" if case.menu else f"host:{case.map_name}",
@@ -150,6 +158,20 @@ def capture(case: Case, renderer: str, app: Path, data: Path, output: Path, seco
                              before_capture, re.M)
         if len(mirrors) != 1 or not int(mirrors[0][0]) or mirrors[0][1] != "0":
             raise ValueError(f"{case.name}/{renderer}: expected native mirror material with zero legacy fallback "
+                             f"(see {folder / 'run.log'})")
+    if native_bsp and case.specular_material:
+        coverage = re.findall(r"^Metal BSP specular material: native=(\d+) legacy=(\d+) triangles at capture$",
+                              before_capture, re.M)
+        if len(coverage) != 1 or not int(coverage[0][0]) or coverage[0][1] != "0":
+            raise ValueError(f"{case.name}/{renderer}: expected native specular material with zero legacy fallback "
+                             f"(see {folder / 'run.log'})")
+    if native_bsp and case.dynamic_material:
+        coverage = re.findall(
+            r"^Metal BSP dynamic diffuse material: native=(\d+) legacy=(\d+) triangles at capture$",
+            before_capture, re.M,
+        )
+        if len(coverage) != 1 or not int(coverage[0][0]):
+            raise ValueError(f"{case.name}/{renderer}: expected native dynamic diffuse material draws "
                              f"(see {folder / 'run.log'})")
     if native_bsp and case.water_triangles:
         water = re.findall(r"^Metal BSP water material: native=(\d+) legacy=(\d+) triangles at capture$",

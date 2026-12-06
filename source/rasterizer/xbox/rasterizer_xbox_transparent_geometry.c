@@ -1274,8 +1274,11 @@ static bool transparent_additive_recipe(const struct shader_transparent_generic 
 	if (generic->maps.count == 1)
 		return (generic->stages.count == 0 || generic->stages.count == 1) &&
 			generic->framebuffer_fade_mode == _framebuffer_fade_mode_none &&
-			!(generic->flags & ~FLAG(_shader_transparent_flag_decal_bit)) &&
-			recipe->rgb_inputs[0] == 0x08200000 && recipe->rgb_outputs[0] == 0xc0;
+			!(generic->flags & ~(FLAG(_shader_transparent_flag_decal_bit) |
+				FLAG(_shader_transparent_flag_two_sided_bit) | FLAG(_shader_transparent_flag_alpha_tested_bit))) &&
+			recipe->rgb_inputs[0] == 0x08200000 && recipe->rgb_outputs[0] == 0xc0 &&
+			((recipe->alpha_inputs[0] == 0x18200000 && recipe->alpha_outputs[0] == 0xc0) ||
+				(recipe->alpha_outputs[0] == 0));
 
 	static const DWORD shield_rgb[7] = {
 		0x311a1118, 0x1ba03b0c, 0x0c20bc20, 0, 0, 0, 0x1c0b010b
@@ -1285,6 +1288,7 @@ static bool transparent_additive_recipe(const struct shader_transparent_generic 
 	};
 	static const DWORD shield_alpha_out[7] = {0xc00, 0xc00, 0xc00, 0x24c00, 0x4c00, 0xc00, 0};
 	if (generic->maps.count != 4 || generic->stages.count != 7 ||
+		generic->framebuffer_blend_function != _framebuffer_blend_function_add ||
 		generic->framebuffer_fade_mode != _framebuffer_fade_mode_fade_when_parallel ||
 		generic->flags != FLAG(_shader_transparent_flag_two_sided_bit))
 		return false;
@@ -1307,7 +1311,8 @@ static bool transparent_draw_native_additive(const struct transparent_geometry_g
 		group->triangle_buffer || group->object_index || group->effect_type || group->node_matrix_count ||
 		(group->geometry_flags & ~allowed_geometry) || vertex_permutation ||
 		generic->type != _shader_transparent_generic_type_2d_map ||
-		generic->framebuffer_blend_function != _framebuffer_blend_function_add ||
+		generic->framebuffer_blend_function < _framebuffer_blend_function_alpha_blend ||
+		generic->framebuffer_blend_function > _framebuffer_blend_function_alpha_multiply_add ||
 		generic->extra_layers.count || (generic->maps.count != 1 && generic->maps.count != 4) ||
 		generic->stages.count < 0 || generic->stages.count > 7)
 		return false;
@@ -1317,7 +1322,22 @@ static bool transparent_draw_native_additive(const struct transparent_geometry_g
 		!transparent_additive_recipe(generic, &recipe))
 		return false;
 	const short fade = generic->framebuffer_fade_source;
-	struct metal_bsp_additive params = {.weight = {0, 0, 0, 1}};
+	static const unsigned blends[] = {
+		[_framebuffer_blend_function_alpha_blend] = METAL_BSP_BLEND_ALPHA,
+		[_framebuffer_blend_function_multiply] = METAL_BSP_BLEND_MULTIPLY,
+		[_framebuffer_blend_function_double_multiply] = METAL_BSP_BLEND_DOUBLE_MULTIPLY,
+		[_framebuffer_blend_function_add] = METAL_BSP_BLEND_ADD,
+		[_framebuffer_blend_function_subtract] = METAL_BSP_BLEND_SUBTRACT,
+		[_framebuffer_blend_function_component_min] = METAL_BSP_BLEND_MIN,
+		[_framebuffer_blend_function_component_max] = METAL_BSP_BLEND_MAX,
+		[_framebuffer_blend_function_alpha_multiply_add] = METAL_BSP_BLEND_ALPHA_MULTIPLY_ADD,
+	};
+	struct metal_bsp_additive params = {
+		.weight = {0, 0, 0, 1},
+		.blend = blends[generic->framebuffer_blend_function],
+		.two_sided = TEST_FLAG(generic->flags, _shader_transparent_flag_two_sided_bit),
+		.alpha_test = TEST_FLAG(generic->flags, _shader_transparent_flag_alpha_tested_bit),
+	};
 	if (fade > 0 && fade < NUMBER_OF_SHADER_ANIMATION_SOURCES &&
 		group->animation && group->animation->values)
 		params.weight[3] = group->animation->values[fade - 1];
