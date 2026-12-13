@@ -2,6 +2,7 @@
 
 import os
 import shlex
+import sys
 from pathlib import Path
 
 from .source_layout import ENGINE_ROOT, engine_sources
@@ -42,6 +43,11 @@ def generate_engine_build(n, build_dir, launcher=None, room_sdl_prefix=None):
         objects.append(obj)
     n.build(outputs=archive, rule="engine_ar", inputs=objects)
     n.build(outputs="engine", rule="phony", inputs=archive)
+    if not room_sdl_prefix and sys.platform == "darwin" and Path("games/room_demo/main.c").is_file():
+        for prefix in (Path("/opt/homebrew/opt/sdl3"), Path("/usr/local/opt/sdl3"), Path("/usr/local")):
+            if (prefix / "include/SDL3/SDL.h").is_file():
+                room_sdl_prefix = prefix
+                break
     if room_sdl_prefix:
         generate_room_build(n, build_dir, archive, launcher, room_sdl_prefix)
     n.newline()
@@ -53,11 +59,13 @@ def generate_room_build(n, build_dir, archive, launcher, prefix):
     lib = prefix / "lib"
     output = build_dir / "room_demo"
     executable = output / "chupa-room"
+    metal = sys.platform == "darwin"
+    frameworks = " -framework Foundation -framework Metal -framework QuartzCore" if metal else ""
     n.variable("room_sdl_include", shlex.quote(str(include)))
     n.variable("room_sdl_lib", shlex.quote(str(lib)))
     n.rule(
         name="room_cc",
-        command=f"{launcher}$engine_cc -std=c11 -O2 -Wall -Wextra -Werror -Iengine -I$room_sdl_include "
+        command=f"{launcher}$engine_cc -std=c11 -O2 -Wall -Wextra -Werror -Iengine -I$room_sdl_include $room_flags "
                 "-MMD -MF $out.d -c $in -o $out",
         depfile="$out.d",
         deps="gcc",
@@ -65,14 +73,21 @@ def generate_room_build(n, build_dir, archive, launcher, prefix):
     )
     n.rule(
         name="room_link",
-        command="$engine_cc -o $out $in -L$room_sdl_lib -Wl,-rpath,$room_sdl_lib -lSDL3",
+        command="$engine_cc -o $out $in -L$room_sdl_lib -Wl,-rpath,$room_sdl_lib -lSDL3 -lm" + frameworks,
         description="ROOM LINK $out",
     )
     objects = []
-    for name in ("engine/platform/sdl_host.c", "games/room_demo/main.c", "games/room_demo/room_asset.c"):
+    sources = ["engine/platform/sdl_host.c", "games/room_demo/main.c", "games/room_demo/room_asset.c"]
+    if metal:
+        sources.extend(["engine/platform/metal_renderer.m", "games/room_demo/room3.c"])
+    for name in sources:
         source = Path(name)
         obj = output / source.with_suffix(".o")
-        n.build(outputs=obj, rule="room_cc", inputs=source)
+        flags = "-DCHUPA_METAL" if metal else ""
+        if source.suffix == ".m":
+            flags += " -fobjc-arc"
+        n.build(outputs=obj, rule="room_cc", inputs=source, variables={"room_flags": flags})
         objects.append(obj)
     n.build(outputs=executable, rule="room_link", inputs=[*objects, archive])
     n.build(outputs="room-demo", rule="phony", inputs=executable)
+    n.build(outputs="room_demo", rule="phony", inputs=executable)
