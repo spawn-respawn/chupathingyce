@@ -215,7 +215,9 @@ def program(root, out, mat, attrs):
     maps, stages = attrs['maps'], attrs.get('stages', [])
     if len(maps)>4 or len(stages)>8:
         raise ValueError('surface exceeds Xbox stage budget')
-    data: list[float] = [len(maps),len(stages),int('stages' not in attrs),0]
+    shader = attrs.get('generic_transparent_shader') or attrs['chicago_shader']
+    fade = shader['framebuffer_fade_mode']['value']
+    data: list[float] = [len(maps),len(stages),int('stages' not in attrs),fade]
     for layer in maps:
         slot = 0
         if layer['bitmap']:

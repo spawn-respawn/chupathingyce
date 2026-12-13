@@ -17,10 +17,10 @@ struct chupa_surface3
 /* Float records are copied from little-endian GLB streams at import.
  * Planes and positions are in the renderer's Z-up world space. */
 enum chupa_stream3 { CHUPA_PLANES, CHUPA_ZONES, CHUPA_LIGHTS, CHUPA_PARTICLES,
-	CHUPA_SKY_ROTATION, CHUPA_PROGRAMS, CHUPA_SUNS, CHUPA_STREAM_COUNT };
+	CHUPA_SKY_ROTATION, CHUPA_PROGRAMS, CHUPA_SUNS, CHUPA_VOLUMES, CHUPA_STREAM_COUNT };
 enum { CHUPA_PROGRAM_FLOATS = 4 + 4*24 + 8*44 };
-static const size_t chupa_stream_width[CHUPA_STREAM_COUNT] = {6,8,8,12,5,CHUPA_PROGRAM_FLOATS,7};
-static const size_t chupa_stream_limit[CHUPA_STREAM_COUNT] = {131072,4096,1024,2048,4096,1024,128};
+static const size_t chupa_stream_width[CHUPA_STREAM_COUNT] = {6,8,8,12,5,CHUPA_PROGRAM_FLOATS,7,10};
+static const size_t chupa_stream_limit[CHUPA_STREAM_COUNT] = {131072,4096,1024,2048,4096,1024,128,4096};
 struct chupa_stream_data3 { float *data; size_t count; };
 
 struct chupa_material3
@@ -48,6 +48,7 @@ struct chupa_scene3
 	struct chupa_instance3 *instances;
 	size_t texture_count, primitive_count, instance_count;
 	struct chupa_stream_data3 streams[CHUPA_STREAM_COUNT];
+	bool display_space; /* combine encoded colors, including fog and framebuffer blends */
 };
 
 /* Reject only if the entire local box lies outside a common clip plane.

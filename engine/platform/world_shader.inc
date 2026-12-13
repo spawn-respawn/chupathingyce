@@ -1,6 +1,11 @@
 /* Included in the Metal source string. Each program contains four UV records
  * and up to eight parallel RGB/alpha stages. No source code comes from assets. */
 CHUPA_MSL(
+float3 detail_color(float3 base,float3 detail,float mode) {
+    if (mode==1) return saturate(2*base*detail);
+    if (mode==2) return saturate(base+2*detail-1);
+    return base*detail;
+}
 float wave(int mode,float phase) {
     float t = fract(phase);
     float seed = floor(phase);
@@ -117,9 +122,9 @@ float3 perturb(float3 n,float3 pos,float2 uv,float3 map) {
     return dot(bumped,bumped)>1e-12 ? normalize(bumped) : n;
 }
 struct Lighting { float4x4 shadow; float4 eye; float4 sun; float4 sunlight; float4 points[32]; };
-float3 lit(float3 pos,float3 n,constant Lighting &light,depth2d<float> shadow,float time) {
+float3 lit(float3 pos,float3 n,constant Lighting &light,depth2d<float> shadow,float time,bool lightmapped) {
     float3 contribution = float3(0);
-    if (light.sun.w>0) {
+    if (!lightmapped && light.sun.w>0) {
         float3 projected = (light.shadow*float4(pos,1)).xyz;
         constexpr sampler compare(coord::normalized,address::clamp_to_edge,filter::linear,compare_func::less_equal);
         float visible = shadow.sample_compare(compare,projected.xy*float2(.5,-.5)+.5,projected.z-.001);

@@ -69,6 +69,9 @@ static void update_zone(ChupaMetalRenderer *r, struct chupa_vec3 eye, float elap
 	if (!zone) return;
 	float blend = r->zoneSet ? 1.f-expf(-5.f*(elapsed-r->lastTime)) : 1.f;
 	for (int i=0; i<6; i++) r->zone[i] += (zone[i]-r->zone[i])*blend;
+	size_t index = (size_t)(zone-r->streams[CHUPA_ZONES].data)/8;
+	if (index < r->streams[CHUPA_VOLUMES].count)
+		memcpy(r->volume,r->streams[CHUPA_VOLUMES].data+index*10,sizeof(r->volume));
 	r->zone[6]=zone[6];
 	r->zone[7]=zone[7];
 	r->zoneSet=true;

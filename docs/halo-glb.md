@@ -36,14 +36,14 @@ build/room_demo/chupa-room --glb build/halo-assets/levels/bloodgulch-00.glb
 
 Use the complete visual library, including its verified `source/` copies. The output must be new and outside the library. Each nonempty structure BSP becomes a separate indexed GLB in meters, with position, normal, tiled diffuse UVs, optional lightmap UVs, and embedded textures. `index.json` maps each section back to its source and records empty sections without a file. The exporter reads visual placement records and shares bind-pose meshes across scenery, machine, control and light-fixture instances. It tests placement origins against the section partition. These are visual objects, not interactive devices: there is no script execution, collision or gameplay simulation.
 
-Detail layers are baked at base resolution using the environment combiner and scale settings. Glow uses static on-colors. `CHUPA_lightmap` tells Metal to multiply by RGB from the occlusion texture on UV1. Other glTF viewers can treat that texture as ordinary red-channel occlusion instead. `CHUPA_additive` selects additive blending instead of ordinary alpha blending. Other optional blend modes are `CHUPA_multiply`, `CHUPA_maximum` and `CHUPA_alpha_add`. Translucent surfaces render after opaque geometry in submission order, not sorted by camera distance.
+Detail layers are baked at base resolution for standard viewers. Chupa samples the unbaked base, two detail maps and micro-detail independently from a four-slot surface program. `CHUPA_display_space` opts the exported level into blending encoded colors instead of doing sRGB conversion. `_CHUPA_INCIDENT` is a per-vertex tangent-space direction and weight for modulating the lightmap with the normal map. Glow uses static on-colors. `CHUPA_lightmap` tells Metal to multiply by RGB from the occlusion texture on UV1. Other glTF viewers can treat that texture as ordinary red-channel occlusion instead. `CHUPA_additive` selects additive blending instead of ordinary alpha blending. Other optional blend modes are `CHUPA_multiply`, `CHUPA_maximum` and `CHUPA_alpha_add`. Translucent surfaces render after opaque geometry in submission order, not sorted by camera distance.
 
 ### Environment effects
 
 `CHUPA_surface` is an optional material extension interpreted by the Metal viewer. Standard viewers may ignore it. Each field is a numeric array; image references are zero-based GLB image indices.
 
 - `sky`: `[id]` selects a camera-relative mesh by one-based cluster sky ID. Sky meshes do not affect framing or world draw statistics. Root quaternion keys rotate the sky; this is not full skeletal sky animation.
-- `fog`: `[r,g,b,startMeters,endMeters,maxDensity]` blends by distance, using the cluster’s outdoor or indoor sky settings. Camera transitions interpolate fog; sky and weather IDs switch immediately. Separate fog-volume palettes are not simulated. Additive layers fade toward black.
+- `fog`: `[r,g,b,startMeters,endMeters,maxDensity]` blends by distance, using the cluster’s outdoor or indoor sky settings. Camera transitions interpolate fog; sky and weather IDs switch immediately. `CHUPA_volumes_1` provides one plane, RGB, maximum density, opaque distance and depth per zone. The renderer approximates how much of each view ray lies inside the fog; it does not replicate animated fog screen layers. Additive layers fade toward black.
 - `motion`: `[uPerSecond,vPerSecond,radiansPerSecond]` animates UVs for slide curves. `layer1` and `layer2` are `[image,uScale,vScale,uPerSecond,vPerSecond,add,multiplyAlpha]`. These support a subset of Chicago texture combiners, not arbitrary shader programs.
 - `reflection`: `[atlasImage,normalR,normalG,normalB,grazingR,grazingG,grazingB,baseAlphaMask]` samples a 3×2 cube atlas using the reflected view vector. The viewer perturbs normals from the normal texture with `bump: [uScale,vScale]`, using position/UV derivatives. The reflection mask comes from diffuse alpha or model specular data. Reflections do not capture moving objects.
 
@@ -53,9 +53,33 @@ Detail layers are baked at base resolution using the environment combiner and sc
 
 Optional named GLB buffer views store little-endian float32 records: `CHUPA_planes_1`, `CHUPA_zones_1`, `CHUPA_lights_1`, `CHUPA_particles_1`, `CHUPA_rotation_1`, `CHUPA_programs_1` and `CHUPA_suns_1`. Widths and limits live in `engine/render/static_scene.h`. Positions use the renderer's Z-up axes in meters. Standard tools can edit the meshes, but re-export may discard custom views and extensions. Preserve the source export.
 
-Metal adds up to 16 nearby point lights and a single directional light to baked lighting. The first matching sky light supplies direction and color; a fallback light is used otherwise. A 2048² depth pass shadows the directional contribution from opaque and masked rigid casters, not skinned geometry or point lights. Weather and attached effects use procedural billboards, not the complete event and particle state machines. Marker placement uses bind transforms where available, falling back to object origins.
+Metal adds up to 16 nearby point lights and a single directional light to baked lighting. The first matching sky light supplies direction and color; a fallback light is used otherwise. Directional lighting skips surfaces with baked lighting to avoid counting the sun twice. A 2048² depth pass shadows the directional contribution from opaque and masked rigid casters, not skinned geometry or point lights. Weather and attached effects use procedural billboards, not the complete event and particle state machines. Marker placement uses bind transforms where available, falling back to object origins.
 
 Run `CHUPA_TEST_METAL=1 pytest -q tools/test_glb_scene.py` after building the viewer to check synthetic pixels including point lighting, shadow occlusion, a combiner stage and zone fog. These checks do not compare against game captures.
+
+## macOS OpenGL visual comparisons
+
+Use the normal macOS port built with `python3 configure.py --no-macos-metal` and `ninja macos` (a separate checkout keeps other build settings intact). The reference must log an OpenGL 4.x context. Setting `HALO_RENDERER=gl` alone cannot switch a native Metal build. Apple's OpenGL version string may itself contain the word Metal.
+
+```sh
+ninja room_demo
+.venv/bin/python tools/visual_parity.py build/halo-assets/gl-new --binary build/macos/chupathingy
+.venv/bin/python tools/visual_parity.py build/halo-assets/check-new \
+  --reference build/halo-assets/gl-new --levels build/halo-assets/world-08/levels --max-mae 20
+```
+
+Use fresh output paths. Capture checks `source/` against its sibling `original.sha256`, copies the UI and selected map into an isolated data root, freezes simulation at tick 300 and uses the ten fixed, HUD-free views in `tools/renderer_gate_views.txt`. To restrict both commands, add e.g. `--names chillout`. The GLB viewer renders at animation time zero, not the original game's effect phase. The overview and full-size PNGs show **OpenGL | Chupa | absolute RGB difference**. `metrics.json` records per-view mean absolute error (MAE) over all RGB bytes, including missing objects. `--max-mae` is an optional per-view regression budget, not proof of parity.
+
+On the Apple M2 Pro at 1920×1080, comparing the earlier `world-04` exports and `world-08` with the updated viewer against the same captures gave:
+
+| Map | Views | Earlier MAE | Updated MAE |
+|---|---:|---:|---:|
+| Blood Gulch | 5 | 32.36 | 7.92 |
+| Chill Out | 2 | 15.33 | 9.44 |
+| Damnation | 3 | 16.98 | 16.38 |
+| All | 10 | 24.34 | 10.76 |
+
+Chill Out's rear-facing view regressed from 4.51 to 6.54. Damnation's light cones and reflective walls remain visibly different. Vehicles and pickups are absent, and clouds and other animated materials are not phase-matched. These are static multiplayer camera checks, not campaign or animation coverage.
 
 ## Loose HEK tags
 

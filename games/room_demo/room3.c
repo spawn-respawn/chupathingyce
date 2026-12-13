@@ -309,7 +309,20 @@ bool room3_glb(const char *path, bool smoke, unsigned clip)
 	free(motion->weights);
 	motion->weights = NULL;
 	bool ok = false;
-	if (renderer && smoke)
+	const char *capture = smoke ? getenv("CHUPA_CAPTURE") : NULL;
+	if (renderer && capture)
+	{
+		const char *pose = getenv("CHUPA_CAMERA");
+		if (!animated && pose && sscanf(pose,"%f %f %f %f %f %f",&camera.eye.x,&camera.eye.y,
+			&camera.eye.z,&camera.yaw,&camera.pitch,&camera.vertical_fov)==6)
+		{
+			camera.near_z = .03f;
+			camera.far_z = 3121.f;
+			ok = chupa_renderer3_capture(renderer,camera,capture);
+		}
+		else fprintf(stderr,"Capture requires a static GLB and CHUPA_CAMERA: x y z yaw pitch vfov\n");
+	}
+	else if (renderer && smoke)
 		ok = animated ? probe_motion(&player,renderer,camera) : probe_scene(renderer,camera);
 	else if (renderer)
 		ok = room3_play(host,renderer,NULL,0,camera,animated ? draw_glb : NULL,&player);
