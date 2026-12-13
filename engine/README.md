@@ -28,6 +28,11 @@ lookup, and MCC's alternate block semantics stay with the callers.
   seed policy, sampling ranges, and random direction generation.
 - `math/sphere_query.h`: fast segment and ray tests against spheres. Halo
   retains its point/vector types and no-hit sentinel.
+- `render/static_scene.h` and `render/renderer3.h`: shared triangle ranges,
+  opaque base-color materials, instance transforms and local-box frustum tests.
+  The optional `platform/glb.c` host importer uses cgltf and stb_image; the
+  macOS backend lives in `platform/metal_renderer.m`. Neither adapter is
+  linked into the standalone archive. See the [viewer](../games/room_demo/README.md).
 - `render/frustum.h` and `render/view_geometry.h`: cropped perspective lenses,
   world-space frustum construction, viewport projection, and sphere culling.
   The caller owns camera pose, clip-space depth encoding, and near-plane policy.

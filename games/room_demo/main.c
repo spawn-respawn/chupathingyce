@@ -73,7 +73,7 @@ static bool draw(struct chupa_host *host, const struct chupa_room *room, struct 
 
 static bool run(struct chupa_host *host, const struct chupa_room *room, bool smoke)
 {
-	struct chupa_fixed_step clock = {0};
+	struct chupa_fixed_step timer = {0};
 	struct chupa_point2 player = {220, 160};
 	uint64_t previous = chupa_host_now_ns();
 	unsigned frame = 0;
@@ -82,7 +82,7 @@ static bool run(struct chupa_host *host, const struct chupa_room *room, bool smo
 	{
 		struct chupa_host_input input = chupa_host_poll();
 		uint64_t now = chupa_host_now_ns();
-		uint32_t ticks = chupa_fixed_step_ticks(&clock, now - previous, 16666667u, 4);
+		uint32_t ticks = chupa_fixed_step_ticks(&timer, now - previous, 16666667u, 4);
 		previous = now;
 		if (smoke)
 		{
@@ -127,11 +127,13 @@ int main(int argc, char **argv)
 	const struct chupa_room room = {room_bounds, geometry.walls, ROOM_WALL_COUNT};
 	bool ok;
 
-	#ifdef CHUPA_METAL
+#ifdef CHUPA_METAL
+	if (argc == 3 && (!strcmp(argv[1],"--glb") || !strcmp(argv[1],"--glb-smoke")))
+		return room3_glb(argv[2], !strcmp(argv[1],"--glb-smoke")) ? 0 : 1;
 	const bool metal_smoke = argc == 2 && strcmp(argv[1], "--metal-smoke") == 0;
 	if (argc != 1 && !smoke && !metal_smoke)
 	{
-		fprintf(stderr, "usage: %s [--smoke | --metal-smoke]\n", argv[0]);
+		fprintf(stderr, "usage: %s [--smoke | --metal-smoke | --glb FILE | --glb-smoke FILE]\n", argv[0]);
 		return 2;
 	}
 #else

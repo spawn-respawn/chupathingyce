@@ -1,11 +1,16 @@
 #ifndef CHUPA_RENDER_RENDERER3_H
 #define CHUPA_RENDER_RENDERER3_H
 
-#include "scene3.h"
+#include "static_scene.h"
 
 struct chupa_host;
 struct chupa_renderer3;
-struct chupa_texture3 { const uint8_t *rgba; uint32_t width, height; };
+struct chupa_render_stats { size_t draws, triangles; };
+
+/* Copies all geometry, sRGB textures and instance records. Bounds are local. */
+struct chupa_renderer3 *chupa_renderer3_scene(struct chupa_host *host,
+	const struct chupa_scene3 *scene, bool readback);
+struct chupa_render_stats chupa_renderer3_stats(struct chupa_renderer3 *renderer);
 
 /* Copies a two-sided triangle list and tightly packed RGBA8 texture at creation.
  * Close before destroying the host. Readback mode allows synchronous pixel tests. */

@@ -79,11 +79,13 @@ def generate_room_build(n, build_dir, archive, launcher, prefix):
     objects = []
     sources = ["engine/platform/sdl_host.c", "games/room_demo/main.c", "games/room_demo/room_asset.c"]
     if metal:
-        sources.extend(["engine/platform/metal_renderer.m", "games/room_demo/room3.c"])
+        sources.extend(["engine/platform/metal_renderer.m", "engine/platform/glb.c", "games/room_demo/room3.c"])
     for name in sources:
         source = Path(name)
         obj = output / source.with_suffix(".o")
         flags = "-DCHUPA_METAL" if metal else ""
+        if source.name == "glb.c":
+            flags += " -Iport/third_party/stb"
         if source.suffix == ".m":
             flags += " -fobjc-arc"
         n.build(outputs=obj, rule="room_cc", inputs=source, variables={"room_flags": flags})

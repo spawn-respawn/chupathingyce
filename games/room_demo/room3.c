@@ -1,5 +1,6 @@
 #include "room3.h"
 #include "room_asset.h"
+#include "platform/glb.h"
 #include "core/fixed_step.h"
 #include "physics/room_collision.h"
 #include "platform/sdl_host.h"
@@ -56,12 +57,23 @@ static void move_camera(struct chupa_camera3 *camera, const struct chupa_room *r
 {
 	camera->yaw = remainderf(camera->yaw + input.turn*.035f, 6.2831853f);
 	camera->pitch = fminf(1.5f, fmaxf(-1.5f, camera->pitch + input.tilt*.03f));
-	camera->eye.z = fminf(HEIGHT-radius, fmaxf(radius, camera->eye.z + input.rise*2.f));
+	if (room)
+		camera->eye.z = fminf(HEIGHT-radius, fmaxf(radius, camera->eye.z + input.rise*2.f));
+	else
+		camera->eye.z += input.rise * camera->far_z / 2000.f;
 	float x = cosf(camera->yaw), y = sinf(camera->yaw);
-	float speed = input.x && input.y ? 2.12132f : 3.f;
+	float speed = room ? 3.f : camera->far_z / 2000.f;
+	if (input.x && input.y)
+		speed *= .70710678f;
 	struct chupa_point2 delta = {(-input.y*x - input.x*y)*speed, (-input.y*y + input.x*x)*speed};
 	struct chupa_point2 pos = {camera->eye.x, camera->eye.y};
-	pos = chupa_room_move(room, pos, delta, radius);
+	if (room)
+		pos = chupa_room_move(room, pos, delta, radius);
+	else
+	{
+		pos.x += delta.x;
+		pos.y += delta.y;
+	}
 	camera->eye.x = pos.x;
 	camera->eye.y = pos.y;
 }
@@ -110,11 +122,8 @@ static bool metal_smoke(struct chupa_renderer3 *renderer, struct chupa_camera3 c
 }
 
 static bool play(struct chupa_host *host, struct chupa_renderer3 *renderer, const struct chupa_room *room,
-	float radius, size_t triangles, bool smoke)
+	float radius, struct chupa_camera3 camera)
 {
-	struct chupa_camera3 camera = {{220,160,48}, 1.28f, -.14f, 1.15f, 1.f, 1200.f};
-	if (smoke)
-		return metal_smoke(renderer, camera, room, radius);
 	struct chupa_fixed_step timer = {0};
 	uint64_t previous = chupa_host_now_ns(), start = previous;
 	unsigned frames = 0;
@@ -135,14 +144,82 @@ static bool play(struct chupa_host *host, struct chupa_renderer3 *renderer, cons
 		if (elapsed >= 1000000000)
 		{
 			char title[128];
-			snprintf(title, sizeof(title), "Chupa Room | Metal | %.1f FPS | %.2f ms/frame | %zu triangles",
-				frames*1e9/elapsed, elapsed/1e6/frames, triangles);
+			struct chupa_render_stats stats = chupa_renderer3_stats(renderer);
+			snprintf(title, sizeof(title), "Chupa | Metal | %.1f FPS | %.2f ms/frame | %zu draws | %zu triangles",
+				frames*1e9/elapsed, elapsed/1e6/frames, stats.draws, stats.triangles);
 			if (!chupa_host_title(host, title))
 				return false;
 			frames = 0;
 			start += elapsed;
 		}
 	}
+}
+
+/* Imported scenes use world bounds for the initial view, not room collision coordinates. */
+static bool frame_scene(const struct chupa_scene3 *scene, struct chupa_camera3 *camera)
+{
+	struct chupa_bounds3 bounds = {0};
+	for (size_t i = 0; i < scene->instance_count; i++)
+	{
+		const struct chupa_instance3 *instance = &scene->instances[i];
+		struct chupa_bounds3 box = chupa_world_bounds(scene->primitives[instance->primitive].bounds, instance->world);
+		for (int axis = 0; axis < 3; axis++)
+		{
+			if (!isfinite(box.min[axis]) || !isfinite(box.max[axis]))
+				return false;
+			if (!i || box.min[axis] < bounds.min[axis]) bounds.min[axis] = box.min[axis];
+			if (!i || box.max[axis] > bounds.max[axis]) bounds.max[axis] = box.max[axis];
+		}
+	}
+	float size = 0, center[3];
+	for (int k = 0; k < 3; k++)
+	{
+		size = fmaxf(size,bounds.max[k]-bounds.min[k]);
+		center[k] = bounds.min[k] + (bounds.max[k]-bounds.min[k])*.5f;
+	}
+	if (!(size > 0 && isfinite(size*16.f)))
+		return false;
+	*camera = (struct chupa_camera3){{center[0]-1.5f*size, center[1], center[2]}, 0, 0, 1.15f,
+		size*.001f, size*16.f};
+	return true;
+}
+
+static bool probe_scene(struct chupa_renderer3 *renderer, struct chupa_camera3 camera)
+{
+	uint8_t pixels[CHUPA_PROBE_WIDTH*4];
+	if (!chupa_renderer3_draw(renderer,camera,pixels))
+		return false;
+	struct chupa_render_stats stats = chupa_renderer3_stats(renderer);
+	uint8_t *center = pixels + CHUPA_PROBE_WIDTH*2;
+	printf("GLB: %zu draws, %zu triangles, center RGB %u %u %u\n", stats.draws, stats.triangles,
+		center[2], center[1], center[0]);
+	camera.yaw = 3.14159265f;
+	return stats.draws && chupa_renderer3_draw(renderer,camera,pixels) &&
+		chupa_renderer3_stats(renderer).draws == 0;
+}
+
+bool room3_glb(const char *path, bool smoke)
+{
+	struct chupa_scene3 scene;
+	struct chupa_camera3 camera;
+	const char *error = chupa_glb_load(path,&scene);
+	if (error || !frame_scene(&scene,&camera))
+	{
+		fprintf(stderr,"GLB %s: %s\n",path,error ? error : "invalid scene bounds");
+		chupa_glb_free(&scene);
+		return false;
+	}
+	struct chupa_host *host = chupa_host_open_3d("Chupa GLB | WASD move, IJKL look, Q/E height",960,540);
+	struct chupa_renderer3 *renderer = host ? chupa_renderer3_scene(host,&scene,smoke) : NULL;
+	chupa_glb_free(&scene);
+	bool ok = renderer && (smoke ? probe_scene(renderer,camera) : play(host,renderer,NULL,0,camera));
+	if (!ok)
+		fprintf(stderr,"GLB render or culling failed: %s\n",chupa_host_error());
+	if (renderer)
+		chupa_renderer3_close(renderer);
+	if (host)
+		chupa_host_close(host);
+	return ok;
 }
 
 bool room3_run(const struct chupa_room *room, float radius, bool smoke)
@@ -156,7 +233,9 @@ bool room3_run(const struct chupa_room *room, float radius, bool smoke)
 	}
 	struct chupa_host *host = chupa_host_open_3d("Chupa Room | WASD move, IJKL look, Q/E height", 960, 540);
 	struct chupa_renderer3 *renderer = host ? upload(host, &mesh, smoke) : NULL;
-	bool ok = renderer && play(host, renderer, room, radius, mesh.count/3, smoke);
+	struct chupa_camera3 camera = {{220,160,48}, 1.28f, -.14f, 1.15f, 1.f, 1200.f};
+	bool ok = renderer && (smoke ? metal_smoke(renderer, camera, room, radius) :
+		play(host, renderer, room, radius, camera));
 	if (!ok)
 		fprintf(stderr, "room demo: Metal render or validation failed: %s\n", chupa_host_error());
 	if (renderer)
