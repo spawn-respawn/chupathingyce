@@ -108,23 +108,63 @@ static bool load_images(const cgltf_data *data, struct chupa_scene3 *scene)
 	return true;
 }
 
+static bool texture_slot(const cgltf_data *data, const cgltf_texture_view *view, int uv, size_t *slot)
+{
+	if (!view->texture)
+		return true;
+	if (!view->texture->image || view->texcoord != uv || view->has_transform)
+		return false;
+	*slot = 1 + cgltf_image_index(data, view->texture->image);
+	return true;
+}
+
+static bool load_surface(const char *json, size_t images, struct chupa_material3 *out);
+
 static bool material(const cgltf_data *data, const cgltf_material *src, struct chupa_material3 *out)
 {
-	*out = (struct chupa_material3){0,{1,1,1}};
+	*out = (struct chupa_material3){.base_color={1,1,1}, .opacity=1};
 	if (!src)
 		return true;
-	if (src->alpha_mode != cgltf_alpha_mode_opaque)
+	if (src->alpha_mode == cgltf_alpha_mode_blend)
+		out->blend = CHUPA_ALPHA;
+	if (src->alpha_mode == cgltf_alpha_mode_mask)
+	{
+		if (!(src->alpha_cutoff >= 0 && src->alpha_cutoff <= 1))
+			return false;
+		out->cutoff = src->alpha_cutoff;
+	}
+	/* Only opt-in assets use the occlusion slot as a full RGB lightmap. */
+	for (size_t i = 0; i < src->extensions_count; i++)
+	{
+		const char *name = src->extensions[i].name;
+		if (!strcmp(name,"CHUPA_surface") && !load_surface(src->extensions[i].data,data->images_count,out))
+			return false;
+		if (!strcmp(name,"CHUPA_lightmap") &&
+			(!src->occlusion_texture.texture || !texture_slot(data,&src->occlusion_texture,1,&out->lightmap)))
+			return false;
+		if (!strcmp(name,"CHUPA_additive") && out->blend == CHUPA_ALPHA)
+			out->blend = CHUPA_ADDITIVE;
+	}
+	if (out->reflection && src->has_specular &&
+		!texture_slot(data,&src->specular.specular_texture,0,&out->specular))
 		return false;
+	if (!texture_slot(data,&src->emissive_texture,0,&out->emission))
+		return false;
+	for (int i = 0; i < 3; i++)
+	{
+		float value = src->emissive_factor[i];
+		if (!(value >= 0 && value <= 1))
+			return false;
+		out->emissive[i] = value;
+	}
 	if (!src->has_pbr_metallic_roughness)
 		return true;
 	const cgltf_pbr_metallic_roughness *pbr = &src->pbr_metallic_roughness;
-	const cgltf_texture_view *view = &pbr->base_color_texture;
-	if (view->texture)
-	{
-		if (!view->texture->image || view->texcoord != 0 || view->has_transform)
-			return false;
-		out->texture = 1 + cgltf_image_index(data, view->texture->image);
-	}
+	if (!texture_slot(data,&pbr->base_color_texture,0,&out->texture))
+		return false;
+	if (!(pbr->base_color_factor[3] >= 0 && pbr->base_color_factor[3] <= 1))
+		return false;
+	out->opacity = pbr->base_color_factor[3];
 	for (int i = 0; i < 3; i++)
 	{
 		float value = pbr->base_color_factor[i];
@@ -139,29 +179,41 @@ static bool append_primitive(const cgltf_data *data, const cgltf_primitive *src,
 {
 	const cgltf_accessor *pos = cgltf_find_accessor(src,cgltf_attribute_type_position,0);
 	const cgltf_accessor *uv = cgltf_find_accessor(src,cgltf_attribute_type_texcoord,0);
+	const cgltf_accessor *normal = cgltf_find_accessor(src,cgltf_attribute_type_normal,0);
+	const cgltf_accessor *light = cgltf_find_accessor(src,cgltf_attribute_type_texcoord,1);
 	struct chupa_primitive3 *p = &scene->primitives[scene->primitive_count];
 	if (!pos || pos->type != cgltf_type_vec3 || pos->component_type != cgltf_component_type_r_32f ||
+		(normal && (normal->type != cgltf_type_vec3 || normal->count != pos->count)) ||
 		(uv && (uv->type != cgltf_type_vec2 || uv->count != pos->count)) ||
-		!material(data, src->material, &p->material) || (p->material.texture && !uv))
+		!material(data, src->material, &p->material) || (p->material.reflection && !normal) || ((p->material.texture || p->material.emission || p->material.specular ||
+		p->material.layers[0] || p->material.layers[1]) && !uv) ||
+		(p->material.lightmap && (!light || light->type != cgltf_type_vec2 || light->count != pos->count)))
 		return false;
 	p->first = scene->mesh.count;
 	p->count = src->indices ? src->indices->count : pos->count;
 	for (size_t i = 0; i < p->count; i++)
 	{
 		size_t index = src->indices ? cgltf_accessor_read_index(src->indices,i) : i;
-		float xyz[3], st[2] = {0};
-		if (index >= pos->count || !cgltf_accessor_read_float(pos,index,xyz,3) ||
+		float xyz[3], st[2] = {0}, lm[2] = {0}, n[3] = {0};
+		if (index >= pos->count)
+			return false;
+		if (normal && !cgltf_accessor_read_float(normal,index,n,3))
+			return false;
+		if (p->material.lightmap && (!cgltf_accessor_read_float(light,index,lm,2) ||
+			!isfinite(lm[0]) || !isfinite(lm[1])))
+			return false;
+		if (!cgltf_accessor_read_float(pos,index,xyz,3) ||
 			(uv && !cgltf_accessor_read_float(uv,index,st,2)) || !isfinite(st[0]) || !isfinite(st[1]))
 			return false;
 		for (int axis = 0; axis < 3; axis++)
 		{
-			if (!isfinite(xyz[axis]))
+			if (!isfinite(xyz[axis]) || !isfinite(n[axis]))
 				return false;
 			if (!i || xyz[axis] < p->bounds.min[axis]) p->bounds.min[axis] = xyz[axis];
 			if (!i || xyz[axis] > p->bounds.max[axis]) p->bounds.max[axis] = xyz[axis];
 		}
 		scene->mesh.vertices[scene->mesh.count++] = (struct chupa_vertex3){
-			{xyz[0],xyz[1],xyz[2]}, st[0], st[1], 0xffffff};
+			{xyz[0],xyz[1],xyz[2]}, st[0], st[1], 0xffffff, lm[0], lm[1], {n[0],n[1],n[2]}};
 	}
 	scene->primitive_count++;
 	return true;
@@ -299,7 +351,7 @@ const char *chupa_glb_load_motion(const char *path, struct chupa_scene3 *out, st
 	error = "invalid or oversized image (embedded PNG/JPEG only)";
 	if (!load_images(data,out))
 		goto done;
-	error = "unsupported mesh or material (opaque triangles, UV0 only)";
+	error = "unsupported mesh or material (triangles, UV0 and optional lightmap UV1)";
 	first = calloc(data->meshes_count,sizeof(*first));
 	if (!first || !load_meshes(data,first,out))
 		goto done;
@@ -322,5 +374,62 @@ done:
 /* Keep the single-header implementations out of the editor's C preamble. */
 #define CGLTF_IMPLEMENTATION
 #include "vendor/cgltf/cgltf.h"
+
+/* The optional surface extension is a flat object of bounded numerical arrays.
+ * Use the tokenizer bundled with cgltf, with no extra allocations. */
+static bool load_surface(const char *json, size_t images, struct chupa_material3 *out)
+{
+	struct chupa_surface3 *surface = &out->surface;
+	struct field { const char *name; float *values; int count; size_t *texture; } fields[] = {
+		{"fog",surface->fog,6,NULL}, {"motion",surface->motion,3,NULL},
+		{"sky",&surface->sky,1,NULL}, {"reflection",surface->reflection,7,&out->reflection},
+		{"layer1",surface->layers[0],6,&out->layers[0]}, {"layer2",surface->layers[1],6,&out->layers[1]},
+	};
+	if (!json || strlen(json) > 2048)
+		return false;
+	jsmn_parser parser;
+	jsmntok_t tokens[64];
+	jsmn_init(&parser);
+	int count = jsmn_parse(&parser,json,strlen(json),tokens,64);
+	if (count < 1 || tokens[0].type != JSMN_OBJECT)
+		return false;
+	unsigned seen = 0;
+	for (int t = 1; t < count;)
+	{
+		if (t+1 >= count || tokens[t].type != JSMN_STRING || tokens[t+1].type != JSMN_ARRAY)
+			return false;
+		size_t k = 0;
+		const size_t limit = sizeof(fields)/sizeof(fields[0]);
+		while (k < limit && cgltf_json_strcmp(&tokens[t],(const uint8_t *)json,fields[k].name))
+			k++;
+		if (k == limit || (seen & (1u << k)))
+			return false;
+		seen |= 1u << k;
+		struct field field = fields[k];
+		int length = field.count + (field.texture != NULL);
+		if (tokens[t+1].size != length || t+2+length > count)
+			return false;
+		t += 2;
+		for (int i = 0; i < length; i++, t++)
+		{
+			if (tokens[t].type != JSMN_PRIMITIVE)
+				return false;
+			char *end = NULL;
+			float value = strtof(json+tokens[t].start,&end);
+			if (end != json+tokens[t].end || !isfinite(value) || fabsf(value) > 1000000)
+				return false;
+			if (field.texture && !i)
+			{
+				if (value < 0 || value >= images || floorf(value) != value)
+					return false;
+				*field.texture = 1 + (size_t)value;
+			}
+			else
+				field.values[i-(field.texture != NULL)] = value;
+		}
+	}
+	return (surface->sky == 0 || surface->sky == 1) && surface->fog[5] >= 0 &&
+		surface->fog[5] <= 1 && (!surface->fog[5] || surface->fog[4] > surface->fog[3]);
+}
 #define STB_IMAGE_IMPLEMENTATION
 #include <stb_image.h>

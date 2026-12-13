@@ -95,8 +95,40 @@ def fixture(path, invalid=None, animated=False):
         doc['bufferViews'][2]['byteLength'] = 8
     elif invalid == 'cycle':
         doc['nodes'][1]['children'] = [0]
-    elif invalid == 'alpha':
-        doc['materials'][0]['alphaMode'] = 'BLEND'
+    elif invalid in ('mask', 'blend', 'emission'):
+        mat = doc['materials'][0]
+        mat['pbrMetallicRoughness']['baseColorFactor'][3] = 0.25
+        if invalid == 'emission':
+            mat.update(emissiveFactor=[0.5, 0, 0], emissiveTexture={'index': 0})
+        else:
+            mat['alphaMode'] = invalid.upper()
+    elif invalid in ('lightmap', 'missing_uv1'):
+        doc['extensionsUsed'] = ['CHUPA_lightmap']
+        doc['materials'][0].update(alphaMode='BLEND', extensions={'CHUPA_lightmap': {}},
+                                   occlusionTexture={'index': 0, 'texCoord': 1})
+        if invalid == 'lightmap':
+            doc['meshes'][0]['primitives'][0]['attributes']['TEXCOORD_1'] = 1
+    elif invalid in ('fog', 'reflection', 'layer', 'bad_fog', 'bad_layer', 'bad_motion'):
+        doc['extensionsUsed'] = ['CHUPA_surface']
+        fx = {'fog': [0, 1, 0, 0, 1, 1]}
+        if invalid == 'reflection':
+            # Constant normal and constant atlas make the expected contribution independent of UV.
+            binary += b'\0' * (-len(binary) % 4)
+            doc['bufferViews'].append({'buffer': 0, 'byteOffset': len(binary), 'byteLength': 48})
+            binary += struct.pack('<3f', 0, 0, 1) * 4
+            doc['accessors'].append({'bufferView': 3, 'componentType': 5126, 'count': 4, 'type': 'VEC3'})
+            doc['meshes'][0]['primitives'][0]['attributes']['NORMAL'] = 3
+            doc['buffers'][0]['byteLength'] = len(binary)
+            fx = {'reflection': [0, 0.5, 0, 0, 0.5, 0, 0, 0]}
+        elif invalid == 'layer':
+            fx = {'motion': [0.1, -0.3, 1], 'layer1': [0, 2, 2, 0, 0, 0, 0]}
+        elif invalid == 'bad_fog':
+            fx = {'fog': [0, 0, 0, 5, 3, 1]}
+        elif invalid == 'bad_layer':
+            fx = {'layer1': [1, 2, 2, 0, 0, 0, 0]}
+        elif invalid == 'bad_motion':
+            fx = {'motion': [0, 1]}
+        doc['materials'][0]['extensions'] = {'CHUPA_surface': fx}
     if animated:
         binary = add_skin(doc, binary, invalid)
     header = json.dumps(doc).encode()
@@ -134,7 +166,10 @@ def test_glb(tmp_path):
     path = tmp_path / 'scene.glb'
     fixture(path)
     subprocess.run([test, path], check=True, timeout=10)
-    for bad in ('index', 'bounds', 'external', 'image', 'cycle', 'alpha'):
+    fixture(path, 'lightmap')
+    subprocess.run([test, path, 'lightmap'], check=True, timeout=10)
+    for bad in ('index', 'bounds', 'external', 'image', 'cycle', 'missing_uv1',
+                'bad_layer', 'bad_fog', 'bad_motion'):
         fixture(path, bad)
         subprocess.run([test, path, 'reject'], check=True, timeout=10)
     path.write_bytes(b'glTF')
@@ -153,6 +188,20 @@ def test_glb_gpu(tmp_path):
     rgb = list(map(int, result.stdout.split('center RGB ')[1].split()))
     assert len(rgb) == 3 and all(abs(a - b) <= 2 for a, b in zip(rgb, [188, 128, 64], strict=True))
 
+
+    # The 1x1 lightmap multiplies the diffuse sample in linear space.
+    samples = {}
+    for mode in ('lightmap', 'mask', 'blend', 'emission', 'fog', 'reflection', 'layer'):
+        fixture(path, mode)
+        result = subprocess.run([ROOT / 'build/room_demo/chupa-room', '--glb-smoke', path], cwd=tmp_path,
+                                check=True, capture_output=True, text=True, timeout=30)
+        samples[mode] = list(map(int, result.stdout.split('center RGB ')[1].split()))
+    assert all(abs(a-b) <= 2 for a,b in zip(samples['lightmap'], [188,61,9], strict=True))
+    assert samples['mask'][0] < samples['blend'][0] < rgb[0]
+    assert samples['emission'][0] >= 253
+    assert samples['fog'] == [0, 255, 0]
+    assert samples['reflection'][0] >= 253
+    assert samples['layer'] == samples['lightmap']
 
     fixture(path, animated=True)
     command = [ROOT / 'build/room_demo/chupa-room', '--glb-smoke', path, '--clip']

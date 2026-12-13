@@ -2,6 +2,7 @@
 import argparse
 import io
 import json
+import math
 import re
 import struct
 from pathlib import Path
@@ -16,7 +17,7 @@ else:
 
 
 def object_file(root, name):
-    if not re.fullmatch(r'objects/[0-9a-f]{2}/[0-9a-f]{64}\.(png|glb)', name):
+    if not re.fullmatch(r'objects/[0-9a-f]{2}/[0-9a-f]{64}\.(png|glb|json)', name):
         raise ValueError('invalid object name')
     return root / name
 
@@ -123,9 +124,9 @@ def model_shader(root, out, mat, attrs):
         if specular.getbbox():
             spec = Image.new('RGBA', base.size, 'white')
             spec.putalpha(specular)
-            mat['extensions'] = {'KHR_materials_specular': {'specularTexture': texture(out, spec)}}
+            mat.setdefault('extensions', {})['KHR_materials_specular'] = {'specularTexture': texture(out, spec)}
             pbr['roughnessFactor'] = 0.42
-            out.doc['extensionsUsed'] = ['KHR_materials_specular']
+            extension(out, 'KHR_materials_specular')
         glow = masks.getchannel('G')
         if glow.getbbox():
             emission = Image.composite(base, Image.new('RGBA', base.size, 'black'), glow)
@@ -137,12 +138,107 @@ def model_shader(root, out, mat, attrs):
         pbr['baseColorTexture'] = texture(out, detail_color(base, detail, maps, masks))
 
 
+def extension(out, name):
+    used = out.doc.setdefault('extensionsUsed', [])
+    if name not in used:
+        used.append(name)
+
+
+def transparent(out, mat, kind, attrs):
+    mat['alphaMode'] = 'BLEND'
+    pbr = mat['pbrMetallicRoughness']
+    if kind in ('sgla', 'swat'):
+        pbr['baseColorFactor'] = [1, 1, 1, 0.35]
+        pbr['roughnessFactor'] = 0.1
+    if kind in ('smet', 'spla') and 'baseColorTexture' in pbr:
+        mat['emissiveTexture'] = pbr['baseColorTexture']
+        mat['emissiveFactor'] = [1, 1, 1]
+    if kind in ('schi', 'sotr'):
+        key = 'chicago_shader' if kind == 'schi' else 'generic_transparent_shader'
+        if attrs[key]['framebuffer_blend_function']['name'] == 'add':
+            extension(out, 'CHUPA_additive')
+            mat.setdefault('extensions', {})['CHUPA_additive'] = {}
+
+
+def motion(stage):
+    def rate(axis):
+        curve = stage.get(axis + '_animation', {})
+        if curve.get('function', {}).get('name') != 'slide' or not curve['period']:
+            return 0
+        return curve['scale']/curve['period']
+    return [rate('u'), rate('v'), math.radians(rate('rotation'))]
+
+
+def surface(out, mat, key, values):
+    extension(out, 'CHUPA_surface')
+    mat.setdefault('extensions', {}).setdefault('CHUPA_surface', {})[key] = values
+
+
+def cube_atlas(root, ref):
+    # Xbox stores +X,+Y,-X,-Y,+Z,-Z. The exporter maps (x,y,z) to
+    # (x,z,-y), and glb_basis makes that (y,x,z) in engine space.
+    # Swap the face axes and transform the in-face UVs as well.
+    info = ref['images'][0]
+    w, h = info['width'], info['height']
+    atlas = Image.new('RGB', (3*w, 2*h))
+    if w != h:
+        raise ValueError('expected square cube faces')
+    for i, face in enumerate((1,3,0,2,4,5)):
+        with Image.open(object_file(root, info['files'][face])) as src:
+            transform = Image.Transpose.TRANSPOSE if i == 5 else Image.Transpose.TRANSVERSE
+            atlas.paste(src.transpose(transform), ((i%3)*w, (i//3)*h))
+    return atlas
+
+
+def effects(root, out, mat, params, atlases):
+    kind = params['class']
+    attrs = params['parameters'][kind+'_attrs']
+    stage = attrs.get('texture_scrolling', {})
+    if kind in ('schi','sotr') and attrs['maps']:
+        stage = attrs['maps'][0]
+    rates = motion(stage)
+    if any(rates):
+        surface(out, mat, 'motion', rates)
+    if kind == 'schi':
+        # Base UV0 already includes stage zero's scale. Retain independent
+        # scrolling for multiply/add stages (clouds and star layers).
+        for i, layer in enumerate(attrs['maps'][1:3]):
+            operation = attrs['maps'][i]['color_function']['name']
+            if operation not in ('multiply', 'add') or not layer['bitmap']:
+                break
+            layer_texture = texture(out, image(root, layer['bitmap']))['index']
+            scale = [(layer['map_'+axis+'_scale'] or 1)/(stage['map_'+axis+'_scale'] or 1)
+                     for axis in ('u','v')]
+            alpha = attrs['maps'][i]['alpha_function']['name']
+            surface(out, mat, f'layer{i+1}', [out.doc['textures'][layer_texture]['source'], *scale,
+                    *motion(layer)[:2], int(operation == 'add'), int(alpha == 'multiply')])
+    reflection = attrs.get('reflection') or attrs.get('reflection_properties') or attrs.get('water_shader')
+    if not reflection:
+        return
+    ref = reflection.get('cube_map') or reflection.get('map') or reflection.get('reflection_map')
+    if not ref or ref['images'][0]['type'] != 'cube':
+        return
+    colors = []
+    for angle in ('perpendicular', 'parallel'):
+        tint = reflection.get(angle+'_tint_color', {})
+        colors.extend(reflection[angle+'_brightness']*tint.get(k,1) for k in 'rgb')
+    if not any(colors):
+        return
+    key = tuple(ref['images'][0]['files'])
+    if key not in atlases:
+        tex = texture(out, cube_atlas(root, ref))['index']
+        atlases[key] = out.doc['textures'][tex]['source']
+    mask = int(kind == 'senv' and attrs['environment_shader']['type']['name'] == 'normal')
+    surface(out, mat, 'reflection', [atlases[key], *colors, mask])
+
+
 def shade(root, out):
+    atlases = {}
     for mat in out.doc['materials']:
         params = mat['extras']['halo']
+        effects(root, out, mat, params, atlases)
         kind = params['class']
         attrs = params['parameters'][kind + '_attrs']
-        pbr = mat['pbrMetallicRoughness']
         if kind == 'soso':
             model_shader(root, out, mat, attrs)
         elif kind == 'senv':
@@ -150,17 +246,11 @@ def shade(root, out):
             if bump and bump['images'][0]['format'] == 17:
                 mat['normalTexture'] = texture(out, image(root, bump))
         else:
-            mat['alphaMode'] = 'BLEND'
-            if kind in ('sgla', 'swat'):
-                pbr['baseColorFactor'] = [1, 1, 1, 0.35]
-                pbr['roughnessFactor'] = 0.1
-            if kind in ('smet', 'spla') and 'baseColorTexture' in pbr:
-                mat['emissiveTexture'] = pbr['baseColorTexture']
-                mat['emissiveFactor'] = [1, 1, 1]
+            transparent(out, mat, kind, attrs)
 
 
-def export(root, *, opaque=False):
-    dest = root / ('animated' if opaque else 'previews')
+def export(root, *, opaque=False, output=None):
+    dest = output or root / ('animated' if opaque else 'previews')
     dest.mkdir()
     catalog = {}
     for index in sorted(root.glob('*.map.json')):
@@ -202,5 +292,6 @@ if __name__ == '__main__':
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('library', type=Path)
     parser.add_argument('--opaque', action='store_true', help='only matched rigs, using engine-compatible materials')
+    parser.add_argument('--output', type=Path, help='new directory for previews')
     args = parser.parse_args()
-    export(args.library, opaque=args.opaque)
+    export(args.library, opaque=args.opaque, output=args.output)

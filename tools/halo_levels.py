@@ -1,0 +1,296 @@
+"""Convert static Xbox BSP render sections using an existing halo_maps visual library."""
+import argparse
+import hashlib
+import json
+import struct
+from pathlib import Path
+
+import numpy as np
+from PIL import Image
+
+if __package__:
+    from . import halo_environment as environment_fx
+    from . import halo_glb as glb
+    from . import halo_maps, halo_preview
+else:
+    import halo_environment as environment_fx
+    import halo_glb as glb
+    import halo_maps
+    import halo_preview
+
+
+def tiled(root, ref, size, scale, rescale=False):
+    source = halo_preview.image(root, ref)
+    w, h = size
+    u = scale * (w/source.width if rescale else 1)
+    v = scale * (h/source.height if rescale else 1)
+    # Prefilter frequencies above the resolution of the baked diffuse texture.
+    source = source.resize((max(1, min(source.width, round(w/max(abs(u), .001)))),
+                            max(1, min(source.height, round(h/max(abs(v), .001))))), Image.Resampling.BOX)
+    x = (((np.arange(w)+.5)*u/w % 1)*source.width).astype(int)
+    y = (((np.arange(h)+.5)*v/h % 1)*source.height).astype(int)
+    return np.asarray(source, dtype=np.float32)[y[:,None], x]/255
+
+
+def combine(base, layer, function):
+    if function == 'double_biased_multiply':
+        return np.clip(2*base*layer, 0, 1)
+    if function == 'multiply':
+        return base*layer
+    if function == 'double_biased_add':
+        return np.clip(base+2*layer-1, 0, 1)
+    raise ValueError(f'unknown detail function {function}')
+
+
+def color_image(values):
+    return Image.fromarray(np.rint(np.clip(values, 0, 1)*255).astype(np.uint8))
+
+
+def environment(root, out, mat, attrs):
+    diffuse = attrs['diffuse']
+    shader = attrs['environment_shader']
+    if 'alpha_tested' in shader['flags']['enabled']:
+        mat.update(alphaMode='MASK', alphaCutoff=0.5)
+    if diffuse['base_map']:
+        image = halo_preview.image(root, diffuse['base_map'])
+        base = np.asarray(image, dtype=np.float32)/255
+        rgb = base[..., :3]
+        rescale = 'rescale_detail_maps' in diffuse['diffuse_flags']['enabled']
+        layers = {}
+        for slot in ('primary', 'secondary', 'micro'):
+            key = slot + '_detail_map'
+            if diffuse[key]:
+                layers[slot] = tiled(root, diffuse[key], image.size, diffuse[key+'_scale'], rescale)
+        # rasterizer_xbox_environment.c: blended terrain selects by base alpha;
+        # normal materials select by the second detail texture's alpha.
+        if 'primary' in layers or 'secondary' in layers:
+            detail = layers['primary'] if 'primary' in layers else layers['secondary']
+            if 'secondary' in layers and 'primary' in layers:
+                other = layers['secondary']
+                weight = (other if shader['type']['name']=='normal' else base)[..., 3:4]
+                detail = weight*detail + (1-weight)*other
+            rgb = combine(rgb, detail[..., :3], diffuse['detail_map_function']['name'])
+        if 'micro' in layers:
+            rgb = combine(rgb, layers['micro'][..., :3], diffuse['micro_detail_map_function']['name'])
+        baked = color_image(rgb)
+        baked.putalpha(image.getchannel('A'))
+        mat['pbrMetallicRoughness']['baseColorTexture'] = halo_preview.texture(out, baked)
+    glow = attrs['self_illumination']
+    if glow['map']:
+        masks = halo_preview.image(root, glow['map'])
+        colors = np.array([[glow[k+'_on_color'][c] for c in 'rgb']
+                           for k in ('primary','secondary','plasma')], dtype=np.float32)
+        values = np.asarray(masks, dtype=np.float32)[..., :3] @ colors / 255
+        mat['emissiveTexture'] = halo_preview.texture(out, color_image(values))
+        mat['emissiveFactor'] = [1,1,1]
+
+
+def vectors(bits):
+    # Halo's signed 11:11:10 normals use one's complement, not two's complement.
+    def component(shift, sign):
+        x = bits >> shift
+        return (x & (sign-1))/(sign-1) - ((x & sign) != 0)
+    xyz = np.column_stack((component(0,1024), component(22,512), -component(11,1024)))
+    lengths = np.linalg.norm(xyz, axis=1)
+    if np.any(lengths == 0):
+        raise ValueError('zero BSP normal')
+    return xyz / lengths[:,None]
+
+
+class Section:
+    def __init__(self, cache, reference, rows, root):
+        start, size, magic = struct.unpack_from('<III', cache.data, reference)
+        if size < 24 or start+size > len(cache.data) or cache.data[start+20:start+24] != b'psbs':
+            raise ValueError('invalid BSP header')
+        self.raw = memoryview(cache.data)[start:start+size]
+        self.magic = magic
+        self.root = root
+        self.rows = rows
+        self.out = glb.Glb()
+        self.materials = {}
+        self.shaders = {}
+        self.lightmaps = {}
+        self.atlases = {}
+        self.sky = None
+        self.fog = None
+        self.triangles = 0
+
+    def u32(self, offset):
+        return struct.unpack_from('<I', self.raw, offset)[0]
+
+    def pointer(self, offset, size):
+        start = self.u32(offset)-self.magic
+        if start < 0 or start+size > len(self.raw):
+            raise ValueError('BSP pointer outside section')
+        return start
+
+    def records(self, offset, stride):
+        size = self.u32(offset)*stride
+        first = self.pointer(offset+4, size) if size else 0
+        return range(first, first+size, stride)
+
+    def texture(self, filename):
+        data = halo_preview.object_file(self.root, filename).read_bytes()
+        source = self.out.add('images', {'mimeType': 'image/png', 'bufferView': self.out.view(data)})
+        return self.out.add('textures', {'source': source})
+
+    def atmosphere(self, cache, scenario):
+        skies = cache.array(scenario+48, 16)
+        if not skies:
+            return
+        p = self.pointer(0, 648)
+        selected = environment_fx.dominant_sky(self.raw, self.records(p+308,104))
+        slot = cache.u32(skies[selected or 0]+12) & 65535
+        if slot == 65535:
+            return
+        kind, _, sky = cache.tags[slot]
+        if kind != 'sky ' or sky < 0:
+            raise ValueError('invalid sky reference')
+        model = cache.u32(sky+12) & 65535
+        if selected is not None and model != 65535:
+            self.sky = self.rows[model]['file']
+        fog = sky + (88 if selected is not None else 120)
+        color = struct.unpack_from('<3f', cache.data, fog)
+        density, start, end = struct.unpack_from('<3f', cache.data, fog+20)
+        if density > 0 and end > start:
+            self.fog = [*color, start*glb.METERS, end*glb.METERS, density]
+
+    def shader(self, index):
+        row = self.rows[index]
+        path = row['file']
+        if not path.endswith('.json'):
+            raise ValueError('invalid shader reference')
+        try:
+            params = json.loads(halo_preview.object_file(self.root, path).read_bytes())
+        except (ValueError, OSError) as exc:
+            raise ValueError(f'cannot load {path}') from exc
+        kind = params['class']
+        attrs = params['parameters'][kind+'_attrs']
+        pbr: dict = {'metallicFactor': 0, 'roughnessFactor': 1}
+        mat = {'name': row['path'], 'doubleSided': True, 'pbrMetallicRoughness': pbr,
+               'extras': {'shader': path, 'class': kind}}
+        if kind == 'senv':
+            environment(self.root, self.out, mat, attrs)
+        else:
+            if params['preview']:
+                pbr['baseColorTexture'] = {'index': self.texture(params['preview'])}
+            halo_preview.transparent(self.out, mat, kind, attrs)
+        halo_preview.effects(self.root, self.out, mat, params, self.atlases)
+        if self.fog:
+            halo_preview.surface(self.out, mat, 'fog', self.fog)
+        return mat, params['scale']
+
+    def material(self, shader, lightmap):
+        key = shader, lightmap
+        if key not in self.materials:
+            if shader not in self.shaders:
+                self.shaders[shader] = self.shader(shader)
+            source, scale = self.shaders[shader]
+            mat = source.copy()
+            if lightmap:
+                if lightmap not in self.lightmaps:
+                    self.lightmaps[lightmap] = self.texture(lightmap)
+                mat['occlusionTexture'] = {'index': self.lightmaps[lightmap], 'texCoord': 1}
+                mat['extensions'] = {**source.get('extensions', {}), 'CHUPA_lightmap': {}}
+                halo_preview.extension(self.out, 'CHUPA_lightmap')
+            self.materials[key] = self.out.add('materials', mat), scale
+        return self.materials[key]
+
+    def primitive(self, m, surfaces, lightmap):
+        first, count = struct.unpack_from('<II', self.raw, m+20)
+        n = self.u32(m+180)
+        if not 0 < n <= 65535 or not count or first+count > len(surfaces):
+            raise ValueError('invalid BSP draw range')
+        # Xbox stores descriptor pointers, then pointers into the BSP-local address space.
+        start = self.pointer(self.pointer(m+192, 8)+4, n*32)
+        verts = np.frombuffer(self.raw, dtype='<3f4,<3u4,<2f4', count=n, offset=start)
+        pos = verts['f0'][:,[0,2,1]] * [glb.METERS, glb.METERS, -glb.METERS]
+        normals = vectors(verts['f1'][:,0])
+        faces = np.frombuffer(self.raw, '<u2', count=count*3, offset=surfaces[first]).reshape(-1,3)
+        if faces.max() >= n:
+            raise ValueError('BSP triangle index outside material')
+        material, scale = self.material(self.u32(m+12) & 65535, lightmap)
+        attrs = {'POSITION': self.out.accessor(pos, 'VEC3', bounds=True),
+                 'NORMAL': self.out.accessor(normals, 'VEC3'),
+                 'TEXCOORD_0': self.out.accessor(verts['f2'] * [x or 1 for x in scale], 'VEC2')}
+        if lightmap:
+            if self.u32(m+200) != n:
+                raise ValueError('inconsistent BSP lightmap stream')
+            offset = self.pointer(self.pointer(m+212, 8)+4, n*8)
+            light = np.frombuffer(self.raw, '<i2', count=n*4, offset=offset).reshape(n,4)
+            attrs['TEXCOORD_1'] = self.out.accessor(light[:,2:]/32767, 'VEC2')
+        self.triangles += count
+        indices = self.out.accessor(faces[:,[0,2,1]].ravel(), 'SCALAR', integer=True)
+        return {'attributes': attrs, 'indices': indices, 'material': material}
+
+    def build(self):
+        p = self.pointer(0, 648)
+        surfaces = self.records(p+248, 6)
+        primitives = self.out.doc['meshes'][0]['primitives']
+        for group in self.records(p+260, 32):
+            index = struct.unpack_from('<h', self.raw, group)[0]
+            lightmap = None
+            if index >= 0:
+                bitmap = self.rows[self.u32(p+12) & 65535]
+                lightmap = bitmap['images'][index]['files'][0]
+            for m in self.records(group+20, 256):
+                primitives.append(self.primitive(m, surfaces, lightmap))
+        if self.triangles != len(surfaces):
+            raise ValueError('BSP surface count mismatch')
+        if not primitives:
+            return None  # d40_space is a real, empty section.
+        if self.sky:
+            environment_fx.append_sky(self.root, self.out, self.sky)
+        self.out.add('nodes', {'mesh': 0})
+        self.out.doc['scenes'][0]['nodes'] = [0]
+        return self.out.finish()
+
+
+def read_index(path):
+    try:
+        return json.loads(path.read_bytes())
+    except (OSError, ValueError) as exc:
+        raise ValueError(f'cannot read visual index: {path}') from exc
+
+
+def export(root, output):
+    root, output = root.resolve(), output.resolve()
+    if output.is_relative_to(root):
+        raise ValueError('use a new directory outside the visual library')
+    manifest = read_index(root/'manifest.json')
+    output.mkdir(parents=True)
+    catalog = []
+    for source in sorted((root/'source').glob('*.map')):
+        packed = source.read_bytes()
+        if hashlib.sha256(packed).hexdigest() != manifest[source.name]['sha256']:
+            raise ValueError(f'map checksum mismatch: {source.name}')
+        cache = halo_maps.Cache(packed)
+        rows = read_index(root/(source.name+'.json'))
+        # Only the BSP directory is needed. Do not export scenario/gameplay data.
+        scenario = next(p for k, _, p in cache.tags if k == 'scnr')
+        for i, ref in enumerate(cache.array(scenario+1444, 32)):
+            slot = cache.u32(ref+28) & 65535
+            if rows[slot]['type'] != 'sbsp':
+                raise ValueError('invalid BSP tag')
+            section = Section(cache, ref, rows, root)
+            section.atmosphere(cache, scenario)
+            filename = f'{source.stem}-{i:02}.glb'
+            data = section.build()
+            if data is None:
+                catalog.append({'map': source.name, 'path': rows[slot]['path'], 'triangles': 0, 'lightmaps': 0})
+                continue
+            with (output/filename).open('xb') as stream:
+                stream.write(data)
+            catalog.append({'map': source.name, 'path': rows[slot]['path'], 'file': filename,
+                            'triangles': section.triangles, 'lightmaps': len(section.lightmaps),
+                            'sky': section.sky, 'fog': section.fog, 'reflections': len(section.atlases)})
+            print(filename, section.triangles, flush=True)
+    (output/'index.json').write_bytes(halo_maps.visuals.encode(catalog))
+
+
+if __name__ == '__main__':
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument('library', type=Path)
+    parser.add_argument('output', type=Path)
+    args = parser.parse_args()
+    export(args.library, args.output)

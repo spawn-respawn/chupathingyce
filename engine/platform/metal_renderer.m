@@ -5,33 +5,106 @@
 #include <string.h>
 
 extern SDL_Window *chupa_host_window(struct chupa_host *host);
-_Static_assert(sizeof(struct chupa_vertex3) == 24 && offsetof(struct chupa_vertex3, rgb) == 20,
+_Static_assert(sizeof(struct chupa_vertex3) == 44 && offsetof(struct chupa_vertex3, rgb) == 20,
 	"Metal packed vertex layout");
 
 _Static_assert(sizeof(struct chupa_influence) == 20 && offsetof(struct chupa_influence,weight) == 4,
 	"Metal influence layout");
 _Static_assert(sizeof(struct chupa_matrix4)*CHUPA_JOINT_LIMIT < 4096, "inline Metal palette limit");
 
+_Static_assert(sizeof(struct chupa_surface3) == 29*sizeof(float), "Metal surface layout");
+
 static NSString *const shaders =
-	@"#include <metal_stdlib>\nusing namespace metal;\n"
-	"struct Vertex { packed_float3 position; float u,v; uint rgb; };\n"
-	"struct Raster { float4 position [[position]]; float2 uv; float3 tint; };\n"
+	@"#include <metal_stdlib>\n"
+	"using namespace metal;\n"
+	"struct Vertex { packed_float3 position; float u,v; uint rgb; float lu,lv; packed_float3 normal; };\n"
+	"struct Raster { float4 position [[position]]; float2 uv; float3 tint; float2 lm; float3 ray, normal; };\n"
 	"struct Influence { uchar4 joint; float weight[4]; };\n"
-	"Raster emit_vertex(Vertex v, float4 position, float3 color) {\n"
-	" uint c = v.rgb; float3 tint = float3((c>>16)&255, (c>>8)&255, c&255) / 255.0;\n"
-	" return {position, float2(v.u,v.v), tint * color}; }\n"
-	"vertex Raster project(uint index [[vertex_id]], const device Vertex *vertices [[buffer(0)]],"
-	" constant float4x4 &matrix [[buffer(1)]], constant packed_float3 &color [[buffer(2)]]) {\n"
-	" Vertex v = vertices[index]; return emit_vertex(v,matrix*float4(float3(v.position),1),float3(color)); }\n"
-	"vertex Raster skin(uint index [[vertex_id]], const device Vertex *vertices [[buffer(0)]],"
-	" constant float4x4 &matrix [[buffer(1)]], constant packed_float3 &color [[buffer(2)]],"
-	" const device Influence *weights [[buffer(3)]], constant float4x4 *palette [[buffer(4)]]) {\n"
-	" Vertex v = vertices[index]; Influence w = weights[index]; float4 p = float4(float3(v.position),1);\n"
-	" float4 deformed = 0; for (uint i=0; i<4; ++i) deformed += w.weight[i]*(palette[w.joint[i]]*p);\n"
-	" return emit_vertex(v,matrix*deformed,float3(color)); }\n"
-	"fragment float4 shade(Raster in [[stage_in]], texture2d<float> tiles [[texture(0)]]) {\n"
-	" constexpr sampler s(address::repeat, filter::linear);\n"
-	" return tiles.sample(s,in.uv) * float4(in.tint,1); }";
+	"struct Surface { float fog[6], motion[3], reflection[7], layers[2][6], sky; };\n"
+	"Raster emit_vertex(Vertex v, float4 position, float3 normal, float3 color,\n"
+	"                   float4x4 clip, float4x4 relative, float sky) {\n"
+	"    uint c = v.rgb;\n"
+	"    float3 tint = float3((c>>16)&255, (c>>8)&255, c&255) / 255.0;\n"
+	"    float4 projected = clip * position;\n"
+	"    if (sky > 0) projected.z = projected.w * 0.99999;\n"
+	"    float3 a = relative[0].xyz, b = relative[1].xyz, d = relative[2].xyz;\n"
+	"    float3x3 cofactor(cross(b,d),cross(d,a),cross(a,b));\n"
+	"    return {projected, float2(v.u,v.v), tint*color, float2(v.lu,v.lv),\n"
+	"            (relative*position).xyz, cofactor*normal};\n"
+	"}\n"
+	"vertex Raster project(uint index [[vertex_id]], const device Vertex *vertices [[buffer(0)]],\n"
+	"    constant float4x4 &clip [[buffer(1)]], constant packed_float3 &color [[buffer(2)]],\n"
+	"    constant float4x4 &relative [[buffer(5)]], constant float &sky [[buffer(6)]]) {\n"
+	"    Vertex v = vertices[index];\n"
+	"    return emit_vertex(v,float4(float3(v.position),1),float3(v.normal),float3(color),clip,relative,sky);\n"
+	"}\n"
+	"vertex Raster skin(uint index [[vertex_id]], const device Vertex *vertices [[buffer(0)]],\n"
+	"    constant float4x4 &clip [[buffer(1)]], constant packed_float3 &color [[buffer(2)]],\n"
+	"    const device Influence *weights [[buffer(3)]], constant float4x4 *palette [[buffer(4)]],\n"
+	"    constant float4x4 &relative [[buffer(5)]], constant float &sky [[buffer(6)]]) {\n"
+	"    Vertex v = vertices[index]; Influence w = weights[index];\n"
+	"    float4 p = float4(float3(v.position),1), n = float4(float3(v.normal),0);\n"
+	"    float4 deformed = 0; float3 normal = 0;\n"
+	"    for (uint i=0; i<4; ++i) {\n"
+	"        deformed += w.weight[i]*(palette[w.joint[i]]*p);\n"
+	"        normal += w.weight[i]*(palette[w.joint[i]]*n).xyz;\n"
+	"    }\n"
+	"    return emit_vertex(v,deformed,normal,float3(color),clip,relative,sky);\n"
+	"}\n"
+	"float2 atlas_uv(float3 r, float width) {\n"
+	"    float3 a = abs(r); float2 uv; uint face;\n"
+	"    if (a.x >= max(a.y,a.z)) {\n"
+	"        face = r.x>0 ? 0 : 1;\n"
+	"        uv = float2(r.x>0 ? -r.z : r.z,-r.y)/a.x;\n"
+	"    } else if (a.y >= a.z) {\n"
+	"        face = r.y>0 ? 2 : 3;\n"
+	"        uv = float2(r.x,r.y>0 ? r.z : -r.z)/a.y;\n"
+	"    } else {\n"
+	"        face = r.z>0 ? 4 : 5;\n"
+	"        uv = float2(r.z>0 ? r.x : -r.x,-r.y)/a.z;\n"
+	"    }\n"
+	"    float pad = 1.5/width;\n"
+	"    return (float2(face%3,face/3)+clamp(uv*.5+.5,pad,1.0-pad))/float2(3,2);\n"
+	"}\n"
+	"float4 layer(float4 base, float2 uv, float time, texture2d<float> map, constant float *p) {\n"
+	"    constexpr sampler s(address::repeat, filter::linear, mip_filter::linear);\n"
+	"    float4 sample = map.sample(s,uv*float2(p[0],p[1])+time*float2(p[2],p[3]));\n"
+	"    return float4(p[4]>0 ? base.rgb+sample.rgb : base.rgb*sample.rgb, p[5]>0 ? base.a*sample.a : base.a);\n"
+	"}\n"
+	"fragment float4 shade(Raster in [[stage_in]], texture2d<float> tiles [[texture(0)]],\n"
+	"    texture2d<float> light [[texture(1)]], texture2d<float> emission [[texture(2)]],\n"
+	"    texture2d<float> atlas [[texture(3)]], texture2d<float> first [[texture(4)]],\n"
+	"    texture2d<float> second [[texture(5)]], texture2d<float> specular [[texture(6)]], constant float *p [[buffer(0)]],\n"
+	"    constant Surface &fx [[buffer(1)]]) {\n"
+	"    constexpr sampler s(address::repeat, filter::linear, mip_filter::linear);\n"
+	"    constexpr sampler clampUV(address::clamp_to_edge, filter::linear, mip_filter::linear);\n"
+	"    float time = p[7], angle = fx.motion[2]*time;\n"
+	"    float2 uv = in.uv;\n"
+	"    if (angle != 0) uv = float2x2(cos(angle),sin(angle),-sin(angle),cos(angle))*(uv-.5)+.5;\n"
+	"    uv += time*float2(fx.motion[0],fx.motion[1]);\n"
+	"    float4 base = tiles.sample(s,uv);\n"
+	"    if (p[9]>0) base = layer(base,in.uv,time,first,fx.layers[0]);\n"
+	"    if (p[10]>0) base = layer(base,in.uv,time,second,fx.layers[1]);\n"
+	"    float alpha = base.a*p[3];\n"
+	"    float3 rgb = base.rgb*in.tint;\n"
+	"    if (p[6]>0) rgb *= light.sample(clampUV,in.lm).rgb;\n"
+	"    rgb += emission.sample(s,uv).rgb*float3(p[0],p[1],p[2]);\n"
+	"    if (alpha < p[4]) discard_fragment();\n"
+	"    if (p[8]>0 && dot(in.normal,in.normal)>1e-10 && dot(in.ray,in.ray)>1e-10) {\n"
+	"        float3 normal = normalize(in.normal), ray = normalize(in.ray);\n"
+	"        float3 r = reflect(ray,normal);\n"
+	"        float3 env = atlas.sample(clampUV,atlas_uv(r,float(atlas.get_width())),level(0)).rgb;\n"
+	"        constant float *c = fx.reflection;\n"
+	"        float3 tint = mix(float3(c[0],c[1],c[2]),float3(c[3],c[4],c[5]),1.0-abs(dot(normal,ray)));\n"
+	"        rgb += env*tint*(c[6]>0 ? base.a : specular.sample(s,uv,level(0)).a);\n"
+	"    }\n"
+	"    constant float *f = fx.fog;\n"
+	"    if (f[5]>0) {\n"
+	"        float density = f[5]*saturate((length(in.ray)-f[3])/(f[4]-f[3]));\n"
+	"        rgb = mix(rgb,p[11]>0 ? float3(0) : float3(f[0],f[1],f[2]),density);\n"
+	"    }\n"
+	"    return float4(rgb,p[5]>0 ? alpha : 1.0);\n"
+	"}\n";
 
 @interface ChupaMetalRenderer : NSObject
 {
@@ -39,14 +112,16 @@ static NSString *const shaders =
 	SDL_MetalView view;
 	CAMetalLayer *layer;
 	id<MTLCommandQueue> queue;
-	id<MTLRenderPipelineState> pipeline, skinPipeline;
+	id<MTLRenderPipelineState> pipeline[3][2];
 	id<MTLBuffer> influences;
 	uint16_t jointCount;
-	id<MTLDepthStencilState> depthState;
+	id<MTLDepthStencilState> depthState, transparentDepth;
 	id<MTLTexture> depth;
 	NSMutableArray<id<MTLTexture>> *textures;
 	NSData *primitives, *instances;
 	struct chupa_render_stats stats;
+	Uint64 startTime;
+	MTLClearColor clearColor;
 	id<MTLBuffer> vertices, probeBuffer;
 }
 @end
@@ -70,21 +145,27 @@ static bool create_pipeline(ChupaMetalRenderer *r, id<MTLDevice> device)
 	desc.fragmentFunction = [library newFunctionWithName:@"shade"];
 	desc.colorAttachments[0].pixelFormat = r->layer.pixelFormat;
 	desc.depthAttachmentPixelFormat = MTLPixelFormatDepth32Float;
-	r->pipeline = [device newRenderPipelineStateWithDescriptor:desc error:&error];
-	if (!r->pipeline)
-		return SDL_SetError("Metal pipeline: %s", error.localizedDescription.UTF8String);
-	if (r->influences)
+	for (int mode = CHUPA_SOLID; mode <= CHUPA_ADDITIVE; mode++)
 	{
-		desc.vertexFunction = [library newFunctionWithName:@"skin"];
-		r->skinPipeline = [device newRenderPipelineStateWithDescriptor:desc error:&error];
-		if (!r->skinPipeline)
-			return SDL_SetError("Metal skin pipeline: %s",error.localizedDescription.UTF8String);
+		MTLRenderPipelineColorAttachmentDescriptor *color = desc.colorAttachments[0];
+		color.blendingEnabled = mode != CHUPA_SOLID;
+		color.sourceRGBBlendFactor = mode == CHUPA_ADDITIVE ? MTLBlendFactorOne : MTLBlendFactorSourceAlpha;
+		color.destinationRGBBlendFactor = mode == CHUPA_ADDITIVE ? MTLBlendFactorOne : MTLBlendFactorOneMinusSourceAlpha;
+		for (int skin = 0; skin <= (r->influences != nil); skin++)
+		{
+			desc.vertexFunction = [library newFunctionWithName:skin ? @"skin" : @"project"];
+			r->pipeline[mode][skin] = [device newRenderPipelineStateWithDescriptor:desc error:&error];
+			if (!r->pipeline[mode][skin])
+				return SDL_SetError("Metal pipeline: %s", error.localizedDescription.UTF8String);
+		}
 	}
 	MTLDepthStencilDescriptor *state = [MTLDepthStencilDescriptor new];
 	state.depthCompareFunction = MTLCompareFunctionLess;
 	state.depthWriteEnabled = YES;
 	r->depthState = [device newDepthStencilStateWithDescriptor:state];
-	return r->depthState != nil || SDL_SetError("Metal depth state unavailable");
+	state.depthWriteEnabled = NO;
+	r->transparentDepth = [device newDepthStencilStateWithDescriptor:state];
+	return (r->depthState && r->transparentDepth) || SDL_SetError("Metal depth state unavailable");
 }
 
 static struct chupa_renderer3 *open_scene(struct chupa_host *host, const struct chupa_scene3 *scene,
@@ -106,7 +187,11 @@ static struct chupa_renderer3 *open_scene(struct chupa_host *host, const struct 
 		{
 			const struct chupa_primitive3 *p = &scene->primitives[i];
 			if (p->first > mesh->count || p->count > mesh->count-p->first ||
-				!p->count || p->count%3 || p->material.texture >= scene->texture_count)
+				!p->count || p->count%3 || p->material.texture >= scene->texture_count ||
+				p->material.reflection >= scene->texture_count || p->material.specular >= scene->texture_count ||
+				p->material.layers[0] >= scene->texture_count || p->material.layers[1] >= scene->texture_count ||
+				p->material.lightmap >= scene->texture_count || p->material.emission >= scene->texture_count ||
+				(unsigned)p->material.blend > CHUPA_ADDITIVE)
 			{
 				SDL_SetError("Invalid primitive range or material");
 				return NULL;
@@ -119,6 +204,17 @@ static struct chupa_renderer3 *open_scene(struct chupa_host *host, const struct 
 				return NULL;
 			}
 		ChupaMetalRenderer *r = [ChupaMetalRenderer new];
+		r->startTime = SDL_GetTicks();
+		r->clearColor = MTLClearColorMake(.08,.12,.19,1);
+		for (size_t i = 0; i < scene->primitive_count; i++)
+		{
+			const float *fog = scene->primitives[i].material.surface.fog;
+			if (fog[5] > 0)
+			{
+				r->clearColor = MTLClearColorMake(fog[0],fog[1],fog[2],1);
+				break;
+			}
+		}
 		r->view = SDL_Metal_CreateView(chupa_host_window(host));
 		if (!r->view)
 			return NULL;
@@ -153,7 +249,7 @@ static struct chupa_renderer3 *open_scene(struct chupa_host *host, const struct 
 				return NULL;
 			}
 			MTLTextureDescriptor *desc = [MTLTextureDescriptor texture2DDescriptorWithPixelFormat:format
-				width:t.width height:t.height mipmapped:NO];
+				width:t.width height:t.height mipmapped:YES];
 			desc.usage = MTLTextureUsageShaderRead;
 			id<MTLTexture> texture = [device newTextureWithDescriptor:desc];
 			if (!texture)
@@ -172,6 +268,18 @@ static struct chupa_renderer3 *open_scene(struct chupa_host *host, const struct 
 			SDL_SetError("Metal resource allocation failed");
 			return NULL;
 		}
+		id<MTLCommandBuffer> upload = [r->queue commandBuffer];
+		id<MTLBlitCommandEncoder> mipmaps = [upload blitCommandEncoder];
+		if (!mipmaps)
+		{
+			SDL_SetError("Metal mipmap encoder unavailable");
+			return NULL;
+		}
+		for (id<MTLTexture> texture in r->textures)
+			if (texture.mipmapLevelCount > 1)
+				[mipmaps generateMipmapsForTexture:texture];
+		[mipmaps endEncoding];
+		[upload commit];
 		if (!create_pipeline(r, device))
 			return NULL;
 		return (__bridge_retained struct chupa_renderer3 *)r;
@@ -219,7 +327,7 @@ struct chupa_renderer3 *chupa_renderer3_open(struct chupa_host *host, const stru
 {
 	if (!mesh || !mesh->vertices || !mesh->count || mesh->count > mesh->capacity)
 		return NULL;
-	struct chupa_primitive3 p = {.count = mesh->count, .material = {0,{1,1,1}}};
+	struct chupa_primitive3 p = {.count = mesh->count, .material = {.base_color={1,1,1}, .opacity=1}};
 	for (size_t i = 0; i < mesh->count; i++)
 	{
 		struct chupa_vec3 v = mesh->vertices[i].position;
@@ -286,7 +394,7 @@ bool chupa_renderer3_draw_poses(struct chupa_renderer3 *renderer, struct chupa_c
 		MTLRenderPassDescriptor *pass = [MTLRenderPassDescriptor renderPassDescriptor];
 		pass.colorAttachments[0].texture = drawable.texture;
 		pass.colorAttachments[0].loadAction = MTLLoadActionClear;
-		pass.colorAttachments[0].clearColor = MTLClearColorMake(.08,.12,.19,1);
+		pass.colorAttachments[0].clearColor = r->clearColor;
 		pass.colorAttachments[0].storeAction = MTLStoreActionStore;
 		pass.depthAttachment.texture = r->depth;
 		pass.depthAttachment.loadAction = MTLLoadActionClear;
@@ -298,29 +406,64 @@ bool chupa_renderer3_draw_poses(struct chupa_renderer3 *renderer, struct chupa_c
 			return SDL_SetError("Metal render encoder unavailable");
 		if (r->influences)
 			[encoder setVertexBuffer:r->influences offset:0 atIndex:3];
-		[encoder setDepthStencilState:r->depthState];
 		[encoder setVertexBuffer:r->vertices offset:0 atIndex:0];
 		const struct chupa_instance3 *instances = r->instances.bytes;
 		const struct chupa_primitive3 *primitives = r->primitives.bytes;
 		r->stats = (struct chupa_render_stats){0};
-		for (size_t i = 0; i < r->instances.length / sizeof(*instances); i++)
+		float elapsed = (float)(SDL_GetTicks()-r->startTime)*.001f;
+		/* Camera-locked sky first, then opaque surfaces and translucent layers. */
+		for (int phase = -1; phase <= 1; phase++)
 		{
-			const struct chupa_primitive3 *p = &primitives[instances[i].primitive];
-			float clip[16];
-			const struct chupa_pose *pose = poses ? poses[i].pose : NULL;
-			chupa_matrix_product(matrix, poses ? poses[i].world.m : instances[i].world, clip);
-			/* Rest bounds are not conservative for deformed geometry. */
-			if (!pose && !chupa_bounds_visible(p->bounds,clip))
-				continue;
-			[encoder setRenderPipelineState:pose ? r->skinPipeline : r->pipeline];
-			if (pose)
-				[encoder setVertexBytes:pose->skin length:pose->count*sizeof(*pose->skin) atIndex:4];
-			[encoder setVertexBytes:clip length:sizeof(clip) atIndex:1];
-			[encoder setVertexBytes:p->material.base_color length:sizeof(p->material.base_color) atIndex:2];
-			[encoder setFragmentTexture:r->textures[p->material.texture] atIndex:0];
-			[encoder drawPrimitives:MTLPrimitiveTypeTriangle vertexStart:p->first vertexCount:p->count];
-			r->stats.draws++;
-			r->stats.triangles += p->count/3;
+			[encoder setDepthStencilState:phase ? r->transparentDepth : r->depthState];
+			for (size_t i = 0; i < r->instances.length / sizeof(*instances); i++)
+			{
+				const struct chupa_primitive3 *p = &primitives[instances[i].primitive];
+				const struct chupa_material3 *mat = &p->material;
+				bool sky = mat->surface.sky != 0;
+				bool transparent = mat->blend != CHUPA_SOLID;
+				if ((sky ? -1 : (int)transparent) != phase)
+					continue;
+				float clip[16];
+				const struct chupa_pose *pose = poses ? poses[i].pose : NULL;
+				float world[16];
+				memcpy(world,poses ? poses[i].world.m : instances[i].world,sizeof(world));
+				if (sky)
+				{
+					world[12] = camera.eye.x;
+					world[13] = camera.eye.y;
+					world[14] = camera.eye.z;
+				}
+				chupa_matrix_product(matrix,world,clip);
+				world[12] -= camera.eye.x;
+				world[13] -= camera.eye.y;
+				world[14] -= camera.eye.z;
+				/* Rest bounds are not conservative for deformed geometry. */
+				if (!sky && !pose && !chupa_bounds_visible(p->bounds,clip))
+					continue;
+				[encoder setRenderPipelineState:r->pipeline[mat->blend][pose != NULL]];
+				if (pose)
+					[encoder setVertexBytes:pose->skin length:pose->count*sizeof(*pose->skin) atIndex:4];
+				[encoder setVertexBytes:clip length:sizeof(clip) atIndex:1];
+				[encoder setVertexBytes:p->material.base_color length:sizeof(p->material.base_color) atIndex:2];
+				[encoder setVertexBytes:world length:sizeof(world) atIndex:5];
+				[encoder setVertexBytes:&mat->surface.sky length:sizeof(float) atIndex:6];
+				float params[] = {mat->emissive[0],mat->emissive[1],mat->emissive[2],mat->opacity,
+					mat->cutoff,transparent,mat->lightmap != 0,elapsed,mat->reflection != 0,
+					mat->layers[0] != 0,mat->layers[1] != 0,mat->blend == CHUPA_ADDITIVE};
+				[encoder setFragmentBytes:&mat->surface length:sizeof(mat->surface) atIndex:1];
+				[encoder setFragmentBytes:params length:sizeof(params) atIndex:0];
+				[encoder setFragmentTexture:r->textures[mat->texture] atIndex:0];
+				[encoder setFragmentTexture:r->textures[mat->lightmap] atIndex:1];
+				[encoder setFragmentTexture:r->textures[mat->emission] atIndex:2];
+				[encoder setFragmentTexture:r->textures[mat->reflection] atIndex:3];
+				[encoder setFragmentTexture:r->textures[mat->layers[0]] atIndex:4];
+				[encoder setFragmentTexture:r->textures[mat->layers[1]] atIndex:5];
+				[encoder setFragmentTexture:r->textures[mat->specular] atIndex:6];
+				[encoder drawPrimitives:MTLPrimitiveTypeTriangle vertexStart:p->first vertexCount:p->count];
+				if (sky) continue; /* stats track visible world geometry */
+				r->stats.draws++;
+				r->stats.triangles += p->count/3;
+			}
 		}
 		[encoder endEncoding];
 		if (probe)

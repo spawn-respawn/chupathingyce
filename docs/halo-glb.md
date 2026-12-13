@@ -22,9 +22,32 @@ Each map is copied to `source/` and verified with SHA-256 before parsing the cop
 - `bitm`: level-zero PNGs for each 2D frame, volume slice and cube face (Xbox storage order). The map index `images[].files` is authoritative; `file` is just the first PNG. Packed color, luminance/alpha, P8 bump and DXT1/3/5 are supported. This is not a lossless archive of mip chains or sprite placement metadata.
 - `soso`, `senv`, `schi`, `sotr`, `sgla`, `smet`, `spla`, `swat`: JSON with named parameters, flags, stages and links relative to the library root. Model materials carry these records under `extras.halo`. The base GLBs use opaque previews, not a port of the Xbox shader pipeline. Keep `objects/` with the library for access to secondary maps.
 - `antr`: 30 Hz animation-only GLBs with named nodes and local transforms. Root motion deltas (meters and yaw), clip type and loop frame are extras. Overlay and replacement clips need their original composition rules for game playback. Missing source node names get placeholders, not guessed bindings.
-- `previews/`: Blender-oriented GLBs with detail bakes, specular and emission masks, transparency and selected bump maps. View-dependent reflections, dynamic color changes, scrolling, multi-stage combiners and framebuffer effects are not faithfully rendered. Use `animated/` (`--opaque`) for the standalone engine, which rejects nonopaque materials. Animation is attached only when the map path, ordered joint names and hierarchy match. Each output has its own `index.json` and must not exist before running the command. Both commands read `objects/`, not edited copies.
+- `previews/`: Blender-oriented GLBs with detail bakes, specular and emission masks, transparency and selected bump maps. Use `animated/` (`--opaque`) for simplified materials. The Metal viewer also supports the richer previews' masks, transparency, additive blending, emission and environment effects. To refresh a prior export without changing it, pass `--output /new/path` to `tools/halo_preview.py`. Animation is attached only when the map path, ordered joint names and hierarchy match. Each output has its own `index.json` and must not exist before running the command. Both commands read `objects/`, not edited copies.
 
-The tool also exports ordered Unicode and legacy string lists. It does not convert sound, BSPs, gameplay or UI definitions. A successful run does not imply complete coverage. Inspect `error` and `fallbacks` in the per-map files. The loose HEK tool below has narrower scope.
+The tool also exports ordered Unicode and legacy string lists. It does not convert sound, gameplay or UI definitions. A successful run does not imply complete coverage. Inspect `error` and `fallbacks` in the per-map files. The loose HEK tool below has narrower scope.
+
+### Level geometry and lighting
+
+```sh
+.venv/bin/python tools/halo_levels.py build/halo-assets/new build/halo-assets/levels
+ninja room_demo
+build/room_demo/chupa-room --glb build/halo-assets/levels/bloodgulch-00.glb
+```
+
+Use the complete visual library, including its verified `source/` copies. The output must be new and outside the library. Each nonempty structure BSP becomes a separate indexed GLB in meters, with position, normal, tiled diffuse UVs, optional lightmap UVs, and embedded textures. `index.json` maps each section back to its source and records empty sections without a file. Only the section and sky reference directories are read from the scenario. This is static render geometry, not a playable level: no placed objects, sky placement, visibility system, collision or scripts.
+
+Detail layers are baked at base resolution using the environment combiner and scale settings. Glow uses static on-colors. `CHUPA_lightmap` tells Metal to multiply by RGB from the occlusion texture on UV1. Other glTF viewers can treat that texture as ordinary red-channel occlusion instead. `CHUPA_additive` selects additive blending instead of ordinary alpha blending. Both extensions are optional. Translucent surfaces render after opaque geometry in submission order, not sorted by camera distance.
+
+### Environment effects
+
+`CHUPA_surface` is an optional material extension interpreted by the Metal viewer. Standard viewers may ignore it. Each field is a numeric array; image references are zero-based GLB image indices.
+
+- `sky`: `[1]` draws the static sky mesh at the camera position before world geometry, without depth writes. Sky meshes do not affect framing or world draw statistics. Each BSP uses the most frequent nonnegative cluster sky; there is no camera-dependent cluster switching.
+- `fog`: `[r,g,b,startMeters,endMeters,maxDensity]` blends by distance, using the selected sky’s outdoor settings or indoor settings for sections with no visible sky. Additive layers fade toward black.
+- `motion`: `[uPerSecond,vPerSecond,radiansPerSecond]` animates UVs for slide curves. `layer1` and `layer2` are `[image,uScale,vScale,uPerSecond,vPerSecond,add,multiplyAlpha]`. These support a subset of Chicago texture combiners, not arbitrary shader programs.
+- `reflection`: `[atlasImage,normalR,normalG,normalB,grazingR,grazingG,grazingB,baseAlphaMask]` samples a 3×2 cube atlas using the reflected view vector. The viewer uses vertex normals and the diffuse alpha or model specular mask. This is not dynamic scene capture or bump-mapped reflection.
+
+Sky animations, nonlinear texture curves, per-cluster fog changes, dynamic lighting and full original shader parity are still outstanding.
 
 ## Loose HEK tags
 
