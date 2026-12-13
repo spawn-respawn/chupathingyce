@@ -32,9 +32,41 @@ struct chupa_host *chupa_host_open(const char *title, int width, int height, boo
 	return host;
 }
 
+#ifdef CHUPA_METAL
+struct chupa_host *chupa_host_open_3d(const char *title, int width, int height)
+{
+	if (!SDL_Init(SDL_INIT_VIDEO))
+		return NULL;
+	struct chupa_host *host = calloc(1, sizeof(*host));
+	if (host)
+		host->window = SDL_CreateWindow(title, width, height,
+			SDL_WINDOW_METAL | SDL_WINDOW_RESIZABLE | SDL_WINDOW_HIGH_PIXEL_DENSITY);
+	else
+		SDL_OutOfMemory();
+	if (!host || !host->window)
+	{
+		free(host);
+		SDL_Quit();
+		return NULL;
+	}
+	return host;
+}
+
+SDL_Window *chupa_host_window(struct chupa_host *host)
+{
+	return host->window;
+}
+#endif
+
+bool chupa_host_title(struct chupa_host *host, const char *title)
+{
+	return SDL_SetWindowTitle(host->window, title);
+}
+
 void chupa_host_close(struct chupa_host *host)
 {
-	SDL_DestroyRenderer(host->renderer);
+	if (host->renderer)
+		SDL_DestroyRenderer(host->renderer);
 	SDL_DestroyWindow(host->window);
 	free(host);
 	SDL_Quit();
@@ -47,7 +79,7 @@ const char *chupa_host_error(void)
 
 struct chupa_host_input chupa_host_poll(void)
 {
-	struct chupa_host_input input = {0, 0, false};
+	struct chupa_host_input input = {0};
 	SDL_Event event;
 	const bool *keys;
 	unsigned count;
@@ -60,6 +92,9 @@ struct chupa_host_input chupa_host_poll(void)
 		(keys[SDL_SCANCODE_A] || keys[SDL_SCANCODE_LEFT]);
 	input.y = (keys[SDL_SCANCODE_S] || keys[SDL_SCANCODE_DOWN]) -
 		(keys[SDL_SCANCODE_W] || keys[SDL_SCANCODE_UP]);
+	input.turn = keys[SDL_SCANCODE_L] - keys[SDL_SCANCODE_J];
+	input.tilt = keys[SDL_SCANCODE_I] - keys[SDL_SCANCODE_K];
+	input.rise = keys[SDL_SCANCODE_E] - keys[SDL_SCANCODE_Q];
 	input.quit |= keys[SDL_SCANCODE_ESCAPE];
 	return input;
 }
