@@ -211,16 +211,20 @@ static struct chupa_bounds3 initial_bounds(const struct chupa_scene3 *scene, siz
 static bool frame_scene(const struct chupa_scene3 *scene, const struct glb_player *player, struct chupa_camera3 *camera)
 {
 	struct chupa_bounds3 bounds = {0};
+	bool first = true;
 	for (size_t i = 0; i < scene->instance_count; i++)
 	{
+		if (scene->primitives[scene->instances[i].primitive].material.surface.sky)
+			continue;
 		struct chupa_bounds3 box = initial_bounds(scene,i,player);
 		for (int axis = 0; axis < 3; axis++)
 		{
 			if (!isfinite(box.min[axis]) || !isfinite(box.max[axis]))
 				return false;
-			if (!i || box.min[axis] < bounds.min[axis]) bounds.min[axis] = box.min[axis];
-			if (!i || box.max[axis] > bounds.max[axis]) bounds.max[axis] = box.max[axis];
+			if (first || box.min[axis] < bounds.min[axis]) bounds.min[axis] = box.min[axis];
+			if (first || box.max[axis] > bounds.max[axis]) bounds.max[axis] = box.max[axis];
 		}
+		first = false;
 	}
 	float size = 0, center[3];
 	for (int k = 0; k < 3; k++)

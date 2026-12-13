@@ -2,10 +2,25 @@
 #define CHUPA_STATIC_SCENE_H
 
 #include "scene3.h"
-#include "../math/matrix4.h"
 
 struct chupa_texture3 { const uint8_t *rgba; uint32_t width, height; };
-struct chupa_material3 { size_t texture; float base_color[3]; };
+enum chupa_blend3 { CHUPA_SOLID, CHUPA_ALPHA, CHUPA_ADDITIVE };
+struct chupa_surface3
+{
+	float fog[6]; /* RGB, start, end, maximum density */
+	float motion[3]; /* UV units and radians per second */
+	float reflection[7]; /* normal and grazing RGB, mask by diffuse alpha */
+	float layers[2][6]; /* UV scale, scroll, additive, multiply alpha */
+	float sky;
+};
+struct chupa_material3
+{
+	size_t texture, lightmap, emission;
+	float base_color[3], emissive[3], opacity, cutoff;
+	enum chupa_blend3 blend;
+	size_t reflection, specular, layers[2];
+	struct chupa_surface3 surface;
+};
 struct chupa_bounds3 { float min[3], max[3]; };
 struct chupa_primitive3
 {

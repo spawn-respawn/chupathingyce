@@ -70,8 +70,8 @@ static struct chupa_renderer3 *upload_tower(struct chupa_host *host, bool smoke)
 	struct chupa_texture3 texture = {white,1,1};
 	size_t split = mesh.count-CHUPA_BOX_VERTICES;
 	struct chupa_primitive3 primitives[] = {
-		{0,split,{{-.5f,-.55f,0},{.5f,.55f,2.66f}},{0,{1,1,1}}},
-		{split,CHUPA_BOX_VERTICES,{{-.19f,-.19f,-.19f},{.19f,.19f,.19f}},{0,{1,1,1}}},
+		{0,split,{{-.5f,-.55f,0},{.5f,.55f,2.66f}},{.base_color={1,1,1},.opacity=1}},
+		{split,CHUPA_BOX_VERTICES,{{-.19f,-.19f,-.19f},{.19f,.19f,.19f}},{.base_color={1,1,1},.opacity=1}},
 	};
 	struct chupa_instance3 instances[DRAWS] = {0};
 	for (int draw = 0; draw < DRAWS; draw++)

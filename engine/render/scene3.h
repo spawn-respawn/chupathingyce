@@ -36,7 +36,7 @@ static inline bool chupa_camera_matrix(struct chupa_camera3 c, float aspect, flo
 	return true;
 }
 
-struct chupa_vertex3 { struct chupa_vec3 position; float u, v; uint32_t rgb; };
+struct chupa_vertex3 { struct chupa_vec3 position; float u, v; uint32_t rgb; float light_u, light_v; float normal[3]; };
 struct chupa_mesh3 { struct chupa_vertex3 *vertices; size_t count, capacity; };
 enum { CHUPA_QUAD_VERTICES = 6, CHUPA_BOX_VERTICES = 36 };
 
@@ -54,7 +54,7 @@ static inline bool chupa_mesh_quad(struct chupa_mesh3 *mesh, struct chupa_vec3 o
 		float u = corners[i] & 1, v = corners[i] >> 1;
 		struct chupa_vec3 point = {origin.x + across.x*u + up.x*v,
 			origin.y + across.y*u + up.y*v, origin.z + across.z*u + up.z*v};
-		mesh->vertices[mesh->count++] = (struct chupa_vertex3){point, u*width/tile, v*height/tile, rgb};
+		mesh->vertices[mesh->count++] = (struct chupa_vertex3){point, u*width/tile, v*height/tile, rgb, 0, 0, {0}};
 	}
 	return true;
 }

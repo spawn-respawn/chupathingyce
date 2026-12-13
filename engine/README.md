@@ -29,7 +29,10 @@ lookup, and MCC's alternate block semantics stay with the callers.
 - `math/sphere_query.h`: fast segment and ray tests against spheres. Halo
   retains its point/vector types and no-hit sentinel.
 - `render/static_scene.h` and `render/renderer3.h`: shared triangle ranges,
-  opaque base-color materials, instance transforms and local-box frustum tests.
+  base-color and emissive materials, alpha masks and blending, mipmaps, optional
+  RGB lightmaps on UV1, instance transforms and local-box frustum tests.
+  Optional CHUPA_surface materials add camera-locked skies, distance fog, UV
+  motion, secondary layers and cube-atlas reflections (see docs/halo-glb.md).
   The optional `platform/glb.c` host importer uses cgltf and stb_image; the
   macOS backend lives in `platform/metal_renderer.m`. Neither adapter is
   linked into the standalone archive. See the [viewer](../games/room_demo/README.md).

@@ -10,10 +10,18 @@ from types import SimpleNamespace
 
 try:
     if __package__:
+        from . import (
+            halo_environment,
+            halo_levels,
+            halo_maps,
+            halo_preview,
+            halo_visuals,
+        )
         from . import halo_glb as converter
-        from . import halo_maps, halo_preview, halo_visuals
     else:
+        import halo_environment
         import halo_glb as converter
+        import halo_levels
         import halo_maps
         import halo_preview
         import halo_visuals
@@ -118,6 +126,61 @@ class ExportTest(unittest.TestCase):
         frame = struct.unpack_from('<3f', model.binary, offset+12)
         for value, expected in zip(frame, (3.048, 9.144, -6.096), strict=True):
             self.assertAlmostEqual(value, expected, places=5)
+
+    def test_environment(self):
+        clusters = struct.pack('<5h', -1, -1, 1, 0, 1)
+        self.assertEqual(halo_environment.dominant_sky(clusters, range(0,10,2)), 1)
+        self.assertIsNone(halo_environment.dominant_sky(clusters, [0,2]))
+        slide = {'function': {'name': 'slide'}, 'period': 2, 'scale': -1}
+        self.assertEqual(halo_preview.motion({'u_animation': slide}), [-.5,0,0])
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            files = []
+            for face in range(6):
+                png = io.BytesIO()
+                image = converter.Image.new('RGB', (2,2), (face,0,0))
+                image.putpixel((0,0), (face,255,0))
+                image.save(png, 'PNG')
+                path = halo_maps.store(root, png.getvalue(), '.png')
+                files.append(path.relative_to(root).as_posix())
+            ref = {'images': [{'width': 2, 'height': 2, 'files': files}]}
+            atlas = halo_preview.cube_atlas(root, ref)
+            for i, face in enumerate((1,3,0,2,4,5)):
+                corner = 0 if i == 5 else 1
+                self.assertEqual(atlas.getpixel((2*(i%3)+corner, 2*(i//3)+corner)), (face,255,0))
+
+    def test_bsp_section(self):
+        # Nonzero file offset; descriptors and geometry use BSP-local virtual addresses.
+        magic = 0x81000000
+        section = bytearray(1400)
+        struct.pack_into('<I16x4s', section, 0, magic+24, b'psbs')
+        struct.pack_into('<II', section, 24+248, 1, magic+680)
+        struct.pack_into('<II', section, 24+260, 1, magic+700)
+        struct.pack_into('<3H', section, 680, 0,1,2)
+        struct.pack_into('<II', section, 720, 1, magic+740)
+        struct.pack_into('<I', section, 740+24, 1)
+        for offset, descriptor, data in ((180, 1000, 1040), (200, 1020, 1140)):
+            struct.pack_into('<I8xI', section, 740+offset, 3, magic+descriptor)
+            struct.pack_into('<I', section, descriptor+4, magic+data)
+        for i, (x,y) in enumerate(((0,0),(0,1),(1,0))):
+            struct.pack_into('<3f3I2f', section, 1040+i*32, x,y,0,511<<22,0,0,x,y)
+            struct.pack_into('<Ihh', section, 1140+i*8, 0, y*32767,x*32767)
+        data = bytearray(struct.pack('<III', 12,len(section),magic)) + section
+        cache = SimpleNamespace(data=data)
+        rows = [{'images': [{'files': ['light']}]}]
+        bsp = halo_levels.Section(cache, 0, rows, None)
+        bsp.shaders[0] = ({'name':'test'}, (1,1))
+        bsp.lightmaps['light'] = 0
+        bsp.build()
+        self.assertEqual(bsp.triangles, 1)
+        self.assertEqual(bsp.out.doc['materials'][0]['occlusionTexture']['texCoord'], 1)
+        primitive = bsp.out.doc['meshes'][0]['primitives'][0]
+        uv = primitive['attributes']['TEXCOORD_1']
+        offset = bsp.out.doc['bufferViews'][bsp.out.doc['accessors'][uv]['bufferView']]['byteOffset']
+        self.assertEqual(struct.unpack_from('<6f', bsp.out.binary, offset), (0,0,1,0,0,1))
+        struct.pack_into('<I', data, 12+1004, magic+len(section)-1)
+        with self.assertRaises(ValueError):
+            halo_levels.Section(cache, 0, rows, None).build()
 
     def test_map_copies(self):
         raw = bytearray(2304)
