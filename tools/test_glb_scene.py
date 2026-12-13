@@ -68,15 +68,20 @@ def world_fixture(doc, binary, mode):
                                    'byteOffset': len(binary), 'byteLength': 4*len(values)})
         binary += struct.pack(f'<{len(values)}f', *values)
 
-    if mode in ('combiner', 'bad_program'):
+    if mode in ('combiner', 'detail', 'bad_program'):
         # A single stage: map0 * map0 + 0 * 0 -> scratch0.
         cmd = [0.] * 452
         cmd[:2] = [1,1]
         cmd[4:7] = [1,1,1]
         cmd[116:120] = [5,0,5,0]
         cmd[128] = 1
-        stream('programs', cmd)
         doc['extensionsUsed'] = ['CHUPA_surface']
+        if mode == 'detail':
+            cmd[:3] = [4,0,2]
+            cmd[28:31] = [1,2,2]
+            doc['extensionsUsed'].append('CHUPA_display_space')
+            doc['extensions'] = {'CHUPA_display_space': {}}
+        stream('programs', cmd)
         value = 2 if mode == 'bad_program' else 1
         doc['materials'][0]['extensions'] = {'CHUPA_surface': {'program': [value]}}
     elif mode == 'point':
@@ -84,6 +89,8 @@ def world_fixture(doc, binary, mode):
     else:
         stream('planes', [1,0,0,0, -2, 9 if mode == 'bad_plane' else -1])
         stream('zones', [0,0,1,0,1,int(mode == 'zone'),0,0])
+        if mode in ('volume','bad_volume'):
+            stream('volumes', [0,0,1,10, 0,1,0,1,1,1] * (2 if mode == 'bad_volume' else 1))
         if mode == 'shadow':
             for sign in (1, -1):
                 doc['nodes'][0]['children'].append(len(doc['nodes']))
@@ -134,12 +141,20 @@ def fixture(path, invalid=None, animated=False):
             mat.update(emissiveFactor=[0.5, 0, 0], emissiveTexture={'index': 0})
         else:
             mat['alphaMode'] = invalid.upper()
-    elif invalid in ('lightmap', 'missing_uv1'):
+    elif invalid in ('lightmap', 'incident', 'missing_uv1'):
         doc['extensionsUsed'] = ['CHUPA_lightmap']
         doc['materials'][0].update(alphaMode='BLEND', extensions={'CHUPA_lightmap': {}},
                                    occlusionTexture={'index': 0, 'texCoord': 1})
-        if invalid == 'lightmap':
+        if invalid != 'missing_uv1':
             doc['meshes'][0]['primitives'][0]['attributes']['TEXCOORD_1'] = 1
+        if invalid == 'incident':
+            # Fully directional light arriving from behind the tangent plane.
+            binary += b'\0' * (-len(binary) % 4)
+            doc['bufferViews'].append({'buffer': 0, 'byteOffset': len(binary), 'byteLength': 64})
+            binary += struct.pack('<4f',0,0,-1,1)*4
+            doc['accessors'].append({'bufferView': 3, 'componentType': 5126, 'count': 4, 'type': 'VEC4'})
+            doc['meshes'][0]['primitives'][0]['attributes']['_CHUPA_INCIDENT'] = 3
+            doc['buffers'][0]['byteLength'] = len(binary)
     elif invalid in ('fog', 'reflection', 'layer', 'bad_fog', 'bad_layer', 'bad_motion'):
         doc['extensionsUsed'] = ['CHUPA_surface']
         fx = {'fog': [0, 1, 0, 0, 1, 1]}
@@ -161,7 +176,8 @@ def fixture(path, invalid=None, animated=False):
         elif invalid == 'bad_motion':
             fx = {'motion': [0, 1]}
         doc['materials'][0]['extensions'] = {'CHUPA_surface': fx}
-    if invalid in ('combiner', 'bad_program', 'point', 'sun', 'shadow', 'zone', 'bad_plane'):
+    if invalid in ('combiner', 'detail', 'bad_program', 'point', 'sun', 'shadow', 'zone',
+                   'bad_plane', 'volume', 'bad_volume'):
         binary = world_fixture(doc, binary, invalid)
     if animated:
         binary = add_skin(doc, binary, invalid)
@@ -203,7 +219,7 @@ def test_glb(tmp_path):
     fixture(path, 'lightmap')
     subprocess.run([test, path, 'lightmap'], check=True, timeout=10)
     for bad in ('index', 'bounds', 'external', 'image', 'cycle', 'missing_uv1',
-                'bad_layer', 'bad_fog', 'bad_motion', 'bad_plane', 'bad_program'):
+                'bad_layer', 'bad_fog', 'bad_motion', 'bad_plane', 'bad_program', 'bad_volume'):
         fixture(path, bad)
         subprocess.run([test, path, 'reject'], check=True, timeout=10)
     path.write_bytes(b'glTF')
@@ -225,12 +241,12 @@ def test_glb_gpu(tmp_path):
 
     # The 1x1 lightmap multiplies the diffuse sample in linear space.
     samples = {}
-    for mode in ('lightmap', 'mask', 'blend', 'emission', 'fog', 'reflection', 'layer',
-                 'combiner', 'point', 'sun', 'shadow', 'zone'):
+    for mode in ('lightmap', 'incident', 'mask', 'blend', 'emission', 'fog', 'reflection', 'layer',
+                 'combiner', 'detail', 'point', 'sun', 'shadow', 'zone', 'volume'):
         fixture(path, mode)
         result = subprocess.run([ROOT / 'build/room_demo/chupa-room', '--glb-smoke', path], cwd=tmp_path,
                                 check=True, capture_output=True, text=True, timeout=30)
-        samples[mode] = list(map(int, result.stdout.split('center RGB ')[1].split()))
+        samples[mode] = list(map(int, result.stdout.split('center RGB ')[1].splitlines()[0].split()))
     assert all(abs(a-b) <= 2 for a,b in zip(samples['lightmap'], [188,61,9], strict=True))
     assert samples['mask'][0] < samples['blend'][0] < rgb[0]
     assert samples['emission'][0] >= 253
@@ -239,6 +255,9 @@ def test_glb_gpu(tmp_path):
     assert samples['layer'] == samples['lightmap']
     assert samples['combiner'] == samples['lightmap']
     assert samples['zone'] == [0,0,255]
+    assert samples['volume'] == [0,255,0]
+    assert samples['incident'] == [0,0,0]
+    assert all(abs(a-b)<=1 for a,b in zip(samples['detail'],[128,64,16],strict=True))
     assert samples['point'][0] > rgb[0]
     assert samples['sun'][0] > samples['shadow'][0] >= rgb[0]-2
 

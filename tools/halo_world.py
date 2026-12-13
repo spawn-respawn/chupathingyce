@@ -226,6 +226,35 @@ def particle_system(section, cache, offset, position):
             yield particle(section,tag,position,max(.02,scale*M),.5,[r,g,b,alpha],min(64,max(1,count)),0)
 
 
+def fog_volume(section, cache, bsp, ref):
+    """A signed cluster designator is either a region or a plane into a region."""
+    empty = [0]*10
+    if ref == -1:
+        return empty
+    region = ref
+    x,y,z,d = 0,0,0,1
+    if ref < 0:
+        plane = section.records(bsp+376,32)[ref & 32767]
+        region,_,x,y,z,d = struct.unpack_from('<2h4f',section.raw,plane)
+    if region < 0:
+        return empty
+    entry = section.records(bsp+388,40)[region]
+    index, = struct.unpack_from('<h',section.raw,entry+36)
+    if index < 0:
+        return empty
+    slot = section.records(bsp+400,136)[index]
+    tag = section.u32(slot+44)&65535
+    if tag == 65535:
+        return empty
+    kind,_,p = cache.tags[tag]
+    if kind != 'fog ':
+        raise ValueError('invalid fog palette')
+    density,_,distance,_,depth,_,_,shift,r,g,b = struct.unpack_from('<11f',cache.data,p+88)
+    if ref < 0 and cache.u32(p)&1:
+        d -= shift
+    return [y,x,z,d*M,r,g,b,density,distance*M,depth*M]
+
+
 def compile_world(section, cache, scenario):
     p = section.pointer(0,648)
     tree = partition(section,p)
@@ -234,9 +263,11 @@ def compile_world(section, cache, scenario):
         tag = cache.u32(entry+12)&65535
         skies.append(cache.tags[tag][2] if tag != 65535 else None)
     zones = []
+    volumes = []
     active = Counter()
     for cluster in section.records(p+308,104):
-        sky,_,_,_,weather = struct.unpack_from('<5h',section.raw,cluster)
+        sky,fog,_,_,weather = struct.unpack_from('<5h',section.raw,cluster)
+        volumes.append(fog_volume(section,cache,p,fog))
         selected = skies[max(0,sky)] if skies else None
         zones.append([*atmosphere(cache,selected,sky>=0),sky+1,weather+1])
         if sky >= 0:
@@ -292,6 +323,8 @@ def compile_world(section, cache, scenario):
     lights = [item for item in lights if item]
     emitters = [e for e in emitters if e]
     world = {'planes':tree,'zones':zones,'lights':lights,'particles':emitters,'rotation':rotations,'suns':suns}
+    if any(v[7]>0 for v in volumes):
+        world['volumes'] = volumes
     for label, records in world.items():
         stream(section.out,label,records)
     return {'placements':placed,'models':len(meshes),'skies':len(active),

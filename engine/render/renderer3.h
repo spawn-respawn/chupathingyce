@@ -39,6 +39,8 @@ enum { CHUPA_PROBE_WIDTH = 64 };
 /* Optional probe receives the central horizontal strip in BGRA8 byte order. */
 bool chupa_renderer3_draw(struct chupa_renderer3 *renderer, struct chupa_camera3 camera,
 	uint8_t *probe);
+/* Synchronous full-frame BMP for a fresh readback-enabled scene at t=0. */
+bool chupa_renderer3_capture(struct chupa_renderer3 *renderer, struct chupa_camera3 camera, const char *path);
 void chupa_renderer3_close(struct chupa_renderer3 *renderer);
 
 #endif

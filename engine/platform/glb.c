@@ -76,7 +76,7 @@ static bool valid_layout(const cgltf_data *data)
 static bool load_streams(const cgltf_data *data, struct chupa_scene3 *scene)
 {
 	static const char *const names[CHUPA_STREAM_COUNT] = {"CHUPA_planes_1","CHUPA_zones_1","CHUPA_lights_1",
-		"CHUPA_particles_1","CHUPA_rotation_1","CHUPA_programs_1","CHUPA_suns_1"};
+		"CHUPA_particles_1","CHUPA_rotation_1","CHUPA_programs_1","CHUPA_suns_1","CHUPA_volumes_1"};
 	for (size_t i = 0; i < data->buffer_views_count; i++)
 	{
 		const cgltf_buffer_view *view = &data->buffer_views[i];
@@ -96,6 +96,8 @@ static bool load_streams(const cgltf_data *data, struct chupa_scene3 *scene)
 				if (!isfinite(s->data[j]) || fabsf(s->data[j]) > 1000000) return false;
 		}
 	}
+	if (scene->streams[CHUPA_VOLUMES].count &&
+		scene->streams[CHUPA_VOLUMES].count != scene->streams[CHUPA_ZONES].count) return false;
 	struct chupa_stream_data3 planes = scene->streams[CHUPA_PLANES];
 	for (size_t i = 0; i < planes.count; i++)
 		for (int j = 4; j < 6; j++)
@@ -224,8 +226,13 @@ static bool append_primitive(const cgltf_data *data, const cgltf_primitive *src,
 	const cgltf_accessor *uv = cgltf_find_accessor(src,cgltf_attribute_type_texcoord,0);
 	const cgltf_accessor *normal = cgltf_find_accessor(src,cgltf_attribute_type_normal,0);
 	const cgltf_accessor *light = cgltf_find_accessor(src,cgltf_attribute_type_texcoord,1);
+	const cgltf_accessor *incident = NULL;
+	for (size_t i=0; i<src->attributes_count; i++)
+		if (!strcmp(src->attributes[i].name,"_CHUPA_INCIDENT"))
+			incident = src->attributes[i].data;
 	struct chupa_primitive3 *p = &scene->primitives[scene->primitive_count];
 	if (!pos || pos->type != cgltf_type_vec3 || pos->component_type != cgltf_component_type_r_32f ||
+		(incident && (incident->type != cgltf_type_vec4 || incident->count != pos->count)) ||
 		(normal && (normal->type != cgltf_type_vec3 || normal->count != pos->count)) ||
 		(uv && (uv->type != cgltf_type_vec2 || uv->count != pos->count)) ||
 		!material(data, src->material, &p->material) || (p->material.reflection && !normal) || ((p->material.texture || p->material.emission || p->material.specular ||
@@ -258,7 +265,19 @@ static bool append_primitive(const cgltf_data *data, const cgltf_primitive *src,
 			if (!i || xyz[axis] > p->bounds.max[axis]) p->bounds.max[axis] = xyz[axis];
 		}
 		scene->mesh.vertices[scene->mesh.count++] = (struct chupa_vertex3){
-			{xyz[0],xyz[1],xyz[2]}, st[0], st[1], 0xffffff, lm[0], lm[1], {n[0],n[1],n[2]}};
+			{xyz[0],xyz[1],xyz[2]}, st[0], st[1], 0xffffff, lm[0], lm[1], {n[0],n[1],n[2]}, {0}};
+		if (incident)
+		{
+			float v[4];
+			if (!cgltf_accessor_read_float(incident,index,v,4)) return false;
+			uint8_t *packed = scene->mesh.vertices[scene->mesh.count-1].incident;
+			for (size_t j=0; j<4; j++)
+			{
+				if (!isfinite(v[j]) || fabsf(v[j])>2) return false;
+				float value = j==3 ? v[j] : .5f+.5f*v[j];
+				packed[j] = (uint8_t)roundf(255*fminf(1,fmaxf(0,value)));
+			}
+		}
 	}
 	scene->primitive_count++;
 	return true;
@@ -394,6 +413,9 @@ const char *chupa_glb_load_motion(const char *path, struct chupa_scene3 *out, st
 		}
 	}
 	error = "invalid or oversized image (embedded PNG/JPEG only)";
+	for (size_t i=0; i<data->data_extensions_count; i++)
+		if (!strcmp(data->data_extensions[i].name,"CHUPA_display_space"))
+			out->display_space = true;
 	if (!load_images(data,out) || !load_streams(data,out))
 		goto done;
 	error = "unsupported mesh or material (triangles, UV0 and optional lightmap UV1)";

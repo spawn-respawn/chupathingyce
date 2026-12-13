@@ -5,7 +5,7 @@
 #include <string.h>
 
 extern SDL_Window *chupa_host_window(struct chupa_host *host);
-_Static_assert(sizeof(struct chupa_vertex3) == 44 && offsetof(struct chupa_vertex3, rgb) == 20,
+_Static_assert(sizeof(struct chupa_vertex3) == 48 && offsetof(struct chupa_vertex3, rgb) == 20,
 	"Metal packed vertex layout");
 
 _Static_assert(sizeof(struct chupa_influence) == 20 && offsetof(struct chupa_influence,weight) == 4,
@@ -18,7 +18,7 @@ _Static_assert(sizeof(struct chupa_surface3) == 29*sizeof(float), "Metal surface
 static NSString *const shaders =
 	@"#include <metal_stdlib>\n"
 	"using namespace metal;\n"
-	"struct Vertex { packed_float3 position; float u,v; uint rgb; float lu,lv; packed_float3 normal; };\n"
+	"struct Vertex { packed_float3 position; float u,v; uint rgb; float lu,lv; packed_float3 normal; uchar4 incident; };\n"
 #include "world_shader.inc"
 	CHUPA_MSL(
 	struct DepthSample { float4 position [[position]]; float2 uv; };
@@ -33,7 +33,7 @@ static NSString *const shaders =
 	    if (map.sample(s,in.uv).a<cutoff) discard_fragment();
 	}
 	)
-	"struct Raster { float4 position [[position]]; float2 uv; float3 tint; float2 lm; float3 ray, normal; };\n"
+	"struct Raster { float4 position [[position]]; float2 uv; float3 tint; float2 lm; float3 ray, normal; float4 incident; };\n"
 	"struct Influence { uchar4 joint; float weight[4]; };\n"
 	"struct Surface { float fog[6], motion[3], reflection[7], layers[2][6], sky; };\n"
 	"Raster emit_vertex(Vertex v, float4 position, float3 normal, float3 color,\n"
@@ -45,7 +45,7 @@ static NSString *const shaders =
 	"    float3 a = relative[0].xyz, b = relative[1].xyz, d = relative[2].xyz;\n"
 	"    float3x3 cofactor(cross(b,d),cross(d,a),cross(a,b));\n"
 	"    return {projected, float2(v.u,v.v), tint*color, float2(v.lu,v.lv),\n"
-	"            (relative*position).xyz, cofactor*normal};\n"
+	"            (relative*position).xyz, sign(dot(a,cross(b,d)))*(cofactor*normal),float4(v.incident)/255.0};\n"
 	"}\n"
 	"vertex Raster project(uint index [[vertex_id]], const device Vertex *vertices [[buffer(0)]],\n"
 	"    constant float4x4 &clip [[buffer(1)]], constant packed_float3 &color [[buffer(2)]],\n"
@@ -92,7 +92,7 @@ static NSString *const shaders =
 	"    texture2d<float> second [[texture(5)]], texture2d<float> specular [[texture(6)]], constant float *p [[buffer(0)]],\n"
 	"    texture2d<float> bump [[texture(7)]], depth2d<float> shadow [[texture(8)]],\n"
 	"    array<texture2d<float>,4> maps [[texture(9)]], constant float *program [[buffer(2)]],\n"
-	"    constant Lighting &lightData [[buffer(3)]], constant Surface &fx [[buffer(1)]]) {\n"
+	"    constant Lighting &lightData [[buffer(3)]], constant float *volume [[buffer(4)]], constant Surface &fx [[buffer(1)]]) {\n"
 	"    constexpr sampler s(address::repeat, filter::linear, mip_filter::linear);\n"
 	"    constexpr sampler clampUV(address::clamp_to_edge, filter::linear, mip_filter::linear);\n"
 	"    float time = p[7], angle = fx.motion[2]*time;\n"
@@ -103,21 +103,50 @@ static NSString *const shaders =
 	"    if (p[9]>0) base = layer(base,in.uv,time,first,fx.layers[0]);\n"
 	"    if (p[10]>0) base = layer(base,in.uv,time,second,fx.layers[1]);\n"
 	CHUPA_MSL(
-	    if (p[12]>0) {
+	    if (program[2]==2) {
+	        float4 samples[4];
+	        for (int i=0;i<4;i++) {
+	            constant float *slot=program+4+i*24;
+	            samples[i]=maps[i].sample(s,in.uv*float2(slot[1],slot[2]));
+	        }
+	        base=samples[0];
+	        if (program[28]>0 || program[52]>0) {
+	            float4 detail = program[28]>0 ? samples[1] : samples[2];
+	            if (program[28]>0 && program[52]>0)
+	                detail=mix(samples[2],samples[1],program[3]>0 ? samples[2].a : base.a);
+	            base.rgb=detail_color(base.rgb,detail.rgb,program[7]);
+	        }
+	        if (program[76]>0) base.rgb=detail_color(base.rgb,samples[3].rgb,program[79]);
+	    } else if (p[12]>0) {
 	        float4 samples[4];
 	        for (int i=0;i<4;i++) samples[i]=sample_map(maps[i],in.uv,time,program+4+24*i);
 	        base=combine_maps(samples,program,time,in.tint);
 	    }
 	    float3 n = dot(in.normal,in.normal)>1e-10 ? normalize(in.normal) : float3(0,0,1);
+	    if (program[2]!=2 && program[3]>0) {
+	        float facing=saturate(abs(dot(n,in.ray))/max(length(in.ray),1e-6f));
+	        float fade=program[3]==2 ? facing : 1-facing;
+	        if (p[11]>0) base.rgb*=fade; else base.a*=fade;
+	    }
+	    float3 tangentNormal=float3(0,0,1);
 	    if (p[13]>0) {
 	        float2 st=uv*float2(p[14],p[15]);
-	        n=perturb(n,in.ray,st,bump.sample(s,st).xyz*2-1);
+	        tangentNormal=bump.sample(s,st).xyz*2-1;
+	        n=perturb(n,in.ray,st,tangentNormal);
 	    }
 	)
 	"    float alpha = base.a*p[3];\n"
 	"    float3 rgb = base.rgb*in.tint;\n"
-	"    if (p[6]>0) rgb *= light.sample(clampUV,in.lm).rgb;\n"
-	"    if (fx.sky==0) rgb+=base.rgb*lit(in.ray+lightData.eye.xyz,n,lightData,shadow,time);\n"
+	"    float3 baked = p[6]>0 ? light.sample(clampUV,in.lm).rgb : float3(1);\n"
+	CHUPA_MSL(
+	    if (p[6]>0 && in.incident.w>0) {
+	        float3 direction=in.incident.xyz*2-1;
+	        direction*=rsqrt(max(dot(direction,direction),1e-12f));
+	        baked*=mix(1.f,saturate(dot(tangentNormal,direction)),in.incident.w);
+	    }
+	)
+	"    rgb *= baked;\n"
+	"    if (fx.sky==0 && p[5]==0) rgb+=base.rgb*lit(in.ray+lightData.eye.xyz,n,lightData,shadow,time,p[6]>0);\n"
 	"    rgb += emission.sample(s,uv).rgb*float3(p[0],p[1],p[2]);\n"
 	"    if (alpha < p[4]) discard_fragment();\n"
 	"    if (p[8]>0 && dot(in.normal,in.normal)>1e-10 && dot(in.ray,in.ray)>1e-10) {\n"
@@ -126,13 +155,27 @@ static NSString *const shaders =
 	"        float3 env = atlas.sample(clampUV,atlas_uv(r,float(atlas.get_width())),level(0)).rgb;\n"
 	"        constant float *c = fx.reflection;\n"
 	"        float3 tint = mix(float3(c[0],c[1],c[2]),float3(c[3],c[4],c[5]),1.0-abs(dot(normal,ray)));\n"
-	"        rgb += env*tint*(c[6]>0 ? base.a : specular.sample(s,uv,level(0)).a);\n"
+	"        rgb += baked*env*tint*(c[6]>0 ? base.a : specular.sample(s,uv,level(0)).a);\n"
 	"    }\n"
 	"    constant float *f = fx.fog;\n"
 	"    if (f[5]>0) {\n"
 	"        float density = f[5]*saturate((length(in.ray)-f[3])/(f[4]-f[3]));\n"
 	"        rgb = mix(rgb,p[11]>0 ? float3(0) : float3(f[0],f[1],f[2]),density);\n"
 	"    }\n"
+	CHUPA_MSL(
+	    if (volume[7]>0 && fx.sky==0) {
+	        float3 axis=float3(volume[0],volume[1],volume[2]);
+	        float start=volume[3]-dot(axis,lightData.eye.xyz);
+	        float end=start-dot(axis,in.ray);
+	        float depth=max(start,end);
+	        float portion=saturate(depth/max(abs(start-end),.00001f));
+	        float distance=length(in.ray)*portion;
+	        float density=volume[7]*saturate(distance/max(volume[8],.001f));
+	        if (volume[9]>0) density*=saturate(depth/volume[9]);
+	        float3 color=float3(volume[4],volume[5],volume[6]);
+	        rgb=mix(rgb,p[11]>0 ? float3(0) : color,saturate(density));
+	    }
+	)
 	"    return float4(rgb,p[5]>0 ? alpha : 1.0);\n"
 	"}\n";
 
@@ -151,7 +194,7 @@ static NSString *const shaders =
 	NSData *records[CHUPA_STREAM_COUNT];
 	struct chupa_stream_data3 streams[CHUPA_STREAM_COUNT];
 	struct chupa_bounds3 bounds;
-	float zone[8], lastTime;
+	float zone[8], volume[10], lastTime;
 	bool zoneSet;
 	NSMutableArray<id<MTLTexture>> *textures;
 	NSData *primitives, *instances;
@@ -287,6 +330,7 @@ static struct chupa_renderer3 *open_scene(struct chupa_host *host, const struct 
 			return NULL;
 		r->layer = (__bridge CAMetalLayer *)SDL_Metal_GetLayer(r->view);
 		r->layer.device = device;
+		srgb = srgb && !scene->display_space;
 		r->layer.pixelFormat = srgb ? MTLPixelFormatBGRA8Unorm_sRGB : MTLPixelFormatBGRA8Unorm;
 		r->layer.framebufferOnly = !readback;
 		r->queue = [device newCommandQueue];
@@ -412,7 +456,7 @@ struct chupa_renderer3 *chupa_renderer3_open(struct chupa_host *host, const stru
 		}
 	}
 	struct chupa_instance3 instance = {0,{1,0,0,0, 0,1,0,0, 0,0,1,0, 0,0,0,1}};
-	struct chupa_scene3 scene = {*mesh, &texture, &p, &instance, 1, 1, 1, {{0}}};
+	struct chupa_scene3 scene = {*mesh, &texture, &p, &instance, 1, 1, 1, {{0}}, false};
 	return open_scene(host, &scene, false, readback, NULL);
 }
 
@@ -435,8 +479,8 @@ bool chupa_renderer3_draw(struct chupa_renderer3 *renderer, struct chupa_camera3
 	return chupa_renderer3_draw_poses(renderer,camera,NULL,0,probe);
 }
 
-bool chupa_renderer3_draw_poses(struct chupa_renderer3 *renderer, struct chupa_camera3 camera,
-	const struct chupa_draw_pose *poses, size_t count, uint8_t *probe)
+static bool draw_frame(struct chupa_renderer3 *renderer, struct chupa_camera3 camera,
+	const struct chupa_draw_pose *poses, size_t count, uint8_t *probe, const char *path)
 {
 	@autoreleasepool {
 		ChupaMetalRenderer *r = (__bridge ChupaMetalRenderer *)renderer;
@@ -447,7 +491,7 @@ bool chupa_renderer3_draw_poses(struct chupa_renderer3 *renderer, struct chupa_c
 				return SDL_SetError("Pose does not match skin");
 		id<CAMetalDrawable> drawable = [r->layer nextDrawable];
 		if (!drawable)
-			return !probe || SDL_SetError("Metal drawable unavailable");
+			return (!probe && !path) || SDL_SetError("Metal drawable unavailable");
 		NSUInteger width = drawable.texture.width, height = drawable.texture.height;
 		float matrix[16];
 		if (!chupa_camera_matrix(camera, (float)width / height, matrix))
@@ -474,7 +518,7 @@ bool chupa_renderer3_draw_poses(struct chupa_renderer3 *renderer, struct chupa_c
 		pass.depthAttachment.clearDepth = 1;
 		pass.depthAttachment.storeAction = MTLStoreActionDontCare;
 		id<MTLCommandBuffer> commands = [r->queue commandBuffer];
-		float elapsed = (float)(SDL_GetTicks()-r->startTime)*.001f;
+		float elapsed = path ? 0.f : (float)(SDL_GetTicks()-r->startTime)*.001f;
 		update_zone(r,camera.eye,elapsed);
 		if (r->zoneSet && r->zone[5]>0)
 			pass.colorAttachments[0].clearColor=MTLClearColorMake(r->zone[0],r->zone[1],r->zone[2],1);
@@ -491,6 +535,7 @@ bool chupa_renderer3_draw_poses(struct chupa_renderer3 *renderer, struct chupa_c
 		r->stats = (struct chupa_render_stats){0};
 		[encoder setFragmentTexture:r->shadow atIndex:8];
 		[encoder setFragmentBytes:&light length:sizeof(light) atIndex:3];
+		[encoder setFragmentBytes:r->volume length:sizeof(r->volume) atIndex:4];
 		/* Camera-locked sky first, then opaque surfaces and translucent layers. */
 		for (int phase = -1; phase <= 1; phase++)
 		{
@@ -559,26 +604,54 @@ bool chupa_renderer3_draw_poses(struct chupa_renderer3 *renderer, struct chupa_c
 		}
 		draw_particles(r,encoder,matrix,camera.eye,elapsed,(float)width/height);
 		[encoder endEncoding];
-		if (probe)
+		id<MTLBuffer> readback = r->probeBuffer;
+		NSUInteger pitch = path ? (width*4+255)&~(NSUInteger)255 : CHUPA_PROBE_WIDTH*4;
+		if (path)
+		{
+			if (!readback) return SDL_SetError("Capture requires readback");
+			readback = [r->layer.device newBufferWithLength:pitch*height options:MTLResourceStorageModeShared];
+			if (!readback) return SDL_SetError("Capture allocation failed");
+		}
+		if (probe || path)
 		{
 			id<MTLBlitCommandEncoder> blit = [commands blitCommandEncoder];
 			if (!blit)
 				return SDL_SetError("Metal readback encoder unavailable");
 			[blit copyFromTexture:drawable.texture sourceSlice:0 sourceLevel:0
-				sourceOrigin:MTLOriginMake((width-CHUPA_PROBE_WIDTH)/2,height/2,0)
-				sourceSize:MTLSizeMake(CHUPA_PROBE_WIDTH,1,1) toBuffer:r->probeBuffer
-				destinationOffset:0 destinationBytesPerRow:CHUPA_PROBE_WIDTH*4 destinationBytesPerImage:0];
+				sourceOrigin:(path ? MTLOriginMake(0,0,0) : MTLOriginMake((width-CHUPA_PROBE_WIDTH)/2,height/2,0))
+				sourceSize:MTLSizeMake(path ? width : CHUPA_PROBE_WIDTH,path ? height : 1,1) toBuffer:readback
+				destinationOffset:0 destinationBytesPerRow:pitch destinationBytesPerImage:0];
 			[blit endEncoding];
 		}
 		[commands presentDrawable:drawable];
 		[commands commit];
-		if (probe)
+		if (probe || path)
 		{
 			[commands waitUntilCompleted];
 			if (commands.status != MTLCommandBufferStatusCompleted)
 				return SDL_SetError("Metal draw: %s", commands.error.localizedDescription.UTF8String);
-			memcpy(probe, r->probeBuffer.contents, CHUPA_PROBE_WIDTH*4);
+			if (path)
+			{
+				SDL_Surface *image = SDL_CreateSurfaceFrom((int)width,(int)height,SDL_PIXELFORMAT_BGRA32,
+					readback.contents,(int)pitch);
+				if (!image) return false;
+				bool ok = SDL_SaveBMP(image,path);
+				SDL_DestroySurface(image);
+				return ok;
+			}
+			memcpy(probe, readback.contents, CHUPA_PROBE_WIDTH*4);
 		}
 		return true;
 	}
+}
+
+bool chupa_renderer3_draw_poses(struct chupa_renderer3 *renderer, struct chupa_camera3 camera,
+	const struct chupa_draw_pose *poses, size_t count, uint8_t *probe)
+{
+	return draw_frame(renderer,camera,poses,count,probe,NULL);
+}
+
+bool chupa_renderer3_capture(struct chupa_renderer3 *renderer, struct chupa_camera3 camera, const char *path)
+{
+	return path && draw_frame(renderer,camera,NULL,0,NULL,path);
 }

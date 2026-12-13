@@ -47,6 +47,28 @@ def color_image(values):
     return Image.fromarray(np.rint(np.clip(values, 0, 1)*255).astype(np.uint8))
 
 
+def detail_program(root, out, mat, diffuse, normal, rescale, size):
+    # Preserve full-resolution layers alongside the baked glTF fallback.
+    functions = {'multiply':0, 'double_biased_multiply':1, 'double_biased_add':2}
+    data = [4,0,2,int(normal)]
+    for name in ('base_map','primary_detail_map','secondary_detail_map','micro_detail_map'):
+        ref = diffuse[name]
+        if not ref:
+            data.extend([0]*24)
+            continue
+        tex = halo_preview.shared_image(root,out,ref)
+        slot = out.doc['textures'][tex]['source']+1
+        u = v = diffuse.get(name+'_scale',1)
+        info = ref['images'][0]
+        if rescale and name != 'base_map':
+            u *= size[0]/info['width']
+            v *= size[1]/info['height']
+        key = 'micro_detail_map_function' if name=='micro_detail_map' else 'detail_map_function'
+        data.extend([slot,u,v,functions[diffuse[key]['name']],*([0]*20)])
+    out.programs.append(data+[0]*(8*44))
+    halo_preview.surface(out,mat,'program',[len(out.programs)])
+
+
 def environment(root, out, mat, attrs):
     diffuse = attrs['diffuse']
     shader = attrs['environment_shader']
@@ -62,6 +84,8 @@ def environment(root, out, mat, attrs):
             key = slot + '_detail_map'
             if diffuse[key]:
                 layers[slot] = tiled(root, diffuse[key], image.size, diffuse[key+'_scale'], rescale)
+        if layers:
+            detail_program(root,out,mat,diffuse,shader['type']['name']=='normal',rescale,image.size)
         # rasterizer_xbox_environment.c: blended terrain selects by base alpha;
         # normal materials select by the second detail texture's alpha.
         if 'primary' in layers or 'secondary' in layers:
@@ -86,12 +110,25 @@ def environment(root, out, mat, attrs):
         mat['emissiveFactor'] = [1,1,1]
 
 
-def vectors(bits):
+def unpack_vectors(bits):
     # Halo's signed 11:11:10 normals use one's complement, not two's complement.
     def component(shift, sign):
         x = bits >> shift
         return (x & (sign-1))/(sign-1) - ((x & sign) != 0)
-    xyz = np.column_stack((component(0,1024), component(22,512), -component(11,1024)))
+    return np.column_stack((component(0,1024), component(22,512), -component(11,1024)))
+
+
+def incident_light(bits, basis):
+    # The packed vector's squared magnitude controls directional vs ambient light.
+    ray = unpack_vectors(bits)
+    energy = (ray*ray).sum(axis=1)
+    unit = ray / np.sqrt(np.maximum(energy,1e-12))[:,None]
+    axes = [(unit * unpack_vectors(basis[:,i])).sum(axis=1) for i in (2,1,0)]
+    return np.column_stack((*axes,np.minimum(1,energy)))
+
+
+def vectors(bits):
+    xyz = unpack_vectors(bits)
     lengths = np.linalg.norm(xyz, axis=1)
     if np.any(lengths == 0):
         raise ValueError('zero BSP normal')
@@ -225,6 +262,8 @@ class Section:
             offset = self.pointer(self.pointer(m+212, 8)+4, n*8)
             light = np.frombuffer(self.raw, '<i2', count=n*4, offset=offset).reshape(n,4)
             attrs['TEXCOORD_1'] = self.out.accessor(light[:,2:]/32767, 'VEC2')
+            bits = np.frombuffer(self.raw, '<u4', count=n*2, offset=offset)[::2]
+            attrs['_CHUPA_INCIDENT'] = self.out.accessor(incident_light(bits,verts['f1']), 'VEC4')
         self.triangles += count
         indices = self.out.accessor(faces[:,[0,2,1]].ravel(), 'SCALAR', integer=True)
         return {'attributes': attrs, 'indices': indices, 'material': material}
@@ -232,6 +271,8 @@ class Section:
     def build(self, cache=None, scenario=None):
         p = self.pointer(0, 648)
         surfaces = self.records(p+248, 6)
+        halo_preview.extension(self.out,'CHUPA_display_space')
+        self.out.doc.setdefault('extensions',{})['CHUPA_display_space'] = {}
         primitives = self.out.doc['meshes'][0]['primitives']
         for group in self.records(p+260, 32):
             index = struct.unpack_from('<h', self.raw, group)[0]
