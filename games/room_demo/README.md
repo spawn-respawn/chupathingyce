@@ -23,11 +23,48 @@ configure. Linux still uses the original top-down SDL renderer; pass the SDL3
 prefix explicitly there. The `room-demo` target remains an alias. The standalone
 engine archive requires neither SDL nor Metal.
 
-## Static GLB viewer (macOS)
+## Skeletal animation (macOS)
 
-Export a **glTF Binary (.glb)** from Blender with animations, compression
-and skinning disabled. Use opaque materials with a base color and optionally
-an embedded PNG or JPEG mapped to UV0. Launch with:
+```sh
+build/room_demo/chupa-room --animation
+MTL_DEBUG_LAYER=1 build/room_demo/chupa-room --animation-smoke
+```
+
+Three signal towers share a vertex buffer and skin weights. Each independently
+blends two looping clips, and a rigid orange lamp follows its animated elbow
+socket. Use the same fly camera as the GLB viewer. The smoke test samples the
+elbow and lamp at rest and after a quarter cycle, checking the GPU output and
+the six submitted draws.
+
+## GLB viewer (macOS)
+
+Export **glTF Binary (.glb)** from Blender. For a character, enable skinning,
+animations and sampled keyframes. Disable compression and limit the mesh to
+four weights per vertex. Use opaque materials with a base color and optionally
+an embedded PNG or JPEG mapped to UV0. Static scenes still work unchanged.
+
+The viewer loops clip 0 automatically. Pass a zero-based index to choose another
+animation, for example `--glb character.glb --clip 1`. A skin without clips
+uses its rest pose. The camera frames the initial pose, not the full motion.
+
+To create a small animated test file with Blender installed on macOS:
+
+```sh
+/Applications/Blender.app/Contents/MacOS/Blender --background --factory-startup \
+  --python-exit-code 1 --python tools/tests/export_animated_glb.py -- build/animated.glb
+build/room_demo/chupa-room --glb build/animated.glb
+build/room_demo/chupa-room --glb-smoke build/animated.glb --clip 0
+```
+
+Animated files currently require one skin. The 60-node palette includes the
+joints, their ancestors and other animation targets. Use TRS nodes and LINEAR
+or STEP translation, quaternion rotation and scale channels. The importer
+supports up to 256 clips, 65,535 keys per channel and one million keys total.
+Matrix-authored rig nodes, cubic splines, morphs, animation without a skin and
+multiple skins are not supported. The animated smoke mode prints center pixel
+colors at the start and midpoint; static smoke mode tests culling.
+
+For a static scene:
 
 ```sh
 build/room_demo/chupa-room --glb /path/to/scene.glb

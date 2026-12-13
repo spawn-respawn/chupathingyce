@@ -2,6 +2,7 @@
 #define CHUPA_STATIC_SCENE_H
 
 #include "scene3.h"
+#include "../math/matrix4.h"
 
 struct chupa_texture3 { const uint8_t *rgba; uint32_t width, height; };
 struct chupa_material3 { size_t texture; float base_color[3]; };
@@ -21,14 +22,6 @@ struct chupa_scene3
 	struct chupa_instance3 *instances;
 	size_t texture_count, primitive_count, instance_count;
 };
-
-/* Column-major. The output must not alias either input. */
-static inline void chupa_matrix_product(const float a[16], const float b[16], float out[16])
-{
-	for (size_t col = 0; col < 16; col += 4)
-		for (size_t row = 0; row < 4; row++)
-			out[col+row] = a[row]*b[col] + a[row+4]*b[col+1] + a[row+8]*b[col+2] + a[row+12]*b[col+3];
-}
 
 /* Reject only if the entire local box lies outside a common clip plane.
  * Using clip rows directly accommodates nonuniform scales and nested transforms. */

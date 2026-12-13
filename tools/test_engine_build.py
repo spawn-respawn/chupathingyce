@@ -36,7 +36,7 @@ def test_engine_build_without_halo(tmp_path):
                     "tools/tests/engine_foundation_test.c", "tools/tests/engine_services_test.c",
                     "tools/tests/asset_loader_test.c", "tools/tests/engine_serialization_math_test.c",
                     "tools/tests/engine_view_geometry_test.c", "tools/tests/engine_runtime_split_test.c",
-                    "tools/tests/engine_math_runtime_test.c", "tools/tests/scene3_test.c"):
+                    "tools/tests/engine_math_runtime_test.c", "tools/tests/scene3_test.c", "tools/tests/pose_test.c"):
         subprocess.run([cc, "-std=c11", "-Iengine", str(ROOT / fixture),
                         "build/engine/libchupa_engine.a", *math_lib, "-o", str(executable)], cwd=tmp_path,
                        check=True, timeout=60)
@@ -57,7 +57,8 @@ def test_engine_build_without_halo(tmp_path):
         env = {**os.environ, "SDL_VIDEODRIVER": "dummy"}
         subprocess.run(command, cwd=tmp_path, check=True, timeout=30, env=env)
         if sys.platform == "darwin" and os.environ.get("CHUPA_TEST_METAL") == "1":
-            subprocess.run([command[0], "--metal-smoke"], cwd=tmp_path, check=True, timeout=30)
+            for mode in ("--metal-smoke", "--animation-smoke"):
+                subprocess.run([command[0], mode], cwd=tmp_path, check=True, timeout=30)
         (tmp_path / "games/room_demo/assets/room.txt").write_text("300 70 invalid")
         rejected = subprocess.run(command, cwd=tmp_path, check=False, timeout=30, env=env, capture_output=True, text=True)
         assert rejected.returncode == 1 and "cannot load room geometry" in rejected.stderr

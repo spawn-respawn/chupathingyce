@@ -1,11 +1,10 @@
-#include "glb.h"
+#include "glb_internal.h"
 
 #include <math.h>
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
 
-#include "vendor/cgltf/cgltf.h"
 #define STBI_ONLY_PNG
 #define STBI_ONLY_JPEG
 #define STBI_NO_STDIO
@@ -49,8 +48,8 @@ static bool valid_layout(const cgltf_data *data)
 {
 	if (data->file_type != cgltf_file_type_glb || data->buffers_count != 1 || data->buffers[0].uri ||
 		!data->bin || data->buffers[0].size > data->bin_size || data->images_count > IMAGE_LIMIT ||
-		data->nodes_count > DRAW_LIMIT || data->meshes_count > DRAW_LIMIT || data->skins_count ||
-		data->animations_count || data->extensions_required_count || !data->scenes_count)
+		data->nodes_count > DRAW_LIMIT || data->meshes_count > DRAW_LIMIT ||
+		data->extensions_required_count || !data->scenes_count)
 		return false;
 	for (size_t i = 0; i < data->buffer_views_count; i++)
 	{
@@ -201,7 +200,8 @@ static bool load_meshes(const cgltf_data *data, size_t *first, struct chupa_scen
 	return true;
 }
 
-static bool load_nodes(const cgltf_data *data, const size_t *first, struct chupa_scene3 *scene)
+static bool load_nodes(const cgltf_data *data, const size_t *first, struct chupa_scene3 *scene,
+	const cgltf_node **nodes)
 {
 	const cgltf_scene *active = data->scene ? data->scene : data->scenes;
 	bool *roots = calloc(data->nodes_count, sizeof(*roots));
@@ -209,8 +209,6 @@ static bool load_nodes(const cgltf_data *data, const size_t *first, struct chupa
 		return false;
 	for (size_t r = 0; r < active->nodes_count; r++)
 		roots[cgltf_node_index(data, active->nodes[r])] = true;
-	/* glTF +Y up, +Z towards the viewer -> engine +Z up, -X towards viewer. */
-	const float basis[16] = {0,1,0,0, 0,0,1,0, -1,0,0,0, 0,0,0,1};
 	bool ok = false;
 	size_t capacity = 0;
 	for (size_t i = 0; i < data->nodes_count; i++)
@@ -241,12 +239,13 @@ static bool load_nodes(const cgltf_data *data, const size_t *first, struct chupa
 		}
 		float world[16], converted[16];
 		cgltf_node_transform_world(node,world);
-		chupa_matrix_product(basis,world,converted);
+		chupa_matrix_product(glb_basis.m,world,converted);
 		for (int k = 0; k < 16; k++)
 			if (!isfinite(converted[k]))
 				goto done;
 		for (size_t j = 0; j < count; j++)
 		{
+			if (nodes) nodes[scene->instance_count] = node;
 			struct chupa_instance3 *instance = &scene->instances[scene->instance_count++];
 			instance->primitive = first[cgltf_mesh_index(data,node->mesh)]+j;
 			memcpy(instance->world,converted,sizeof(converted));
@@ -260,6 +259,12 @@ done:
 
 const char *chupa_glb_load(const char *path, struct chupa_scene3 *out)
 {
+	return chupa_glb_load_motion(path,out,NULL);
+}
+
+const char *chupa_glb_load_motion(const char *path, struct chupa_scene3 *out, struct chupa_glb_motion *motion)
+{
+	if (motion) *motion = (struct chupa_glb_motion){0};
 	*out = (struct chupa_scene3){0};
 	FILE *file = fopen(path,"rb");
 	if (!file)
@@ -271,13 +276,26 @@ const char *chupa_glb_load(const char *path, struct chupa_scene3 *out)
 	size_t budget = 128 * 1024 * 1024;
 	cgltf_options options = {.type = cgltf_file_type_glb, .memory = {parse_allocate, parse_release, &budget}};
 	size_t *first = NULL;
+	const cgltf_node **nodes = NULL;
 	const char *error = "unreadable or oversized GLB (64 MiB maximum)";
 	if (fclose(file) || !read)
 		goto done;
-	error = "expected a valid static GLB with a scene and one embedded binary buffer";
+	error = "expected a valid GLB with a scene and one embedded binary buffer";
 	if (cgltf_parse(&options,source,(size_t)bytes,&data) != cgltf_result_success || !valid_layout(data) ||
 		cgltf_load_buffers(&options,data,NULL) != cgltf_result_success || cgltf_validate(data) != cgltf_result_success)
 		goto done;
+	if (data->skins_count || data->animations_count)
+	{
+		error = "animated GLB requires motion output and one skin";
+		if (!motion || data->skins_count != 1)
+			goto done;
+		nodes = calloc(DRAW_LIMIT,sizeof(*nodes));
+		if (!nodes)
+		{
+			error = "cannot allocate instance node map";
+			goto done;
+		}
+	}
 	error = "invalid or oversized image (embedded PNG/JPEG only)";
 	if (!load_images(data,out))
 		goto done;
@@ -286,14 +304,18 @@ const char *chupa_glb_load(const char *path, struct chupa_scene3 *out)
 	if (!first || !load_meshes(data,first,out))
 		goto done;
 	error = "empty or unsupported scene hierarchy";
-	if (load_nodes(data,first,out))
-		error = NULL;
+	if (load_nodes(data,first,out,nodes))
+		error = nodes ? chupa_glb_import_motion(data,nodes,out,motion) : NULL;
 done:
+	free(nodes);
 	free(first);
 	cgltf_free(data);
 	free(source);
 	if (error)
+	{
 		chupa_glb_free(out);
+		if (motion) chupa_glb_motion_free(motion);
+	}
 	return error;
 }
 

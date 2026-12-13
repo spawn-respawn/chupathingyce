@@ -45,6 +45,17 @@ lookup, and MCC's alternate block semantics stay with the callers.
 - `audio/resample.h`: linear interpolation and Kaiser-windowed sinc weights;
   the mixer retains its filter presets, phase tables, and sample history.
 - `entities/handle.h`: slot/generation packing; Halo retains its datum storage.
+- `animation/pose.h`: validate a parent-first rig and immutable per-joint
+  tracks with `chupa_clip_valid` before playback. Sample two looping or clamped
+  players into a caller-owned pose. Translation and scale use linear interpolation;
+  rotation curves use shortest-arc spherical interpolation. Full-pose keys and
+  crossfades use normalized shortest-hemisphere blending. Joint model transforms
+  drive attachments, while model times inverse bind drives the skin palette.
+  The optional Metal renderer accepts up to 60 joints and four influences per
+  vertex. Skinned draws bypass static bounds culling to avoid clipping motion.
+  `chupa_glb_load_motion` owns no parser state after import: free the scene
+  after upload and keep the motion data for `chupa_glb_sample`. Release it with
+  `chupa_glb_motion_free`. The original `chupa_glb_load` is static-only.
 - `animation/quaternion_blend.h`: shortest-hemisphere blending; Halo retains
   animation tags, clip selection, and pose evaluation.
 - `network/voice_jitter.h`: bounded packet reordering and playout decisions;

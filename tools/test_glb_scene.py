@@ -17,7 +17,50 @@ def png_chunk(tag, payload):
     return struct.pack('>I', len(payload)) + tag + payload + struct.pack('>I', zlib.crc32(tag + payload))
 
 
-def fixture(path, invalid=None):
+def add_skin(doc, binary, invalid):
+    """A child-first palette, non-joint parent, indexed mesh and two clips."""
+    data = bytearray(binary)
+
+    def accessor(kind, count, payload, component=5126, **options):
+        data.extend(bytes(-len(data) % 4))
+        doc['accessors'].append({'type': kind, 'count': count, 'componentType': component,
+                                 'bufferView': len(doc['bufferViews']), **options})
+        doc['bufferViews'].append({'buffer': 0, 'byteOffset': len(data), 'byteLength': len(payload)})
+        data.extend(payload)
+        return len(doc['accessors']) - 1
+
+    doc['scene'] = 0
+    doc['scenes'] = [{'nodes': [0, 1]}]
+    doc['nodes'] = [{'children': [2], 'translation': [3, 0, 0]}, {'mesh': 0, 'skin': 0},
+                    {'children': [3]}, {'translation': [1, 0, 0]}]
+    attrs = doc['meshes'][0]['primitives'][0]['attributes']
+    attrs['JOINTS_0'] = accessor('VEC4', 4, bytes([2 if invalid == 'joint' else 0, 1, 0, 0])*4, 5121)
+    attrs['WEIGHTS_0'] = accessor('VEC4', 4, bytes([0 if invalid == 'zero' else 255, 0, 0, 0])*4,
+                                  5121, normalized=True)
+    if invalid == 'extra':
+        attrs['JOINTS_1'] = attrs['JOINTS_0']
+        attrs['WEIGHTS_1'] = attrs['WEIGHTS_0']
+    matrices = b''.join(struct.pack('<16f', 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, x, 0, 0, 1)
+                        for x in (-1, 0))
+    bind = accessor('MAT4', 2, matrices)
+    doc['skins'] = [{'joints': [3, 2], 'inverseBindMatrices': bind}]
+    times = accessor('SCALAR', 3, struct.pack('<3f', 0, 0 if invalid == 'times' else 1, 2), min=[0], max=[2])
+    positions = accessor('VEC3', 3, struct.pack('<9f', 1, 0, 0, 4, 0, 0, 1, 0, 0))
+    ends = accessor('SCALAR', 2, struct.pack('<2f', 0, 2), min=[0], max=[2])
+    rotations = accessor('VEC4', 2, struct.pack('<8f', 0, 0, 0, 1, 0, 0, 0 if invalid == 'quaternion' else 1, 0))
+    doc['animations'] = [
+        {'samplers': [{'input': times, 'output': positions}],
+         'channels': [{'sampler': 0, 'target': {'node': 3, 'path': 'translation'}}]},
+        {'samplers': [{'input': times, 'output': positions, 'interpolation': 'STEP'},
+                      {'input': ends, 'output': rotations}],
+         'channels': [{'sampler': 0, 'target': {'node': 3, 'path': 'translation'}},
+                      {'sampler': 1, 'target': {'node': 3, 'path': 'rotation'}}]},
+    ]
+    doc['buffers'][0]['byteLength'] = len(data)
+    return bytes(data)
+
+
+def fixture(path, invalid=None, animated=False):
     png = (b'\x89PNG\r\n\x1a\n' + png_chunk(b'IHDR', struct.pack('>IIBBBBB', 1, 1, 8, 2, 0, 0, 0))
            + png_chunk(b'IDAT', zlib.compress(bytes([0, 255, 128, 64]))) + png_chunk(b'IEND', b''))
     vertex = struct.Struct('<5f')
@@ -54,6 +97,8 @@ def fixture(path, invalid=None):
         doc['nodes'][1]['children'] = [0]
     elif invalid == 'alpha':
         doc['materials'][0]['alphaMode'] = 'BLEND'
+    if animated:
+        binary = add_skin(doc, binary, invalid)
     header = json.dumps(doc).encode()
     header += b' ' * (-len(header) % 4)
     binary += b'\0' * (-len(binary) % 4)
@@ -62,14 +107,30 @@ def fixture(path, invalid=None):
     path.write_bytes(struct.pack('<4sII', b'glTF', 2, len(chunks) + 12) + chunks)
 
 
-def test_glb(tmp_path):
+def compile_test(tmp_path, name):
     cc = shutil.which('clang')
     if not cc:
         raise SkipTest('clang required')
-    test = tmp_path / 'glb-test'
+    test = tmp_path / name
     subprocess.run([cc, '-std=c11', '-Wall', '-Wextra', '-Werror', '-Iengine', '-Iport/third_party/stb',
-                    'engine/platform/glb.c',
-                    'tools/tests/glb_test.c', '-lm', '-o', str(test)], cwd=ROOT, check=True, timeout=60)
+                    'engine/platform/glb.c', 'engine/platform/glb_motion.c', 'engine/animation/pose.c',
+                    'engine/animation/quaternion_blend.c',
+                    f'tools/tests/{name}.c', '-lm', '-o', str(test)], cwd=ROOT, check=True, timeout=60)
+    return test
+
+
+def test_motion(tmp_path):
+    test = compile_test(tmp_path, 'glb_motion_test')
+    path = tmp_path / 'animated.glb'
+    fixture(path, animated=True)
+    subprocess.run([test, path], check=True, timeout=10)
+    for bad in ('joint', 'zero', 'extra', 'times', 'quaternion'):
+        fixture(path, bad, animated=True)
+        subprocess.run([test, path, 'reject'], check=True, timeout=10)
+
+
+def test_glb(tmp_path):
+    test = compile_test(tmp_path, 'glb_test')
     path = tmp_path / 'scene.glb'
     fixture(path)
     subprocess.run([test, path], check=True, timeout=10)
@@ -91,6 +152,19 @@ def test_glb_gpu(tmp_path):
     assert '3 draws, 6 triangles' in result.stdout
     rgb = list(map(int, result.stdout.split('center RGB ')[1].split()))
     assert len(rgb) == 3 and all(abs(a - b) <= 2 for a, b in zip(rgb, [188, 128, 64], strict=True))
+
+
+    fixture(path, animated=True)
+    command = [ROOT / 'build/room_demo/chupa-room', '--glb-smoke', path, '--clip']
+    for clip in (0, 1):
+        result = subprocess.run([*command, str(clip)], cwd=tmp_path, check=True, capture_output=True,
+                                text=True, timeout=30)
+        frames = [line for line in result.stdout.splitlines() if line.startswith(f'GLB clip {clip} ')]
+        assert len(frames) == 2
+        first, middle = [list(map(int, line.split('center RGB ')[1].split())) for line in frames]
+        assert first[0] > 170 and middle[0] < 100
+    rejected = subprocess.run([*command, '2'], check=False, cwd=tmp_path, capture_output=True, text=True, timeout=10)
+    assert rejected.returncode == 1 and 'clip index out of range' in rejected.stderr
 
 
 if __name__ == '__main__':
