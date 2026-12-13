@@ -13,10 +13,10 @@ static NSString *const shaders =
 	"struct Vertex { packed_float3 position; float u,v; uint rgb; };\n"
 	"struct Raster { float4 position [[position]]; float2 uv; float3 tint; };\n"
 	"vertex Raster project(uint index [[vertex_id]], const device Vertex *vertices [[buffer(0)]],"
-	" constant float4x4 &matrix [[buffer(1)]]) {\n"
+	" constant float4x4 &matrix [[buffer(1)]], constant packed_float3 &color [[buffer(2)]]) {\n"
 	" Vertex v = vertices[index]; uint c = v.rgb;\n"
 	" float3 tint = float3((c>>16)&255, (c>>8)&255, c&255) / 255.0;\n"
-	" return {matrix * float4(float3(v.position),1), float2(v.u,v.v), tint}; }\n"
+	" return {matrix * float4(float3(v.position),1), float2(v.u,v.v), tint * float3(color)}; }\n"
 	"fragment float4 shade(Raster in [[stage_in]], texture2d<float> tiles [[texture(0)]]) {\n"
 	" constexpr sampler s(address::repeat, filter::linear);\n"
 	" return tiles.sample(s,in.uv) * float4(in.tint,1); }";
@@ -29,9 +29,11 @@ static NSString *const shaders =
 	id<MTLCommandQueue> queue;
 	id<MTLRenderPipelineState> pipeline;
 	id<MTLDepthStencilState> depthState;
-	id<MTLTexture> depth, tiles;
+	id<MTLTexture> depth;
+	NSMutableArray<id<MTLTexture>> *textures;
+	NSData *primitives, *instances;
+	struct chupa_render_stats stats;
 	id<MTLBuffer> vertices, probeBuffer;
-	NSUInteger vertexCount;
 }
 @end
 
@@ -64,47 +66,116 @@ static bool create_pipeline(ChupaMetalRenderer *r, id<MTLDevice> device)
 	return r->depthState != nil || SDL_SetError("Metal depth state unavailable");
 }
 
-struct chupa_renderer3 *chupa_renderer3_open(struct chupa_host *host, const struct chupa_mesh3 *mesh,
-	struct chupa_texture3 texture, bool readback)
+static struct chupa_renderer3 *open_scene(struct chupa_host *host, const struct chupa_scene3 *scene,
+	bool srgb, bool readback)
 {
+	const struct chupa_mesh3 *mesh = &scene->mesh;
 	@autoreleasepool {
 		id<MTLDevice> device = MTLCreateSystemDefaultDevice();
-		if (!device || !mesh || !mesh->vertices || !mesh->count || mesh->count % 3 ||
+		if (!device || !mesh->vertices || !mesh->count || mesh->count % 3 ||
 			mesh->count > mesh->capacity || mesh->count > device.maxBufferLength / sizeof(*mesh->vertices) ||
-			!texture.rgba || !texture.width || !texture.height || texture.width > 16384 || texture.height > 16384)
+			!scene->textures || !scene->texture_count || scene->texture_count > 1024 ||
+			!scene->instances || !scene->instance_count || scene->instance_count > 65536 ||
+			!scene->primitives || !scene->primitive_count || scene->primitive_count > 65536)
 		{
 			SDL_SetError("Metal unavailable or invalid mesh/texture");
 			return NULL;
 		}
+		for (size_t i = 0; i < scene->primitive_count; i++)
+		{
+			const struct chupa_primitive3 *p = &scene->primitives[i];
+			if (p->first > mesh->count || p->count > mesh->count-p->first ||
+				!p->count || p->count%3 || p->material.texture >= scene->texture_count)
+			{
+				SDL_SetError("Invalid primitive range or material");
+				return NULL;
+			}
+		}
+		for (size_t j = 0; j < scene->instance_count; j++)
+			if (scene->instances[j].primitive >= scene->primitive_count)
+			{
+				SDL_SetError("Invalid primitive reference");
+				return NULL;
+			}
 		ChupaMetalRenderer *r = [ChupaMetalRenderer new];
 		r->view = SDL_Metal_CreateView(chupa_host_window(host));
 		if (!r->view)
 			return NULL;
 		r->layer = (__bridge CAMetalLayer *)SDL_Metal_GetLayer(r->view);
 		r->layer.device = device;
-		r->layer.pixelFormat = MTLPixelFormatBGRA8Unorm;
+		r->layer.pixelFormat = srgb ? MTLPixelFormatBGRA8Unorm_sRGB : MTLPixelFormatBGRA8Unorm;
 		r->layer.framebufferOnly = !readback;
 		r->queue = [device newCommandQueue];
-		r->vertexCount = mesh->count;
+		r->primitives = [NSData dataWithBytes:scene->primitives length:scene->primitive_count*sizeof(*scene->primitives)];
+		r->instances = [NSData dataWithBytes:scene->instances length:scene->instance_count*sizeof(*scene->instances)];
 		r->vertices = [device newBufferWithBytes:mesh->vertices length:mesh->count * sizeof(*mesh->vertices)
 			options:MTLResourceStorageModeShared];
-		MTLTextureDescriptor *desc = [MTLTextureDescriptor texture2DDescriptorWithPixelFormat:MTLPixelFormatRGBA8Unorm
-			width:texture.width height:texture.height mipmapped:NO];
-		desc.usage = MTLTextureUsageShaderRead;
-		r->tiles = [device newTextureWithDescriptor:desc];
+		r->textures = [NSMutableArray arrayWithCapacity:scene->texture_count];
+		MTLPixelFormat format = srgb ? MTLPixelFormatRGBA8Unorm_sRGB : MTLPixelFormatRGBA8Unorm;
+		for (size_t index = 0; index < scene->texture_count; index++)
+		{
+			struct chupa_texture3 t = scene->textures[index];
+			if (!t.rgba || !t.width || !t.height || t.width > 16384 || t.height > 16384)
+			{
+				SDL_SetError("Invalid RGBA texture");
+				return NULL;
+			}
+			MTLTextureDescriptor *desc = [MTLTextureDescriptor texture2DDescriptorWithPixelFormat:format
+				width:t.width height:t.height mipmapped:NO];
+			desc.usage = MTLTextureUsageShaderRead;
+			id<MTLTexture> texture = [device newTextureWithDescriptor:desc];
+			if (!texture)
+			{
+				SDL_SetError("Metal texture allocation failed");
+				return NULL;
+			}
+			[texture replaceRegion:MTLRegionMake2D(0,0,t.width,t.height) mipmapLevel:0
+				withBytes:t.rgba bytesPerRow:t.width*4];
+			[r->textures addObject:texture];
+		}
 		if (readback)
 			r->probeBuffer = [device newBufferWithLength:CHUPA_PROBE_WIDTH*4 options:MTLResourceStorageModeShared];
-		if (!r->layer || !r->queue || !r->vertices || !r->tiles || (readback && !r->probeBuffer))
+		if (!r->layer || !r->queue || !r->vertices || !r->instances || !r->primitives || !r->textures || (readback && !r->probeBuffer))
 		{
 			SDL_SetError("Metal resource allocation failed");
 			return NULL;
 		}
-		[r->tiles replaceRegion:MTLRegionMake2D(0,0,texture.width,texture.height) mipmapLevel:0
-			withBytes:texture.rgba bytesPerRow:texture.width*4];
 		if (!create_pipeline(r, device))
 			return NULL;
 		return (__bridge_retained struct chupa_renderer3 *)r;
 	}
+}
+
+struct chupa_renderer3 *chupa_renderer3_scene(struct chupa_host *host, const struct chupa_scene3 *scene, bool readback)
+{
+	return scene ? open_scene(host, scene, true, readback) : NULL;
+}
+
+struct chupa_renderer3 *chupa_renderer3_open(struct chupa_host *host, const struct chupa_mesh3 *mesh,
+	struct chupa_texture3 texture, bool readback)
+{
+	if (!mesh || !mesh->vertices || !mesh->count || mesh->count > mesh->capacity)
+		return NULL;
+	struct chupa_primitive3 p = {.count = mesh->count, .material = {0,{1,1,1}}};
+	for (size_t i = 0; i < mesh->count; i++)
+	{
+		struct chupa_vec3 v = mesh->vertices[i].position;
+		float xyz[] = {v.x,v.y,v.z};
+		for (int axis = 0; axis < 3; axis++)
+		{
+			if (!i || xyz[axis] < p.bounds.min[axis]) p.bounds.min[axis] = xyz[axis];
+			if (!i || xyz[axis] > p.bounds.max[axis]) p.bounds.max[axis] = xyz[axis];
+		}
+	}
+	struct chupa_instance3 instance = {0,{1,0,0,0, 0,1,0,0, 0,0,1,0, 0,0,0,1}};
+	struct chupa_scene3 scene = {*mesh, &texture, &p, &instance, 1, 1, 1};
+	return open_scene(host, &scene, false, readback);
+}
+
+struct chupa_render_stats chupa_renderer3_stats(struct chupa_renderer3 *renderer)
+{
+	ChupaMetalRenderer *r = (__bridge ChupaMetalRenderer *)renderer;
+	return r->stats;
 }
 
 void chupa_renderer3_close(struct chupa_renderer3 *renderer)
@@ -154,9 +225,23 @@ bool chupa_renderer3_draw(struct chupa_renderer3 *renderer, struct chupa_camera3
 		[encoder setRenderPipelineState:r->pipeline];
 		[encoder setDepthStencilState:r->depthState];
 		[encoder setVertexBuffer:r->vertices offset:0 atIndex:0];
-		[encoder setVertexBytes:matrix length:sizeof(matrix) atIndex:1];
-		[encoder setFragmentTexture:r->tiles atIndex:0];
-		[encoder drawPrimitives:MTLPrimitiveTypeTriangle vertexStart:0 vertexCount:r->vertexCount];
+		const struct chupa_instance3 *instances = r->instances.bytes;
+		const struct chupa_primitive3 *primitives = r->primitives.bytes;
+		r->stats = (struct chupa_render_stats){0};
+		for (size_t i = 0; i < r->instances.length / sizeof(*instances); i++)
+		{
+			const struct chupa_primitive3 *p = &primitives[instances[i].primitive];
+			float clip[16];
+			chupa_matrix_product(matrix, instances[i].world, clip);
+			if (!chupa_bounds_visible(p->bounds,clip))
+				continue;
+			[encoder setVertexBytes:clip length:sizeof(clip) atIndex:1];
+			[encoder setVertexBytes:p->material.base_color length:sizeof(p->material.base_color) atIndex:2];
+			[encoder setFragmentTexture:r->textures[p->material.texture] atIndex:0];
+			[encoder drawPrimitives:MTLPrimitiveTypeTriangle vertexStart:p->first vertexCount:p->count];
+			r->stats.draws++;
+			r->stats.triangles += p->count/3;
+		}
 		[encoder endEncoding];
 		if (probe)
 		{

@@ -46,6 +46,10 @@ def test_engine_build_without_halo(tmp_path):
     prefix = os.environ.get("CHUPA_TEST_SDL_PREFIX")
     if prefix:
         shutil.copytree(ROOT / "games/room_demo", tmp_path / "games/room_demo")
+        if sys.platform == "darwin":
+            stb = Path("port/third_party/stb/stb_image.h")
+            (tmp_path / stb.parent).mkdir(parents=True)
+            shutil.copy2(ROOT / stb, tmp_path / stb)
         subprocess.run([sys.executable, "configure.py", "--engine-only", "--room-sdl-prefix", prefix],
                        cwd=tmp_path, check=True, timeout=60, env={**os.environ, "CC": f'"{cc}"', "AR": f'"{ar}"'})
         subprocess.run([ninja, "room-demo"], cwd=tmp_path, check=True, timeout=60)
