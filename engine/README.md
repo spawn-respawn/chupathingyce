@@ -32,7 +32,9 @@ lookup, and MCC's alternate block semantics stay with the callers.
   base-color and emissive materials, alpha masks and blending, mipmaps, optional
   RGB lightmaps on UV1, instance transforms and local-box frustum tests.
   Optional CHUPA_surface materials add camera-locked skies, distance fog, UV
-  motion, secondary layers and cube-atlas reflections (see docs/halo-glb.md).
+  motion, texture combiners and bump-mapped cube-atlas reflections. Optional
+  GLB records drive atmosphere zones, sky rotation, point and directional
+  lights, shadow mapping and particle billboards (see docs/halo-glb.md).
   The optional `platform/glb.c` host importer uses cgltf and stb_image; the
   macOS backend lives in `platform/metal_renderer.m`. Neither adapter is
   linked into the standalone archive. See the [viewer](../games/room_demo/README.md).

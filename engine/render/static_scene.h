@@ -4,7 +4,8 @@
 #include "scene3.h"
 
 struct chupa_texture3 { const uint8_t *rgba; uint32_t width, height; };
-enum chupa_blend3 { CHUPA_SOLID, CHUPA_ALPHA, CHUPA_ADDITIVE };
+enum chupa_blend3 { CHUPA_SOLID, CHUPA_ALPHA, CHUPA_ADDITIVE, CHUPA_MULTIPLY,
+	CHUPA_MAXIMUM, CHUPA_ALPHA_ADD, CHUPA_BLEND_COUNT };
 struct chupa_surface3
 {
 	float fog[6]; /* RGB, start, end, maximum density */
@@ -13,12 +14,22 @@ struct chupa_surface3
 	float layers[2][6]; /* UV scale, scroll, additive, multiply alpha */
 	float sky;
 };
+/* Float records are copied from little-endian GLB streams at import.
+ * Planes and positions are in the renderer's Z-up world space. */
+enum chupa_stream3 { CHUPA_PLANES, CHUPA_ZONES, CHUPA_LIGHTS, CHUPA_PARTICLES,
+	CHUPA_SKY_ROTATION, CHUPA_PROGRAMS, CHUPA_SUNS, CHUPA_STREAM_COUNT };
+enum { CHUPA_PROGRAM_FLOATS = 4 + 4*24 + 8*44 };
+static const size_t chupa_stream_width[CHUPA_STREAM_COUNT] = {6,8,8,12,5,CHUPA_PROGRAM_FLOATS,7};
+static const size_t chupa_stream_limit[CHUPA_STREAM_COUNT] = {131072,4096,1024,2048,4096,1024,128};
+struct chupa_stream_data3 { float *data; size_t count; };
+
 struct chupa_material3
 {
 	size_t texture, lightmap, emission;
 	float base_color[3], emissive[3], opacity, cutoff;
 	enum chupa_blend3 blend;
-	size_t reflection, specular, layers[2];
+	size_t reflection, specular, layers[2], normal;
+	float bump_scale[2], program;
 	struct chupa_surface3 surface;
 };
 struct chupa_bounds3 { float min[3], max[3]; };
@@ -36,6 +47,7 @@ struct chupa_scene3
 	struct chupa_primitive3 *primitives;
 	struct chupa_instance3 *instances;
 	size_t texture_count, primitive_count, instance_count;
+	struct chupa_stream_data3 streams[CHUPA_STREAM_COUNT];
 };
 
 /* Reject only if the entire local box lies outside a common clip plane.

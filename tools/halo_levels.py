@@ -11,12 +11,13 @@ from PIL import Image
 if __package__:
     from . import halo_environment as environment_fx
     from . import halo_glb as glb
-    from . import halo_maps, halo_preview
+    from . import halo_maps, halo_preview, halo_world
 else:
     import halo_environment as environment_fx
     import halo_glb as glb
     import halo_maps
     import halo_preview
+    import halo_world
 
 
 def tiled(root, ref, size, scale, rescale=False):
@@ -110,6 +111,8 @@ class Section:
         self.materials = {}
         self.shaders = {}
         self.lightmaps = {}
+        self.textures = {}
+        self.stats = {}
         self.atlases = {}
         self.sky = None
         self.fog = None
@@ -130,9 +133,12 @@ class Section:
         return range(first, first+size, stride)
 
     def texture(self, filename):
+        if filename in self.textures:
+            return self.textures[filename]
         data = halo_preview.object_file(self.root, filename).read_bytes()
         source = self.out.add('images', {'mimeType': 'image/png', 'bufferView': self.out.view(data)})
-        return self.out.add('textures', {'source': source})
+        self.textures[filename] = self.out.add('textures', {'source': source})
+        return self.textures[filename]
 
     def atmosphere(self, cache, scenario):
         skies = cache.array(scenario+48, 16)
@@ -223,7 +229,7 @@ class Section:
         indices = self.out.accessor(faces[:,[0,2,1]].ravel(), 'SCALAR', integer=True)
         return {'attributes': attrs, 'indices': indices, 'material': material}
 
-    def build(self):
+    def build(self, cache=None, scenario=None):
         p = self.pointer(0, 648)
         surfaces = self.records(p+248, 6)
         primitives = self.out.doc['meshes'][0]['primitives']
@@ -239,10 +245,10 @@ class Section:
             raise ValueError('BSP surface count mismatch')
         if not primitives:
             return None  # d40_space is a real, empty section.
-        if self.sky:
-            environment_fx.append_sky(self.root, self.out, self.sky)
         self.out.add('nodes', {'mesh': 0})
         self.out.doc['scenes'][0]['nodes'] = [0]
+        if cache is not None:
+            self.stats = halo_world.compile_world(self,cache,scenario)
         return self.out.finish()
 
 
@@ -275,7 +281,7 @@ def export(root, output):
             section = Section(cache, ref, rows, root)
             section.atmosphere(cache, scenario)
             filename = f'{source.stem}-{i:02}.glb'
-            data = section.build()
+            data = section.build(cache,scenario)
             if data is None:
                 catalog.append({'map': source.name, 'path': rows[slot]['path'], 'triangles': 0, 'lightmaps': 0})
                 continue
@@ -283,7 +289,7 @@ def export(root, output):
                 stream.write(data)
             catalog.append({'map': source.name, 'path': rows[slot]['path'], 'file': filename,
                             'triangles': section.triangles, 'lightmaps': len(section.lightmaps),
-                            'sky': section.sky, 'fog': section.fog, 'reflections': len(section.atlases)})
+                            'sky': section.sky, 'fog': section.fog, 'reflections': len(section.atlases), **section.stats})
             print(filename, section.triangles, flush=True)
     (output/'index.json').write_bytes(halo_maps.visuals.encode(catalog))
 

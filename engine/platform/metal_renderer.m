@@ -14,10 +14,25 @@ _Static_assert(sizeof(struct chupa_matrix4)*CHUPA_JOINT_LIMIT < 4096, "inline Me
 
 _Static_assert(sizeof(struct chupa_surface3) == 29*sizeof(float), "Metal surface layout");
 
+#define CHUPA_MSL(...) #__VA_ARGS__ "\n"
 static NSString *const shaders =
 	@"#include <metal_stdlib>\n"
 	"using namespace metal;\n"
 	"struct Vertex { packed_float3 position; float u,v; uint rgb; float lu,lv; packed_float3 normal; };\n"
+#include "world_shader.inc"
+	CHUPA_MSL(
+	struct DepthSample { float4 position [[position]]; float2 uv; };
+	vertex DepthSample shadow_vertex(uint id [[vertex_id]],const device Vertex *vertices [[buffer(0)]],
+	    constant float4x4 &clip [[buffer(1)]]) {
+	    Vertex v=vertices[id];
+	    return {clip*float4(float3(v.position),1),float2(v.u,v.v)};
+	}
+	fragment void shadow_cutout(DepthSample in [[stage_in]],texture2d<float> map [[texture(0)]],
+	    constant float &cutoff [[buffer(0)]]) {
+	    constexpr sampler s(address::repeat,filter::linear);
+	    if (map.sample(s,in.uv).a<cutoff) discard_fragment();
+	}
+	)
 	"struct Raster { float4 position [[position]]; float2 uv; float3 tint; float2 lm; float3 ray, normal; };\n"
 	"struct Influence { uchar4 joint; float weight[4]; };\n"
 	"struct Surface { float fog[6], motion[3], reflection[7], layers[2][6], sky; };\n"
@@ -75,7 +90,9 @@ static NSString *const shaders =
 	"    texture2d<float> light [[texture(1)]], texture2d<float> emission [[texture(2)]],\n"
 	"    texture2d<float> atlas [[texture(3)]], texture2d<float> first [[texture(4)]],\n"
 	"    texture2d<float> second [[texture(5)]], texture2d<float> specular [[texture(6)]], constant float *p [[buffer(0)]],\n"
-	"    constant Surface &fx [[buffer(1)]]) {\n"
+	"    texture2d<float> bump [[texture(7)]], depth2d<float> shadow [[texture(8)]],\n"
+	"    array<texture2d<float>,4> maps [[texture(9)]], constant float *program [[buffer(2)]],\n"
+	"    constant Lighting &lightData [[buffer(3)]], constant Surface &fx [[buffer(1)]]) {\n"
 	"    constexpr sampler s(address::repeat, filter::linear, mip_filter::linear);\n"
 	"    constexpr sampler clampUV(address::clamp_to_edge, filter::linear, mip_filter::linear);\n"
 	"    float time = p[7], angle = fx.motion[2]*time;\n"
@@ -85,13 +102,26 @@ static NSString *const shaders =
 	"    float4 base = tiles.sample(s,uv);\n"
 	"    if (p[9]>0) base = layer(base,in.uv,time,first,fx.layers[0]);\n"
 	"    if (p[10]>0) base = layer(base,in.uv,time,second,fx.layers[1]);\n"
+	CHUPA_MSL(
+	    if (p[12]>0) {
+	        float4 samples[4];
+	        for (int i=0;i<4;i++) samples[i]=sample_map(maps[i],in.uv,time,program+4+24*i);
+	        base=combine_maps(samples,program,time,in.tint);
+	    }
+	    float3 n = dot(in.normal,in.normal)>1e-10 ? normalize(in.normal) : float3(0,0,1);
+	    if (p[13]>0) {
+	        float2 st=uv*float2(p[14],p[15]);
+	        n=perturb(n,in.ray,st,bump.sample(s,st).xyz*2-1);
+	    }
+	)
 	"    float alpha = base.a*p[3];\n"
 	"    float3 rgb = base.rgb*in.tint;\n"
 	"    if (p[6]>0) rgb *= light.sample(clampUV,in.lm).rgb;\n"
+	"    if (fx.sky==0) rgb+=base.rgb*lit(in.ray+lightData.eye.xyz,n,lightData,shadow,time);\n"
 	"    rgb += emission.sample(s,uv).rgb*float3(p[0],p[1],p[2]);\n"
 	"    if (alpha < p[4]) discard_fragment();\n"
 	"    if (p[8]>0 && dot(in.normal,in.normal)>1e-10 && dot(in.ray,in.ray)>1e-10) {\n"
-	"        float3 normal = normalize(in.normal), ray = normalize(in.ray);\n"
+	"        float3 normal = n, ray = normalize(in.ray);\n"
 	"        float3 r = reflect(ray,normal);\n"
 	"        float3 env = atlas.sample(clampUV,atlas_uv(r,float(atlas.get_width())),level(0)).rgb;\n"
 	"        constant float *c = fx.reflection;\n"
@@ -112,11 +142,17 @@ static NSString *const shaders =
 	SDL_MetalView view;
 	CAMetalLayer *layer;
 	id<MTLCommandQueue> queue;
-	id<MTLRenderPipelineState> pipeline[3][2];
+	id<MTLRenderPipelineState> pipeline[CHUPA_BLEND_COUNT][2];
 	id<MTLBuffer> influences;
 	uint16_t jointCount;
 	id<MTLDepthStencilState> depthState, transparentDepth;
-	id<MTLTexture> depth;
+	id<MTLTexture> depth, shadow;
+	id<MTLRenderPipelineState> particlePipeline, shadowPipeline;
+	NSData *records[CHUPA_STREAM_COUNT];
+	struct chupa_stream_data3 streams[CHUPA_STREAM_COUNT];
+	struct chupa_bounds3 bounds;
+	float zone[8], lastTime;
+	bool zoneSet;
 	NSMutableArray<id<MTLTexture>> *textures;
 	NSData *primitives, *instances;
 	struct chupa_render_stats stats;
@@ -134,6 +170,8 @@ static NSString *const shaders =
 }
 @end
 
+#include "metal_world.inc"
+
 static bool create_pipeline(ChupaMetalRenderer *r, id<MTLDevice> device)
 {
 	NSError *error = nil;
@@ -145,12 +183,19 @@ static bool create_pipeline(ChupaMetalRenderer *r, id<MTLDevice> device)
 	desc.fragmentFunction = [library newFunctionWithName:@"shade"];
 	desc.colorAttachments[0].pixelFormat = r->layer.pixelFormat;
 	desc.depthAttachmentPixelFormat = MTLPixelFormatDepth32Float;
-	for (int mode = CHUPA_SOLID; mode <= CHUPA_ADDITIVE; mode++)
+	for (int mode = CHUPA_SOLID; mode < CHUPA_BLEND_COUNT; mode++)
 	{
 		MTLRenderPipelineColorAttachmentDescriptor *color = desc.colorAttachments[0];
 		color.blendingEnabled = mode != CHUPA_SOLID;
 		color.sourceRGBBlendFactor = mode == CHUPA_ADDITIVE ? MTLBlendFactorOne : MTLBlendFactorSourceAlpha;
-		color.destinationRGBBlendFactor = mode == CHUPA_ADDITIVE ? MTLBlendFactorOne : MTLBlendFactorOneMinusSourceAlpha;
+		color.destinationRGBBlendFactor = (mode == CHUPA_ADDITIVE || mode == CHUPA_ALPHA_ADD)
+			? MTLBlendFactorOne : MTLBlendFactorOneMinusSourceAlpha;
+		color.rgbBlendOperation = mode == CHUPA_MAXIMUM ? MTLBlendOperationMax : MTLBlendOperationAdd;
+		if (mode == CHUPA_MULTIPLY)
+		{
+			color.sourceRGBBlendFactor = MTLBlendFactorDestinationColor;
+			color.destinationRGBBlendFactor = MTLBlendFactorZero;
+		}
 		for (int skin = 0; skin <= (r->influences != nil); skin++)
 		{
 			desc.vertexFunction = [library newFunctionWithName:skin ? @"skin" : @"project"];
@@ -159,6 +204,25 @@ static bool create_pipeline(ChupaMetalRenderer *r, id<MTLDevice> device)
 				return SDL_SetError("Metal pipeline: %s", error.localizedDescription.UTF8String);
 		}
 	}
+	desc.vertexFunction = [library newFunctionWithName:@"particles"];
+	desc.fragmentFunction = [library newFunctionWithName:@"particle_color"];
+	desc.colorAttachments[0].sourceRGBBlendFactor = MTLBlendFactorSourceAlpha;
+	desc.colorAttachments[0].destinationRGBBlendFactor = MTLBlendFactorOneMinusSourceAlpha;
+	r->particlePipeline = [device newRenderPipelineStateWithDescriptor:desc error:&error];
+	if (!r->particlePipeline) return SDL_SetError("Metal particle pipeline: %s",error.localizedDescription.UTF8String);
+	desc = [MTLRenderPipelineDescriptor new];
+	desc.vertexFunction = [library newFunctionWithName:@"shadow_vertex"];
+	desc.fragmentFunction = [library newFunctionWithName:@"shadow_cutout"];
+	desc.depthAttachmentPixelFormat = MTLPixelFormatDepth32Float;
+	r->shadowPipeline = [device newRenderPipelineStateWithDescriptor:desc error:&error];
+	if (!r->shadowPipeline) return SDL_SetError("Metal shadow pipeline: %s",error.localizedDescription.UTF8String);
+	NSUInteger side = r->streams[CHUPA_PLANES].count ? 2048 : 1;
+	MTLTextureDescriptor *shadow = [MTLTextureDescriptor texture2DDescriptorWithPixelFormat:MTLPixelFormatDepth32Float
+		width:side height:side mipmapped:NO];
+	shadow.usage = MTLTextureUsageRenderTarget | MTLTextureUsageShaderRead;
+	shadow.storageMode = MTLStorageModePrivate;
+	r->shadow = [device newTextureWithDescriptor:shadow];
+	if (!r->shadow) return SDL_SetError("Shadow texture allocation failed");
 	MTLDepthStencilDescriptor *state = [MTLDepthStencilDescriptor new];
 	state.depthCompareFunction = MTLCompareFunctionLess;
 	state.depthWriteEnabled = YES;
@@ -188,10 +252,12 @@ static struct chupa_renderer3 *open_scene(struct chupa_host *host, const struct 
 			const struct chupa_primitive3 *p = &scene->primitives[i];
 			if (p->first > mesh->count || p->count > mesh->count-p->first ||
 				!p->count || p->count%3 || p->material.texture >= scene->texture_count ||
+				p->material.normal >= scene->texture_count ||
+				!(p->material.program >= 0 && p->material.program <= scene->streams[CHUPA_PROGRAMS].count) ||
 				p->material.reflection >= scene->texture_count || p->material.specular >= scene->texture_count ||
 				p->material.layers[0] >= scene->texture_count || p->material.layers[1] >= scene->texture_count ||
 				p->material.lightmap >= scene->texture_count || p->material.emission >= scene->texture_count ||
-				(unsigned)p->material.blend > CHUPA_ADDITIVE)
+				(unsigned)p->material.blend >= CHUPA_BLEND_COUNT)
 			{
 				SDL_SetError("Invalid primitive range or material");
 				return NULL;
@@ -204,6 +270,7 @@ static struct chupa_renderer3 *open_scene(struct chupa_host *host, const struct 
 				return NULL;
 			}
 		ChupaMetalRenderer *r = [ChupaMetalRenderer new];
+		if (!copy_world(r,scene)) return NULL;
 		r->startTime = SDL_GetTicks();
 		r->clearColor = MTLClearColorMake(.08,.12,.19,1);
 		for (size_t i = 0; i < scene->primitive_count; i++)
@@ -250,6 +317,12 @@ static struct chupa_renderer3 *open_scene(struct chupa_host *host, const struct 
 			}
 			MTLTextureDescriptor *desc = [MTLTextureDescriptor texture2DDescriptorWithPixelFormat:format
 				width:t.width height:t.height mipmapped:YES];
+			for (size_t j=0;j<scene->primitive_count;j++)
+				if (index && scene->primitives[j].material.normal==index)
+				{
+					desc.pixelFormat = MTLPixelFormatRGBA8Unorm;
+					break;
+				}
 			desc.usage = MTLTextureUsageShaderRead;
 			id<MTLTexture> texture = [device newTextureWithDescriptor:desc];
 			if (!texture)
@@ -339,7 +412,7 @@ struct chupa_renderer3 *chupa_renderer3_open(struct chupa_host *host, const stru
 		}
 	}
 	struct chupa_instance3 instance = {0,{1,0,0,0, 0,1,0,0, 0,0,1,0, 0,0,0,1}};
-	struct chupa_scene3 scene = {*mesh, &texture, &p, &instance, 1, 1, 1};
+	struct chupa_scene3 scene = {*mesh, &texture, &p, &instance, 1, 1, 1, {{0}}};
 	return open_scene(host, &scene, false, readback, NULL);
 }
 
@@ -401,6 +474,12 @@ bool chupa_renderer3_draw_poses(struct chupa_renderer3 *renderer, struct chupa_c
 		pass.depthAttachment.clearDepth = 1;
 		pass.depthAttachment.storeAction = MTLStoreActionDontCare;
 		id<MTLCommandBuffer> commands = [r->queue commandBuffer];
+		float elapsed = (float)(SDL_GetTicks()-r->startTime)*.001f;
+		update_zone(r,camera.eye,elapsed);
+		if (r->zoneSet && r->zone[5]>0)
+			pass.colorAttachments[0].clearColor=MTLClearColorMake(r->zone[0],r->zone[1],r->zone[2],1);
+		struct world_lighting light = lighting(r,camera.eye,elapsed);
+		if (light.sun[3]>0 && !render_shadow(r,commands,&light,poses)) return false;
 		id<MTLRenderCommandEncoder> encoder = [commands renderCommandEncoderWithDescriptor:pass];
 		if (!encoder)
 			return SDL_SetError("Metal render encoder unavailable");
@@ -410,7 +489,8 @@ bool chupa_renderer3_draw_poses(struct chupa_renderer3 *renderer, struct chupa_c
 		const struct chupa_instance3 *instances = r->instances.bytes;
 		const struct chupa_primitive3 *primitives = r->primitives.bytes;
 		r->stats = (struct chupa_render_stats){0};
-		float elapsed = (float)(SDL_GetTicks()-r->startTime)*.001f;
+		[encoder setFragmentTexture:r->shadow atIndex:8];
+		[encoder setFragmentBytes:&light length:sizeof(light) atIndex:3];
 		/* Camera-locked sky first, then opaque surfaces and translucent layers. */
 		for (int phase = -1; phase <= 1; phase++)
 		{
@@ -419,7 +499,10 @@ bool chupa_renderer3_draw_poses(struct chupa_renderer3 *renderer, struct chupa_c
 			{
 				const struct chupa_primitive3 *p = &primitives[instances[i].primitive];
 				const struct chupa_material3 *mat = &p->material;
-				bool sky = mat->surface.sky != 0;
+				struct chupa_surface3 fx = mat->surface;
+				bool sky = fx.sky != 0;
+				if (sky && r->zoneSet && r->zone[6]!=fx.sky) continue;
+				if (!sky && r->zoneSet) memcpy(fx.fog,r->zone,sizeof(fx.fog));
 				bool transparent = mat->blend != CHUPA_SOLID;
 				if ((sky ? -1 : (int)transparent) != phase)
 					continue;
@@ -429,6 +512,7 @@ bool chupa_renderer3_draw_poses(struct chupa_renderer3 *renderer, struct chupa_c
 				memcpy(world,poses ? poses[i].world.m : instances[i].world,sizeof(world));
 				if (sky)
 				{
+					rotate_sky(r,fx.sky,elapsed,world);
 					world[12] = camera.eye.x;
 					world[13] = camera.eye.y;
 					world[14] = camera.eye.z;
@@ -449,8 +533,16 @@ bool chupa_renderer3_draw_poses(struct chupa_renderer3 *renderer, struct chupa_c
 				[encoder setVertexBytes:&mat->surface.sky length:sizeof(float) atIndex:6];
 				float params[] = {mat->emissive[0],mat->emissive[1],mat->emissive[2],mat->opacity,
 					mat->cutoff,transparent,mat->lightmap != 0,elapsed,mat->reflection != 0,
-					mat->layers[0] != 0,mat->layers[1] != 0,mat->blend == CHUPA_ADDITIVE};
-				[encoder setFragmentBytes:&mat->surface length:sizeof(mat->surface) atIndex:1];
+					mat->layers[0] != 0,mat->layers[1] != 0,mat->blend == CHUPA_ADDITIVE,
+					mat->program,mat->normal!=0,mat->bump_scale[0],mat->bump_scale[1]};
+				[encoder setFragmentBytes:&fx length:sizeof(fx) atIndex:1];
+				static const float empty[CHUPA_PROGRAM_FLOATS]={0};
+				const float *program=mat->program>=1 ? r->streams[CHUPA_PROGRAMS].data+
+					((size_t)mat->program-1)*CHUPA_PROGRAM_FLOATS : empty;
+				[encoder setFragmentBytes:program length:sizeof(empty) atIndex:2];
+				for (size_t slot=0;slot<4;slot++)
+					[encoder setFragmentTexture:r->textures[(size_t)program[4+24*slot]] atIndex:9+slot];
+				[encoder setFragmentTexture:r->textures[mat->normal] atIndex:7];
 				[encoder setFragmentBytes:params length:sizeof(params) atIndex:0];
 				[encoder setFragmentTexture:r->textures[mat->texture] atIndex:0];
 				[encoder setFragmentTexture:r->textures[mat->lightmap] atIndex:1];
@@ -465,6 +557,7 @@ bool chupa_renderer3_draw_poses(struct chupa_renderer3 *renderer, struct chupa_c
 				r->stats.triangles += p->count/3;
 			}
 		}
+		draw_particles(r,encoder,matrix,camera.eye,elapsed,(float)width/height);
 		[encoder endEncoding];
 		if (probe)
 		{

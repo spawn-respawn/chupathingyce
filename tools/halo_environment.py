@@ -13,7 +13,7 @@ def dominant_sky(raw, clusters):
     return next((i for i, _ in counts.most_common() if i >= 0), None)
 
 
-def append_sky(root, out, filename):
+def append_sky(root, out, filename, sky_id=1):
     """Copy only static mesh streams. The sky follows the camera, not a skin."""
     sky = halo_preview.load(halo_preview.object_file(root, filename))
     views = {}
@@ -45,7 +45,7 @@ def append_sky(root, out, filename):
             base['index'] = out.add('textures', {'source': source})
         if kind in ('schi', 'sotr'):
             halo_preview.transparent(out, mat, kind, attrs)
-        halo_preview.surface(out, mat, 'sky', [1])
+        halo_preview.surface(out, mat, 'sky', [sky_id])
         halo_preview.effects(root, out, mat, params, {})
         materials.append(out.add('materials', mat))
     for primitive in sky.doc['meshes'][0]['primitives']:

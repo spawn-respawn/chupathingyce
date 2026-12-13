@@ -34,20 +34,28 @@ ninja room_demo
 build/room_demo/chupa-room --glb build/halo-assets/levels/bloodgulch-00.glb
 ```
 
-Use the complete visual library, including its verified `source/` copies. The output must be new and outside the library. Each nonempty structure BSP becomes a separate indexed GLB in meters, with position, normal, tiled diffuse UVs, optional lightmap UVs, and embedded textures. `index.json` maps each section back to its source and records empty sections without a file. Only the section and sky reference directories are read from the scenario. This is static render geometry, not a playable level: no placed objects, sky placement, visibility system, collision or scripts.
+Use the complete visual library, including its verified `source/` copies. The output must be new and outside the library. Each nonempty structure BSP becomes a separate indexed GLB in meters, with position, normal, tiled diffuse UVs, optional lightmap UVs, and embedded textures. `index.json` maps each section back to its source and records empty sections without a file. The exporter reads visual placement records and shares bind-pose meshes across scenery, machine, control and light-fixture instances. It tests placement origins against the section partition. These are visual objects, not interactive devices: there is no script execution, collision or gameplay simulation.
 
-Detail layers are baked at base resolution using the environment combiner and scale settings. Glow uses static on-colors. `CHUPA_lightmap` tells Metal to multiply by RGB from the occlusion texture on UV1. Other glTF viewers can treat that texture as ordinary red-channel occlusion instead. `CHUPA_additive` selects additive blending instead of ordinary alpha blending. Both extensions are optional. Translucent surfaces render after opaque geometry in submission order, not sorted by camera distance.
+Detail layers are baked at base resolution using the environment combiner and scale settings. Glow uses static on-colors. `CHUPA_lightmap` tells Metal to multiply by RGB from the occlusion texture on UV1. Other glTF viewers can treat that texture as ordinary red-channel occlusion instead. `CHUPA_additive` selects additive blending instead of ordinary alpha blending. Other optional blend modes are `CHUPA_multiply`, `CHUPA_maximum` and `CHUPA_alpha_add`. Translucent surfaces render after opaque geometry in submission order, not sorted by camera distance.
 
 ### Environment effects
 
 `CHUPA_surface` is an optional material extension interpreted by the Metal viewer. Standard viewers may ignore it. Each field is a numeric array; image references are zero-based GLB image indices.
 
-- `sky`: `[1]` draws the static sky mesh at the camera position before world geometry, without depth writes. Sky meshes do not affect framing or world draw statistics. Each BSP uses the most frequent nonnegative cluster sky; there is no camera-dependent cluster switching.
-- `fog`: `[r,g,b,startMeters,endMeters,maxDensity]` blends by distance, using the selected sky’s outdoor settings or indoor settings for sections with no visible sky. Additive layers fade toward black.
+- `sky`: `[id]` selects a camera-relative mesh by one-based cluster sky ID. Sky meshes do not affect framing or world draw statistics. Root quaternion keys rotate the sky; this is not full skeletal sky animation.
+- `fog`: `[r,g,b,startMeters,endMeters,maxDensity]` blends by distance, using the cluster’s outdoor or indoor sky settings. Camera transitions interpolate fog; sky and weather IDs switch immediately. Separate fog-volume palettes are not simulated. Additive layers fade toward black.
 - `motion`: `[uPerSecond,vPerSecond,radiansPerSecond]` animates UVs for slide curves. `layer1` and `layer2` are `[image,uScale,vScale,uPerSecond,vPerSecond,add,multiplyAlpha]`. These support a subset of Chicago texture combiners, not arbitrary shader programs.
-- `reflection`: `[atlasImage,normalR,normalG,normalB,grazingR,grazingG,grazingB,baseAlphaMask]` samples a 3×2 cube atlas using the reflected view vector. The viewer uses vertex normals and the diffuse alpha or model specular mask. This is not dynamic scene capture or bump-mapped reflection.
+- `reflection`: `[atlasImage,normalR,normalG,normalB,grazingR,grazingG,grazingB,baseAlphaMask]` samples a 3×2 cube atlas using the reflected view vector. The viewer perturbs normals from the normal texture with `bump: [uScale,vScale]`, using position/UV derivatives. The reflection mask comes from diffuse alpha or model specular data. Reflections do not capture moving objects.
 
-Sky animations, nonlinear texture curves, per-cluster fog changes, dynamic lighting and full original shader parity are still outstanding.
+- `program`: a one-based index into a fixed table of four texture slots and eight parallel RGB/alpha stages per record. Programs replace the fallback layers. Textures support scale, offset, rotation, sampler flags and animated UVs. Noise curves, external inputs and some combiner operations are approximations; this is not verified Xbox parity.
+
+### World data and limits
+
+Optional named GLB buffer views store little-endian float32 records: `CHUPA_planes_1`, `CHUPA_zones_1`, `CHUPA_lights_1`, `CHUPA_particles_1`, `CHUPA_rotation_1`, `CHUPA_programs_1` and `CHUPA_suns_1`. Widths and limits live in `engine/render/static_scene.h`. Positions use the renderer's Z-up axes in meters. Standard tools can edit the meshes, but re-export may discard custom views and extensions. Preserve the source export.
+
+Metal adds up to 16 nearby point lights and a single directional light to baked lighting. The first matching sky light supplies direction and color; a fallback light is used otherwise. A 2048² depth pass shadows the directional contribution from opaque and masked rigid casters, not skinned geometry or point lights. Weather and attached effects use procedural billboards, not the complete event and particle state machines. Marker placement uses bind transforms where available, falling back to object origins.
+
+Run `CHUPA_TEST_METAL=1 pytest -q tools/test_glb_scene.py` after building the viewer to check synthetic pixels including point lighting, shadow occlusion, a combiner stage and zone fog. These checks do not compare against game captures.
 
 ## Loose HEK tags
 

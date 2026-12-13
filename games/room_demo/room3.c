@@ -248,6 +248,13 @@ static bool probe_scene(struct chupa_renderer3 *renderer, struct chupa_camera3 c
 	uint8_t *center = pixels + CHUPA_PROBE_WIDTH*2;
 	printf("GLB: %zu draws, %zu triangles, center RGB %u %u %u\n", stats.draws, stats.triangles,
 		center[2], center[1], center[0]);
+	if (!(center[0] || center[1] || center[2]))
+	{
+		unsigned visible = 0;
+		for (size_t i = 0; i < CHUPA_PROBE_WIDTH; i++)
+			visible += pixels[4*i] || pixels[4*i+1] || pixels[4*i+2];
+		printf("GLB: %u nonblack samples on the center row\n", visible);
+	}
 	camera.yaw = 3.14159265f;
 	return stats.draws && chupa_renderer3_draw(renderer,camera,pixels) &&
 		chupa_renderer3_stats(renderer).draws == 0;
