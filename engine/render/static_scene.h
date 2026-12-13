@@ -13,6 +13,9 @@ struct chupa_surface3
 	float reflection[7]; /* normal and grazing RGB, mask by diffuse alpha */
 	float layers[2][6]; /* UV scale, scroll, additive, multiply alpha */
 	float sky;
+	float baked_highlight[3]; /* strength, sharp lobe, double intensity */
+	float glow[15]; /* UV scale, seconds, phase, three RGB channels and pulse minimum */
+	float reflection_curve[3]; /* normal and grazing strengths, minimum lightmap response */
 };
 /* Float records are copied from little-endian GLB streams at import.
  * Planes and positions are in the renderer's Z-up world space. */
@@ -25,7 +28,7 @@ struct chupa_stream_data3 { float *data; size_t count; };
 
 struct chupa_material3
 {
-	size_t texture, lightmap, emission;
+	size_t texture, lightmap, emission, glow_mask;
 	float base_color[3], emissive[3], opacity, cutoff;
 	enum chupa_blend3 blend;
 	size_t reflection, specular, layers[2], normal;

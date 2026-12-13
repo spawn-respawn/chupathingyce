@@ -450,15 +450,18 @@ static bool load_surface(const char *json, size_t images, struct chupa_material3
 	struct field { const char *name; float *values; int count; size_t *texture; } fields[] = {
 		{"fog",surface->fog,6,NULL}, {"motion",surface->motion,3,NULL},
 		{"bump",out->bump_scale,2,NULL}, {"program",&out->program,1,NULL},
+		{"bakedHighlight",surface->baked_highlight,3,NULL},
+		{"glowMask",surface->glow,15,&out->glow_mask},
+		{"reflectionCurve",surface->reflection_curve,3,NULL},
 		{"sky",&surface->sky,1,NULL}, {"reflection",surface->reflection,7,&out->reflection},
 		{"layer1",surface->layers[0],6,&out->layers[0]}, {"layer2",surface->layers[1],6,&out->layers[1]},
 	};
 	if (!json || strlen(json) > 2048)
 		return false;
 	jsmn_parser parser;
-	jsmntok_t tokens[64];
+	jsmntok_t tokens[96];
 	jsmn_init(&parser);
-	int count = jsmn_parse(&parser,json,strlen(json),tokens,64);
+	int count = jsmn_parse(&parser,json,strlen(json),tokens,96);
 	if (count < 1 || tokens[0].type != JSMN_OBJECT)
 		return false;
 	unsigned seen = 0;
@@ -496,7 +499,7 @@ static bool load_surface(const char *json, size_t images, struct chupa_material3
 				field.values[i-(field.texture != NULL)] = value;
 		}
 	}
-	return (surface->sky >= 0 && surface->sky <= 8 && floorf(surface->sky) == surface->sky) && surface->fog[5] >= 0 &&
+	return (!out->glow_mask || surface->glow[1]>0) && (surface->sky >= 0 && surface->sky <= 8 && floorf(surface->sky) == surface->sky) && surface->fog[5] >= 0 &&
 		surface->fog[5] <= 1 && (!surface->fog[5] || surface->fog[4] > surface->fog[3]);
 }
 #define STB_IMAGE_IMPLEMENTATION

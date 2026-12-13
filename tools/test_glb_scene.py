@@ -155,10 +155,10 @@ def fixture(path, invalid=None, animated=False):
             doc['accessors'].append({'bufferView': 3, 'componentType': 5126, 'count': 4, 'type': 'VEC4'})
             doc['meshes'][0]['primitives'][0]['attributes']['_CHUPA_INCIDENT'] = 3
             doc['buffers'][0]['byteLength'] = len(binary)
-    elif invalid in ('fog', 'reflection', 'layer', 'bad_fog', 'bad_layer', 'bad_motion'):
+    elif invalid in ('fog', 'reflection', 'curve', 'layer', 'bad_fog', 'bad_layer', 'bad_motion', 'bad_glow'):
         doc['extensionsUsed'] = ['CHUPA_surface']
         fx = {'fog': [0, 1, 0, 0, 1, 1]}
-        if invalid == 'reflection':
+        if invalid in ('reflection','curve'):
             # Constant normal and constant atlas make the expected contribution independent of UV.
             binary += b'\0' * (-len(binary) % 4)
             doc['bufferViews'].append({'buffer': 0, 'byteOffset': len(binary), 'byteLength': 48})
@@ -167,6 +167,10 @@ def fixture(path, invalid=None, animated=False):
             doc['meshes'][0]['primitives'][0]['attributes']['NORMAL'] = 3
             doc['buffers'][0]['byteLength'] = len(binary)
             fx = {'reflection': [0, 0.5, 0, 0, 0.5, 0, 0, 0]}
+            if invalid == 'curve':
+                fx['reflectionCurve'] = [.25,.25,1]
+        elif invalid == 'bad_glow':
+            fx = {'glowMask':[0,1,0,0]+[0]*12}
         elif invalid == 'layer':
             fx = {'motion': [0.1, -0.3, 1], 'layer1': [0, 2, 2, 0, 0, 0, 0]}
         elif invalid == 'bad_fog':
@@ -219,7 +223,7 @@ def test_glb(tmp_path):
     fixture(path, 'lightmap')
     subprocess.run([test, path, 'lightmap'], check=True, timeout=10)
     for bad in ('index', 'bounds', 'external', 'image', 'cycle', 'missing_uv1',
-                'bad_layer', 'bad_fog', 'bad_motion', 'bad_plane', 'bad_program', 'bad_volume'):
+                'bad_layer', 'bad_fog', 'bad_motion', 'bad_plane', 'bad_program', 'bad_volume', 'bad_glow'):
         fixture(path, bad)
         subprocess.run([test, path, 'reject'], check=True, timeout=10)
     path.write_bytes(b'glTF')
@@ -241,7 +245,7 @@ def test_glb_gpu(tmp_path):
 
     # The 1x1 lightmap multiplies the diffuse sample in linear space.
     samples = {}
-    for mode in ('lightmap', 'incident', 'mask', 'blend', 'emission', 'fog', 'reflection', 'layer',
+    for mode in ('lightmap', 'incident', 'mask', 'blend', 'emission', 'fog', 'reflection', 'curve', 'layer',
                  'combiner', 'detail', 'point', 'sun', 'shadow', 'zone', 'volume'):
         fixture(path, mode)
         result = subprocess.run([ROOT / 'build/room_demo/chupa-room', '--glb-smoke', path], cwd=tmp_path,
@@ -252,6 +256,7 @@ def test_glb_gpu(tmp_path):
     assert samples['emission'][0] >= 253
     assert samples['fog'] == [0, 255, 0]
     assert samples['reflection'][0] >= 253
+    assert abs(samples['curve'][0]-225) <= 2  # sRGB encoding of 0.5 + 0.25 * white
     assert samples['layer'] == samples['lightmap']
     assert samples['combiner'] == samples['lightmap']
     assert samples['zone'] == [0,0,255]
