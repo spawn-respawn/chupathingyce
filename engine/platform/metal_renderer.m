@@ -12,7 +12,7 @@ _Static_assert(sizeof(struct chupa_influence) == 20 && offsetof(struct chupa_inf
 	"Metal influence layout");
 _Static_assert(sizeof(struct chupa_matrix4)*CHUPA_JOINT_LIMIT < 4096, "inline Metal palette limit");
 
-_Static_assert(sizeof(struct chupa_surface3) == 29*sizeof(float), "Metal surface layout");
+_Static_assert(sizeof(struct chupa_surface3) == 50*sizeof(float), "Metal surface layout");
 
 #define CHUPA_MSL(...) #__VA_ARGS__ "\n"
 static NSString *const shaders =
@@ -35,7 +35,7 @@ static NSString *const shaders =
 	)
 	"struct Raster { float4 position [[position]]; float2 uv; float3 tint; float2 lm; float3 ray, normal; float4 incident; };\n"
 	"struct Influence { uchar4 joint; float weight[4]; };\n"
-	"struct Surface { float fog[6], motion[3], reflection[7], layers[2][6], sky; };\n"
+	"struct Surface { float fog[6], motion[3], reflection[7], layers[2][6], sky, highlight[3], glow[15], curve[3]; };\n"
 	"Raster emit_vertex(Vertex v, float4 position, float3 normal, float3 color,\n"
 	"                   float4x4 clip, float4x4 relative, float sky) {\n"
 	"    uint c = v.rgb;\n"
@@ -128,6 +128,7 @@ static NSString *const shaders =
 	        float fade=program[3]==2 ? facing : 1-facing;
 	        if (p[11]>0) base.rgb*=fade; else base.a*=fade;
 	    }
+	    float3 geometric=n;
 	    float3 tangentNormal=float3(0,0,1);
 	    if (p[13]>0) {
 	        float2 st=uv*float2(p[14],p[15]);
@@ -139,23 +140,57 @@ static NSString *const shaders =
 	"    float3 rgb = base.rgb*in.tint;\n"
 	"    float3 baked = p[6]>0 ? light.sample(clampUV,in.lm).rgb : float3(1);\n"
 	CHUPA_MSL(
+	    float3 irradiance=baked;
 	    if (p[6]>0 && in.incident.w>0) {
 	        float3 direction=in.incident.xyz*2-1;
 	        direction*=rsqrt(max(dot(direction,direction),1e-12f));
 	        baked*=mix(1.f,saturate(dot(tangentNormal,direction)),in.incident.w);
 	    }
+	    if (fx.glow[1]>0) {
+	        constant float *g=fx.glow;
+	        float4 channels=emission.sample(s,uv*g[0]);
+	        float phase=fract(time/g[1]+g[2]);
+	        float rising=phase+.5f-channels.b;
+	        float ramp=rising>=.5f ? channels.a+.5f-phase : rising;
+	        float intensity=saturate(8*ramp*ramp-1);
+	        float3 pulse=saturate(float3(g[9],g[10],g[11])*intensity*intensity+float3(g[12],g[13],g[14]));
+	        baked=saturate(baked+channels.r*float3(g[3],g[4],g[5])+channels.g*float3(g[6],g[7],g[8])+channels.b*pulse);
+	    }
 	)
 	"    rgb *= baked;\n"
 	"    if (fx.sky==0 && p[5]==0) rgb+=base.rgb*lit(in.ray+lightData.eye.xyz,n,lightData,shadow,time,p[6]>0);\n"
-	"    rgb += emission.sample(s,uv).rgb*float3(p[0],p[1],p[2]);\n"
+	"    if (fx.glow[1]==0) rgb += emission.sample(s,uv).rgb*float3(p[0],p[1],p[2]);\n"
 	"    if (alpha < p[4]) discard_fragment();\n"
 	"    if (p[8]>0 && dot(in.normal,in.normal)>1e-10 && dot(in.ray,in.ray)>1e-10) {\n"
 	"        float3 normal = n, ray = normalize(in.ray);\n"
 	"        float3 r = reflect(ray,normal);\n"
 	"        float3 env = atlas.sample(clampUV,atlas_uv(r,float(atlas.get_width())),level(0)).rgb;\n"
 	"        constant float *c = fx.reflection;\n"
-	"        float3 tint = mix(float3(c[0],c[1],c[2]),float3(c[3],c[4],c[5]),1.0-abs(dot(normal,ray)));\n"
-	"        rgb += baked*env*tint*(c[6]>0 ? base.a : specular.sample(s,uv,level(0)).a);\n"
+	CHUPA_MSL(
+	        float facing=abs(dot(normal,ray));
+	        float3 head=float3(c[0],c[1],c[2]), edge=float3(c[3],c[4],c[5]);
+	        float mask=c[6]>0 ? base.a : specular.sample(s,uv,level(0)).a;
+	        if (fx.curve[0]>0 || fx.curve[1]>0) {
+	            float incidence=saturate(-dot(normal,float3(p[16],p[17],p[18])));
+	            float t=incidence*incidence;
+	            float strength=mix(fx.curve[1],fx.curve[0],t);
+	            if (fx.highlight[0]>0 && p[6]>0 && in.incident.w>0) {
+	                float3 incident=in.incident.xyz*2-1;
+	                float3 incoming=perturb(geometric,in.ray,uv,incident);
+	                float lobe=pow(saturate(dot(r,incoming)),fx.highlight[1]>0 ? 32.f : 8.f);
+	                float eyeZ=dot(geometric,ray);
+	                float edgeWeight=saturate(8.f*eyeZ*eyeZ)*saturate(8.f*incident.z*incident.z);
+	                float energy=saturate(dot(irradiance,float3(128.f/255.f)));
+	                float3 hue=saturate(mix(edge,head,facing)*energy*(fx.highlight[2]>0 ? 4.f : 2.f));
+	                rgb+=hue*(.5f*mask*lobe*edgeWeight*fx.highlight[0]);
+	            }
+	            float luminance=saturate(dot(irradiance,float3(128,176,80)/255.f));
+	            mask*=mix(fx.curve[2],1.f,luminance);
+	            rgb+=mix(env*env*env*env,env,mix(edge,head,t))*strength*mask;
+	        } else {
+	            rgb+=baked*env*mix(edge,head,facing)*mask;
+	        }
+	)
 	"    }\n"
 	"    constant float *f = fx.fog;\n"
 	"    if (f[5]>0) {\n"
@@ -295,7 +330,7 @@ static struct chupa_renderer3 *open_scene(struct chupa_host *host, const struct 
 			const struct chupa_primitive3 *p = &scene->primitives[i];
 			if (p->first > mesh->count || p->count > mesh->count-p->first ||
 				!p->count || p->count%3 || p->material.texture >= scene->texture_count ||
-				p->material.normal >= scene->texture_count ||
+				p->material.normal >= scene->texture_count || p->material.glow_mask >= scene->texture_count ||
 				!(p->material.program >= 0 && p->material.program <= scene->streams[CHUPA_PROGRAMS].count) ||
 				p->material.reflection >= scene->texture_count || p->material.specular >= scene->texture_count ||
 				p->material.layers[0] >= scene->texture_count || p->material.layers[1] >= scene->texture_count ||
@@ -579,7 +614,8 @@ static bool draw_frame(struct chupa_renderer3 *renderer, struct chupa_camera3 ca
 				float params[] = {mat->emissive[0],mat->emissive[1],mat->emissive[2],mat->opacity,
 					mat->cutoff,transparent,mat->lightmap != 0,elapsed,mat->reflection != 0,
 					mat->layers[0] != 0,mat->layers[1] != 0,mat->blend == CHUPA_ADDITIVE,
-					mat->program,mat->normal!=0,mat->bump_scale[0],mat->bump_scale[1]};
+						mat->program,mat->normal!=0,mat->bump_scale[0],mat->bump_scale[1],
+					matrix[3],matrix[7],matrix[11]}; /* clip W row is camera forward */
 				[encoder setFragmentBytes:&fx length:sizeof(fx) atIndex:1];
 				static const float empty[CHUPA_PROGRAM_FLOATS]={0};
 				const float *program=mat->program>=1 ? r->streams[CHUPA_PROGRAMS].data+
@@ -591,7 +627,7 @@ static bool draw_frame(struct chupa_renderer3 *renderer, struct chupa_camera3 ca
 				[encoder setFragmentBytes:params length:sizeof(params) atIndex:0];
 				[encoder setFragmentTexture:r->textures[mat->texture] atIndex:0];
 				[encoder setFragmentTexture:r->textures[mat->lightmap] atIndex:1];
-				[encoder setFragmentTexture:r->textures[mat->emission] atIndex:2];
+				[encoder setFragmentTexture:r->textures[mat->glow_mask ? mat->glow_mask : mat->emission] atIndex:2];
 				[encoder setFragmentTexture:r->textures[mat->reflection] atIndex:3];
 				[encoder setFragmentTexture:r->textures[mat->layers[0]] atIndex:4];
 				[encoder setFragmentTexture:r->textures[mat->layers[1]] atIndex:5];

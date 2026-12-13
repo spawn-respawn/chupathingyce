@@ -127,6 +127,14 @@ class ExportTest(unittest.TestCase):
         for value, expected in zip(frame, (3.048, 9.144, -6.096), strict=True):
             self.assertAlmostEqual(value, expected, places=5)
 
+    def test_combiner_alpha_register_banks(self):
+        channel: dict[str, dict] = {f'input_{key}': {'input': {'value':index}, 'mapped_to': {'value':0}}
+                   for key,index in zip('ABCD',(5,13,15,23),strict=True)}
+        for key in ('output_AB','output_CD','output_AB_CD_mux_sum','output_mapping'):
+            channel[key] = {'value':0}
+        self.assertEqual(halo_preview.combiner_channel(channel)[:8:2], [5,13,15,23])
+        self.assertEqual(halo_preview.combiner_channel(channel,alpha=True)[:8:2], [15,23,5,13])
+
     def test_environment(self):
         clusters = struct.pack('<5h', -1, -1, 1, 0, 1)
         self.assertEqual(halo_environment.dominant_sky(clusters, range(0,10,2)), 1)

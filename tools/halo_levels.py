@@ -108,6 +108,13 @@ def environment(root, out, mat, attrs):
         values = np.asarray(masks, dtype=np.float32)[..., :3] @ colors / 255
         mat['emissiveTexture'] = halo_preview.texture(out, color_image(values))
         mat['emissiveFactor'] = [1,1,1]
+        curve = glow['plasma_animation']
+        if curve['function']['name']=='slide' and curve['period']>0:
+            tex = halo_preview.shared_image(root,out,glow['map'])
+            slot = out.doc['textures'][tex]['source']
+            off = [glow['plasma_off_color'][k] for k in 'rgb']
+            halo_preview.surface(out,mat,'glowMask',[slot,glow['map_scale'] or 1,
+                    curve['period'],curve['phase'],*colors.ravel().tolist(),*off])
 
 
 def unpack_vectors(bits):
@@ -300,14 +307,19 @@ def read_index(path):
         raise ValueError(f'cannot read visual index: {path}') from exc
 
 
-def export(root, output):
+def export(root, output, names=None):
     root, output = root.resolve(), output.resolve()
     if output.is_relative_to(root):
         raise ValueError('use a new directory outside the visual library')
     manifest = read_index(root/'manifest.json')
+    sources = sorted((root/'source').glob('*.map'))
+    if names:
+        sources = [s for s in sources if s.stem in names]
+        if set(names) != {s.stem for s in sources}:
+            raise ValueError('unknown map name')
     output.mkdir(parents=True)
     catalog = []
-    for source in sorted((root/'source').glob('*.map')):
+    for source in sources:
         packed = source.read_bytes()
         if hashlib.sha256(packed).hexdigest() != manifest[source.name]['sha256']:
             raise ValueError(f'map checksum mismatch: {source.name}')
@@ -339,5 +351,6 @@ if __name__ == '__main__':
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('library', type=Path)
     parser.add_argument('output', type=Path)
+    parser.add_argument('--names', nargs='+', help='only export these map basenames')
     args = parser.parse_args()
-    export(args.library, args.output)
+    export(args.library, args.output, args.names)

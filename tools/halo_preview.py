@@ -200,11 +200,16 @@ def shared_image(root, out, ref):
     return out.shared_images[key]
 
 
-def combiner_channel(channel):
+def combiner_channel(channel, *, alpha=False):
     data = []
     for letter in 'ABCD':
         operand = channel['input_'+letter]
-        data.extend((operand['input']['value'], operand['mapped_to']['value']))
+        index = operand['input']['value']
+        # The port's shader_stage_alpha_input_registers reverses the two banks
+        # relative to RGB. Use the engine's shared RGB/replicated-alpha order.
+        if alpha and 5 <= index < 25:
+            index += 10 if index < 15 else -10
+        data.extend((index, operand['mapped_to']['value']))
     for pair in ('AB','CD'):
         result = channel['output_'+pair]
         data.extend((result.get('output',result)['value'],result.get('function',{}).get('value',0)))
@@ -244,7 +249,7 @@ def program(root, out, mat, attrs):
         for name in ('color0_anim_lower_bound','color0_anim_upper_bound','color1'):
             data.extend(stage[name][k] for k in 'rgba')
         for channel in ('color','alpha'):
-            data.extend(combiner_channel(stage[channel]))
+            data.extend(combiner_channel(stage[channel],alpha=channel=='alpha'))
     data.extend([0]*(8-len(stages))*44)
     out.programs.append(data)
     surface(out,mat,'program',[len(out.programs)])
@@ -284,6 +289,17 @@ def effects(root, out, mat, params, atlases):
         tex = texture(out, cube_atlas(root, ref))['index']
         atlases[key] = out.doc['textures'][tex]['source']
     mask = int(kind == 'senv' and attrs['environment_shader']['type']['name'] == 'normal')
+    if kind == 'senv' and reflection['reflection_type']['name'] == 'bumped_cubemap':
+        # Environment shaders store the reflection curve's colors under specular.
+        colors = [attrs['specular'][angle+'_tint_color'][k]
+                  for angle in ('perpendicular','parallel') for k in 'rgb']
+        spec = attrs['specular']
+        flags = spec['specular_flags']['enabled']
+        if 'lightmap_is_specular' in flags and spec['brightness']>0:
+            surface(out,mat,'bakedHighlight',[spec['brightness'],int('extra_shiny' in flags),
+                                             int('overbright' in flags)])
+        surface(out,mat,'reflectionCurve',[reflection['perpendicular_brightness'],
+                reflection['parallel_brightness'],reflection['lightmap_brightness_scale']])
     surface(out, mat, 'reflection', [atlases[key], *colors, mask])
 
 
