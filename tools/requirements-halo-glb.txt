@@ -1,0 +1,3 @@
+numpy>=1.26,<3
+Pillow>=11,<14
+reclaimer==2.11.2
