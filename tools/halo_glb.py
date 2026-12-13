@@ -29,6 +29,8 @@ def padded(data, fill=b'\0'):
 class Glb:
     def __init__(self):
         self.binary = bytearray()
+        self.programs = []
+        self.shared_images = {}
         self.doc: dict[str, Any] = {'asset': {'version': '2.0'}, 'scene': 0, 'scenes': [{'nodes': []}],
                         'nodes': [], 'meshes': [{'primitives': []}], 'accessors': [], 'bufferViews': []}
 
@@ -53,6 +55,12 @@ class Glb:
         return self.add('accessors', item)
 
     def finish(self):
+        if self.programs:
+            values = np.asarray(self.programs, dtype='<f4')
+            if values.shape != (len(self.programs),452) or not np.isfinite(values).all():
+                raise ValueError('invalid surface program')
+            view = self.view(values.tobytes())
+            self.doc['bufferViews'][view]['name'] = 'CHUPA_programs_1'
         self.doc['buffers'] = [{'byteLength': len(self.binary)}]
         body = padded(json.dumps(self.doc, allow_nan=False, separators=(',', ':')).encode(), b' ')
         return (struct.pack('<4sIII4s', b'glTF', 2, 28 + len(body) + len(self.binary),

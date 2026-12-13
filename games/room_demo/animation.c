@@ -76,7 +76,7 @@ static struct chupa_renderer3 *upload_tower(struct chupa_host *host, bool smoke)
 	struct chupa_instance3 instances[DRAWS] = {0};
 	for (int draw = 0; draw < DRAWS; draw++)
 		instances[draw].primitive = draw%2;
-	struct chupa_scene3 scene = {mesh,&texture,primitives,instances,1,2,DRAWS};
+	struct chupa_scene3 scene = {mesh,&texture,primitives,instances,1,2,DRAWS,{{0}}};
 	struct chupa_skin_stream skin = {weights,mesh.count,JOINTS};
 	return chupa_renderer3_skinned(host,&scene,skin,smoke);
 }

@@ -155,9 +155,12 @@ def transparent(out, mat, kind, attrs):
         mat['emissiveFactor'] = [1, 1, 1]
     if kind in ('schi', 'sotr'):
         key = 'chicago_shader' if kind == 'schi' else 'generic_transparent_shader'
-        if attrs[key]['framebuffer_blend_function']['name'] == 'add':
-            extension(out, 'CHUPA_additive')
-            mat.setdefault('extensions', {})['CHUPA_additive'] = {}
+        blend = attrs[key]['framebuffer_blend_function']['name']
+        extensions = {'add':'CHUPA_additive', 'multiply':'CHUPA_multiply',
+                      'component_max':'CHUPA_maximum', 'alpha_multiply_add':'CHUPA_alpha_add'}
+        if blend in extensions:
+            extension(out, extensions[blend])
+            mat.setdefault('extensions', {})[extensions[blend]] = {}
 
 
 def motion(stage):
@@ -190,6 +193,61 @@ def cube_atlas(root, ref):
     return atlas
 
 
+def shared_image(root, out, ref):
+    key = ref['images'][0]['files'][0]
+    if key not in out.shared_images:
+        out.shared_images[key] = texture(out, image(root,ref))['index']
+    return out.shared_images[key]
+
+
+def combiner_channel(channel):
+    data = []
+    for letter in 'ABCD':
+        operand = channel['input_'+letter]
+        data.extend((operand['input']['value'], operand['mapped_to']['value']))
+    for pair in ('AB','CD'):
+        result = channel['output_'+pair]
+        data.extend((result.get('output',result)['value'],result.get('function',{}).get('value',0)))
+    return [*data, channel['output_AB_CD_mux_sum']['value'], channel['output_mapping']['value']]
+
+
+def program(root, out, mat, attrs):
+    maps, stages = attrs['maps'], attrs.get('stages', [])
+    if len(maps)>4 or len(stages)>8:
+        raise ValueError('surface exceeds Xbox stage budget')
+    data: list[float] = [len(maps),len(stages),int('stages' not in attrs),0]
+    for layer in maps:
+        slot = 0
+        if layer['bitmap']:
+            tex = shared_image(root,out,layer['bitmap'])
+            slot = out.doc['textures'][tex]['source']+1
+        scale = [(layer['map_'+axis+'_scale'] or 1)/(maps[0]['map_'+axis+'_scale'] or 1)
+                 for axis in ('u','v')]
+        flags = layer['flags']['enabled']
+        sampler = sum(1<<i for i,key in enumerate(('unfiltered','u_clamped','v_clamped','alpha_replicate'))
+                      if key in flags)
+        center = layer['rotation_center']
+        data.extend([slot,*scale,layer['map_u_offset'],layer['map_v_offset'],math.radians(layer['map_rotation']),
+                     center['x'],center['y'],sampler,layer.get('color_function',{}).get('value',0),
+                     layer.get('alpha_function',{}).get('value',0),0])
+        for axis in ('u','v','rotation'):
+            curve = layer[axis+'_animation']
+            value = curve['scale']
+            data.extend([curve['function']['value'], curve['period'], curve['phase'],
+                         math.radians(value) if axis == 'rotation' else value])
+    data.extend([0]*(4-len(maps))*24)
+    for stage in stages:
+        data.extend([stage['flags']['bits'],stage['color0_anim_function']['value'],
+                     stage['color0_anim_period'],stage['color0_source']['value']])
+        for name in ('color0_anim_lower_bound','color0_anim_upper_bound','color1'):
+            data.extend(stage[name][k] for k in 'rgba')
+        for channel in ('color','alpha'):
+            data.extend(combiner_channel(stage[channel]))
+    data.extend([0]*(8-len(stages))*44)
+    out.programs.append(data)
+    surface(out,mat,'program',[len(out.programs)])
+
+
 def effects(root, out, mat, params, atlases):
     kind = params['class']
     attrs = params['parameters'][kind+'_attrs']
@@ -199,19 +257,14 @@ def effects(root, out, mat, params, atlases):
     rates = motion(stage)
     if any(rates):
         surface(out, mat, 'motion', rates)
-    if kind == 'schi':
-        # Base UV0 already includes stage zero's scale. Retain independent
-        # scrolling for multiply/add stages (clouds and star layers).
-        for i, layer in enumerate(attrs['maps'][1:3]):
-            operation = attrs['maps'][i]['color_function']['name']
-            if operation not in ('multiply', 'add') or not layer['bitmap']:
-                break
-            layer_texture = texture(out, image(root, layer['bitmap']))['index']
-            scale = [(layer['map_'+axis+'_scale'] or 1)/(stage['map_'+axis+'_scale'] or 1)
-                     for axis in ('u','v')]
-            alpha = attrs['maps'][i]['alpha_function']['name']
-            surface(out, mat, f'layer{i+1}', [out.doc['textures'][layer_texture]['source'], *scale,
-                    *motion(layer)[:2], int(operation == 'add'), int(alpha == 'multiply')])
+    if kind in ('schi','sotr'):
+        program(root,out,mat,attrs)
+    bump = attrs.get('bump_properties', {})
+    ref = bump.get('map') or attrs.get('reflection_properties',{}).get('bump_map')
+    if ref and ref['images'][0]['format'] == 17:
+        mat['normalTexture'] = {'index': shared_image(root,out,ref)}
+        scale = bump.get('map_scale') or 1
+        surface(out,mat,'bump',[bump.get('map_scale_x') or scale,bump.get('map_scale_y') or scale])
     reflection = attrs.get('reflection') or attrs.get('reflection_properties') or attrs.get('water_shader')
     if not reflection:
         return

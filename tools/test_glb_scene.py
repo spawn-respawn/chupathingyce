@@ -60,6 +60,38 @@ def add_skin(doc, binary, invalid):
     return bytes(data)
 
 
+def world_fixture(doc, binary, mode):
+    def stream(name, values):
+        nonlocal binary
+        binary += b'\0' * (-len(binary) % 4)
+        doc['bufferViews'].append({'name': 'CHUPA_'+name+'_1', 'buffer': 0,
+                                   'byteOffset': len(binary), 'byteLength': 4*len(values)})
+        binary += struct.pack(f'<{len(values)}f', *values)
+
+    if mode in ('combiner', 'bad_program'):
+        # A single stage: map0 * map0 + 0 * 0 -> scratch0.
+        cmd = [0.] * 452
+        cmd[:2] = [1,1]
+        cmd[4:7] = [1,1,1]
+        cmd[116:120] = [5,0,5,0]
+        cmd[128] = 1
+        stream('programs', cmd)
+        doc['extensionsUsed'] = ['CHUPA_surface']
+        value = 2 if mode == 'bad_program' else 1
+        doc['materials'][0]['extensions'] = {'CHUPA_surface': {'program': [value]}}
+    elif mode == 'point':
+        stream('lights', [1,3,3, 5, 1,0,0,0])
+    else:
+        stream('planes', [1,0,0,0, -2, 9 if mode == 'bad_plane' else -1])
+        stream('zones', [0,0,1,0,1,int(mode == 'zone'),0,0])
+        if mode == 'shadow':
+            for sign in (1, -1):
+                doc['nodes'][0]['children'].append(len(doc['nodes']))
+                doc['nodes'].append({'mesh': 0, 'translation': [sign*.36,sign*1.48,-sign*.85]})
+    doc['buffers'][0]['byteLength'] = len(binary)
+    return binary
+
+
 def fixture(path, invalid=None, animated=False):
     png = (b'\x89PNG\r\n\x1a\n' + png_chunk(b'IHDR', struct.pack('>IIBBBBB', 1, 1, 8, 2, 0, 0, 0))
            + png_chunk(b'IDAT', zlib.compress(bytes([0, 255, 128, 64]))) + png_chunk(b'IEND', b''))
@@ -129,6 +161,8 @@ def fixture(path, invalid=None, animated=False):
         elif invalid == 'bad_motion':
             fx = {'motion': [0, 1]}
         doc['materials'][0]['extensions'] = {'CHUPA_surface': fx}
+    if invalid in ('combiner', 'bad_program', 'point', 'sun', 'shadow', 'zone', 'bad_plane'):
+        binary = world_fixture(doc, binary, invalid)
     if animated:
         binary = add_skin(doc, binary, invalid)
     header = json.dumps(doc).encode()
@@ -169,7 +203,7 @@ def test_glb(tmp_path):
     fixture(path, 'lightmap')
     subprocess.run([test, path, 'lightmap'], check=True, timeout=10)
     for bad in ('index', 'bounds', 'external', 'image', 'cycle', 'missing_uv1',
-                'bad_layer', 'bad_fog', 'bad_motion'):
+                'bad_layer', 'bad_fog', 'bad_motion', 'bad_plane', 'bad_program'):
         fixture(path, bad)
         subprocess.run([test, path, 'reject'], check=True, timeout=10)
     path.write_bytes(b'glTF')
@@ -191,7 +225,8 @@ def test_glb_gpu(tmp_path):
 
     # The 1x1 lightmap multiplies the diffuse sample in linear space.
     samples = {}
-    for mode in ('lightmap', 'mask', 'blend', 'emission', 'fog', 'reflection', 'layer'):
+    for mode in ('lightmap', 'mask', 'blend', 'emission', 'fog', 'reflection', 'layer',
+                 'combiner', 'point', 'sun', 'shadow', 'zone'):
         fixture(path, mode)
         result = subprocess.run([ROOT / 'build/room_demo/chupa-room', '--glb-smoke', path], cwd=tmp_path,
                                 check=True, capture_output=True, text=True, timeout=30)
@@ -202,6 +237,10 @@ def test_glb_gpu(tmp_path):
     assert samples['fog'] == [0, 255, 0]
     assert samples['reflection'][0] >= 253
     assert samples['layer'] == samples['lightmap']
+    assert samples['combiner'] == samples['lightmap']
+    assert samples['zone'] == [0,0,255]
+    assert samples['point'][0] > rgb[0]
+    assert samples['sun'][0] > samples['shadow'][0] >= rgb[0]-2
 
     fixture(path, animated=True)
     command = [ROOT / 'build/room_demo/chupa-room', '--glb-smoke', path, '--clip']

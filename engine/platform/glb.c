@@ -36,6 +36,7 @@ void chupa_glb_free(struct chupa_scene3 *scene)
 {
 	for (size_t i = 0; i < scene->texture_count; i++)
 		stbi_image_free((void *)scene->textures[i].rgba);
+	for (size_t i = 0; i < CHUPA_STREAM_COUNT; i++) free(scene->streams[i].data);
 	free(scene->textures);
 	free(scene->mesh.vertices);
 	free(scene->primitives);
@@ -69,6 +70,40 @@ static bool valid_layout(const cgltf_data *data)
 			a->stride%component || a->count-1 > (v->size-a->offset-size)/a->stride)
 			return false;
 	}
+	return true;
+}
+
+static bool load_streams(const cgltf_data *data, struct chupa_scene3 *scene)
+{
+	static const char *const names[CHUPA_STREAM_COUNT] = {"CHUPA_planes_1","CHUPA_zones_1","CHUPA_lights_1",
+		"CHUPA_particles_1","CHUPA_rotation_1","CHUPA_programs_1","CHUPA_suns_1"};
+	for (size_t i = 0; i < data->buffer_views_count; i++)
+	{
+		const cgltf_buffer_view *view = &data->buffer_views[i];
+		if (!view->name) continue;
+		for (size_t k = 0; k < CHUPA_STREAM_COUNT; k++)
+		{
+			if (strcmp(view->name,names[k])) continue;
+			struct chupa_stream_data3 *s = &scene->streams[k];
+			size_t stride = chupa_stream_width[k]*sizeof(float);
+			if (s->data || !view->size || view->size%stride || view->size/stride > chupa_stream_limit[k])
+				return false;
+			s->count = view->size/stride;
+			s->data = malloc(view->size);
+			if (!s->data) return false;
+			memcpy(s->data,cgltf_buffer_view_data(view),view->size);
+			for (size_t j = 0; j < view->size/sizeof(float); j++)
+				if (!isfinite(s->data[j]) || fabsf(s->data[j]) > 1000000) return false;
+		}
+	}
+	struct chupa_stream_data3 planes = scene->streams[CHUPA_PLANES];
+	for (size_t i = 0; i < planes.count; i++)
+		for (int j = 4; j < 6; j++)
+		{
+			float v = planes.data[6*i+j];
+			if (floorf(v) != v || v >= planes.count || v < -1.f-(float)scene->streams[CHUPA_ZONES].count)
+				return false;
+		}
 	return true;
 }
 
@@ -122,7 +157,7 @@ static bool load_surface(const char *json, size_t images, struct chupa_material3
 
 static bool material(const cgltf_data *data, const cgltf_material *src, struct chupa_material3 *out)
 {
-	*out = (struct chupa_material3){.base_color={1,1,1}, .opacity=1};
+	*out = (struct chupa_material3){.base_color={1,1,1}, .opacity=1, .bump_scale={1,1}};
 	if (!src)
 		return true;
 	if (src->alpha_mode == cgltf_alpha_mode_blend)
@@ -142,11 +177,19 @@ static bool material(const cgltf_data *data, const cgltf_material *src, struct c
 		if (!strcmp(name,"CHUPA_lightmap") &&
 			(!src->occlusion_texture.texture || !texture_slot(data,&src->occlusion_texture,1,&out->lightmap)))
 			return false;
-		if (!strcmp(name,"CHUPA_additive") && out->blend == CHUPA_ALPHA)
-			out->blend = CHUPA_ADDITIVE;
+		if (out->blend == CHUPA_ALPHA)
+		{
+			if (!strcmp(name,"CHUPA_additive")) out->blend=CHUPA_ADDITIVE;
+			if (!strcmp(name,"CHUPA_multiply")) out->blend=CHUPA_MULTIPLY;
+			if (!strcmp(name,"CHUPA_maximum")) out->blend=CHUPA_MAXIMUM;
+			if (!strcmp(name,"CHUPA_alpha_add")) out->blend=CHUPA_ALPHA_ADD;
+		}
 	}
 	if (out->reflection && src->has_specular &&
 		!texture_slot(data,&src->specular.specular_texture,0,&out->specular))
+		return false;
+	if (src->normal_texture.texture && !src->normal_texture.has_transform && src->normal_texture.texcoord == 0 &&
+		!texture_slot(data,&src->normal_texture,0,&out->normal))
 		return false;
 	if (!texture_slot(data,&src->emissive_texture,0,&out->emission))
 		return false;
@@ -189,6 +232,8 @@ static bool append_primitive(const cgltf_data *data, const cgltf_primitive *src,
 		p->material.layers[0] || p->material.layers[1]) && !uv) ||
 		(p->material.lightmap && (!light || light->type != cgltf_type_vec2 || light->count != pos->count)))
 		return false;
+	if (p->material.program < 0 || p->material.program > scene->streams[CHUPA_PROGRAMS].count ||
+		floorf(p->material.program) != p->material.program) return false;
 	p->first = scene->mesh.count;
 	p->count = src->indices ? src->indices->count : pos->count;
 	for (size_t i = 0; i < p->count; i++)
@@ -349,7 +394,7 @@ const char *chupa_glb_load_motion(const char *path, struct chupa_scene3 *out, st
 		}
 	}
 	error = "invalid or oversized image (embedded PNG/JPEG only)";
-	if (!load_images(data,out))
+	if (!load_images(data,out) || !load_streams(data,out))
 		goto done;
 	error = "unsupported mesh or material (triangles, UV0 and optional lightmap UV1)";
 	first = calloc(data->meshes_count,sizeof(*first));
@@ -382,6 +427,7 @@ static bool load_surface(const char *json, size_t images, struct chupa_material3
 	struct chupa_surface3 *surface = &out->surface;
 	struct field { const char *name; float *values; int count; size_t *texture; } fields[] = {
 		{"fog",surface->fog,6,NULL}, {"motion",surface->motion,3,NULL},
+		{"bump",out->bump_scale,2,NULL}, {"program",&out->program,1,NULL},
 		{"sky",&surface->sky,1,NULL}, {"reflection",surface->reflection,7,&out->reflection},
 		{"layer1",surface->layers[0],6,&out->layers[0]}, {"layer2",surface->layers[1],6,&out->layers[1]},
 	};
@@ -428,7 +474,7 @@ static bool load_surface(const char *json, size_t images, struct chupa_material3
 				field.values[i-(field.texture != NULL)] = value;
 		}
 	}
-	return (surface->sky == 0 || surface->sky == 1) && surface->fog[5] >= 0 &&
+	return (surface->sky >= 0 && surface->sky <= 8 && floorf(surface->sky) == surface->sky) && surface->fog[5] >= 0 &&
 		surface->fog[5] <= 1 && (!surface->fog[5] || surface->fog[4] > surface->fog[3]);
 }
 #define STB_IMAGE_IMPLEMENTATION
