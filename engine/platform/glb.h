@@ -1,12 +1,37 @@
 #ifndef CHUPA_GLB_H
 #define CHUPA_GLB_H
 
-#include "../render/static_scene.h"
+#include "../render/renderer3.h"
 
 /* Optional host adapter for static, self-contained glTF 2 binary scenes.
  * On success the caller owns out; on failure out is empty and the returned
  * string is a static error description. Pass an empty output. */
 const char *chupa_glb_load(const char *path, struct chupa_scene3 *out);
 void chupa_glb_free(struct chupa_scene3 *scene);
+
+/* Optional animation output. All arrays survive parser teardown. A rigid
+ * asset has a zero joint count. Each binding parallels one scene instance. */
+struct chupa_glb_binding
+{
+	bool skinned;
+	int parent;
+	struct chupa_matrix4 local;
+};
+struct chupa_glb_motion
+{
+	struct chupa_joint joints[CHUPA_JOINT_LIMIT];
+	uint16_t joint_count;
+	struct chupa_clip *clips;
+	size_t clip_count;
+	struct chupa_influence *weights;
+	struct chupa_glb_binding *bindings;
+	size_t binding_count;
+};
+
+const char *chupa_glb_load_motion(const char *path, struct chupa_scene3 *out, struct chupa_glb_motion *motion);
+void chupa_glb_motion_free(struct chupa_glb_motion *motion);
+/* Supply binding_count draw records and keep pose alive through submission. */
+bool chupa_glb_sample(const struct chupa_glb_motion *motion, size_t clip, float seconds,
+	struct chupa_pose *pose, struct chupa_draw_pose *draws);
 
 #endif

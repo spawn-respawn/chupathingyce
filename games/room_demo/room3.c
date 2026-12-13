@@ -1,4 +1,5 @@
 #include "room3.h"
+#include "viewer.h"
 #include "room_asset.h"
 #include "platform/glb.h"
 #include "core/fixed_step.h"
@@ -6,6 +7,7 @@
 #include "platform/sdl_host.h"
 #include "render/renderer3.h"
 #include <stdio.h>
+#include <stdlib.h>
 
 enum { HEIGHT = 112, TILE = 32, TEXELS = 16, VERTICES = (ROOM_WALL_COUNT + 4)*CHUPA_BOX_VERTICES + 12 };
 
@@ -121,9 +123,10 @@ static bool metal_smoke(struct chupa_renderer3 *renderer, struct chupa_camera3 c
 	return true;
 }
 
-static bool play(struct chupa_host *host, struct chupa_renderer3 *renderer, const struct chupa_room *room,
-	float radius, struct chupa_camera3 camera)
+bool room3_play(struct chupa_host *host, struct chupa_renderer3 *renderer, const struct chupa_room *room,
+	float radius, struct chupa_camera3 camera, room3_frame animate, void *context)
 {
+	uint64_t simulation_ticks = 0;
 	struct chupa_fixed_step timer = {0};
 	uint64_t previous = chupa_host_now_ns(), start = previous;
 	unsigned frames = 0;
@@ -137,7 +140,10 @@ static bool play(struct chupa_host *host, struct chupa_renderer3 *renderer, cons
 		previous = now;
 		for (uint32_t i = 0; i < ticks; i++)
 			move_camera(&camera, room, radius, input);
-		if (!chupa_renderer3_draw(renderer, camera, NULL))
+		simulation_ticks += ticks;
+		bool rendered = animate ? animate(context,renderer,camera,(float)(simulation_ticks/60.0),NULL) :
+			chupa_renderer3_draw(renderer,camera,NULL);
+		if (!rendered)
 			return false;
 		frames++;
 		uint64_t elapsed = chupa_host_now_ns() - start;
@@ -155,14 +161,59 @@ static bool play(struct chupa_host *host, struct chupa_renderer3 *renderer, cons
 	}
 }
 
+struct glb_player
+{
+	struct chupa_glb_motion motion;
+	struct chupa_pose pose;
+	struct chupa_draw_pose *draws;
+	unsigned clip;
+};
+
+static bool draw_glb(void *context, struct chupa_renderer3 *renderer, struct chupa_camera3 camera,
+	float seconds, uint8_t *probe)
+{
+	struct glb_player *player = context;
+	return chupa_glb_sample(&player->motion,player->clip,seconds,&player->pose,player->draws) &&
+		chupa_renderer3_draw_poses(renderer,camera,player->draws,player->motion.binding_count,probe);
+}
+
+/* Compute first-frame bounds once. Joint palettes already contain the
+ * armature transform; the unskinned mesh node bounds can be far away. */
+static struct chupa_bounds3 initial_bounds(const struct chupa_scene3 *scene, size_t index,
+	const struct glb_player *player)
+{
+	const struct chupa_instance3 *instance = &scene->instances[index];
+	const struct chupa_primitive3 *p = &scene->primitives[instance->primitive];
+	if (!player->draws) return chupa_world_bounds(p->bounds,instance->world);
+	const struct chupa_draw_pose *draw = &player->draws[index];
+	if (!draw->pose) return chupa_world_bounds(p->bounds,draw->world.m);
+	struct chupa_bounds3 box = {0};
+	for (size_t i = 0; i < p->count; i++)
+	{
+		const struct chupa_influence *v = &player->motion.weights[p->first+i];
+		struct chupa_vec3 point = scene->mesh.vertices[p->first+i].position;
+		for (int axis = 0; axis < 3; axis++)
+		{
+			float value = 0;
+			for (int k = 0; k < 4; k++)
+			{
+				const float *m = draw->pose->skin[v->joint[k]].m + axis;
+				value += v->weight[k]*(m[0]*point.x + m[4]*point.y + m[8]*point.z + m[12]);
+			}
+			if (!i || value < box.min[axis]) box.min[axis] = value;
+			if (!i || value > box.max[axis]) box.max[axis] = value;
+		}
+	}
+	return chupa_world_bounds(box,draw->world.m);
+}
+
 /* Imported scenes use world bounds for the initial view, not room collision coordinates. */
-static bool frame_scene(const struct chupa_scene3 *scene, struct chupa_camera3 *camera)
+static bool frame_scene(const struct chupa_scene3 *scene, const struct glb_player *player, struct chupa_camera3 *camera)
 {
 	struct chupa_bounds3 bounds = {0};
 	for (size_t i = 0; i < scene->instance_count; i++)
 	{
-		const struct chupa_instance3 *instance = &scene->instances[i];
-		struct chupa_bounds3 box = chupa_world_bounds(scene->primitives[instance->primitive].bounds, instance->world);
+		struct chupa_bounds3 box = initial_bounds(scene,i,player);
 		for (int axis = 0; axis < 3; axis++)
 		{
 			if (!isfinite(box.min[axis]) || !isfinite(box.max[axis]))
@@ -198,27 +249,64 @@ static bool probe_scene(struct chupa_renderer3 *renderer, struct chupa_camera3 c
 		chupa_renderer3_stats(renderer).draws == 0;
 }
 
-bool room3_glb(const char *path, bool smoke)
+static bool probe_motion(struct glb_player *player, struct chupa_renderer3 *renderer, struct chupa_camera3 camera)
+{
+	uint8_t pixels[CHUPA_PROBE_WIDTH*4];
+	const struct chupa_glb_motion *motion = &player->motion;
+	float duration = motion->clip_count ? motion->clips[player->clip].duration : 0;
+	for (int i = 0; i < 2; i++)
+	{
+		if (!draw_glb(player,renderer,camera,duration*.5f*i,pixels)) return false;
+		const uint8_t *center = pixels + CHUPA_PROBE_WIDTH*2;
+		struct chupa_render_stats stats = chupa_renderer3_stats(renderer);
+		if (!stats.draws) return false;
+		printf("GLB clip %u frame %d: %zu draws, center RGB %u %u %u\n",
+			player->clip,i,stats.draws,center[2],center[1],center[0]);
+	}
+	return true;
+}
+
+bool room3_glb(const char *path, bool smoke, unsigned clip)
 {
 	struct chupa_scene3 scene;
 	struct chupa_camera3 camera;
-	const char *error = chupa_glb_load(path,&scene);
-	if (error || !frame_scene(&scene,&camera))
+	struct glb_player player = {.clip=clip};
+	struct chupa_glb_motion *motion = &player.motion;
+	const char *error = chupa_glb_load_motion(path,&scene,motion);
+	bool animated = motion->joint_count != 0;
+	if (!error && clip && clip >= motion->clip_count) error = "clip index out of range";
+	if (!error && animated)
 	{
-		fprintf(stderr,"GLB %s: %s\n",path,error ? error : "invalid scene bounds");
-		chupa_glb_free(&scene);
-		return false;
+		player.draws = calloc(scene.instance_count,sizeof(*player.draws));
+		if (!player.draws || !chupa_glb_sample(motion,clip,0,&player.pose,player.draws))
+			error = "cannot sample first pose";
+		else
+			printf("GLB: %u rig nodes, %zu clips, playing %u\n",motion->joint_count,motion->clip_count,clip);
 	}
-	struct chupa_host *host = chupa_host_open_3d("Chupa GLB | WASD move, IJKL look, Q/E height",960,540);
-	struct chupa_renderer3 *renderer = host ? chupa_renderer3_scene(host,&scene,smoke) : NULL;
+	if (!error && !frame_scene(&scene,&player,&camera)) error = "invalid scene bounds";
+	if (error) fprintf(stderr,"GLB %s: %s\n",path,error);
+	struct chupa_host *host = error ? NULL : chupa_host_open_3d("Chupa GLB | WASD move, IJKL look, Q/E height",960,540);
+	struct chupa_renderer3 *renderer = NULL;
+	if (host && animated)
+	{
+		struct chupa_skin_stream skin = {motion->weights,scene.mesh.count,motion->joint_count};
+		renderer = chupa_renderer3_skinned(host,&scene,skin,smoke);
+	}
+	else if (host)
+		renderer = chupa_renderer3_scene(host,&scene,smoke);
 	chupa_glb_free(&scene);
-	bool ok = renderer && (smoke ? probe_scene(renderer,camera) : play(host,renderer,NULL,0,camera));
-	if (!ok)
-		fprintf(stderr,"GLB render or culling failed: %s\n",chupa_host_error());
-	if (renderer)
-		chupa_renderer3_close(renderer);
-	if (host)
-		chupa_host_close(host);
+	free(motion->weights);
+	motion->weights = NULL;
+	bool ok = false;
+	if (renderer && smoke)
+		ok = animated ? probe_motion(&player,renderer,camera) : probe_scene(renderer,camera);
+	else if (renderer)
+		ok = room3_play(host,renderer,NULL,0,camera,animated ? draw_glb : NULL,&player);
+	if (!error && !ok) fprintf(stderr,"GLB render failed: %s\n",chupa_host_error());
+	if (renderer) chupa_renderer3_close(renderer);
+	if (host) chupa_host_close(host);
+	free(player.draws);
+	chupa_glb_motion_free(motion);
 	return ok;
 }
 
@@ -235,7 +323,7 @@ bool room3_run(const struct chupa_room *room, float radius, bool smoke)
 	struct chupa_renderer3 *renderer = host ? upload(host, &mesh, smoke) : NULL;
 	struct chupa_camera3 camera = {{220,160,48}, 1.28f, -.14f, 1.15f, 1.f, 1200.f};
 	bool ok = renderer && (smoke ? metal_smoke(renderer, camera, room, radius) :
-		play(host, renderer, room, radius, camera));
+		room3_play(host, renderer, room, radius, camera,NULL,NULL));
 	if (!ok)
 		fprintf(stderr, "room demo: Metal render or validation failed: %s\n", chupa_host_error());
 	if (renderer)

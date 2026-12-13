@@ -9,6 +9,7 @@
 #include "room3.h"
 #endif
 #include <stdio.h>
+#include <stdlib.h>
 #include <string.h>
 
 enum { WINDOW_WIDTH = 800, WINDOW_HEIGHT = 480, PLAYER_HALF = 12, SMOKE_FRAMES = 32 };
@@ -128,12 +129,27 @@ int main(int argc, char **argv)
 	bool ok;
 
 #ifdef CHUPA_METAL
-	if (argc == 3 && (!strcmp(argv[1],"--glb") || !strcmp(argv[1],"--glb-smoke")))
-		return room3_glb(argv[2], !strcmp(argv[1],"--glb-smoke")) ? 0 : 1;
+	if (argc == 2 && (!strcmp(argv[1],"--animation") || !strcmp(argv[1],"--animation-smoke")))
+		return room3_animation(!strcmp(argv[1],"--animation-smoke")) ? 0 : 1;
+	if ((argc == 3 || argc == 5) && (!strcmp(argv[1],"--glb") || !strcmp(argv[1],"--glb-smoke")))
+	{
+		unsigned long clip = 0;
+		if (argc == 5)
+		{
+			char *end;
+			clip = strtoul(argv[4],&end,10);
+			if (strcmp(argv[3],"--clip") || argv[4][0] < '0' || argv[4][0] > '9' || *end || clip > 255)
+			{
+				fprintf(stderr,"expected --clip INDEX (0..255)\n");
+				return 2;
+			}
+		}
+		return room3_glb(argv[2], !strcmp(argv[1],"--glb-smoke"), (unsigned)clip) ? 0 : 1;
+	}
 	const bool metal_smoke = argc == 2 && strcmp(argv[1], "--metal-smoke") == 0;
 	if (argc != 1 && !smoke && !metal_smoke)
 	{
-		fprintf(stderr, "usage: %s [--smoke | --metal-smoke | --glb FILE | --glb-smoke FILE]\n", argv[0]);
+		fprintf(stderr, "usage: %s [--smoke | --metal-smoke | --glb FILE [--clip N] | --glb-smoke FILE [--clip N] | --animation | --animation-smoke]\n", argv[0]);
 		return 2;
 	}
 #else

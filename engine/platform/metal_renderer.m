@@ -8,15 +8,27 @@ extern SDL_Window *chupa_host_window(struct chupa_host *host);
 _Static_assert(sizeof(struct chupa_vertex3) == 24 && offsetof(struct chupa_vertex3, rgb) == 20,
 	"Metal packed vertex layout");
 
+_Static_assert(sizeof(struct chupa_influence) == 20 && offsetof(struct chupa_influence,weight) == 4,
+	"Metal influence layout");
+_Static_assert(sizeof(struct chupa_matrix4)*CHUPA_JOINT_LIMIT < 4096, "inline Metal palette limit");
+
 static NSString *const shaders =
 	@"#include <metal_stdlib>\nusing namespace metal;\n"
 	"struct Vertex { packed_float3 position; float u,v; uint rgb; };\n"
 	"struct Raster { float4 position [[position]]; float2 uv; float3 tint; };\n"
+	"struct Influence { uchar4 joint; float weight[4]; };\n"
+	"Raster emit_vertex(Vertex v, float4 position, float3 color) {\n"
+	" uint c = v.rgb; float3 tint = float3((c>>16)&255, (c>>8)&255, c&255) / 255.0;\n"
+	" return {position, float2(v.u,v.v), tint * color}; }\n"
 	"vertex Raster project(uint index [[vertex_id]], const device Vertex *vertices [[buffer(0)]],"
 	" constant float4x4 &matrix [[buffer(1)]], constant packed_float3 &color [[buffer(2)]]) {\n"
-	" Vertex v = vertices[index]; uint c = v.rgb;\n"
-	" float3 tint = float3((c>>16)&255, (c>>8)&255, c&255) / 255.0;\n"
-	" return {matrix * float4(float3(v.position),1), float2(v.u,v.v), tint * float3(color)}; }\n"
+	" Vertex v = vertices[index]; return emit_vertex(v,matrix*float4(float3(v.position),1),float3(color)); }\n"
+	"vertex Raster skin(uint index [[vertex_id]], const device Vertex *vertices [[buffer(0)]],"
+	" constant float4x4 &matrix [[buffer(1)]], constant packed_float3 &color [[buffer(2)]],"
+	" const device Influence *weights [[buffer(3)]], constant float4x4 *palette [[buffer(4)]]) {\n"
+	" Vertex v = vertices[index]; Influence w = weights[index]; float4 p = float4(float3(v.position),1);\n"
+	" float4 deformed = 0; for (uint i=0; i<4; ++i) deformed += w.weight[i]*(palette[w.joint[i]]*p);\n"
+	" return emit_vertex(v,matrix*deformed,float3(color)); }\n"
 	"fragment float4 shade(Raster in [[stage_in]], texture2d<float> tiles [[texture(0)]]) {\n"
 	" constexpr sampler s(address::repeat, filter::linear);\n"
 	" return tiles.sample(s,in.uv) * float4(in.tint,1); }";
@@ -27,7 +39,9 @@ static NSString *const shaders =
 	SDL_MetalView view;
 	CAMetalLayer *layer;
 	id<MTLCommandQueue> queue;
-	id<MTLRenderPipelineState> pipeline;
+	id<MTLRenderPipelineState> pipeline, skinPipeline;
+	id<MTLBuffer> influences;
+	uint16_t jointCount;
 	id<MTLDepthStencilState> depthState;
 	id<MTLTexture> depth;
 	NSMutableArray<id<MTLTexture>> *textures;
@@ -59,6 +73,13 @@ static bool create_pipeline(ChupaMetalRenderer *r, id<MTLDevice> device)
 	r->pipeline = [device newRenderPipelineStateWithDescriptor:desc error:&error];
 	if (!r->pipeline)
 		return SDL_SetError("Metal pipeline: %s", error.localizedDescription.UTF8String);
+	if (r->influences)
+	{
+		desc.vertexFunction = [library newFunctionWithName:@"skin"];
+		r->skinPipeline = [device newRenderPipelineStateWithDescriptor:desc error:&error];
+		if (!r->skinPipeline)
+			return SDL_SetError("Metal skin pipeline: %s",error.localizedDescription.UTF8String);
+	}
 	MTLDepthStencilDescriptor *state = [MTLDepthStencilDescriptor new];
 	state.depthCompareFunction = MTLCompareFunctionLess;
 	state.depthWriteEnabled = YES;
@@ -67,7 +88,7 @@ static bool create_pipeline(ChupaMetalRenderer *r, id<MTLDevice> device)
 }
 
 static struct chupa_renderer3 *open_scene(struct chupa_host *host, const struct chupa_scene3 *scene,
-	bool srgb, bool readback)
+	bool srgb, bool readback, const struct chupa_skin_stream *stream)
 {
 	const struct chupa_mesh3 *mesh = &scene->mesh;
 	@autoreleasepool {
@@ -106,6 +127,17 @@ static struct chupa_renderer3 *open_scene(struct chupa_host *host, const struct 
 		r->layer.pixelFormat = srgb ? MTLPixelFormatBGRA8Unorm_sRGB : MTLPixelFormatBGRA8Unorm;
 		r->layer.framebufferOnly = !readback;
 		r->queue = [device newCommandQueue];
+		if (stream)
+		{
+			r->jointCount = stream->joint_count;
+			r->influences = [device newBufferWithBytes:stream->vertices length:stream->count*sizeof(*stream->vertices)
+				options:MTLResourceStorageModeShared];
+			if (!r->influences)
+			{
+				SDL_SetError("Metal influence allocation failed");
+				return NULL;
+			}
+		}
 		r->primitives = [NSData dataWithBytes:scene->primitives length:scene->primitive_count*sizeof(*scene->primitives)];
 		r->instances = [NSData dataWithBytes:scene->instances length:scene->instance_count*sizeof(*scene->instances)];
 		r->vertices = [device newBufferWithBytes:mesh->vertices length:mesh->count * sizeof(*mesh->vertices)
@@ -146,9 +178,40 @@ static struct chupa_renderer3 *open_scene(struct chupa_host *host, const struct 
 	}
 }
 
+struct chupa_renderer3 *chupa_renderer3_skinned(struct chupa_host *host,
+	const struct chupa_scene3 *scene, struct chupa_skin_stream stream, bool readback)
+{
+	if (!scene || !stream.vertices || stream.count != scene->mesh.count ||
+		stream.count > scene->mesh.capacity || !stream.joint_count || stream.joint_count > CHUPA_JOINT_LIMIT)
+	{
+		SDL_SetError("Invalid skin stream");
+		return NULL;
+	}
+	for (size_t i = 0; i < stream.count; i++)
+	{
+		const struct chupa_influence *v = &stream.vertices[i];
+		float total = 0;
+		for (int k = 0; k < 4; k++)
+		{
+			if (v->joint[k] >= stream.joint_count || !(v->weight[k] >= 0 && v->weight[k] <= 1))
+			{
+				SDL_SetError("Invalid skin influence");
+				return NULL;
+			}
+			total += v->weight[k];
+		}
+		if (fabsf(total-1.f) > .0001f)
+		{
+			SDL_SetError("Unnormalized skin weights");
+			return NULL;
+		}
+	}
+	return open_scene(host,scene,true,readback,&stream);
+}
+
 struct chupa_renderer3 *chupa_renderer3_scene(struct chupa_host *host, const struct chupa_scene3 *scene, bool readback)
 {
-	return scene ? open_scene(host, scene, true, readback) : NULL;
+	return scene ? open_scene(host, scene, true, readback, NULL) : NULL;
 }
 
 struct chupa_renderer3 *chupa_renderer3_open(struct chupa_host *host, const struct chupa_mesh3 *mesh,
@@ -169,7 +232,7 @@ struct chupa_renderer3 *chupa_renderer3_open(struct chupa_host *host, const stru
 	}
 	struct chupa_instance3 instance = {0,{1,0,0,0, 0,1,0,0, 0,0,1,0, 0,0,0,1}};
 	struct chupa_scene3 scene = {*mesh, &texture, &p, &instance, 1, 1, 1};
-	return open_scene(host, &scene, false, readback);
+	return open_scene(host, &scene, false, readback, NULL);
 }
 
 struct chupa_render_stats chupa_renderer3_stats(struct chupa_renderer3 *renderer)
@@ -188,8 +251,19 @@ void chupa_renderer3_close(struct chupa_renderer3 *renderer)
 
 bool chupa_renderer3_draw(struct chupa_renderer3 *renderer, struct chupa_camera3 camera, uint8_t *probe)
 {
+	return chupa_renderer3_draw_poses(renderer,camera,NULL,0,probe);
+}
+
+bool chupa_renderer3_draw_poses(struct chupa_renderer3 *renderer, struct chupa_camera3 camera,
+	const struct chupa_draw_pose *poses, size_t count, uint8_t *probe)
+{
 	@autoreleasepool {
 		ChupaMetalRenderer *r = (__bridge ChupaMetalRenderer *)renderer;
+		if (count != (poses ? r->instances.length/sizeof(struct chupa_instance3) : 0))
+			return SDL_SetError("Pose count must match instances");
+		for (size_t index = 0; index < count; index++)
+			if (poses[index].pose && (!r->influences || poses[index].pose->count != r->jointCount))
+				return SDL_SetError("Pose does not match skin");
 		id<CAMetalDrawable> drawable = [r->layer nextDrawable];
 		if (!drawable)
 			return !probe || SDL_SetError("Metal drawable unavailable");
@@ -222,7 +296,8 @@ bool chupa_renderer3_draw(struct chupa_renderer3 *renderer, struct chupa_camera3
 		id<MTLRenderCommandEncoder> encoder = [commands renderCommandEncoderWithDescriptor:pass];
 		if (!encoder)
 			return SDL_SetError("Metal render encoder unavailable");
-		[encoder setRenderPipelineState:r->pipeline];
+		if (r->influences)
+			[encoder setVertexBuffer:r->influences offset:0 atIndex:3];
 		[encoder setDepthStencilState:r->depthState];
 		[encoder setVertexBuffer:r->vertices offset:0 atIndex:0];
 		const struct chupa_instance3 *instances = r->instances.bytes;
@@ -232,9 +307,14 @@ bool chupa_renderer3_draw(struct chupa_renderer3 *renderer, struct chupa_camera3
 		{
 			const struct chupa_primitive3 *p = &primitives[instances[i].primitive];
 			float clip[16];
-			chupa_matrix_product(matrix, instances[i].world, clip);
-			if (!chupa_bounds_visible(p->bounds,clip))
+			const struct chupa_pose *pose = poses ? poses[i].pose : NULL;
+			chupa_matrix_product(matrix, poses ? poses[i].world.m : instances[i].world, clip);
+			/* Rest bounds are not conservative for deformed geometry. */
+			if (!pose && !chupa_bounds_visible(p->bounds,clip))
 				continue;
+			[encoder setRenderPipelineState:pose ? r->skinPipeline : r->pipeline];
+			if (pose)
+				[encoder setVertexBytes:pose->skin length:pose->count*sizeof(*pose->skin) atIndex:4];
 			[encoder setVertexBytes:clip length:sizeof(clip) atIndex:1];
 			[encoder setVertexBytes:p->material.base_color length:sizeof(p->material.base_color) atIndex:2];
 			[encoder setFragmentTexture:r->textures[p->material.texture] atIndex:0];

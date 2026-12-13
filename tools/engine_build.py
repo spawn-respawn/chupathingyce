@@ -79,7 +79,8 @@ def generate_room_build(n, build_dir, archive, launcher, prefix):
     objects = []
     sources = ["engine/platform/sdl_host.c", "games/room_demo/main.c", "games/room_demo/room_asset.c"]
     if metal:
-        sources.extend(["engine/platform/metal_renderer.m", "engine/platform/glb.c", "games/room_demo/room3.c"])
+        sources.extend(["engine/platform/metal_renderer.m", "engine/platform/glb.c", "engine/platform/glb_motion.c",
+                        "games/room_demo/room3.c", "games/room_demo/animation.c"])
     for name in sources:
         source = Path(name)
         obj = output / source.with_suffix(".o")
