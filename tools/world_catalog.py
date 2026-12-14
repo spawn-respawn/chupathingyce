@@ -47,6 +47,8 @@ def build(root, entries):
         seen.add(section)
         bindings = {'id': section, 'geometry': None, 'collision': []}
         worlds.setdefault(world, []).append(bindings)
+        if 'objects' in entry:
+            bindings['objects'] = register(section + '/objects', entry['objects'], 'json')
         if 'spawns' in entry:
             bindings['spawns'] = register(section + '/spawns', entry['spawns'], 'spawn')
         if 'file' in entry:

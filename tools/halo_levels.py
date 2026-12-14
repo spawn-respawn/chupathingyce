@@ -10,11 +10,12 @@ import numpy as np
 from PIL import Image
 
 if __package__:
-    from . import halo_collision, halo_maps, halo_preview, halo_world
+    from . import halo_collision, halo_encounter, halo_maps, halo_preview, halo_world
     from . import halo_environment as environment_fx
     from . import halo_glb as glb
 else:
     import halo_collision
+    import halo_encounter
     import halo_environment as environment_fx
     import halo_glb as glb
     import halo_maps
@@ -277,7 +278,7 @@ class Section:
         indices = self.out.accessor(faces[:,[0,2,1]].ravel(), 'SCALAR', integer=True)
         return {'attributes': attrs, 'indices': indices, 'material': material}
 
-    def build(self, cache=None, scenario=None, live=False):
+    def build(self, cache=None, scenario=None, live=False, encounter=None):
         p = self.pointer(0, 648)
         surfaces = self.records(p+248, 6)
         halo_preview.extension(self.out,'CHUPA_display_space')
@@ -299,6 +300,8 @@ class Section:
         self.out.doc['scenes'][0]['nodes'] = [0]
         if cache is not None:
             self.stats = halo_world.compile_world(self,cache,scenario)
+            if encounter is not None:
+                halo_encounter.bind(self, cache, scenario, encounter)
             if live:
                 self.stats['liveSlots'] = self.add_vehicle_slots(cache)
         return self.out.finish()
@@ -343,7 +346,11 @@ def starting_locations(cache, scenario):
     return starts
 
 
-def export(root, output, names=None, live=False, collision=False):
+def export(root, output, names=None, live=False, collision=False, encounter=False):
+    if encounter:
+        if live or names != ['bloodgulch']:
+            raise ValueError('--encounter requires --names bloodgulch without --live')
+        collision = True
     if live and names != ['bloodgulch']:
         raise ValueError('--live requires --names bloodgulch')
     root, output = root.resolve(), output.resolve()
@@ -382,7 +389,9 @@ def export(root, output, names=None, live=False, collision=False):
                             stream.write(struct.pack('<4f6h', *s['position'], s['facing'], s['team'],
                                                      s['bsp'], *s['modes']))
                 entry['collision'] = halo_collision.export(section, output, Path(filename).stem)
-            data = section.build(cache,scenario,live)
+            if encounter:
+                entry['objects'] = 'objects.json'
+            data = section.build(cache, scenario, live, output / 'objects.json' if encounter else None)
             if data is None:
                 catalog.append({**entry, 'triangles': 0, 'lightmaps': 0})
                 continue
@@ -402,5 +411,6 @@ if __name__ == '__main__':
     parser.add_argument('--names', nargs='+', help='only export these map basenames')
     parser.add_argument('--live', action='store_true', help='reserve Blood Gulch vehicle bindings')
     parser.add_argument('--collision', action='store_true', help='write standalone collision BSP sidecars')
+    parser.add_argument('--encounter', action='store_true', help='export Blood Gulch pickup and target demo')
     args = parser.parse_args()
-    export(args.library, args.output, args.names, args.live, args.collision)
+    export(args.library, args.output, args.names, args.live, args.collision, args.encounter)
