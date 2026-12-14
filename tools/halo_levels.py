@@ -9,10 +9,11 @@ import numpy as np
 from PIL import Image
 
 if __package__:
+    from . import halo_collision, halo_maps, halo_preview, halo_world
     from . import halo_environment as environment_fx
     from . import halo_glb as glb
-    from . import halo_maps, halo_preview, halo_world
 else:
+    import halo_collision
     import halo_environment as environment_fx
     import halo_glb as glb
     import halo_maps
@@ -331,7 +332,7 @@ def read_index(path):
         raise ValueError(f'cannot read visual index: {path}') from exc
 
 
-def export(root, output, names=None, live=False):
+def export(root, output, names=None, live=False, collision=False):
     if live and names != ['bloodgulch']:
         raise ValueError('--live requires --names bloodgulch')
     root, output = root.resolve(), output.resolve()
@@ -360,13 +361,16 @@ def export(root, output, names=None, live=False):
             section = Section(cache, ref, rows, root)
             section.atmosphere(cache, scenario)
             filename = f'{source.stem}-{i:02}.glb'
+            entry = {'map': source.name, 'path': rows[slot]['path']}
+            if collision:
+                entry['collision'] = halo_collision.export(section, output, Path(filename).stem)
             data = section.build(cache,scenario,live)
             if data is None:
-                catalog.append({'map': source.name, 'path': rows[slot]['path'], 'triangles': 0, 'lightmaps': 0})
+                catalog.append({**entry, 'triangles': 0, 'lightmaps': 0})
                 continue
             with (output/filename).open('xb') as stream:
                 stream.write(data)
-            catalog.append({'map': source.name, 'path': rows[slot]['path'], 'file': filename,
+            catalog.append({**entry, 'file': filename,
                             'triangles': section.triangles, 'lightmaps': len(section.lightmaps),
                             'sky': section.sky, 'fog': section.fog, 'reflections': len(section.atlases), **section.stats})
             print(filename, section.triangles, flush=True)
@@ -379,5 +383,6 @@ if __name__ == '__main__':
     parser.add_argument('output', type=Path)
     parser.add_argument('--names', nargs='+', help='only export these map basenames')
     parser.add_argument('--live', action='store_true', help='reserve Blood Gulch vehicle bindings')
+    parser.add_argument('--collision', action='store_true', help='write standalone collision BSP sidecars')
     args = parser.parse_args()
-    export(args.library, args.output, args.names, args.live)
+    export(args.library, args.output, args.names, args.live, args.collision)
