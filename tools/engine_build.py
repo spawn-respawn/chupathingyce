@@ -23,7 +23,7 @@ def generate_engine_build(n, build_dir, launcher=None, room_sdl_prefix=None, vul
     launcher = f"{launcher} " if launcher else ""
     n.rule(
         name="engine_cc",
-        command=f"{launcher}$engine_cc -std=c11 -O2 -ffp-contract=off -Wall -Wextra -Werror -I{ENGINE_ROOT} "
+        command=f"{launcher}$engine_cc -std=c11 -O2 -ffp-contract=off -Wall -Wextra -Werror -I{ENGINE_ROOT} $host_flags "
                 "-MMD -MF $out.d -c $in -o $out",
         description="ENGINE CC $out",
         depfile="$out.d",
@@ -43,6 +43,8 @@ def generate_engine_build(n, build_dir, launcher=None, room_sdl_prefix=None, vul
         objects.append(obj)
     n.build(outputs=archive, rule="engine_ar", inputs=objects)
     n.build(outputs="engine", rule="phony", inputs=archive)
+    if sys.platform in ('darwin', 'linux'):
+        generate_world_build(n, build_dir, archive)
     if not room_sdl_prefix and sys.platform == "darwin" and Path("games/room_demo/main.c").is_file():
         for prefix in (Path("/opt/homebrew/opt/sdl3"), Path("/usr/local/opt/sdl3"), Path("/usr/local")):
             if (prefix / "include/SDL3/SDL.h").is_file():
@@ -51,6 +53,22 @@ def generate_engine_build(n, build_dir, launcher=None, room_sdl_prefix=None, vul
     if room_sdl_prefix:
         generate_room_build(n, build_dir, archive, launcher, room_sdl_prefix, vulkan)
     n.newline()
+
+
+def generate_world_build(n, build_dir, archive):
+    """Host-only catalog probe, independent of SDL and the game executable."""
+    output = build_dir / 'native_world'
+    flags = '-D_DARWIN_C_SOURCE' if sys.platform == 'darwin' else '-D_POSIX_C_SOURCE=200809L'
+    objects = []
+    for source in ('tools/native_world/main.c', 'tools/native_world/catalog.c',
+                   'port/linux/game/content_sha256.c'):
+        obj = output / Path(source).with_suffix('.o').name
+        n.build(outputs=obj, rule='engine_cc', inputs=source, variables={'host_flags': flags})
+        objects.append(obj)
+    executable = output / 'chupa-world'
+    n.rule(name='world_link', command='$engine_cc -o $out $in -lm', description='WORLD LINK $out')
+    n.build(outputs=executable, rule='world_link', inputs=[*objects, archive])
+    n.build(outputs='native_world', rule='phony', inputs=executable)
 
 
 def embed_metal(n, output, rule):
