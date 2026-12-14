@@ -7,7 +7,9 @@
 
 #if defined(CHUPA_METAL) || defined(CHUPA_VULKAN)
 #include "room3.h"
+#ifdef CHUPA_HALO_HOST
 #include "world.h"
+#endif
 #endif
 #include <stdio.h>
 #include <stdlib.h>
@@ -130,8 +132,10 @@ int main(int argc, char **argv)
 	bool ok;
 
 #if defined(CHUPA_METAL) || defined(CHUPA_VULKAN)
+#ifdef CHUPA_HALO_HOST
 	if (argc == 4 && (!strcmp(argv[1],"--world") || !strcmp(argv[1],"--world-smoke")))
 		return room_world(argv[2], argv[3], !strcmp(argv[1],"--world-smoke"), &((bool){false})) ? 0 : 1;
+#endif
 	if (argc == 2 && (!strcmp(argv[1],"--animation") || !strcmp(argv[1],"--animation-smoke")))
 		return room3_animation(!strcmp(argv[1],"--animation-smoke")) ? 0 : 1;
 	if ((argc == 3 || argc == 5) && (!strcmp(argv[1],"--glb") || !strcmp(argv[1],"--glb-smoke")))

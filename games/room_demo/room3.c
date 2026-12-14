@@ -1,6 +1,8 @@
 #include "room3.h"
+#ifdef CHUPA_HALO_HOST
 #include "../halo_chupa/controls.h"
 #include <SDL3/SDL.h>
+#endif
 #include "viewer.h"
 #include "room_asset.h"
 #include "platform/glb.h"
@@ -128,19 +130,25 @@ static bool gpu_smoke(struct chupa_renderer3 *renderer, struct chupa_camera3 cam
 bool room3_play(struct chupa_host *host, struct chupa_renderer3 *renderer, const struct chupa_room *room,
 	float radius, struct chupa_camera3 camera, room3_frame animate, void *context)
 {
+#ifdef CHUPA_HALO_HOST
 	controls_load();
 	if (!SDL_SetWindowRelativeMouseMode(chupa_host_window(host),true)) return false;
 	bool closed = false;
+#endif
 	uint64_t simulation_ticks = 0;
 	struct chupa_fixed_step timer = {0};
 	uint64_t previous = chupa_host_now_ns(), start = previous;
 	unsigned frames = 0;
 	for (;;)
 	{
+#ifdef CHUPA_HALO_HOST
 		double facing = -camera.yaw, pitch = camera.pitch;
 		struct chupa_host_input input = controls_poll(&facing,&pitch,&closed);
 		camera.yaw = (float)-facing;
 		camera.pitch = (float)pitch;
+#else
+		struct chupa_host_input input = chupa_host_poll();
+#endif
 		if (input.quit)
 			return true;
 		uint64_t now = chupa_host_now_ns();

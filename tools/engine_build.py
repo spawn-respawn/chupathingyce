@@ -123,6 +123,10 @@ def generate_room_build(n, build_dir, archive, launcher, prefix, vulkan=False):
     renderer = "engine/platform/metal_renderer.m" if metal else "engine/platform/vulkan_renderer.c"
     headers = [embed_metal(n, output, "room_msl")] if metal else compile_vulkan(n, output) if vulkan else []
     if metal or vulkan:
+        sources.extend([renderer, "engine/platform/glb.c", "engine/platform/glb_motion.c",
+                        "games/room_demo/room3.c", "games/room_demo/animation.c"])
+    halo = (metal or vulkan) and Path("games/halo_chupa/main.c").is_file()
+    if halo:
         bindings = output / 'halo_bindings.c'
         n.rule(name='halo_bindings', command='$python $in $out', description='HALO CONTROLS $out')
         n.build(outputs=bindings, rule='halo_bindings', inputs=['tools/halo_bindings.py',
@@ -131,14 +135,14 @@ def generate_room_build(n, build_dir, archive, launcher, prefix, vulkan=False):
                 variables={'room_flags': '-Iport/linux/src'})
         objects.append(output / 'halo_bindings.o')
         objects.extend(build_dir / 'native_world' / name for name in ('world_catalog.o', 'content_sha256.o'))
-        sources.extend([renderer, "engine/platform/glb.c", "engine/platform/glb_motion.c",
-                        "games/room_demo/room3.c", "games/room_demo/world.c",
-                        "games/room_demo/encounter.c", "games/room_demo/animation.c",
+        sources.extend(["games/room_demo/world.c", "games/room_demo/encounter.c",
                         "games/halo_chupa/controls.c", "games/halo_chupa/sound.c", "port/third_party/tomlc17/tomlc17.c"])
     for name in sources:
         source = Path(name)
         obj = output / source.with_suffix(".o")
         flags = "-DCHUPA_METAL" if metal else "-DCHUPA_VULKAN" if vulkan else ""
+        if halo and source.name in ("main.c", "room3.c"):
+            flags += " -DCHUPA_HALO_HOST"
         if source.name == "tomlc17.c":
             flags += " -std=gnu11"
         if source.name == "glb.c":
@@ -151,7 +155,7 @@ def generate_room_build(n, build_dir, archive, launcher, prefix, vulkan=False):
     n.build(outputs=executable, rule="room_link", inputs=[*objects, archive])
     n.build(outputs="room-demo", rule="phony", inputs=executable)
     n.build(outputs="room_demo", rule="phony", inputs=executable)
-    if metal or vulkan:
+    if halo:
         frontend = output / "games/halo_chupa/main.o"
         n.build(outputs=frontend, rule="room_cc", inputs="games/halo_chupa/main.c",
                 variables={"room_flags": "-Iport/third_party/stb"})
