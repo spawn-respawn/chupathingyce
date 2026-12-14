@@ -11,7 +11,7 @@ controller emulation (see sdl_platform.c).
 #include <SDL3/SDL_scancode.h>
 #include <stddef.h>
 
-#define PLATFORM_MOUSE_BUTTON_COUNT 8
+#include "halo_input_codes.h"
 
 /* the window closed, or the game was told to quit: logs "window closed",
 lets go of the OpenGL context and the window, and exits (sdl_platform.c) */
@@ -33,12 +33,6 @@ struct platform_input_state
 	BOOL menus;
 };
 
-/* an input of the keyboard and mouse's controls (xinput_sdl.c): a scancode,
-a mouse button (INPUT_MOUSE + SDL_BUTTON_*), or the wheel */
-#define INPUT_MOUSE SDL_SCANCODE_COUNT
-#define INPUT_WHEEL (INPUT_MOUSE + PLATFORM_MOUSE_BUTTON_COUNT)
-#define INPUT_WHEEL_UP (INPUT_WHEEL + 1)
-#define INPUT_WHEEL_DOWN (INPUT_WHEEL + 2)
 /* an input by its name in config.toml ("W", "Mouse Left"), -1 if none */
 int halo_input_from_name(const char *name);
 void halo_input_name(int input, char *name, size_t size);

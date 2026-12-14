@@ -123,6 +123,13 @@ def generate_room_build(n, build_dir, archive, launcher, prefix, vulkan=False):
     renderer = "engine/platform/metal_renderer.m" if metal else "engine/platform/vulkan_renderer.c"
     headers = [embed_metal(n, output, "room_msl")] if metal else compile_vulkan(n, output) if vulkan else []
     if metal or vulkan:
+        bindings = output / 'halo_bindings.c'
+        n.rule(name='halo_bindings', command='$python $in $out', description='HALO CONTROLS $out')
+        n.build(outputs=bindings, rule='halo_bindings', inputs=['tools/halo_bindings.py',
+                'port/linux/src/xinput_sdl.c', 'port/linux/src/port_config.c', 'games/halo/ui/native/menu_functions.c'])
+        n.build(outputs=output / 'halo_bindings.o', rule='room_cc', inputs=bindings,
+                variables={'room_flags': '-Iport/linux/src'})
+        objects.append(output / 'halo_bindings.o')
         objects.extend(build_dir / 'native_world' / name for name in ('world_catalog.o', 'content_sha256.o'))
         sources.extend([renderer, "engine/platform/glb.c", "engine/platform/glb_motion.c",
                         "games/room_demo/room3.c", "games/room_demo/world.c",

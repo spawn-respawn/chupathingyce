@@ -5,14 +5,10 @@
 #include <stdlib.h>
 #include <string.h>
 
-const char *const action_names[ACTION_COUNT] = {
-    "Move forward", "Move backward", "Strafe left", "Strafe right", "Jump", "Action / pick up",
-    "Fire", "Return to menu", "Demo guide"
-};
-static const char *const keys[ACTION_COUNT] = {
-    "move_forward", "move_backward", "strafe_left", "strafe_right", "jump", "action", "fire", "pause", "guide"
-};
-static const char *const mouse[] = {"", "Mouse Left", "Mouse Middle", "Mouse Right", "Mouse 4", "Mouse 5"};
+extern const struct halo_control_definition actions[NUMBER_OF_HALO_KEYBOARD_ACTIONS];
+
+const char *action_label(int i) { return actions[i].label; }
+
 struct preferences prefs;
 static struct preferences base;
 static char overrides[4096];
@@ -20,32 +16,20 @@ static bool initialized;
 
 const char *binding_name(int code)
 {
-    if (code == WHEEL_UP) return "Wheel Up";
-    if (code == WHEEL_DOWN) return "Wheel Down";
-    if (code == WHEEL) return "Wheel";
-    if (code > BIND_MOUSE && code <= BIND_MOUSE+5) return mouse[code-BIND_MOUSE];
-    return code > 0 && code < SDL_SCANCODE_COUNT ? SDL_GetScancodeName((SDL_Scancode)code) : "";
+    static char names[INPUT_WHEEL_DOWN+1][64];
+    if (code < 0 || code > INPUT_WHEEL_DOWN) return "";
+    if (!names[code][0]) halo_binding_name(code,names[code],sizeof(names[code]));
+    return names[code];
 }
 
 int binding_code(const SDL_Event *event)
 {
     if (event->type == SDL_EVENT_KEY_DOWN && !event->key.repeat) return event->key.scancode;
-    if (event->type == SDL_EVENT_MOUSE_BUTTON_DOWN && event->button.button <= 5)
-        return BIND_MOUSE+event->button.button;
+    if (event->type == SDL_EVENT_MOUSE_BUTTON_DOWN && event->button.button < PLATFORM_MOUSE_BUTTON_COUNT)
+        return INPUT_MOUSE+event->button.button;
     if (event->type == SDL_EVENT_MOUSE_WHEEL && event->wheel.y != 0)
-        return event->wheel.y > 0 ? WHEEL_UP : WHEEL_DOWN;
+        return event->wheel.y > 0 ? INPUT_WHEEL_UP : INPUT_WHEEL_DOWN;
     return 0;
-}
-
-static int parse_key(char *text)
-{
-    while (*text == ' ') text++;
-    size_t n = strlen(text);
-    while (n && text[n-1] == ' ') text[--n] = 0;
-    if (!n) return 0;
-    for (int i=BIND_MOUSE+1; i<=WHEEL; i++)
-        if (!SDL_strcasecmp(text,binding_name(i))) return i;
-    return SDL_GetScancodeFromName(text);
 }
 
 static float setting(toml_datum_t table, const char *path, const char *env, float fallback, float max)
@@ -64,17 +48,13 @@ static float setting(toml_datum_t table, const char *path, const char *env, floa
 static void apply(toml_datum_t table, bool environment)
 {
     for (int i=0; i<ACTION_COUNT; i++) {
-        char path[80], name[80], text[128];
-        snprintf(path,sizeof(path),"controls.%s",keys[i]);
-        snprintf(name,sizeof(name),"HALO_KEY_%s",keys[i]);
+        char path[80], name[80];
+        snprintf(path,sizeof(path),"controls.%s",actions[i].setting);
+        snprintf(name,sizeof(name),"HALO_KEY_%s",actions[i].setting);
         toml_datum_t d = toml_seek(table,path);
         const char *s = environment ? getenv(SDL_strupr(name)) : NULL;
         if (!s && d.type == TOML_STRING) s = d.u.s;
-        if (!s || SDL_strlcpy(text,s,sizeof(text)) >= sizeof(text)) continue;
-        char *second = strchr(text,',');
-        if (second) *second++ = 0;
-        prefs.bind[i][0] = parse_key(text);
-        prefs.bind[i][1] = second ? parse_key(second) : 0;
+        if (s) halo_binding_read(s,prefs.bind[i],path,NULL);
     }
     prefs.sensitivity = setting(table,"input.mouse_sensitivity",environment ? "HALO_MOUSE_SENSITIVITY" : NULL,prefs.sensitivity,100);
     if (!prefs.sensitivity) prefs.sensitivity = 1;
@@ -103,9 +83,9 @@ void controls_load(void)
 {
     if (initialized) return;
     initialized = true;
-    prefs = (struct preferences){.sensitivity=1,.volume=1,.music=1,.effects=1,
-        .bind={{SDL_SCANCODE_W},{SDL_SCANCODE_S},{SDL_SCANCODE_A},{SDL_SCANCODE_D},
-               {SDL_SCANCODE_SPACE},{SDL_SCANCODE_E},{BIND_MOUSE+SDL_BUTTON_LEFT},{SDL_SCANCODE_ESCAPE},{SDL_SCANCODE_G}}};
+    prefs = (struct preferences){.sensitivity=1,.volume=1,.music=1,.effects=1};
+    for (int i=0; i<ACTION_COUNT; i++)
+        halo_binding_read(actions[i].initial,prefs.bind[i],actions[i].setting,NULL);
     const char *root = getenv("HALO_SAVE_ROOT"), *home = getenv("HOME");
     char path[4096];
     if (!root || !*root) {
@@ -140,7 +120,7 @@ bool controls_save(void)
     fprintf(file,"[controls]\n");
     for (int i=0; i<ACTION_COUNT; i++) {
         if (!memcmp(base.bind[i],prefs.bind[i],sizeof(prefs.bind[i]))) continue;
-        fprintf(file,"%s = \"",keys[i]);
+        fprintf(file,"%s = \"",actions[i].setting);
         for (int slot=0; slot<2; slot++) {
             if (slot) fputs(", ",file);
             const char *key = binding_name(prefs.bind[i][slot]);
@@ -167,24 +147,30 @@ bool controls_save(void)
 struct chupa_host_input controls_poll(double *yaw, double *pitch, bool *closed)
 {
     SDL_Event event;
-    bool down[WHEEL+1] = {0};
+    unsigned char keys[SDL_SCANCODE_COUNT] = {0}, mouse[PLATFORM_MOUSE_BUTTON_COUNT] = {0};
+    int wheel = 0;
     for (int i=0; i<256 && SDL_PollEvent(&event); i++) {
         if (event.type == SDL_EVENT_QUIT || event.type == SDL_EVENT_WINDOW_CLOSE_REQUESTED) *closed = true;
         int code = binding_code(&event);
-        if (code > 0 && code <= WHEEL) down[code] = true;
+        if (code > 0 && code < INPUT_MOUSE) keys[code] = 1;
+        else if (code >= INPUT_MOUSE && code < INPUT_WHEEL) mouse[code-INPUT_MOUSE] = 1;
+        else if (code == INPUT_WHEEL_UP || code == INPUT_WHEEL_DOWN) wheel = code == INPUT_WHEEL_UP ? 1 : -1;
     }
     int count;
     const bool *keyboard = SDL_GetKeyboardState(&count);
-    for (int i=1; i<count && i<SDL_SCANCODE_COUNT; i++) down[i] |= keyboard[i];
-    float dx, dy;
+    for (int i=1; i<count && i<SDL_SCANCODE_COUNT; i++) keys[i] |= keyboard[i];
+    float dx, dy, turn = 0, tilt = 0;
     SDL_MouseButtonFlags buttons = SDL_GetRelativeMouseState(&dx,&dy);
-    for (int i=1; i<=5; i++) down[BIND_MOUSE+i] |= (buttons & SDL_BUTTON_MASK(i)) != 0;
-    down[WHEEL] = down[WHEEL_UP] || down[WHEEL_DOWN];
-    bool held[ACTION_COUNT];
-    for (int i=0; i<ACTION_COUNT; i++) held[i] = down[prefs.bind[i][0]] || down[prefs.bind[i][1]];
-    *yaw -= dx*.0022*prefs.sensitivity;
-    *pitch = fmax(-1.5,fmin(1.5,*pitch+(prefs.invert ? dy : -dy)*.0022*(prefs.vertical > 0 ? prefs.vertical : prefs.sensitivity)));
-    return (struct chupa_host_input){.x=held[RIGHT]-held[LEFT],.y=held[BACKWARD]-held[FORWARD],
-        .rise=down[SDL_SCANCODE_E]-down[SDL_SCANCODE_Q],
-        .jump=held[JUMP],.fire=held[FIRE],.interact=held[ACTION],.guide=held[GUIDE],.quit=held[PAUSE] || *closed};
+    for (int i=1; i<PLATFORM_MOUSE_BUTTON_COUNT; i++) mouse[i] |= (buttons & SDL_BUTTON_MASK(i)) != 0;
+    unsigned long held = halo_binding_actions(keys,mouse,wheel != 0,wheel,0,prefs.bind);
+    halo_mouse_delta(dx,dy,prefs.sensitivity,prefs.vertical > 0 ? prefs.vertical : prefs.sensitivity,
+                     prefs.invert,&turn,&tilt);
+    *yaw += turn;
+    *pitch = fmax(-1.5,fmin(1.5,*pitch+tilt));
+#define HELD(name) ((held & (1UL << HALO_KEYBOARD_##name)) != 0)
+    return (struct chupa_host_input){.x=HELD(STRAFE_RIGHT)-HELD(STRAFE_LEFT),
+        .y=HELD(MOVE_BACKWARD)-HELD(MOVE_FORWARD),.rise=keys[SDL_SCANCODE_E]-keys[SDL_SCANCODE_Q],
+        .jump=HELD(JUMP),.fire=HELD(FIRE),.interact=HELD(ACTION),.walk=HELD(WALK),
+        .guide=keys[SDL_SCANCODE_F9],.quit=HELD(PAUSE) || *closed};
+#undef HELD
 }

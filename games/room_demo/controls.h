@@ -3,14 +3,14 @@
 #include "platform/sdl_host.h"
 #include <SDL3/SDL.h>
 
-enum action { FORWARD, BACKWARD, LEFT, RIGHT, JUMP, ACTION, FIRE, PAUSE, GUIDE, ACTION_COUNT };
-enum { BIND_MOUSE = SDL_SCANCODE_COUNT, WHEEL_UP = BIND_MOUSE+10, WHEEL_DOWN, WHEEL };
+#include "../../port/linux/src/halo_controls.h"
+#define ACTION_COUNT NUMBER_OF_HALO_KEYBOARD_ACTIONS
 struct preferences {
     int bind[ACTION_COUNT][2];
     float sensitivity, vertical, volume, music, effects;
     bool invert;
 };
-extern const char *const action_names[ACTION_COUNT];
+const char *action_label(int i);
 extern struct preferences prefs;
 SDL_Window *chupa_host_window(struct chupa_host *host);
 void controls_load(void);

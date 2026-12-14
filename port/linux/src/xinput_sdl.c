@@ -42,7 +42,7 @@ drive the controller.
 #include "port_config.h"
 #include "touch_input.h"
 #include "controller_layout.h"
-#include "halo_keyboard.h"
+#include "halo_controls.h" /* includes the matching halo_keyboard.h for this ABI */
 #ifdef HALO_GUIDE
 #include "guide_input.h"
 #include "delta_input_rules.h"
@@ -50,7 +50,7 @@ drive the controller.
 #ifdef HALO_CAPTURE
 #include "capture.h"
 #endif
-#include "../game/network_rules.h"
+#include "../game/network_rules.h" /* IWYU pragma: keep */
 
 #include <SDL3/SDL.h>
 #if defined(SDL_PLATFORM_LINUX) && !defined(HALO_ANDROID)
@@ -146,8 +146,9 @@ static float mouse_sensitivity(void)
 game adds these to the facing change of the player on gamepad 0 */
 int halo_linux_mouse_look(short gamepad_index, float *yaw, float *pitch)
 {
-	/* radians per pixel of relative motion at sensitivity 1 */
+#ifdef HALO_ANDROID
 	const float scale = 0.0022f;
+#endif
 	static int invert;
 	static unsigned long read_at = (unsigned long)-1;
 	float x, y;
@@ -181,8 +182,11 @@ int halo_linux_mouse_look(short gamepad_index, float *yaw, float *pitch)
 #endif
 	if (x == 0.0f && y == 0.0f)
 		return *yaw != 0.0f || *pitch != 0.0f;
-	*yaw += -x * scale * mouse_sensitivity();
-	*pitch += (invert ? y : -y) * scale * vertical_sensitivity;
+	/* mouse_sensitivity also updates vertical_sensitivity. */
+	{
+		float sensitivity = mouse_sensitivity();
+		halo_mouse_delta(x, y, sensitivity, vertical_sensitivity, invert, yaw, pitch);
+	}
 	return TRUE;
 }
 
@@ -848,8 +852,6 @@ static void keys_held_over_switch(struct platform_input_state *input)
 
 /* ---------- the keyboard and mouse's own controls */
 
-#define MAXIMUM_BINDINGS 2
-
 static const char *const binding_settings[NUMBER_OF_HALO_KEYBOARD_ACTIONS] =
 {
 	"controls.move_forward", "controls.move_backward", "controls.strafe_left", "controls.strafe_right",
@@ -858,29 +860,6 @@ static const char *const binding_settings[NUMBER_OF_HALO_KEYBOARD_ACTIONS] =
 	"controls.flashlight", "controls.scoreboard", "controls.pause", "controls.chat_all", "controls.chat_team",
 	"controls.chat_log", "controls.push_to_talk", "controls.voice_channel", "controls.vehicle_secondary_fire",
 	"controls.walk",
-};
-
-static const struct
-{
-	const char *name;
-	int input;
-} named_inputs[] =
-{
-	/* (SDL's names are "," and "Keypad ,", which a list of bindings, split
-	at commas, cannot hold) */
-	{ "Comma", SDL_SCANCODE_COMMA },
-	{ "Keypad Comma", SDL_SCANCODE_KP_COMMA },
-	/* (SDL's is "\\", which a TOML string holds only escaped: controls.delta's
-	Mac default names it) */
-	{ "Backslash", SDL_SCANCODE_BACKSLASH },
-	{ "Mouse Left", INPUT_MOUSE + SDL_BUTTON_LEFT },
-	{ "Mouse Right", INPUT_MOUSE + SDL_BUTTON_RIGHT },
-	{ "Mouse Middle", INPUT_MOUSE + SDL_BUTTON_MIDDLE },
-	{ "Mouse 4", INPUT_MOUSE + SDL_BUTTON_X1 },
-	{ "Mouse 5", INPUT_MOUSE + SDL_BUTTON_X2 },
-	{ "Wheel", INPUT_WHEEL },
-	{ "Wheel Up", INPUT_WHEEL_UP },
-	{ "Wheel Down", INPUT_WHEEL_DOWN },
 };
 
 /* the bindings, read again when config.toml changes; -1 for none */
@@ -903,56 +882,14 @@ static const char *const forge_binding_settings[NUMBER_OF_HALO_FORGE_KEYS] =
 static int forge_bindings[NUMBER_OF_HALO_FORGE_KEYS][MAXIMUM_BINDINGS];
 static unsigned long forge_keys_held;
 
-/* (the C library's case: SDL's string functions are not the Android
-guest's) */
-static int same_name(const char *a, const char *b)
-{
-	for (; *a && *b; a++, b++)
-	{
-		if ((*a >= 'a' && *a <= 'z' ? *a - 32 : *a) != (*b >= 'a' && *b <= 'z' ? *b - 32 : *b))
-			return FALSE;
-	}
-	return *a == *b;
-}
-
 int halo_input_from_name(const char *name)
 {
-	SDL_Scancode scancode;
-	size_t index;
-
-	for (index = 0; index < sizeof(named_inputs) / sizeof(named_inputs[0]); index++)
-	{
-		if (same_name(name, named_inputs[index].name))
-			return named_inputs[index].input;
-	}
-	/* (the other mouse buttons, as halo_input_name names them) */
-	if (!strncmp(name, "Mouse ", 6) && name[6] >= '1' && name[6] <= '9' && !name[7] &&
-		name[6] - '0' < PLATFORM_MOUSE_BUTTON_COUNT)
-	{
-		return INPUT_MOUSE + (name[6] - '0');
-	}
-	scancode = SDL_GetScancodeFromName(name);
-	return scancode != SDL_SCANCODE_UNKNOWN ? (int)scancode : -1;
+	return halo_binding_from_name(name);
 }
 
 void halo_input_name(int input, char *name, size_t size)
 {
-	size_t index;
-
-	for (index = 0; index < sizeof(named_inputs) / sizeof(named_inputs[0]); index++)
-	{
-		if (named_inputs[index].input == input)
-		{
-			snprintf(name, size, "%s", named_inputs[index].name);
-			return;
-		}
-	}
-	if (input >= 0 && input < SDL_SCANCODE_COUNT && *SDL_GetScancodeName((SDL_Scancode)input))
-		snprintf(name, size, "%s", SDL_GetScancodeName((SDL_Scancode)input));
-	else if (input >= INPUT_MOUSE && input < INPUT_WHEEL)
-		snprintf(name, size, "Mouse %d", input - INPUT_MOUSE);
-	else
-		snprintf(name, size, "%s", "");
+	halo_binding_name(input, name, size);
 }
 
 /* a binding's name as the keyboard's layout labels the key: config.toml
@@ -1031,30 +968,14 @@ int halo_keyboard_prompts(void)
 }
 
 /* a setting's keys ("Left Ctrl, C") as inputs, -1 for none */
+static void invalid_binding(const char *setting, const char *name)
+{
+	platform_log("controls: %s has no key or button named \"%s\"", setting, name);
+}
+
 static void binding_read(const char *setting, int inputs[MAXIMUM_BINDINGS])
 {
-	const char *text = config_string(setting);
-	int slot;
-
-	for (slot = 0; slot < MAXIMUM_BINDINGS; slot++)
-	{
-		char name[64];
-		size_t length;
-
-		inputs[slot] = -1;
-		while (*text == ' ' || *text == ',')
-			text++;
-		length = strcspn(text, ",");
-		if (!length)
-			continue;
-		snprintf(name, sizeof(name), "%.*s", (int)length, text);
-		while (*name && name[strlen(name) - 1] == ' ')
-			name[strlen(name) - 1] = 0;
-		inputs[slot] = halo_input_from_name(name);
-		if (inputs[slot] < 0)
-			platform_log("controls: %s has no key or button named \"%s\"", setting, name);
-		text += length;
-	}
+	halo_binding_read(config_string(setting), inputs, setting, invalid_binding);
 }
 
 static void bindings_read(void)
@@ -1087,17 +1008,8 @@ int halo_keyboard_action_bound(int action)
 
 static BOOL input_held(const struct platform_input_state *input, int code)
 {
-	BOOL wheel = SDL_GetTicks() < wheel_press_until_ms;
-
-	if (code < 0)
-		return FALSE;
-	if (code < SDL_SCANCODE_COUNT)
-		return input->keys[code] != 0;
-	if (code < INPUT_WHEEL)
-		return !input->mouse_released && input->mouse_buttons[code - INPUT_MOUSE];
-	if (code == INPUT_WHEEL)
-		return wheel;
-	return wheel && wheel_direction == (code == INPUT_WHEEL_UP ? 1 : -1);
+	return halo_binding_held(input->keys, input->mouse_released ? NULL : input->mouse_buttons,
+		SDL_GetTicks() < wheel_press_until_ms, wheel_direction, code);
 }
 
 /* ---------- the debug camera's mouse and keyboard
@@ -1204,17 +1116,8 @@ static void keyboard_controls(const struct platform_input_state *input, XINPUT_G
 	camera_flying = debug_camera_free && debug_camera_middle;
 	pthread_mutex_unlock(&mouse_lock);
 	bindings_read();
-	for (action = 0; action < NUMBER_OF_HALO_KEYBOARD_ACTIONS; action++)
-	{
-		for (slot = 0; slot < MAXIMUM_BINDINGS; slot++)
-		{
-			/* (on the debug camera the middle button is the camera's) */
-			if (camera_free && bindings[action][slot] == INPUT_MOUSE + SDL_BUTTON_MIDDLE)
-				continue;
-			if (input_held(input, bindings[action][slot]))
-				held |= 1UL << action;
-		}
-	}
+	held = halo_binding_actions(input->keys, input->mouse_released ? NULL : input->mouse_buttons,
+		SDL_GetTicks() < wheel_press_until_ms, wheel_direction, camera_free, bindings);
 	/* (the movement keys move the camera, by the player's movement: the
 	director inhibits the player's own) */
 	if (camera_flying)
