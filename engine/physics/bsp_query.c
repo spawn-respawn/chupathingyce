@@ -119,7 +119,7 @@ static void polygon(struct sweep *s, const vec *vertices, unsigned count, vec no
     double sign = dot(normal,s->delta) < 0 ? 1 : -1;
     vec shift = mul(axis, normal.z*sign >= 0 ? 1 : -1);
     vec cap[8];
-    for (unsigned i=0; i<count; i++) cap[i] = add(vertices[i],shift);
+    for (unsigned j=0; j<count; j++) cap[j] = add(vertices[j],shift);
     flat(s,cap,count,normal,d+dot(shift,normal));
     if (s->radius == 0) return;
     for (unsigned i=0; i<count; i++) {
