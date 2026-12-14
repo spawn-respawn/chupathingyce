@@ -56,6 +56,7 @@ class NativeWorldTest(unittest.TestCase):
                               ((68, -118, 5), 0.150265)]:
             output = self.probe(root, 'world/bloodgulch.map', point)
             self.assertIn('/geometry:', output)
+            self.assertIn('/spawns: 1988 bytes', output)
             self.assertAlmostEqual(float(output.split('ray z=')[1].split()[0]), height, places=4)
             self.assertLess(int(output.split('candidates=')[1].split()[0]), 4916)
             self.assertAlmostEqual(float(output.split('ground z=')[1].split()[0]), height, places=4)

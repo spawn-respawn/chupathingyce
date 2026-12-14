@@ -94,7 +94,12 @@ static bool play(struct level *level, struct chupa_renderer3 *renderer, bool smo
         if (!tick(level,(struct chupa_host_input){.jump=true}) || level->player.center.z <= initial) return false;
         for (int i=0; i<120; i++) if (!tick(level,(struct chupa_host_input){0})) return false;
         if (!level->player.grounded || fabs(level->player.center.z-initial) > .01) return false;
-        puts("world: spawn, render, jump and landing passed");
+        struct bsp_point start = level->player.center;
+        for (int i=0; i<12; i++)
+            if (!tick(level,(struct chupa_host_input){.y=-1})) return false;
+        struct bsp_point end = level->player.center;
+        if (hypot(end.x-start.x,end.y-start.y) < .2) return false;
+        puts("world: spawn, render, jump, landing and walk passed");
         return true;
     }
     struct chupa_fixed_step timer = {0};
