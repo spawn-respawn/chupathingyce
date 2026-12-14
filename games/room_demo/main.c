@@ -7,6 +7,7 @@
 
 #if defined(CHUPA_METAL) || defined(CHUPA_VULKAN)
 #include "room3.h"
+#include "world.h"
 #endif
 #include <stdio.h>
 #include <stdlib.h>
@@ -129,6 +130,8 @@ int main(int argc, char **argv)
 	bool ok;
 
 #if defined(CHUPA_METAL) || defined(CHUPA_VULKAN)
+	if (argc == 4 && (!strcmp(argv[1],"--world") || !strcmp(argv[1],"--world-smoke")))
+		return room_world(argv[2], argv[3], !strcmp(argv[1],"--world-smoke")) ? 0 : 1;
 	if (argc == 2 && (!strcmp(argv[1],"--animation") || !strcmp(argv[1],"--animation-smoke")))
 		return room3_animation(!strcmp(argv[1],"--animation-smoke")) ? 0 : 1;
 	if ((argc == 3 || argc == 5) && (!strcmp(argv[1],"--glb") || !strcmp(argv[1],"--glb-smoke")))
@@ -150,7 +153,7 @@ int main(int argc, char **argv)
 		!strcmp(argv[1], "--metal-smoke"));
 	if (argc != 1 && !smoke && !gpu_smoke)
 	{
-		fprintf(stderr, "usage: %s [--smoke | --gpu-smoke | --glb FILE [--clip N] | --glb-smoke FILE [--clip N] | --animation | --animation-smoke]\n", argv[0]);
+		fprintf(stderr, "usage: %s [--smoke | --gpu-smoke | --world DIR ID | --world-smoke DIR ID | --glb FILE [--clip N] | --glb-smoke FILE [--clip N] | --animation | --animation-smoke]\n", argv[0]);
 		return 2;
 	}
 #else

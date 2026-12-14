@@ -403,13 +403,24 @@ const char *chupa_glb_load_motion(const char *path, struct chupa_scene3 *out, st
 	long bytes = fseek(file,0,SEEK_END) == 0 ? ftell(file) : -1;
 	void *source = bytes > 0 && bytes <= FILE_LIMIT ? malloc((size_t)bytes) : NULL;
 	bool read = source && fseek(file,0,SEEK_SET) == 0 && fread(source,1,(size_t)bytes,file) == (size_t)bytes;
+	const char *error = fclose(file) || !read ? "unreadable or oversized GLB (64 MiB maximum)" :
+		chupa_glb_memory(source,(size_t)bytes,out,motion);
+	free(source);
+	return error;
+}
+
+const char *chupa_glb_memory(const void *source, size_t bytes, struct chupa_scene3 *out,
+	struct chupa_glb_motion *motion)
+{
+	if (motion) *motion = (struct chupa_glb_motion){0};
+	*out = (struct chupa_scene3){0};
 	cgltf_data *data = NULL;
 	size_t budget = 128 * 1024 * 1024;
 	cgltf_options options = {.type = cgltf_file_type_glb, .memory = {parse_allocate, parse_release, &budget}};
 	size_t *first = NULL;
 	const cgltf_node **nodes = NULL;
 	const char *error = "unreadable or oversized GLB (64 MiB maximum)";
-	if (fclose(file) || !read)
+	if (!source || !bytes || bytes > FILE_LIMIT)
 		goto done;
 	error = "expected a valid GLB with a scene and one embedded binary buffer";
 	if (cgltf_parse(&options,source,(size_t)bytes,&data) != cgltf_result_success || !valid_layout(data) ||
@@ -444,7 +455,6 @@ done:
 	free(nodes);
 	free(first);
 	cgltf_free(data);
-	free(source);
 	if (error)
 	{
 		chupa_glb_free(out);

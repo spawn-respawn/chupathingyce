@@ -7,7 +7,7 @@
 #include "world/room.h"
 
 struct chupa_host;
-struct chupa_host_input { int x, y; bool quit; int turn, tilt, rise; };
+struct chupa_host_input { int x, y; bool quit; int turn, tilt, rise; bool jump; };
 
 struct chupa_host *chupa_host_open(const char *title, int width, int height, bool hidden);
 struct chupa_host *chupa_host_open_3d(const char *title, int width, int height);
