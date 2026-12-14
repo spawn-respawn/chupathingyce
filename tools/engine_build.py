@@ -139,3 +139,13 @@ def generate_room_build(n, build_dir, archive, launcher, prefix, vulkan=False):
     n.build(outputs=executable, rule="room_link", inputs=[*objects, archive])
     n.build(outputs="room-demo", rule="phony", inputs=executable)
     n.build(outputs="room_demo", rule="phony", inputs=executable)
+    if metal or vulkan:
+        probe = build_dir / 'native_world' / 'chupa-world'
+        capture = build_dir / 'bg-demo' / 'red-canyon.bmp'
+        n.rule(name='capture_bloodgulch', description='CHECK AND RENDER converted Blood Gulch',
+               command='$python tools/bloodgulch_demo.py --probe $probe --viewer $viewer --capture $out')
+        # The converted directory can change via CHUPA_BLOODGULCH between invocations.
+        n.build(outputs='bloodgulch_force', rule='phony')
+        n.build(outputs=capture, rule='capture_bloodgulch', inputs=[probe, executable, 'bloodgulch_force'],
+                variables={'probe': str(probe), 'viewer': str(executable)})
+        n.build(outputs='bloodgulch_demo', rule='phony', inputs=capture)

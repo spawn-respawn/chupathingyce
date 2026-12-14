@@ -32,6 +32,27 @@ After level export, run `python3 tools/world_catalog.py <levels-directory>` to c
 
 Run `python3 tools/world_loader.py <levels-directory> world/demo.map` with a world ID from the catalog. The `.map` suffix is part of the ID, not a filename to open. Only `catalog.json` and the selected world's GLB/CBSP files are required. The Python loader checks resource bindings, sizes, hashes, GLB headers and collision tables. It returns GLB bytes and collision table views; it does not parse the scene, render or bind engine physics.
 
+### Native Blood Gulch demo
+
+On a Metal or Vulkan room-demo build, use your Xbox v5 visual library to prepare a fresh converted directory once:
+
+```sh
+.venv/bin/python tools/halo_levels.py build/halo-assets/new build/bg-demo/standalone --names bloodgulch --collision
+python3 tools/world_catalog.py build/bg-demo/standalone
+```
+
+Only `catalog.json`, `bloodgulch-00.glb` and `bloodgulch-00-00.cbsp` are needed after conversion. Do not put source maps in the demo directory. Use `CHUPA_BLOODGULCH` to select another converted directory.
+
+```sh
+ninja bloodgulch_demo                     # native check + build/bg-demo/red-canyon.bmp
+python3 tools/bloodgulch_demo.py           # native check + interactive GLB viewer
+ninja native_world                         # headless probe alone (macOS/Linux)
+build/native_world/chupa-world build/bg-demo/standalone world/bloodgulch.map 96 -150 3
+CHUPA_BLOODGULCH=build/bg-demo/standalone .venv/bin/python -m unittest tools.test_native_world
+```
+
+The host probe streams one catalog resource at a time through Chupa asset sources, verifies SHA-256 and checks headers. Limits: 4 MiB catalog, 128 sections, 64 collision blocks per section, 512 MiB per resource. Optional source-space XYZ runs a linear search for the highest upward-facing collision polygon below that point (exit 3 on miss). This diagnostic is not a swept movement solver. The demo runs the probe and renderer as separate native processes; the viewer opens the catalog-selected GLB and does not yet use collision for movement.
+
 ### Level geometry and lighting
 
 ```sh
