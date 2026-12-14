@@ -2,6 +2,7 @@
 import argparse
 import hashlib
 import json
+import math
 import struct
 from pathlib import Path
 
@@ -332,6 +333,16 @@ def read_index(path):
         raise ValueError(f'cannot read visual index: {path}') from exc
 
 
+def starting_locations(cache, scenario):
+    starts = []
+    for offset in cache.array(scenario + 852, 52):
+        x, y, z, facing, team, bsp, *modes = struct.unpack_from('<4f6h', cache.data, offset)
+        if not all(map(math.isfinite, (x, y, z, facing))):
+            raise ValueError('invalid player start')
+        starts.append({'position': [x, y, z], 'facing': facing, 'team': team, 'bsp': bsp, 'modes': modes})
+    return starts
+
+
 def export(root, output, names=None, live=False, collision=False):
     if live and names != ['bloodgulch']:
         raise ValueError('--live requires --names bloodgulch')
@@ -352,7 +363,6 @@ def export(root, output, names=None, live=False, collision=False):
             raise ValueError(f'map checksum mismatch: {source.name}')
         cache = halo_maps.Cache(packed)
         rows = read_index(root/(source.name+'.json'))
-        # Only the BSP directory is needed. Do not export scenario/gameplay data.
         scenario = next(p for k, _, p in cache.tags if k == 'scnr')
         for i, ref in enumerate(cache.array(scenario+1444, 32)):
             slot = cache.u32(ref+28) & 65535
@@ -363,6 +373,14 @@ def export(root, output, names=None, live=False, collision=False):
             filename = f'{source.stem}-{i:02}.glb'
             entry = {'map': source.name, 'path': rows[slot]['path']}
             if collision:
+                starts = [s for s in starting_locations(cache, scenario) if s['bsp'] in (i, -1)]
+                if starts:
+                    entry['starts'] = starts
+                    entry['spawns'] = Path(filename).stem + '.spawn'
+                    with (output / entry['spawns']).open('xb') as stream:
+                        for s in starts:
+                            stream.write(struct.pack('<4f6h', *s['position'], s['facing'], s['team'],
+                                                     s['bsp'], *s['modes']))
                 entry['collision'] = halo_collision.export(section, output, Path(filename).stem)
             data = section.build(cache,scenario,live)
             if data is None:

@@ -24,6 +24,10 @@ def fetch(root, assets, ref, kind):
         if data[:12] != struct.pack('<4sII', b'glTF', 2, len(data)):
             raise ValueError(f'invalid GLB header: {ref}')
         return data
+    if kind == 'spawn':
+        if not data or len(data) % 28:
+            raise ValueError('invalid spawn records')
+        return list(struct.iter_unpack('<4f6h', data))
     tables = halo_collision.read(data)
     shaders = entry.get('shaders')
     if not isinstance(shaders, list) or len(shaders) * 2 != len(tables['materials']):
@@ -57,7 +61,11 @@ def load(root, world):
                 ref != f'{name}/collision/{i}' for i, ref in enumerate(collision)
             ):
                 raise ValueError(f'invalid collision list: {name}')
+            starts = section.get('spawns')
+            if starts is not None and starts != name + '/spawns':
+                raise ValueError('invalid spawn binding')
             result[name] = {
+                'starts': [] if starts is None else fetch(root, assets, starts, 'spawn'),
                 'geometry': None if geometry is None else fetch(root, assets, geometry, 'glb'),
                 'collision': [fetch(root, assets, ref, 'cbsp') for ref in collision],
             }

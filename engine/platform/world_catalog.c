@@ -85,6 +85,7 @@ static bool digest_ok(const struct world_resource *r, const char *hex)
 
 static bool metadata(struct json obj, struct world_resource *r)
 {
+    if (r->kind == WORLD_SPAWNS) return r->size % 28 == 0;
     if (r->kind == WORLD_GLB) {
         return r->size >= 12 && !memcmp(r->data, "glTF", 4) && content_u32le(r->data+4) == 2 &&
                content_u32le(r->data+8) == r->size;
@@ -113,7 +114,7 @@ static bool deliver(struct loader *loader, struct json *binding, const char *exp
         !member(obj, "size", &length) || !json_integer(&length, 1, MAX_FILE, &size)) return false;
     const char *suffix = strrchr(file, '.');
     if (!suffix || suffix == file || strcmp(suffix+1, type) ||
-        strcmp(type, kind == WORLD_GLB ? "glb" : "cbsp")) return false;
+        strcmp(type, kind == WORLD_GLB ? "glb" : kind == WORLD_SPAWNS ? "spawn" : "cbsp")) return false;
     struct world_resource resource = {.kind = kind, .id = id};
     unsigned char *data = read_local(loader->dir, file, (size_t)size, &resource.size);
     resource.data = data;
@@ -133,6 +134,11 @@ static bool section(struct loader *loader, struct json obj, const char *id)
     if (!json_literal(&geometry, "null")) {
         int n = snprintf(expected, sizeof(expected), "%s/geometry", id);
         if (n < 0 || n >= ID_BYTES || !deliver(loader, &geometry, expected, WORLD_GLB)) return false;
+    }
+    struct json starts;
+    if (member(obj, "spawns", &starts)) {
+        int n = snprintf(expected, sizeof(expected), "%s/spawns", id);
+        if (n < 0 || n >= ID_BYTES || !deliver(loader, &starts, expected, WORLD_SPAWNS)) return false;
     }
     if (take(&blocks, ']')) return true;
     for (int i = 0; i < MAX_BLOCKS; i++) {
