@@ -100,6 +100,7 @@ struct chupa_host_input chupa_host_poll(void)
 	input.turn = keys[SDL_SCANCODE_L] - keys[SDL_SCANCODE_J];
 	input.tilt = keys[SDL_SCANCODE_I] - keys[SDL_SCANCODE_K];
 	input.rise = keys[SDL_SCANCODE_E] - keys[SDL_SCANCODE_Q];
+	input.jump = keys[SDL_SCANCODE_SPACE];
 	input.quit |= keys[SDL_SCANCODE_ESCAPE];
 	return input;
 }

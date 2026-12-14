@@ -3,10 +3,15 @@
 
 #include "../render/renderer3.h"
 
+struct chupa_glb_motion;
+
 /* Optional host adapter for static, self-contained glTF 2 binary scenes.
  * On success the caller owns out; on failure out is empty and the returned
  * string is a static error description. Pass an empty output. */
 const char *chupa_glb_load(const char *path, struct chupa_scene3 *out);
+/* Borrow verified file bytes only for the duration of import. */
+const char *chupa_glb_memory(const void *source, size_t bytes, struct chupa_scene3 *out,
+    struct chupa_glb_motion *motion);
 void chupa_glb_free(struct chupa_scene3 *scene);
 
 /* Optional animation output. All arrays survive parser teardown. A rigid

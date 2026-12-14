@@ -125,7 +125,7 @@ def generate_room_build(n, build_dir, archive, launcher, prefix, vulkan=False):
     if metal or vulkan:
         objects.extend(build_dir / 'native_world' / name for name in ('world_catalog.o', 'content_sha256.o'))
         sources.extend([renderer, "engine/platform/glb.c", "engine/platform/glb_motion.c",
-                        "games/room_demo/room3.c", "games/room_demo/animation.c"])
+                        "games/room_demo/room3.c", "games/room_demo/world.c", "games/room_demo/animation.c"])
     for name in sources:
         source = Path(name)
         obj = output / source.with_suffix(".o")
@@ -141,12 +141,11 @@ def generate_room_build(n, build_dir, archive, launcher, prefix, vulkan=False):
     n.build(outputs="room-demo", rule="phony", inputs=executable)
     n.build(outputs="room_demo", rule="phony", inputs=executable)
     if metal or vulkan:
-        probe = build_dir / 'native_world' / 'chupa-world'
         capture = build_dir / 'bg-demo' / 'red-canyon.bmp'
         n.rule(name='capture_bloodgulch', description='CHECK AND RENDER converted Blood Gulch',
-               command='$python tools/bloodgulch_demo.py --probe $probe --viewer $viewer --capture $out')
+               command='$python tools/bloodgulch_demo.py --viewer $viewer --capture $out')
         # The converted directory can change via CHUPA_BLOODGULCH between invocations.
         n.build(outputs='bloodgulch_force', rule='phony')
-        n.build(outputs=capture, rule='capture_bloodgulch', inputs=[probe, executable, 'bloodgulch_force'],
-                variables={'probe': str(probe), 'viewer': str(executable)})
+        n.build(outputs=capture, rule='capture_bloodgulch', inputs=[executable, 'bloodgulch_force'],
+                variables={'viewer': str(executable)})
         n.build(outputs='bloodgulch_demo', rule='phony', inputs=capture)
