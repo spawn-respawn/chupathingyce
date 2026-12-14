@@ -37,11 +37,11 @@ Run `python3 tools/world_loader.py <levels-directory> world/demo.map` with a wor
 On a Metal or Vulkan room-demo build, use your Xbox v5 visual library to prepare a fresh converted directory once:
 
 ```sh
-.venv/bin/python tools/halo_levels.py build/halo-assets/new build/bg-demo/standalone --names bloodgulch --collision
+.venv/bin/python tools/halo_levels.py build/halo-assets/new build/bg-demo/standalone --names bloodgulch --encounter
 python3 tools/world_catalog.py build/bg-demo/standalone
 ```
 
-The viewer needs `catalog.json`, `bloodgulch-00.glb`, `bloodgulch-00-00.cbsp` and `bloodgulch-00.spawn`. Re-export older directories that lack spawn data. Do not put source maps in the demo directory. Use `CHUPA_BLOODGULCH` to select another converted directory.
+The encounter uses `catalog.json`, `bloodgulch-00.glb`, `bloodgulch-00-00.cbsp`, `bloodgulch-00.spawn` and `objects.json`. Use a fresh output directory for `--encounter`, which includes collision and embeds the pickup, first-person model and target in the GLB. A `--collision` export alone still runs the older walk-only demo. Do not put source maps in the demo directory. Use `CHUPA_BLOODGULCH` to select another converted directory.
 
 ```sh
 ninja bloodgulch_demo                     # native smoke + build/bg-demo/spawn.bmp
@@ -53,7 +53,11 @@ build/native_world/chupa-world build/bg-demo/standalone world/bloodgulch.map 96 
 CHUPA_BLOODGULCH=build/bg-demo/standalone .venv/bin/python -m unittest tools.test_native_world
 ```
 
-`--world` loads all four files in one native process, imports the verified GLB bytes directly, and retains the collision bytes for queries. WASD moves, IJKL looks, Space jumps, Escape quits. The viewer currently accepts one static section with one collision BSP. It selects the first start, not a game-mode or team-specific spawn. `--world-smoke` renders, jumps, lands and walks. The fixed-step capsule controller uses demo tuning, not original simulation code. Object collision and interactive entities are not yet instantiated.
+`--world` loads the verified resources in one process. WASD moves, IJKL looks, Space jumps and Escape quits. **Hold G from spawn** to steer through the red base to the rifle, then press **E** to pick it up. Keep G held to face the practice opponent and press **F** to fire. G only steers; movement still uses the fixed-step controller and BSP collision. The title shows distance, then ammunition and target vitality.
+
+`--world-smoke` uses the same controls to walk from scenario start 22 to multiplayer equipment placement 4, collect the item and check that one shot consumes a round and lowers target vitality. The ground-level start avoids the roof above the pickup. The practice opponent is placed by the demo, not by the multiplayer scenario. Only this encounter's entities are active. The target is a rigid bind-pose model with a collision cylinder. Shots resolve synchronously against it and the BSP; there is no original spread, animation, audio, AI or network simulation. The viewer supports one section with one collision BSP.
+
+`--encounter` writes a compact `objects.json` containing the selected gameplay fields, stable links and multiplayer equipment placements. This is a different schema from the full offline object export below; do not replace one with the other.
 
 `engine/platform/world_catalog.c` verifies sizes and SHA-256 through Chupa asset sources. Limits: 4 MiB catalog, 128 sections, 64 collision blocks per section, 512 MiB per resource (64 MiB for GLB import). The separate headless `native_world` probe compares a downward BSP ray with a linear search for upward-facing ground (exit 3 on ground miss). `engine/physics/bsp_query.c` prunes 3D splits with a swept envelope, visits candidate leaf polygons and checks faces, edges and vertices. `engine/physics/walker.c` handles gravity, sliding, slope limits and jumps.
 

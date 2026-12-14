@@ -16,5 +16,6 @@ bool encounter_load(struct encounter *out, const unsigned char *bytes, size_t si
                     const struct chupa_scene3 *scene);
 bool encounter_step(struct encounter *e, const struct bsp_view *bsp, struct bsp_point eye,
                     double yaw, double pitch, bool interact, bool fire);
+bool encounter_blocks(const struct encounter *e, struct bsp_point center, double radius, double half_height);
 void encounter_pose(struct encounter *e, struct chupa_camera3 camera);
 #endif
