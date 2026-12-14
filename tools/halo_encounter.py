@@ -22,7 +22,7 @@ def bind(section, cache, scenario, output):
         _, offset = tags[kind, ref['path']]
         data = decoder.parameters(decoder.parse('jpt_' if kind == 'jpt!' else kind, offset), {})
         if not isinstance(data, dict):
-            raise ValueError(f'invalid definition: {ref}')
+            raise TypeError(f'invalid definition: {ref}')
         return data
 
     def asset(ref):
