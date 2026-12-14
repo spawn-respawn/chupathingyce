@@ -46,6 +46,9 @@ The encounter uses `catalog.json`, `bloodgulch-00.glb`, `bloodgulch-00-00.cbsp`,
 ```sh
 # Once, with your original Xbox UI and Blood Gulch maps (fresh frontend directory):
 .venv/bin/python tools/halo_frontend.py "$MAPS/ui.map" "$MAPS/bloodgulch.map" build/bg-demo/standalone/frontend
+# Offline only: run the local original port with a temporary save root and no widget layer.
+ninja build/macos/chupathingy
+.venv/bin/python tools/halo_title.py build/macos/chupathingy "$MAPS/ui.map" build/bg-demo/standalone/frontend/ring
 ninja chupa
 build/chupa                               # Multiplayer > Local Game > Blood Gulch
 build/chupa --smoke                       # check title audio, navigation, rebinding and encounter
@@ -60,7 +63,7 @@ build/native_world/chupa-world build/bg-demo/standalone world/bloodgulch.map 96 
 CHUPA_BLOODGULCH=build/bg-demo/standalone .venv/bin/python -m unittest tools.test_native_world
 ```
 
-Set `MAPS` to your source map directory for conversion only. The native frontend uses converted artwork, a static backdrop, title music and cues; it does not open map files. Use arrows or WASD, Enter/Space, Escape/Backspace, or the mouse. In Settings → Controls Setup use Left/Right to choose a slot, Enter to bind and Delete to clear. Scroll or move past the last visible row for more actions. Mouse and audio settings use Left/Right. Back saves changes to `chupa-viewer.toml` beside the port's `config.toml`, leaving the original intact. Set `HALO_SAVE_ROOT` to an existing directory for a separate profile.
+Set `MAPS` to your source map directory for conversion only. The title converter runs the original port for about 100 seconds. Keep its 16:9 window visible; allow about 1 GB of free space. It reads the UI scenario's `ring_loop` sleeps, captures the original moving scene without the widgets and stores timed JPEG frames. Chupa uses those frames, the supplied XML's desktop widget rectangles and accept destinations, the original logo and two-state buttons, music and cues. It does not open map files. The background is pre-rendered, not a live camera; the submenus still use the standalone host's screens. Use arrows or WASD, Enter/Space, Escape/Backspace, or the mouse. In Settings → Controls Setup use Left/Right to choose a slot, Enter to bind and Delete to clear. Scroll or move past the last visible row for more actions. Mouse and audio settings use Left/Right. Back saves changes to `chupa-viewer.toml` beside the port's `config.toml`, leaving the original intact. Set `HALO_SAVE_ROOT` to an existing directory for a separate profile.
 
 Gameplay shares the port's binding parser, action mask and mouse motion. Defaults: WASD moves, mouse looks, Space jumps, E interacts and left click fires. Pause (Escape) returns to the menu or exits direct `--world` mode. **Hold F9 from spawn** for optional steering to the pickup and then toward the practice target. All 24 bindings are editable, but only actions used by the encounter have gameplay effects. Campaign and network play aren't available; Profiles links to the local controls.
 
