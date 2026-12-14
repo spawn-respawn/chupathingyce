@@ -97,17 +97,23 @@ def export(section, output, stem):
 
     files = []
     for i, bsp in enumerate(section.records(root + 176, 96)):
-        counts, chunks = [], []
-        for j, fmt in enumerate(list(TABLES.values())[:-1]):
-            records = section.records(bsp + 12*j, struct.calcsize(fmt))
-            counts.append(len(records))
-            chunks.append(section.raw[records.start:records.stop])
-        header = HEADER.pack(b'CBSP', 1, *counts, len(shaders))
-        data = b''.join([header, *chunks, materials])
-        read(data)
+        data = encode(section.raw, section.records, bsp, materials)
         filename = f'{stem}-{i:02}.cbsp'
         with (output / filename).open('xb') as stream:
             stream.write(data)
         files.append({'file': filename, 'sha256': hashlib.sha256(data).hexdigest(),
                       'shaders': shaders})
     return files
+
+
+def encode(raw, records_at, bsp, materials):
+    """CBSP uses the same eight geometry arrays for static and node-local hulls."""
+    counts, chunks = [], []
+    for j, fmt in enumerate(list(TABLES.values())[:-1]):
+        records = records_at(bsp + 12*j, struct.calcsize(fmt))
+        counts.append(len(records))
+        chunks.append(raw[records.start:records.stop])
+    header = HEADER.pack(b'CBSP', 1, *counts, len(materials)//2)
+    data = b''.join([header, *chunks, materials])
+    read(data)
+    return data
