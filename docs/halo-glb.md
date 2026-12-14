@@ -30,6 +30,8 @@ The tool also exports ordered Unicode and legacy string lists. It does not conve
 
 After level export, run `python3 tools/world_catalog.py <levels-directory>` to create `catalog.json` beside `index.json`. This reads only the exported index and local GLB/CBSP files. Remove the old catalog explicitly before rebuilding. Version 1 groups sections by source name, preserves section order (including empty sections), and identifies resources by normalized world name, section path and role rather than file offset or content hash. Collision blocks within a section use their ordinal. Renaming a world or section changes identity; changing bytes changes the SHA-256 revision. Shader names are metadata, not standalone shader dependencies. This catalog covers exported section files, not all source tags.
 
+Run `python3 tools/world_loader.py <levels-directory> world/demo.map` with a world ID from the catalog. The `.map` suffix is part of the ID, not a filename to open. Only `catalog.json` and the selected world's GLB/CBSP files are required. The Python loader checks resource bindings, sizes, hashes, GLB headers and collision tables. It returns GLB bytes and collision table views; it does not parse the scene, render or bind engine physics.
+
 ### Level geometry and lighting
 
 ```sh
