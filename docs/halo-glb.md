@@ -26,6 +26,10 @@ Each map is copied to `source/` and verified with SHA-256 before parsing the cop
 
 The tool also exports ordered Unicode and legacy string lists. It does not convert sound, gameplay or UI definitions. A successful run does not imply complete coverage. Inspect `error` and `fallbacks` in the per-map files. The loose HEK tool below has narrower scope.
 
+### Portable world catalog
+
+After level export, run `python3 tools/world_catalog.py <levels-directory>` to create `catalog.json` beside `index.json`. This reads only the exported index and local GLB/CBSP files. Remove the old catalog explicitly before rebuilding. Version 1 groups sections by source name, preserves section order (including empty sections), and identifies resources by normalized world name, section path and role rather than file offset or content hash. Collision blocks within a section use their ordinal. Renaming a world or section changes identity; changing bytes changes the SHA-256 revision. Shader names are metadata, not standalone shader dependencies. This catalog covers exported section files, not all source tags.
+
 ### Level geometry and lighting
 
 ```sh
