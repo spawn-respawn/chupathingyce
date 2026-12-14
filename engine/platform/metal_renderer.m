@@ -294,7 +294,8 @@ static bool draw_frame(struct chupa_renderer3 *renderer, struct chupa_camera3 ca
 				return SDL_SetError("Metal draw: %s", commands.error.localizedDescription.UTF8String);
 			if (path)
 			{
-				SDL_Surface *image = SDL_CreateSurfaceFrom((int)width,(int)height,SDL_PIXELFORMAT_BGRA32,
+				/* Capture the displayed RGB, not intermediate sky/material opacity. */
+				SDL_Surface *image = SDL_CreateSurfaceFrom((int)width,(int)height,SDL_PIXELFORMAT_BGRX32,
 					readback.contents,(int)pitch);
 				if (!image) return false;
 				bool ok = SDL_SaveBMP(image,path);
