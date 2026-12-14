@@ -1,5 +1,5 @@
-#include "catalog.h"
-#include "ground.h"
+#include "../../engine/platform/world_catalog.h"
+#include "../../engine/physics/ground.h"
 #include <math.h>
 #include <stdio.h>
 #include <stdlib.h>

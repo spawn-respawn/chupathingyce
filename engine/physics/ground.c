@@ -1,5 +1,5 @@
 #include "ground.h"
-#include "../../engine/assets/content_bytes.h"
+#include "../assets/content_bytes.h"
 #include <assert.h>
 #include <math.h>
 
