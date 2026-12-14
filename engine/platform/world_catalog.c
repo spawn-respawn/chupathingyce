@@ -1,7 +1,7 @@
 #include "world_catalog.h"
 #include "../assets/asset_source.h"
 #include "../serialization/content_sha256.h"
-#include "../serialization/json_reader.h"
+#include "../serialization/json_lookup.h"
 
 #include <fcntl.h>
 #include <stdlib.h>
@@ -46,29 +46,10 @@ static unsigned char *read_local(int dir, const char *name, size_t limit, size_t
     return data;
 }
 
-/* Return a bounded cursor, rejecting duplicate definitions of the requested key. */
-static bool member(struct json object, const char *key, struct json *out)
-{
-    char name[ID_BYTES];
-    bool found = false;
-    if (!take(&object, '{') || take(&object, '}')) return false;
-    do {
-        if (!json_string(&object, name, sizeof(name)) || !take(&object, ':')) return false;
-        const char *start = object.at;
-        if (!json_skip(&object, 1)) return false;
-        if (!strcmp(key, name)) {
-            if (found) return false;
-            *out = (struct json){start, object.at};
-            found = true;
-        }
-    } while (take(&object, ','));
-    return found && take(&object, '}');
-}
-
 static bool field(struct json obj, const char *name, char *out, size_t capacity)
 {
     struct json value;
-    return member(obj, name, &value) && json_string(&value, out, capacity);
+    return chupa_json_member(obj, name, &value) && json_string(&value, out, capacity);
 }
 
 static bool digest_ok(const struct world_resource *r, const char *hex)
@@ -85,13 +66,14 @@ static bool digest_ok(const struct world_resource *r, const char *hex)
 
 static bool metadata(struct json obj, struct world_resource *r)
 {
+    if (r->kind == WORLD_OBJECTS) return r->size <= MAX_JSON;
     if (r->kind == WORLD_SPAWNS) return r->size % 28 == 0;
     if (r->kind == WORLD_GLB) {
         return r->size >= 12 && !memcmp(r->data, "glTF", 4) && content_u32le(r->data+4) == 2 &&
                content_u32le(r->data+8) == r->size;
     }
     struct json shaders;
-    if (!member(obj, "shaders", &shaders) || !take(&shaders, '[')) return false;
+    if (!chupa_json_member(obj, "shaders", &shaders) || !take(&shaders, '[')) return false;
     if (!take(&shaders, ']')) {
         do {
             if (!json_skip(&shaders, 1)) return false;
@@ -109,12 +91,12 @@ static bool deliver(struct loader *loader, struct json *binding, const char *exp
     struct json obj, length;
     long long size;
     if (!json_string(binding, id, sizeof(id)) || strcmp(id, expected) ||
-        !member(loader->assets, id, &obj) || !field(obj, "file", file, sizeof(file)) ||
+        !chupa_json_member(loader->assets, id, &obj) || !field(obj, "file", file, sizeof(file)) ||
         !field(obj, "kind", type, sizeof(type)) || !field(obj, "sha256", hex, sizeof(hex)) ||
-        !member(obj, "size", &length) || !json_integer(&length, 1, MAX_FILE, &size)) return false;
+        !chupa_json_member(obj, "size", &length) || !json_integer(&length, 1, MAX_FILE, &size)) return false;
     const char *suffix = strrchr(file, '.');
     if (!suffix || suffix == file || strcmp(suffix+1, type) ||
-        strcmp(type, kind == WORLD_GLB ? "glb" : kind == WORLD_SPAWNS ? "spawn" : "cbsp")) return false;
+        strcmp(type, kind == WORLD_GLB ? "glb" : kind == WORLD_SPAWNS ? "spawn" : kind == WORLD_OBJECTS ? "json" : "cbsp")) return false;
     struct world_resource resource = {.kind = kind, .id = id};
     unsigned char *data = read_local(loader->dir, file, (size_t)size, &resource.size);
     resource.data = data;
@@ -129,14 +111,19 @@ static bool section(struct loader *loader, struct json obj, const char *id)
     struct json geometry, blocks;
     char expected[ID_BYTES];
     struct world_resource marker = {.kind = WORLD_SECTION, .id = id};
-    if (!member(obj, "geometry", &geometry) || !member(obj, "collision", &blocks) ||
+    if (!chupa_json_member(obj, "geometry", &geometry) || !chupa_json_member(obj, "collision", &blocks) ||
         !take(&blocks, '[') || !loader->visit(loader->context, &marker)) return false;
     if (!json_literal(&geometry, "null")) {
         int n = snprintf(expected, sizeof(expected), "%s/geometry", id);
         if (n < 0 || n >= ID_BYTES || !deliver(loader, &geometry, expected, WORLD_GLB)) return false;
     }
+    struct json objects;
+    if (chupa_json_member(obj, "objects", &objects)) {
+        int n = snprintf(expected, sizeof(expected), "%s/objects", id);
+        if (n < 0 || n >= ID_BYTES || !deliver(loader, &objects, expected, WORLD_OBJECTS)) return false;
+    }
     struct json starts;
-    if (member(obj, "spawns", &starts)) {
+    if (chupa_json_member(obj, "spawns", &starts)) {
         int n = snprintf(expected, sizeof(expected), "%s/spawns", id);
         if (n < 0 || n >= ID_BYTES || !deliver(loader, &starts, expected, WORLD_SPAWNS)) return false;
     }
@@ -156,9 +143,9 @@ static bool resolve(struct loader *loader, struct json root, const char *world, 
     long long v;
     if (!json_skip(&cursor, 0)) return false;
     skip_space(&cursor);
-    if (cursor.at != cursor.end || !member(root, "version", &version) ||
-        !json_integer(&version, 1, 1, &v) || !member(root, "assets", &loader->assets) ||
-        !member(root, "worlds", &worlds) || !member(worlds, world, &sections) ||
+    if (cursor.at != cursor.end || !chupa_json_member(root, "version", &version) ||
+        !json_integer(&version, 1, 1, &v) || !chupa_json_member(root, "assets", &loader->assets) ||
+        !chupa_json_member(root, "worlds", &worlds) || !chupa_json_member(worlds, world, &sections) ||
         !take(&sections, '[')) return false;
     size_t prefix = strlen(world);
     for (int i = 0; i < MAX_SECTIONS; i++) {
