@@ -1,6 +1,5 @@
-/* Included in the Metal source string. Each program contains four UV records
+/* Each program contains four UV records
  * and up to eight parallel RGB/alpha stages. No source code comes from assets. */
-CHUPA_MSL(
 float3 detail_color(float3 base,float3 detail,float mode) {
     if (mode==1) return saturate(2*base*detail);
     if (mode==2) return saturate(base+2*detail-1);
@@ -159,4 +158,3 @@ fragment float4 particle_color(Particle in [[stage_in]],texture2d<float> sprite 
     constexpr sampler s(address::clamp_to_edge,filter::linear);
     return sprite.sample(s,in.uv)*in.color;
 }
-)

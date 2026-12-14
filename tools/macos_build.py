@@ -281,6 +281,11 @@ def generate_macos_build(n: Writer, sln: Any) -> None:
         build_dir=build_dir / "bgfx", archive_command="rm -f $out && libtool -static -o $out $in 2>/dev/null",
     )) if use_bgfx else []
 
+    live = getattr(getattr(sln, "args", None), "chupa_live", False)
+    if live:
+        from .engine_build import embed_metal
+        embed_metal(n, build_dir, "live_msl")
+
     def emit(arch: str, arch_obj_dir: Path, arch_output: Path) -> None:
         """the game for one architecture: its objects and its executable"""
         target = f"--target={arch}-apple-macos{MACOS_MINIMUM}"
@@ -306,7 +311,7 @@ def generate_macos_build(n: Writer, sln: Any) -> None:
             # (Halo 2 mode's units: configure.py --halo2)
             halo2=getattr(sln, "halo2", False),
             target_flags=[target],
-            game_flags=MACOS_GAME_FLAGS,
+            game_flags=[*MACOS_GAME_FLAGS, *(["-DCHUPA_LIVE"] if live else [])],
             posix_flags=[*MACOS_POSIX_FLAGS, *(["-DHALO_MACOS_METAL_EXPERIMENTAL=1"] if metal else [])],
             host_include=f"{sdl_include}-idirafter {HOMEBREW / 'include'}",
             excluded=excluded,
@@ -328,10 +333,25 @@ def generate_macos_build(n: Writer, sln: Any) -> None:
             if arch == architectures[0]:
                 metal_contract(n, lp64, name, build_dir, objects)
 
+        if live:
+            # Native ABI: never feed GPU headers or the GLB importer through the Xbox rewrite.
+            for filename in ("port/macos/chupa_live.c", "engine/platform/glb.c", "engine/platform/glb_motion.c",
+                             "engine/platform/metal_renderer.m"):
+                source = Path(filename)
+                obj = arch_obj_dir / "live" / source.with_suffix(".o")
+                flags = (f"{target} -std=c11 -O2 -Wall -Iengine -Iport/third_party/stb -I{build_dir} "
+                         f"{sdl_include}-idirafter {HOMEBREW / 'include'}")
+                objc = source.suffix == ".m"
+                n.build(outputs=obj, rule=f"{name}_cc", inputs=source,
+                        implicit=[build_dir / "scene_msl.h"] if objc else None,
+                        variables={"cflags": flags + (" -fobjc-arc" if objc else "")})
+                objects.append(obj)
         libraries = config.get("libraries", [])
         frameworks = [fw for fw in config.get("frameworks", []) if not metal or fw != "OpenGL"]
         if metal:
             frameworks += ["QuartzCore", "Foundation", "AppKit", "MetalFX"]
+        if live:
+            frameworks += ["Foundation", "Metal", "QuartzCore"]
         # (Jolt's C++, and bgfx's: the system's libc++)
         bgfx_libs = ["-lc++"]
         if use_bgfx:

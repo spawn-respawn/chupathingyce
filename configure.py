@@ -12,6 +12,7 @@ import os
 import sys
 from pathlib import Path
 from types import SimpleNamespace
+from typing import TYPE_CHECKING
 
 from tools import ninja_syntax
 from tools.console_build import (GAME_ROOT, add_console_arguments, console_configure_inputs, load_console_port,
@@ -27,7 +28,7 @@ build_mode, _ = bootstrap.parse_known_args()
 if build_mode.engine_only and build_mode.console_port:
     bootstrap.error("--engine-only cannot be combined with --console-port")
 
-if not build_mode.engine_only:
+if TYPE_CHECKING or not build_mode.engine_only:
     # Some platform generators read Halo asset manifests on import.
     import tools.features as features
     from tools.android64_build import android64_configure_inputs, generate_android64_build
@@ -51,6 +52,8 @@ if console_only and not console_ports:
 # arguments
 parser = argparse.ArgumentParser()
 parser.add_argument("--engine-only", action="store_true", help="skip Halo and build the standalone engine")
+parser.add_argument("--chupa-live", action="store_true", help="enable Chupa live view in the macOS OpenGL game")
+parser.add_argument("--room-vulkan", action="store_true", help="build Linux room-demo with SDL GPU Vulkan and glslangValidator")
 parser.add_argument("--room-sdl-prefix", type=Path, metavar="DIR",
                     help="enable the room-demo target with a native SDL3 installation (macOS/Linux)")
 parser.add_argument(
@@ -217,6 +220,10 @@ for port in console_ports:
 args = parser.parse_args()
 if args.ark and args.halo2:
     parser.error("--ark and --halo2 are two builds of Project Ark's mode: pick one")
+if args.room_vulkan and (not args.room_sdl_prefix or sys.platform != "linux"):
+    parser.error("--room-vulkan requires Linux and --room-sdl-prefix")
+if args.chupa_live and (args.engine_only or sys.platform != "darwin" or args.macos_metal):
+    parser.error("--chupa-live requires the macOS game build with --no-macos-metal")
 if args.room_sdl_prefix:
     if console_only or sys.platform not in ("darwin", "linux"):
         parser.error("--room-sdl-prefix requires a native macOS or Linux checkout")
@@ -284,7 +291,7 @@ n.variable("python", f'"{sys.executable}"')
 n.newline()
 
 if not console_only:
-    generate_engine_build(n, sln.build_dir, sln.compiler_launcher, args.room_sdl_prefix)
+    generate_engine_build(n, sln.build_dir, sln.compiler_launcher, args.room_sdl_prefix, args.room_vulkan)
 if not console_only and not args.engine_only:
     # (the Linux targets are Linux's: the other Unix hosts' are their own,
     # `ninja freebsd64`: tools/unix64_build.py)

@@ -9,21 +9,34 @@ int main(int argc, char **argv)
 	const char *error = chupa_glb_load(argv[1], &scene);
 	if (argc == 3 && !strcmp(argv[2],"reject"))
 	{
-		assert(error && !scene.instances && !scene.primitives && !scene.mesh.vertices && !scene.textures);
+		assert(error && !scene.instances && !scene.primitives && !scene.mesh.vertices && !scene.indices && !scene.textures);
 		chupa_glb_free(&scene);
 		return 0;
 	}
 	assert(!error);
+	if (argc == 3 && !strcmp(argv[2],"mixed"))
+	{
+		const uint32_t mixed[] = {0,1,2,0,2,3, 4,5,6, 7,8,9,7,9,10};
+		assert(scene.mesh.count == 11 && scene.index_count == 15);
+		assert(!memcmp(scene.indices,mixed,sizeof(mixed)));
+		assert(scene.primitive_count == 3 && scene.instance_count == 9);
+		assert(scene.primitives[1].first == 6 && scene.primitives[1].count == 3);
+		assert(scene.primitives[2].first == 9 && scene.primitives[2].count == 6);
+		chupa_glb_free(&scene);
+		return 0;
+	}
+	const uint32_t expected[] = {0,1,2,0,2,3};
+	assert(scene.index_count == 6 && !memcmp(scene.indices,expected,sizeof(expected)));
 	if (argc == 3)
 	{
 		assert(scene.primitives[0].material.lightmap == 1);
 		assert(scene.primitives[0].material.blend == CHUPA_ALPHA);
 		assert(scene.mesh.vertices[1].light_u == 1 && scene.mesh.vertices[1].light_v == 1);
 	}
-	assert(scene.instance_count == 3 && scene.primitive_count == 1 && scene.mesh.count == 6);
+	assert(scene.instance_count == 3 && scene.primitive_count == 1 && scene.mesh.count == 4 && scene.index_count == 6);
 	assert(scene.primitives[0].material.texture == 1 && scene.texture_count == 2);
 	assert(scene.primitives[0].material.base_color[0] == .5f);
-	assert(scene.textures[1].rgba[1] == 128 && scene.mesh.vertices[5].v == 0);
+	assert(scene.textures[1].rgba[1] == 128 && scene.mesh.vertices[scene.indices[5]].v == 0);
 	assert(scene.instances[1].world[13] == -2 && scene.instances[2].world[13] == 8);
 	struct chupa_bounds3 box = scene.primitives[0].bounds;
 	struct chupa_bounds3 world = chupa_world_bounds(box,scene.instances[0].world);

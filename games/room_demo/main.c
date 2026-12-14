@@ -5,7 +5,7 @@
 #include "physics/room_collision.h"
 #include "platform/sdl_host.h"
 
-#ifdef CHUPA_METAL
+#if defined(CHUPA_METAL) || defined(CHUPA_VULKAN)
 #include "room3.h"
 #endif
 #include <stdio.h>
@@ -128,7 +128,7 @@ int main(int argc, char **argv)
 	const struct chupa_room room = {room_bounds, geometry.walls, ROOM_WALL_COUNT};
 	bool ok;
 
-#ifdef CHUPA_METAL
+#if defined(CHUPA_METAL) || defined(CHUPA_VULKAN)
 	if (argc == 2 && (!strcmp(argv[1],"--animation") || !strcmp(argv[1],"--animation-smoke")))
 		return room3_animation(!strcmp(argv[1],"--animation-smoke")) ? 0 : 1;
 	if ((argc == 3 || argc == 5) && (!strcmp(argv[1],"--glb") || !strcmp(argv[1],"--glb-smoke")))
@@ -146,10 +146,11 @@ int main(int argc, char **argv)
 		}
 		return room3_glb(argv[2], !strcmp(argv[1],"--glb-smoke"), (unsigned)clip) ? 0 : 1;
 	}
-	const bool metal_smoke = argc == 2 && strcmp(argv[1], "--metal-smoke") == 0;
-	if (argc != 1 && !smoke && !metal_smoke)
+	const bool gpu_smoke = argc == 2 && (!strcmp(argv[1], "--gpu-smoke") ||
+		!strcmp(argv[1], "--metal-smoke"));
+	if (argc != 1 && !smoke && !gpu_smoke)
 	{
-		fprintf(stderr, "usage: %s [--smoke | --metal-smoke | --glb FILE [--clip N] | --glb-smoke FILE [--clip N] | --animation | --animation-smoke]\n", argv[0]);
+		fprintf(stderr, "usage: %s [--smoke | --gpu-smoke | --glb FILE [--clip N] | --glb-smoke FILE [--clip N] | --animation | --animation-smoke]\n", argv[0]);
 		return 2;
 	}
 #else
@@ -161,9 +162,9 @@ int main(int argc, char **argv)
 #endif
 	if (!load_geometry("games/room_demo/assets/room.txt", &geometry))
 		return 1;
-#ifdef CHUPA_METAL
+#if defined(CHUPA_METAL) || defined(CHUPA_VULKAN)
 	if (!smoke)
-		return room3_run(&room, PLAYER_HALF, metal_smoke) ? 0 : 1;
+		return room3_run(&room, PLAYER_HALF, gpu_smoke) ? 0 : 1;
 #endif
 	host = chupa_host_open("Chupa Room | WASD / Arrows", WINDOW_WIDTH, WINDOW_HEIGHT, smoke);
 	if (!host)

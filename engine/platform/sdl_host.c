@@ -32,7 +32,7 @@ struct chupa_host *chupa_host_open(const char *title, int width, int height, boo
 	return host;
 }
 
-#ifdef CHUPA_METAL
+#if defined(CHUPA_METAL) || defined(CHUPA_VULKAN)
 struct chupa_host *chupa_host_open_3d(const char *title, int width, int height)
 {
 	if (!SDL_Init(SDL_INIT_VIDEO))
@@ -40,7 +40,12 @@ struct chupa_host *chupa_host_open_3d(const char *title, int width, int height)
 	struct chupa_host *host = calloc(1, sizeof(*host));
 	if (host)
 		host->window = SDL_CreateWindow(title, width, height,
-			SDL_WINDOW_METAL | SDL_WINDOW_RESIZABLE | SDL_WINDOW_HIGH_PIXEL_DENSITY);
+			#ifdef CHUPA_METAL
+			SDL_WINDOW_METAL |
+#else
+			SDL_WINDOW_VULKAN |
+#endif
+			SDL_WINDOW_RESIZABLE | SDL_WINDOW_HIGH_PIXEL_DENSITY);
 	else
 		SDL_OutOfMemory();
 	if (!host || !host->window)

@@ -1,0 +1,66 @@
+#include "../../engine/render/submission3.h"
+#include <assert.h>
+
+int main(void)
+{
+	struct chupa_vertex3 vertices[4] = {0};
+	uint32_t indices[] = {0,1,2,0,2,3};
+	const uint8_t white[] = {255,255,255,255};
+	struct chupa_texture3 texture = {white,1,1};
+	struct chupa_primitive3 primitives[] = {
+		{.count=3, .material.blend=CHUPA_ALPHA},
+		{.first=3, .count=3},
+		{.count=6, .material.surface.sky=1},
+	};
+	struct chupa_instance3 instances[4] = {0};
+	for (size_t i = 0; i < 4; i++)
+	{
+		instances[i].primitive = i == 3 ? 1 : i;
+		float *world = instances[i].world;
+		world[0] = world[5] = world[10] = world[15] = 1;
+		world[12] = i == 3 ? -5 : 5;
+	}
+	float plane[6] = {0};
+	struct chupa_scene3 scene = {
+		.mesh={vertices,4,4}, .indices=indices, .index_count=6,
+		.textures=&texture, .texture_count=1, .primitives=primitives, .primitive_count=3,
+		.instances=instances, .instance_count=4, .streams[CHUPA_PLANES]={plane,1},
+	};
+	indices[5] = 4;
+	assert(!chupa_submission3_create(&scene,NULL));
+	indices[5] = 3;
+	primitives[1].first = SIZE_MAX;
+	assert(!chupa_submission3_create(&scene,NULL));
+	primitives[1].first = 3;
+	struct chupa_submission3 *submission = chupa_submission3_create(&scene,NULL);
+	assert(submission);
+	/* Mutating the upload must not change subsequent packets. */
+	instances[1].world[12] = -5;
+	primitives[1].first = 0;
+
+	struct chupa_frame3 frame;
+	struct chupa_packet3 packet;
+	struct chupa_camera3 camera = {{1,0,0},0,0,1,0.1f,10};
+	assert(!chupa_frame3_begin(&frame,submission,camera,1,0,NULL,1));
+	assert(chupa_frame3_begin(&frame,submission,camera,1,0,NULL,0));
+	/* Both opaque objects cast shadows, including the one behind the eye. */
+	assert(chupa_frame3_shadow(&frame,&packet) && packet.primitive->first == 3);
+	assert(chupa_frame3_shadow(&frame,&packet) && packet.pass == CHUPA_PASS_SHADOW);
+	assert(!chupa_frame3_shadow(&frame,&packet));
+	assert(chupa_frame3_color(&frame,&packet) && packet.pass == CHUPA_PASS_SKY);
+	assert(packet.relative[12] == 0);
+	assert(chupa_frame3_color(&frame,&packet) && packet.pass == CHUPA_PASS_OPAQUE);
+	assert(packet.primitive->first == 3 && packet.relative[12] == 4);
+	assert(chupa_frame3_color(&frame,&packet) && packet.pass == CHUPA_PASS_BLEND);
+	assert(!chupa_frame3_color(&frame,&packet));
+	assert(frame.stats.draws == 2 && frame.stats.triangles == 2);
+	/* A live slot that disappeared must leave both passes, not just color. */
+	struct chupa_draw_pose overrides[4] = {0};
+	for (size_t i = 0; i < 4; i++) overrides[i].hidden = true;
+	assert(chupa_frame3_begin(&frame,submission,camera,1,1,overrides,4));
+	assert(!chupa_frame3_shadow(&frame,&packet));
+	assert(!chupa_frame3_color(&frame,&packet));
+	assert(frame.stats.draws == 0);
+	chupa_submission3_destroy(submission);
+	return 0;
+}

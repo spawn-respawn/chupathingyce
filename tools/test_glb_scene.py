@@ -126,7 +126,12 @@ def fixture(path, invalid=None, animated=False):
                         {'buffer': 0, 'byteOffset': 92, 'byteLength': len(png)}],
         'buffers': [{'byteLength': len(binary)}],
     }
-    if invalid == 'external':
+    if invalid == 'mixed':
+        # A non-indexed triangle followed by a second local copy of the indexed quad.
+        doc['accessors'].append({**doc['accessors'][0], 'count': 3})
+        primitives = doc['meshes'][0]['primitives']
+        primitives.extend([{'attributes': {'POSITION': 3}}, primitives[0]])
+    elif invalid == 'external':
         doc['buffers'][0]['uri'] = 'external.bin'
     elif invalid == 'bounds':
         doc['accessors'][1]['count'] = 10000000
@@ -220,6 +225,8 @@ def test_glb(tmp_path):
     path = tmp_path / 'scene.glb'
     fixture(path)
     subprocess.run([test, path], check=True, timeout=10)
+    fixture(path, 'mixed')
+    subprocess.run([test, path, 'mixed'], check=True, timeout=10)
     fixture(path, 'lightmap')
     subprocess.run([test, path, 'lightmap'], check=True, timeout=10)
     for bad in ('index', 'bounds', 'external', 'image', 'cycle', 'missing_uv1',
@@ -231,8 +238,10 @@ def test_glb(tmp_path):
 
 
 def test_glb_gpu(tmp_path):
-    if sys.platform != 'darwin' or os.environ.get('CHUPA_TEST_METAL') != '1':
-        raise SkipTest('needs a macOS desktop and CHUPA_TEST_METAL=1')
+    metal = sys.platform == 'darwin' and os.environ.get('CHUPA_TEST_METAL') == '1'
+    vulkan = sys.platform == 'linux' and os.environ.get('CHUPA_TEST_VULKAN') == '1'
+    if not (metal or vulkan):
+        raise SkipTest('needs CHUPA_TEST_METAL=1 or CHUPA_TEST_VULKAN=1 and a display')
     path = tmp_path / 'scene.glb'
     fixture(path)
     subprocess.run(['ninja', 'room_demo'], cwd=ROOT, check=True, timeout=60)

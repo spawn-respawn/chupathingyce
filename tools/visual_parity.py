@@ -1,5 +1,7 @@
 """Capture isolated macOS OpenGL references and compare the same views in Chupa."""
+
 import argparse
+import hashlib
 import json
 import math
 import os
@@ -8,8 +10,12 @@ import subprocess
 from pathlib import Path
 
 import numpy as np
-import renderer_gate as gate
 from PIL import Image
+
+if __package__:
+    from . import renderer_gate as gate
+else:
+    import renderer_gate as gate
 
 
 class Reference(gate.Game):
@@ -31,12 +37,36 @@ def cameras(name):
             yield f'{name}-{fields[1]}', list(map(float,fields[3:]))
 
 
+def read_object(path):
+    try:
+        data = json.loads(path.read_text())
+    except (OSError, ValueError) as exc:
+        raise ValueError(f'cannot read JSON: {path}') from exc
+    if not isinstance(data, dict):
+        raise ValueError(f'expected JSON object: {path}')
+    return data
+
+
+def verify_maps(maps, names):
+    manifest = read_object(maps.parent/'manifest.json')
+    for name in sorted({'ui', *names}):
+        if not name.isascii() or not name.isalnum():
+            raise ValueError(f'invalid map name: {name}')
+        filename = f'{name}.map'
+        record = manifest.get(filename)
+        if not isinstance(record, dict) or not record.get('sha256'):
+            raise ValueError(f'no manifest checksum for {filename}')
+        digest = hashlib.sha256()
+        with (maps/filename).open('rb') as stream:
+            for chunk in iter(lambda: stream.read(1024*1024), b''):
+                digest.update(chunk)
+        if digest.hexdigest() != record['sha256']:
+            raise ValueError(f'checksum mismatch: {filename}')
+
+
 def capture(args):
     maps = args.maps.resolve()
-    with (args.maps.parent/'original.sha256').open('rb') as checks:
-        subprocess.run(['shasum','-a','256','-c','-'],cwd=maps,stdin=checks,check=True)
-    if len(set(args.names)) != len(args.names):
-        raise ValueError('duplicate map')
+    verify_maps(maps, args.names)
     for name in args.names:
         views = list(cameras(name))
         if not name.isalnum() or not views:
@@ -59,9 +89,23 @@ def capture(args):
                 print(key,pose,flush=True)
 
 
+def check_budgets(results, budgets):
+    failed = []
+    for key, result in results.items():
+        limit = budgets.get(key)
+        if type(limit) not in (float, int) or not 0 <= limit <= 255:
+            raise ValueError(f'missing or invalid budget: {key}')
+        if not result['mae'] <= limit:
+            failed.append(f"{key}: {result['mae']:.3f} > {limit}")
+    if failed:
+        raise SystemExit('visual regressions: ' + '; '.join(failed))
+
+
 def compare(args):
     results = {}
     views = {key:name for name in args.names for key,_ in cameras(name)}
+    if set(views.values()) != set(args.names):
+        raise ValueError('missing fixed camera views')
     overview = Image.new('RGB',(1056,198*max(1,len(views))))
     for row,(key,name) in enumerate(sorted(views.items())):
         path = args.reference/f'{key}.json'
@@ -73,6 +117,7 @@ def compare(args):
         camera = [y*3.048,x*3.048,z*3.048,math.radians(90-yaw),math.radians(pitch),
                   2*math.atan(math.tan(math.radians(gate.FIELD_OF_VIEW/2))*.75)]
         raw = args.output/f'{key}.bmp'
+        raw.unlink(missing_ok=True)
         env = dict(os.environ,CHUPA_CAPTURE=str(raw),CHUPA_CAMERA=' '.join(map(str,camera)))
         subprocess.run([args.viewer,'--glb-smoke',args.levels/f'{name}-00.glb'],env=env,check=True)
         ref = Image.open(path.with_suffix('.png')).convert('RGB')
@@ -95,6 +140,8 @@ def compare(args):
     (args.output/'metrics.json').write_text(json.dumps(results,indent=2))
     scores = [v['mae'] for v in results.values()]
     print(f'{len(scores)} views: mean RGB error {np.mean(scores):.3f}, worst {max(scores):.3f}')
+    if args.budgets:
+        check_budgets(results, read_object(args.budgets))
     if args.max_mae is not None and max(scores)>args.max_mae:
         raise SystemExit('per-view MAE budget exceeded')
 
@@ -103,13 +150,20 @@ if __name__ == '__main__':
     p = argparse.ArgumentParser(description=__doc__)
     p.add_argument('output',type=Path)
     p.add_argument('--reference',type=Path)
-    p.add_argument('--maps',type=Path,default=Path('build/halo-assets/source'))
+    p.add_argument('--maps',type=Path,default=Path('build/halo-assets/v3/source'))
     p.add_argument('--binary',type=Path,default=Path('build/macos/chupathingy'))
-    p.add_argument('--levels',type=Path,default=Path('build/halo-assets/world-08/levels'))
+    p.add_argument('--levels',type=Path,default=Path('build/halo-assets/world-09/levels'))
+    p.add_argument('--budgets',type=Path,help='JSON object mapping each camera key to its maximum RGB MAE')
     p.add_argument('--max-mae',type=float,help='fail comparison if any RGB MAE exceeds this value (0–255)')
     p.add_argument('--viewer',type=Path,default=Path('build/room_demo/chupa-room'))
     p.add_argument('--names',nargs='+',default=['bloodgulch','damnation','chillout'])
     args = p.parse_args()
+    if len(set(args.names)) != len(args.names):
+        p.error('duplicate map')
+    if (args.max_mae is not None or args.budgets) and not args.reference:
+        p.error('budgets require --reference')
+    if args.max_mae is not None and not 0 <= args.max_mae <= 255:
+        p.error('invalid MAE budget')
     args.output = args.output.resolve()
     args.output.mkdir(parents=True)
     (compare if args.reference else capture)(args)

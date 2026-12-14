@@ -260,6 +260,15 @@ def side_by_side(paths, labels, path):
 
 # ---------- running the game
 
+def clear_scratch(folder):
+    try:
+        shutil.rmtree(folder)
+    except FileNotFoundError:
+        return
+    except OSError as exc:
+        raise RuntimeError(f"cannot clear scratch directory: {folder}") from exc
+
+
 def free_port():
     with socket.socket() as probe:
         probe.bind(("127.0.0.1", 0))
@@ -286,7 +295,7 @@ class Game:
             raise
         return self
 
-    def __exit__(self, *_):
+    def __exit__(self, exc_type, exc_value, traceback):
         self.stop()
 
     def data_root(self):
@@ -305,7 +314,7 @@ class Game:
         return data
 
     def start(self):
-        shutil.rmtree(self.folder, ignore_errors=True)
+        clear_scratch(self.folder)
         for sub in ("home", "saves"):
             (self.folder / sub).mkdir(parents=True)
         data = self.data_root()
@@ -381,7 +390,10 @@ class Game:
                 "HALO_DETERMINISM_SEED": str(determinism.DEFAULT_SEED),
             })
         environment.update(self.settings)
-        self.log = open(self.folder / "out.log", "w")
+        try:
+            self.log = (self.folder / "out.log").open("w")
+        except OSError as exc:
+            raise RuntimeError(f"cannot open game log in {self.folder}") from exc
         self.process = subprocess.Popen([str(self.binary)], cwd=str(data), env=environment, stdout=self.log,
                                         stderr=subprocess.STDOUT)
         # (the load, then the ticks up to the stop: a software renderer can
@@ -421,6 +433,8 @@ class Game:
         return "tuning: at=map " in text
 
     def command(self, text, wait=0.4):
+        if self.connection is None:
+            raise RuntimeError("game console not connected")
         self.connection.sendall((text + "\n").encode())
         time.sleep(wait)
         answer = b""
@@ -439,6 +453,8 @@ class Game:
         return self.folder / "data" / "screenshots"
 
     def shoot(self, name, timeout=20):
+        if self.process is None:
+            raise RuntimeError("game not started")
         path = self.screenshots() / f"{name}.png"
         if path.exists():
             path.unlink()
@@ -623,6 +639,7 @@ def capture_map(binary, renderer, game_map, real_map, inputs, views, tick, folde
                     spawn = (fields[0], fields[1], fields[2] + 0.25,
                              math.degrees(math.atan2(fields[4], fields[3])))
                 if view.kind == "spawn":
+                    assert spawn is not None
                     x, y, z, yaw = spawn
                     pose = (x, y, z, (yaw + view.values[0] + 180) % 360 - 180,
                             view.values[1] if len(view.values) > 1 else 0.0)
@@ -636,7 +653,10 @@ def capture_map(binary, renderer, game_map, real_map, inputs, views, tick, folde
                 game.command("debug_camera_load", wait=1.0)
             shot, note = settled_shot(game, view.key(), scratch, arguments.attempts, arguments.still)
             target = out / f"{view.key()}.png"
-            shutil.move(str(shot), target)
+            try:
+                shutil.move(str(shot), target)
+            except OSError as exc:
+                raise RuntimeError(f"cannot save capture {target}") from exc
             shots[view.key()] = target
             if note:
                 notes[view.key()] = note
@@ -680,10 +700,17 @@ def kept_pictures(views, folder):
     return shots, failures, {}, backends
 
 
+def read_bench(path):
+    try:
+        return json.loads(path.read_text())
+    except (OSError, ValueError) as exc:
+        raise RuntimeError(f"cannot read benchmark results: {path}") from exc
+
+
 def kept_bench(out):
     results = {}
     for path in sorted(out.glob("bench-*.json")):
-        data = json.loads(path.read_text())
+        data = read_bench(path)
         results[data.get("map", path.stem[len("bench-"):])] = {row["renderer"]: row for row in data["results"]}
     return results
 
@@ -725,7 +752,7 @@ def bench(binary, renderers, arguments, out):
         if not json_path.exists():
             results[game_map] = {"error": f"bench.py failed (bench-{game_map}.txt)"}
             continue
-        data = json.loads(json_path.read_text())
+        data = read_bench(json_path)
         results[game_map] = {row["renderer"]: row for row in data["results"]}
         load_after = os.getloadavg()[0] if hasattr(os, "getloadavg") else -1
         results[game_map]["load"] = {"before": load_before, "after": load_after, "cpus": os.cpu_count()}
@@ -733,7 +760,7 @@ def bench(binary, renderers, arguments, out):
             log(f"bench: {game_map}: the machine was busy (load {load_before:.1f} -> {load_after:.1f} on "
                 f"{os.cpu_count()} CPUs, {IDLE_LOAD} at most): the frame times are not to be trusted")
         if not arguments.keep:
-            shutil.rmtree(out / f"bench-{game_map}", ignore_errors=True)
+            clear_scratch(out / f"bench-{game_map}")
     return results
 
 

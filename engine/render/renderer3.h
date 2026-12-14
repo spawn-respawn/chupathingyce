@@ -19,8 +19,9 @@ struct chupa_skin_stream
 };
 
 /* Per-frame overrides in scene instance order. Null pose means rigid.
+ * Hidden overrides suppress both color and shadow draws.
  * World matrices and palettes are borrowed only for the duration of draw. */
-struct chupa_draw_pose { struct chupa_matrix4 world; const struct chupa_pose *pose; };
+struct chupa_draw_pose { struct chupa_matrix4 world; const struct chupa_pose *pose; bool hidden; };
 struct chupa_renderer3 *chupa_renderer3_skinned(struct chupa_host *host,
 	const struct chupa_scene3 *scene, struct chupa_skin_stream stream, bool readback);
 bool chupa_renderer3_draw_poses(struct chupa_renderer3 *renderer, struct chupa_camera3 camera,
@@ -39,6 +40,9 @@ enum { CHUPA_PROBE_WIDTH = 64 };
 /* Optional probe receives the central horizontal strip in BGRA8 byte order. */
 bool chupa_renderer3_draw(struct chupa_renderer3 *renderer, struct chupa_camera3 camera,
 	uint8_t *probe);
+/* Use simulation time rather than the host clock for surface and world effects. */
+bool chupa_renderer3_draw_at(struct chupa_renderer3 *renderer, struct chupa_camera3 camera,
+	float seconds, const struct chupa_draw_pose *poses, size_t count);
 /* Synchronous full-frame BMP for a fresh readback-enabled scene at t=0. */
 bool chupa_renderer3_capture(struct chupa_renderer3 *renderer, struct chupa_camera3 camera, const char *path);
 void chupa_renderer3_close(struct chupa_renderer3 *renderer);

@@ -14,7 +14,7 @@ def engine_configure_inputs():
             *sorted(path for path in ENGINE_ROOT.rglob("*") if path.is_dir())]
 
 
-def generate_engine_build(n, build_dir, launcher=None, room_sdl_prefix=None):
+def generate_engine_build(n, build_dir, launcher=None, room_sdl_prefix=None, vulkan=False):
     output = build_dir / "engine"
     archive = output / "libchupa_engine.a"
     n.comment("Standalone engine (host ABI, no Halo dependencies)")
@@ -49,11 +49,35 @@ def generate_engine_build(n, build_dir, launcher=None, room_sdl_prefix=None):
                 room_sdl_prefix = prefix
                 break
     if room_sdl_prefix:
-        generate_room_build(n, build_dir, archive, launcher, room_sdl_prefix)
+        generate_room_build(n, build_dir, archive, launcher, room_sdl_prefix, vulkan)
     n.newline()
 
 
-def generate_room_build(n, build_dir, archive, launcher, prefix):
+def embed_metal(n, output, rule):
+    shaders = Path("engine/platform/shaders")
+    header = output / "scene_msl.h"
+    n.rule(name=rule, command="$python $in $out", description="EMBED $out")
+    n.build(outputs=header, rule=rule,
+            inputs=[shaders / "embed.py", shaders / "scene.metal", shaders / "world.metal"])
+    return header
+
+
+def compile_vulkan(n, output):
+    n.rule(name="room_spirv", command="glslangValidator -V $defines --vn $symbol $in -o $out",
+           description="SPIR-V $out")
+    headers = []
+    for shader in ("scene.vert", "skin.vert", "scene.frag", "shadow.frag", "particle.vert", "particle.frag"):
+        symbol = shader.replace(".", "_")
+        header = output / (symbol + ".h")
+        skin = shader == "skin.vert"
+        source = Path("engine/platform/shaders") / ("scene.vert" if skin else shader)
+        n.build(outputs=header, rule="room_spirv", inputs=source,
+                variables={"symbol": symbol, "defines": "-DSKIN=1" if skin else ""})
+        headers.append(header)
+    return headers
+
+
+def generate_room_build(n, build_dir, archive, launcher, prefix, vulkan=False):
     """Opt-in native SDL adapter; the engine archive itself stays SDL-free."""
     include = prefix / "include"
     lib = prefix / "lib"
@@ -78,18 +102,21 @@ def generate_room_build(n, build_dir, archive, launcher, prefix):
     )
     objects = []
     sources = ["engine/platform/sdl_host.c", "games/room_demo/main.c", "games/room_demo/room_asset.c"]
-    if metal:
-        sources.extend(["engine/platform/metal_renderer.m", "engine/platform/glb.c", "engine/platform/glb_motion.c",
+    renderer = "engine/platform/metal_renderer.m" if metal else "engine/platform/vulkan_renderer.c"
+    headers = [embed_metal(n, output, "room_msl")] if metal else compile_vulkan(n, output) if vulkan else []
+    if metal or vulkan:
+        sources.extend([renderer, "engine/platform/glb.c", "engine/platform/glb_motion.c",
                         "games/room_demo/room3.c", "games/room_demo/animation.c"])
     for name in sources:
         source = Path(name)
         obj = output / source.with_suffix(".o")
-        flags = "-DCHUPA_METAL" if metal else ""
+        flags = "-DCHUPA_METAL" if metal else "-DCHUPA_VULKAN" if vulkan else ""
         if source.name == "glb.c":
             flags += " -Iport/third_party/stb"
-        if source.suffix == ".m":
-            flags += " -fobjc-arc"
-        n.build(outputs=obj, rule="room_cc", inputs=source, variables={"room_flags": flags})
+        if name == renderer:
+            flags += f" -I{output}" + (" -fobjc-arc" if metal else "")
+        n.build(outputs=obj, rule="room_cc", inputs=source,
+                implicit=headers if name == renderer else None, variables={"room_flags": flags})
         objects.append(obj)
     n.build(outputs=executable, rule="room_link", inputs=[*objects, archive])
     n.build(outputs="room-demo", rule="phony", inputs=executable)

@@ -1,7 +1,7 @@
 # Chupa room demo
 
-On macOS this standalone SDL3 application renders a textured room using native
-Metal. The room walls and collision footprints share the same asset. The camera
+This standalone SDL3 application renders a textured room using native Metal
+on macOS or SDL GPU's Vulkan driver on Linux. The room walls and collision footprints share the same asset. The camera
 can move vertically within the room; all walls extend from floor to ceiling.
 The title shows average frame time, FPS and submitted triangles once per second.
 
@@ -19,11 +19,30 @@ build/room_demo/chupa-room
 - Escape: quit
 
 For another SDL3 installation, add `--room-sdl-prefix /path/to/prefix` to
-configure. Linux still uses the original top-down SDL renderer; pass the SDL3
-prefix explicitly there. The `room-demo` target remains an alias. The standalone
-engine archive requires neither SDL nor Metal.
+configure. The `room-demo` target remains an alias. The standalone engine archive
+requires neither SDL nor a graphics driver.
 
-## Skeletal animation (macOS)
+## Linux / Steam Deck
+
+Install SDL3 development headers (3.2+), a Vulkan driver and `glslangValidator`
+(e.g. Debian 13: `libsdl3-dev glslang-tools mesa-vulkan-drivers`). Ninja builds
+the standalone GLSL files into embedded SPIR-V. The runtime requests Vulkan
+explicitly. Omitting `--room-vulkan` keeps the original top-down SDL build.
+
+```sh
+python3 configure.py --engine-only --room-sdl-prefix /usr --room-vulkan
+ninja room-demo
+build/room_demo/chupa-room --gpu-smoke
+build/room_demo/chupa-room --animation-smoke
+CHUPA_TEST_VULKAN=1 python3 -m pytest -q tools/test_glb_scene.py
+```
+
+Use `CHUPA_GPU_DEBUG=1` for Vulkan validation. A headless Linux check can run
+under `xvfb-run -a` with Mesa lavapipe. These commands test the standalone viewer,
+not the original game's renderer. For comparison with saved OpenGL references
+and the live macOS adapter, see [Halo GLB](../../docs/halo-glb.md).
+
+## Skeletal animation
 
 ```sh
 build/room_demo/chupa-room --animation
@@ -36,7 +55,7 @@ socket. Use the same fly camera as the GLB viewer. The smoke test samples the
 elbow and lamp at rest and after a quarter cycle, checking the GPU output and
 the six submitted draws.
 
-## GLB viewer (macOS)
+## GLB viewer
 
 Export **glTF Binary (.glb)** from Blender. For a character, enable skinning,
 animations and sampled keyframes. Disable compression and limit the mesh to
@@ -74,12 +93,13 @@ The viewer frames the default scene (or first scene), converts Y-up to Z-up,
 and lets you fly through it with the same controls, without room collision.
 Nodes referencing the same mesh share GPU geometry and issue separate draws
 with their world transforms. The title reports visible draws and triangles.
-Indexed triangles expand once per primitive at import. The renderer is
-two-sided and unlit; it uses linear filtering and repeat addressing. It does
-not implement full PBR, vertex colors, alpha, custom samplers or texture transforms.
+GLB primitives retain their vertices and use a shared 32-bit index buffer.
+Non-indexed GLB triangles receive sequential indices. The renderer is
+two-sided and supports alpha masking and blending, lightmaps, fog and optional
+world effects. It does not implement full PBR, custom samplers or texture transforms.
 
 Use trusted, self-contained assets. Limits include 64 MiB per GLB, 8 million
-expanded vertices, 32 million decoded pixels, 256 embedded images, 65,536
+vertices, 8 million indices, 32 million decoded pixels, 256 embedded images, 65,536
 primitive instances, and 64 parent links. Sparse accessors, morph targets,
 external resources and required extensions are not supported.
 
@@ -99,7 +119,7 @@ MTL_DEBUG_LAYER=1 build/room_demo/chupa-room --metal-smoke
 ```
 
 The first test renders 32 top-down frames and checks wall contact without a
-display. The second needs a macOS desktop and GPU. It opens a window, reads
+display. The second needs a macOS desktop and GPU (use `--gpu-smoke` for either backend). It opens a window, reads
 back pixels facing opposite directions, checks texture contrast and occlusion,
 and drives the camera into the first wall. Interactive rendering does not wait for GPU readback.
 Both tests use the checked-in layout in `games/room_demo/assets/room.txt`.
