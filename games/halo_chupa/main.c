@@ -1,8 +1,12 @@
 /* Native converted-content front end. No legacy cache or simulation required. */
 #include "controls.h"
+#include "assets/content_bytes.h"
 #include "sound.h"
 #include "../room_demo/world.h"
-#include "../../port/linux/src/halo_controls.h"
+#include "../../port/linux/src/halo_input_codes.h"
+#include <SDL3/SDL.h>
+#include <stdio.h>
+#include <string.h>
 #include <stb_image.h>
 #include <math.h>
 #include <stdlib.h>
@@ -13,6 +17,11 @@ struct menu {
     SDL_Window *window;
     SDL_Renderer *renderer;
     SDL_Texture *space, *logo, *buttons, *font;
+    const char *root;
+    SDL_FRect logo_rect, rows[5];
+    enum screen destinations[5];
+    uint32_t times[4096], frames, end_ms, loop_ms, frame;
+    uint64_t started;
     unsigned char widths[96];
     enum screen page;
     int row, slot;
@@ -53,6 +62,72 @@ static SDL_Texture *texture(struct menu *m, const char *root, const char *name)
     return result;
 }
 
+/* Original widget coordinates are 640x480 centered inside the wide viewport. */
+static bool widget_rect(SDL_FRect *rect, const unsigned char *p)
+{
+    unsigned x = content_u16le(p), y = content_u16le(p+2);
+    unsigned width = content_u16le(p+4), height = content_u16le(p+6);
+    if (!width || !height || x+width > 640 || y+height > 480) return false;
+    *rect = (SDL_FRect){160+x*1.5f,y*1.5f,width*1.5f,height*1.5f};
+    return true;
+}
+
+static bool title_layout(struct menu *m, const unsigned char *data, size_t size)
+{
+    static const enum screen routes[] = {CAMPAIGN,MULTIPLAYER,PROFILE,SETTINGS,QUIT};
+    if (!data || size != 8+10*SDL_arraysize(m->rows) || !widget_rect(&m->logo_rect,data)) return false;
+    unsigned seen = 0;
+    for (unsigned i=0; i<SDL_arraysize(m->rows); i++) {
+        const unsigned char *row = data+8+10*i;
+        unsigned action = content_u16le(row+8);
+        if (action >= SDL_arraysize(routes) || (seen & (1u<<action))) return false;
+        if (!widget_rect(&m->rows[i],row) || m->rows[i].w > 384 || m->rows[i].h > 96) return false;
+        m->destinations[i] = routes[action];
+        seen |= 1u<<action;
+    }
+    return true;
+}
+
+static bool title_times(struct menu *m, const unsigned char *data, size_t size)
+{
+    if (!data || size < 12) return false;
+    m->end_ms = content_u32le(data);
+    m->loop_ms = content_u32le(data+4);
+    m->frames = content_u32le(data+8);
+    if (!m->loop_ms || m->loop_ms > m->end_ms || m->end_ms > 140000) return false;
+    if (!m->frames || m->frames > SDL_arraysize(m->times) || size != 12+4*m->frames) return false;
+    for (unsigned i=0; i<m->frames; i++) {
+        uint32_t t = content_u32le(data+12+4*i);
+        if (t >= m->end_ms || (i ? t <= m->times[i-1] : t != 0)) return false;
+        m->times[i] = t;
+    }
+    return true;
+}
+
+static bool ring_frame(struct menu *m, uint64_t elapsed)
+{
+    if (elapsed >= m->end_ms)
+        elapsed = m->end_ms-m->loop_ms+(elapsed-m->end_ms)%m->loop_ms;
+    unsigned low = 0, high = m->frames;
+    while (high-low > 1) {
+        unsigned mid = low+(high-low)/2;
+        if (m->times[mid] <= elapsed) low = mid;
+        else high = mid;
+    }
+    if (m->space && m->frame == low) return true;
+    char name[32];
+    snprintf(name,sizeof(name),"ring/%04u.jpg",low);
+    SDL_Texture *next = texture(m,m->root,name);
+    if (!next) {
+        fprintf(stderr,"Missing or invalid title frame: %s\n",name);
+        return false;
+    }
+    if (m->space) SDL_DestroyTexture(m->space);
+    m->space = next;
+    m->frame = low;
+    return true;
+}
+
 static bool open_menu(struct menu *m, const char *root, bool smoke)
 {
     if (!SDL_Init(SDL_INIT_VIDEO) || !SDL_CreateWindowAndRenderer("Chupa | Halo",1280,720,
@@ -62,11 +137,21 @@ static bool open_menu(struct menu *m, const char *root, bool smoke)
     SDL_SetRenderVSync(m->renderer,1);
     SDL_SetRenderDrawBlendMode(m->renderer,SDL_BLENDMODE_BLEND);
     controls_load();
-    m->space = texture(m,root,"space.png");
+    m->root = root;
+    size_t size = 0;
+    void *layout = asset(root,"title.bin",&size);
+    bool valid = title_layout(m,layout,size);
+    SDL_free(layout);
+    void *times = asset(root,"ring/times.bin",&size);
+    valid = valid && title_times(m,times,size);
+    SDL_free(times);
+    if (!valid || !ring_frame(m,0)) {
+        fprintf(stderr,"Rebuild frontend/title.bin and frontend/ring with halo_frontend.py and halo_title.py\n");
+        return false;
+    }
     m->logo = texture(m,root,"logo.png");
     m->buttons = texture(m,root,"buttons.png");
     m->font = texture(m,root,"text.png");
-    size_t size = 0;
     void *widths = asset(root,"widths.bin",&size);
     if (widths && size == sizeof(m->widths)) memcpy(m->widths,widths,size);
     SDL_free(widths);
@@ -75,6 +160,7 @@ static bool open_menu(struct menu *m, const char *root, bool smoke)
         return false;
     }
     m->audio = sound_open(root,true);
+    m->started = SDL_GetTicks();
     return true;
 }
 
@@ -104,7 +190,6 @@ static void text(struct menu *m, const char *s, float center, float y, float sca
 
 static int top(const struct menu *m)
 {
-    if (m->page == HOME) return 294;
     if (m->page == CONTROLS) return 179;
     return 330-(counts[m->page]-1)*30;
 }
@@ -118,8 +203,8 @@ static void draw_row(struct menu *m, int row, float y)
 {
     bool focus = row == m->row;
     if (m->page == HOME) {
-        SDL_FRect src = {focus ? 512 : 0,row*128.f,512,128};
-        SDL_FRect dst = {462,y-42,356,89};
+        SDL_FRect dst = m->rows[row];
+        SDL_FRect src = {focus ? 1024 : 0,row*256.f,dst.w*4/1.5f,dst.h*4/1.5f};
         SDL_RenderTexture(m->renderer,m->buttons,&src,&dst);
         return;
     }
@@ -157,10 +242,11 @@ static bool draw_menu(struct menu *m, const char *capture)
 {
     SDL_SetRenderDrawColor(m->renderer,0,0,0,255);
     SDL_RenderClear(m->renderer);
+    if (!ring_frame(m,SDL_GetTicks()-m->started)) return false;
     SDL_RenderTexture(m->renderer,m->space,NULL,NULL);
     if (m->page == HOME) {
         /* The Xbox logo occupies the first 640 columns of its padded 1024-wide bitmap. */
-        SDL_RenderTexture(m->renderer,m->logo,&(SDL_FRect){0,0,640,256},&(SDL_FRect){315,7,650,260});
+        SDL_RenderTexture(m->renderer,m->logo,&(SDL_FRect){0,0,640,256},&m->logo_rect);
     } else {
         SDL_SetRenderDrawColor(m->renderer,0,9,25,168);
         SDL_RenderFillRect(m->renderer,&(SDL_FRect){180,45,920,578});
@@ -176,7 +262,7 @@ static bool draw_menu(struct menu *m, const char *capture)
     if (m->page == CONTROLS) hint = m->capture ? "PRESS A KEY OR MOUSE BUTTON       ESC   CANCEL" :
         "LEFT / RIGHT   SLOT       ENTER   BIND       DELETE   CLEAR       ESC   BACK";
     if (m->page == AUDIO || m->page == MOUSE) hint = "LEFT / RIGHT   ADJUST          ESC   BACK";
-    text(m,m->message ? m->message : hint,640,666,.52f,true);
+    if (m->page != HOME) text(m,m->message ? m->message : hint,640,666,.52f,true);
     if (!m->audio) text(m,"AUDIO UNAVAILABLE",640,696,.46f,false);
     if (capture) {
         SDL_Surface *image = SDL_RenderReadPixels(m->renderer,NULL);
@@ -234,11 +320,7 @@ static enum result choose(struct menu *m)
     }
     sound_play(MENU_ACCEPT);
     switch (m->page) {
-    case HOME: {
-        const enum screen next[] = {CAMPAIGN,MULTIPLAYER,PROFILE,SETTINGS,QUIT};
-        page(m,next[m->row],0);
-        break;
-    }
+    case HOME: page(m,m->destinations[m->row],0); break;
     case MULTIPLAYER: page(m,MAPS,0); break;
     case MAPS: return START;
     case PROFILE: m->from_profile = true; page(m,CONTROLS,0); break;
@@ -281,9 +363,20 @@ static enum result event(struct menu *m, const SDL_Event *ev)
         float x, y;
         if (!SDL_RenderCoordinatesFromWindow(m->renderer,click ? ev->button.x : ev->motion.x,
             click ? ev->button.y : ev->motion.y,&x,&y)) return ERROR_APP;
+        if (m->page == HOME) {
+            SDL_FPoint point = {x,y};
+            for (int row=0; row<counts[HOME]; row++) {
+                if (!SDL_PointInRectFloat(&point,&m->rows[row])) continue;
+                if (m->row != row) sound_play(MENU_CURSOR);
+                m->row = row;
+                if (click && ev->button.button == SDL_BUTTON_LEFT) return choose(m);
+                break;
+            }
+            return WAIT;
+        }
         float spacing = m->page == CONTROLS ? 48 : 60;
         int i = (int)roundf((y-top(m))/spacing);
-        if (fabsf(x-640) > (m->page == HOME ? 180 : 425) || i < 0 || i >= 9 || i+first(m) >= counts[m->page]) return WAIT;
+        if (fabsf(x-640) > 425 || i < 0 || i >= 9 || i+first(m) >= counts[m->page]) return WAIT;
         i += first(m);
         if (m->row != i) { m->row = i; sound_play(MENU_CURSOR); }
         if (m->page == CONTROLS) m->slot = x > 840;
@@ -326,10 +419,13 @@ static enum result navigate(struct menu *m, bool smoke)
 {
     if (smoke) {
         if (!m->audio || !sound_check_music() || !draw_menu(m,getenv("CHUPA_MENU_CAPTURE"))) return ERROR_APP;
+        if (m->destinations[m->row] != CAMPAIGN || !ring_frame(m,m->end_ms-1) ||
+            m->frame != m->frames-1 || !ring_frame(m,m->end_ms) ||
+            m->times[m->frame] > m->end_ms-m->loop_ms) return ERROR_APP;
         /* Exercise pointer selection and rebinding without touching the user's settings. */
         int old = prefs.bind[0][0];
         SDL_Event click = {.button={.type=SDL_EVENT_MOUSE_BUTTON_DOWN,.button=SDL_BUTTON_LEFT}};
-        if (!SDL_RenderCoordinatesToWindow(m->renderer,640,474,&click.button.x,&click.button.y) ||
+        if (!SDL_RenderCoordinatesToWindow(m->renderer,640,m->rows[3].y+10,&click.button.x,&click.button.y) ||
             event(m,&click) != WAIT || m->page != SETTINGS || choose(m) != WAIT || m->page != CONTROLS ||
             choose(m) != WAIT || !m->capture) return ERROR_APP;
         click.button.button = SDL_BUTTON_X1;
@@ -337,8 +433,8 @@ static enum result navigate(struct menu *m, bool smoke)
             !draw_menu(m,getenv("CHUPA_CONTROLS_CAPTURE"))) return ERROR_APP;
         prefs.bind[0][0] = old;
         m->dirty = false;
-        page(m,HOME,1);
-        const SDL_Scancode route[] = {SDL_SCANCODE_DOWN, SDL_SCANCODE_DOWN, SDL_SCANCODE_RETURN,
+        page(m,HOME,0);
+        const SDL_Scancode route[] = {SDL_SCANCODE_DOWN, SDL_SCANCODE_DOWN, SDL_SCANCODE_DOWN, SDL_SCANCODE_RETURN,
             SDL_SCANCODE_RETURN, SDL_SCANCODE_ESCAPE, SDL_SCANCODE_DOWN, SDL_SCANCODE_DOWN,
             SDL_SCANCODE_RETURN, SDL_SCANCODE_ESCAPE, SDL_SCANCODE_ESCAPE, SDL_SCANCODE_UP,
             SDL_SCANCODE_UP, SDL_SCANCODE_RETURN, SDL_SCANCODE_RETURN, SDL_SCANCODE_RETURN};
@@ -376,7 +472,7 @@ int main(int argc, char **argv)
     }
     bool closed = false;
     do {
-        struct menu menu = {.row=1};
+        struct menu menu = {0};
         enum result result = open_menu(&menu,root,smoke) ? navigate(&menu,smoke) : ERROR_APP;
         if (result == ERROR_APP) fprintf(stderr,"Chupa menu failed: %s\n",SDL_GetError());
         close_menu(&menu);
