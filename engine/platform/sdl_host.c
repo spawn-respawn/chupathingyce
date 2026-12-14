@@ -97,13 +97,6 @@ struct chupa_host_input chupa_host_poll(void)
 		(keys[SDL_SCANCODE_A] || keys[SDL_SCANCODE_LEFT]);
 	input.y = (keys[SDL_SCANCODE_S] || keys[SDL_SCANCODE_DOWN]) -
 		(keys[SDL_SCANCODE_W] || keys[SDL_SCANCODE_UP]);
-	input.turn = keys[SDL_SCANCODE_L] - keys[SDL_SCANCODE_J];
-	input.tilt = keys[SDL_SCANCODE_I] - keys[SDL_SCANCODE_K];
-	input.rise = keys[SDL_SCANCODE_E] - keys[SDL_SCANCODE_Q];
-	input.jump = keys[SDL_SCANCODE_SPACE];
-	input.interact = keys[SDL_SCANCODE_E];
-	input.fire = keys[SDL_SCANCODE_F];
-	input.guide = keys[SDL_SCANCODE_G];
 	input.quit |= keys[SDL_SCANCODE_ESCAPE];
 	return input;
 }

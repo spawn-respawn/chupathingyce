@@ -126,11 +126,14 @@ def generate_room_build(n, build_dir, archive, launcher, prefix, vulkan=False):
         objects.extend(build_dir / 'native_world' / name for name in ('world_catalog.o', 'content_sha256.o'))
         sources.extend([renderer, "engine/platform/glb.c", "engine/platform/glb_motion.c",
                         "games/room_demo/room3.c", "games/room_demo/world.c",
-                        "games/room_demo/encounter.c", "games/room_demo/animation.c"])
+                        "games/room_demo/encounter.c", "games/room_demo/animation.c",
+                        "games/room_demo/controls.c", "port/third_party/tomlc17/tomlc17.c"])
     for name in sources:
         source = Path(name)
         obj = output / source.with_suffix(".o")
         flags = "-DCHUPA_METAL" if metal else "-DCHUPA_VULKAN" if vulkan else ""
+        if source.name == "tomlc17.c":
+            flags += " -std=gnu11"
         if source.name == "glb.c":
             flags += " -Iport/third_party/stb"
         if name == renderer:

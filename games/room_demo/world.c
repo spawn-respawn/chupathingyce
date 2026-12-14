@@ -1,5 +1,6 @@
 #include "world.h"
 #include "encounter.h"
+#include "controls.h"
 #include "assets/content_bytes.h"
 #include "core/fixed_step.h"
 #include "physics/walker.h"
@@ -153,7 +154,7 @@ static bool encounter_smoke(struct level *level, struct chupa_renderer3 *rendere
     return true;
 }
 
-static bool play(struct level *level, struct chupa_renderer3 *renderer, struct chupa_host *host, bool smoke)
+static bool play(struct level *level, struct chupa_renderer3 *renderer, struct chupa_host *host, bool smoke, bool *closed)
 {
     for (int i=0; i<30 && !level->player.grounded; i++)
         if (!tick(level,(struct chupa_host_input){0})) return false;
@@ -174,25 +175,39 @@ static bool play(struct level *level, struct chupa_renderer3 *renderer, struct c
         puts("world: spawn, render, jump, landing and walk passed");
         return true;
     }
+    controls_load();
+    if (!SDL_SetWindowRelativeMouseMode(chupa_host_window(host),true)) return false;
     struct chupa_fixed_step timer = {0};
+    bool jump = false, fire = false, interact = false;
     uint64_t previous = chupa_host_now_ns();
     for (;;) {
-        struct chupa_host_input input = chupa_host_poll();
+        struct chupa_host_input input = controls_poll(&level->facing,&level->pitch,closed);
+        jump |= input.jump;
+        fire |= input.fire;
+        interact |= input.interact;
         if (input.quit) return true;
         uint64_t now = chupa_host_now_ns();
         uint32_t ticks = chupa_fixed_step_ticks(&timer,now-previous,16666667u,4);
         previous = now;
-        for (uint32_t i=0; i<ticks; i++) if (!tick(level,input)) return false;
+        for (uint32_t i=0; i<ticks; i++) {
+            struct chupa_host_input frame = input;
+            frame.jump |= jump;
+            frame.fire |= fire;
+            frame.interact |= interact;
+            if (!tick(level,frame)) return false;
+            jump = fire = interact = false;
+        }
         struct encounter *e = &level->encounter;
         if (e->active && ticks) {
             char title[192];
             if (e->equipped)
-                snprintf(title,sizeof(title),"Assault rifle: %u | G face target | F fire | Target shield %.0f health %.0f",
-                         e->rounds,e->shield,e->health);
+                snprintf(title,sizeof(title),"Assault rifle: %u | %s face target | %s fire | Target shield %.0f health %.0f",
+                         e->rounds,binding_name(prefs.bind[GUIDE][0]),binding_name(prefs.bind[FIRE][0]),e->shield,e->health);
             else {
                 struct bsp_point p = level->player.center;
                 double distance = hypot(e->pickup.x-p.x,e->pickup.y-p.y);
-                snprintf(title,sizeof(title),"WASD walk | IJKL look | Hold G guide | E pick up assault rifle | %.1f m",distance*3.048);
+                snprintf(title,sizeof(title),"Mouse look | Hold %s guide | %s pick up assault rifle | %.1f m",
+                         binding_name(prefs.bind[GUIDE][0]),binding_name(prefs.bind[ACTION][0]),distance*3.048);
             }
             if (!chupa_host_title(host,title)) return false;
         }
@@ -201,15 +216,15 @@ static bool play(struct level *level, struct chupa_renderer3 *renderer, struct c
     }
 }
 
-bool room_world(const char *directory, const char *id, bool smoke)
+bool room_world(const char *directory, const char *id, bool smoke, bool *closed)
 {
     struct level level = {0};
     bool loaded = world_load(directory,id,import_resource,&level) && level.geometry && level.start && level.bytes;
     if (!loaded) fprintf(stderr,"%s: expected one verified GLB, CBSP and spawn list\n",id);
-    struct chupa_host *host = loaded ? chupa_host_open_3d("Chupa | WASD walk, IJKL look, Space jump",960,540) : NULL;
+    struct chupa_host *host = loaded ? chupa_host_open_3d("Chupa | Mouse look",960,540) : NULL;
     struct chupa_renderer3 *renderer = host ? chupa_renderer3_scene(host,&level.scene,smoke) : NULL;
     chupa_glb_free(&level.scene);
-    bool ok = renderer && play(&level,renderer,host,smoke);
+    bool ok = renderer && play(&level,renderer,host,smoke,closed);
     if (loaded && !ok) fprintf(stderr,"world simulation or render failed: %s\n",chupa_host_error());
     if (renderer) chupa_renderer3_close(renderer);
     if (host) chupa_host_close(host);
