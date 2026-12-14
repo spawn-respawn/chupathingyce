@@ -328,5 +328,5 @@ bool chupa_renderer3_capture_poses(struct chupa_renderer3 *renderer, struct chup
 
 bool chupa_renderer3_capture(struct chupa_renderer3 *renderer, struct chupa_camera3 camera, const char *path)
 {
-	return path && draw_frame(renderer,camera,NULL,0,NULL,path,NULL);
+	return chupa_renderer3_capture_poses(renderer,camera,NULL,0,path);
 }

@@ -20,6 +20,7 @@ struct level {
     struct walker player;
     struct encounter encounter;
     double facing, pitch;
+    size_t waypoint;
 };
 static const struct walker_config config = {.12,.18,3.22,1.55,.70,.0003};
 
@@ -77,14 +78,47 @@ static struct chupa_camera3 camera(const struct level *level)
         1.57079633-level->facing,level->pitch,1.0f,.03f,3121.f};
 }
 
+/* Optional demo steering changes input, never player position or inventory. */
+static void guide(struct level *level, struct chupa_host_input *input)
+{
+    struct encounter *e = &level->encounter;
+    struct bsp_point p = level->player.center;
+    const double route[][2] = {{95.7,-153},{95.7,-156.8},{97.8,-157.2},{97.8,-158.5},
+                               {95.66,-159.5},{e->pickup.x,e->pickup.y}};
+    size_t count = sizeof(route)/sizeof(route[0]);
+    input->x = input->y = input->turn = input->tilt = 0;
+    level->pitch = 0;
+    if (e->equipped) {
+        level->facing = atan2(e->target.y-p.y,e->target.x-p.x);
+        return;
+    }
+    while (level->waypoint < count) {
+        double x = route[level->waypoint][0]-p.x, y = route[level->waypoint][1]-p.y;
+        level->facing = atan2(y,x);
+        bool last = level->waypoint+1 == count;
+        if (last) level->pitch = -.83;
+        if (hypot(x,y) > (last ? .4 : .03)) {
+            input->y = -1;
+            return;
+        }
+        if (last) return;
+        level->waypoint++;
+    }
+}
+
 static bool tick(struct level *level, struct chupa_host_input input)
 {
+    if (level->encounter.active && input.guide) guide(level,&input);
     level->facing -= input.turn*.035;
     level->pitch = fmax(-1.5,fmin(1.5,level->pitch+input.tilt*.03));
     double x = cos(level->facing), y = sin(level->facing);
     double speed = input.x && input.y ? 1.06 : 1.5;
-    if (!walker_step(&level->collision,&config,&level->player,
+    struct walker next = level->player;
+    if (!walker_step(&level->collision,&config,&next,
         speed*(-input.y*x+input.x*y),speed*(-input.y*y-input.x*x),input.jump,1.0/60)) return false;
+    if (encounter_blocks(&level->encounter,next.center,config.radius,config.half_axis+config.radius)) {
+        if (!walker_step(&level->collision,&config,&level->player,0,0,input.jump,1.0/60)) return false;
+    } else level->player = next;
     struct bsp_point eye = level->player.center;
     eye.z += .23;
     return encounter_step(&level->encounter,&level->collision,eye,level->facing,level->pitch,
@@ -104,24 +138,16 @@ static bool render(struct level *level, struct chupa_renderer3 *renderer, const 
 static bool encounter_smoke(struct level *level, struct chupa_renderer3 *renderer, const char *path)
 {
     struct encounter *e = &level->encounter;
-    const double route[][2] = {{95.7,-153},{95.7,-156.8},{97.8,-157.2},{97.8,-158.5},
-                               {95.66,-159.5},{e->pickup.x,e->pickup.y}};
     if (!tick(level,(struct chupa_host_input){.interact=true,.fire=true}) || e->equipped) return false;
-    for (size_t i=0; i<sizeof(route)/sizeof(route[0]); i++) {
-        for (int frame=0; ; frame++) {
-            double dx = route[i][0]-level->player.center.x, dy = route[i][1]-level->player.center.y;
-            if (hypot(dx,dy) < .03) break;
-            if (frame == 360) return false;
-            level->facing = atan2(dy,dx);
-            if (!tick(level,(struct chupa_host_input){.y=-1})) return false;
-        }
+    for (unsigned frame=0; frame<900; frame++) {
+        if (!tick(level,(struct chupa_host_input){.guide=true})) return false;
+        if (hypot(level->player.center.x-e->pickup.x,level->player.center.y-e->pickup.y) <= .4) break;
     }
     if (!render(level,renderer,NULL) || !tick(level,(struct chupa_host_input){.interact=true}) || !e->equipped)
         return false;
-    level->facing = atan2(e->target.y-level->player.center.y,e->target.x-level->player.center.x);
     unsigned rounds = e->rounds;
     double before = e->shield+e->health;
-    if (!tick(level,(struct chupa_host_input){.fire=true}) || e->rounds+1 != rounds ||
+    if (!tick(level,(struct chupa_host_input){.guide=true,.fire=true}) || e->rounds+1 != rounds ||
         e->shield+e->health >= before || !render(level,renderer,path)) return false;
     puts("world: scenario spawn, walk, pickup, fire and damage passed");
     return true;
@@ -161,12 +187,12 @@ static bool play(struct level *level, struct chupa_renderer3 *renderer, struct c
         if (e->active && ticks) {
             char title[192];
             if (e->equipped)
-                snprintf(title,sizeof(title),"Assault rifle: %u | F fire | Target shield %.0f health %.0f",
+                snprintf(title,sizeof(title),"Assault rifle: %u | G face target | F fire | Target shield %.0f health %.0f",
                          e->rounds,e->shield,e->health);
             else {
                 struct bsp_point p = level->player.center;
                 double distance = hypot(e->pickup.x-p.x,e->pickup.y-p.y);
-                snprintf(title,sizeof(title),"WASD walk | IJKL look | E pick up assault rifle | %.1f m",distance*3.048);
+                snprintf(title,sizeof(title),"WASD walk | IJKL look | Hold G guide | E pick up assault rifle | %.1f m",distance*3.048);
             }
             if (!chupa_host_title(host,title)) return false;
         }

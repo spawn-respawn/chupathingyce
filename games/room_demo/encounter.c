@@ -145,6 +145,13 @@ bool encounter_step(struct encounter *e, const struct bsp_view *bsp, point eye,
     return true;
 }
 
+bool encounter_blocks(const struct encounter *e, point center, double radius, double half_height)
+{
+    if (!e->active || e->health <= 0 || center.z+half_height <= e->target.z ||
+        center.z-half_height >= e->target.z+e->height) return false;
+    return hypot(center.x-e->target.x,center.y-e->target.y) < radius+e->radius;
+}
+
 void encounter_pose(struct encounter *e, struct chupa_camera3 c)
 {
     if (!e->active) return;

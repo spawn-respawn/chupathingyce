@@ -103,6 +103,7 @@ struct chupa_host_input chupa_host_poll(void)
 	input.jump = keys[SDL_SCANCODE_SPACE];
 	input.interact = keys[SDL_SCANCODE_E];
 	input.fire = keys[SDL_SCANCODE_F];
+	input.guide = keys[SDL_SCANCODE_G];
 	input.quit |= keys[SDL_SCANCODE_ESCAPE];
 	return input;
 }

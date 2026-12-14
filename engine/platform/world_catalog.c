@@ -95,8 +95,9 @@ static bool deliver(struct loader *loader, struct json *binding, const char *exp
         !field(obj, "kind", type, sizeof(type)) || !field(obj, "sha256", hex, sizeof(hex)) ||
         !chupa_json_member(obj, "size", &length) || !json_integer(&length, 1, MAX_FILE, &size)) return false;
     const char *suffix = strrchr(file, '.');
-    if (!suffix || suffix == file || strcmp(suffix+1, type) ||
-        strcmp(type, kind == WORLD_GLB ? "glb" : kind == WORLD_SPAWNS ? "spawn" : kind == WORLD_OBJECTS ? "json" : "cbsp")) return false;
+    const char *expected_type = kind == WORLD_GLB ? "glb" : kind == WORLD_SPAWNS ? "spawn" :
+                                kind == WORLD_OBJECTS ? "json" : "cbsp";
+    if (!suffix || suffix == file || strcmp(suffix+1,type) || strcmp(type,expected_type)) return false;
     struct world_resource resource = {.kind = kind, .id = id};
     unsigned char *data = read_local(loader->dir, file, (size_t)size, &resource.size);
     resource.data = data;
