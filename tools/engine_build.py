@@ -134,7 +134,7 @@ def generate_room_build(n, build_dir, archive, launcher, prefix, vulkan=False):
         sources.extend([renderer, "engine/platform/glb.c", "engine/platform/glb_motion.c",
                         "games/room_demo/room3.c", "games/room_demo/world.c",
                         "games/room_demo/encounter.c", "games/room_demo/animation.c",
-                        "games/room_demo/controls.c", "port/third_party/tomlc17/tomlc17.c"])
+                        "games/halo_chupa/controls.c", "games/halo_chupa/sound.c", "port/third_party/tomlc17/tomlc17.c"])
     for name in sources:
         source = Path(name)
         obj = output / source.with_suffix(".o")
@@ -152,6 +152,14 @@ def generate_room_build(n, build_dir, archive, launcher, prefix, vulkan=False):
     n.build(outputs="room-demo", rule="phony", inputs=executable)
     n.build(outputs="room_demo", rule="phony", inputs=executable)
     if metal or vulkan:
+        frontend = output / "games/halo_chupa/main.o"
+        n.build(outputs=frontend, rule="room_cc", inputs="games/halo_chupa/main.c",
+                variables={"room_flags": "-Iport/third_party/stb"})
+        app = build_dir / "chupa"
+        shared = [obj for obj in objects if not obj.is_relative_to(output / "games/room_demo")
+                  or obj.stem in ("world", "encounter")]
+        n.build(outputs=app, rule="room_link", inputs=[frontend, *shared, archive])
+        n.build(outputs="chupa", rule="phony", inputs=app)
         capture = build_dir / 'bg-demo' / 'spawn.bmp'
         n.rule(name='capture_bloodgulch', description='CHECK AND RENDER converted Blood Gulch',
                command='$python tools/bloodgulch_demo.py --viewer $viewer --capture $out')

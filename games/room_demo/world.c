@@ -1,6 +1,8 @@
 #include "world.h"
 #include "encounter.h"
-#include "controls.h"
+#include "../halo_chupa/controls.h"
+#include <SDL3/SDL.h>
+#include "../halo_chupa/sound.h"
 #include "assets/content_bytes.h"
 #include "core/fixed_step.h"
 #include "physics/walker.h"
@@ -14,7 +16,7 @@
 /* The viewer supports one static section. The renderer swaps X/Y and uses metres;
  * all simulation, including spawn facing and motion, stays in source space. */
 struct level {
-    bool section, geometry, start;
+    bool section, geometry, start, trigger_held;
     struct chupa_scene3 scene;
     unsigned char *bytes;
     struct bsp_view collision;
@@ -123,8 +125,18 @@ static bool tick(struct level *level, struct chupa_host_input input)
     } else level->player = next;
     struct bsp_point eye = level->player.center;
     eye.z += .23;
-    return encounter_step(&level->encounter,&level->collision,eye,level->facing,level->pitch,
-                          input.interact,input.fire);
+    struct encounter *e = &level->encounter;
+    unsigned rounds = e->rounds;
+    bool equipped = e->equipped;
+    double vitality = e->shield+e->health;
+    if (!encounter_step(e,&level->collision,eye,level->facing,level->pitch,input.interact,input.fire))
+        return false;
+    if (e->equipped && !equipped) sound_play(GAME_PICKUP);
+    if (e->rounds < rounds) sound_play(GAME_SHOT);
+    if (equipped && !rounds && input.fire && !level->trigger_held) sound_play(GAME_EMPTY);
+    level->trigger_held = input.fire;
+    if (e->health+e->shield < vitality) sound_play(GAME_HIT);
+    return true;
 }
 
 static bool render(struct level *level, struct chupa_renderer3 *renderer, const char *path)
@@ -176,7 +188,6 @@ static bool play(struct level *level, struct chupa_renderer3 *renderer, struct c
         puts("world: spawn, render, jump, landing and walk passed");
         return true;
     }
-    controls_load();
     if (!SDL_SetWindowRelativeMouseMode(chupa_host_window(host),true)) return false;
     struct chupa_fixed_step timer = {0};
     bool jump = false, fire = false, interact = false;
@@ -225,7 +236,12 @@ bool room_world(const char *directory, const char *id, bool smoke, bool *closed)
     struct chupa_host *host = loaded ? chupa_host_open_3d("Chupa | Mouse look",960,540) : NULL;
     struct chupa_renderer3 *renderer = host ? chupa_renderer3_scene(host,&level.scene,smoke) : NULL;
     chupa_glb_free(&level.scene);
+    if (renderer && !smoke) {
+        controls_load();
+        sound_open(directory,false);
+    }
     bool ok = renderer && play(&level,renderer,host,smoke,closed);
+    sound_close();
     if (loaded && !ok) fprintf(stderr,"world simulation or render failed: %s\n",chupa_host_error());
     if (renderer) chupa_renderer3_close(renderer);
     if (host) chupa_host_close(host);
