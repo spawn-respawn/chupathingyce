@@ -12,7 +12,8 @@ static double number(const unsigned char *p)
     assert(p != NULL);
     uint32_t bits = content_u32le(p);
     float value;
-    static_assert(sizeof(value) == sizeof(bits), "expected binary32");
+    typedef char require_binary32[sizeof(value) == sizeof(bits) ? 1 : -1];
+    (void)sizeof(require_binary32);
     memcpy(&value, &bits, sizeof(value));
     return value;
 }
@@ -92,8 +93,8 @@ bool ground_query(const unsigned char *data, size_t size, struct ground_probe *p
         offset += stride[i]*count;
     }
     if (offset != size) return false;
-    for (uint32_t i = 0; i < t[SURFACES].count; i++) {
-        if (!sample(t, i, probe)) return false;
+    for (uint32_t surface = 0; surface < t[SURFACES].count; surface++) {
+        if (!sample(t, surface, probe)) return false;
     }
     return true;
 }
