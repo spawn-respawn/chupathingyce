@@ -28,9 +28,9 @@ The tool also exports ordered Unicode and legacy string lists. It does not conve
 
 ### Portable world catalog
 
-After level export, run `python3 tools/world_catalog.py <levels-directory>` to create `catalog.json` beside `index.json`. This reads only the exported index and local GLB/CBSP files. Remove the old catalog explicitly before rebuilding. Version 1 groups sections by source name, preserves section order (including empty sections), and identifies resources by normalized world name, section path and role rather than file offset or content hash. Collision blocks within a section use their ordinal. Renaming a world or section changes identity; changing bytes changes the SHA-256 revision. Shader names are metadata, not standalone shader dependencies. This catalog covers exported section files, not all source tags.
+After level export, run `python3 tools/world_catalog.py <levels-directory>` to create `catalog.json` beside `index.json`. This reads only the exported index and local GLB, CBSP and optional spawn files. Remove the old catalog explicitly before rebuilding. Version 1 groups sections by source name, preserves section order (including empty sections), and identifies resources by normalized world name, section path and role rather than file offset or content hash. Collision blocks within a section use their ordinal. Renaming a world or section changes identity; changing bytes changes the SHA-256 revision. Shader names are metadata, not standalone shader dependencies. This catalog covers exported section files, not all source tags.
 
-Run `python3 tools/world_loader.py <levels-directory> world/demo.map` with a world ID from the catalog. The `.map` suffix is part of the ID, not a filename to open. Only `catalog.json` and the selected world's GLB/CBSP files are required. The Python loader checks resource bindings, sizes, hashes, GLB headers and collision tables. It returns GLB bytes and collision table views; it does not parse the scene, render or bind engine physics.
+Run `python3 tools/world_loader.py <levels-directory> world/demo.map` with a world ID from the catalog. The `.map` suffix is part of the ID, not a filename to open. Only `catalog.json` and the selected world's referenced files are required. The Python loader checks resource bindings, sizes, hashes, GLB headers and collision tables. It returns GLB bytes and collision table views; it does not parse the scene, render or bind engine physics.
 
 ### Native Blood Gulch demo
 
@@ -41,17 +41,30 @@ On a Metal or Vulkan room-demo build, use your Xbox v5 visual library to prepare
 python3 tools/world_catalog.py build/bg-demo/standalone
 ```
 
-Only `catalog.json`, `bloodgulch-00.glb` and `bloodgulch-00-00.cbsp` are needed after conversion. Do not put source maps in the demo directory. Use `CHUPA_BLOODGULCH` to select another converted directory.
+The viewer needs `catalog.json`, `bloodgulch-00.glb`, `bloodgulch-00-00.cbsp` and `bloodgulch-00.spawn`. Re-export older directories that lack spawn data. Do not put source maps in the demo directory. Use `CHUPA_BLOODGULCH` to select another converted directory.
 
 ```sh
-ninja bloodgulch_demo                     # native check + build/bg-demo/red-canyon.bmp
-python3 tools/bloodgulch_demo.py           # native check + interactive GLB viewer
+ninja bloodgulch_demo                     # native smoke + build/bg-demo/spawn.bmp
+python3 tools/bloodgulch_demo.py           # interactive; or run the next command directly
+build/room_demo/chupa-room --world build/bg-demo/standalone world/bloodgulch.map
+SANITIZE=1 python3 tools/test_bsp_motion.py # compile and test just the physics, no Ninja
 ninja native_world                         # headless probe alone (macOS/Linux)
 build/native_world/chupa-world build/bg-demo/standalone world/bloodgulch.map 96 -150 3
 CHUPA_BLOODGULCH=build/bg-demo/standalone .venv/bin/python -m unittest tools.test_native_world
 ```
 
-The host probe streams one catalog resource at a time through Chupa asset sources, verifies SHA-256 and checks headers. Limits: 4 MiB catalog, 128 sections, 64 collision blocks per section, 512 MiB per resource. Optional source-space XYZ runs a linear search for the highest upward-facing collision polygon below that point (exit 3 on miss). This diagnostic is not a swept movement solver. The demo runs the probe and renderer as separate native processes; the viewer opens the catalog-selected GLB and does not yet use collision for movement.
+`--world` loads all four files in one native process, imports the verified GLB bytes directly, and retains the collision bytes for queries. WASD moves, IJKL looks, Space jumps, Escape quits. The viewer currently accepts one static section with one collision BSP. It selects the first start, not a game-mode or team-specific spawn. `--world-smoke` renders, jumps, lands and walks. The fixed-step capsule controller uses demo tuning, not original simulation code. Object collision and interactive entities are not yet instantiated.
+
+`engine/platform/world_catalog.c` verifies sizes and SHA-256 through Chupa asset sources. Limits: 4 MiB catalog, 128 sections, 64 collision blocks per section, 512 MiB per resource (64 MiB for GLB import). The separate headless `native_world` probe compares a downward BSP ray with a linear search for upward-facing ground (exit 3 on ground miss). `engine/physics/bsp_query.c` prunes 3D splits with a swept envelope, visits candidate leaf polygons and checks faces, edges and vertices. `engine/physics/walker.c` handles gravity, sliding, slope limits and jumps.
+
+### Object definitions and collision models
+
+```sh
+.venv/bin/python tools/halo_objects.py build/halo-assets/new/source/bloodgulch.map build/bg-demo/objects
+CHUPA_SOURCE_MAP=build/halo-assets/new/source/bloodgulch.map .venv/bin/python -m unittest tools.test_halo_objects
+```
+
+This separate offline export writes `objects.json` plus deduplicated node-local CBSP files. It preserves named Xbox schema fields for bipeds, weapons, vehicles, scenery, machines, controls, light fixtures and collision models. References use type/path IDs. Dependencies outside those classes are links, not bundled assets. Unknown padding and runtime addresses are not a lossless tag archive.
 
 ### Level geometry and lighting
 
@@ -61,9 +74,9 @@ ninja room_demo
 build/room_demo/chupa-room --glb build/halo-assets/levels/bloodgulch-00.glb
 ```
 
-Add `--collision` to also write one `.cbsp` per collision BSP, independently of render triangle count. Each section's `index.json` entry gains a `collision` list with filenames, SHA-256 digests and ordered shader type/path pairs (or null).
+Add `--collision` to write one `.cbsp` per collision BSP, independently of render triangle count, and `.spawn` files for sections with player starts. Each 28-byte little-endian `<4f6h` record holds source XYZ, facing in radians, team, BSP and four mode selectors; the index also contains named fields. Each section's `index.json` entry gains a `collision` list with filenames, SHA-256 digests and ordered shader type/path pairs (or null).
 
-`tools/halo_collision.py` reads these files without a map. CBSP v1 starts with `CBSP`, a little-endian uint32 version and nine uint32 counts. Packed tables follow in `TABLES` order: 3D nodes, planes, leaves, 2D references, 2D nodes, surfaces, edges, vertices and signed 16-bit physics material types. Coordinates retain source axes and world units, **not GLB meters**. The reader checks lengths, finite coordinates and index ranges, not graph cycles or polygon closure. Breakable surface indices are retained, not the separate destruction records. This is an offline export, not a runtime physics binding.
+`tools/halo_collision.py` reads these files without a map. CBSP v1 starts with `CBSP`, a little-endian uint32 version and nine uint32 counts. Packed tables follow in `TABLES` order: 3D nodes, planes, leaves, 2D references, 2D nodes, surfaces, edges, vertices and signed 16-bit physics material types. Coordinates retain source axes and world units, **not GLB meters**. The reader checks lengths, finite coordinates and index ranges, not graph cycles or polygon closure. Breakable surface indices are retained, not the separate destruction records. The native viewer uses the geometry for static terrain queries.
 
 Use the complete visual library, including its verified `source/` copies. The output must be new and outside the library. Each nonempty structure BSP becomes a separate indexed GLB in meters, with position, normal, tiled diffuse UVs, optional lightmap UVs, and embedded textures. `index.json` maps each section back to its source and records empty sections without a file. The exporter reads visual placement records and shares bind-pose meshes across scenery, machine, control and light-fixture instances. It tests placement origins against the section partition. These are visual objects, not interactive devices: there is no script execution, collision or gameplay simulation.
 
