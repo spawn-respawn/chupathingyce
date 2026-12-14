@@ -24,6 +24,11 @@ def fetch(root, assets, ref, kind):
         if data[:12] != struct.pack('<4sII', b'glTF', 2, len(data)):
             raise ValueError(f'invalid GLB header: {ref}')
         return data
+    if kind == 'json':
+        try:
+            return json.loads(data)
+        except ValueError as exc:
+            raise ValueError(f'invalid object definitions: {ref}') from exc
     if kind == 'spawn':
         if not data or len(data) % 28:
             raise ValueError('invalid spawn records')
@@ -61,10 +66,14 @@ def load(root, world):
                 ref != f'{name}/collision/{i}' for i, ref in enumerate(collision)
             ):
                 raise ValueError(f'invalid collision list: {name}')
+            objects = section.get('objects')
+            if objects is not None and objects != name + '/objects':
+                raise ValueError('invalid object binding')
             starts = section.get('spawns')
             if starts is not None and starts != name + '/spawns':
                 raise ValueError('invalid spawn binding')
             result[name] = {
+                'objects': None if objects is None else fetch(root, assets, objects, 'json'),
                 'starts': [] if starts is None else fetch(root, assets, starts, 'spawn'),
                 'geometry': None if geometry is None else fetch(root, assets, geometry, 'glb'),
                 'collision': [fetch(root, assets, ref, 'cbsp') for ref in collision],

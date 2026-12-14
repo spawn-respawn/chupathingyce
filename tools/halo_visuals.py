@@ -29,7 +29,7 @@ SHADERS = ('soso', 'senv', 'schi', 'sotr', 'sgla', 'smet', 'spla', 'swat')
 
 @lru_cache
 def descriptor(kind):
-    if kind not in (*SHADERS, *OBJECTS, 'antr'):
+    if kind not in (*SHADERS, *OBJECTS, 'antr', 'itmc', 'proj', 'jpt_'):
         raise ValueError('unknown visual definition')
     return import_module('reclaimer.hek.defs.' + kind).get().descriptor[1]
 
