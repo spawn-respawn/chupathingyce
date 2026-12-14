@@ -396,6 +396,9 @@ symbols in this file:
 #include "physics/collision_debug.h"
 #include "hs/hs.h"
 #include "render/render.h"
+#ifdef CHUPA_LIVE
+#include "objects/objects.h"
+#endif
 #include "core/frame_pacing.h"
 #include "text/draw_string.h"
 #include "text/font_group.h"
@@ -2570,6 +2573,15 @@ void main_roll_credits(
 	return;
 }
 
+#ifdef CHUPA_LIVE
+extern void chupa_live_close(void);
+extern int chupa_live_begin(const char *map);
+extern void chupa_live_vehicle(int tag, float x, float y, float z, float a, float b, float c,
+	float u, float v, float w, float scale);
+extern void chupa_live_view(float x, float y, float z,
+	float i, float j, float k, float fov, float near_z, float far_z, int tick);
+#endif
+
 void main_pregame_render(
 	void)
 {
@@ -2579,6 +2591,9 @@ void main_pregame_render(
 	   padded to 0xB0 before main_globals, referenced only by this function. */
 	static struct render_window window;
 
+#ifdef CHUPA_LIVE
+	chupa_live_close();
+#endif
 	collision_log_continue_period(TRUE);
 	sound_render();
 	{
@@ -4441,6 +4456,33 @@ static void main_game_render(
 		MAIN_STAGE("render: screenshot_render");
 		screenshot_render(global_screenshot_count.windows);
 	}
+
+#ifdef CHUPA_LIVE
+	/* Consume the final, interpolated player view; never advance a second simulation. */
+	if (player_window_count == 1 && !main_globals.main_menu_scenario_loaded &&
+		!game_time_get_paused() && !console_is_active() && !cinematic_in_progress() &&
+		chupa_live_begin(cache_file_loaded_map_name()))
+	{
+		const struct render_camera *c = &global_screenshot_count.windows[0].rasterizer_camera;
+		struct object_iterator iterator;
+		struct object_datum *object;
+		object_iterator_new(&iterator, _object_mask_vehicle, 0);
+		while ((object = object_iterator_next(&iterator)) != NULL)
+		{
+			real_point3d p;
+			real_vector3d forward, up;
+			object_get_origin(iterator.index, &p);
+			object_get_orientation(iterator.index, &forward, &up);
+			chupa_live_vehicle(DATUM_INDEX_TO_ABSOLUTE_INDEX(object->definition_index),
+				p.x, p.y, p.z, forward.i, forward.j, forward.k, up.i, up.j, up.k, object->object.scale);
+		}
+		chupa_live_view(c->position.x, c->position.y, c->position.z,
+			c->forward.i, c->forward.j, c->forward.k, c->vertical_field_of_view,
+			c->z_near, c->z_far, game_time_get());
+	}
+	else
+		chupa_live_close();
+#endif
 
 	MAIN_STAGE("render: collision_log_end_period");
 	collision_log_end_period();

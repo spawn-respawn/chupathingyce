@@ -275,7 +275,7 @@ class Section:
         indices = self.out.accessor(faces[:,[0,2,1]].ravel(), 'SCALAR', integer=True)
         return {'attributes': attrs, 'indices': indices, 'material': material}
 
-    def build(self, cache=None, scenario=None):
+    def build(self, cache=None, scenario=None, live=False):
         p = self.pointer(0, 648)
         surfaces = self.records(p+248, 6)
         halo_preview.extension(self.out,'CHUPA_display_space')
@@ -297,7 +297,31 @@ class Section:
         self.out.doc['scenes'][0]['nodes'] = [0]
         if cache is not None:
             self.stats = halo_world.compile_world(self,cache,scenario)
+            if live:
+                self.stats['liveSlots'] = self.add_vehicle_slots(cache)
         return self.out.finish()
+
+    def add_vehicle_slots(self, cache):
+        """Reserve eight rigid placements per vehicle definition, sharing each mesh."""
+        doc = self.out.doc
+        first = sum(len(doc['meshes'][node['mesh']]['primitives'])
+                    for node in doc['nodes'] if 'mesh' in node)
+        slots = []
+        for tag, (kind, name, offset) in enumerate(cache.tags):
+            if kind != 'vehi':
+                continue
+            model = cache.u32(offset+52) & 65535
+            if model == 65535:
+                continue
+            mesh, _ = halo_world.add_mesh(self, model, cache)
+            count = len(doc['meshes'][mesh]['primitives'])
+            for _ in range(8):
+                node = self.out.add('nodes', {'name': name, 'mesh': mesh})
+                doc['scenes'][0]['nodes'].append(node)
+                slots.append([tag, first, count])
+                first += count
+        halo_world.stream(self.out, 'bindings', slots)
+        return len(slots)
 
 
 def read_index(path):
@@ -307,7 +331,9 @@ def read_index(path):
         raise ValueError(f'cannot read visual index: {path}') from exc
 
 
-def export(root, output, names=None):
+def export(root, output, names=None, live=False):
+    if live and names != ['bloodgulch']:
+        raise ValueError('--live requires --names bloodgulch')
     root, output = root.resolve(), output.resolve()
     if output.is_relative_to(root):
         raise ValueError('use a new directory outside the visual library')
@@ -334,7 +360,7 @@ def export(root, output, names=None):
             section = Section(cache, ref, rows, root)
             section.atmosphere(cache, scenario)
             filename = f'{source.stem}-{i:02}.glb'
-            data = section.build(cache,scenario)
+            data = section.build(cache,scenario,live)
             if data is None:
                 catalog.append({'map': source.name, 'path': rows[slot]['path'], 'triangles': 0, 'lightmaps': 0})
                 continue
@@ -352,5 +378,6 @@ if __name__ == '__main__':
     parser.add_argument('library', type=Path)
     parser.add_argument('output', type=Path)
     parser.add_argument('--names', nargs='+', help='only export these map basenames')
+    parser.add_argument('--live', action='store_true', help='reserve Blood Gulch vehicle bindings')
     args = parser.parse_args()
-    export(args.library, args.output, args.names)
+    export(args.library, args.output, args.names, args.live)

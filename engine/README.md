@@ -36,8 +36,18 @@ lookup, and MCC's alternate block semantics stay with the callers.
   GLB records drive atmosphere zones, sky rotation, point and directional
   lights, shadow mapping and particle billboards (see docs/halo-glb.md).
   The optional `platform/glb.c` host importer uses cgltf and stb_image; the
-  macOS backend lives in `platform/metal_renderer.m`. Neither adapter is
+  backends live in `platform/metal_renderer.m` and `platform/vulkan_renderer.c`.
+  No platform adapter is
   linked into the standalone archive. See the [viewer](../games/room_demo/README.md).
+- `render/submission3.h`: portable scene validation and draw selection. Upload
+  vertices, optional 32-bit indices, skin influences and textures once per backend.
+  Primitive ranges address indices when present, vertices otherwise. Start each
+  frame with the camera, aspect, time and optional poses; drain shadow, color
+  and particle packets in order. This keeps culling, sky/opaque/blended ordering,
+  transforms, zone transitions and lighting independent of GPU commands.
+  Metal sources live in `platform/shaders/scene.metal` and `world.metal`.
+  Ninja embeds them at build time; the viewer compiles them at startup without
+  depending on the working directory or the offline Metal compiler.
 - `render/frustum.h` and `render/view_geometry.h`: cropped perspective lenses,
   world-space frustum construction, viewport projection, and sphere culling.
   The caller owns camera pose, clip-space depth encoding, and near-plane policy.
@@ -56,7 +66,7 @@ lookup, and MCC's alternate block semantics stay with the callers.
   rotation curves use shortest-arc spherical interpolation. Full-pose keys and
   crossfades use normalized shortest-hemisphere blending. Joint model transforms
   drive attachments, while model times inverse bind drives the skin palette.
-  The optional Metal renderer accepts up to 60 joints and four influences per
+  Both native renderers accept up to 60 joints and four influences per
   vertex. Skinned draws bypass static bounds culling to avoid clipping motion.
   `chupa_glb_load_motion` owns no parser state after import: free the scene
   after upload and keep the motion data for `chupa_glb_sample`. Release it with

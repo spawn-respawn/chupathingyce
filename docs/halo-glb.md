@@ -65,10 +65,50 @@ Use the normal macOS port built with `python3 configure.py --no-macos-metal` and
 ninja room_demo
 .venv/bin/python tools/visual_parity.py build/halo-assets/gl-new --binary build/macos/chupathingy
 .venv/bin/python tools/visual_parity.py build/halo-assets/check-new \
-  --reference build/halo-assets/gl-new --levels build/halo-assets/world-08/levels --max-mae 20
+  --reference build/halo-assets/gl-new --levels build/halo-assets/world-09/levels \
+  --budgets tools/visual_budgets.json
 ```
 
-Use fresh output paths. Capture checks `source/` against its sibling `original.sha256`, copies the UI and selected map into an isolated data root, freezes simulation at tick 300 and uses the ten fixed, HUD-free views in `tools/renderer_gate_views.txt`. To restrict both commands, add e.g. `--names chillout`. The GLB viewer renders at animation time zero, not the original game's effect phase. The overview and full-size PNGs show **OpenGL | Chupa | absolute RGB difference**. `metrics.json` records per-view mean absolute error (MAE) over all RGB bytes, including missing objects. `--max-mae` is an optional per-view regression budget, not proof of parity.
+Use fresh output paths. Capture verifies the selected maps and UI map in `--maps` (default `build/halo-assets/v3/source`) against their SHA-256 entries in the sibling `manifest.json`, copies the UI and selected map into an isolated data root, freezes simulation at tick 300 and uses the ten fixed, HUD-free views in `tools/renderer_gate_views.txt`. To restrict both commands, add e.g. `--names chillout`. The GLB viewer renders at animation time zero, not the original game's effect phase. The overview and full-size PNGs show **OpenGL | Chupa | absolute RGB difference**. `metrics.json` records per-view mean absolute error (MAE) over all RGB bytes, including missing objects. `--max-mae` is an optional per-view regression budget, not proof of parity.
+
+The per-camera limits are initial regression baselines, not a claim of pixel parity.
+Each limit is the 1080p MAE plus 0.5, rounded up to a tenth. For the ten local
+`world-09` views the Metal baseline averaged 8.941 (worst 14.725); Linux Mesa
+lavapipe averaged 8.323 (worst 13.548). Use `tools/visual_budgets_vulkan.json`
+for Vulkan. Nine Vulkan views scored below their Metal limits; Chill Out rear
+measured 7.203 vs the Metal limit of 7.2. Preserve the original reference
+captures and the same level exports for repeatable checks. Missing budgets fail.
+
+```sh
+CHUPA_REFERENCE=build/halo-assets/gl-new .venv/bin/python -m unittest tools.test_visual_parity
+```
+
+## Opt-in Blood Gulch live view (macOS)
+
+Use your matching map library and game data. The separate live export includes
+a `CHUPA_bindings_1` stream of (definition index, first instance, count) float
+triples. Eight rigid slots per vehicle type share geometry; unused slots are
+hidden from both color and shadow passes. Do not use it as a static reference.
+
+```sh
+.venv/bin/python tools/halo_levels.py build/halo-assets/v3 build/p1-live-levels --names bloodgulch --live
+python3 configure.py --no-macos-metal --chupa-live
+ninja macos
+CHUPA_TEST_LIVE=1 .venv/bin/python -m unittest tools.test_visual_parity.VisualTests.test_live
+CHUPA_LIVE_LEVELS="$PWD/build/p1-live-levels" HALO_RENDERER=gl build/macos/chupathingy
+```
+
+Start a local Blood Gulch match using the usual game setup. The native game
+retains input, physics, networking, audio and the underlying OpenGL frame.
+A Metal view in the same window uses the final single-player camera, 30 Hz
+simulation time and live vehicle transforms. It closes on pause, console,
+cinematics, map changes or a load/draw failure. Without `CHUPA_LIVE_LEVELS`
+the game stays on its usual path. This is not a complete renderer replacement:
+no live bipeds, HUD, pickups, first-person models, vehicle articulation, camera
+roll or split screen. Both renderers still do work. The smoke test runs an
+isolated solo game and checks multiple simulation ticks and vehicle bindings.
+
+## Earlier static measurements
 
 On the Apple M2 Pro at 1920×1080, comparing the earlier `world-04` exports and `world-08` with the updated viewer against the same captures gave:
 

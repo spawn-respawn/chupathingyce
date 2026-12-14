@@ -80,7 +80,7 @@ static void move_camera(struct chupa_camera3 *camera, const struct chupa_room *r
 	camera->eye.y = pos.y;
 }
 
-static bool metal_smoke(struct chupa_renderer3 *renderer, struct chupa_camera3 camera,
+static bool gpu_smoke(struct chupa_renderer3 *renderer, struct chupa_camera3 camera,
 	const struct chupa_room *room, float radius)
 {
 	uint8_t pixels[CHUPA_PROBE_WIDTH*4];
@@ -119,7 +119,7 @@ static bool metal_smoke(struct chupa_renderer3 *renderer, struct chupa_camera3 c
 		move_camera(&camera, room, radius, (struct chupa_host_input){.y = -1});
 	if (camera.eye.x != room->solids[0].left-radius || camera.eye.y != 160)
 		return false;
-	puts("Metal smoke: textured wall, occlusion, camera reversal and collision passed");
+	puts("GPU smoke: textured wall, occlusion, camera reversal and collision passed");
 	return true;
 }
 
@@ -151,7 +151,7 @@ bool room3_play(struct chupa_host *host, struct chupa_renderer3 *renderer, const
 		{
 			char title[128];
 			struct chupa_render_stats stats = chupa_renderer3_stats(renderer);
-			snprintf(title, sizeof(title), "Chupa | Metal | %.1f FPS | %.2f ms/frame | %zu draws | %zu triangles",
+			snprintf(title, sizeof(title), "Chupa | 3D | %.1f FPS | %.2f ms/frame | %zu draws | %zu triangles",
 				frames*1e9/elapsed, elapsed/1e6/frames, stats.draws, stats.triangles);
 			if (!chupa_host_title(host, title))
 				return false;
@@ -190,8 +190,9 @@ static struct chupa_bounds3 initial_bounds(const struct chupa_scene3 *scene, siz
 	struct chupa_bounds3 box = {0};
 	for (size_t i = 0; i < p->count; i++)
 	{
-		const struct chupa_influence *v = &player->motion.weights[p->first+i];
-		struct chupa_vec3 point = scene->mesh.vertices[p->first+i].position;
+		size_t vertex = scene->indices[p->first+i];
+		const struct chupa_influence *v = &player->motion.weights[vertex];
+		struct chupa_vec3 point = scene->mesh.vertices[vertex].position;
 		for (int axis = 0; axis < 3; axis++)
 		{
 			float value = 0;
@@ -346,10 +347,10 @@ bool room3_run(const struct chupa_room *room, float radius, bool smoke)
 	struct chupa_host *host = chupa_host_open_3d("Chupa Room | WASD move, IJKL look, Q/E height", 960, 540);
 	struct chupa_renderer3 *renderer = host ? upload(host, &mesh, smoke) : NULL;
 	struct chupa_camera3 camera = {{220,160,48}, 1.28f, -.14f, 1.15f, 1.f, 1200.f};
-	bool ok = renderer && (smoke ? metal_smoke(renderer, camera, room, radius) :
+	bool ok = renderer && (smoke ? gpu_smoke(renderer, camera, room, radius) :
 		room3_play(host, renderer, room, radius, camera,NULL,NULL));
 	if (!ok)
-		fprintf(stderr, "room demo: Metal render or validation failed: %s\n", chupa_host_error());
+		fprintf(stderr, "room demo: GPU render or validation failed: %s\n", chupa_host_error());
 	if (renderer)
 		chupa_renderer3_close(renderer);
 	if (host)

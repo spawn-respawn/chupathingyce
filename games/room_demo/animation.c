@@ -76,7 +76,7 @@ static struct chupa_renderer3 *upload_tower(struct chupa_host *host, bool smoke)
 	struct chupa_instance3 instances[DRAWS] = {0};
 	for (int draw = 0; draw < DRAWS; draw++)
 		instances[draw].primitive = draw%2;
-	struct chupa_scene3 scene = {mesh,&texture,primitives,instances,1,2,DRAWS,{{0}},false};
+	struct chupa_scene3 scene = {mesh,&texture,primitives,instances,1,2,DRAWS,{{0}},false,NULL,0};
 	struct chupa_skin_stream skin = {weights,mesh.count,JOINTS};
 	return chupa_renderer3_skinned(host,&scene,skin,smoke);
 }
@@ -97,7 +97,7 @@ static bool animate(void *context, struct chupa_renderer3 *renderer, struct chup
 		if (!chupa_pose_sample(rig,a,b,blend,&poses[i]) ||
 			!chupa_pose_attachment(&poses[i],ELBOW,&world,&socket,&draws[2*i+1].world))
 			return false;
-		draws[2*i] = (struct chupa_draw_pose){world,&poses[i]};
+		draws[2*i] = (struct chupa_draw_pose){world,&poses[i],false};
 	}
 	return chupa_renderer3_draw_poses(renderer,camera,draws,DRAWS,probe);
 }

@@ -10,14 +10,14 @@ int main(int argc, char **argv)
 	const char *error = chupa_glb_load_motion(argv[1],&scene,&motion);
 	if (argc == 3)
 	{
-		assert(error && !scene.instances && !scene.mesh.vertices && !scene.textures);
+		assert(error && !scene.instances && !scene.mesh.vertices && !scene.indices && !scene.textures);
 		assert(!motion.clips && !motion.weights && !motion.bindings);
 		chupa_glb_motion_free(&motion);
 		return 0;
 	}
 	assert(!error && motion.clip_count == 2 && motion.joint_count == 3);
-	assert(scene.mesh.count == 6 && motion.binding_count == 1);
-	assert(motion.weights[5].joint[0] == 2 && motion.weights[5].weight[0] == 1);
+	assert(scene.mesh.count == 4 && scene.index_count == 6 && motion.binding_count == 1);
+	assert(motion.weights[3].joint[0] == 2 && motion.weights[3].weight[0] == 1);
 	assert(motion.joints[2].parent == 1 && motion.joints[1].parent == 0);
 	chupa_glb_free(&scene);
 	struct chupa_pose pose;

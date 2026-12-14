@@ -164,7 +164,7 @@ static bool unsigned_attribute(const cgltf_accessor *a)
 }
 
 static bool load_weights(const cgltf_primitive *src, const struct chupa_primitive3 *range,
-	struct chupa_influence *weights, const uint8_t *remap, size_t slots)
+	const uint32_t *indices, struct chupa_influence *weights, const uint8_t *remap, size_t slots)
 {
 	const cgltf_accessor *joints = cgltf_find_accessor(src,cgltf_attribute_type_joints,0);
 	const cgltf_accessor *values = cgltf_find_accessor(src,cgltf_attribute_type_weights,0);
@@ -176,7 +176,7 @@ static bool load_weights(const cgltf_primitive *src, const struct chupa_primitiv
 	for (size_t i = 0; i < range->count; i++)
 	{
 		size_t index = src->indices ? cgltf_accessor_read_index(src->indices,i) : i;
-		struct chupa_influence *out = &weights[range->first+i];
+		struct chupa_influence *out = &weights[indices[range->first+i]];
 		cgltf_uint ids[4];
 		if (index >= joints->count || !cgltf_accessor_read_uint(joints,index,ids,4) ||
 			!cgltf_accessor_read_float(values,index,out->weight,4)) return false;
@@ -242,7 +242,7 @@ const char *chupa_glb_import_motion(const cgltf_data *data, const cgltf_node *co
 		motion->bindings[i].skinned = true;
 		size_t range = scene->instances[i].primitive;
 		if (!loaded[range] && !load_weights(&node->mesh->primitives[primitive],&scene->primitives[range],
-			motion->weights,remap,node->skin->joints_count))
+			scene->indices,motion->weights,remap,node->skin->joints_count))
 		{
 			free(loaded);
 			return "invalid skin influences (expected JOINTS_0 and WEIGHTS_0 only)";
@@ -266,7 +266,7 @@ bool chupa_glb_sample(const struct chupa_glb_motion *motion, size_t clip, float 
 		const struct chupa_glb_binding *b = &motion->bindings[i];
 		/* Joint model matrices already include the armature's world transform.
 		 * glTF cancels the skinned mesh node transform; apply only our basis. */
-		draws[i] = (struct chupa_draw_pose){glb_basis,b->skinned ? pose : NULL};
+		draws[i] = (struct chupa_draw_pose){.world=glb_basis, .pose=b->skinned ? pose : NULL};
 		if (b->skinned) continue;
 		if (b->parent < 0)
 			chupa_matrix_product(glb_basis.m,b->local.m,draws[i].world.m);

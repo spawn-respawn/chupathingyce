@@ -39,6 +39,7 @@ void chupa_glb_free(struct chupa_scene3 *scene)
 	for (size_t i = 0; i < CHUPA_STREAM_COUNT; i++) free(scene->streams[i].data);
 	free(scene->textures);
 	free(scene->mesh.vertices);
+	free(scene->indices);
 	free(scene->primitives);
 	free(scene->instances);
 	*scene = (struct chupa_scene3){0};
@@ -76,7 +77,8 @@ static bool valid_layout(const cgltf_data *data)
 static bool load_streams(const cgltf_data *data, struct chupa_scene3 *scene)
 {
 	static const char *const names[CHUPA_STREAM_COUNT] = {"CHUPA_planes_1","CHUPA_zones_1","CHUPA_lights_1",
-		"CHUPA_particles_1","CHUPA_rotation_1","CHUPA_programs_1","CHUPA_suns_1","CHUPA_volumes_1"};
+		"CHUPA_particles_1","CHUPA_rotation_1","CHUPA_programs_1","CHUPA_suns_1",
+		"CHUPA_volumes_1","CHUPA_bindings_1"};
 	for (size_t i = 0; i < data->buffer_views_count; i++)
 	{
 		const cgltf_buffer_view *view = &data->buffer_views[i];
@@ -241,14 +243,12 @@ static bool append_primitive(const cgltf_data *data, const cgltf_primitive *src,
 		return false;
 	if (p->material.program < 0 || p->material.program > scene->streams[CHUPA_PROGRAMS].count ||
 		floorf(p->material.program) != p->material.program) return false;
-	p->first = scene->mesh.count;
+	size_t base = scene->mesh.count;
+	p->first = scene->index_count;
 	p->count = src->indices ? src->indices->count : pos->count;
-	for (size_t i = 0; i < p->count; i++)
+	for (size_t index = 0; index < pos->count; index++)
 	{
-		size_t index = src->indices ? cgltf_accessor_read_index(src->indices,i) : i;
 		float xyz[3], st[2] = {0}, lm[2] = {0}, n[3] = {0};
-		if (index >= pos->count)
-			return false;
 		if (normal && !cgltf_accessor_read_float(normal,index,n,3))
 			return false;
 		if (p->material.lightmap && (!cgltf_accessor_read_float(light,index,lm,2) ||
@@ -261,8 +261,6 @@ static bool append_primitive(const cgltf_data *data, const cgltf_primitive *src,
 		{
 			if (!isfinite(xyz[axis]) || !isfinite(n[axis]))
 				return false;
-			if (!i || xyz[axis] < p->bounds.min[axis]) p->bounds.min[axis] = xyz[axis];
-			if (!i || xyz[axis] > p->bounds.max[axis]) p->bounds.max[axis] = xyz[axis];
 		}
 		scene->mesh.vertices[scene->mesh.count++] = (struct chupa_vertex3){
 			{xyz[0],xyz[1],xyz[2]}, st[0], st[1], 0xffffff, lm[0], lm[1], {n[0],n[1],n[2]}, {0}};
@@ -279,13 +277,27 @@ static bool append_primitive(const cgltf_data *data, const cgltf_primitive *src,
 			}
 		}
 	}
+	/* Rebase primitive-local indices. Only referenced points affect culling. */
+	for (size_t i = 0; i < p->count; i++)
+	{
+		size_t index = src->indices ? cgltf_accessor_read_index(src->indices,i) : i;
+		if (index >= pos->count) return false;
+		scene->indices[scene->index_count++] = (uint32_t)(base + index);
+		struct chupa_vec3 v = scene->mesh.vertices[base + index].position;
+		float xyz[] = {v.x,v.y,v.z};
+		for (int axis = 0; axis < 3; axis++)
+		{
+			if (!i || xyz[axis] < p->bounds.min[axis]) p->bounds.min[axis] = xyz[axis];
+			if (!i || xyz[axis] > p->bounds.max[axis]) p->bounds.max[axis] = xyz[axis];
+		}
+	}
 	scene->primitive_count++;
 	return true;
 }
 
 static bool load_meshes(const cgltf_data *data, size_t *first, struct chupa_scene3 *scene)
 {
-	size_t total = 0, primitives = 0;
+	size_t total = 0, elements = 0, primitives = 0;
 	for (size_t i = 0; i < data->meshes_count; i++)
 	{
 		const cgltf_mesh *mesh = &data->meshes[i];
@@ -297,17 +309,20 @@ static bool load_meshes(const cgltf_data *data, size_t *first, struct chupa_scen
 			if (!pos || p->type != cgltf_primitive_type_triangles || p->targets_count || p->has_draco_mesh_compression)
 				return false;
 			size_t count = p->indices ? p->indices->count : pos->count;
-			if (count%3 || count > VERTEX_LIMIT-total || ++primitives > DRAW_LIMIT)
+			if (!count || count%3 || count > VERTEX_LIMIT-elements ||
+				pos->count > VERTEX_LIMIT-total || ++primitives > DRAW_LIMIT)
 				return false;
-			total += count;
+			total += pos->count;
+			elements += count;
 		}
 	}
 	if (!total)
 		return false;
 	scene->mesh.vertices = calloc(total,sizeof(*scene->mesh.vertices));
 	scene->mesh.capacity = total;
+	scene->indices = calloc(elements,sizeof(*scene->indices));
 	scene->primitives = calloc(primitives,sizeof(*scene->primitives));
-	if (!scene->mesh.vertices || !scene->primitives)
+	if (!scene->mesh.vertices || !scene->indices || !scene->primitives)
 		return false;
 	for (size_t m = 0; m < data->meshes_count; m++)
 		for (size_t j = 0; j < data->meshes[m].primitives_count; j++)
