@@ -320,6 +320,12 @@ bool chupa_renderer3_draw_at(struct chupa_renderer3 *renderer, struct chupa_came
 	return draw_frame(renderer,camera,poses,count,NULL,NULL,&seconds);
 }
 
+bool chupa_renderer3_capture_poses(struct chupa_renderer3 *renderer, struct chupa_camera3 camera,
+    const struct chupa_draw_pose *poses, size_t count, const char *path)
+{
+    return path && draw_frame(renderer,camera,poses,count,NULL,path,NULL);
+}
+
 bool chupa_renderer3_capture(struct chupa_renderer3 *renderer, struct chupa_camera3 camera, const char *path)
 {
 	return path && draw_frame(renderer,camera,NULL,0,NULL,path,NULL);
