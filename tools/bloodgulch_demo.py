@@ -5,7 +5,7 @@ import subprocess
 from pathlib import Path
 
 
-def run(root, viewer, capture):
+def run(root, viewer, capture, menu=False):
     root = root.resolve(strict=True)
     if any(root.glob('*.map')) or (root / 'source').exists():
         raise ValueError('use a converted directory without source maps')
@@ -17,8 +17,11 @@ def run(root, viewer, capture):
         capture.parent.mkdir(parents=True, exist_ok=True)
         env['CHUPA_CAPTURE'] = str(capture)
     mode = '--world-smoke' if capture else '--world'
-    subprocess.run([viewer.resolve(strict=True), mode, '.', 'world/bloodgulch.map'],
-                   cwd=root, env=env, check=True)
+    if menu:
+        args = ['--smoke', '.'] if capture else ['.']
+    else:
+        args = [mode, '.', 'world/bloodgulch.map']
+    subprocess.run([viewer.resolve(strict=True), *args], cwd=root, env=env, check=True)
     if capture:
         print(f'Blood Gulch capture: {capture}')
 
@@ -26,10 +29,12 @@ def run(root, viewer, capture):
 if __name__ == '__main__':
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('--root', type=Path, default=os.environ.get('CHUPA_BLOODGULCH', 'build/bg-demo/standalone'))
-    parser.add_argument('--viewer', type=Path, default='build/room_demo/chupa-room')
+    parser.add_argument('--menu', action='store_true', help='start Chupa at the title menu')
+    parser.add_argument('--viewer', type=Path)
     parser.add_argument('--capture', type=Path)
     args = parser.parse_args()
     try:
-        run(args.root, args.viewer, args.capture)
+        viewer = args.viewer or Path('build/chupa' if args.menu else 'build/room_demo/chupa-room')
+        run(args.root, viewer, args.capture, args.menu)
     except (OSError, ValueError, subprocess.CalledProcessError) as exc:
         parser.error(str(exc))
