@@ -60,7 +60,7 @@ def generate_world_build(n, build_dir, archive):
     output = build_dir / 'native_world'
     flags = '-D_DARWIN_C_SOURCE' if sys.platform == 'darwin' else '-D_POSIX_C_SOURCE=200809L'
     objects = []
-    for source in ('tools/native_world/main.c', 'tools/native_world/catalog.c',
+    for source in ('tools/native_world/main.c', 'tools/native_world/catalog.c', 'tools/native_world/ground.c',
                    'port/linux/game/content_sha256.c'):
         obj = output / Path(source).with_suffix('.o').name
         n.build(outputs=obj, rule='engine_cc', inputs=source, variables={'host_flags': flags})
