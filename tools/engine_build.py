@@ -60,7 +60,7 @@ def generate_world_build(n, build_dir, archive):
     output = build_dir / 'native_world'
     flags = '-D_DARWIN_C_SOURCE' if sys.platform == 'darwin' else '-D_POSIX_C_SOURCE=200809L'
     objects = []
-    for source in ('tools/native_world/main.c', 'tools/native_world/catalog.c', 'tools/native_world/ground.c',
+    for source in ('tools/native_world/main.c', 'engine/platform/world_catalog.c',
                    'port/linux/game/content_sha256.c'):
         obj = output / Path(source).with_suffix('.o').name
         n.build(outputs=obj, rule='engine_cc', inputs=source, variables={'host_flags': flags})
@@ -123,6 +123,7 @@ def generate_room_build(n, build_dir, archive, launcher, prefix, vulkan=False):
     renderer = "engine/platform/metal_renderer.m" if metal else "engine/platform/vulkan_renderer.c"
     headers = [embed_metal(n, output, "room_msl")] if metal else compile_vulkan(n, output) if vulkan else []
     if metal or vulkan:
+        objects.extend(build_dir / 'native_world' / name for name in ('world_catalog.o', 'content_sha256.o'))
         sources.extend([renderer, "engine/platform/glb.c", "engine/platform/glb_motion.c",
                         "games/room_demo/room3.c", "games/room_demo/animation.c"])
     for name in sources:

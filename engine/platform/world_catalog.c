@@ -1,7 +1,7 @@
-#include "catalog.h"
-#include "../../engine/assets/asset_source.h"
-#include "../../port/linux/game/content_sha256.h"
-#include "../../port/linux/src/json_reader.h"
+#include "world_catalog.h"
+#include "../assets/asset_source.h"
+#include "../serialization/content_sha256.h"
+#include "../serialization/json_reader.h"
 
 #include <fcntl.h>
 #include <stdlib.h>
