@@ -43,6 +43,8 @@ bool chupa_renderer3_draw(struct chupa_renderer3 *renderer, struct chupa_camera3
 /* Use simulation time rather than the host clock for surface and world effects. */
 bool chupa_renderer3_draw_at(struct chupa_renderer3 *renderer, struct chupa_camera3 camera,
 	float seconds, const struct chupa_draw_pose *poses, size_t count);
+bool chupa_renderer3_capture_poses(struct chupa_renderer3 *renderer, struct chupa_camera3 camera,
+    const struct chupa_draw_pose *poses, size_t count, const char *path);
 /* Synchronous full-frame BMP for a fresh readback-enabled scene at t=0. */
 bool chupa_renderer3_capture(struct chupa_renderer3 *renderer, struct chupa_camera3 camera, const char *path);
 void chupa_renderer3_close(struct chupa_renderer3 *renderer);

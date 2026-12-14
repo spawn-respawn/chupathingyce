@@ -125,7 +125,8 @@ def generate_room_build(n, build_dir, archive, launcher, prefix, vulkan=False):
     if metal or vulkan:
         objects.extend(build_dir / 'native_world' / name for name in ('world_catalog.o', 'content_sha256.o'))
         sources.extend([renderer, "engine/platform/glb.c", "engine/platform/glb_motion.c",
-                        "games/room_demo/room3.c", "games/room_demo/world.c", "games/room_demo/animation.c"])
+                        "games/room_demo/room3.c", "games/room_demo/world.c",
+                        "games/room_demo/encounter.c", "games/room_demo/animation.c"])
     for name in sources:
         source = Path(name)
         obj = output / source.with_suffix(".o")
