@@ -1,4 +1,5 @@
 #include "room3.h"
+#include "controls.h"
 #include "viewer.h"
 #include "room_asset.h"
 #include "platform/glb.h"
@@ -126,13 +127,19 @@ static bool gpu_smoke(struct chupa_renderer3 *renderer, struct chupa_camera3 cam
 bool room3_play(struct chupa_host *host, struct chupa_renderer3 *renderer, const struct chupa_room *room,
 	float radius, struct chupa_camera3 camera, room3_frame animate, void *context)
 {
+	controls_load();
+	if (!SDL_SetWindowRelativeMouseMode(chupa_host_window(host),true)) return false;
+	bool closed = false;
 	uint64_t simulation_ticks = 0;
 	struct chupa_fixed_step timer = {0};
 	uint64_t previous = chupa_host_now_ns(), start = previous;
 	unsigned frames = 0;
 	for (;;)
 	{
-		struct chupa_host_input input = chupa_host_poll();
+		double facing = -camera.yaw, pitch = camera.pitch;
+		struct chupa_host_input input = controls_poll(&facing,&pitch,&closed);
+		camera.yaw = (float)-facing;
+		camera.pitch = (float)pitch;
 		if (input.quit)
 			return true;
 		uint64_t now = chupa_host_now_ns();
@@ -297,7 +304,7 @@ bool room3_glb(const char *path, bool smoke, unsigned clip)
 	}
 	if (!error && !frame_scene(&scene,&player,&camera)) error = "invalid scene bounds";
 	if (error) fprintf(stderr,"GLB %s: %s\n",path,error);
-	struct chupa_host *host = error ? NULL : chupa_host_open_3d("Chupa GLB | WASD move, IJKL look, Q/E height",960,540);
+	struct chupa_host *host = error ? NULL : chupa_host_open_3d("Chupa GLB | Mouse look, Q/E height",960,540);
 	struct chupa_renderer3 *renderer = NULL;
 	if (host && animated)
 	{
@@ -344,7 +351,7 @@ bool room3_run(const struct chupa_room *room, float radius, bool smoke)
 		fprintf(stderr, "room demo: invalid geometry\n");
 		return false;
 	}
-	struct chupa_host *host = chupa_host_open_3d("Chupa Room | WASD move, IJKL look, Q/E height", 960, 540);
+	struct chupa_host *host = chupa_host_open_3d("Chupa Room | Mouse look, Q/E height", 960, 540);
 	struct chupa_renderer3 *renderer = host ? upload(host, &mesh, smoke) : NULL;
 	struct chupa_camera3 camera = {{220,160,48}, 1.28f, -.14f, 1.15f, 1.f, 1200.f};
 	bool ok = renderer && (smoke ? gpu_smoke(renderer, camera, room, radius) :
