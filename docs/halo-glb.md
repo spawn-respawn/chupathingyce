@@ -44,6 +44,13 @@ python3 tools/world_catalog.py build/bg-demo/standalone
 The encounter uses `catalog.json`, `bloodgulch-00.glb`, `bloodgulch-00-00.cbsp`, `bloodgulch-00.spawn` and `objects.json`. Use a fresh output directory for `--encounter`, which includes collision and embeds the pickup, first-person model and target in the GLB. A `--collision` export alone still runs the older walk-only demo. Do not put source maps in the demo directory. Use `CHUPA_BLOODGULCH` to select another converted directory.
 
 ```sh
+# Once, with your original Xbox UI and Blood Gulch maps (fresh frontend directory):
+.venv/bin/python tools/halo_frontend.py "$MAPS/ui.map" "$MAPS/bloodgulch.map" build/bg-demo/standalone/frontend
+ninja chupa
+build/chupa                               # Multiplayer > Local Game > Blood Gulch
+build/chupa --smoke                       # check title audio, navigation, rebinding and encounter
+python3 tools/bloodgulch_demo.py --menu   # launcher; --root selects a converted directory
+
 ninja bloodgulch_demo                     # native smoke + build/bg-demo/spawn.bmp
 python3 tools/bloodgulch_demo.py           # interactive; or run the next command directly
 build/room_demo/chupa-room --world build/bg-demo/standalone world/bloodgulch.map
@@ -53,9 +60,11 @@ build/native_world/chupa-world build/bg-demo/standalone world/bloodgulch.map 96 
 CHUPA_BLOODGULCH=build/bg-demo/standalone .venv/bin/python -m unittest tools.test_native_world
 ```
 
-`--world` loads the verified resources in one process. WASD moves, IJKL looks, Space jumps and Escape quits. **Hold G from spawn** to steer through the red base to the rifle, then press **E** to pick it up. Keep G held to face the practice opponent and press **F** to fire. G only steers; movement still uses the fixed-step controller and BSP collision. The title shows distance, then ammunition and target vitality.
+Set `MAPS` to your source map directory for conversion only. The native frontend uses converted artwork, a static backdrop, title music and cues; it does not open map files. Use arrows or WASD, Enter/Space, Escape/Backspace, or the mouse. In Settings → Controls Setup use Left/Right to choose a slot, Enter to bind and Delete to clear. Scroll or move past the last visible row for more actions. Mouse and audio settings use Left/Right. Back saves changes to `chupa-viewer.toml` beside the port's `config.toml`, leaving the original intact. Set `HALO_SAVE_ROOT` to an existing directory for a separate profile.
 
-`--world-smoke` uses the same controls to walk from scenario start 22 to multiplayer equipment placement 4, collect the item and check that one shot consumes a round and lowers target vitality. The ground-level start avoids the roof above the pickup. The practice opponent is placed by the demo, not by the multiplayer scenario. Only this encounter's entities are active. The target is a rigid bind-pose model with a collision cylinder. Shots resolve synchronously against it and the BSP; there is no original spread, animation, audio, AI or network simulation. The viewer supports one section with one collision BSP.
+Gameplay shares the port's binding parser, action mask and mouse motion. Defaults: WASD moves, mouse looks, Space jumps, E interacts and left click fires. Pause (Escape) returns to the menu or exits direct `--world` mode. **Hold F9 from spawn** for optional steering to the pickup and then toward the practice target. All 24 bindings are editable, but only actions used by the encounter have gameplay effects. Campaign and network play aren't available; Profiles links to the local controls.
+
+`--world-smoke` uses the same controls to walk from scenario start 22 to multiplayer equipment placement 4, collect the item and check that one shot consumes a round and lowers target vitality. The ground-level start avoids the roof above the pickup. The practice opponent is placed by the demo, not by the multiplayer scenario. Only this encounter's entities are active. The target is a rigid bind-pose model with a collision cylinder. Shots resolve synchronously against it and the BSP; there is no original spread, animation, AI or network simulation. The viewer supports one section with one collision BSP.
 
 `--encounter` writes a compact `objects.json` containing the selected gameplay fields, stable links and multiplayer equipment placements. This is a different schema from the full offline object export below; do not replace one with the other.
 
