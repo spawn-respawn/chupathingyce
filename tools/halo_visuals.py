@@ -23,12 +23,13 @@ if __package__:
 else:
     import halo_glb as glb
 
+OBJECTS = ('bipd', 'weap', 'vehi', 'scen', 'mach', 'ctrl', 'lifi', 'coll')
 SHADERS = ('soso', 'senv', 'schi', 'sotr', 'sgla', 'smet', 'spla', 'swat')
 
 
 @lru_cache
 def descriptor(kind):
-    if kind not in (*SHADERS, 'antr'):
+    if kind not in (*SHADERS, *OBJECTS, 'antr'):
         raise ValueError('unknown visual definition')
     return import_module('reclaimer.hek.defs.' + kind).get().descriptor[1]
 
