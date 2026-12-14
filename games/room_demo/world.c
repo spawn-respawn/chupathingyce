@@ -114,6 +114,7 @@ static bool tick(struct level *level, struct chupa_host_input input)
     level->pitch = fmax(-1.5,fmin(1.5,level->pitch+input.tilt*.03));
     double x = cos(level->facing), y = sin(level->facing);
     double speed = input.x && input.y ? 1.06 : 1.5;
+    if (input.walk) speed *= .5;
     struct walker next = level->player;
     if (!walker_step(&level->collision,&config,&next,
         speed*(-input.y*x+input.x*y),speed*(-input.y*y-input.x*x),input.jump,1.0/60)) return false;
@@ -202,12 +203,12 @@ static bool play(struct level *level, struct chupa_renderer3 *renderer, struct c
             char title[192];
             if (e->equipped)
                 snprintf(title,sizeof(title),"Assault rifle: %u | %s face target | %s fire | Target shield %.0f health %.0f",
-                         e->rounds,binding_name(prefs.bind[GUIDE][0]),binding_name(prefs.bind[FIRE][0]),e->shield,e->health);
+                         e->rounds,"F9",binding_name(prefs.bind[HALO_KEYBOARD_FIRE][0]),e->shield,e->health);
             else {
                 struct bsp_point p = level->player.center;
                 double distance = hypot(e->pickup.x-p.x,e->pickup.y-p.y);
                 snprintf(title,sizeof(title),"Mouse look | Hold %s guide | %s pick up assault rifle | %.1f m",
-                         binding_name(prefs.bind[GUIDE][0]),binding_name(prefs.bind[ACTION][0]),distance*3.048);
+                         "F9",binding_name(prefs.bind[HALO_KEYBOARD_ACTION][0]),distance*3.048);
             }
             if (!chupa_host_title(host,title)) return false;
         }
