@@ -156,9 +156,11 @@ def generate_room_build(n, build_dir, archive, launcher, prefix, vulkan=False):
     n.build(outputs="room-demo", rule="phony", inputs=executable)
     n.build(outputs="room_demo", rule="phony", inputs=executable)
     if halo:
+        from .version import commit, version
+        watermark = shlex.quote(f'-DCHUPA_BUILD="{version()} ({commit()[:7]})"')
         frontend = output / "games/halo_chupa/main.o"
         n.build(outputs=frontend, rule="room_cc", inputs="games/halo_chupa/main.c",
-                variables={"room_flags": "-Iport/third_party/stb"})
+                variables={"room_flags": f"-Iport/third_party/stb {watermark}"})
         app = build_dir / "chupa"
         shared = [obj for obj in objects if not obj.is_relative_to(output / "games/room_demo")
                   or obj.stem in ("world", "encounter")]
