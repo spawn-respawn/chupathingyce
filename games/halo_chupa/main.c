@@ -16,7 +16,10 @@ enum result { WAIT, START, EXIT_APP, ERROR_APP };
 struct menu {
     SDL_Window *window;
     SDL_Renderer *renderer;
-    SDL_Texture *space, *logo, *buttons, *font;
+    SDL_Texture *space, *logo, *buttons, *font, *dialog;
+    SDL_Color shade;
+    SDL_FRect prompts[2];
+    int home_row;
     const char *root;
     SDL_FRect logo_rect, rows[5];
     enum screen destinations[5];
@@ -29,14 +32,14 @@ struct menu {
     const char *message;
 };
 static const char *const headings[] = {"", "MULTIPLAYER", "SELECT MAP", "SETTINGS", "CONTROLS SETUP",
-    "MOUSE SETTINGS", "AUDIO SETTINGS", "PLAYER PROFILE", "CAMPAIGN", "QUIT CHUPA?"};
+    "MOUSE SETTINGS", "AUDIO SETTINGS", "PLAYER PROFILE", "CAMPAIGN", ""};
 static const int counts[] = {5, 2, 2, 5, ACTION_COUNT+1, 4, 4, 2, 1, 2};
 static const char *const labels[][5] = {
     [MULTIPLAYER]={"LOCAL GAME", "BACK"}, [MAPS]={"BLOOD GULCH", "BACK"},
     [SETTINGS]={"CONTROLS SETUP", "MOUSE SETTINGS", "AUDIO SETTINGS", "RESTORE PORT SETTINGS", "BACK"},
     [MOUSE]={"MOUSE SENSITIVITY", "VERTICAL SENSITIVITY", "INVERT MOUSE", "BACK"},
     [AUDIO]={"MASTER VOLUME", "MUSIC VOLUME", "EFFECTS VOLUME", "BACK"},
-    [PROFILE]={"EDIT CONTROLS", "BACK"}, [CAMPAIGN]={"BACK"}, [QUIT]={"NO", "YES"}
+    [PROFILE]={"EDIT CONTROLS", "BACK"}, [CAMPAIGN]={"BACK"}
 };
 
 static void *asset(const char *root, const char *name, size_t *size)
@@ -152,6 +155,19 @@ static bool open_menu(struct menu *m, const char *root, bool smoke)
     m->logo = texture(m,root,"logo.png");
     m->buttons = texture(m,root,"buttons.png");
     m->font = texture(m,root,"text.png");
+    m->dialog = texture(m,root,"quit.png");
+    unsigned char *quit = asset(root,"quit.bin",&size);
+    if (!m->dialog || !quit || size != 20) {
+        SDL_free(quit);
+        fprintf(stderr,"Missing converted quit dialog\n");
+        return false;
+    }
+    m->shade = (SDL_Color){quit[0],quit[1],quit[2],quit[3]};
+    for (int i=0; i<2; i++) {
+        const unsigned char *p = quit+4+8*i;
+        m->prompts[i] = (SDL_FRect){content_u16le(p),content_u16le(p+2),content_u16le(p+4),content_u16le(p+6)};
+    }
+    SDL_free(quit);
     void *widths = asset(root,"widths.bin",&size);
     if (widths && size == sizeof(m->widths)) memcpy(m->widths,widths,size);
     SDL_free(widths);
@@ -247,6 +263,15 @@ static bool draw_menu(struct menu *m, const char *capture)
     if (m->page == HOME) {
         /* The Xbox logo occupies the first 640 columns of its padded 1024-wide bitmap. */
         SDL_RenderTexture(m->renderer,m->logo,&(SDL_FRect){0,0,640,256},&m->logo_rect);
+#ifdef CHUPA_BUILD
+        SDL_SetTextureAlphaMod(m->font,102);
+        text(m,CHUPA_BUILD,1064,646,.56f,true);
+        SDL_SetTextureAlphaMod(m->font,255);
+#endif
+    } else if (m->page == QUIT) {
+        SDL_SetRenderDrawColor(m->renderer,m->shade.r,m->shade.g,m->shade.b,m->shade.a);
+        SDL_RenderFillRect(m->renderer,NULL);
+        SDL_RenderTexture(m->renderer,m->dialog,NULL,NULL);
     } else {
         SDL_SetRenderDrawColor(m->renderer,0,9,25,168);
         SDL_RenderFillRect(m->renderer,&(SDL_FRect){180,45,920,578});
@@ -256,13 +281,13 @@ static bool draw_menu(struct menu *m, const char *capture)
         if (m->page == PROFILE) text(m,"LOCAL PLAYER",640,211,.68f,false);
         if (m->page == MAPS) text(m,"STANDALONE  /  LOCAL PRACTICE",640,213,.56f,false);
     }
-    for (int i=first(m); i<counts[m->page] && i<first(m)+9; i++)
+    for (int i=first(m); m->page != QUIT && i<counts[m->page] && i<first(m)+9; i++)
         draw_row(m,i,top(m)+(i-first(m))*(m->page == CONTROLS ? 48 : 60));
     const char *hint = "ARROWS   NAVIGATE          ENTER   SELECT          ESC   BACK";
     if (m->page == CONTROLS) hint = m->capture ? "PRESS A KEY OR MOUSE BUTTON       ESC   CANCEL" :
         "LEFT / RIGHT   SLOT       ENTER   BIND       DELETE   CLEAR       ESC   BACK";
     if (m->page == AUDIO || m->page == MOUSE) hint = "LEFT / RIGHT   ADJUST          ESC   BACK";
-    if (m->page != HOME) text(m,m->message ? m->message : hint,640,666,.52f,true);
+    if (m->page != HOME && m->page != QUIT) text(m,m->message ? m->message : hint,640,666,.52f,true);
     if (!m->audio) text(m,"AUDIO UNAVAILABLE",640,696,.46f,false);
     if (capture) {
         SDL_Surface *image = SDL_RenderReadPixels(m->renderer,NULL);
@@ -275,6 +300,8 @@ static bool draw_menu(struct menu *m, const char *capture)
 
 static void page(struct menu *m, enum screen screen, int row)
 {
+    if (m->page == HOME) m->home_row = m->row;
+    if (screen == HOME && m->page != HOME) row = m->home_row;
     m->page = screen;
     m->row = row;
     m->slot = 0;
@@ -331,7 +358,7 @@ static enum result choose(struct menu *m)
         break;
     case CONTROLS: m->capture = true; break;
     case AUDIO: case MOUSE: adjust(m,1); break;
-    case QUIT: if (m->row) return EXIT_APP; page(m,HOME,4); break;
+    case QUIT: return EXIT_APP;
     case CAMPAIGN: break;
     }
     return WAIT;
@@ -363,6 +390,13 @@ static enum result event(struct menu *m, const SDL_Event *ev)
         float x, y;
         if (!SDL_RenderCoordinatesFromWindow(m->renderer,click ? ev->button.x : ev->motion.x,
             click ? ev->button.y : ev->motion.y,&x,&y)) return ERROR_APP;
+        if (m->page == QUIT) {
+            SDL_FPoint cursor = {x,y};
+            if (!click || ev->button.button != SDL_BUTTON_LEFT) return WAIT;
+            if (SDL_PointInRectFloat(&cursor,&m->prompts[0])) back(m);
+            else if (SDL_PointInRectFloat(&cursor,&m->prompts[1])) return choose(m);
+            return WAIT;
+        }
         if (m->page == HOME) {
             SDL_FPoint point = {x,y};
             for (int row=0; row<counts[HOME]; row++) {
@@ -408,7 +442,7 @@ static enum result event(struct menu *m, const SDL_Event *ev)
         default: break;
         }
     }
-    if (step) {
+    if (step && m->page != QUIT) {
         m->row = (m->row+counts[m->page]+step)%counts[m->page];
         sound_play(MENU_CURSOR);
     }
@@ -422,6 +456,10 @@ static enum result navigate(struct menu *m, bool smoke)
         if (m->destinations[m->row] != CAMPAIGN || !ring_frame(m,m->end_ms-1) ||
             m->frame != m->frames-1 || !ring_frame(m,m->end_ms) ||
             m->times[m->frame] > m->end_ms-m->loop_ms) return ERROR_APP;
+        back(m);
+        if (m->page != QUIT || !draw_menu(m,getenv("CHUPA_QUIT_CAPTURE"))) return ERROR_APP;
+        back(m);
+        if (m->page != HOME || m->row != 0) return ERROR_APP;
         /* Exercise pointer selection and rebinding without touching the user's settings. */
         int old = prefs.bind[0][0];
         SDL_Event click = {.button={.type=SDL_EVENT_MOUSE_BUTTON_DOWN,.button=SDL_BUTTON_LEFT}};
@@ -434,6 +472,7 @@ static enum result navigate(struct menu *m, bool smoke)
         prefs.bind[0][0] = old;
         m->dirty = false;
         page(m,HOME,0);
+        m->row = 0;
         const SDL_Scancode route[] = {SDL_SCANCODE_DOWN, SDL_SCANCODE_DOWN, SDL_SCANCODE_DOWN, SDL_SCANCODE_RETURN,
             SDL_SCANCODE_RETURN, SDL_SCANCODE_ESCAPE, SDL_SCANCODE_DOWN, SDL_SCANCODE_DOWN,
             SDL_SCANCODE_RETURN, SDL_SCANCODE_ESCAPE, SDL_SCANCODE_ESCAPE, SDL_SCANCODE_UP,
