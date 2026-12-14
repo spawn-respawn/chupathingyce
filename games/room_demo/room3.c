@@ -1,5 +1,6 @@
 #include "room3.h"
-#include "controls.h"
+#include "../halo_chupa/controls.h"
+#include <SDL3/SDL.h>
 #include "viewer.h"
 #include "room_asset.h"
 #include "platform/glb.h"

@@ -1,4 +1,5 @@
 #include "controls.h"
+#include "../../port/linux/src/halo_controls.h"
 #include "../../port/third_party/tomlc17/tomlc17.h"
 #include <math.h>
 #include <stdio.h>
@@ -13,6 +14,11 @@ struct preferences prefs;
 static struct preferences base;
 static char overrides[4096];
 static bool initialized;
+
+void controls_restore(void)
+{
+    prefs = base;
+}
 
 const char *binding_name(int code)
 {
@@ -54,7 +60,14 @@ static void apply(toml_datum_t table, bool environment)
         toml_datum_t d = toml_seek(table,path);
         const char *s = environment ? getenv(SDL_strupr(name)) : NULL;
         if (!s && d.type == TOML_STRING) s = d.u.s;
-        if (s) halo_binding_read(s,prefs.bind[i],path,NULL);
+        if (!s) continue;
+        halo_binding_read(s,prefs.bind[i],path,NULL);
+        /* The port treats comma-separated names as a compact list. Keep an
+         * explicitly empty primary slot in the viewer's two-column editor. */
+        if (s[0] == ',' && prefs.bind[i][1] < 0) {
+            prefs.bind[i][1] = prefs.bind[i][0];
+            prefs.bind[i][0] = -1;
+        }
     }
     prefs.sensitivity = setting(table,"input.mouse_sensitivity",environment ? "HALO_MOUSE_SENSITIVITY" : NULL,prefs.sensitivity,100);
     if (!prefs.sensitivity) prefs.sensitivity = 1;
@@ -86,6 +99,7 @@ void controls_load(void)
     prefs = (struct preferences){.sensitivity=1,.volume=1,.music=1,.effects=1};
     for (int i=0; i<ACTION_COUNT; i++)
         halo_binding_read(actions[i].initial,prefs.bind[i],actions[i].setting,NULL);
+    base = prefs;
     const char *root = getenv("HALO_SAVE_ROOT"), *home = getenv("HOME");
     char path[4096];
     if (!root || !*root) {
@@ -112,7 +126,7 @@ void controls_load(void)
 /* Only store differences. Never rewrite the port's original config.toml. */
 bool controls_save(void)
 {
-    char temp[4120];
+    char temp[sizeof(overrides)+8];
     if (!*overrides) return false;
     snprintf(temp,sizeof(temp),"%s.tmp",overrides);
     FILE *file = fopen(temp,"wb");
