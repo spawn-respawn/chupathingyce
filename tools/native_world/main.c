@@ -1,5 +1,6 @@
 #include "../../engine/platform/world_catalog.h"
 #include "../../engine/physics/ground.h"
+#include "../../engine/physics/bsp_query.h"
 #include <math.h>
 #include <stdio.h>
 #include <stdlib.h>
@@ -7,7 +8,16 @@
 static bool inspect(void *context, const struct world_resource *r)
 {
     printf("%s: %zu bytes\n", r->id, r->size);
-    return r->kind != WORLD_CBSP || !context || ground_query(r->data, r->size, context);
+    if (r->kind != WORLD_CBSP) return true;
+    struct bsp_view bsp;
+    if (!bsp_open(&bsp, r->data, r->size)) return false;
+    if (!context) return true;
+    struct ground_probe *p = context;
+    struct bsp_hit hit;
+    struct bsp_point start = {p->x,p->y,p->z};
+    if (!bsp_raycast(&bsp,start,(struct bsp_point){0,0,-1},4096,&hit)) return false;
+    if (hit.hit) printf("ray z=%.6f candidates=%u\n",p->z-4096*hit.fraction,hit.tested);
+    return ground_query(r->data, r->size, p);
 }
 
 int main(int argc, char **argv)
