@@ -2481,11 +2481,10 @@ void actor_customize_unit(
 
 	if (actor_variant_definition->items.equipment_reference.index != NONE)
 	{
-		struct equipment_definition *equipment_definition = equipment_definition_get(
-			actor_variant_definition->items.equipment_reference.index);
-
-		if (equipment_definition->equipment.powerup_type == _equipment_powerup_none ||
-			equipment_definition->equipment.powerup_type == _equipment_powerup_grenade)
+		struct equipment_values pickup;
+		if (!equipment_read(actor_variant_definition->items.equipment_reference.index, &pickup) ||
+			pickup.powerup_type == _equipment_powerup_none ||
+			pickup.powerup_type == _equipment_powerup_grenade)
 		{
 			error(
 				_error_silent,

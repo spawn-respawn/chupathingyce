@@ -229,9 +229,6 @@ symbols in this file:
 
 #include "cseries.h"
 #include "mcc_player.h"
-#ifdef CHUPA_SHELL
-#include "chupa_library.h"
-#endif
 #include "cseries/errors.h"
 #include "cseries/profile.h"
 #include "ai/ai.h"
@@ -1643,6 +1640,7 @@ void network_player_show_pickup(
 {
 	struct player_datum *player = player_get(player_index);
 	boolean tag_index_is_group(long tag_index, long group_tag);
+	struct equipment_values pickup;
 
 	if (player->local_player_index == NONE)
 		return;
@@ -1671,28 +1669,30 @@ void network_player_show_pickup(
 		}
 		break;
 	case _network_pickup_grenade:
-		if (tag_index_is_group(definition_index, EQUIPMENT_DEFINITION_TAG))
+		if (equipment_read_network(definition_index, &pickup))
 		{
 			hud_picked_up_grenade(player->local_player_index, definition_index);
-			equipment_definition_handle_pickup(definition_index);
+			if (pickup.pickup_sound != NONE)
+				unspatialized_impulse_sound_new(pickup.pickup_sound, 1.f);
 		}
 		break;
 	case _network_pickup_equipment:
-		if (tag_index_is_group(definition_index, EQUIPMENT_DEFINITION_TAG))
+		if (equipment_read_network(definition_index, &pickup))
 			hud_picked_up_powerup(player->local_player_index, definition_index);
 		break;
 	case _network_pickup_powerup:
-		if (tag_index_is_group(definition_index, EQUIPMENT_DEFINITION_TAG))
+		if (equipment_read_network(definition_index, &pickup))
 		{
 			/* (as player_handle_powerup_equipment shows its player) */
-			switch (equipment_definition_get(definition_index)->equipment.powerup_type)
+			switch (pickup.powerup_type)
 			{
 			case _equipment_powerup_overshield: player_over_shield_screen_effect(player_index); break;
 			case _equipment_powerup_health: player_health_pack_screen_effect(player_index); break;
 			case _equipment_powerup_active_camouflage: player_active_camo_screen_effect(player_index); break;
 			}
 			hud_picked_up_powerup(player->local_player_index, definition_index);
-			equipment_definition_handle_pickup(definition_index);
+			if (pickup.pickup_sound != NONE)
+				unspatialized_impulse_sound_new(pickup.pickup_sound, 1.f);
 		}
 		break;
 	}
@@ -4120,8 +4120,7 @@ static void player_examine_nearby_item(
 	struct unit_datum *unit;
 	struct item_datum *item;
 	struct item_datum *equipment;
-	struct equipment_definition *equipment_definition;
-	struct equipment_definition *current_equipment_definition;
+	struct equipment_values pickup;
 	long current_equipment_index;
 
 	player = player_get(player_index);
@@ -4166,20 +4165,21 @@ static void player_examine_nearby_item(
 	}
 
 	equipment = equipment_try_and_get(item_index);
-	if (equipment)
+	if (equipment && equipment_read(equipment->definition_index, &pickup))
 	{
-		equipment_definition = equipment_definition_get(equipment->definition_index);
-		if (equipment_definition->equipment.powerup_type == _equipment_powerup_grenade)
+		if (pickup.powerup_type == _equipment_powerup_grenade)
 		{
+			/* A successful pickup deletes the object. */
+			long definition_index = equipment->definition_index;
 			if (players_decide_pickups() && unit_add_grenade_to_inventory(player->unit_index, item_index))
 			{
 				hud_picked_up_grenade(
 					player->local_player_index,
-					equipment->definition_index);
-				player_network_picked_up(player, player_index, _network_pickup_grenade, equipment->definition_index, 0);
+					definition_index);
+				player_network_picked_up(player, player_index, _network_pickup_grenade, definition_index, 0);
 			}
 		}
-		else if (equipment_definition->equipment.powerup_type != _equipment_powerup_none)
+		else if (pickup.powerup_type != _equipment_powerup_none)
 		{
 			current_equipment_index = unit_get_current_equipment(player->unit_index);
 			if (current_equipment_index == NONE)
@@ -4189,23 +4189,9 @@ static void player_examine_nearby_item(
 			}
 			else
 			{
-				/* BUG (original): January code and the HCEA disassembly both
-				 * re-fetch the current equipment but then use the nearby
-				 * equipment's definition again. A corrected build should pass
-				 * equipment_get(current_equipment_index)->definition_index to
-				 * equipment_definition_get below. */
+				/* Original compares the nearby definition to itself, so never
+				 * offers a swap. Keep its held-object validation. */
 				equipment_get(current_equipment_index);
-				current_equipment_definition =
-					equipment_definition_get(equipment->definition_index);
-				if (equipment_definition->equipment.powerup_type !=
-					current_equipment_definition->equipment.powerup_type)
-				{
-					player_set_action_result(
-						player_index,
-						_player_action_result_swap_for_powerup,
-						item_index,
-						NONE);
-				}
 			}
 		}
 	}
@@ -4341,28 +4327,18 @@ static void player_handle_powerup_equipment(
 {
 	struct player_datum *player;
 	struct item_datum *equipment;
-#ifdef CHUPA_SHELL
-	struct chupa_equipment_info powerup;
-#else
-	struct equipment_definition *equipment_definition;
-#endif
+	struct equipment_values powerup;
 	short powerup_type;
 	short duration;
 	long powerup_index;
 
 	player = player_get(player_index);
 	equipment = equipment_get(equipment_index);
-#ifdef CHUPA_SHELL
-	if (!chupa_equipment_info(DATUM_INDEX_TO_ABSOLUTE_INDEX(equipment->definition_index), &powerup) ||
-		powerup.duration_seconds <= 0.f || powerup.duration_seconds * 30.f >= 32768.f)
+	if (!equipment_read(equipment->definition_index, &powerup) ||
+		powerup.powerup_time <= 0.f || powerup.powerup_time * 30.f >= 32768.f)
 		return;
-	duration = (short)(powerup.duration_seconds * 30.f);
-	powerup_type = (short)powerup.powerup_type;
-#else
-	equipment_definition = equipment_definition_get(equipment->definition_index);
-	duration = (short)(equipment_definition->equipment.powerup_time * 30.f);
-	powerup_type = equipment_definition->equipment.powerup_type;
-#endif
+	duration = (short)(powerup.powerup_time * 30.f);
+	powerup_type = powerup.powerup_type;
 	if (duration <= 0)
 		return;
 

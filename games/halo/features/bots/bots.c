@@ -2649,12 +2649,12 @@ static boolean bot_wants_powerup(struct bot *bot, long equipment_index)
 {
 	struct item_datum *item = equipment_try_and_get(equipment_index);
 	struct unit_datum *unit = bot_living_unit(bot->unit_index);
-	struct equipment_definition *definition;
+	struct equipment_values pickup;
 
 	if (!item || !unit || item->object.parent_object_index != NONE)
 		return FALSE;
-	definition = equipment_definition_get(item->definition_index);
-	switch (definition->equipment.powerup_type)
+	if (!equipment_read(item->definition_index, &pickup)) return FALSE;
+	switch (pickup.powerup_type)
 	{
 	case _equipment_powerup_overshield:
 	case _equipment_powerup_active_camouflage:

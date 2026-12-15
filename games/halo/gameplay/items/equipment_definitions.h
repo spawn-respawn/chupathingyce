@@ -50,7 +50,17 @@ struct equipment_definition
 	struct _equipment_definition equipment;
 };
 
-/* ---------- prototypes/EXAMPLE.C */
+/* Copy the gameplay values; never expose a tag pointer to pickup logic. */
+struct equipment_values
+{
+	short powerup_type;
+	short grenade_type;
+	real powerup_time;
+	long pickup_sound;
+};
+
+boolean equipment_read(long index, struct equipment_values *out);
+boolean equipment_read_network(long index, struct equipment_values *out);
 
 /* ---------- globals */
 

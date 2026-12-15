@@ -2235,13 +2235,13 @@ boolean unit_add_grenade_to_inventory(
 {
 	if (mcc_grenades_active()) return mcc_grenades_pickup(unit_index, equipment_index);
 	struct item_datum *equipment = equipment_get(equipment_index);
-	struct equipment_definition *equipment_definition =
-		equipment_definition_get(equipment->definition_index);
+	struct equipment_values pickup;
+	if (!equipment_read(equipment->definition_index, &pickup)) return FALSE;
 	struct unit_datum *unit = unit_get(unit_index);
-	struct game_globals_grenade *grenade = TAG_BLOCK_GET_ELEMENT(
+	struct game_globals_grenade *grenade = VALID_INDEX(pickup.grenade_type, NUMBER_OF_UNIT_GRENADE_TYPES) ? TAG_BLOCK_GET_ELEMENT(
 		&scenario_get_game_globals()->grenades,
-		equipment_definition->equipment.grenade_type,
-		struct game_globals_grenade);
+		pickup.grenade_type,
+		struct game_globals_grenade) : NULL;
 	long local_player_index;
 	boolean result = FALSE;
 	static boolean grenade_type_reported = FALSE;
@@ -2249,22 +2249,22 @@ boolean unit_add_grenade_to_inventory(
 	match_assert(
 		"c:\\halo\\SOURCE\\units\\units.c",
 		7282,
-		equipment_definition->equipment.powerup_type==_equipment_powerup_grenade);
+		pickup.powerup_type==_equipment_powerup_grenade);
 
 	/* port: only the types a unit carries (a map's type) */
-	if (!VALID_INDEX(equipment_definition->equipment.grenade_type, NUMBER_OF_UNIT_GRENADE_TYPES) &&
+	if (!VALID_INDEX(pickup.grenade_type, NUMBER_OF_UNIT_GRENADE_TYPES) &&
 		!grenade_type_reported)
 	{
 		grenade_type_reported = TRUE;
-		error(_error_silent, "### ERROR %s has grenade type %d; it can't be picked up",
-			tag_get_name(equipment->definition_index), equipment_definition->equipment.grenade_type);
+		error(_error_silent, "### ERROR equipment %08lx has grenade type %d; it can't be picked up",
+			(unsigned long)equipment->definition_index, pickup.grenade_type);
 	}
 	if (grenade &&
-		VALID_INDEX(equipment_definition->equipment.grenade_type, NUMBER_OF_UNIT_GRENADE_TYPES) &&
-		unit->unit.grenade_counts[equipment_definition->equipment.grenade_type] <
+		VALID_INDEX(pickup.grenade_type, NUMBER_OF_UNIT_GRENADE_TYPES) &&
+		unit->unit.grenade_counts[pickup.grenade_type] <
 			grenade->maximum_count)
 	{
-		++unit->unit.grenade_counts[equipment_definition->equipment.grenade_type];
+		++unit->unit.grenade_counts[pickup.grenade_type];
 
 		if (player_index_from_unit_index(unit_index)==NONE)
 		{
@@ -2294,8 +2294,8 @@ boolean unit_add_equipment_to_inventory(
 	short replace)
 {
 	struct item_datum *equipment = equipment_get(equipment_index);
-	struct equipment_definition *equipment_definition =
-		equipment_definition_get(equipment->definition_index);
+	struct equipment_values pickup;
+	if (!equipment_read(equipment->definition_index, &pickup)) return FALSE;
 	struct unit_datum *unit = unit_get(unit_index);
 	long local_player_index;
 	boolean result = FALSE;
@@ -2303,11 +2303,11 @@ boolean unit_add_equipment_to_inventory(
 	match_assert(
 		"c:\\halo\\SOURCE\\units\\units.c",
 		7329,
-		equipment_definition->equipment.powerup_type!=_equipment_powerup_none);
+		pickup.powerup_type!=_equipment_powerup_none);
 	match_assert(
 		"c:\\halo\\SOURCE\\units\\units.c",
 		7330,
-		equipment_definition->equipment.powerup_type!=_equipment_powerup_grenade);
+		pickup.powerup_type!=_equipment_powerup_grenade);
 
 	if (unit->unit.equipment_object_index!=NONE && replace==TRUE)
 	{
