@@ -13,7 +13,15 @@ struct bsp_hit {
     int material;
 };
 struct bsp_table { const unsigned char *bytes; uint32_t count; };
-struct bsp_view { struct bsp_table table[9]; };
+enum { BSP_TABLE_COUNT = 9, BSP_HEADER_BYTES = 8 + 4*BSP_TABLE_COUNT };
+struct bsp_view { struct bsp_table table[BSP_TABLE_COUNT]; };
+
+/* CBSP v1 rows: nodes, planes, leaves, references, 2D nodes, surfaces,
+ * edges, vertices, materials. Out-of-range table indices return zero. */
+size_t bsp_table_stride(unsigned table);
+/* The caller supplies bounded tables. Check numeric fields and cross-table
+ * indices; cycles are still bounded by the traversal budget. */
+bool bsp_tables_valid(const struct bsp_view *view);
 
 /* The immutable backing bytes must outlive the view. Source axes, Z up.
  * False means malformed data or exhaustion of a bounded traversal, not a miss.
