@@ -188,14 +188,17 @@ It checks nonzero draws and vehicle bindings across ticks and compares the Metal
 view position against a same-tick simulation camera sample.
 
 Start a local Blood Gulch match using the usual game setup. The native game
-retains input, physics, networking, audio and the underlying OpenGL frame.
-A Metal view in the same window uses the final single-player camera, 30 Hz
-simulation time and live vehicle transforms. It closes on pause, console,
-cinematics, map changes or a load/draw failure. Without `CHUPA_LIVE_LEVELS`
+retains input, physics, networking and audio. A Metal view in the same window
+uses the final single-player camera, 30 Hz simulation time and live vehicle
+transforms. Successful Metal frames skip both OpenGL rendering and presentation.
+OpenGL remains available for menus, pause, console, cinematics, unsupported
+maps, in-game screenshots, movie recording and renderer regression runs.
+A live load or draw failure falls back to OpenGL in the same frame and disables
+live rendering for the rest of the process. Without `CHUPA_LIVE_LEVELS`
 the game stays on its usual path. This is not a complete renderer replacement:
 no live bipeds, HUD, pickups, first-person models, vehicle articulation, camera
-roll or split screen. Both renderers still do work. The smoke test runs an
-isolated solo game and checks multiple simulation ticks and vehicle bindings.
+roll or split screen. The converted shell tests also trace OpenGL presentation
+to detect duplicate frames and check fallback with a missing live scene.
 
 ## Earlier static measurements
 
