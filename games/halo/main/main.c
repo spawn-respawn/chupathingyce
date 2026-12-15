@@ -2577,7 +2577,36 @@ void main_roll_credits(
 extern void chupa_live_close(void);
 extern int chupa_live_begin(const char *map);
 extern void chupa_live_vehicle(int tag, float x, float y, float z, float a, float b, float c,
-	float u, float v, float w, float scale);
+	float u, float v, float w, float scale, const float nodes[][16], int count);
+
+/* Copy the interpolated world joints, not guest pointers or Xbox structs.
+ * glTF local axes are forward, up, -left. The level swaps world X/Y. */
+static void submit_live_vehicle(long index, const struct object_datum *object)
+{
+	real_point3d p;
+	real_vector3d forward, up;
+	object_get_origin(index, &p);
+	object_get_orientation(index, &forward, &up);
+	float nodes[60][16];
+	int count = object->object.node_matrices.size / sizeof(real_matrix4x3);
+	if (count > 60) count = 0;
+	const real_matrix4x3 *matrices = count ? object_get_node_matrices(index) : NULL;
+	if (!matrices) count = 0;
+	for (int i = 0; i < count; i++)
+	{
+		const real_matrix4x3 *m = &matrices[i];
+		const float s = m->scale;
+		const float joint[16] = {
+			m->forward.j*s, m->forward.i*s, m->forward.k*s, 0,
+			m->up.j*s, m->up.i*s, m->up.k*s, 0,
+			-m->left.j*s, -m->left.i*s, -m->left.k*s, 0,
+			(m->position.y-p.y)*3.048f, (m->position.x-p.x)*3.048f, (m->position.z-p.z)*3.048f, 1};
+		memcpy(nodes[i], joint, sizeof(joint));
+	}
+	chupa_live_vehicle(DATUM_INDEX_TO_ABSOLUTE_INDEX(object->definition_index),
+		p.x, p.y, p.z, forward.i, forward.j, forward.k, up.i, up.j, up.k, object->object.scale, nodes, count);
+}
+
 extern int chupa_live_view(float x, float y, float z,
 	float i, float j, float k, float fov, float near_z, float far_z, int tick);
 #endif
@@ -4454,14 +4483,7 @@ static boolean main_game_render(
 		struct object_datum *object;
 		object_iterator_new(&iterator, _object_mask_vehicle, 0);
 		while ((object = object_iterator_next(&iterator)) != NULL)
-		{
-			real_point3d p;
-			real_vector3d forward, up;
-			object_get_origin(iterator.index, &p);
-			object_get_orientation(iterator.index, &forward, &up);
-			chupa_live_vehicle(DATUM_INDEX_TO_ABSOLUTE_INDEX(object->definition_index),
-				p.x, p.y, p.z, forward.i, forward.j, forward.k, up.i, up.j, up.k, object->object.scale);
-		}
+			submit_live_vehicle(iterator.index, object);
 		presented = chupa_live_view(c->position.x, c->position.y, c->position.z,
 			c->forward.i, c->forward.j, c->forward.k, c->vertical_field_of_view,
 			c->z_near, c->z_far, game_time_get());

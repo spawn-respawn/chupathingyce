@@ -167,8 +167,14 @@ CHUPA_REFERENCE=build/halo-assets/gl-new .venv/bin/python -m unittest tools.test
 
 Use your matching map library and game data. The separate live export includes
 a `CHUPA_bindings_1` stream of (definition index, first instance, count) float
-triples. Eight rigid slots per vehicle type share geometry; unused slots are
-hidden from both color and shadow passes. Do not use it as a static reference.
+triples. Eight independently posed slots per vehicle type share geometry.
+New `--live` exports retain joint weights and inverse bind matrices. The
+`CHUPA_rigs_1` triples (definition index, first joint, count) partition a single
+palette of up to 60 joints. The simulation supplies interpolated absolute joints;
+the GLB hierarchy only establishes palette order. Each occupied slot has its own
+skin matrices. Older live exports and mismatched runtime joint counts use rigid
+transforms. Export into a fresh directory to enable articulation. Do not use
+this GLB as a static reference.
 
 ```sh
 .venv/bin/python tools/halo_levels.py build/halo-assets/v3 build/p1-live-levels --names bloodgulch --live
@@ -185,7 +191,8 @@ CHUPA_LIVE_LEVELS="$PWD/build/p1-live-levels" HALO_RENDERER=gl build/macos/chupa
 For an interactive converted-only run, use `CHUPA_LIVE_LEVELS="$PWD/build/p1-live-levels" HALO_RENDERER=gl build/chupa`.
 The converted shell test copies only the banks and live GLB into temporary storage.
 It checks nonzero draws and vehicle bindings across ticks and compares the Metal
-view position against a same-tick simulation camera sample.
+view position against a same-tick simulation camera sample. For skinned exports
+it also checks posed vehicle counts and skinned color draws.
 
 Start a local Blood Gulch match using the usual game setup. The native game
 retains input, physics, networking and audio. A Metal view in the same window
@@ -196,7 +203,7 @@ maps, in-game screenshots, movie recording and renderer regression runs.
 A live load or draw failure falls back to OpenGL in the same frame and disables
 live rendering for the rest of the process. Without `CHUPA_LIVE_LEVELS`
 the game stays on its usual path. This is not a complete renderer replacement:
-no live bipeds, HUD, pickups, first-person models, vehicle articulation, camera
+no live bipeds, HUD, pickups, first-person models, skinned shadows, camera
 roll or split screen. The converted shell tests also trace OpenGL presentation
 to detect duplicate frames and check fallback with a missing live scene.
 

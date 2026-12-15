@@ -307,24 +307,36 @@ class Section:
         return self.out.finish()
 
     def add_vehicle_slots(self, cache):
-        """Reserve eight rigid placements per vehicle definition, sharing each mesh."""
+        """Reserve eight independently posed placements per shared vehicle mesh."""
         doc = self.out.doc
         first = sum(len(doc['meshes'][node['mesh']]['primitives'])
                     for node in doc['nodes'] if 'mesh' in node)
-        slots = []
+        slots, rigs, palette = [], [], []
         for tag, (kind, name, offset) in enumerate(cache.tags):
             if kind != 'vehi':
                 continue
             model = cache.u32(offset+52) & 65535
             if model == 65535:
                 continue
-            mesh, _ = halo_world.add_mesh(self, model, cache)
+            base = len(palette)
+            mesh, _ = halo_world.add_mesh(self, model, cache, palette=palette)
+            rigs.append([tag, base, len(palette) - base])
             count = len(doc['meshes'][mesh]['primitives'])
             for _ in range(8):
-                node = self.out.add('nodes', {'name': name, 'mesh': mesh})
+                node = self.out.add('nodes', {'name': name, 'mesh': mesh, 'skin': 0})
                 doc['scenes'][0]['nodes'].append(node)
                 slots.append([tag, first, count])
                 first += count
+        if palette:
+            joints = [self.out.add('nodes', {'name': f'live-{i}'}) for i in range(len(palette))]
+            # glTF requires a common root. Live matrices are absolute, so the
+            # identity hierarchy only defines stable palette order.
+            if len(joints) > 1:
+                doc['nodes'][joints[0]]['children'] = joints[1:]
+            doc['scenes'][0]['nodes'].append(joints[0])
+            self.out.add('skins', {'joints': joints, 'inverseBindMatrices': self.out.accessor(palette, 'MAT4')})
+            halo_world.stream(self.out, 'rigs', rigs)
+            self.stats['liveJoints'] = len(joints)
         halo_world.stream(self.out, 'bindings', slots)
         return len(slots)
 
