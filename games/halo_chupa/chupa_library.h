@@ -1,7 +1,7 @@
 /* Boundary shared by the host ABI and the port's 32-bit game types. */
 #ifndef CHUPA_LIBRARY_H
 #define CHUPA_LIBRARY_H
-#include <stdint.h>
+#include <stdint.h> /* IWYU pragma: keep - fixed-width public ABI */
 struct chupa_level {
     char build[32];
     unsigned int type, checksum, extent, tags_start, tags_size;
@@ -54,4 +54,13 @@ int chupa_rig_info(uint32_t tag, struct chupa_rig_info *out);
 int chupa_joint_info(uint32_t tag, uint32_t joint, struct chupa_joint_info *out);
 int chupa_clip_info(uint32_t tag, uint32_t clip, struct chupa_clip_info *out);
 int chupa_clip_read(uint32_t tag, uint32_t clip, uint32_t stream, void *out, uint32_t capacity);
+
+/* Scenario section order. bytes is the size of the portable CBSP v1 output,
+ * or zero for a section without collision. Counts follow CBSP table order. */
+struct chupa_bsp_info {
+    uint32_t tag, bytes, nodes, planes, leaves, references, nodes2d, surfaces, edges, vertices, materials;
+};
+uint32_t chupa_bsp_count(void);
+int chupa_bsp_info(uint32_t section, struct chupa_bsp_info *out);
+int chupa_bsp_read(uint32_t section, void *out, uint32_t capacity);
 #endif

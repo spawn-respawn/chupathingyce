@@ -72,6 +72,14 @@ copies one nonempty frame-info, defaults or frame stream into caller storage.
 These streams still use v5 encoding. The catalog checks their bounds but
 does not decode animation curves or replace the simulation's pose evaluator.
 
+`chupa_bsp_count()` enumerates scenario sections. `chupa_bsp_info(section, &info)`
+returns the structure tag slot, collision table counts and CBSP v1 byte size
+(zero if there is no collision block). `chupa_bsp_read(section, out, capacity)`
+produces a complete pointer-free CBSP in caller storage, using the same source
+axes and units as `tools/halo_collision.py`. Pass the result to `bsp_open`;
+keep the buffer alive while querying the view. No sidecar or reimport is needed.
+This does not switch the original simulation to Chupa's collision solver.
+
 The shell defaults to `chupa-content` beside the executable. Supply another directory as the first argument or set `CHUPA_CONTENT`. No map sources, JPEG capture, Python exporter or preview frontend are used during play. The port renders the UI scene, runs its camera script, plays the music, builds the widgets and handles input, settings and profile saves. The `hdmu.map` file in the save area is Halo's profile index, not a level. The optional startup movie requires a movie-enabled build and the player's own Bink file. Without it the original port goes to the title.
 
 ```sh

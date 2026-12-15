@@ -23,7 +23,9 @@ class ResourceCatalogs(unittest.TestCase):
             binary = Path(tmp)/'catalog'
             subprocess.run(['cc', '-std=gnu11', '-Wall', '-Wextra', '-Werror',
                             f'tools/tests/{kind}_catalog_test.c', f'games/halo_chupa/{kind}_catalog.c',
-                            'engine/assets/asset_source.c', '-o', binary], cwd=ROOT, check=True, timeout=30)
+                            'engine/assets/asset_source.c',
+                            *(['engine/physics/bsp_query.c', '-lm'] if kind == 'bsp' else []),
+                            '-o', binary], cwd=ROOT, check=True, timeout=30)
             subprocess.run([binary], check=True, timeout=10)
 
     def test_bitmap_ranges(self):
@@ -34,6 +36,9 @@ class ResourceCatalogs(unittest.TestCase):
 
     def test_model_rigs_and_clips(self):
         self.check_catalog('model')
+
+    def test_bsp_sections(self):
+        self.check_catalog('bsp')
 
 
 @unittest.skipUnless(os.getenv('CHUPA_TEST_MAPS') or os.getenv('CHUPA_TEST_BANKS'),
@@ -105,22 +110,27 @@ class ConvertedShell(unittest.TestCase):
         finally:
             path.write_bytes(data)
 
-    def check_invalid_catalog(self, kind, offset):
-        path = self.root/'ui/tags'
+    def check_invalid_catalog(self, kind, offset, bank='tags'):
+        slot = BANKS.index(bank)
+        path = self.root/'ui'/BANKS[slot]
         index = self.root/'ui/index'
-        tags, header = path.read_bytes(), index.read_bytes()
-        damaged = tags[:offset]+struct.pack('<I', 0xffffffff)+tags[offset+4:]
+        data, header = path.read_bytes(), index.read_bytes()
+        damaged = data[:offset]+struct.pack('<I', 0xffffffff)+data[offset+4:]
+        digest = 92 + 32*slot
         try:
             path.write_bytes(damaged)
-            index.write_bytes(header[:-32]+hashlib.sha256(damaged).digest())
+            index.write_bytes(header[:digest]+hashlib.sha256(damaged).digest()+header[digest+32:])
             result = subprocess.run([APP, '--smoke', self.root], cwd=self.root, env=self.env,
                                     timeout=15, check=False, capture_output=True, text=True)
             self.assertEqual(result.returncode, 1)
             self.assertIn(f'invalid {kind} catalog for ui', result.stderr)
             self.assertNotIn('loaded ui from verified resource banks', result.stderr)
         finally:
-            path.write_bytes(tags)
+            path.write_bytes(data)
             index.write_bytes(header)
+
+    def test_invalid_bsp_root_with_matching_hash(self):
+        self.check_invalid_catalog('BSP', 0, bank='structures')
 
     def test_invalid_bitmap_directory_with_matching_hash(self):
         self.check_invalid_catalog('bitmap', 12)

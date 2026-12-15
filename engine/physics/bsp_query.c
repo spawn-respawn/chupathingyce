@@ -45,38 +45,39 @@ bool bsp_tables_valid(const struct bsp_view *v)
 {
     if (!v) return false;
     const struct bsp_table *t = v->table;
-    for (unsigned i=0; i<BSP_TABLE_COUNT; i++) {
+    uint32_t i;
+    for (i=0; i<BSP_TABLE_COUNT; i++) {
         if (t[i].count && (!t[i].bytes || t[i].count > UINT32_MAX/stride[i])) return false;
     }
-    for (uint32_t i=0; i<t[NODE].count; i++) {
+    for (i=0; i<t[NODE].count; i++) {
         const unsigned char *p = row(v,NODE,i);
         if (content_u32le(p) >= t[PLANE].count ||
             !branch_valid(content_u32le(p+4),t[NODE].count,t[LEAF].count) ||
             !branch_valid(content_u32le(p+8),t[NODE].count,t[LEAF].count)) return false;
     }
-    for (uint32_t i=0; i<t[LEAF].count; i++) {
+    for (i=0; i<t[LEAF].count; i++) {
         const unsigned char *p = row(v,LEAF,i);
         uint32_t count = content_u16le(p+2);
         if (count > INT16_MAX || (count && !chupa_asset_range_valid(t[REF].count,content_u32le(p+4),count)))
             return false;
     }
-    for (uint32_t i=0; i<t[REF].count; i++) {
+    for (i=0; i<t[REF].count; i++) {
         const unsigned char *p = row(v,REF,i);
         if ((content_u32le(p) & ~TERMINAL) >= t[PLANE].count ||
             !branch_valid(content_u32le(p+4),t[TREE].count,t[FACE].count)) return false;
     }
-    for (uint32_t i=0; i<t[TREE].count; i++) {
+    for (i=0; i<t[TREE].count; i++) {
         const unsigned char *p = row(v,TREE,i);
         if (!branch_valid(content_u32le(p+12),t[TREE].count,t[FACE].count) ||
             !branch_valid(content_u32le(p+16),t[TREE].count,t[FACE].count)) return false;
     }
-    for (uint32_t i=0; i<t[FACE].count; i++) {
+    for (i=0; i<t[FACE].count; i++) {
         const unsigned char *p = row(v,FACE,i);
         uint16_t material = content_u16le(p+10);
         if ((content_u32le(p) & ~TERMINAL) >= t[PLANE].count || content_u32le(p+4) >= t[EDGE].count ||
             (material != UINT16_MAX && (material > INT16_MAX || material >= t[MAT].count))) return false;
     }
-    for (uint32_t i=0; i<t[EDGE].count; i++) {
+    for (i=0; i<t[EDGE].count; i++) {
         const unsigned char *p = row(v,EDGE,i);
         for (unsigned side=0; side<2; side++, p+=4) {
             uint32_t face = content_u32le(p+16);
@@ -84,7 +85,7 @@ bool bsp_tables_valid(const struct bsp_view *v)
                 (face != EMPTY && (face >= t[FACE].count || content_u32le(p+8) >= t[EDGE].count))) return false;
         }
     }
-    for (uint32_t i=0; i<t[VERT].count; i++) {
+    for (i=0; i<t[VERT].count; i++) {
         uint32_t edge = content_u32le(row(v,VERT,i)+12);
         if (edge != EMPTY && edge >= t[EDGE].count) return false;
     }
