@@ -190,6 +190,34 @@ class ConvertedShell(unittest.TestCase):
         self.assertNotIn('Chupa live: bloodgulch', after_failure)
 
     @unittest.skipUnless(os.getenv('CHUPA_TEST_LIVE_LEVELS'), 'requires --chupa-live and a live GLB')
+    def test_live_definition_mismatch(self):
+        levels = self.root/'mismatched'
+        levels.mkdir()
+        name = 'bloodgulch-00.glb'
+        data = bytearray((Path(os.environ['CHUPA_TEST_LIVE_LEVELS'])/name).read_bytes())
+        size = struct.unpack_from('<I', data, 12)[0]
+        views = json.loads(data[20:20+size])['bufferViews']
+        binary = 20+size+8
+        # Keep the slot and rig streams internally consistent, but refer to a
+        # definition that cannot be in the converted level's tag directory.
+        original = None
+        for view in views:
+            if view.get('name') not in ('CHUPA_bindings_1', 'CHUPA_rigs_1'):
+                continue
+            start = binary+view.get('byteOffset', 0)
+            for pos in range(start, start+view['byteLength'], 12):
+                tag = struct.unpack_from('<f', data, pos)[0]
+                if original is None:
+                    original = tag
+                if tag == original:
+                    struct.pack_into('<f', data, pos, 65535)
+        self.assertIsNotNone(original)
+        (levels/name).write_bytes(data)
+        log = self.local_game(CHUPA_LIVE_LEVELS=str(levels), CHUPA_LIVE_TRACE='1')
+        self.assertIn('Live binding does not match converted object 65535', log, log[-2000:])
+        self.assertIn('Chupa fallback: OpenGL presented', log.split('Chupa live disabled:', 1)[1])
+
+    @unittest.skipUnless(os.getenv('CHUPA_TEST_LIVE_LEVELS'), 'requires --chupa-live and a live GLB')
     def test_live_metal(self):
         levels = self.root/'live'
         levels.mkdir()

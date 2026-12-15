@@ -60,6 +60,13 @@ lookup, and MCC's alternate block semantics stay with the callers.
 - `audio/resample.h`: linear interpolation and Kaiser-windowed sinc weights;
   the mixer retains its filter presets, phase tables, and sample history.
 - `entities/handle.h`: slot/generation packing; Halo retains its datum storage.
+- `entities/snapshot.h`: a presentation snapshot contains a generation-aware
+  handle, a definition key and a world matrix, not simulation or GPU pointers.
+  `chupa_entity_bind` matches a complete frame against up to 256 caller-owned
+  presentation slots. Surviving identities keep their slots even if enumeration
+  order changes. Unsubmitted entities disappear. A rejected batch leaves the
+  previous bindings unchanged. The caller owns level resets and any parallel
+  pose data; this module does not own or advance the simulation.
 - `animation/pose.h`: validate a parent-first rig and immutable per-joint
   tracks with `chupa_clip_valid` before playback. Sample two looping or clamped
   players into a caller-owned pose. Translation and scale use linear interpolation;
