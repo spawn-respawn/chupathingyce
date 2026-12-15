@@ -113,7 +113,8 @@ void chupa_live_vehicle(int tag, float x, float y, float z, float a, float b, fl
 	}
 }
 
-void chupa_live_view(float x, float y, float z,
+/* A successful draw queues presentation; only failures need a legacy frame. */
+int chupa_live_view(float x, float y, float z,
 	float i, float j, float k, float fov, float near_z, float far_z, int tick)
 {
 	/* The level exporter swaps X/Y and converts world units to metres. */
@@ -124,9 +125,10 @@ void chupa_live_view(float x, float y, float z,
 		SDL_Log("Chupa live disabled: %s",SDL_GetError());
 		chupa_live_close();
 		failed = true;
-		return;
+		return 0;
 	}
 	if (opening || SDL_getenv("CHUPA_LIVE_TRACE"))
 		SDL_Log("Chupa live: bloodgulch tick=%d eye=%.3f,%.3f,%.3f draws=%zu vehicles=%zu",tick,
 			camera.eye.x,camera.eye.y,camera.eye.z,chupa_renderer3_stats(renderer).draws,vehicle_count);
+	return 1;
 }

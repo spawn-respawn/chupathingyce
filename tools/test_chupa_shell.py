@@ -98,6 +98,15 @@ class ConvertedShell(unittest.TestCase):
         self.local_game()
 
     @unittest.skipUnless(os.getenv('CHUPA_TEST_LIVE_LEVELS'), 'requires --chupa-live and a live GLB')
+    def test_live_metal_fallback(self):
+        missing = self.root/'missing-levels'
+        log = self.local_game(CHUPA_LIVE_LEVELS=str(missing), CHUPA_LIVE_TRACE='1')
+        self.assertEqual(log.count('Chupa live disabled:'), 1, log[-2000:])
+        after_failure = log.split('Chupa live disabled:', 1)[1]
+        self.assertIn('Chupa fallback: OpenGL presented tick=', after_failure)
+        self.assertNotIn('Chupa live: bloodgulch', after_failure)
+
+    @unittest.skipUnless(os.getenv('CHUPA_TEST_LIVE_LEVELS'), 'requires --chupa-live and a live GLB')
     def test_live_metal(self):
         levels = self.root/'live'
         levels.mkdir()
@@ -108,6 +117,8 @@ class ConvertedShell(unittest.TestCase):
         frames = dict(re.findall(r'Chupa live: bloodgulch tick=(\d+) eye=(\S+) '
                                  r'draws=[1-9]\d* vehicles=[1-9]\d*', log))
         self.assertGreater(len(frames), 1, log[-2000:])
+        live = log.split('Chupa live: bloodgulch', 1)[1]
+        self.assertNotIn('Chupa fallback: OpenGL presented', live, live[-2000:])
         cameras = dict(re.findall(r'network test: tick (\d+) .* local 0 camera \(([^)]+)\)', log))
         common = frames.keys() & cameras.keys()
         self.assertTrue(common, 'No rendered frame shared a tick with a simulation camera sample')

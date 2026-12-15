@@ -785,7 +785,7 @@ static void main_frame_rate_debug(
 
 static void main_new_map(
 	struct game_options *options);
-static void main_game_render(
+static boolean main_game_render(
 	double time_delta_since_tick_sec);
 
 /* ---------- globals */
@@ -2718,7 +2718,7 @@ extern void chupa_live_close(void);
 extern int chupa_live_begin(const char *map);
 extern void chupa_live_vehicle(int tag, float x, float y, float z, float a, float b, float c,
 	float u, float v, float w, float scale);
-extern void chupa_live_view(float x, float y, float z,
+extern int chupa_live_view(float x, float y, float z,
 	float i, float j, float k, float fov, float near_z, float far_z, int tick);
 #endif
 
@@ -4562,9 +4562,11 @@ void main_loop_of_death(
 	return;
 }
 
-static void main_game_render(
+/* Return whether the caller still needs to present the legacy frame. */
+static boolean main_game_render(
 	double time_delta_since_tick_sec)
 {
+	boolean presented = FALSE;
 	boolean force_single_screen;
 	long window_index;
 	struct render_window *window;
@@ -4667,26 +4669,10 @@ static void main_game_render(
 	MAIN_STAGE("render: set_window_camera_values");
 	set_window_camera_values(window, NULL);
 
-	if (global_screenshot_count.count <= 0)
-	{
-		MAIN_STAGE("render: render_frame");
-		render_frame(
-			global_screenshot_count.windows,
-			player_window_count + 1,
-			NULL,
-			NULL,
-			main_globals.movie,
-			(real)time_delta_since_tick_sec);
-	}
-	else
-	{
-		MAIN_STAGE("render: screenshot_render");
-		screenshot_render(global_screenshot_count.windows);
-	}
-
 #ifdef CHUPA_LIVE
 	/* Consume the final, interpolated player view; never advance a second simulation. */
-	if (player_window_count == 1 && !main_globals.main_menu_scenario_loaded &&
+	if (player_window_count == 1 && !force_single_screen && !main_globals.main_menu_scenario_loaded &&
+		global_screenshot_count.count <= 0 && !main_globals.movie && !halo_render_regression_enabled() &&
 		!game_time_get_paused() && !console_is_active() && !cinematic_in_progress() &&
 		chupa_live_begin(cache_file_loaded_map_name()))
 	{
@@ -4703,7 +4689,7 @@ static void main_game_render(
 			chupa_live_vehicle(DATUM_INDEX_TO_ABSOLUTE_INDEX(object->definition_index),
 				p.x, p.y, p.z, forward.i, forward.j, forward.k, up.i, up.j, up.k, object->object.scale);
 		}
-		chupa_live_view(c->position.x, c->position.y, c->position.z,
+		presented = chupa_live_view(c->position.x, c->position.y, c->position.z,
 			c->forward.i, c->forward.j, c->forward.k, c->vertical_field_of_view,
 			c->z_near, c->z_far, game_time_get());
 	}
@@ -4711,11 +4697,28 @@ static void main_game_render(
 		chupa_live_close();
 #endif
 
+	if (!presented && global_screenshot_count.count <= 0)
+	{
+		MAIN_STAGE("render: render_frame");
+		render_frame(
+			global_screenshot_count.windows,
+			player_window_count + 1,
+			NULL,
+			NULL,
+			main_globals.movie,
+			(real)time_delta_since_tick_sec);
+	}
+	else if (!presented)
+	{
+		MAIN_STAGE("render: screenshot_render");
+		screenshot_render(global_screenshot_count.windows);
+	}
+
 	MAIN_STAGE("render: collision_log_end_period");
 	collision_log_end_period();
 	MAIN_STAGE("render: unlock_global_random_seed");
 	unlock_global_random_seed();
-	return;
+	return !presented;
 }
 
 void main_loop(
@@ -5204,14 +5207,14 @@ void main_loop(
 					render_interpolation_frame_begin();
 					MAIN_STAGE("main_game_render");
 					HALO_PERF_BEGIN(_halo_perf_render);
-					main_game_render((double)main_globals.seconds_elapsed);
+					render_frame = main_game_render((double)main_globals.seconds_elapsed);
 					HALO_PERF_END(_halo_perf_render);
 					MAIN_STAGE("render_interpolation_frame_end");
 					render_interpolation_frame_end();
 					MAIN_STAGE("profile_render_end");
 #else
 					HALO_PERF_BEGIN(_halo_perf_render);
-					main_game_render((double)main_globals.seconds_elapsed);
+					render_frame = main_game_render((double)main_globals.seconds_elapsed);
 					HALO_PERF_END(_halo_perf_render);
 #endif
 					/* port: the lights the Light effects changed for the
@@ -5261,6 +5264,13 @@ void main_loop(
 				}
 #endif
 				main_present_frame();
+#ifdef CHUPA_LIVE
+				if (getenv("CHUPA_LIVE_TRACE") && !main_globals.main_menu_scenario_loaded && game_in_progress())
+				{
+					void platform_log(const char *format, ...);
+					platform_log("Chupa fallback: OpenGL presented tick=%ld", (long)game_time_get());
+				}
+#endif
 #if defined(__APPLE__) && !defined(HALO_SERVER) && !defined(HALO_CONSOLE)
 				regression_shot = FALSE;
 #endif
