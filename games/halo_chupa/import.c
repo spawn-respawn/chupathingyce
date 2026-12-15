@@ -14,9 +14,7 @@ struct source {
 
 static uint32_t word(const unsigned char *p)
 {
-    uint32_t v;
-    memcpy(&v,p,sizeof(v));
-    return v;
+    return content_u32le(p);
 }
 
 static bool unpack(struct source *src, FILE *file)
@@ -49,7 +47,6 @@ static bool unpack(struct source *src, FILE *file)
     if (memcmp(src->tags+32,"sgat",4)) return false;
     src->base = word(src->tags)-36;
     src->cursor = BANK_BASE;
-    memcpy(src->index.magic,"CHB1",4);
     memcpy(src->index.name,header+32,32);
     memcpy(src->index.build,header+64,32);
     src->index.type = word(header+96)&65535;
@@ -75,7 +72,7 @@ static bool append(struct source *src, struct writer *out, unsigned char *field,
         size > (uint32_t)(src->tags-src->data)-offset || size > BANK_LIMIT-src->cursor) return false;
     if (fwrite(src->data+offset,1,size,out->file) != size) return false;
     content_sha256_add(&out->hash,src->data+offset,size);
-    memcpy(field,&src->cursor,4);
+    bank_put_u32(field,src->cursor);
     src->cursor += size;
     return true;
 }
@@ -147,7 +144,9 @@ static bool convert(struct source *src, const char *root)
     snprintf(path,sizeof(path),"%s/%s/index",root,src->index.name);
     FILE *index = fopen(path,"wb");
     if (!index) return false;
-    bool ok = fwrite(&src->index,sizeof(src->index),1,index) == 1;
+    unsigned char encoded[BANK_INDEX_BYTES];
+    bank_index_encode(encoded,&src->index);
+    bool ok = fwrite(encoded,sizeof(encoded),1,index) == 1;
     return fclose(index) == 0 && ok;
 }
 
