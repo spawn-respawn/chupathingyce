@@ -183,6 +183,9 @@ symbols in this file:
 #include "cseries/cseries.h"
 #include "cseries/errors.h"
 #include "cache/cache_files.h"
+#ifdef CHUPA_SHELL
+#include "chupa_library.h"
+#endif
 #include "cache/cache_files_decompress_windows.h"
 #include "cache/texture_cache.h"
 #include "bink/bink_playback.h" /* port: bink_playback_stop_for_texture_cache */
@@ -1019,7 +1022,9 @@ void cache_files_dispose(
 void cache_files_precache_set_priority(
 	boolean blocking)
 {
+#ifndef CHUPA_SHELL
 	cache_copy_set_priority(blocking);
+#endif
 
 	return;
 }
@@ -1047,6 +1052,9 @@ boolean cache_files_precache_is_copying_map(
 boolean cache_files_precache_map_loaded(
 	const char *map_name)
 {
+#ifdef CHUPA_SHELL
+	return chupa_level_info(tag_name_strip_path(map_name), NULL);
+#endif
 	if (mcc_level_name(map_name))
 		return mcc_cache_available(map_name);
 	return cached_map_files_find_map(tag_name_strip_path(map_name)) != NONE;
@@ -1113,6 +1121,9 @@ boolean cache_files_map_loadable(
 	if (halo2_mode_refuses_map(map_name, reason, reason_size))
 		return FALSE;
 #endif
+#ifdef CHUPA_SHELL
+	return cache_files_precache_map_loaded(map_name);
+#endif
 	if (mcc_level_name(map_name))
 		return TRUE;
 	if (cache_files_precache_map_loaded(map_name))
@@ -1161,6 +1172,9 @@ boolean cache_files_precache_map_begin(
 {
 	const char *cache_map_name = tag_name_strip_path(map_name);
 
+#ifdef CHUPA_SHELL
+	return chupa_level_info(cache_map_name, NULL);
+#endif
 	if (mcc_level_name(map_name))
 		return mcc_cache_require(map_name, 0);
 	if (!cache_files_precache_map_loaded(map_name))
@@ -1340,6 +1354,12 @@ void cache_files_initialize(
 		"c:\\halo\\SOURCE\\cache\\cache_files_windows.c",
 		188,
 		cache_file_globals.requests);
+#ifdef CHUPA_SHELL
+	/* All bank reads complete inline. No DVD cache, language scan or worker. */
+	cache_file_globals.copying_to_map_file_index = NONE;
+	memset(cache_file_globals.requests, 0, MAXIMUM_SIMULTANEOUS_CACHE_REQUESTS * sizeof(struct cache_file_request));
+	return;
+#endif
 	cache_file_windows_thread_create();
 	cache_files_verify_language();
 	cache_files_open_cache_files();
@@ -1502,6 +1522,10 @@ void cache_file_block_until_not_busy(
 void cache_file_close(
 	void)
 {
+#ifdef CHUPA_SHELL
+	chupa_level_close();
+	return;
+#endif
 	if (cache_file_globals.open_map_file_index != NONE)
 	{
 		cache_requests_flush();
@@ -1544,6 +1568,25 @@ boolean cache_file_open(
 	const char *scenario_name,
 	struct cache_file_header *header)
 {
+#ifdef CHUPA_SHELL
+	struct chupa_level level;
+
+	if (!chupa_level_open(scenario_name, &level))
+		return FALSE;
+	/* The legacy tag validator consumes this metadata, never a file header. */
+	memset(header, 0, sizeof(*header));
+	header->header_signature = 'head';
+	header->footer_signature = 'foot';
+	header->version = 5;
+	header->file_length = level.extent;
+	header->tag_data_offset = level.tags_start;
+	header->tag_data_size = level.tags_size;
+	header->scenario_type = (short)level.type;
+	header->checksum = level.checksum;
+	memcpy(header->build, level.build, sizeof(header->build));
+	csstrncpy(header->name, scenario_name, sizeof(header->name));
+	return TRUE;
+#endif
 	short map_file_index = cached_map_files_find_map(scenario_name);
 
 	match_assert(
@@ -1602,6 +1645,10 @@ short cache_file_read(
 	short request_index;
 	struct cache_file_request *request;
 
+#ifdef CHUPA_SHELL
+	*completion_flag_reference = chupa_level_read(offset, size, buffer) ? TRUE : (boolean)_cache_file_read_failed;
+	return 0;
+#endif
 	/* port: an MCC map's reads are served at once, with no request of the
 	cache thread's (which could all be another map's still): a request index
 	that names none in flight */

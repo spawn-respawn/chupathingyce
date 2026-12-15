@@ -56,6 +56,9 @@ asks whether the map is in its family's folders (ui_map_list_family_present).
 #include "halo_join_reasons.h"
 #include "game_assets.h"
 #include "halo_ui_map_list.h"
+#ifdef CHUPA_SHELL
+#include "chupa_library.h"
+#endif
 #include "halomd_map_names.h"
 #include "mcc_maps.h"
 #ifdef HALO_GAME_BROWSER
@@ -2742,6 +2745,13 @@ void ui_map_list_refresh(
 			if (*cursor == '\\')
 				name = cursor + 1;
 		}
+#ifdef CHUPA_SHELL
+		if (!chupa_level_info(name, NULL))
+		{
+			pack_row[index] = FALSE;
+			continue;
+		}
+#endif
 		pack_row[index] = pack_menus && map_pack_present(pack_menus, name);
 		if (pack_row[index])
 		{

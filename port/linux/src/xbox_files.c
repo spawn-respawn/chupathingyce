@@ -19,12 +19,18 @@ game's log, d:\debug.txt (and debug.old.txt), is in logs/.
 */
 
 #include "platform.h"
+#ifdef CHUPA_SHELL
+#include "chupa_library.h"
+#include <strings.h>
+#endif
 #include "posix.h"
 #include "port_config.h"
 #include "port_folders.h"
 #include "save_folder.h"
 #include "steam_workshop.h"
+#ifdef HALO_ARK
 #include "ark_files.h"
+#endif
 #include "halo2_files.h"
 #include "mcc_local_package.h"
 #include "../game/content_map_header.h"
@@ -1906,6 +1912,11 @@ void platform_maps_folder_check(struct platform_maps_folder *maps)
 	platform_translate_path("d:\\maps", path, sizeof(path));
 	snprintf(maps->maps_folder, sizeof(maps->maps_folder), "%s%s", maps->root,
 		strncmp(path, root, strlen(root)) ? "/maps" : path + strlen(root));
+#ifdef CHUPA_SHELL
+	maps->ui_version = chupa_level_info("ui", NULL) ? XBOX_MAP_VERSION : 0;
+	maps->state = maps->ui_version ? _maps_folder_xbox : _maps_folder_no_ui;
+	return;
+#endif
 	platform_translate_path("d:\\maps\\ui.map", path, sizeof(path));
 	maps->ui_family = map_file_family(path, &maps->ui_version);
 	maps->stray_pc_maps = pc_maps_in("d:\\maps", TRUE, maps->stray_names, sizeof(maps->stray_names));
@@ -2096,6 +2107,15 @@ HANDLE WINAPI CreateFileA(LPCSTR file_name, DWORD desired_access, DWORD share_mo
 	(void)flags_and_attributes;
 	(void)template_file;
 
+#ifdef CHUPA_SHELL
+	/* Optional port features may probe other map families. Never fall back to a source file. */
+	{
+		const char *suffix = strrchr(file_name, '.');
+		/* hdmu.map is the original profile directory, not a level cache. */
+		if (suffix && !strcasecmp(suffix, ".map") && strcasecmp(file_name, "z:\\saved\\hdmu.map"))
+			return INVALID_HANDLE_VALUE;
+	}
+#endif
 	platform_translate_path(file_name, path, sizeof(path));
 	existed = posix_stat(path, &information) == 0;
 
