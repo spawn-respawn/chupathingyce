@@ -229,6 +229,9 @@ symbols in this file:
 
 #include "cseries.h"
 #include "mcc_player.h"
+#ifdef CHUPA_SHELL
+#include "chupa_library.h"
+#endif
 #include "cseries/errors.h"
 #include "cseries/profile.h"
 #include "ai/ai.h"
@@ -4338,19 +4341,31 @@ static void player_handle_powerup_equipment(
 {
 	struct player_datum *player;
 	struct item_datum *equipment;
+#ifdef CHUPA_SHELL
+	struct chupa_equipment_info powerup;
+#else
 	struct equipment_definition *equipment_definition;
+#endif
 	short powerup_type;
 	short duration;
 	long powerup_index;
 
 	player = player_get(player_index);
 	equipment = equipment_get(equipment_index);
+#ifdef CHUPA_SHELL
+	if (!chupa_equipment_info(DATUM_INDEX_TO_ABSOLUTE_INDEX(equipment->definition_index), &powerup) ||
+		powerup.duration_seconds <= 0.f || powerup.duration_seconds * 30.f >= 32768.f)
+		return;
+	duration = (short)(powerup.duration_seconds * 30.f);
+	powerup_type = (short)powerup.powerup_type;
+#else
 	equipment_definition = equipment_definition_get(equipment->definition_index);
 	duration = (short)(equipment_definition->equipment.powerup_time * 30.f);
+	powerup_type = equipment_definition->equipment.powerup_type;
+#endif
 	if (duration <= 0)
 		return;
 
-	powerup_type = equipment_definition->equipment.powerup_type;
 	if (powerup_type == _equipment_powerup_double_speed)
 	{
 		players_globals->double_speed_ticks += duration;

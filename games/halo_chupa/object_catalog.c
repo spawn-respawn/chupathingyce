@@ -6,6 +6,10 @@
 struct object_entry {
     uint32_t tag;
     struct chupa_object_info info;
+    union {
+        struct chupa_equipment_info equipment;
+        struct chupa_device_info device;
+    } detail;
 };
 static struct object_entry *entries;
 static uint32_t count;
@@ -49,6 +53,39 @@ static int decode(const struct v5_tags *tags, const unsigned char *entry, struct
            resource(tags,content_u32le(p+140),"syhp",&out->physics);
 }
 
+static int decode_detail(const struct v5_tags *tags, const unsigned char *entry, struct object_entry *record)
+{
+    uint32_t address = content_u32le(entry+20);
+    uint16_t type = record->info.type;
+    if (type == 3) {
+        /* Common object (380 bytes), item (396), then the equipment block. */
+        const unsigned char *p = v5_resolve(tags,address,800);
+        if (!p || memcmp(entry,"piqe",4)) return 0;
+        struct chupa_equipment_info *out = &record->detail.equipment;
+        out->powerup_type = content_u16le(p+776);
+        out->duration_seconds = v5_f32le(p+780);
+        return out->powerup_type < 7 && isfinite(out->duration_seconds) &&
+               resource(tags,content_u32le(p+796),"!dns",&out->pickup_sound);
+    }
+    if (type >= 7 && type <= 9) {
+        static const char *const classes[] = {"hcam","lrtc","ifil"};
+        const unsigned char *p = v5_resolve(tags,address,544);
+        if (!p || memcmp(entry,classes[type-7],4)) return 0;
+        p += 380;
+        struct chupa_device_info *out = &record->detail.device;
+        out->flags = content_u32le(p);
+        out->power_seconds = v5_f32le(p+4);
+        out->powered_seconds = v5_f32le(p+12);
+        out->depowered_seconds = v5_f32le(p+20);
+        out->delay_seconds = v5_f32le(p+132);
+        out->activation_radius = v5_f32le(p+160);
+        return isfinite(out->power_seconds) && isfinite(out->powered_seconds) &&
+               isfinite(out->depowered_seconds) && isfinite(out->delay_seconds) &&
+               isfinite(out->activation_radius);
+    }
+    return 1;
+}
+
 int object_catalog_open(const unsigned char *data, uint32_t bytes)
 {
     struct v5_tags tags;
@@ -62,7 +99,7 @@ int object_catalog_open(const unsigned char *data, uint32_t bytes)
     for (uint32_t i=0; i<tags.count; i++) {
         const unsigned char *entry = data+V5_HEADER+i*V5_ENTRY;
         if (!is_object(entry)) continue;
-        if (!decode(&tags,entry,&next[at].info)) {
+        if (!decode(&tags,entry,&next[at].info) || !decode_detail(&tags,entry,&next[at])) {
             free(next);
             return 0;
         }
@@ -80,18 +117,38 @@ void object_catalog_close(void)
     count = 0;
 }
 
-int chupa_object_info(uint32_t tag, struct chupa_object_info *out)
+static const struct object_entry *find_object(uint32_t tag)
 {
-    if (!out) return 0;
     uint32_t lo = 0, hi = count;
     while (lo < hi) {
         uint32_t mid = lo+(hi-lo)/2;
-        if (entries[mid].tag == tag) {
-            *out = entries[mid].info;
-            return 1;
-        }
+        if (entries[mid].tag == tag) return &entries[mid];
         if (entries[mid].tag < tag) lo = mid+1;
         else hi = mid;
     }
-    return 0;
+    return NULL;
+}
+
+int chupa_object_info(uint32_t tag, struct chupa_object_info *out)
+{
+    const struct object_entry *entry = find_object(tag);
+    if (!entry || !out) return 0;
+    *out = entry->info;
+    return 1;
+}
+
+int chupa_equipment_info(uint32_t tag, struct chupa_equipment_info *out)
+{
+    const struct object_entry *entry = find_object(tag);
+    if (!entry || !out || entry->info.type != 3) return 0;
+    *out = entry->detail.equipment;
+    return 1;
+}
+
+int chupa_device_info(uint32_t tag, struct chupa_device_info *out)
+{
+    const struct object_entry *entry = find_object(tag);
+    if (!entry || !out || entry->info.type < 7 || entry->info.type > 9) return 0;
+    *out = entry->detail.device;
+    return 1;
 }

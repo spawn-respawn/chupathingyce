@@ -29,6 +29,9 @@ symbols in this file:
 #include "cseries.h"
 
 #include "device_machines.h"
+#ifdef CHUPA_SHELL
+#include "chupa_library.h"
+#endif
 #include "game/game.h"
 #include "game/game_allegiance.h"
 #include "memory/data.h"
@@ -221,9 +224,15 @@ boolean machine_update(
 		real automatic_activation_radius;
 
 		activate = FALSE;
-		automatic_activation_radius = definition->device.automatic_activation_radius < _real_epsilon
-			? machine->object.bounding_sphere_radius
-			: definition->device.automatic_activation_radius;
+#ifdef CHUPA_SHELL
+		struct chupa_device_info device;
+		automatic_activation_radius = chupa_device_info(DATUM_INDEX_TO_ABSOLUTE_INDEX(machine->definition_index), &device)
+			? device.activation_radius : 0.f;
+#else
+		automatic_activation_radius = definition->device.automatic_activation_radius;
+#endif
+		if (automatic_activation_radius < _real_epsilon)
+			automatic_activation_radius = machine->object.bounding_sphere_radius;
 		object_count = objects_in_sphere(
 			_object_mask_biped,
 			_object_mask_biped,
