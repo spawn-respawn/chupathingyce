@@ -1,5 +1,7 @@
 #include "../../engine/render/submission3.h"
 #include <assert.h>
+#include <math.h>
+#include <string.h>
 
 int main(void)
 {
@@ -26,6 +28,9 @@ int main(void)
 		.textures=&texture, .texture_count=1, .primitives=primitives, .primitive_count=3,
 		.instances=instances, .instance_count=4, .streams[CHUPA_PLANES]={plane,1},
 	};
+	instances[0].world[15] = INFINITY;
+	assert(!chupa_submission3_create(&scene,NULL));
+	instances[0].world[15] = 1;
 	indices[5] = 4;
 	assert(!chupa_submission3_create(&scene,NULL));
 	indices[5] = 3;
@@ -54,10 +59,30 @@ int main(void)
 	assert(chupa_frame3_color(&frame,&packet) && packet.pass == CHUPA_PASS_BLEND);
 	assert(!chupa_frame3_color(&frame,&packet));
 	assert(frame.stats.draws == 2 && frame.stats.triangles == 2);
-	/* A live slot that disappeared must leave both passes, not just color. */
+	/* Move the previously culled instance into view without another upload. */
 	struct chupa_draw_pose overrides[4] = {0};
 	for (size_t i = 0; i < 4; i++) overrides[i].hidden = true;
+	struct chupa_draw_pose *moving = &overrides[3];
+	moving->hidden = false;
+	memcpy(moving->world.m,instances[3].world,sizeof(moving->world.m));
+	moving->world.m[12] = NAN;
+	assert(!chupa_frame3_begin(&frame,submission,camera,1,1,overrides,4));
+	moving->world.m[12] = 7;
 	assert(chupa_frame3_begin(&frame,submission,camera,1,1,overrides,4));
+	float shadow[16];
+	chupa_matrix_product(frame.light.shadow,moving->world.m,shadow);
+	assert(chupa_frame3_shadow(&frame,&packet));
+	for (size_t i = 0; i < 16; i++) assert(packet.clip[i] == shadow[i]);
+	assert(!chupa_frame3_shadow(&frame,&packet));
+	assert(chupa_frame3_color(&frame,&packet) && packet.pass == CHUPA_PASS_OPAQUE);
+	assert(packet.relative[12] == 6);
+	assert(!chupa_frame3_color(&frame,&packet));
+	assert(frame.stats.draws == 1 && frame.stats.triangles == 1);
+
+	/* A disappeared slot contributes neither a shadow nor a color draw. */
+	moving->hidden = true;
+	moving->world.m[12] = NAN;
+	assert(chupa_frame3_begin(&frame,submission,camera,1,2,overrides,4));
 	assert(!chupa_frame3_shadow(&frame,&packet));
 	assert(!chupa_frame3_color(&frame,&packet));
 	assert(frame.stats.draws == 0);

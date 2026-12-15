@@ -42,7 +42,9 @@ struct chupa_frame3
 
 /* Poses and palettes are borrowed through iteration. Drain shadow (if sun.w > 0),
  * then color, then particles. Stats exclude sky, shadows and particles. Packets
- * borrow scene data. Begin the next frame only after finishing this one. */
+ * borrow scene data. Begin the next frame only after finishing this one.
+ * Upload matrices and visible overrides must be finite. Hidden overrides may
+ * leave their world matrix unused; neither pass reads it. */
 bool chupa_frame3_begin(struct chupa_frame3 *frame, struct chupa_submission3 *scene,
 	struct chupa_camera3 camera, float aspect, float elapsed,
 	const struct chupa_draw_pose *poses, size_t count);
