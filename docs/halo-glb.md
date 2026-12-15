@@ -56,6 +56,8 @@ HALO_SAVE_ROOT="$(mktemp -d)" build/chupa --smoke
 HALO_MENU_OPEN=chupathingy/settings/controls_setup_screen HALO_SAVE_ROOT="$(mktemp -d)" build/chupa --smoke
 # Reimport into a temp directory, check hashes and corruption handling, render and play locally
 CHUPA_TEST_MAPS="$MAPS" python3 -m unittest tools.test_chupa_shell
+# Alternatively, test temporary copies of the UI and Blood Gulch banks without the importer or maps
+CHUPA_TEST_BANKS=build/chupa-content python3 -m unittest tools.test_chupa_shell
 ```
 
 Only imported levels are playable. The original multiplayer screens and lobby replace the preview's Local Game shortcut. For a one-player test, enable `game.start_with_one_player` or set `HALO_SOLO_GAME=1`.

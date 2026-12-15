@@ -1,6 +1,7 @@
-"""Opt-in integration: import once, then exercise the C shell without source maps."""
+"""Exercise the C shell with freshly imported or preconverted resource banks."""
 import hashlib
 import os
+import shutil
 import struct
 import subprocess
 import tempfile
@@ -13,18 +14,29 @@ IMPORT = ROOT / 'build/chupa-import'
 BANKS = ('pixels', 'samples', 'structures', 'tags')
 
 
-@unittest.skipUnless(os.getenv('CHUPA_TEST_MAPS'), 'set CHUPA_TEST_MAPS to a local Xbox v5 maps folder')
+@unittest.skipUnless(os.getenv('CHUPA_TEST_MAPS') or os.getenv('CHUPA_TEST_BANKS'),
+                     'set CHUPA_TEST_MAPS or CHUPA_TEST_BANKS')
 class ConvertedShell(unittest.TestCase):
     @classmethod
     def setUpClass(cls):
-        maps = Path(os.environ['CHUPA_TEST_MAPS']).resolve()
+        banks = os.getenv('CHUPA_TEST_BANKS')
+        if banks and os.getenv('CHUPA_TEST_MAPS'):
+            raise ValueError('set only one of CHUPA_TEST_BANKS and CHUPA_TEST_MAPS')
         tmp = tempfile.TemporaryDirectory()
         cls.addClassCleanup(tmp.cleanup)
         cls.root = Path(tmp.name)
         cls.saves = cls.root/'saves'
         cls.saves.mkdir()
-        subprocess.run([IMPORT, cls.root, maps/'ui.map', maps/'bloodgulch.map'], cwd=cls.root,
-                       check=True, timeout=30)
+        if banks:
+            # Never link the originals: the corruption test writes to ui/tags.
+            for level in ('ui', 'bloodgulch'):
+                (cls.root/level).mkdir()
+                for name in ('index', *BANKS):
+                    shutil.copyfile(Path(banks)/level/name, cls.root/level/name)
+        else:
+            maps = Path(os.environ['CHUPA_TEST_MAPS']).resolve()
+            subprocess.run([IMPORT, cls.root, maps/'ui.map', maps/'bloodgulch.map'], cwd=cls.root,
+                           check=True, timeout=30)
         cls.env = {k: v for k, v in os.environ.items() if not k.startswith(('HALO_', 'CHUPA_'))}
         cls.env.update(HALO_SAVE_ROOT=str(cls.saves), HALO_RENDERER='gl', HALO_NET_ONLINE='false',
                        HALO_NET_LIST_GAMES='false', HALO_NET_REPORT_GAMES='false', HALO_NET_ALLOW_UPNP='false',
