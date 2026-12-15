@@ -173,10 +173,19 @@ hidden from both color and shadow passes. Do not use it as a static reference.
 ```sh
 .venv/bin/python tools/halo_levels.py build/halo-assets/v3 build/p1-live-levels --names bloodgulch --live
 python3 configure.py --no-macos-metal --chupa-live
-ninja macos
+ninja macos chupa
+# Converted shell: use matching CHB1 banks and a --live export, not a preview session GLB.
+CHUPA_TEST_BANKS=build/chupa-content CHUPA_TEST_LIVE_LEVELS=build/p1-live-levels \
+  python3 -m unittest -v tools.test_chupa_shell
+# Original map-backed executable:
 CHUPA_TEST_LIVE=1 .venv/bin/python -m unittest tools.test_visual_parity.VisualTests.test_live
 CHUPA_LIVE_LEVELS="$PWD/build/p1-live-levels" HALO_RENDERER=gl build/macos/chupathingy
 ```
+
+For an interactive converted-only run, use `CHUPA_LIVE_LEVELS="$PWD/build/p1-live-levels" HALO_RENDERER=gl build/chupa`.
+The converted shell test copies only the banks and live GLB into temporary storage.
+It checks nonzero draws and vehicle bindings across ticks and compares the Metal
+view position against a same-tick simulation camera sample.
 
 Start a local Blood Gulch match using the usual game setup. The native game
 retains input, physics, networking, audio and the underlying OpenGL frame.

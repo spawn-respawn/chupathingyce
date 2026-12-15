@@ -1,6 +1,7 @@
 """Exercise the C shell with freshly imported or preconverted resource banks."""
 import hashlib
 import os
+import re
 import shutil
 import struct
 import subprocess
@@ -86,8 +87,33 @@ class ConvertedShell(unittest.TestCase):
         self.assertNotEqual(shots[0].read_bytes(), shots[-1].read_bytes())
         self.assertFalse((self.root/'frontend').exists())
 
-    def test_local_game(self):
+    def local_game(self, **options):
         log = self.launch(15, HALO_NETWORK_TEST='host:bloodgulch:slayer', HALO_NETWORK_TEST_START='2',
-                          HALO_SOLO_GAME='1')
+                          HALO_SOLO_GAME='1', **options)
         self.assertIn('loaded bloodgulch from verified resource banks', log)
         self.assertIn('network test: tick 30 player 0:', log)
+        return log
+
+    def test_local_game(self):
+        self.local_game()
+
+    @unittest.skipUnless(os.getenv('CHUPA_TEST_LIVE_LEVELS'), 'requires --chupa-live and a live GLB')
+    def test_live_metal(self):
+        levels = self.root/'live'
+        levels.mkdir()
+        name = 'bloodgulch-00.glb'
+        shutil.copyfile(Path(os.environ['CHUPA_TEST_LIVE_LEVELS'])/name, levels/name)
+        log = self.local_game(CHUPA_LIVE_LEVELS=str(levels), CHUPA_LIVE_TRACE='1', MTL_DEBUG_LAYER='1')
+        self.assertNotIn('Chupa live disabled:', log, log[-2000:])
+        frames = dict(re.findall(r'Chupa live: bloodgulch tick=(\d+) eye=(\S+) '
+                                 r'draws=[1-9]\d* vehicles=[1-9]\d*', log))
+        self.assertGreater(len(frames), 1, log[-2000:])
+        cameras = dict(re.findall(r'network test: tick (\d+) .* local 0 camera \(([^)]+)\)', log))
+        common = frames.keys() & cameras.keys()
+        self.assertTrue(common, 'No rendered frame shared a tick with a simulation camera sample')
+        # Compare the latest stationary view. Simulation logs round to 0.1 world units.
+        tick = max(common, key=int)
+        x, y, z = map(float, cameras[tick].split())
+        eye = tuple(map(float, frames[tick].split(',')))
+        for actual, expected in zip(eye, (y, x, z), strict=True):
+            self.assertAlmostEqual(actual, expected * 3.048, delta=0.16, msg=f'tick {tick}')
