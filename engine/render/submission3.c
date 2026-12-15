@@ -34,6 +34,13 @@ static bool valid_skin(const struct chupa_skin_stream *skin, size_t count)
 	return true;
 }
 
+static bool finite_world(const float world[16])
+{
+	for (size_t i = 0; i < 16; i++)
+		if (!isfinite(world[i])) return false;
+	return true;
+}
+
 static bool valid_scene(const struct chupa_scene3 *scene)
 {
 	const struct chupa_mesh3 *mesh = &scene->mesh;
@@ -69,7 +76,8 @@ static bool valid_scene(const struct chupa_scene3 *scene)
 			return false;
 	}
 	for (size_t instance = 0; instance < scene->instance_count; instance++)
-		if (scene->instances[instance].primitive >= scene->primitive_count) return false;
+		if (scene->instances[instance].primitive >= scene->primitive_count ||
+			!finite_world(scene->instances[instance].world)) return false;
 	return true;
 }
 
@@ -285,7 +293,10 @@ bool chupa_frame3_begin(struct chupa_frame3 *frame, struct chupa_submission3 *r,
 	if (!frame || !r || !isfinite(elapsed) || elapsed < 0 ||
 		count != (poses ? r->instance_count : 0)) return false;
 	for (size_t i = 0; i < count; i++)
+	{
 		if (poses[i].pose && (!r->joints || poses[i].pose->count != r->joints)) return false;
+		if (!poses[i].hidden && !finite_world(poses[i].world.m)) return false;
+	}
 	*frame = (struct chupa_frame3){.scene=r, .poses=poses, .elapsed=elapsed};
 	if (!chupa_camera_matrix(camera,aspect,frame->matrix)) return false;
 	if (elapsed < r->lastTime) r->zoneSet = false;
