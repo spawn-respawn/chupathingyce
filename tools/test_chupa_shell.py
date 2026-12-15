@@ -1,0 +1,81 @@
+"""Opt-in integration: import once, then exercise the C shell without source maps."""
+import hashlib
+import os
+import struct
+import subprocess
+import tempfile
+import unittest
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parents[1]
+APP = ROOT / 'build/chupa'
+IMPORT = ROOT / 'build/chupa-import'
+BANKS = ('pixels', 'samples', 'structures', 'tags')
+
+
+@unittest.skipUnless(os.getenv('CHUPA_TEST_MAPS'), 'set CHUPA_TEST_MAPS to a local Xbox v5 maps folder')
+class ConvertedShell(unittest.TestCase):
+    @classmethod
+    def setUpClass(cls):
+        maps = Path(os.environ['CHUPA_TEST_MAPS']).resolve()
+        tmp = tempfile.TemporaryDirectory()
+        cls.addClassCleanup(tmp.cleanup)
+        cls.root = Path(tmp.name)
+        cls.saves = cls.root/'saves'
+        cls.saves.mkdir()
+        subprocess.run([IMPORT, cls.root, maps/'ui.map', maps/'bloodgulch.map'], cwd=cls.root,
+                       check=True, timeout=30)
+        cls.env = {k: v for k, v in os.environ.items() if not k.startswith(('HALO_', 'CHUPA_'))}
+        cls.env.update(HALO_SAVE_ROOT=str(cls.saves), HALO_RENDERER='gl', HALO_NET_ONLINE='false',
+                       HALO_NET_LIST_GAMES='false', HALO_NET_REPORT_GAMES='false', HALO_NET_ALLOW_UPNP='false',
+                       HALO_NET_ADDRESS='127.0.0.1', HALO_NET_BROADCAST='127.0.0.1', HALO_DISPLAY_MODE='windowed',
+                       HALO_WINDOW_SIZE='1280x720', HALO_STEAM_DISCOVERY='false', HALO_CRASH_REPORTS='no')
+
+    def launch(self, seconds, **options):
+        self.assertFalse((self.root/'maps').exists())
+        result = subprocess.run([APP, self.root], cwd=self.root, timeout=seconds+25, check=False,
+                                env=dict(self.env, HALO_EXIT_AFTER=str(seconds), **options),
+                                stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True)
+        self.assertEqual(result.returncode, 0, result.stdout[-2000:])
+        self.assertIn('loaded ui from verified resource banks', result.stdout)
+        self.assertIn('widgets,', result.stdout)
+        self.assertIn('exiting after debug.exit_after', result.stdout)
+        return result.stdout
+
+    def test_banks(self):
+        for name in ('ui', 'bloodgulch'):
+            level = self.root/name
+            index = (level/'index').read_bytes()
+            self.assertEqual(index[:4], b'CHB1')
+            self.assertEqual(index[4:36].split(b'\0')[0], name.encode())
+            for i, bank in enumerate(BANKS):
+                data = (level/bank).read_bytes()
+                self.assertEqual(len(data), struct.unpack_from('<I', index, 76+i*4)[0])
+                self.assertEqual(hashlib.sha256(data).digest(), index[92+i*32:124+i*32])
+
+    def test_corruption_is_rejected_before_video(self):
+        path = self.root/'ui/tags'
+        data = path.read_bytes()
+        try:
+            path.write_bytes(data[:-1]+bytes([data[-1] ^ 1]))
+            result = subprocess.run([APP, '--smoke', self.root], cwd=self.root, env=self.env,
+                                    timeout=15, check=False, capture_output=True, text=True)
+            self.assertEqual(result.returncode, 1)
+            self.assertIn('damaged resources for ui', result.stderr)
+        finally:
+            path.write_bytes(data)
+
+    def test_live_menu(self):
+        frames = self.root/'frames'
+        frames.mkdir()
+        self.launch(6, HALO_SCREENSHOT_DIR=str(frames), HALO_SCREENSHOT_EVERY='60')
+        shots = sorted(frames.glob('frame*.bmp'))[1:]
+        self.assertGreaterEqual(len(shots), 2)
+        self.assertNotEqual(shots[0].read_bytes(), shots[-1].read_bytes())
+        self.assertFalse((self.root/'frontend').exists())
+
+    def test_local_game(self):
+        log = self.launch(15, HALO_NETWORK_TEST='host:bloodgulch:slayer', HALO_NETWORK_TEST_START='2',
+                          HALO_SOLO_GAME='1')
+        self.assertIn('loaded bloodgulch from verified resource banks', log)
+        self.assertIn('network test: tick 30 player 0:', log)

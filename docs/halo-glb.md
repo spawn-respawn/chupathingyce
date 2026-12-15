@@ -32,7 +32,35 @@ After level export, run `python3 tools/world_catalog.py <levels-directory>` to c
 
 Run `python3 tools/world_loader.py <levels-directory> world/demo.map` with a world ID from the catalog. The `.map` suffix is part of the ID, not a filename to open. Only `catalog.json` and the selected world's referenced files are required. The Python loader checks resource bindings, sizes, hashes, GLB headers and collision tables. It returns GLB bytes and collision table views; it does not parse the scene, render or bind engine physics.
 
-### Native Blood Gulch demo
+### Live Chupa shell (macOS)
+
+Use the normal macOS game build, not `--engine-only`. For the OpenGL configuration tested here:
+
+```sh
+python3 configure.py --no-macos-metal
+ninja chupa-import chupa
+MAPS="$HOME/Library/Application Support/ChupathingyCE/maps"
+mkdir -p build/chupa-content
+build/chupa-import build/chupa-content "$MAPS/ui.map" "$MAPS/bloodgulch.map"
+build/chupa
+```
+
+Only run the import once per level, into a fresh level directory. The native C importer decompresses local Xbox v5 sources, extracts the bitmap, sound, structure and tag banks, and rewrites resource offsets. The shell verifies each bank against its SHA-256 index before loading. The tags retain the original game's Xbox layout and require its ABI adapter. This is not the portable GLB catalog.
+
+The shell defaults to `chupa-content` beside the executable. Supply another directory as the first argument or set `CHUPA_CONTENT`. No map sources, JPEG capture, Python exporter or preview frontend are used during play. The port renders the UI scene, runs its camera script, plays the music, builds the widgets and handles input, settings and profile saves. The `hdmu.map` file in the save area is Halo's profile index, not a level. The optional startup movie requires a movie-enabled build and the player's own Bink file. Without it the original port goes to the title.
+
+```sh
+# Isolated UI run; no modification of your normal settings
+HALO_SAVE_ROOT="$(mktemp -d)" build/chupa --smoke
+# Open the original Controls Setup directly for inspection
+HALO_MENU_OPEN=chupathingy/settings/controls_setup_screen HALO_SAVE_ROOT="$(mktemp -d)" build/chupa --smoke
+# Reimport into a temp directory, check hashes and corruption handling, render and play locally
+CHUPA_TEST_MAPS="$MAPS" python3 -m unittest tools.test_chupa_shell
+```
+
+Only imported levels are playable. The original multiplayer screens and lobby replace the preview's Local Game shortcut. For a one-player test, enable `game.start_with_one_player` or set `HALO_SOLO_GAME=1`.
+
+### Portable Blood Gulch demo
 
 On a Metal or Vulkan room-demo build, use your Xbox v5 visual library to prepare a fresh converted directory once:
 
@@ -44,16 +72,6 @@ python3 tools/world_catalog.py build/bg-demo/standalone
 The encounter uses `catalog.json`, `bloodgulch-00.glb`, `bloodgulch-00-00.cbsp`, `bloodgulch-00.spawn` and `objects.json`. Use a fresh output directory for `--encounter`, which includes collision and embeds the pickup, first-person model and target in the GLB. A `--collision` export alone still runs the older walk-only demo. Do not put source maps in the demo directory. Use `CHUPA_BLOODGULCH` to select another converted directory.
 
 ```sh
-# Once, with your original Xbox UI and Blood Gulch maps (fresh frontend directory):
-.venv/bin/python tools/halo_frontend.py "$MAPS/ui.map" "$MAPS/bloodgulch.map" build/bg-demo/standalone/frontend
-# Offline only: run the local original port with a temporary save root and no widget layer.
-ninja build/macos/chupathingy
-.venv/bin/python tools/halo_title.py build/macos/chupathingy "$MAPS/ui.map" build/bg-demo/standalone/frontend/ring
-ninja chupa
-build/chupa                               # Multiplayer > Local Game > Blood Gulch
-build/chupa --smoke                       # check title audio, navigation, rebinding and encounter
-python3 tools/bloodgulch_demo.py --menu   # launcher; --root selects a converted directory
-
 ninja bloodgulch_demo                     # native smoke + build/bg-demo/spawn.bmp
 python3 tools/bloodgulch_demo.py           # interactive; or run the next command directly
 build/room_demo/chupa-room --world build/bg-demo/standalone world/bloodgulch.map
@@ -63,7 +81,7 @@ build/native_world/chupa-world build/bg-demo/standalone world/bloodgulch.map 96 
 CHUPA_BLOODGULCH=build/bg-demo/standalone .venv/bin/python -m unittest tools.test_native_world
 ```
 
-Set `MAPS` to your source map directory for conversion only. The title converter runs the original port for about 100 seconds. Keep its 16:9 window visible; allow about 1 GB of free space. It reads the UI scenario's `ring_loop` sleeps, captures the original moving scene without the widgets and stores timed JPEG frames. Chupa uses those frames, the supplied XML's desktop widget rectangles and accept destinations, the original logo and two-state buttons, music and cues. It does not open map files. The background is pre-rendered, not a live camera; the submenus still use the standalone host's screens. Use arrows or WASD, Enter/Space, Escape/Backspace, or the mouse. In Settings → Controls Setup use Left/Right to choose a slot, Enter to bind and Delete to clear. Scroll or move past the last visible row for more actions. Mouse and audio settings use Left/Right. Back saves changes to `chupa-viewer.toml` beside the port's `config.toml`, leaving the original intact. Set `HALO_SAVE_ROOT` to an existing directory for a separate profile.
+The separate `ninja chupa-preview` target retains the earlier pre-rendered prototype for comparison. Its `frontend/` files and `chupa-viewer.toml` are not used by the live shell. The following controls and encounter limitations describe the portable viewer only.
 
 Gameplay shares the port's binding parser, action mask and mouse motion. Defaults: WASD moves, mouse looks, Space jumps, E interacts and left click fires. Pause (Escape) returns to the menu or exits direct `--world` mode. **Hold F9 from spawn** for optional steering to the pickup and then toward the practice target. All 24 bindings are editable, but only actions used by the encounter have gameplay effects. Campaign and network play aren't available; Profiles links to the local controls.
 

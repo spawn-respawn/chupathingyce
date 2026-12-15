@@ -47,7 +47,7 @@ class TitleTests(unittest.TestCase):
             temp = Path(folder)
             env = dict(os.environ, SDL_AUDIO_DRIVER='dummy', HALO_SAVE_ROOT=folder,
                        CHUPA_MENU_CAPTURE=str(temp/'title.bmp'), CHUPA_QUIT_CAPTURE=str(temp/'quit.bmp'))
-            app = Path('build/chupa').resolve()
+            app = Path('build/chupa-preview').resolve()
             result = subprocess.run([app, '--smoke', root], cwd=temp, env=env, check=True,
                                     capture_output=True, text=True, timeout=60)
             self.assertIn('frames consumed', result.stdout)
