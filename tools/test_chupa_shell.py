@@ -60,12 +60,30 @@ class ConvertedShell(unittest.TestCase):
         for name in ('ui', 'bloodgulch'):
             level = self.root/name
             index = (level/'index').read_bytes()
+            self.assertEqual(len(index), 220)
             self.assertEqual(index[:4], b'CHB1')
+            self.assertEqual(struct.unpack_from('<I', index, 68)[0], 2 if name == 'ui' else 1)
             self.assertEqual(index[4:36].split(b'\0')[0], name.encode())
             for i, bank in enumerate(BANKS):
                 data = (level/bank).read_bytes()
                 self.assertEqual(len(data), struct.unpack_from('<I', index, 76+i*4)[0])
                 self.assertEqual(hashlib.sha256(data).digest(), index[92+i*32:124+i*32])
+
+    def test_invalid_index(self):
+        path = self.root/'ui/index'
+        data = path.read_bytes()
+        try:
+            for case, damaged in [('magic', b'CHB2'+data[4:]), ('short', data[:-1]),
+                                  ('long', data+b'\0'), ('big endian', data[:68]+struct.pack('>I', 2)+data[72:]),
+                                  ('overflow', data[:76]+struct.pack('<I', 0xffffffff)+data[80:])]:
+                with self.subTest(case=case):
+                    path.write_bytes(damaged)
+                    result = subprocess.run([APP, '--smoke', self.root], cwd=self.root, env=self.env,
+                                            timeout=15, check=False, capture_output=True, text=True)
+                    self.assertEqual(result.returncode, 1)
+                    self.assertIn('import ui.map', result.stderr)
+        finally:
+            path.write_bytes(data)
 
     def test_corruption_is_rejected_before_video(self):
         path = self.root/'ui/tags'

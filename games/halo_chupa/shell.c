@@ -34,8 +34,9 @@ static int load(const char *name, const char *resource, void *data, uint32_t siz
 
 static int describe(const char *name, struct chupa_level *level, struct bank_index *index)
 {
-    if (!name || !bank_name_valid(name) || !load(name,"index",index,sizeof(*index))) return 0;
-    if (memcmp(index->magic,"CHB1",4) || !bank_name_valid(index->name) || strcmp(name,index->name) ||
+    unsigned char encoded[BANK_INDEX_BYTES];
+    if (!name || !bank_name_valid(name) || !load(name,"index",encoded,sizeof(encoded))) return 0;
+    if (!bank_index_decode(index,encoded) || !bank_name_valid(index->name) || strcmp(name,index->name) ||
         index->type > 2 || index->size[TAGS] < 36 || index->size[TAGS] > TAG_LIMIT) return 0;
     uint32_t offset = BANK_BASE;
     for (unsigned i=0; i<BANK_COUNT; i++) {
