@@ -1,6 +1,7 @@
 /* Native ABI side of the original Halo shell. No DVD or map cache is mounted. */
 #include "banks.h"
 #include "bitmap_catalog.h"
+#include "model_catalog.h"
 #include "sample_catalog.h"
 #include <SDL3/SDL.h>
 #include <stdio.h>
@@ -64,6 +65,7 @@ int chupa_level_info(const char *name, struct chupa_level *level)
 
 void chupa_level_close(void)
 {
+    model_catalog_close();
     sample_catalog_close(&samples);
     bitmap_catalog_close(&bitmaps);
     for (unsigned i=0; i<BANK_COUNT; i++) free(banks[i].data);
@@ -99,6 +101,10 @@ int chupa_level_open(const char *name, struct chupa_level *level)
     if (!sample_catalog_open(&samples,banks[TAGS].data,index.size[TAGS],
                              banks[SAMPLES].start,banks[SAMPLES].source)) {
         fprintf(stderr,"Chupa: invalid sample catalog for %s\n",name);
+        goto invalid;
+    }
+    if (!model_catalog_open(banks[TAGS].data,index.size[TAGS])) {
+        fprintf(stderr,"Chupa: invalid model catalog for %s\n",name);
         goto invalid;
     }
     fprintf(stderr,"Chupa: loaded %s from verified resource banks (%u bitmaps, %u samples)\n",

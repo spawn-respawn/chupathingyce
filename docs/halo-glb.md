@@ -63,6 +63,15 @@ permutation, buffer, capacity)` copies one nonempty encoded chunk. It fails if
 the buffer is too small and never follows links or decodes audio. Legacy byte
 reads cannot cross a permutation boundary. Keys expire when the level closes.
 
+`chupa_rig_info` and `chupa_joint_info` expose model and animation graph
+skeletons by tag slot. Joint order is unchanged, root parents are -1, and
+only model joints carry rest transforms (world units, xyzw quaternion).
+A graph can omit its skeleton; use `chupa_clip_info` for the clip's joint
+count, frame layout, channel masks and stream lengths. `chupa_clip_read`
+copies one nonempty frame-info, defaults or frame stream into caller storage.
+These streams still use v5 encoding. The catalog checks their bounds but
+does not decode animation curves or replace the simulation's pose evaluator.
+
 The shell defaults to `chupa-content` beside the executable. Supply another directory as the first argument or set `CHUPA_CONTENT`. No map sources, JPEG capture, Python exporter or preview frontend are used during play. The port renders the UI scene, runs its camera script, plays the music, builds the widgets and handles input, settings and profile saves. The `hdmu.map` file in the save area is Halo's profile index, not a level. The optional startup movie requires a movie-enabled build and the player's own Bink file. Without it the original port goes to the title.
 
 ```sh

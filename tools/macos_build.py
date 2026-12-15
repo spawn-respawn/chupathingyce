@@ -386,7 +386,7 @@ def generate_macos_build(n: Writer, sln: Any) -> None:
             converted[converted.index(original)] = obj
         if variants:
             raise ValueError(f"missing converted shell sources: {sorted(variants)}")
-        for module in ("shell", "bitmap_catalog", "sample_catalog"):
+        for module in ("shell", "bitmap_catalog", "sample_catalog", "model_catalog"):
             obj = arch_obj_dir / f"chupa/{module}.o"
             n.build(outputs=obj, rule=f"{name}_cc", inputs=f"games/halo_chupa/{module}.c",
                     variables={"cflags": f"{target} -std=gnu11 -O2 -g -Wall -Wextra -Werror {host.host_include}"})
