@@ -333,6 +333,7 @@ def generate_macos_build(n: Writer, sln: Any) -> None:
             if arch == architectures[0]:
                 metal_contract(n, lp64, name, build_dir, objects)
 
+        live_variants = {}
         if live:
             # Native ABI: never feed GPU headers or the GLB importer through the Xbox rewrite.
             for filename in ("port/macos/chupa_live.c", "engine/platform/glb.c", "engine/platform/glb_motion.c",
@@ -346,6 +347,11 @@ def generate_macos_build(n: Writer, sln: Any) -> None:
                         implicit=[build_dir / "scene_msl.h"] if objc else None,
                         variables={"cflags": flags + (" -fobjc-arc" if objc else "")})
                 objects.append(obj)
+                if source.name == 'chupa_live.c':
+                    # Only the converted shell can validate live bindings against CHB1 definitions.
+                    live_variants[obj] = arch_obj_dir / 'chupa/chupa_live.o'
+                    n.build(outputs=live_variants[obj], rule=f"{name}_cc", inputs=source,
+                            variables={"cflags": flags + " -DCHUPA_SHELL"})
         libraries = config.get("libraries", [])
         frameworks = [fw for fw in config.get("frameworks", []) if not metal or fw != "OpenGL"]
         if metal:
@@ -369,7 +375,7 @@ def generate_macos_build(n: Writer, sln: Any) -> None:
         # Reuse the real game, compiling just its storage boundary and entry point twice.
         variants = {"shell_xbox.c", "cache_files_windows.c", "ui_map_list.c", "xbox_files.c", "cache_files.c",
                     "game_engine.c"}
-        converted = list(objects)
+        converted = [live_variants.get(obj, obj) for obj in objects]
         for unit in lp64.units(host, generated_sources):
             if unit.source.name not in variants:
                 continue

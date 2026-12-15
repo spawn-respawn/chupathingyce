@@ -63,6 +63,12 @@ permutation, buffer, capacity)` copies one nonempty encoded chunk. It fails if
 the buffer is too small and never follows links or decodes audio. Legacy byte
 reads cannot cross a permutation boundary. Keys expire when the level closes.
 
+`chupa_object_info(tag_slot, &info)` returns the shared object type, flags,
+bounding sphere, origin offset and level-local model, animation graph,
+collision and physics keys. Absent keys are `UINT32_MAX`. The catalog checks
+both the full datum identifier and the resource class before reducing a
+reference to a slot. Type-specific gameplay fields stay in the legacy simulation.
+
 `chupa_rig_info` and `chupa_joint_info` expose model and animation graph
 skeletons by tag slot. Joint order is unchanged, root parents are -1, and
 only model joints carry rest transforms (world units, xyzw quaternion).
@@ -205,8 +211,16 @@ New `--live` exports retain joint weights and inverse bind matrices. The
 `CHUPA_rigs_1` triples (definition index, first joint, count) partition a single
 palette of up to 60 joints. The simulation supplies interpolated absolute joints;
 the GLB hierarchy only establishes palette order. Each occupied slot has its own
-skin matrices shared by the color and solid shadow passes. Older live exports and mismatched runtime joint counts use rigid
-transforms. Export into a fresh directory to enable articulation. Do not use
+skin matrices shared by the color and solid shadow passes. The converted shell
+checks each binding's object, model and exported joint count at load time.
+Missing or mismatched definitions trigger OpenGL fallback. Older rigid exports
+and mismatched runtime pose counts use rigid transforms.
+
+The game submits a full frame of `chupa_entity_snapshot` records plus optional
+joint matrices. The first consumer is the existing vehicle view. The renderer
+matches instances by definition and full slot/generation handle, not enumeration
+order. A duplicate or unbound entity rejects the frame rather than drawing a
+partial scene. Export into a fresh directory to enable articulation. Do not use
 this GLB as a static reference.
 
 ```sh
