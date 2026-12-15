@@ -47,6 +47,14 @@ build/chupa
 
 Only run the import once per level, into a fresh level directory. The native C importer decompresses local Xbox v5 sources, extracts the bitmap, sound, structure and tag banks, and rewrites resource offsets. The shell verifies each bank against its SHA-256 index before loading. The 220-byte `index` has a fixed little-endian layout, independent of host C struct packing: `CHB1`, 32-byte name, 32-byte build, 32-bit type and checksum, four 32-bit lengths, then four SHA-256 digests (pixels, samples, structures, tags). The tags themselves retain the original game's Xbox layout and require its ABI adapter. This is not the portable GLB catalog.
 
+After bank verification, `games/halo_chupa/bitmap_catalog.c` decodes the v5 bitmap groups
+into level-local, pointer-free records. `chupa_bitmap_info(tag_slot, image, &info)`
+returns dimensions, v5 format and flags, mip count and a byte range relative to
+`pixels`. `chupa_bitmap_read(tag_slot, image, buffer, capacity)` copies a complete
+nonempty image, including its mip levels, without decoding it. Keys are valid only
+for the open level. Legacy byte reads may access part of one image but may not
+cross into its neighbor. This requires no new files or reimport.
+
 The shell defaults to `chupa-content` beside the executable. Supply another directory as the first argument or set `CHUPA_CONTENT`. No map sources, JPEG capture, Python exporter or preview frontend are used during play. The port renders the UI scene, runs its camera script, plays the music, builds the widgets and handles input, settings and profile saves. The `hdmu.map` file in the save area is Halo's profile index, not a level. The optional startup movie requires a movie-enabled build and the player's own Bink file. Without it the original port goes to the title.
 
 ```sh
