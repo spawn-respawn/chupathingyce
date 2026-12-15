@@ -383,11 +383,13 @@ def generate_macos_build(n: Writer, sln: Any) -> None:
             converted[converted.index(original)] = obj
         if variants:
             raise ValueError(f"missing converted shell sources: {sorted(variants)}")
-        shell = arch_obj_dir / "chupa/shell.o"
-        n.build(outputs=shell, rule=f"{name}_cc", inputs="games/halo_chupa/shell.c",
-                variables={"cflags": f"{target} -std=gnu11 -O2 -g -Wall -Wextra -Werror {host.host_include}"})
+        for module in ("shell", "bitmap_catalog"):
+            obj = arch_obj_dir / f"chupa/{module}.o"
+            n.build(outputs=obj, rule=f"{name}_cc", inputs=f"games/halo_chupa/{module}.c",
+                    variables={"cflags": f"{target} -std=gnu11 -O2 -g -Wall -Wextra -Werror {host.host_include}"})
+            converted.append(obj)
         dest = sln.build_dir/"chupa" if len(architectures) == 1 else build_dir/f"chupa-{arch}"
-        n.build(outputs=dest, rule=f"{name}_link", inputs=[*converted, shell],
+        n.build(outputs=dest, rule=f"{name}_link", inputs=converted,
                 implicit=link_inputs, variables=link_flags)
 
     if len(architectures) == 1:

@@ -1,16 +1,16 @@
 /* Native ABI side of the original Halo shell. No DVD or map cache is mounted. */
 #include "banks.h"
-#include "../../engine/assets/asset_source.h"
-#include "chupa_library.h"
+#include "bitmap_catalog.h"
 #include <SDL3/SDL.h>
 #include <stdio.h>
 #include <stdlib.h>
-#include <limits.h>
+#include <limits.h> /* IWYU pragma: keep */
 
 int halo_shell_main(void);
 static char root[PATH_MAX];
 static int ui_ready;
 static struct chupa_level initial_ui;
+static struct bitmap_catalog bitmaps;
 static struct {
     unsigned char *data;
     uint32_t start;
@@ -62,6 +62,7 @@ int chupa_level_info(const char *name, struct chupa_level *level)
 
 void chupa_level_close(void)
 {
+    bitmap_catalog_close(&bitmaps);
     for (unsigned i=0; i<BANK_COUNT; i++) free(banks[i].data);
     memset(banks,0,sizeof(banks));
     ui_ready = 0;
@@ -88,12 +89,31 @@ int chupa_level_open(const char *name, struct chupa_level *level)
         banks[i].source = chupa_asset_memory(banks[i].data,size);
         offset += size;
     }
-    fprintf(stderr,"Chupa: loaded %s from verified resource banks\n",name);
+    if (!bitmap_catalog_open(&bitmaps,banks[TAGS].data,index.size[TAGS],banks[PIXELS].source)) {
+        fprintf(stderr,"Chupa: invalid bitmap catalog for %s\n",name);
+        goto invalid;
+    }
+    fprintf(stderr,"Chupa: loaded %s from verified resource banks (%u bitmaps)\n",name,bitmaps.count);
     return 1;
 invalid:
     fprintf(stderr,"Chupa: missing or damaged resources for %s\n",name);
     chupa_level_close();
     return 0;
+}
+
+int chupa_bitmap_info(uint32_t tag, uint32_t image, struct chupa_bitmap *out)
+{
+    const struct chupa_bitmap *bitmap = bitmap_catalog_find(&bitmaps,tag,image);
+    if (!bitmap || !out) return 0;
+    *out = *bitmap;
+    return 1;
+}
+
+int chupa_bitmap_read(uint32_t tag, uint32_t image, void *out, uint32_t capacity)
+{
+    const struct chupa_bitmap *bitmap = bitmap_catalog_find(&bitmaps,tag,image);
+    return bitmap && bitmap->bytes && capacity >= bitmap->bytes &&
+           chupa_asset_read(&bitmaps.pixels,bitmap->offset,out,bitmap->bytes);
 }
 
 int chupa_level_read(int offset, int size, void *data)
@@ -103,6 +123,7 @@ int chupa_level_read(int offset, int size, void *data)
         if ((unsigned)offset < banks[i].start) return 0;
         uint32_t local = (unsigned)offset-banks[i].start;
         if (local >= banks[i].source.bytes) continue;
+        if (i == PIXELS) return bitmap_catalog_read(&bitmaps,local,(uint32_t)size,data);
         return chupa_asset_read(&banks[i].source,local,data,(size_t)size);
     }
     return 0;

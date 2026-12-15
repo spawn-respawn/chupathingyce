@@ -16,6 +16,17 @@ IMPORT = ROOT / 'build/chupa-import'
 BANKS = ('pixels', 'samples', 'structures', 'tags')
 
 
+class BitmapCatalog(unittest.TestCase):
+    @unittest.skipUnless(shutil.which('cc'), 'requires a C compiler')
+    def test_ranges(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            binary = Path(tmp)/'catalog'
+            subprocess.run(['cc', '-std=gnu11', '-Wall', '-Wextra', '-Werror',
+                            'tools/tests/bitmap_catalog_test.c', 'games/halo_chupa/bitmap_catalog.c',
+                            'engine/assets/asset_source.c', '-o', binary], cwd=ROOT, check=True, timeout=30)
+            subprocess.run([binary], check=True, timeout=10)
+
+
 @unittest.skipUnless(os.getenv('CHUPA_TEST_MAPS') or os.getenv('CHUPA_TEST_BANKS'),
                      'set CHUPA_TEST_MAPS or CHUPA_TEST_BANKS')
 class ConvertedShell(unittest.TestCase):
@@ -84,6 +95,24 @@ class ConvertedShell(unittest.TestCase):
                     self.assertIn('import ui.map', result.stderr)
         finally:
             path.write_bytes(data)
+
+    def test_invalid_bitmap_directory_with_matching_hash(self):
+        path = self.root/'ui/tags'
+        index = self.root/'ui/index'
+        tags, header = path.read_bytes(), index.read_bytes()
+        # The digest is valid, but the directory cannot fit in the tag bank.
+        damaged = tags[:12]+struct.pack('<I', 0xffffffff)+tags[16:]
+        try:
+            path.write_bytes(damaged)
+            index.write_bytes(header[:-32]+hashlib.sha256(damaged).digest())
+            result = subprocess.run([APP, '--smoke', self.root], cwd=self.root, env=self.env,
+                                    timeout=15, check=False, capture_output=True, text=True)
+            self.assertEqual(result.returncode, 1)
+            self.assertIn('invalid bitmap catalog for ui', result.stderr)
+            self.assertNotIn('loaded ui from verified resource banks', result.stderr)
+        finally:
+            path.write_bytes(tags)
+            index.write_bytes(header)
 
     def test_corruption_is_rejected_before_video(self):
         path = self.root/'ui/tags'
