@@ -6,7 +6,7 @@
 
 struct chupa_host;
 struct chupa_renderer3;
-struct chupa_render_stats { size_t draws, triangles; };
+struct chupa_render_stats { size_t draws, triangles, skinned_draws; };
 
 /* One influence record per mesh vertex, including rigid ranges. Joint indices
  * must be in range even for zero-weight slots. Weights sum to one. */

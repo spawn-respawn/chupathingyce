@@ -20,10 +20,10 @@ struct chupa_surface3
 /* Float records are copied from little-endian GLB streams at import.
  * Planes and positions are in the renderer's Z-up world space. */
 enum chupa_stream3 { CHUPA_PLANES, CHUPA_ZONES, CHUPA_LIGHTS, CHUPA_PARTICLES,
-	CHUPA_SKY_ROTATION, CHUPA_PROGRAMS, CHUPA_SUNS, CHUPA_VOLUMES, CHUPA_BINDINGS, CHUPA_STREAM_COUNT };
+	CHUPA_SKY_ROTATION, CHUPA_PROGRAMS, CHUPA_SUNS, CHUPA_VOLUMES, CHUPA_BINDINGS, CHUPA_RIGS, CHUPA_STREAM_COUNT };
 enum { CHUPA_PROGRAM_FLOATS = 4 + 4*24 + 8*44 };
-static const size_t chupa_stream_width[CHUPA_STREAM_COUNT] = {6,8,8,12,5,CHUPA_PROGRAM_FLOATS,7,10,3};
-static const size_t chupa_stream_limit[CHUPA_STREAM_COUNT] = {131072,4096,1024,2048,4096,1024,128,4096,256};
+static const size_t chupa_stream_width[CHUPA_STREAM_COUNT] = {6,8,8,12,5,CHUPA_PROGRAM_FLOATS,7,10,3,3};
+static const size_t chupa_stream_limit[CHUPA_STREAM_COUNT] = {131072,4096,1024,2048,4096,1024,128,4096,256,60};
 struct chupa_stream_data3 { float *data; size_t count; };
 
 struct chupa_material3

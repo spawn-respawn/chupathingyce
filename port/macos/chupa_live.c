@@ -13,13 +13,18 @@ static struct chupa_host host;
 static bool failed, opening;
 static struct chupa_draw_pose *draws;
 static size_t draw_count, slot_count, vehicle_count;
-static struct vehicle_slot { int tag; size_t first, count; } slots[256];
+static struct vehicle_slot { int tag; size_t first, count, base, joints; } slots[256];
+static struct chupa_pose *poses;
+static struct chupa_matrix4 inverse[CHUPA_JOINT_LIMIT];
+static size_t posed_count;
 
 void chupa_live_close(void)
 {
 	if (renderer) chupa_renderer3_close(renderer);
 	renderer = NULL;
 	host.window = NULL;
+	SDL_free(poses);
+	poses = NULL;
 	SDL_free(draws);
 	draws = NULL;
 	draw_count = slot_count = 0;
@@ -44,10 +49,44 @@ static bool bind_slots(const struct chupa_scene3 *scene)
 			v[1]+v[2] > draw_count || floorf(v[0]) != v[0] ||
 			floorf(v[1]) != v[1] || floorf(v[2]) != v[2])
 			return SDL_SetError("Invalid live instance range");
-		slots[i] = (struct vehicle_slot){(int)v[0],(size_t)v[1],(size_t)v[2]};
+		slots[i] = (struct vehicle_slot){.tag=(int)v[0], .first=(size_t)v[1], .count=(size_t)v[2]};
 		end = slots[i].first + slots[i].count;
 	}
 	slot_count = bindings.count;
+	return true;
+}
+
+static bool bind_rigs(const struct chupa_scene3 *scene, const struct chupa_glb_motion *motion)
+{
+	const struct chupa_stream_data3 rigs = scene->streams[CHUPA_RIGS];
+	if (!rigs.count || !slot_count || !motion->joint_count) return SDL_SetError("Missing live rig");
+	poses = SDL_calloc(slot_count,sizeof(*poses));
+	if (!poses) return false;
+	size_t end = 0;
+	for (size_t i = 0; i < rigs.count; i++)
+	{
+		const float *v = rigs.data + 3*i;
+		if (v[0] < 0 || v[0] > 65535 || floorf(v[0]) != v[0] || v[1] != end ||
+			v[2] < 1 || floorf(v[2]) != v[2] || v[2] > motion->joint_count-end)
+			return SDL_SetError("Invalid live joint range");
+		for (size_t j = 0; j < slot_count; j++)
+		{
+			if (slots[j].tag != (int)v[0]) continue;
+			if (slots[j].joints) return SDL_SetError("Duplicate live rig");
+			slots[j].base = end;
+			slots[j].joints = (size_t)v[2];
+			poses[j].count = motion->joint_count;
+		}
+		end += (size_t)v[2];
+	}
+	if (end != motion->joint_count) return SDL_SetError("Incomplete live palette");
+	for (size_t j = 0; j < slot_count; j++)
+	{
+		if (!slots[j].joints) return SDL_SetError("Missing slot rig");
+		for (size_t k = 0; k < slots[j].count; k++)
+			if (!motion->bindings[slots[j].first+k].skinned) return SDL_SetError("Rigid live primitive");
+	}
+	for (size_t i = 0; i < end; i++) inverse[i] = motion->joints[i].inverse_bind;
 	return true;
 }
 
@@ -57,10 +96,21 @@ static bool open_level(const char *root, const char *map)
 	int length = SDL_snprintf(path,sizeof(path),"%s/%s-00.glb",root,map);
 	if (length < 0 || (size_t)length >= sizeof(path)) return SDL_SetError("Level path too long");
 	struct chupa_scene3 scene;
-	const char *error = chupa_glb_load(path,&scene);
+	struct chupa_glb_motion motion;
+	const char *error = chupa_glb_load_motion(path,&scene,&motion);
 	if (error) return SDL_SetError("%s: %s",path,error);
 	host.window = platform_sdl_window();
-	if (host.window && bind_slots(&scene)) renderer = chupa_renderer3_scene(&host,&scene,false);
+	if (host.window && bind_slots(&scene))
+	{
+		if (!motion.joint_count && !scene.streams[CHUPA_RIGS].count)
+			renderer = chupa_renderer3_scene(&host,&scene,false);
+		else if (bind_rigs(&scene,&motion))
+		{
+			struct chupa_skin_stream skin = {motion.weights,scene.mesh.count,motion.joint_count};
+			renderer = chupa_renderer3_skinned(&host,&scene,skin,false);
+		}
+	}
+	chupa_glb_motion_free(&motion);
 	chupa_glb_free(&scene);
 	return renderer != NULL;
 }
@@ -83,7 +133,7 @@ int chupa_live_begin(const char *map)
 		failed = true;
 		return 0;
 	}
-	vehicle_count = 0;
+	vehicle_count = posed_count = 0;
 	for (size_t i = 0; i < slot_count; i++)
 		for (size_t j = 0; j < slots[i].count; j++)
 			draws[slots[i].first+j].hidden = true;
@@ -91,7 +141,7 @@ int chupa_live_begin(const char *map)
 }
 
 void chupa_live_vehicle(int tag, float x, float y, float z, float a, float b, float c,
-	float u, float v, float w, float scale)
+	float u, float v, float w, float scale, const float nodes[][16], int count)
 {
 	/* glTF local axes are forward, up, -left. In world space swap X and Y. */
 	const float m[16] = {
@@ -102,10 +152,24 @@ void chupa_live_vehicle(int tag, float x, float y, float z, float a, float b, fl
 	{
 		struct vehicle_slot slot = slots[i];
 		if (slot.tag != tag || !draws[slot.first].hidden) continue;
+		struct chupa_pose *pose = NULL;
+		if (poses && count > 0 && (size_t)count == slot.joints)
+		{
+			pose = &poses[i];
+			for (size_t j = 0; j < slot.joints; j++)
+			{
+				size_t k = slot.base+j;
+				chupa_matrix_product(nodes[j],inverse[k].m,pose->skin[k].m);
+			}
+			posed_count++;
+		}
+		/* Joint transforms already include orientation and scale. */
+		const float origin[16] = {1,0,0,0, 0,1,0,0, 0,0,1,0, m[12],m[13],m[14],1};
 		for (size_t j = 0; j < slot.count; j++)
 		{
 			struct chupa_draw_pose *draw = &draws[slot.first+j];
-			SDL_memcpy(draw->world.m,m,sizeof(m));
+			draw->pose = pose;
+			SDL_memcpy(draw->world.m,pose ? origin : m,sizeof(m));
 			draw->hidden = false;
 		}
 		vehicle_count++;
@@ -128,7 +192,10 @@ int chupa_live_view(float x, float y, float z,
 		return 0;
 	}
 	if (opening || SDL_getenv("CHUPA_LIVE_TRACE"))
-		SDL_Log("Chupa live: bloodgulch tick=%d eye=%.3f,%.3f,%.3f draws=%zu vehicles=%zu",tick,
-			camera.eye.x,camera.eye.y,camera.eye.z,chupa_renderer3_stats(renderer).draws,vehicle_count);
+	{
+		struct chupa_render_stats stats = chupa_renderer3_stats(renderer);
+		SDL_Log("Chupa live: bloodgulch tick=%d eye=%.3f,%.3f,%.3f draws=%zu vehicles=%zu posed=%zu skinned=%zu",
+			tick,camera.eye.x,camera.eye.y,camera.eye.z,stats.draws,vehicle_count,posed_count,stats.skinned_draws);
+	}
 	return 1;
 }

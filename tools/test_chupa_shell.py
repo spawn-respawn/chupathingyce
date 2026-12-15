@@ -1,5 +1,6 @@
 """Exercise the C shell with freshly imported or preconverted resource banks."""
 import hashlib
+import json
 import os
 import re
 import shutil
@@ -112,11 +113,21 @@ class ConvertedShell(unittest.TestCase):
         levels.mkdir()
         name = 'bloodgulch-00.glb'
         shutil.copyfile(Path(os.environ['CHUPA_TEST_LIVE_LEVELS'])/name, levels/name)
+        with (levels/name).open('rb') as stream:
+            stream.seek(12)
+            size, kind = struct.unpack('<I4s', stream.read(8))
+            self.assertEqual(kind, b'JSON')
+            skinned = bool(json.loads(stream.read(size)).get('skins'))
         log = self.local_game(CHUPA_LIVE_LEVELS=str(levels), CHUPA_LIVE_TRACE='1', MTL_DEBUG_LAYER='1')
         self.assertNotIn('Chupa live disabled:', log, log[-2000:])
         frames = dict(re.findall(r'Chupa live: bloodgulch tick=(\d+) eye=(\S+) '
                                  r'draws=[1-9]\d* vehicles=[1-9]\d*', log))
         self.assertGreater(len(frames), 1, log[-2000:])
+        samples = re.findall(r'Chupa live: bloodgulch tick=(\d+) .* vehicles=(\d+) posed=(\d+) skinned=(\d+)', log)
+        self.assertEqual({tick for tick, vehicles, _, _ in samples if int(vehicles)}, set(frames))
+        for tick, vehicles, posed, draws in samples:
+            self.assertEqual(int(posed), int(vehicles) if skinned else 0, f'tick {tick}')
+            self.assertEqual(int(draws) > 0, skinned and int(vehicles) > 0, f'tick {tick}')
         live = log.split('Chupa live: bloodgulch', 1)[1]
         self.assertNotIn('Chupa fallback: OpenGL presented', live, live[-2000:])
         cameras = dict(re.findall(r'network test: tick (\d+) .* local 0 camera \(([^)]+)\)', log))

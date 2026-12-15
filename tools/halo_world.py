@@ -108,7 +108,7 @@ def attachment_markers(cache, model, source):
     return markers
 
 
-def add_mesh(section, model, cache):
+def add_mesh(section, model, cache, *, palette=None):
     """Share one bind-pose mesh across every placement of this model."""
     out = section.out
     source = halo_preview.load(halo_preview.object_file(section.root, section.rows[model]['file']))
@@ -134,9 +134,29 @@ def add_mesh(section, model, cache):
         halo_preview.effects(section.root,out,mat,params,section.atlases)
         del mat['extras']
         materials.append(out.add('materials',mat))
+    base = count = 0
+    if palette is not None:
+        # Live rigs share one GPU palette. Keep source joint order, including
+        # non-parent-first models: the simulation supplies absolute matrices.
+        base = len(palette)
+        skin = source.doc['skins'][0]
+        inverse = source.doc['accessors'][skin['inverseBindMatrices']]
+        count = len(skin['joints'])
+        if not count or inverse['count'] != count or base + count > 60:
+            raise ValueError('invalid live joint palette')
+        offset = source.doc['bufferViews'][inverse['bufferView']]['byteOffset']
+        palette.extend(np.frombuffer(source.binary, '<f4', count*16, offset).reshape(count, 16))
     primitives = []
     for item in source.doc['meshes'][0]['primitives']:
         attrs = {k:attribute(v) for k,v in item['attributes'].items() if k in ('POSITION','NORMAL','TEXCOORD_0')}
+        if palette is not None:
+            joints = source.doc['accessors'][item['attributes']['JOINTS_0']]
+            offset = source.doc['bufferViews'][joints['bufferView']]['byteOffset']
+            ids = np.frombuffer(source.binary, '<u2', joints['count']*4, offset).reshape(-1, 4)
+            if joints['componentType'] != 5123 or np.any(ids >= count):
+                raise ValueError('invalid live joint index')
+            attrs['JOINTS_0'] = out.accessor(ids + base, 'VEC4', integer=True)
+            attrs['WEIGHTS_0'] = attribute(item['attributes']['WEIGHTS_0'])
         primitives.append({'attributes':attrs, 'indices':attribute(item['indices']),
                            'material':materials[item['material']]})
     return out.add('meshes', {'primitives':primitives}), attachment_markers(cache,model,source)

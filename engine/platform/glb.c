@@ -78,7 +78,7 @@ static bool load_streams(const cgltf_data *data, struct chupa_scene3 *scene)
 {
 	static const char *const names[CHUPA_STREAM_COUNT] = {"CHUPA_planes_1","CHUPA_zones_1","CHUPA_lights_1",
 		"CHUPA_particles_1","CHUPA_rotation_1","CHUPA_programs_1","CHUPA_suns_1",
-		"CHUPA_volumes_1","CHUPA_bindings_1"};
+		"CHUPA_volumes_1","CHUPA_bindings_1","CHUPA_rigs_1"};
 	for (size_t i = 0; i < data->buffer_views_count; i++)
 	{
 		const cgltf_buffer_view *view = &data->buffer_views[i];

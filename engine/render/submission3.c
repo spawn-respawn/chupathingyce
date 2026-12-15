@@ -375,6 +375,7 @@ bool chupa_frame3_color(struct chupa_frame3 *frame, struct chupa_packet3 *packet
 		if (!sky)
 		{
 			frame->stats.draws++;
+			if (packet->pose) frame->stats.skinned_draws++;
 			frame->stats.triangles += p->count/3;
 		}
 		return true;
