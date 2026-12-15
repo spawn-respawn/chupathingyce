@@ -17,7 +17,9 @@ static struct chupa_host host;
 static bool failed, opening;
 static struct chupa_draw_pose *draws;
 static size_t draw_count, slot_count;
-static uint32_t entity_count;
+/* v5 object categories stay in the game adapter, not the entity interface. */
+enum { LIVE_VEHICLE = 1, LIVE_EQUIPMENT = 3, LIVE_SCENERY = 6, LIVE_MACHINE = 7, LIVE_FIXTURE = 9 };
+static uint32_t entity_count, vehicles, scenery, devices, pickups;
 static struct chupa_entity_binding bindings[CHUPA_ENTITY_BATCH_LIMIT];
 static struct chupa_entity_snapshot entities[CHUPA_ENTITY_BATCH_LIMIT];
 static uint32_t joint_counts[CHUPA_ENTITY_BATCH_LIMIT];
@@ -84,16 +86,17 @@ static bool bind_rigs(const struct chupa_scene3 *scene, const struct chupa_glb_m
 			if (slots[j].joints) return SDL_SetError("Duplicate live rig");
 			slots[j].base = end;
 			slots[j].joints = (size_t)v[2];
-			poses[j].count = motion->joint_count;
 		}
 		end += (size_t)v[2];
 	}
 	if (end != motion->joint_count) return SDL_SetError("Incomplete live palette");
 	for (size_t j = 0; j < slot_count; j++)
 	{
-		if (!slots[j].joints) return SDL_SetError("Missing slot rig");
+		/* Pose storage follows submission order, which can differ from slot order. */
+		poses[j].count = motion->joint_count;
 		for (size_t k = 0; k < slots[j].count; k++)
-			if (!motion->bindings[slots[j].first+k].skinned) return SDL_SetError("Rigid live primitive");
+			if (motion->bindings[slots[j].first+k].skinned != (slots[j].joints != 0))
+				return SDL_SetError("Live primitive and rig disagree");
 	}
 	for (size_t i = 0; i < end; i++) inverse[i] = motion->joints[i].inverse_bind;
 	return true;
@@ -110,6 +113,16 @@ static bool definitions_match(void)
 			!chupa_rig_info(object.model,&rig) || rig.kind != CHUPA_MODEL_RIG ||
 			(slots[i].joints && slots[i].joints != rig.joints))
 			return SDL_SetError("Live binding does not match converted object %u",bindings[i].definition);
+		if (object.type == LIVE_EQUIPMENT)
+		{
+			struct chupa_equipment_info equipment;
+			if (!chupa_equipment_info(bindings[i].definition,&equipment) ||
+				equipment.powerup_type < 1 || equipment.powerup_type > 5)
+				return SDL_SetError("Unsupported live pickup");
+		}
+		else if (object.type != LIVE_VEHICLE && object.type != LIVE_SCENERY &&
+			(object.type < LIVE_MACHINE || object.type > LIVE_FIXTURE))
+			return SDL_SetError("Unsupported live object type");
 	}
 #endif
 	return true;
@@ -160,7 +173,7 @@ int chupa_live_begin(const char *map)
 		failed = true;
 		return 0;
 	}
-	entity_count = 0;
+	entity_count = vehicles = scenery = devices = pickups = 0;
 	posed_count = 0;
 	for (size_t i = 0; i < slot_count; i++)
 		for (size_t j = 0; j < slots[i].count; j++)
@@ -168,14 +181,26 @@ int chupa_live_begin(const char *map)
 	return 1;
 }
 
+int chupa_live_bound(uint32_t definition)
+{
+	for (size_t i = 0; i < slot_count; i++)
+		if (bindings[i].definition == definition) return 1;
+	return 0;
+}
+
 /* Copy the snapshot and its optional pose before the game reuses its storage. */
-void chupa_live_entity(const struct chupa_entity_snapshot *entity, const float nodes[][16], uint32_t count)
+void chupa_live_entity(const struct chupa_entity_snapshot *entity, uint32_t type,
+	const float nodes[][16], uint32_t count)
 {
 	if (entity_count >= slot_count || count > CHUPA_JOINT_LIMIT || (count && !nodes))
 	{
 		entity_count = (uint32_t)slot_count+1; /* Reject the entire frame, never a partial scene. */
 		return;
 	}
+	if (type == LIVE_VEHICLE) vehicles++;
+	else if (type == LIVE_SCENERY) scenery++;
+	else if (type == LIVE_EQUIPMENT) pickups++;
+	else devices++;
 	uint32_t source = entity_count++;
 	entities[source] = *entity;
 	joint_counts[source] = count;
@@ -193,7 +218,7 @@ static bool apply_entities(void)
 		const float *m = entities[source].world;
 		struct instance_slot slot = slots[i];
 		struct chupa_pose *pose = NULL;
-		if (poses && joint_counts[source] == slot.joints)
+		if (poses && slot.joints && joint_counts[source] == slot.joints)
 		{
 			pose = &poses[source];
 			for (size_t j = 0; j < slot.joints; j++)
@@ -235,8 +260,9 @@ int chupa_live_view(float x, float y, float z,
 	if (opening || SDL_getenv("CHUPA_LIVE_TRACE"))
 	{
 		struct chupa_render_stats stats = chupa_renderer3_stats(renderer);
-		SDL_Log("Chupa live: bloodgulch tick=%d eye=%.3f,%.3f,%.3f draws=%zu vehicles=%zu posed=%zu skinned=%zu",
-			tick,camera.eye.x,camera.eye.y,camera.eye.z,stats.draws,(size_t)entity_count,posed_count,stats.skinned_draws);
+		SDL_Log("Chupa live: bloodgulch tick=%d eye=%.3f,%.3f,%.3f draws=%zu vehicles=%u posed=%zu skinned=%zu "
+			"scenery=%u devices=%u pickups=%u",tick,camera.eye.x,camera.eye.y,camera.eye.z,
+			stats.draws,vehicles,posed_count,stats.skinned_draws,scenery,devices,pickups);
 	}
 	return 1;
 }

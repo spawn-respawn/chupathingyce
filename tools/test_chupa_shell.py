@@ -227,7 +227,14 @@ class ConvertedShell(unittest.TestCase):
             stream.seek(12)
             size, kind = struct.unpack('<I4s', stream.read(8))
             self.assertEqual(kind, b'JSON')
-            skinned = bool(json.loads(stream.read(size)).get('skins'))
+            doc = json.loads(stream.read(size))
+            skinned = bool(doc.get('skins'))
+            bindings = next(v for v in doc['bufferViews'] if v.get('name') == 'CHUPA_bindings_1')
+            stream.seek(20+size+8+bindings.get('byteOffset', 0))
+            slots = list(struct.iter_unpack('<3f', stream.read(bindings['byteLength'])))
+        # Derive expected categories independently of the renderer. Old GLBs bind only vehicles.
+        tags = (self.root/'bloodgulch/tags').read_bytes()
+        categories = {tags[36+32*int(tag):40+32*int(tag)] for tag, _, _ in slots}
         log = self.local_game(CHUPA_LIVE_LEVELS=str(levels), CHUPA_LIVE_TRACE='1', MTL_DEBUG_LAYER='1')
         self.assertNotIn('Chupa live disabled:', log, log[-2000:])
         frames = dict(re.findall(r'Chupa live: bloodgulch tick=(\d+) eye=(\S+) '
@@ -238,6 +245,12 @@ class ConvertedShell(unittest.TestCase):
         for tick, vehicles, posed, draws in samples:
             self.assertEqual(int(posed), int(vehicles) if skinned else 0, f'tick {tick}')
             self.assertEqual(int(draws) > 0, skinned and int(vehicles) > 0, f'tick {tick}')
+        for kind, category in ((b'necs', 'scenery'), (b'piqe', 'pickups')):
+            ticks = re.findall(rf'Chupa live: bloodgulch tick=(\d+) .* {category}=[1-9]\d*', log)
+            if kind in categories:
+                self.assertGreater(len(set(ticks)), 1, f'No sustained live {category}')
+            else:
+                self.assertFalse(ticks, f'Unexpected {category} in vehicle-only export')
         live = log.split('Chupa live: bloodgulch', 1)[1]
         self.assertNotIn('Chupa fallback: OpenGL presented', live, live[-2000:])
         cameras = dict(re.findall(r'network test: tick (\d+) .* local 0 camera \(([^)]+)\)', log))

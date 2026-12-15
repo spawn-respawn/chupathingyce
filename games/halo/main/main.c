@@ -2717,7 +2717,9 @@ void main_roll_credits(
 #ifdef CHUPA_LIVE
 extern void chupa_live_close(void);
 extern int chupa_live_begin(const char *map);
-extern void chupa_live_entity(const struct chupa_entity_snapshot *entity, const float nodes[][16], uint32_t count);
+extern int chupa_live_bound(uint32_t definition);
+extern void chupa_live_entity(const struct chupa_entity_snapshot *entity, uint32_t type,
+	const float nodes[][16], uint32_t count);
 
 /* Copy the interpolated world joints, not guest pointers or Xbox structs.
  * glTF local axes are forward, up, -left. The level swaps world X/Y. */
@@ -2728,7 +2730,8 @@ static void submit_live_entity(long index, const struct object_datum *object)
 	object_get_origin(index, &p);
 	object_get_orientation(index, &forward, &up);
 	float nodes[60][16];
-	int count = object->object.node_matrices.size / sizeof(real_matrix4x3);
+	int count = object->object.type == _object_type_vehicle ?
+		object->object.node_matrices.size / sizeof(real_matrix4x3) : 0;
 	if (count > 60) count = 0;
 	const real_matrix4x3 *matrices = count ? object_get_node_matrices(index) : NULL;
 	if (!matrices) count = 0;
@@ -2752,7 +2755,7 @@ static void submit_live_entity(long index, const struct object_datum *object)
 			(up.k*forward.j-up.j*forward.k)*scale,
 			(up.j*forward.i-up.i*forward.j)*scale, 0,
 			p.y*3.048f, p.x*3.048f, p.z*3.048f, 1}};
-	chupa_live_entity(&entity, nodes, (uint32_t)count);
+	chupa_live_entity(&entity, object->object.type, nodes, (uint32_t)count);
 }
 
 extern int chupa_live_view(float x, float y, float z,
@@ -4716,9 +4719,16 @@ static boolean main_game_render(
 		const struct render_camera *c = &global_screenshot_count.windows[0].rasterizer_camera;
 		struct object_iterator iterator;
 		struct object_datum *object;
-		object_iterator_new(&iterator, _object_mask_vehicle, 0);
+		object_iterator_new(&iterator, _object_mask_vehicle | _object_mask_scenery |
+			_object_mask_device | _object_mask_equipment, 0);
 		while ((object = object_iterator_next(&iterator)) != NULL)
+		{
+			if (TEST_FLAG(object->object.flags, _object_invisible_bit)) continue;
+			/* Older GLBs have baked scenery and no dynamic pickups. */
+			if (object->object.type != _object_type_vehicle &&
+				!chupa_live_bound(DATUM_INDEX_TO_ABSOLUTE_INDEX(object->definition_index))) continue;
 			submit_live_entity(iterator.index, object);
+		}
 		presented = chupa_live_view(c->position.x, c->position.y, c->position.z,
 			c->forward.i, c->forward.j, c->forward.k, c->vertical_field_of_view,
 			c->z_near, c->z_far, game_time_get());

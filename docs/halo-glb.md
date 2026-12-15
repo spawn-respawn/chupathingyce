@@ -67,7 +67,11 @@ reads cannot cross a permutation boundary. Keys expire when the level closes.
 bounding sphere, origin offset and level-local model, animation graph,
 collision and physics keys. Absent keys are `UINT32_MAX`. The catalog checks
 both the full datum identifier and the resource class before reducing a
-reference to a slot. Type-specific gameplay fields stay in the legacy simulation.
+reference to a slot. `chupa_equipment_info` adds the power-up type, duration
+in seconds and optional pickup sound. `chupa_device_info` exposes flags,
+transition and delay times, and automatic activation radius. The converted
+shell uses these lookups for power-up application and automatic door radius;
+other gameplay paths still use the legacy definitions.
 
 `chupa_rig_info` and `chupa_joint_info` expose model and animation graph
 skeletons by tag slot. Joint order is unchanged, root parents are -1, and
@@ -207,6 +211,10 @@ CHUPA_REFERENCE=build/halo-assets/gl-new .venv/bin/python -m unittest tools.test
 Use your matching map library and game data. The separate live export includes
 a `CHUPA_bindings_1` stream of (definition index, first instance, count) float
 triples. Eight independently posed slots per vehicle type share geometry.
+New exports bind existing scenery and device placements in place and reserve
+eight rigid instances per supported power-up definition. No second scenery
+mesh is drawn. Device articulation and attached light motion are not simulated
+by the live view. Earlier vehicle-only GLBs keep their static scenery.
 New `--live` exports retain joint weights and inverse bind matrices. The
 `CHUPA_rigs_1` triples (definition index, first joint, count) partition a single
 palette of up to 60 joints. The simulation supplies interpolated absolute joints;
@@ -217,7 +225,8 @@ Missing or mismatched definitions trigger OpenGL fallback. Older rigid exports
 and mismatched runtime pose counts use rigid transforms.
 
 The game submits a full frame of `chupa_entity_snapshot` records plus optional
-joint matrices. The first consumer is the existing vehicle view. The renderer
+joint matrices. The game skips invisible objects and nonvehicle definitions
+without a binding. For supported categories the renderer
 matches instances by definition and full slot/generation handle, not enumeration
 order. A duplicate or unbound entity rejects the frame rather than drawing a
 partial scene. Export into a fresh directory to enable articulation. Do not use
@@ -239,7 +248,8 @@ For an interactive converted-only run, use `CHUPA_LIVE_LEVELS="$PWD/build/p1-liv
 The converted shell test copies only the banks and live GLB into temporary storage.
 It checks nonzero draws and vehicle bindings across ticks and compares the Metal
 view position against a same-tick simulation camera sample. For skinned exports
-it also checks posed vehicle counts and skinned color draws.
+it also checks posed vehicle counts and skinned color draws. If the export
+binds scenery or power-ups, the test requires live submissions across ticks.
 
 Start a local Blood Gulch match using the usual game setup. The native game
 retains input, physics, networking and audio. A Metal view in the same window
@@ -250,7 +260,7 @@ maps, in-game screenshots, movie recording and renderer regression runs.
 A live load or draw failure falls back to OpenGL in the same frame and disables
 live rendering for the rest of the process. Without `CHUPA_LIVE_LEVELS`
 the game stays on its usual path. This is not a complete renderer replacement:
-no live bipeds, HUD, pickups, first-person models, camera
+no live bipeds, HUD, general item rendering, first-person models, camera
 roll or split screen. The converted shell tests also trace OpenGL presentation
 to detect duplicate frames and check fallback with a missing live scene.
 
