@@ -24,10 +24,14 @@ static bool render_shadow(ChupaMetalRenderer *r, id<MTLCommandBuffer> commands,
 	[encoder setDepthStencilState:r->depthState];
 	[encoder setDepthBias:1 slopeScale:1 clamp:0];
 	[encoder setVertexBuffer:r->vertices offset:0 atIndex:0];
-	[encoder setRenderPipelineState:r->shadowPipeline];
+	if (r->influences) [encoder setVertexBuffer:r->influences offset:0 atIndex:3];
 	struct chupa_packet3 packet;
 	while (chupa_frame3_shadow(frame,&packet))
 	{
+		const struct chupa_pose *pose = packet.pose;
+		[encoder setRenderPipelineState:r->shadowPipeline[pose != NULL]];
+		if (pose)
+			[encoder setVertexBytes:pose->skin length:pose->count*sizeof(*pose->skin) atIndex:4];
 		const struct chupa_primitive3 *p = packet.primitive;
 		[encoder setVertexBytes:packet.clip length:sizeof(packet.clip) atIndex:1];
 		[encoder setFragmentTexture:r->textures[p->material.texture] atIndex:0];

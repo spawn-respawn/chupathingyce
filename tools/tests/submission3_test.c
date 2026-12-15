@@ -37,7 +37,10 @@ int main(void)
 	primitives[1].first = SIZE_MAX;
 	assert(!chupa_submission3_create(&scene,NULL));
 	primitives[1].first = 3;
-	struct chupa_submission3 *submission = chupa_submission3_create(&scene,NULL);
+	struct chupa_influence weights[4] = {0};
+	for (size_t i = 0; i < 4; i++) weights[i].weight[0] = 1;
+	struct chupa_skin_stream skin = {weights,4,1};
+	struct chupa_submission3 *submission = chupa_submission3_create(&scene,&skin);
 	assert(submission);
 	/* Mutating the upload must not change subsequent packets. */
 	instances[1].world[12] = -5;
@@ -78,6 +81,18 @@ int main(void)
 	assert(packet.relative[12] == 6);
 	assert(!chupa_frame3_color(&frame,&packet));
 	assert(frame.stats.draws == 1 && frame.stats.triangles == 1);
+
+	/* Both passes borrow the same joint palette; rigid peers stay hidden. */
+	struct chupa_pose pose = {.count=1};
+	pose.skin[0].m[0] = pose.skin[0].m[5] = pose.skin[0].m[10] = pose.skin[0].m[15] = 1;
+	pose.skin[0].m[14] = 0.5f;
+	moving->pose = &pose;
+	assert(chupa_frame3_begin(&frame,submission,camera,1,1.5f,overrides,4));
+	assert(chupa_frame3_shadow(&frame,&packet) && packet.pose == &pose);
+	assert(!chupa_frame3_shadow(&frame,&packet));
+	assert(chupa_frame3_color(&frame,&packet) && packet.pose == &pose);
+	assert(!chupa_frame3_color(&frame,&packet));
+	assert(frame.stats.skinned_draws == 1);
 
 	/* A disappeared slot contributes neither a shadow nor a color draw. */
 	moving->hidden = true;

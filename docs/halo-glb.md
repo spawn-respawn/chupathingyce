@@ -172,7 +172,7 @@ New `--live` exports retain joint weights and inverse bind matrices. The
 `CHUPA_rigs_1` triples (definition index, first joint, count) partition a single
 palette of up to 60 joints. The simulation supplies interpolated absolute joints;
 the GLB hierarchy only establishes palette order. Each occupied slot has its own
-skin matrices. Older live exports and mismatched runtime joint counts use rigid
+skin matrices shared by the color and solid shadow passes. Older live exports and mismatched runtime joint counts use rigid
 transforms. Export into a fresh directory to enable articulation. Do not use
 this GLB as a static reference.
 
@@ -203,7 +203,7 @@ maps, in-game screenshots, movie recording and renderer regression runs.
 A live load or draw failure falls back to OpenGL in the same frame and disables
 live rendering for the rest of the process. Without `CHUPA_LIVE_LEVELS`
 the game stays on its usual path. This is not a complete renderer replacement:
-no live bipeds, HUD, pickups, first-person models, skinned shadows, camera
+no live bipeds, HUD, pickups, first-person models, camera
 roll or split screen. The converted shell tests also trace OpenGL presentation
 to detect duplicate frames and check fallback with a missing live scene.
 
