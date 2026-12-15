@@ -35,7 +35,7 @@ from .lp64_build import (
     lp64_game_flags,
 )
 from .metal_manifest import MAC_DIRS, MANIFEST, Manifest, ManifestError, drift, load, structure_problems
-from .ninja_syntax import Writer
+from .ninja_syntax import NinjaPathOrPaths, Writer
 from .source_layout import HALO_NATIVE_BSP_MESH
 from .version import version
 
@@ -354,17 +354,41 @@ def generate_macos_build(n: Writer, sln: Any) -> None:
         if use_bgfx:
             frameworks = [*frameworks, "QuartzCore", "Cocoa", "IOKit"]
             bgfx_libs = [*(str(library) for library in bgfx_libraries), "-lc++", "-lobjc"]
-        n.build(
-            outputs=arch_output,
-            rule=f"{name}_link",
-            inputs=objects,
-            implicit=[*([portable_sdl] if portable else []), *ffmpeg_inputs, *bgfx_libraries],
-            variables={
-                "ldflags": " ".join([target, "-g", *LTO_FLAGS]),
-                "libs": " ".join([*bgfx_libs, *ffmpeg_libs, *([f"-L{PORTABLE_SDL_BUILD}"] if portable else []), f"-L{HOMEBREW / 'lib'}",
-                                  *(f"-l{lib}" for lib in libraries), *(f"-framework {fw}" for fw in frameworks)]),
-            },
-        )
+        link_inputs = [*([portable_sdl] if portable else []), *ffmpeg_inputs, *bgfx_libraries]
+        link_flags: dict[str, NinjaPathOrPaths | None] = {
+            "ldflags": " ".join([target, "-g", *LTO_FLAGS]),
+            "libs": " ".join([*bgfx_libs, *ffmpeg_libs, *([f"-L{PORTABLE_SDL_BUILD}"] if portable else []),
+                              f"-L{HOMEBREW / 'lib'}", *(f"-l{lib}" for lib in libraries),
+                              *(f"-framework {fw}" for fw in frameworks)]),
+        }
+        n.build(outputs=arch_output, rule=f"{name}_link", inputs=objects, implicit=link_inputs, variables=link_flags)
+
+        # Reuse the real game, compiling just its storage boundary and entry point twice.
+        variants = {"shell_xbox.c", "cache_files_windows.c", "ui_map_list.c", "xbox_files.c", "cache_files.c",
+                    "game_engine.c"}
+        converted = list(objects)
+        for unit in lp64.units(host, generated_sources):
+            if unit.source.name not in variants:
+                continue
+            variants.remove(unit.source.name)
+            relative = unit.source.relative_to(lp64.lp64_dir) if lp64.lp64_dir in unit.source.parents else unit.source
+            original = arch_obj_dir / relative.with_suffix(".o")
+            obj = arch_obj_dir / "chupa" / relative.with_suffix(".o")
+            flags = f"{unit.cflags} -DCHUPA_SHELL -Igames/halo_chupa"
+            if unit.source.name == "shell_xbox.c":
+                flags += " -Dmain=halo_shell_main"
+            n.build(outputs=obj, rule=f"{name}_cc", inputs=unit.source,
+                    implicit=[lp64.semantics_header, lp64.platform_semantics_header, *ffmpeg_inputs],
+                    order_only=[build_dir/"lp64.stamp"], variables={"cflags": flags})
+            converted[converted.index(original)] = obj
+        if variants:
+            raise ValueError(f"missing converted shell sources: {sorted(variants)}")
+        shell = arch_obj_dir / "chupa/shell.o"
+        n.build(outputs=shell, rule=f"{name}_cc", inputs="games/halo_chupa/shell.c",
+                variables={"cflags": f"{target} -std=gnu11 -O2 -g -Wall -Wextra -Werror {host.host_include}"})
+        dest = sln.build_dir/"chupa" if len(architectures) == 1 else build_dir/f"chupa-{arch}"
+        n.build(outputs=dest, rule=f"{name}_link", inputs=[*converted, shell],
+                implicit=link_inputs, variables=link_flags)
 
     if len(architectures) == 1:
         emit(architectures[0], obj_dir, output)
@@ -376,6 +400,9 @@ def generate_macos_build(n: Writer, sln: Any) -> None:
             slices.append(build_dir / f"chupathingy-{arch}")
         n.rule(name=f"{name}_lipo", command="lipo -create -output $out $in", description=f"{name.upper()} LIPO $out")
         n.build(outputs=output, rule=f"{name}_lipo", inputs=slices)
+        n.build(outputs=sln.build_dir/"chupa", rule=f"{name}_lipo",
+                inputs=[build_dir/f"chupa-{arch}" for arch in architectures])
+    n.build(outputs="chupa", rule="phony", inputs=sln.build_dir/"chupa")
 
     # the application bundle, which macOS shows with the game's name and icon
     bundle = build_dir / "ChupathingyCE.app"

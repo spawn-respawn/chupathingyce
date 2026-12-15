@@ -128,6 +128,9 @@ symbols in this file:
 #include "tag_files/tag_groups.h"
 #include "tag_files/files.h"
 #include "cache_files.h"
+#ifdef CHUPA_SHELL
+#include "chupa_library.h"
+#endif
 #include "physical_memory_map.h"
 #include "sound_cache.h"
 #include "texture_cache.h"
@@ -655,6 +658,10 @@ char const *cache_files_map_directory(
 	struct file_reference reference;
 	long directory_index;
 
+#ifdef CHUPA_SHELL
+	/* Only the optional loading picture needs a directory. */
+	return "d:\\";
+#endif
 	switch (XGetLanguage())
 	{
 	case XC_LANGUAGE_GERMAN:
@@ -1293,6 +1300,20 @@ static boolean cache_files_map_xbox_header(
 	*pack = FALSE;
 	if (!map_name || !map_name[0])
 		return FALSE;
+#ifdef CHUPA_SHELL
+	{
+		struct chupa_level level;
+		if (!chupa_level_info(tag_name_strip_path(map_name), &level))
+			return FALSE;
+		memset(header, 0, sizeof(*header));
+		header->version = 5;
+		header->checksum = level.checksum;
+		memcpy(header->build, level.build, sizeof(header->build));
+		memcpy(build, level.build, 32);
+		build[31] = 0;
+		return TRUE;
+	}
+#endif
 	*pack = map_family_parse(tag_name_strip_path(map_name), NULL, 0) == _map_family_pack;
 	/* port: (a pack's map, <file>@<pack>, in maps_<pack>) */
 	if (!map_family_xbox_path(tag_name_strip_path(map_name), path, sizeof(path)))
@@ -1625,6 +1646,9 @@ boolean cache_files_map_present(
 
 	if (!map_name || !map_name[0])
 		return TRUE;
+#ifdef CHUPA_SHELL
+	return chupa_level_info(tag_name_strip_path(map_name), NULL);
+#endif
 	if (mcc_level_name(map_name))
 		return mcc_cache_require(map_name, version);
 	family = map_family_parse(map_name, file, sizeof(file));
@@ -1848,6 +1872,9 @@ boolean cache_files_map_installed(
 
 	if (!map_name || !map_name[0])
 		return FALSE;
+#ifdef CHUPA_SHELL
+	return chupa_level_info(tag_name_strip_path(map_name), NULL);
+#endif
 	if (mcc_level_name(map_name))
 		return mcc_cache_available(map_name);
 	family = map_family_parse(map_name, file, sizeof(file));

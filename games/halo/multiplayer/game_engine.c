@@ -542,6 +542,10 @@ symbols in this file:
 #include "aim_assist.h"
 #include "game_engine.h"
 #include "game_engine_list.h"
+#ifdef CHUPA_SHELL
+#include "chupa_library.h"
+extern short ui_widget_port_multiplayer_maps(char const *const **names, short *last_used);
+#endif
 #include "game_engine_place.h"
 
 #include "bitmaps/bitmap_group.h"
@@ -5972,6 +5976,20 @@ void game_engine_playlist_next(
 	struct game_variant variant;
 
 	csstrcpy(global_stage.map_name, "levels\\test\\carousel\\carousel");
+#ifdef CHUPA_SHELL
+	/* A partial library may not have Derelict. The first lobby update must
+	   already name a playable level, before the host picks a game. */
+	if (!chupa_level_info("carousel", NULL))
+	{
+		char const *const *names;
+
+		if (ui_widget_port_multiplayer_maps(&names, NULL) > 0)
+		{
+			csstrncpy(global_stage.map_name, names[0], sizeof(global_stage.map_name) - 1);
+			global_stage.map_name[sizeof(global_stage.map_name) - 1] = 0;
+		}
+	}
+#endif
 	map_name = main_get_multiplayer_map_name();
 	if (map_name && map_name[0])
 	{

@@ -45,6 +45,12 @@ def generate_engine_build(n, build_dir, launcher=None, room_sdl_prefix=None, vul
     n.build(outputs="engine", rule="phony", inputs=archive)
     if sys.platform in ('darwin', 'linux'):
         generate_world_build(n, build_dir, archive)
+        if Path("games/halo_chupa/import.c").is_file():
+            n.rule(name="chupa_import_cc", command="$engine_cc -std=gnu11 -O2 -Wall -Wextra -Werror "
+                   "-MMD -MF $out.d $in -lz -o $out", depfile="$out.d", deps="gcc")
+            n.build(outputs=build_dir/"chupa-import", rule="chupa_import_cc",
+                    inputs=["games/halo_chupa/import.c", build_dir/"native_world/content_sha256.o"])
+            n.build(outputs="chupa-import", rule="phony", inputs=build_dir/"chupa-import")
     if not room_sdl_prefix and sys.platform == "darwin" and Path("games/room_demo/main.c").is_file():
         for prefix in (Path("/opt/homebrew/opt/sdl3"), Path("/usr/local/opt/sdl3"), Path("/usr/local")):
             if (prefix / "include/SDL3/SDL.h").is_file():
@@ -161,11 +167,11 @@ def generate_room_build(n, build_dir, archive, launcher, prefix, vulkan=False):
         frontend = output / "games/halo_chupa/main.o"
         n.build(outputs=frontend, rule="room_cc", inputs="games/halo_chupa/main.c",
                 variables={"room_flags": f"-Iport/third_party/stb {watermark}"})
-        app = build_dir / "chupa"
+        app = build_dir / "chupa-preview"
         shared = [obj for obj in objects if not obj.is_relative_to(output / "games/room_demo")
                   or obj.stem in ("world", "encounter")]
         n.build(outputs=app, rule="room_link", inputs=[frontend, *shared, archive])
-        n.build(outputs="chupa", rule="phony", inputs=app)
+        n.build(outputs="chupa-preview", rule="phony", inputs=app)
         capture = build_dir / 'bg-demo' / 'spawn.bmp'
         n.rule(name='capture_bloodgulch', description='CHECK AND RENDER converted Blood Gulch',
                command='$python tools/bloodgulch_demo.py --viewer $viewer --capture $out')

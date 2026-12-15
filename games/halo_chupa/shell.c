@@ -1,0 +1,132 @@
+/* Native ABI side of the original Halo shell. No DVD or map cache is mounted. */
+#include "banks.h"
+#include "chupa_library.h"
+#include <SDL3/SDL.h>
+#include <stdio.h>
+#include <stdlib.h>
+#include <limits.h>
+
+int halo_shell_main(void);
+static char root[PATH_MAX];
+static int ui_ready;
+static struct chupa_level initial_ui;
+static struct {
+    unsigned char *data;
+    uint32_t start, size;
+} banks[BANK_COUNT];
+
+static int load(const char *name, const char *resource, void *data, uint32_t size)
+{
+    char path[PATH_MAX];
+    int n = snprintf(path,sizeof(path),"%s/%s/%s",root,name,resource);
+    if (n < 0 || (size_t)n >= sizeof(path)) return 0;
+    FILE *file = fopen(path,"rb");
+    if (!file) return 0;
+    int ok = fread(data,1,size,file) == size && fgetc(file) == EOF && !ferror(file);
+    return fclose(file) == 0 && ok;
+}
+
+static int describe(const char *name, struct chupa_level *level, struct bank_index *index)
+{
+    if (!name || !bank_name_valid(name) || !load(name,"index",index,sizeof(*index))) return 0;
+    if (memcmp(index->magic,"CHB1",4) || !bank_name_valid(index->name) || strcmp(name,index->name) ||
+        index->type > 2 || index->size[TAGS] < 36 || index->size[TAGS] > TAG_LIMIT) return 0;
+    uint32_t offset = BANK_BASE;
+    for (unsigned i=0; i<BANK_COUNT; i++) {
+        if (index->size[i] > BANK_LIMIT-offset) return 0;
+        offset += index->size[i];
+    }
+    if (level) {
+        memcpy(level->build,index->build,32);
+        level->type = index->type;
+        level->checksum = index->checksum;
+        level->extent = offset;
+        level->tags_size = index->size[TAGS];
+        level->tags_start = offset-index->size[TAGS];
+    }
+    return 1;
+}
+
+int chupa_level_info(const char *name, struct chupa_level *level)
+{
+    struct bank_index index;
+    return describe(name,level,&index);
+}
+
+void chupa_level_close(void)
+{
+    for (unsigned i=0; i<BANK_COUNT; i++) free(banks[i].data);
+    memset(banks,0,sizeof(banks));
+    ui_ready = 0;
+}
+
+int chupa_level_open(const char *name, struct chupa_level *level)
+{
+    struct bank_index index;
+    if (ui_ready && !strcmp(name,"ui")) {
+        *level = initial_ui;
+        ui_ready = 0;
+        return 1;
+    }
+    if (banks[TAGS].data || !describe(name,level,&index)) return 0;
+    uint32_t offset = BANK_BASE;
+    for (unsigned i=0; i<BANK_COUNT; i++) {
+        uint32_t size = index.size[i];
+        banks[i].start = offset;
+        banks[i].size = size;
+        banks[i].data = malloc(size ? size : 1);
+        unsigned char hash[CONTENT_SHA256_SIZE];
+        if (!banks[i].data || !load(name,bank_names[i],banks[i].data,size)) goto invalid;
+        content_sha256(banks[i].data,size,hash);
+        if (memcmp(hash,index.sha[i],sizeof(hash))) goto invalid;
+        offset += size;
+    }
+    fprintf(stderr,"Chupa: loaded %s from verified resource banks\n",name);
+    return 1;
+invalid:
+    fprintf(stderr,"Chupa: missing or damaged resources for %s\n",name);
+    chupa_level_close();
+    return 0;
+}
+
+int chupa_level_read(int offset, int size, void *data)
+{
+    if (offset < BANK_BASE || size <= 0 || !data) return 0;
+    for (unsigned i=0; i<BANK_COUNT; i++) {
+        if ((unsigned)offset < banks[i].start) return 0;
+        uint32_t local = (unsigned)offset-banks[i].start;
+        if (local >= banks[i].size) continue;
+        if ((unsigned)size > banks[i].size-local) return 0;
+        memcpy(data,banks[i].data+local,(size_t)size);
+        return 1;
+    }
+    return 0;
+}
+
+int main(int argc, char **argv)
+{
+    int smoke = argc > 1 && !strcmp(argv[1],"--smoke");
+    int arg = smoke ? 2 : 1;
+    if (argc > arg+1) { fprintf(stderr,"usage: chupa [--smoke] [resource-directory]\n"); return 2; }
+    const char *directory = argc > arg ? argv[arg] : getenv("CHUPA_CONTENT");
+    char path[PATH_MAX];
+    if (!directory) {
+        const char *base = SDL_GetBasePath();
+        if (!base || snprintf(path,sizeof(path),"%schupa-content",base) >= (int)sizeof(path)) return 1;
+        directory = path;
+    }
+    struct chupa_level level;
+    if (!realpath(directory,root) || !chupa_level_info("ui",&level) || level.type != 2) {
+        fprintf(stderr,"Chupa: import ui.map into %s with chupa-import first\n",directory);
+        return 1;
+    }
+    /* Reject damaged resources before initializing the shell, whose error
+     * screens themselves depend on a working UI. Transfer the banks on open. */
+    if (!chupa_level_open("ui",&initial_ui)) return 1;
+    ui_ready = 1;
+    if (setenv("HALO_DATA_ROOT",root,1) || setenv("HALO_LAUNCHER_SHOW","when_needed",1) ||
+        setenv("HALO_UPDATE_AUTO","false",1) || setenv("HALO_NET_MAPS_URL","",1)) return 1;
+    if (smoke && (setenv("HALO_EXIT_AFTER","5",1) || setenv("HALO_NET_ONLINE","false",1) ||
+                  setenv("HALO_DISPLAY_MODE","windowed",1) || setenv("HALO_WINDOW_SIZE","1280x720",1))) return 1;
+    return halo_shell_main();
+}
