@@ -32,6 +32,9 @@ class ResourceCatalogs(unittest.TestCase):
     def test_sample_ranges(self):
         self.check_catalog('sample')
 
+    def test_model_rigs_and_clips(self):
+        self.check_catalog('model')
+
 
 @unittest.skipUnless(os.getenv('CHUPA_TEST_MAPS') or os.getenv('CHUPA_TEST_BANKS'),
                      'set CHUPA_TEST_MAPS or CHUPA_TEST_BANKS')

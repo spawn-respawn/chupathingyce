@@ -29,4 +29,29 @@ struct chupa_sample {
 };
 int chupa_sample_info(uint32_t tag, uint32_t range, uint32_t permutation, struct chupa_sample *out);
 int chupa_sample_read(uint32_t tag, uint32_t range, uint32_t permutation, void *out, uint32_t capacity);
+
+/* Keys are level-local tag slots and zero-based indices in source order.
+ * Graphs may omit their skeleton. Only models carry rest transforms. */
+enum { CHUPA_MODEL_RIG = 1, CHUPA_ANIMATION_GRAPH = 2 };
+struct chupa_rig_info {
+    uint32_t kind, joints, clips;
+};
+struct chupa_joint_info {
+    char name[33];
+    int32_t parent; /* -1 at the root */
+    float translation[3], rotation[4]; /* native world units, quaternion xyzw */
+};
+enum { CHUPA_CLIP_INFO, CHUPA_CLIP_DEFAULTS, CHUPA_CLIP_FRAMES, CHUPA_CLIP_STREAMS };
+struct chupa_clip_info {
+    char name[33];
+    uint32_t joints, frames, frame_bytes, checksum, bytes[CHUPA_CLIP_STREAMS];
+    uint32_t translation_mask[2], rotation_mask[2], scale_mask[2];
+    uint32_t compressed_offset; /* relative to frames when flags bit 0 is set */
+    uint16_t type, flags, frame_info_type;
+    int32_t next;
+};
+int chupa_rig_info(uint32_t tag, struct chupa_rig_info *out);
+int chupa_joint_info(uint32_t tag, uint32_t joint, struct chupa_joint_info *out);
+int chupa_clip_info(uint32_t tag, uint32_t clip, struct chupa_clip_info *out);
+int chupa_clip_read(uint32_t tag, uint32_t clip, uint32_t stream, void *out, uint32_t capacity);
 #endif
