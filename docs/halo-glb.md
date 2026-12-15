@@ -55,6 +55,14 @@ nonempty image, including its mip levels, without decoding it. Keys are valid on
 for the open level. Legacy byte reads may access part of one image but may not
 cross into its neighbor. This requires no new files or reimport.
 
+`chupa_sample_info(tag_slot, pitch_range, permutation, &info)` returns a
+pointer-free record with rate in Hz, channel count, v5 compression code, byte
+length, offset relative to `samples` and the next permutation in this pitch
+range (`-1` ends the chain). `chupa_sample_read(tag_slot, pitch_range,
+permutation, buffer, capacity)` copies one nonempty encoded chunk. It fails if
+the buffer is too small and never follows links or decodes audio. Legacy byte
+reads cannot cross a permutation boundary. Keys expire when the level closes.
+
 The shell defaults to `chupa-content` beside the executable. Supply another directory as the first argument or set `CHUPA_CONTENT`. No map sources, JPEG capture, Python exporter or preview frontend are used during play. The port renders the UI scene, runs its camera script, plays the music, builds the widgets and handles input, settings and profile saves. The `hdmu.map` file in the save area is Halo's profile index, not a level. The optional startup movie requires a movie-enabled build and the player's own Bink file. Without it the original port goes to the title.
 
 ```sh

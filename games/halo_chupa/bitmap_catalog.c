@@ -1,33 +1,24 @@
 /* Only this adapter needs v5 bitmap field offsets. No guest address survives open. */
 #include "bitmap_catalog.h"
-#include "banks.h"
+#include "v5_tags.h"
 #include <stdlib.h>
 
-enum { HEADER = 36, TAG_ENTRY = 32, GROUP = 108, IMAGE = 48 };
-
-static const unsigned char *resolve(const unsigned char *tags, uint32_t bytes,
-                                    uint32_t address, uint32_t length)
-{
-    uint32_t base = content_u32le(tags) - HEADER;
-    if (address < base || !chupa_asset_range_valid(bytes,address-base,length)) return NULL;
-    return tags + (address-base);
-}
+enum { GROUP = 108, IMAGE = 48 };
 
 /* First pass sizes the allocation. A second pass decodes the immutable records.
  * Limit total work even if many groups alias the same image array. */
-static int scan(struct bitmap_catalog *catalog, const unsigned char *tags, uint32_t bytes)
+static int scan(struct bitmap_catalog *catalog, const struct v5_tags *tags)
 {
-    uint32_t groups = content_u32le(tags+12), count = 0, cursor = 0;
-    if (groups > UINT16_MAX || groups > (bytes-HEADER)/TAG_ENTRY) return 0;
-    for (uint32_t tag = 0; tag < groups; tag++) {
-        const unsigned char *entry = tags + HEADER + tag*TAG_ENTRY;
+    uint32_t count = 0, cursor = 0;
+    for (uint32_t tag = 0; tag < tags->count; tag++) {
+        const unsigned char *entry = tags->data + V5_HEADER + tag*V5_ENTRY;
         if (memcmp(entry,"mtib",4)) continue;
-        const unsigned char *group = resolve(tags,bytes,content_u32le(entry+20),GROUP);
+        const unsigned char *group = v5_resolve(tags,content_u32le(entry+20),GROUP);
         if (!group) return 0;
         uint32_t n = content_u32le(group+96);
         if (!n) continue;
-        if (n > UINT16_MAX || n > bytes/IMAGE-count) return 0;
-        const unsigned char *items = resolve(tags,bytes,content_u32le(group+100),n*IMAGE);
+        if (n > UINT16_MAX || n > tags->bytes/IMAGE-count) return 0;
+        const unsigned char *items = v5_resolve(tags,content_u32le(group+100),n*IMAGE);
         if (!items) return 0;
         if (!catalog->entries) {
             count += n;
@@ -59,12 +50,12 @@ int bitmap_catalog_open(struct bitmap_catalog *out, const unsigned char *tags,
                         uint32_t bytes, struct chupa_asset_source pixels)
 {
     struct bitmap_catalog catalog = {.pixels=pixels};
-    if (!out || !tags || bytes < HEADER || bytes > TAG_LIMIT || memcmp(tags+32,"sgat",4) ||
-        content_u32le(tags) < HEADER || pixels.bytes > BANK_LIMIT-BANK_BASE || !pixels.read_at ||
-        !scan(&catalog,tags,bytes)) return 0;
+    struct v5_tags view;
+    if (!out || !v5_tags_open(&view,tags,bytes) || pixels.bytes > BANK_LIMIT-BANK_BASE ||
+        !pixels.read_at || !scan(&catalog,&view)) return 0;
     if (catalog.count) {
         catalog.entries = calloc(catalog.count,sizeof(*catalog.entries));
-        if (!catalog.entries || !scan(&catalog,tags,bytes)) {
+        if (!catalog.entries || !scan(&catalog,&view)) {
             free(catalog.entries);
             return 0;
         }
