@@ -1,6 +1,31 @@
 #include "../../engine/platform/glb.h"
+#include "../../engine/assets/asset_source.h"
 #include <assert.h>
+#include <stdlib.h>
 #include <string.h>
+
+static void test_catalog_range(const char *path)
+{
+	FILE *file;
+	struct chupa_asset_source input;
+	assert(chupa_asset_file_open(path,&file,&input));
+	size_t bytes = (size_t)input.bytes;
+	unsigned char *pack = calloc(1,bytes+16);
+	assert(pack && chupa_asset_read(&input,0,pack+7,bytes));
+	assert(fclose(file) == 0);
+	struct chupa_asset_source source = chupa_asset_memory(pack,bytes+16);
+	struct chupa_scene3 scene;
+	struct chupa_glb_motion motion;
+	assert(chupa_glb_source(&source,UINT64_MAX,bytes,&scene,&motion));
+	assert(chupa_glb_source(&source,17,bytes,&scene,&motion));
+	assert(chupa_glb_source(&source,7,0,&scene,&motion));
+	assert(!scene.instances && !motion.bindings);
+	assert(!chupa_glb_source(&source,7,bytes,&scene,&motion));
+	free(pack);
+	assert(scene.instance_count == 3 && scene.textures[1].rgba[1] == 128);
+	chupa_glb_motion_free(&motion);
+	chupa_glb_free(&scene);
+}
 
 int main(int argc, char **argv)
 {
@@ -14,6 +39,7 @@ int main(int argc, char **argv)
 		return 0;
 	}
 	assert(!error);
+	if (argc == 2) test_catalog_range(argv[1]);
 	if (argc == 3 && !strcmp(argv[2],"mixed"))
 	{
 		const uint32_t mixed[] = {0,1,2,0,2,3, 4,5,6, 7,8,9,7,9,10};

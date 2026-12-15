@@ -1,5 +1,6 @@
 /* Native ABI side of the original Halo shell. No DVD or map cache is mounted. */
 #include "banks.h"
+#include "../../engine/assets/asset_source.h"
 #include "chupa_library.h"
 #include <SDL3/SDL.h>
 #include <stdio.h>
@@ -12,7 +13,8 @@ static int ui_ready;
 static struct chupa_level initial_ui;
 static struct {
     unsigned char *data;
-    uint32_t start, size;
+    uint32_t start;
+    struct chupa_asset_source source;
 } banks[BANK_COUNT];
 
 static int load(const char *name, const char *resource, void *data, uint32_t size)
@@ -20,9 +22,13 @@ static int load(const char *name, const char *resource, void *data, uint32_t siz
     char path[PATH_MAX];
     int n = snprintf(path,sizeof(path),"%s/%s/%s",root,name,resource);
     if (n < 0 || (size_t)n >= sizeof(path)) return 0;
+    /* Open natively: the legacy engine build remaps fopen to Halo's data root. */
     FILE *file = fopen(path,"rb");
     if (!file) return 0;
-    int ok = fread(data,1,size,file) == size && fgetc(file) == EOF && !ferror(file);
+    struct chupa_asset_source source;
+    int ok = chupa_asset_file_source(file,&source) && source.bytes == size &&
+             chupa_asset_read(&source,0,data,size) &&
+             fgetc(file) == EOF && !ferror(file);
     return fclose(file) == 0 && ok;
 }
 
@@ -73,12 +79,12 @@ int chupa_level_open(const char *name, struct chupa_level *level)
     for (unsigned i=0; i<BANK_COUNT; i++) {
         uint32_t size = index.size[i];
         banks[i].start = offset;
-        banks[i].size = size;
         banks[i].data = malloc(size ? size : 1);
         unsigned char hash[CONTENT_SHA256_SIZE];
         if (!banks[i].data || !load(name,bank_names[i],banks[i].data,size)) goto invalid;
         content_sha256(banks[i].data,size,hash);
         if (memcmp(hash,index.sha[i],sizeof(hash))) goto invalid;
+        banks[i].source = chupa_asset_memory(banks[i].data,size);
         offset += size;
     }
     fprintf(stderr,"Chupa: loaded %s from verified resource banks\n",name);
@@ -95,10 +101,8 @@ int chupa_level_read(int offset, int size, void *data)
     for (unsigned i=0; i<BANK_COUNT; i++) {
         if ((unsigned)offset < banks[i].start) return 0;
         uint32_t local = (unsigned)offset-banks[i].start;
-        if (local >= banks[i].size) continue;
-        if ((unsigned)size > banks[i].size-local) return 0;
-        memcpy(data,banks[i].data+local,(size_t)size);
-        return 1;
+        if (local >= banks[i].source.bytes) continue;
+        return chupa_asset_read(&banks[i].source,local,data,(size_t)size);
     }
     return 0;
 }
