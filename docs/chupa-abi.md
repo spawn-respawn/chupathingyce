@@ -1,0 +1,48 @@
+# Removing the Xbox ABI from the converted shell
+
+The standalone engine and live entity snapshots do not require Xbox pointers.
+The converted shell still does. A pointer-free catalog is a new way to read a
+resource, not evidence that the old reader has stopped running.
+
+## Measure callers
+
+On a single-architecture macOS build, run from the repository root:
+
+```sh
+ninja chupa
+python3 tools/chupa_abi_audit.py
+python3 tools/chupa_abi_audit.py --list tag_get
+```
+
+The audit counts direct object inputs with an undefined reference to each
+symbol, not calls per frame. Counts overlap. Same-file calls, inlined address
+conversions, archives, and raw structure layout dependencies can be invisible.
+For example, the shell uses the bitmap and sample catalogs for byte-range
+checks even when no separate object imports their public metadata functions.
+A zero count is not a removal criterion.
+
+## What still depends on the ABI
+
+- **Definitions.** `games/halo/assets/cache/cache_files.c` resolves tag instances
+  and base addresses. `games/halo/tags/tag_groups.h` embeds 32-bit addresses in
+  blocks, references and data. Migrate each consumer, not just its input file.
+  Power-up application and automatic door radius now use catalog values; other
+  pickup checks, rendering, animation and physics still read legacy structures.
+- **Runtime storage.** `source/memory/data.c` and `object_iterator_next` in
+  `games/halo/gameplay/objects/objects.c` dereference translated storage.
+  Snapshots copy the result but do not replace the pool. Preserve generation
+  checks and add native storage tests for deletion, reuse and level changes.
+- **State and resources.** `games/halo/campaign/saved games/game_state.c` saves
+  memory images. A storage change needs a versioned save format or an explicit
+  compatibility reader. The fallback renderer and texture cache also keep
+  translated addresses; a successful live Metal frame does not remove them.
+- **Build and allocation.** `source/cseries/xbox_address.h` defines a 4 GiB
+  virtual address window, reserved in `port/linux/src/xbox_memory.c`. The
+  macOS build still rewrites legacy source layouts in `tools/macos_build.py`.
+  Do not remove the reservation while callers still use translated addresses.
+
+The next useful gate is a converted-only playthrough with targeted legacy
+lookups disabled for one migrated category. Test pickup, expiration, respawn,
+level reload and fallback, not just a stationary match. Full removal requires a
+build without translation or layout rewriting that also passes save/load and
+level-transition tests. Parsing old v5 data offline can remain a separate task.
