@@ -26,8 +26,11 @@ A zero count is not a removal criterion.
 - **Definitions.** `games/halo/assets/cache/cache_files.c` resolves tag instances
   and base addresses. `games/halo/tags/tag_groups.h` embeds 32-bit addresses in
   blocks, references and data. Migrate each consumer, not just its input file.
-  Power-up application and automatic door radius now use catalog values; other
-  pickup checks, rendering, animation and physics still read legacy structures.
+  Equipment gameplay reads copied values through `equipment_read`. The shell
+  validates full definition and audio identifiers, including for network pickup
+  messages. The map-backed build retains the original reader. The load-time
+  render-bounds fix in `models.c` still mutates legacy definitions, and shared
+  item data, animation and physics still depend on legacy structures.
 - **Runtime storage.** `source/memory/data.c` and `object_iterator_next` in
   `games/halo/gameplay/objects/objects.c` dereference translated storage.
   Snapshots copy the result but do not replace the pool. Preserve generation

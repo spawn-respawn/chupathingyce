@@ -207,11 +207,12 @@ void mcc_grenades_initialize_unit(long unit)
 boolean mcc_grenades_pickup(long unit,long equipment)
 {
     struct item_datum *item=equipment_get(equipment);
-    struct equipment_definition *definition=equipment_definition_get(item->definition_index);
-    short type=definition->equipment.grenade_type,count=mcc_grenades_get(unit,type);
+    struct equipment_values pickup;
+    if (!equipment_read(item->definition_index,&pickup)) return FALSE;
+    short type=pickup.grenade_type,count=mcc_grenades_get(unit,type);
     struct game_globals_grenade *grenade=mcc_grenade_definition(type);
     long player;
-    if (definition->equipment.powerup_type!=_equipment_powerup_grenade || !grenade ||
+    if (pickup.powerup_type!=_equipment_powerup_grenade || !grenade ||
         count>=MIN(grenade->maximum_count,127) || !unit_try_and_get(unit)) return FALSE;
     mcc_grenades_set(unit,type,count+1);
     player=player_index_from_unit_index(unit);

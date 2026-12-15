@@ -4,7 +4,7 @@
 #include <stdlib.h>
 
 struct object_entry {
-    uint32_t tag;
+    uint32_t tag, datum, sound_datum;
     struct chupa_object_info info;
     union {
         struct chupa_equipment_info equipment;
@@ -63,9 +63,12 @@ static int decode_detail(const struct v5_tags *tags, const unsigned char *entry,
         if (!p || memcmp(entry,"piqe",4)) return 0;
         struct chupa_equipment_info *out = &record->detail.equipment;
         out->powerup_type = content_u16le(p+776);
+        uint32_t kind = content_u16le(p+778);
+        out->grenade_type = kind <= INT16_MAX ? (int32_t)kind : (int32_t)kind - 65536;
+        record->sound_datum = content_u32le(p+796);
         out->duration_seconds = v5_f32le(p+780);
         return out->powerup_type < 7 && isfinite(out->duration_seconds) &&
-               resource(tags,content_u32le(p+796),"!dns",&out->pickup_sound);
+               resource(tags,record->sound_datum,"!dns",&out->pickup_sound);
     }
     if (type >= 7 && type <= 9) {
         static const char *const classes[] = {"hcam","lrtc","ifil"};
@@ -103,6 +106,7 @@ int object_catalog_open(const unsigned char *data, uint32_t bytes)
             free(next);
             return 0;
         }
+        next[at].datum = content_u32le(entry+12);
         next[at++].tag = i;
     }
     entries = next;
@@ -142,6 +146,16 @@ int chupa_equipment_info(uint32_t tag, struct chupa_equipment_info *out)
     const struct object_entry *entry = find_object(tag);
     if (!entry || !out || entry->info.type != 3) return 0;
     *out = entry->detail.equipment;
+    return 1;
+}
+
+int chupa_equipment_for_datum(uint32_t datum, struct chupa_equipment_info *out, uint32_t *sound_datum)
+{
+    const struct object_entry *entry = find_object(datum & UINT16_MAX);
+    if (!entry || !out || !sound_datum || entry->info.type != 3 ||
+        entry->datum != datum) return 0;
+    *out = entry->detail.equipment;
+    *sound_datum = entry->sound_datum;
     return 1;
 }
 

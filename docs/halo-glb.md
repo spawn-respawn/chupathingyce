@@ -70,8 +70,10 @@ both the full datum identifier and the resource class before reducing a
 reference to a slot. `chupa_equipment_info` adds the power-up type, duration
 in seconds and optional pickup sound. `chupa_device_info` exposes flags,
 transition and delay times, and automatic activation radius. The converted
-shell uses these lookups for power-up application and automatic door radius;
-other gameplay paths still use the legacy definitions.
+shell uses these lookups for pickup checks, inventory, sound, multiplayer
+rules and automatic door radius. The equipment bridge checks the full input
+datum and passes the validated full sound datum to the original audio system.
+Other gameplay paths still use legacy definitions.
 
 `chupa_rig_info` and `chupa_joint_info` expose model and animation graph
 skeletons by tag slot. Joint order is unchanged, root parents are -1, and

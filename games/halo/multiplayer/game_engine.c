@@ -3415,14 +3415,12 @@ HALO2(extern boolean h2_rules_grenades_by_player_count(void); extern long h2_rul
 long game_engine_remap_equipment(
 	long equipment_definition_index)
 {
-	struct equipment_definition *equipment;
+	struct equipment_values pickup;
 	long weapon_list_index;
 	boolean remap_equipment;
 
-	if (equipment_definition_index == NONE)
-		equipment = NULL;
-	else
-		equipment = equipment_definition_get(equipment_definition_index);
+	if (equipment_definition_index == NONE || !equipment_read(equipment_definition_index, &pickup))
+		return NONE;
 
 	weapon_list_index =
 		weapon_definition_index_to_list_index(equipment_definition_index);
@@ -3432,21 +3430,18 @@ long game_engine_remap_equipment(
 	{
 #ifdef HALO_GAME_BROWSER
 		/* port: a melee-only Bomb game has no powerups */
-		if (equipment && game_engine_bomb_melee_only())
+		if (game_engine_bomb_melee_only())
 			return NONE;
 #endif
-		if (equipment)
+		if (pickup.powerup_type == _equipment_powerup_overshield)
 		{
-			if (equipment->equipment.powerup_type == _equipment_powerup_overshield)
-			{
-				if (TEST_FLAG(global_variant.universal_variant.flags, _game_variant_no_shields_bit))
-					return NONE;
-			}
-			else if (equipment->equipment.powerup_type == _equipment_powerup_active_camouflage)
-			{
-				if (TEST_FLAG(global_variant.universal_variant.flags, _game_variant_always_invisible_bit))
-					return NONE;
-			}
+			if (TEST_FLAG(global_variant.universal_variant.flags, _game_variant_no_shields_bit))
+				return NONE;
+		}
+		else if (pickup.powerup_type == _equipment_powerup_active_camouflage)
+		{
+			if (TEST_FLAG(global_variant.universal_variant.flags, _game_variant_always_invisible_bit))
+				return NONE;
 		}
 	}
 	else

@@ -43,6 +43,7 @@ int chupa_object_info(uint32_t tag, struct chupa_object_info *out);
  * synthesized for other classes. pickup_sound is a tag slot or UINT32_MAX. */
 struct chupa_equipment_info {
     uint32_t powerup_type, pickup_sound;
+    int32_t grenade_type;
     float duration_seconds;
 };
 struct chupa_device_info {
@@ -50,6 +51,8 @@ struct chupa_device_info {
     float power_seconds, powered_seconds, depowered_seconds, delay_seconds, activation_radius;
 };
 int chupa_equipment_info(uint32_t tag, struct chupa_equipment_info *out);
+/* Simulation bridge: check the generation and preserve the full audio handle. */
+int chupa_equipment_for_datum(uint32_t datum, struct chupa_equipment_info *out, uint32_t *sound_datum);
 int chupa_device_info(uint32_t tag, struct chupa_device_info *out);
 
 /* Keys are level-local tag slots and zero-based indices in source order.

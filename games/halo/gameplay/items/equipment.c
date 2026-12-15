@@ -16,6 +16,9 @@ symbols in this file:
 #include "equipment.h"
 
 #include "equipment_definitions.h"
+#ifdef CHUPA_SHELL
+#include "chupa_library.h"
+#endif
 #include "items/items.h"
 #include "objects/object_types.h"
 #include "objects/objects.h"
@@ -55,27 +58,46 @@ void equipment_place(
 	return;
 }
 
-void equipment_handle_pickup(
-	long equipment_index)
+boolean equipment_read(long index, struct equipment_values *out)
 {
-	struct item_datum *equipment = equipment_get(equipment_index);
-	struct equipment_definition *equipment_definition = equipment_definition_get(equipment->definition_index);
-
-	if (equipment_definition->equipment.pickup_sound.index != NONE)
-		unspatialized_impulse_sound_new(equipment_definition->equipment.pickup_sound.index, 1.f);
-
-	return;
+#ifdef CHUPA_SHELL
+	struct chupa_equipment_info info;
+	uint32_t sound;
+	if (!chupa_equipment_for_datum(index, &info, &sound))
+		return FALSE;
+	out->powerup_type = (short)info.powerup_type;
+	out->grenade_type = (short)info.grenade_type;
+	out->powerup_time = info.duration_seconds;
+	out->pickup_sound = (int32_t)sound;
+#else
+	const struct equipment_definition *definition = equipment_definition_get(index);
+	out->powerup_type = definition->equipment.powerup_type;
+	out->grenade_type = definition->equipment.grenade_type;
+	out->powerup_time = definition->equipment.powerup_time;
+	out->pickup_sound = definition->equipment.pickup_sound.index;
+#endif
+	return TRUE;
 }
 
-void equipment_definition_handle_pickup(
-	long equipment_definition_index)
+boolean equipment_read_network(long index, struct equipment_values *out)
 {
-	struct equipment_definition *equipment_definition = equipment_definition_get(equipment_definition_index);
+#ifndef CHUPA_SHELL
+	boolean tag_index_is_group(long tag_index, long group_tag);
+	if (!tag_index_is_group(index, EQUIPMENT_DEFINITION_TAG)) return FALSE;
+#endif
+	return equipment_read(index, out);
+}
 
-	if (equipment_definition->equipment.pickup_sound.index != NONE)
-		unspatialized_impulse_sound_new(equipment_definition->equipment.pickup_sound.index, 1.f);
+void equipment_handle_pickup(long equipment_index)
+{
+	equipment_definition_handle_pickup(equipment_get(equipment_index)->definition_index);
+}
 
-	return;
+void equipment_definition_handle_pickup(long equipment_definition_index)
+{
+	struct equipment_values values;
+	if (equipment_read(equipment_definition_index, &values) && values.pickup_sound != NONE)
+		unspatialized_impulse_sound_new(values.pickup_sound, 1.f);
 }
 
 /* ---------- private code */
