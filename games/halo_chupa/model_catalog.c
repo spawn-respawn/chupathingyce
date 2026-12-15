@@ -2,7 +2,6 @@
 #include "model_catalog.h"
 #include "v5_tags.h"
 #include "../../engine/assets/asset_source.h"
-#include <assert.h> /* IWYU pragma: keep — C11 static_assert */
 #include <math.h>
 #include <stdlib.h>
 
@@ -38,15 +37,6 @@ void model_catalog_close(void)
     release(&active);
 }
 
-static float f32le(const unsigned char *data)
-{
-    uint32_t bits = content_u32le(data);
-    float value;
-    static_assert(sizeof(value) == sizeof(bits), "v5 requires 32-bit floats");
-    memcpy(&value,&bits,sizeof(value));
-    return value;
-}
-
 static int decode_joints(struct rig_record *rig, const unsigned char *nodes, uint32_t stride)
 {
     uint32_t count = rig->info.joints;
@@ -63,12 +53,12 @@ static int decode_joints(struct rig_record *rig, const unsigned char *nodes, uin
         joint->parent = i ? (int32_t)parent : -1;
         if (stride == GRAPH_NODE) continue;
         for (unsigned j=0; j<3; j++) {
-            joint->translation[j] = f32le(node+40+4*j);
+            joint->translation[j] = v5_f32le(node+40+4*j);
             if (!isfinite(joint->translation[j])) return 0;
         }
         float norm = 0;
         for (unsigned j=0; j<4; j++) {
-            float q = f32le(node+52+4*j);
+            float q = v5_f32le(node+52+4*j);
             joint->rotation[j] = q;
             norm += q*q;
         }

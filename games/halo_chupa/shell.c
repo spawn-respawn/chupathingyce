@@ -3,6 +3,7 @@
 #include "bitmap_catalog.h"
 #include "bsp_catalog.h"
 #include "model_catalog.h"
+#include "object_catalog.h"
 #include "sample_catalog.h"
 #include <SDL3/SDL.h>
 #include <stdio.h>
@@ -67,6 +68,7 @@ int chupa_level_info(const char *name, struct chupa_level *level)
 void chupa_level_close(void)
 {
     bsp_catalog_close();
+    object_catalog_close();
     model_catalog_close();
     sample_catalog_close(&samples);
     bitmap_catalog_close(&bitmaps);
@@ -107,6 +109,10 @@ int chupa_level_open(const char *name, struct chupa_level *level)
     }
     if (!model_catalog_open(banks[TAGS].data,index.size[TAGS])) {
         fprintf(stderr,"Chupa: invalid model catalog for %s\n",name);
+        goto invalid;
+    }
+    if (!object_catalog_open(banks[TAGS].data,index.size[TAGS])) {
+        fprintf(stderr,"Chupa: invalid object catalog for %s\n",name);
         goto invalid;
     }
     if (!bsp_catalog_open(banks[TAGS].data,index.size[TAGS],banks[STRUCTURES].data,
