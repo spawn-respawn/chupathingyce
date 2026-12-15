@@ -2,6 +2,7 @@
 #define CHUPA_V5_TAGS_H
 
 #include "banks.h"
+#include <assert.h> /* IWYU pragma: keep — C11 static_assert */
 
 /* Short-lived view used only while decoding verified v5 tag records. */
 enum { V5_HEADER = 36, V5_ENTRY = 32 };
@@ -23,6 +24,15 @@ static inline const unsigned char *v5_resolve(const struct v5_tags *tags, uint32
 {
     if (address < tags->base || !chupa_asset_range_valid(tags->bytes,address-tags->base,length)) return NULL;
     return tags->data + (address-tags->base);
+}
+
+static inline float v5_f32le(const unsigned char *data)
+{
+    uint32_t bits = content_u32le(data);
+    float value;
+    static_assert(sizeof(value) == sizeof(bits), "v5 requires 32-bit floats");
+    memcpy(&value,&bits,sizeof(value));
+    return value;
 }
 
 #endif

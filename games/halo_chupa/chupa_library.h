@@ -30,6 +30,15 @@ struct chupa_sample {
 int chupa_sample_info(uint32_t tag, uint32_t range, uint32_t permutation, struct chupa_sample *out);
 int chupa_sample_read(uint32_t tag, uint32_t range, uint32_t permutation, void *out, uint32_t capacity);
 
+/* Shared gameplay metadata, in source world units. Optional resources are
+ * level-local tag slots or UINT32_MAX. The type and flags use v5 values. */
+struct chupa_object_info {
+    uint32_t model, animation_graph, collision_model, physics;
+    float radius, center[3], origin[3];
+    uint16_t type, flags;
+};
+int chupa_object_info(uint32_t tag, struct chupa_object_info *out);
+
 /* Keys are level-local tag slots and zero-based indices in source order.
  * Graphs may omit their skeleton. Only models carry rest transforms. */
 enum { CHUPA_MODEL_RIG = 1, CHUPA_ANIMATION_GRAPH = 2 };

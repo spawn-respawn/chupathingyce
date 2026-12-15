@@ -37,6 +37,9 @@ class ResourceCatalogs(unittest.TestCase):
     def test_model_rigs_and_clips(self):
         self.check_catalog('model')
 
+    def test_object_definitions(self):
+        self.check_catalog('object')
+
     def test_bsp_sections(self):
         self.check_catalog('bsp')
 
