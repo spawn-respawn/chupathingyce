@@ -16,15 +16,21 @@ IMPORT = ROOT / 'build/chupa-import'
 BANKS = ('pixels', 'samples', 'structures', 'tags')
 
 
-class BitmapCatalog(unittest.TestCase):
-    @unittest.skipUnless(shutil.which('cc'), 'requires a C compiler')
-    def test_ranges(self):
+@unittest.skipUnless(shutil.which('cc'), 'requires a C compiler')
+class ResourceCatalogs(unittest.TestCase):
+    def check_catalog(self, kind):
         with tempfile.TemporaryDirectory() as tmp:
             binary = Path(tmp)/'catalog'
             subprocess.run(['cc', '-std=gnu11', '-Wall', '-Wextra', '-Werror',
-                            'tools/tests/bitmap_catalog_test.c', 'games/halo_chupa/bitmap_catalog.c',
+                            f'tools/tests/{kind}_catalog_test.c', f'games/halo_chupa/{kind}_catalog.c',
                             'engine/assets/asset_source.c', '-o', binary], cwd=ROOT, check=True, timeout=30)
             subprocess.run([binary], check=True, timeout=10)
+
+    def test_bitmap_ranges(self):
+        self.check_catalog('bitmap')
+
+    def test_sample_ranges(self):
+        self.check_catalog('sample')
 
 
 @unittest.skipUnless(os.getenv('CHUPA_TEST_MAPS') or os.getenv('CHUPA_TEST_BANKS'),
@@ -96,23 +102,33 @@ class ConvertedShell(unittest.TestCase):
         finally:
             path.write_bytes(data)
 
-    def test_invalid_bitmap_directory_with_matching_hash(self):
+    def check_invalid_catalog(self, kind, offset):
         path = self.root/'ui/tags'
         index = self.root/'ui/index'
         tags, header = path.read_bytes(), index.read_bytes()
-        # The digest is valid, but the directory cannot fit in the tag bank.
-        damaged = tags[:12]+struct.pack('<I', 0xffffffff)+tags[16:]
+        damaged = tags[:offset]+struct.pack('<I', 0xffffffff)+tags[offset+4:]
         try:
             path.write_bytes(damaged)
             index.write_bytes(header[:-32]+hashlib.sha256(damaged).digest())
             result = subprocess.run([APP, '--smoke', self.root], cwd=self.root, env=self.env,
                                     timeout=15, check=False, capture_output=True, text=True)
             self.assertEqual(result.returncode, 1)
-            self.assertIn('invalid bitmap catalog for ui', result.stderr)
+            self.assertIn(f'invalid {kind} catalog for ui', result.stderr)
             self.assertNotIn('loaded ui from verified resource banks', result.stderr)
         finally:
             path.write_bytes(tags)
             index.write_bytes(header)
+
+    def test_invalid_bitmap_directory_with_matching_hash(self):
+        self.check_invalid_catalog('bitmap', 12)
+
+    def test_invalid_sample_directory_with_matching_hash(self):
+        tags = (self.root/'ui/tags').read_bytes()
+        base = struct.unpack_from('<I', tags)[0] - 36
+        count = struct.unpack_from('<I', tags, 12)[0]
+        sound = next(i for i in range(36, 36 + 32*count, 32) if tags[i:i+4] == b'!dns')
+        definition = struct.unpack_from('<I', tags, sound+20)[0] - base
+        self.check_invalid_catalog('sample', definition+152)  # impossible pitch range count
 
     def test_corruption_is_rejected_before_video(self):
         path = self.root/'ui/tags'

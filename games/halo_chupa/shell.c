@@ -1,6 +1,7 @@
 /* Native ABI side of the original Halo shell. No DVD or map cache is mounted. */
 #include "banks.h"
 #include "bitmap_catalog.h"
+#include "sample_catalog.h"
 #include <SDL3/SDL.h>
 #include <stdio.h>
 #include <stdlib.h>
@@ -11,6 +12,7 @@ static char root[PATH_MAX];
 static int ui_ready;
 static struct chupa_level initial_ui;
 static struct bitmap_catalog bitmaps;
+static struct sample_catalog samples;
 static struct {
     unsigned char *data;
     uint32_t start;
@@ -62,6 +64,7 @@ int chupa_level_info(const char *name, struct chupa_level *level)
 
 void chupa_level_close(void)
 {
+    sample_catalog_close(&samples);
     bitmap_catalog_close(&bitmaps);
     for (unsigned i=0; i<BANK_COUNT; i++) free(banks[i].data);
     memset(banks,0,sizeof(banks));
@@ -93,7 +96,13 @@ int chupa_level_open(const char *name, struct chupa_level *level)
         fprintf(stderr,"Chupa: invalid bitmap catalog for %s\n",name);
         goto invalid;
     }
-    fprintf(stderr,"Chupa: loaded %s from verified resource banks (%u bitmaps)\n",name,bitmaps.count);
+    if (!sample_catalog_open(&samples,banks[TAGS].data,index.size[TAGS],
+                             banks[SAMPLES].start,banks[SAMPLES].source)) {
+        fprintf(stderr,"Chupa: invalid sample catalog for %s\n",name);
+        goto invalid;
+    }
+    fprintf(stderr,"Chupa: loaded %s from verified resource banks (%u bitmaps, %u samples)\n",
+            name,bitmaps.count,samples.count);
     return 1;
 invalid:
     fprintf(stderr,"Chupa: missing or damaged resources for %s\n",name);
@@ -116,6 +125,21 @@ int chupa_bitmap_read(uint32_t tag, uint32_t image, void *out, uint32_t capacity
            chupa_asset_read(&bitmaps.pixels,bitmap->offset,out,bitmap->bytes);
 }
 
+int chupa_sample_info(uint32_t tag, uint32_t range, uint32_t permutation, struct chupa_sample *out)
+{
+    const struct chupa_sample *sample = sample_catalog_find(&samples,tag,range,permutation);
+    if (!sample || !out) return 0;
+    *out = *sample;
+    return 1;
+}
+
+int chupa_sample_read(uint32_t tag, uint32_t range, uint32_t permutation, void *out, uint32_t capacity)
+{
+    const struct chupa_sample *sample = sample_catalog_find(&samples,tag,range,permutation);
+    return sample && sample->bytes && capacity >= sample->bytes &&
+           chupa_asset_read(&samples.samples,sample->offset,out,sample->bytes);
+}
+
 int chupa_level_read(int offset, int size, void *data)
 {
     if (offset < BANK_BASE || size <= 0 || !data) return 0;
@@ -124,6 +148,7 @@ int chupa_level_read(int offset, int size, void *data)
         uint32_t local = (unsigned)offset-banks[i].start;
         if (local >= banks[i].source.bytes) continue;
         if (i == PIXELS) return bitmap_catalog_read(&bitmaps,local,(uint32_t)size,data);
+        if (i == SAMPLES) return sample_catalog_read(&samples,local,(uint32_t)size,data);
         return chupa_asset_read(&banks[i].source,local,data,(size_t)size);
     }
     return 0;

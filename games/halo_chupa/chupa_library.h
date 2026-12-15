@@ -19,4 +19,14 @@ struct chupa_bitmap {
 };
 int chupa_bitmap_info(uint32_t tag, uint32_t image, struct chupa_bitmap *out);
 int chupa_bitmap_read(uint32_t tag, uint32_t image, void *out, uint32_t capacity);
+
+/* One encoded permutation. Offset is relative to samples; compression is the
+ * v5 codec number. next is local to this pitch range, or -1 at the end. */
+struct chupa_sample {
+    uint32_t tag, range, permutation, offset, bytes, rate_hz;
+    uint16_t channels, compression;
+    int32_t next;
+};
+int chupa_sample_info(uint32_t tag, uint32_t range, uint32_t permutation, struct chupa_sample *out);
+int chupa_sample_read(uint32_t tag, uint32_t range, uint32_t permutation, void *out, uint32_t capacity);
 #endif
