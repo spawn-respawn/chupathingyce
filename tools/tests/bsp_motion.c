@@ -21,6 +21,16 @@ int main(void)
     struct bsp_hit hit;
     assert(fread(data,1,SIZE,stdin) == SIZE);
     assert(!bsp_open(&view,data,SIZE-1));
+    unsigned char damaged[SIZE];
+    memcpy(damaged,data,SIZE);
+    memset(damaged+BSP_HEADER_BYTES,0xff,4); /* invalid node plane */
+    assert(!bsp_open(&view,damaged,SIZE));
+    memcpy(damaged,data,SIZE);
+    memset(damaged+BSP_HEADER_BYTES+12,0xff,4); /* nonfinite plane normal */
+    assert(!bsp_open(&view,damaged,SIZE));
+    memcpy(damaged,data,SIZE);
+    memset(damaged+BSP_HEADER_BYTES+12+32+2,0xff,2); /* negative leaf count */
+    assert(!bsp_open(&view,damaged,SIZE));
     assert(bsp_open(&view,data,SIZE));
     vec start = {0,0,1}, down = {0,0,-2};
     assert(bsp_sweep(&view,start,down,0,0,&hit) && hit.hit && hit.material == 7);

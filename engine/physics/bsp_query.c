@@ -3,8 +3,8 @@
 #include <math.h>
 
 typedef struct bsp_point vec;
-enum { NODE, PLANE, LEAF, REF, TREE, FACE, EDGE, VERT, MAT, TABLE_COUNT };
-static const size_t stride[TABLE_COUNT] = {12,16,8,8,20,12,24,16,2};
+enum { NODE, PLANE, LEAF, REF, TREE, FACE, EDGE, VERT, MAT };
+static const size_t stride[BSP_TABLE_COUNT] = {12,16,8,8,20,12,24,16,2};
 #define EMPTY UINT32_MAX
 #define TERMINAL UINT32_C(0x80000000)
 
@@ -30,19 +30,89 @@ static const unsigned char *row(const struct bsp_view *v, unsigned table, uint32
     return i < v->table[table].count ? v->table[table].bytes + i*stride[table] : NULL;
 }
 
+size_t bsp_table_stride(unsigned table)
+{
+    return table < BSP_TABLE_COUNT ? stride[table] : 0;
+}
+
+static bool branch_valid(uint32_t branch, uint32_t nodes, uint32_t leaves)
+{
+    if (branch == EMPTY) return true;
+    return branch & TERMINAL ? (branch & ~TERMINAL) < leaves : branch < nodes;
+}
+
+bool bsp_tables_valid(const struct bsp_view *v)
+{
+    if (!v) return false;
+    const struct bsp_table *t = v->table;
+    for (unsigned i=0; i<BSP_TABLE_COUNT; i++) {
+        if (t[i].count && (!t[i].bytes || t[i].count > UINT32_MAX/stride[i])) return false;
+    }
+    for (uint32_t i=0; i<t[NODE].count; i++) {
+        const unsigned char *p = row(v,NODE,i);
+        if (content_u32le(p) >= t[PLANE].count ||
+            !branch_valid(content_u32le(p+4),t[NODE].count,t[LEAF].count) ||
+            !branch_valid(content_u32le(p+8),t[NODE].count,t[LEAF].count)) return false;
+    }
+    for (uint32_t i=0; i<t[LEAF].count; i++) {
+        const unsigned char *p = row(v,LEAF,i);
+        uint32_t count = content_u16le(p+2);
+        if (count > INT16_MAX || (count && !chupa_asset_range_valid(t[REF].count,content_u32le(p+4),count)))
+            return false;
+    }
+    for (uint32_t i=0; i<t[REF].count; i++) {
+        const unsigned char *p = row(v,REF,i);
+        if ((content_u32le(p) & ~TERMINAL) >= t[PLANE].count ||
+            !branch_valid(content_u32le(p+4),t[TREE].count,t[FACE].count)) return false;
+    }
+    for (uint32_t i=0; i<t[TREE].count; i++) {
+        const unsigned char *p = row(v,TREE,i);
+        if (!branch_valid(content_u32le(p+12),t[TREE].count,t[FACE].count) ||
+            !branch_valid(content_u32le(p+16),t[TREE].count,t[FACE].count)) return false;
+    }
+    for (uint32_t i=0; i<t[FACE].count; i++) {
+        const unsigned char *p = row(v,FACE,i);
+        uint16_t material = content_u16le(p+10);
+        if ((content_u32le(p) & ~TERMINAL) >= t[PLANE].count || content_u32le(p+4) >= t[EDGE].count ||
+            (material != UINT16_MAX && (material > INT16_MAX || material >= t[MAT].count))) return false;
+    }
+    for (uint32_t i=0; i<t[EDGE].count; i++) {
+        const unsigned char *p = row(v,EDGE,i);
+        for (unsigned side=0; side<2; side++, p+=4) {
+            uint32_t face = content_u32le(p+16);
+            if (content_u32le(p) >= t[VERT].count ||
+                (face != EMPTY && (face >= t[FACE].count || content_u32le(p+8) >= t[EDGE].count))) return false;
+        }
+    }
+    for (uint32_t i=0; i<t[VERT].count; i++) {
+        uint32_t edge = content_u32le(row(v,VERT,i)+12);
+        if (edge != EMPTY && edge >= t[EDGE].count) return false;
+    }
+    const unsigned vectors[] = {PLANE,TREE,VERT};
+    for (unsigned j=0; j<3; j++) {
+        unsigned table = vectors[j];
+        for (uint32_t i=0; i<t[table].count; i++) {
+            const unsigned char *p = row(v,table,i);
+            for (unsigned k=0; k<(table == PLANE ? 4u : 3u); k++)
+                if (!isfinite(scalar(p+4*k))) return false;
+        }
+    }
+    return true;
+}
+
 bool bsp_open(struct bsp_view *view, const unsigned char *data, size_t size)
 {
-    size_t offset = 8 + TABLE_COUNT*4;
+    size_t offset = BSP_HEADER_BYTES;
     if (!view || !data || size < offset || size > UINT32_MAX || memcmp(data,"CBSP",4) ||
         content_u32le(data+4) != 1) return false;
     struct bsp_view tmp;
-    for (unsigned i=0; i<TABLE_COUNT; i++) {
+    for (unsigned i=0; i<BSP_TABLE_COUNT; i++) {
         uint32_t count = content_u32le(data+8+i*4);
         if (count > (size-offset)/stride[i]) return false;
         tmp.table[i] = (struct bsp_table){data+offset,count};
         offset += count*stride[i];
     }
-    if (offset != size) return false;
+    if (offset != size || !bsp_tables_valid(&tmp)) return false;
     *view = tmp;
     return true;
 }
