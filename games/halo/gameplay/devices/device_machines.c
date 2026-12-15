@@ -29,6 +29,9 @@ symbols in this file:
 #include "cseries.h"
 
 #include "device_machines.h"
+#ifdef CHUPA_SHELL
+#include "chupa_library.h"
+#endif
 #include "game/game.h"
 #include "game/game_allegiance.h"
 #include "memory/data.h"
@@ -221,9 +224,17 @@ boolean machine_update(
 		real automatic_activation_radius;
 
 		activate = FALSE;
+#ifdef CHUPA_SHELL
+		struct chupa_device_info device;
+		automatic_activation_radius = chupa_device_info(DATUM_INDEX_TO_ABSOLUTE_INDEX(machine->definition_index), &device)
+			? device.activation_radius : 0.f;
+#else
 		automatic_activation_radius = definition->device.automatic_activation_radius < _real_epsilon
 			? machine->object.bounding_sphere_radius
 			: definition->device.automatic_activation_radius; HALO2(if (h2_rules_level_fast()) { real_point3d center = machine->object.bounding_sphere_center; if (definition->machine.h2_bounding_radius > 0.0f) { real_vector3d const *offset = &definition->machine.h2_bounding_offset; real_vector3d left; real scale = machine->object.scale > 0.0f ? machine->object.scale : 1.0f; cross_product3d(&machine->object.up, &machine->object.forward, &left); center.x = machine->object.position.x + scale * (machine->object.forward.i * offset->i + left.i * offset->j + machine->object.up.i * offset->k); center.y = machine->object.position.y + scale * (machine->object.forward.j * offset->i + left.j * offset->j + machine->object.up.j * offset->k); center.z = machine->object.position.z + scale * (machine->object.forward.k * offset->i + left.k * offset->j + machine->object.up.k * offset->k); if (definition->device.automatic_activation_radius < _real_epsilon) automatic_activation_radius = scale * definition->machine.h2_bounding_radius; } object_count = objects_in_sphere( _object_mask_biped, _object_mask_biped | _object_mask_vehicle, &machine->object.location, &center, automatic_activation_radius, object_indices, NUMBEROF(object_indices)); for (object_index = object_indices; object_index < object_indices + object_count; object_index++) { if (machine_door_h2_opener(machine_index, *object_index)) activate = TRUE; } object_count = 0; } else)
+#endif
+		if (automatic_activation_radius < _real_epsilon)
+			automatic_activation_radius = machine->object.bounding_sphere_radius;
 		object_count = objects_in_sphere(
 			_object_mask_biped,
 			_object_mask_biped,

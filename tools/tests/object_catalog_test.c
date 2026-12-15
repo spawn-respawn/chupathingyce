@@ -5,7 +5,7 @@
 int main(void)
 {
     enum { OBJECT = 36+3*32 };
-    unsigned char tags[OBJECT+144] = {0};
+    unsigned char tags[OBJECT+800] = {0};
     const uint32_t base = 0x803a6000u, model = 0xe1720001u, graph = 0xe1740002u;
     bank_put_u32(tags,base+36);
     bank_put_u32(tags+12,3);
@@ -37,9 +37,42 @@ int main(void)
     bank_put_u32(p+52,model ^ 0x10000u);
     assert(!object_catalog_open(tags,sizeof(tags))); /* stale identifier */
     bank_put_u32(p+52,model);
-    assert(!object_catalog_open(tags,sizeof(tags)-1));
+    assert(!object_catalog_open(tags,OBJECT+143));
     bank_put_u32(p+4,0x7fc00000);
     assert(!object_catalog_open(tags,sizeof(tags)));
     assert(!chupa_object_info(0,&info));
+
+    struct chupa_equipment_info equipment;
+    struct chupa_device_info device;
+    bank_put_u32(p+4,0x40000000);
+    memcpy(tags+36,"piqemeti",8);
+    p[0] = 3;
+    p[776] = 5;
+    bank_put_u32(p+780,0x3f800000);
+    bank_put_u32(p+796,UINT32_MAX);
+    assert(object_catalog_open(tags,sizeof(tags)));
+    assert(chupa_equipment_info(0,&equipment) && equipment.powerup_type == 5);
+    assert(equipment.duration_seconds == 1 && equipment.pickup_sound == UINT32_MAX);
+    assert(!chupa_device_info(0,&device));
+    object_catalog_close();
+    assert(!object_catalog_open(tags,sizeof(tags)-1));
+    bank_put_u32(p+796,model);
+    assert(!object_catalog_open(tags,sizeof(tags))); /* pickup sound must be audio */
+    bank_put_u32(p+796,UINT32_MAX);
+    bank_put_u32(p+780,0x7f800000);
+    assert(!object_catalog_open(tags,sizeof(tags)));
+
+    memcpy(tags+36,"hcamived",8);
+    p[0] = 7;
+    bank_put_u32(p+380+4,0x3f800000);
+    bank_put_u32(p+380+132,0x3f000000);
+    bank_put_u32(p+380+160,0x40000000);
+    assert(object_catalog_open(tags,sizeof(tags)));
+    assert(chupa_device_info(0,&device) && device.activation_radius == 2);
+    assert(device.power_seconds == 1 && device.delay_seconds == .5f);
+    assert(!chupa_equipment_info(0,&equipment));
+    object_catalog_close();
+    assert(!chupa_device_info(0,&device));
+    assert(!object_catalog_open(tags,OBJECT+543));
     return 0;
 }

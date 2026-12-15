@@ -39,6 +39,19 @@ struct chupa_object_info {
 };
 int chupa_object_info(uint32_t tag, struct chupa_object_info *out);
 
+/* Class-specific values in source units. Unavailable fields are never
+ * synthesized for other classes. pickup_sound is a tag slot or UINT32_MAX. */
+struct chupa_equipment_info {
+    uint32_t powerup_type, pickup_sound;
+    float duration_seconds;
+};
+struct chupa_device_info {
+    uint32_t flags;
+    float power_seconds, powered_seconds, depowered_seconds, delay_seconds, activation_radius;
+};
+int chupa_equipment_info(uint32_t tag, struct chupa_equipment_info *out);
+int chupa_device_info(uint32_t tag, struct chupa_device_info *out);
+
 /* Keys are level-local tag slots and zero-based indices in source order.
  * Graphs may omit their skeleton. Only models carry rest transforms. */
 enum { CHUPA_MODEL_RIG = 1, CHUPA_ANIMATION_GRAPH = 2 };
