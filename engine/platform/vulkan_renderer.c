@@ -22,7 +22,7 @@ struct chupa_renderer3
 	SDL_GPUTexture **textures, *depth, *color, *shadow;
 	size_t texture_count;
 	SDL_GPUSampler *repeat, *clamp, *compare;
-	SDL_GPUGraphicsPipeline *pipeline[CHUPA_BLEND_COUNT][2], *sky[2], *caster, *particles;
+	SDL_GPUGraphicsPipeline *pipeline[CHUPA_BLEND_COUNT][2], *sky[2], *caster[2], *particles;
 	SDL_GPUTextureFormat format;
 	Uint32 width, height, shadow_size;
 	Uint64 start;
@@ -59,7 +59,8 @@ void chupa_renderer3_close(struct chupa_renderer3 *r)
 			for (int skin = 0; skin < 2; skin++)
 				if (r->pipeline[mode][skin]) SDL_ReleaseGPUGraphicsPipeline(gpu,r->pipeline[mode][skin]);
 		if (r->particles) SDL_ReleaseGPUGraphicsPipeline(gpu,r->particles);
-		if (r->caster) SDL_ReleaseGPUGraphicsPipeline(gpu,r->caster);
+		for (int skin = 0; skin < 2; skin++)
+			if (r->caster[skin]) SDL_ReleaseGPUGraphicsPipeline(gpu,r->caster[skin]);
 		for (int skin = 0; skin < 2; skin++)
 			if (r->sky[skin]) SDL_ReleaseGPUGraphicsPipeline(gpu,r->sky[skin]);
 		if (r->repeat) SDL_ReleaseGPUSampler(gpu,r->repeat);
@@ -255,10 +256,11 @@ static bool create_pipelines(struct chupa_renderer3 *r)
 	bool ok = vs && (!r->weights || skin) && fs && depth;
 	if (ok)
 	{
-		r->caster = pipeline(r,vs,depth,false,CHUPA_SOLID,CHUPA_PASS_SHADOW);
+		r->caster[0] = pipeline(r,vs,depth,false,CHUPA_SOLID,CHUPA_PASS_SHADOW);
+		if (skin) r->caster[1] = pipeline(r,skin,depth,true,CHUPA_SOLID,CHUPA_PASS_SHADOW);
 		r->sky[0] = pipeline(r,vs,fs,false,CHUPA_SOLID,CHUPA_PASS_SKY);
 		if (skin) r->sky[1] = pipeline(r,skin,fs,true,CHUPA_SOLID,CHUPA_PASS_SKY);
-		ok = r->caster && r->sky[0] && (!skin || r->sky[1]);
+		ok = r->caster[0] && r->sky[0] && (!skin || (r->caster[1] && r->sky[1]));
 	}
 	for (int mode = 0; ok && mode < CHUPA_BLEND_COUNT; mode++)
 	{
@@ -397,7 +399,7 @@ static void render(struct chupa_renderer3 *r, SDL_GPUCommandBuffer *cmd,
 	{
 		const struct chupa_primitive3 *p = packet.primitive;
 		SDL_GPUGraphicsPipeline *pipeline = r->pipeline[p->material.blend][packet.pose != NULL];
-		if (shadow) pipeline = r->caster;
+		if (shadow) pipeline = r->caster[packet.pose != NULL];
 		/* Blended sky layers keep their material blend and already have depth writes off. */
 		if (packet.pass == CHUPA_PASS_SKY && p->material.blend == CHUPA_SOLID)
 			pipeline = r->sky[packet.pose != NULL];

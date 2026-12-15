@@ -319,9 +319,10 @@ bool chupa_frame3_shadow(struct chupa_frame3 *frame, struct chupa_packet3 *packe
 		const struct chupa_primitive3 *p = &r->primitives[instance->primitive];
 		const struct chupa_draw_pose *draw = frame->poses ? &frame->poses[i] : NULL;
 		if (p->material.surface.sky || p->material.blend != CHUPA_SOLID ||
-			(draw && (draw->hidden || draw->pose)))
+			(draw && draw->hidden))
 			continue;
-		*packet = (struct chupa_packet3){.pass=CHUPA_PASS_SHADOW, .primitive=p};
+		*packet = (struct chupa_packet3){.pass=CHUPA_PASS_SHADOW, .primitive=p,
+			.pose=draw ? draw->pose : NULL};
 		chupa_matrix_product(frame->light.shadow,draw ? draw->world.m : instance->world,packet->clip);
 		return true;
 	}

@@ -27,7 +27,7 @@ _Static_assert(sizeof(struct chupa_surface3) == 50*sizeof(float), "Metal surface
 	struct chupa_submission3 *submission;
 	id<MTLDepthStencilState> depthState, transparentDepth;
 	id<MTLTexture> depth, shadow;
-	id<MTLRenderPipelineState> particlePipeline, shadowPipeline;
+	id<MTLRenderPipelineState> particlePipeline, shadowPipeline[2];
 	NSMutableArray<id<MTLTexture>> *textures;
 	struct chupa_render_stats stats;
 	Uint64 startTime;
@@ -85,11 +85,14 @@ static bool create_pipeline(ChupaMetalRenderer *r, id<MTLDevice> device, bool sh
 	r->particlePipeline = [device newRenderPipelineStateWithDescriptor:desc error:&error];
 	if (!r->particlePipeline) return SDL_SetError("Metal particle pipeline: %s",error.localizedDescription.UTF8String);
 	desc = [MTLRenderPipelineDescriptor new];
-	desc.vertexFunction = [library newFunctionWithName:@"shadow_vertex"];
 	desc.fragmentFunction = [library newFunctionWithName:@"shadow_cutout"];
 	desc.depthAttachmentPixelFormat = MTLPixelFormatDepth32Float;
-	r->shadowPipeline = [device newRenderPipelineStateWithDescriptor:desc error:&error];
-	if (!r->shadowPipeline) return SDL_SetError("Metal shadow pipeline: %s",error.localizedDescription.UTF8String);
+	for (int skin = 0; skin <= (r->influences != nil); skin++)
+	{
+		desc.vertexFunction = [library newFunctionWithName:skin ? @"shadow_skin" : @"shadow_vertex"];
+		r->shadowPipeline[skin] = [device newRenderPipelineStateWithDescriptor:desc error:&error];
+		if (!r->shadowPipeline[skin]) return SDL_SetError("Metal shadow pipeline: %s",error.localizedDescription.UTF8String);
+	}
 	NSUInteger side = shadows ? 2048 : 1;
 	MTLTextureDescriptor *shadow = [MTLTextureDescriptor texture2DDescriptorWithPixelFormat:MTLPixelFormatDepth32Float
 		width:side height:side mipmapped:NO];

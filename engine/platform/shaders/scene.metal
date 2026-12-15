@@ -15,6 +15,14 @@ fragment void shadow_cutout(DepthSample in [[stage_in]],texture2d<float> map [[t
 }
 struct Raster { float4 position [[position]]; float2 uv; float3 tint; float2 lm; float3 ray, normal; float4 incident; };
 struct Influence { uchar4 joint; float weight[4]; };
+vertex DepthSample shadow_skin(uint id [[vertex_id]], const device Vertex *vertices [[buffer(0)]],
+    constant float4x4 &clip [[buffer(1)]], const device Influence *weights [[buffer(3)]],
+    constant float4x4 *palette [[buffer(4)]]) {
+    Vertex v = vertices[id]; Influence w = weights[id];
+    float4 p = float4(float3(v.position),1), deformed = 0;
+    for (uint i=0; i<4; ++i) deformed += w.weight[i]*(palette[w.joint[i]]*p);
+    return {clip*deformed,float2(v.u,v.v)};
+}
 struct Surface { float fog[6], motion[3], reflection[7], layers[2][6], sky, highlight[3], glow[15], curve[3]; };
 Raster emit_vertex(Vertex v, float4 position, float3 normal, float3 color,
                    float4x4 clip, float4x4 relative, float sky) {
