@@ -299,31 +299,49 @@ class Section:
         self.out.add('nodes', {'mesh': 0})
         self.out.doc['scenes'][0]['nodes'] = [0]
         if cache is not None:
-            self.stats = halo_world.compile_world(self,cache,scenario)
+            live_nodes = {}
+            self.stats = halo_world.compile_world(self,cache,scenario,live_nodes if live else None)
             if encounter is not None:
                 halo_encounter.bind(self, cache, scenario, encounter)
             if live:
-                self.stats['liveSlots'] = self.add_vehicle_slots(cache)
+                self.stats['liveSlots'] = self.add_live_slots(cache, live_nodes)
         return self.out.finish()
 
-    def add_vehicle_slots(self, cache):
-        """Reserve eight independently posed placements per shared vehicle mesh."""
+    def add_live_slots(self, cache, live_nodes):
+        """Reuse placed scenery/devices and reserve slots for dynamic meshes."""
         doc = self.out.doc
-        first = sum(len(doc['meshes'][node['mesh']]['primitives'])
-                    for node in doc['nodes'] if 'mesh' in node)
         slots, rigs, palette = [], [], []
+        first = 0
+        for index, node in enumerate(doc['nodes']):
+            if 'mesh' not in node:
+                continue
+            count = len(doc['meshes'][node['mesh']]['primitives'])
+            if index in live_nodes:
+                slots.append([live_nodes[index], first, count])
+            first += count
+        self.stats['livePlacements'] = len(slots)
+        self.stats['livePowerups'] = 0
         for tag, (kind, name, offset) in enumerate(cache.tags):
-            if kind != 'vehi':
+            if kind == 'eqip':
+                effect = struct.unpack_from('<H', cache.data, offset+776)[0]
+                if not 1 <= effect <= 5:
+                    continue
+            elif kind != 'vehi':
                 continue
             model = cache.u32(offset+52) & 65535
             if model == 65535:
                 continue
             base = len(palette)
-            mesh, _ = halo_world.add_mesh(self, model, cache, palette=palette)
-            rigs.append([tag, base, len(palette) - base])
+            mesh, _ = halo_world.add_mesh(self, model, cache, palette=palette if kind == 'vehi' else None)
+            placement = {'name': name, 'mesh': mesh}
+            if kind == 'vehi':
+                rigs.append([tag, base, len(palette) - base])
+                placement['skin'] = 0
+            else:
+                self.stats['livePowerups'] += 8
             count = len(doc['meshes'][mesh]['primitives'])
             for _ in range(8):
-                node = self.out.add('nodes', {'name': name, 'mesh': mesh, 'skin': 0})
+                node = self.out.add('nodes', placement.copy())
                 doc['scenes'][0]['nodes'].append(node)
                 slots.append([tag, first, count])
                 first += count
@@ -337,6 +355,8 @@ class Section:
             self.out.add('skins', {'joints': joints, 'inverseBindMatrices': self.out.accessor(palette, 'MAT4')})
             halo_world.stream(self.out, 'rigs', rigs)
             self.stats['liveJoints'] = len(joints)
+        if len(slots) > 256:
+            raise ValueError('live entity batch exceeds 256 slots')
         halo_world.stream(self.out, 'bindings', slots)
         return len(slots)
 
@@ -421,7 +441,7 @@ if __name__ == '__main__':
     parser.add_argument('library', type=Path)
     parser.add_argument('output', type=Path)
     parser.add_argument('--names', nargs='+', help='only export these map basenames')
-    parser.add_argument('--live', action='store_true', help='reserve Blood Gulch vehicle bindings')
+    parser.add_argument('--live', action='store_true', help='bind scenery, devices, vehicles and power-ups to live entities')
     parser.add_argument('--collision', action='store_true', help='write standalone collision BSP sidecars')
     parser.add_argument('--encounter', action='store_true', help='export Blood Gulch pickup and target demo')
     args = parser.parse_args()

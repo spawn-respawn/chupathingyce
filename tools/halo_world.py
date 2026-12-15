@@ -86,7 +86,7 @@ def scenery(cache, scenario):
             if kind not in ('scen','mach','ctrl','lifi'):
                 raise ValueError('unexpected scenery class')
             point = np.array(pose[:3])
-            yield p, name, point, pose[3:]
+            yield tag, p, name, point, pose[3:]
 
 
 def attachment_markers(cache, model, source):
@@ -275,7 +275,7 @@ def fog_volume(section, cache, bsp, ref):
     return [y,x,z,d*M,r,g,b,density,distance*M,depth*M]
 
 
-def compile_world(section, cache, scenario):
+def compile_world(section, cache, scenario, live_nodes=None):
     p = section.pointer(0,648)
     tree = partition(section,p)
     skies = []
@@ -311,9 +311,11 @@ def compile_world(section, cache, scenario):
     lights = []
     emitters = list(weather_systems(section,cache,p))
     placed = 0
-    for obj,name,point,angles in scenery(cache,scenario):
+    for definition,obj,name,point,angles in scenery(cache,scenario):
         position = point[[1,0,2]]*M
-        if zone_at(tree,position) < 0:
+        # Live visibility is decided by the simulation. Reserve even placements
+        # whose origins fall outside a BSP leaf (e.g. partially buried props).
+        if live_nodes is None and zone_at(tree,position) < 0:
             continue
         model = cache.u32(obj+52)&65535
         matrix = transform(point,angles)
@@ -324,6 +326,9 @@ def compile_world(section, cache, scenario):
             mesh, markers = meshes[model]
             node = section.out.add('nodes', {'name':name,'mesh':mesh,'matrix':matrix})
             section.out.doc['scenes'][0]['nodes'].append(node)
+            if live_nodes is not None:
+                # Bind the existing placement, not a second copy of its mesh.
+                live_nodes[node] = definition
             placed += 1
         for att in cache.array(obj+320,72):
             tag = cache.u32(att+12)&65535
