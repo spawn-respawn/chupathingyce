@@ -205,7 +205,7 @@ def compile_test(tmp_path, name):
     test = tmp_path / name
     subprocess.run([cc, '-std=c11', '-Wall', '-Wextra', '-Werror', '-Iengine', '-Iport/third_party/stb',
                     'engine/platform/glb.c', 'engine/platform/glb_motion.c', 'engine/animation/pose.c',
-                    'engine/animation/quaternion_blend.c',
+                    'engine/animation/quaternion_blend.c', 'engine/assets/asset_source.c',
                     f'tools/tests/{name}.c', '-lm', '-o', str(test)], cwd=ROOT, check=True, timeout=60)
     return test
 

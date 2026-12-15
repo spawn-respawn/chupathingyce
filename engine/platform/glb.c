@@ -1,4 +1,5 @@
 #include "glb_internal.h"
+#include "../assets/asset_source.h"
 
 #include <math.h>
 #include <stdio.h>
@@ -397,15 +398,33 @@ const char *chupa_glb_load_motion(const char *path, struct chupa_scene3 *out, st
 {
 	if (motion) *motion = (struct chupa_glb_motion){0};
 	*out = (struct chupa_scene3){0};
-	FILE *file = fopen(path,"rb");
-	if (!file)
-		return "cannot open GLB";
-	long bytes = fseek(file,0,SEEK_END) == 0 ? ftell(file) : -1;
-	void *source = bytes > 0 && bytes <= FILE_LIMIT ? malloc((size_t)bytes) : NULL;
-	bool read = source && fseek(file,0,SEEK_SET) == 0 && fread(source,1,(size_t)bytes,file) == (size_t)bytes;
-	const char *error = fclose(file) || !read ? "unreadable or oversized GLB (64 MiB maximum)" :
-		chupa_glb_memory(source,(size_t)bytes,out,motion);
-	free(source);
+	/* Resolve host paths here, outside any game-specific stdio redirects. */
+	FILE *file = path ? fopen(path,"rb") : NULL;
+	if (!file) return "cannot open GLB";
+	struct chupa_asset_source source;
+	const char *error = chupa_asset_file_source(file,&source) ?
+		chupa_glb_source(&source,0,(size_t)source.bytes,out,motion) : "cannot size GLB";
+	if (fclose(file) && !error)
+	{
+		chupa_glb_free(out);
+		if (motion) chupa_glb_motion_free(motion);
+		return "cannot close GLB";
+	}
+	return error;
+}
+
+const char *chupa_glb_source(const struct chupa_asset_source *source, uint64_t offset, size_t bytes,
+	struct chupa_scene3 *out, struct chupa_glb_motion *motion)
+{
+	if (motion) *motion = (struct chupa_glb_motion){0};
+	*out = (struct chupa_scene3){0};
+	if (!source || !bytes || bytes > FILE_LIMIT || !chupa_asset_range_valid(source->bytes,offset,bytes))
+		return "invalid GLB range (64 MiB maximum)";
+	void *buffer = malloc(bytes);
+	if (!buffer) return "cannot allocate GLB input";
+	const char *error = chupa_asset_read(source,offset,buffer,bytes) ?
+		chupa_glb_memory(buffer,bytes,out,motion) : "cannot read GLB";
+	free(buffer);
 	return error;
 }
 

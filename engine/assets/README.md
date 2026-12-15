@@ -20,6 +20,14 @@ up to 2 GiB minus one; a custom adapter can use larger offsets. A different
 catalog or source requires a separate cache or explicit reinitialization
 after releasing all views.
 
+The converted shell binds native file handles with `chupa_asset_file_source`
+so legacy path redirects cannot intercept host paths. Each CHB1 bank becomes
+an independent memory source after size and SHA-256 verification. A legacy
+read cannot span two banks. The GLB host importer uses the same checked reader;
+`chupa_glb_source` accepts an offset and length within a larger source. Use
+`chupa_glb_memory` directly for an already resident byte view to avoid a copy.
+Neither path changes the binary layout of the payload.
+
 The room demo loads its level from disk through this interface. Halo uses
 the same checked source for loading-picture headers and MCC resource payloads
 and metadata. The reader can bind a file already opened by Halo, so it

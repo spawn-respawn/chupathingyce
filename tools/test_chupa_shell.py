@@ -71,11 +71,14 @@ class ConvertedShell(unittest.TestCase):
         path = self.root/'ui/tags'
         data = path.read_bytes()
         try:
-            path.write_bytes(data[:-1]+bytes([data[-1] ^ 1]))
-            result = subprocess.run([APP, '--smoke', self.root], cwd=self.root, env=self.env,
-                                    timeout=15, check=False, capture_output=True, text=True)
-            self.assertEqual(result.returncode, 1)
-            self.assertIn('damaged resources for ui', result.stderr)
+            for case, damaged in [('checksum', data[:-1]+bytes([data[-1] ^ 1])),
+                                  ('truncated', data[:-1]), ('trailing byte', data+b'\0')]:
+                with self.subTest(case=case):
+                    path.write_bytes(damaged)
+                    result = subprocess.run([APP, '--smoke', self.root], cwd=self.root, env=self.env,
+                                            timeout=15, check=False, capture_output=True, text=True)
+                    self.assertEqual(result.returncode, 1)
+                    self.assertIn('damaged resources for ui', result.stderr)
         finally:
             path.write_bytes(data)
 
