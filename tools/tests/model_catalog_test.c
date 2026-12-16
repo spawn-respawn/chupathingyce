@@ -5,16 +5,18 @@
 
 int main(void)
 {
-    enum { MODEL = 36+2*32, NODES = MODEL+232, GRAPH = NODES+3*156,
+    enum { MODEL = 36+4*32, NODES = MODEL+232, GRAPH = NODES+3*156,
            ROOT = GRAPH+128, CLIP = ROOT+64, PAYLOAD = CLIP+180 };
     const uint32_t base = 0x803a6000u;
     unsigned char tags[PAYLOAD+8] = {0};
     bank_put_u32(tags,base+36);
-    bank_put_u32(tags+12,2);
+    bank_put_u32(tags+12,4);
     memcpy(tags+32,"sgatedom",8);
     bank_put_u32(tags+36+20,base+MODEL);
     memcpy(tags+68,"rtna",4);
     bank_put_u32(tags+68+20,base+GRAPH);
+    /* A non-rig gap followed by another graph sharing its source block. */
+    memcpy(tags+132,tags+68,32);
     bank_put_u32(tags+MODEL+184,3);
     bank_put_u32(tags+MODEL+188,base+NODES);
     for (unsigned i=0; i<3; i++) {
@@ -54,6 +56,9 @@ int main(void)
     assert(!chupa_clip_info(0,0,&clip) && !chupa_clip_info(1,1,&clip));
     assert(chupa_clip_info(1,0,&clip) && clip.frames == 2 && clip.next == -1 && !strcmp(clip.name,"loop"));
     assert(clip.rotation_mask[0] == 1 && !clip.translation_mask[0]);
+    assert(!chupa_rig_info(2,&rig) && !chupa_clip_info(2,0,&clip));
+    assert(chupa_clip_info(3,0,&clip) && !strcmp(clip.name,"loop"));
+    assert(chupa_joint_info(3,0,&joint) && joint.parent == -1 && !joint.name[0]);
     unsigned char out[6] = {0};
     assert(!chupa_clip_read(1,0,CHUPA_CLIP_INFO,out,sizeof(out)));
     assert(!chupa_clip_read(1,0,CHUPA_CLIP_STREAMS,out,sizeof(out)));

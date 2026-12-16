@@ -12,39 +12,29 @@ struct clip_record {
 };
 struct rig_record {
     struct chupa_rig_info info;
-    struct chupa_joint_info *joints;
-    struct clip_record *clips;
+    uint32_t first_joint, first_clip;
 };
 struct model_catalog {
     struct chupa_asset_source source;
     struct rig_record *rigs;
+    struct chupa_joint_info *joints;
+    struct clip_record *clips;
+    uint16_t *slots;
     uint32_t count;
 };
 static struct model_catalog active;
 
-static void release(struct model_catalog *catalog)
-{
-    for (uint32_t i=0; i<catalog->count; i++) {
-        free(catalog->rigs[i].joints);
-        free(catalog->rigs[i].clips);
-    }
-    free(catalog->rigs);
-    *catalog = (struct model_catalog){0};
-}
-
 void model_catalog_close(void)
 {
-    release(&active);
+    free(active.rigs);
+    active = (struct model_catalog){0};
 }
 
-static int decode_joints(struct rig_record *rig, const unsigned char *nodes, uint32_t stride)
+static int decode_joints(struct chupa_joint_info *joints, uint32_t count, const unsigned char *nodes, uint32_t stride)
 {
-    uint32_t count = rig->info.joints;
-    rig->joints = calloc(count,sizeof(*rig->joints));
-    if (!rig->joints) return 0;
     for (uint32_t i=0; i<count; i++) {
         const unsigned char *node = nodes+i*stride;
-        struct chupa_joint_info *joint = &rig->joints[i];
+        struct chupa_joint_info *joint = &joints[i];
         memcpy(joint->name,node,32);
         uint16_t parent = content_u16le(node+36);
         /* Graph roots may refer to themselves instead of the model's -1. */
@@ -67,20 +57,18 @@ static int decode_joints(struct rig_record *rig, const unsigned char *nodes, uin
     /* Keep original indices even when parents follow their children. */
     for (uint32_t i=1; i<count; i++) {
         uint32_t at = i;
-        for (uint32_t step=0; at && step<count; step++) at = (uint32_t)rig->joints[at].parent;
+        for (uint32_t step=0; at && step<count; step++) at = (uint32_t)joints[at].parent;
         if (at) return 0;
     }
     return 1;
 }
 
-static int decode_clips(struct rig_record *rig, const struct v5_tags *tags, const unsigned char *clips)
+static int decode_clips(struct clip_record *records, uint32_t count, const struct v5_tags *tags, const unsigned char *clips)
 {
     static const unsigned fields[CHUPA_CLIP_STREAMS] = {72,140,160};
-    rig->clips = calloc(rig->info.clips,sizeof(*rig->clips));
-    if (!rig->clips) return 0;
-    for (uint32_t i=0; i<rig->info.clips; i++) {
+    for (uint32_t i=0; i<count; i++) {
         const unsigned char *p = clips+i*CLIP;
-        struct clip_record *record = &rig->clips[i];
+        struct clip_record *record = &records[i];
         struct chupa_clip_info *clip = &record->info;
         memcpy(clip->name,p,32);
         clip->type = content_u16le(p+32);
@@ -96,7 +84,7 @@ static int decode_clips(struct rig_record *rig, const struct v5_tags *tags, cons
             clip->scale_mask[word] = content_u32le(p+124+word*4);
         }
         uint16_t next = content_u16le(p+56);
-        if (next != UINT16_MAX && next >= rig->info.clips) return 0;
+        if (next != UINT16_MAX && next >= count) return 0;
         clip->next = next == UINT16_MAX ? -1 : (int32_t)next;
         if (clip->joints > MAX_JOINTS || clip->frames > 2048 || clip->frame_bytes > INT16_MAX) return 0;
         for (unsigned j=0; j<CHUPA_CLIP_STREAMS; j++) {
@@ -118,75 +106,114 @@ static int decode_clips(struct rig_record *rig, const struct v5_tags *tags, cons
     return 1;
 }
 
+/* Size and fill use the same checks. The bank stays immutable during open.
+ * Slot zero is absent; v5 limits the directory to UINT16_MAX entries. */
+struct totals { uint32_t rigs, joints, clips; };
+
+static int scan(const struct v5_tags *tags, struct model_catalog *out, struct totals *total)
+{
+    uint32_t budget = tags->bytes;
+    *total = (struct totals){0};
+    for (uint32_t tag=0; tag<tags->count; tag++) {
+        const unsigned char *entry = tags->data+V5_HEADER+tag*V5_ENTRY;
+        int model = !memcmp(entry,"edom",4);
+        if (!model && memcmp(entry,"rtna",4)) continue;
+        const unsigned char *root = v5_resolve(tags,content_u32le(entry+20),model ? 232 : 128);
+        if (!root) return 0;
+        const unsigned char *block = root+(model ? 184 : 104);
+        uint32_t stride = model ? MODEL_NODE : GRAPH_NODE;
+        uint32_t joints = content_u32le(block), clips = model ? 0 : content_u32le(root+116);
+        if (joints > MAX_JOINTS || clips > MAX_CLIPS) return 0;
+        uint32_t length = joints*stride + clips*CLIP;
+        if (length > budget) return 0;
+        budget -= length;
+        if (out) {
+            struct rig_record *rig = &out->rigs[total->rigs];
+            out->slots[tag] = (uint16_t)(total->rigs+1);
+            rig->info = (struct chupa_rig_info){model ? CHUPA_MODEL_RIG : CHUPA_ANIMATION_GRAPH,joints,clips};
+            rig->first_joint = total->joints;
+            rig->first_clip = total->clips;
+            if (joints) {
+                const unsigned char *p = v5_resolve(tags,content_u32le(block+4),joints*stride);
+                if (!p || !decode_joints(out->joints+rig->first_joint,joints,p,stride)) return 0;
+            }
+            if (clips) {
+                const unsigned char *p = v5_resolve(tags,content_u32le(root+120),clips*CLIP);
+                if (!p || !decode_clips(out->clips+rig->first_clip,clips,tags,p)) return 0;
+            }
+        }
+        total->rigs++;
+        total->joints += joints;
+        total->clips += clips;
+    }
+    return 1;
+}
+
 int model_catalog_open(const unsigned char *data, uint32_t bytes)
 {
     struct v5_tags tags;
-    if (active.source.read_at || !v5_tags_open(&tags,data,bytes)) return 0;
-    struct model_catalog catalog = {.source=chupa_asset_memory(data,bytes)};
-    if (tags.count) {
-        catalog.rigs = calloc(tags.count,sizeof(*catalog.rigs));
+    struct totals n;
+    if (active.source.read_at || !v5_tags_open(&tags,data,bytes) || !scan(&tags,NULL,&n)) return 0;
+    struct model_catalog catalog = {.source=chupa_asset_memory(data,bytes), .count=tags.count};
+    /* The three record arrays are 4-byte aligned; the slot index comes last. */
+    uint64_t size = (uint64_t)n.rigs*sizeof(*catalog.rigs) + (uint64_t)n.joints*sizeof(*catalog.joints) +
+                    (uint64_t)n.clips*sizeof(*catalog.clips) + tags.count*sizeof(*catalog.slots);
+    if (size > SIZE_MAX) return 0;
+    if (size) {
+        catalog.rigs = calloc(1,(size_t)size);
         if (!catalog.rigs) return 0;
-    }
-    catalog.count = tags.count;
-    /* Bound total decoding even if several entries alias the same array. */
-    uint32_t budget = bytes;
-    for (uint32_t tag=0; tag<tags.count; tag++) {
-        const unsigned char *entry = data+V5_HEADER+tag*V5_ENTRY;
-        int model = !memcmp(entry,"edom",4);
-        if (!model && memcmp(entry,"rtna",4)) continue;
-        struct rig_record *rig = &catalog.rigs[tag];
-        rig->info.kind = model ? CHUPA_MODEL_RIG : CHUPA_ANIMATION_GRAPH;
-        const unsigned char *root = v5_resolve(&tags,content_u32le(entry+20),model ? 232 : 128);
-        if (!root) goto invalid;
-        const unsigned char *block = root+(model ? 184 : 104);
-        uint32_t stride = model ? MODEL_NODE : GRAPH_NODE;
-        rig->info.joints = content_u32le(block);
-        rig->info.clips = model ? 0 : content_u32le(root+116);
-        if (rig->info.joints > MAX_JOINTS || rig->info.clips > MAX_CLIPS) goto invalid;
-        uint32_t joint_bytes = rig->info.joints*stride, clip_bytes = rig->info.clips*CLIP;
-        if (joint_bytes+clip_bytes > budget) goto invalid;
-        budget -= joint_bytes+clip_bytes;
-        if (joint_bytes) {
-            const unsigned char *nodes = v5_resolve(&tags,content_u32le(block+4),joint_bytes);
-            if (!nodes || !decode_joints(rig,nodes,stride)) goto invalid;
-        }
-        if (clip_bytes) {
-            const unsigned char *clips = v5_resolve(&tags,content_u32le(root+120),clip_bytes);
-            if (!clips || !decode_clips(rig,&tags,clips)) goto invalid;
+        catalog.joints = (struct chupa_joint_info *)(catalog.rigs+n.rigs);
+        catalog.clips = (struct clip_record *)(catalog.joints+n.joints);
+        catalog.slots = (uint16_t *)(catalog.clips+n.clips);
+        if (!scan(&tags,&catalog,&n)) {
+            free(catalog.rigs);
+            return 0;
         }
     }
     active = catalog;
     return 1;
-invalid:
-    release(&catalog);
-    return 0;
+}
+
+static const struct rig_record *find_rig(uint32_t tag)
+{
+    if (tag >= active.count || !active.slots[tag]) return NULL;
+    return &active.rigs[active.slots[tag]-1];
+}
+
+static const struct clip_record *find_clip(uint32_t tag, uint32_t clip)
+{
+    const struct rig_record *rig = find_rig(tag);
+    return rig && clip < rig->info.clips ? &active.clips[rig->first_clip+clip] : NULL;
 }
 
 int chupa_rig_info(uint32_t tag, struct chupa_rig_info *out)
 {
-    if (!out || tag >= active.count || !active.rigs[tag].info.kind) return 0;
-    *out = active.rigs[tag].info;
+    const struct rig_record *rig = find_rig(tag);
+    if (!out || !rig) return 0;
+    *out = rig->info;
     return 1;
 }
 
 int chupa_joint_info(uint32_t tag, uint32_t joint, struct chupa_joint_info *out)
 {
-    if (!out || tag >= active.count || joint >= active.rigs[tag].info.joints) return 0;
-    *out = active.rigs[tag].joints[joint];
+    const struct rig_record *rig = find_rig(tag);
+    if (!out || !rig || joint >= rig->info.joints) return 0;
+    *out = active.joints[rig->first_joint+joint];
     return 1;
 }
 
 int chupa_clip_info(uint32_t tag, uint32_t clip, struct chupa_clip_info *out)
 {
-    if (!out || tag >= active.count || clip >= active.rigs[tag].info.clips) return 0;
-    *out = active.rigs[tag].clips[clip].info;
+    const struct clip_record *record = find_clip(tag,clip);
+    if (!out || !record) return 0;
+    *out = record->info;
     return 1;
 }
 
 int chupa_clip_read(uint32_t tag, uint32_t clip, uint32_t stream, void *out, uint32_t capacity)
 {
-    if (tag >= active.count || clip >= active.rigs[tag].info.clips || stream >= CHUPA_CLIP_STREAMS) return 0;
-    const struct clip_record *record = &active.rigs[tag].clips[clip];
+    const struct clip_record *record = find_clip(tag,clip);
+    if (!record || stream >= CHUPA_CLIP_STREAMS) return 0;
     uint32_t bytes = record->info.bytes[stream];
     return bytes && capacity >= bytes && chupa_asset_read(&active.source,record->offset[stream],out,bytes);
 }
