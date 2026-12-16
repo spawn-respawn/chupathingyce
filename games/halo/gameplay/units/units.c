@@ -2238,10 +2238,7 @@ boolean unit_add_grenade_to_inventory(
 	struct equipment_values pickup;
 	if (!equipment_read(equipment->definition_index, &pickup)) return FALSE;
 	struct unit_datum *unit = unit_get(unit_index);
-	struct game_globals_grenade *grenade = VALID_INDEX(pickup.grenade_type, NUMBER_OF_UNIT_GRENADE_TYPES) ? TAG_BLOCK_GET_ELEMENT(
-		&scenario_get_game_globals()->grenades,
-		pickup.grenade_type,
-		struct game_globals_grenade) : NULL;
+	struct game_globals_grenade *grenade;
 	long local_player_index;
 	boolean result = FALSE;
 	static boolean grenade_type_reported = FALSE;
@@ -2252,17 +2249,20 @@ boolean unit_add_grenade_to_inventory(
 		pickup.powerup_type==_equipment_powerup_grenade);
 
 	/* port: only the types a unit carries (a map's type) */
-	if (!VALID_INDEX(pickup.grenade_type, NUMBER_OF_UNIT_GRENADE_TYPES) &&
-		!grenade_type_reported)
+	if (!VALID_INDEX(pickup.grenade_type, NUMBER_OF_UNIT_GRENADE_TYPES) ||
+		!VALID_INDEX(pickup.grenade_type, scenario_get_game_globals()->grenades.count))
 	{
-		grenade_type_reported = TRUE;
-		error(_error_silent, "### ERROR equipment %08lx has grenade type %d; it can't be picked up",
-			(unsigned long)equipment->definition_index, pickup.grenade_type);
+		if (!grenade_type_reported)
+		{
+			grenade_type_reported = TRUE;
+			error(_error_silent, "### ERROR equipment %08lx has grenade type %d; it can't be picked up",
+				(unsigned long)equipment->definition_index, pickup.grenade_type);
+		}
+		return FALSE;
 	}
-	if (grenade &&
-		VALID_INDEX(pickup.grenade_type, NUMBER_OF_UNIT_GRENADE_TYPES) &&
-		unit->unit.grenade_counts[pickup.grenade_type] <
-			grenade->maximum_count)
+	grenade = TAG_BLOCK_GET_ELEMENT(&scenario_get_game_globals()->grenades,
+		pickup.grenade_type, struct game_globals_grenade);
+	if (grenade && unit->unit.grenade_counts[pickup.grenade_type] < grenade->maximum_count)
 	{
 		++unit->unit.grenade_counts[pickup.grenade_type];
 
