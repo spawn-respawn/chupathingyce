@@ -2422,7 +2422,7 @@ void hud_messaging_update(
 			if (message->item_definition_index != NONE)
 			{
 				char message_offset;
-				struct item_definition *item;
+				struct item_values item;
 				short string_index;
 				wchar_t const *item_text;
 
@@ -2430,14 +2430,14 @@ void hud_messaging_update(
 					message_offset = message->quantity > 1;
 				else
 					message_offset = message->message_offset;
-				item = item_definition_get(message->item_definition_index);
-				string_index = item->item.hud_message_index + message_offset;
+				if (!item_read(message->item_definition_index, &item)) continue;
+				string_index = item.hud_message_index + message_offset;
 				item_text = hud_get_item_string(string_index);
 				if ((message->message_offset == NONE && message_offset) ||
 					message->quantity)
 				{
 					wchar_t formatted[256];
-					short value_scale = MAX(item->item.hud_message_value_scale, 1);
+					short value_scale = MAX(item.hud_message_value_scale, 1);
 
 					/* port: the item's text (the map's) is the format: as
 					one only if it takes the count alone, and bounded */

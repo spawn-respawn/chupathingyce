@@ -9,7 +9,7 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
 SYMBOLS = ('tag_get', 'xbox_address_out_of_range', 'object_iterator_next',
-           'equipment_read', 'machine_read',
+           'item_read', 'equipment_read', 'machine_read',
            'chupa_object_info', 'chupa_equipment_info', 'chupa_device_info',
            'chupa_bitmap_info', 'chupa_sample_info', 'chupa_rig_info', 'chupa_clip_read', 'chupa_bsp_read')
 

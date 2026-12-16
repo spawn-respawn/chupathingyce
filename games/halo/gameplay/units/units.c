@@ -1955,9 +1955,10 @@ short unit_get_weapon_count(
 		if (weapon_object_index!=NONE)
 		{
 			struct weapon_datum *weapon = weapon_get(weapon_object_index);
-			struct weapon_definition *weapon_definition = weapon_definition_get(weapon->definition_index);
+			struct item_values item;
 
-			if (!TEST_FLAG(weapon_definition->weapon.flags, _weapon_doesnt_count_toward_maximum_bit))
+			if (!item_read(weapon->definition_index, &item) ||
+				!TEST_FLAG(item.weapon_flags, _weapon_doesnt_count_toward_maximum_bit))
 			{
 				++weapon_count;
 			}
@@ -1977,7 +1978,6 @@ boolean unit_approve_weapon_pickup(
 	long remaining_weapon_count;
 	boolean approved;
 
-	weapon_definition_get(weapon->definition_index);
 	approved = TRUE;
 	inventory_weapon_index = unit->unit.weapon_object_indices;
 	remaining_weapon_count = MAXIMUM_WEAPONS_PER_UNIT;
@@ -2005,7 +2005,6 @@ boolean unit_approve_weapon_swap(
 	boolean approved;
 	short inventory_index;
 
-	weapon_definition_get(weapon->definition_index);
 	approved = TRUE;
 	if (unit_get_current_weapon_index(unit_index)!=NONE)
 	{

@@ -11,6 +11,7 @@ header included in hcex build.
 /* ---------- headers */
 
 #include "objects/object_definitions.h"
+#include "../objects/definition_values.h"
 
 /* ---------- constants */
 
