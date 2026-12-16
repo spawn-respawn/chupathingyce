@@ -620,6 +620,27 @@ long data_prev_index(
 void data_compact(
 	struct data_array *data)
 {
+#ifdef CHUPA_SHELL
+	/* Explicit compaction is the only operation allowed to renumber rows.
+	 * Stable leftward moves never overwrite a later input row. */
+	data_verify(data);
+	struct chupa_datum_pool pool = datum_pool(data);
+	uint32_t written = 0;
+	int start = 0;
+	for (;;)
+	{
+		uint32_t handle = chupa_datum_scan(&pool,start,1);
+		if (handle == UINT32_MAX) break;
+		uint32_t slot = chupa_entity_slot(handle);
+		if (written != slot)
+			csmemcpy(pool.records + written*pool.stride, pool.records + slot*pool.stride, pool.stride);
+		written++;
+		start = slot+1;
+	}
+	csmemset(pool.records + written*pool.stride,0,(pool.capacity-written)*pool.stride);
+	pool.live = pool.end = pool.cursor = (uint16_t)written;
+	datum_commit(data,&pool);
+#else
 	void *compacted_data;
 	/* Keep the null sentinel distinct; VC7 coalesces it with compacted_count. */
 	void *empty = NULL;
@@ -672,6 +693,7 @@ void data_compact(
 	}
 
 	return;
+#endif
 }
 
 /* ---------- private code */

@@ -59,7 +59,15 @@ lookup, and MCC's alternate block semantics stay with the callers.
   tick-aligned blank selection. Halo owns clocks, vsync, and capture policy.
 - `audio/resample.h`: linear interpolation and Kaiser-windowed sinc weights;
   the mixer retains its filter presets, phase tables, and sample history.
-- `entities/handle.h`: slot/generation packing; Halo retains its datum storage.
+- `entities/handle.h` and `entities/datum.h`: fixed slots in caller-owned
+  memory. Each row starts with a 16-bit generation; allocation zeroes a row,
+  deletion leaves a hole, and scanning follows slot order. Explicit allocation
+  preserves the supplied identity and consumes one generation. Unlike the
+  presentation pool, deleting a row never moves another.
+- `serialization/datum_checkpoint.h`: DPM1 stores allocator state, handles
+  and codec-defined logical payloads with a CRC. Restore decodes into scratch
+  before changing the live rows. This is a pool format, not a replacement
+  for the game's whole-world checkpoint or a serializer for raw pointers.
 - `entities/snapshot.h`: a presentation snapshot contains a generation-aware
   handle, a definition key and a world matrix, not simulation or GPU pointers.
   `chupa_entity_pool_init` takes dense snapshot storage and a caller-owned
