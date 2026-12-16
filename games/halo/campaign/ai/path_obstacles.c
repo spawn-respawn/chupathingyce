@@ -218,12 +218,12 @@ void obstacles_get_discs_in_sphere(
 
 			if (object->object.type == _object_type_machine)
 			{
-				struct machine_definition const *machine_definition =
-					machine_definition_get(object->definition_index);
+				struct machine_values machine;
 
 				object_is_pathfinding_obstacle =
-					TEST_FLAG(machine_definition->machine.flags, _machine_is_pathfinding_obstacle_bit) &&
-					(!TEST_FLAG(machine_definition->machine.flags, _machine_is_not_pathfinding_obstacle_when_open_bit) ||
+					machine_read(object->definition_index, &machine) &&
+					TEST_FLAG(machine.flags, _machine_is_pathfinding_obstacle_bit) &&
+					(!TEST_FLAG(machine.flags, _machine_is_not_pathfinding_obstacle_when_open_bit) ||
 						path_obstacles_device_datum_from_object(object)->device.position != 1.f);
 			}
 

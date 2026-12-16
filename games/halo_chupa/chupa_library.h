@@ -50,6 +50,12 @@ struct chupa_device_info {
     uint32_t flags;
     float power_seconds, powered_seconds, depowered_seconds, delay_seconds, activation_radius;
 };
+struct chupa_machine_info {
+    uint16_t type, flags;
+    int32_t elevator_node, door_open_ticks;
+    float activation_radius, depowered_velocity, powered_velocity;
+};
+int chupa_machine_for_datum(uint32_t datum, struct chupa_machine_info *out);
 int chupa_equipment_info(uint32_t tag, struct chupa_equipment_info *out);
 /* Simulation bridge: check the generation and preserve the full audio handle. */
 int chupa_equipment_for_datum(uint32_t datum, struct chupa_equipment_info *out, uint32_t *sound_datum);
