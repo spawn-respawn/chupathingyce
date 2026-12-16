@@ -571,6 +571,7 @@ extern short ui_widget_port_multiplayer_maps(char const *const **names, short *l
 #include "input/input.h"
 #include "input/input_abstraction.h"
 #include "items/equipment_definitions.h"
+#include "../gameplay/objects/definition_values.h"
 #include "items/item_definitions.h"
 #include "items/weapon_definitions.h"
 #include "items/weapons.h"

@@ -677,6 +677,7 @@ symbols in this file:
 #include "interface/first_person_weapons.h"
 #include "items/equipment.h"
 #include "items/equipment_definitions.h"
+#include "../objects/definition_values.h"
 #include "items/projectiles.h"
 #include "items/weapon_definitions.h"
 #include "items/weapons.h"
