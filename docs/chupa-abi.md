@@ -58,10 +58,12 @@ segment sizes separately.
   messages. The map-backed build retains the original reader. The load-time
   render-bounds fix in `models.c` still mutates legacy definitions, and shared
   item data, animation and physics still depend on legacy structures.
-- **Runtime storage.** `source/memory/data.c` and `object_iterator_next` in
-  `games/halo/gameplay/objects/objects.c` dereference translated storage.
-  Snapshots copy the result but do not replace the pool. Preserve generation
-  checks and add native storage tests for deletion, reuse and level changes.
+- **Runtime storage.** The converted `source/memory/data.c` uses native
+  fixed slots for allocation, lookup, deletion, reset and ordered traversal.
+  Its view borrows the original rows and mirrors allocator counters back to
+  the checkpoint header. No pointer registry or shadow pool survives a revert.
+  External arrays (notably script syntax), the 0x38-byte header, the backing
+  allocation and pointers inside records still require the Xbox adapter.
 - **State and resources.** `games/halo/campaign/saved games/game_state.c` saves
   memory images. A storage change needs a versioned save format or an explicit
   compatibility reader. The fallback renderer and texture cache also keep
@@ -70,6 +72,11 @@ segment sizes separately.
   virtual address window, reserved in `port/linux/src/xbox_memory.c`. The
   macOS build still rewrites legacy source layouts in `tools/macos_build.py`.
   Do not remove the reservation while callers still use translated addresses.
+
+Run `CHUPA_TEST_BANKS=build/chupa-content python3 -m unittest tools.test_chupa_datum`
+after building the macOS shell. It relinks a control with the original datum
+object, records a seeded 300-tick match and compares the replay hashes with
+the native provider. This tests gameplay determinism, not save compatibility.
 
 The next useful gate is a converted-only playthrough with targeted legacy
 lookups disabled for one migrated category. Test pickup, expiration, respawn,
