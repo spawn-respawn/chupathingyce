@@ -100,6 +100,9 @@ symbols in this file:
 #include "real_math.h"
 #include "console.h"
 #include "game_state.h"
+#ifdef CHUPA_SHELL
+#include "simulation_clock.h"
+#endif
 #include "game.h"
 #include "tag_files.h"
 #include "cache_files.h"
@@ -366,6 +369,13 @@ void game_state_save(
 	void)
 {
 	game_state_call_before_save_procs();
+#ifdef CHUPA_SHELL
+	if (!chupa_clock_capture())
+	{
+		game_state_globals.saved_game_valid = FALSE;
+		return;
+	}
+#endif
 	/* MCC extra slots occupy only proven-unused CPU bytes in this image. */
 	if (mcc_cache_tags_loaded() && !mcc_checkpoint_capture(game_state_globals.base_address,
 		GAME_STATE_SIZE, game_state_globals.cpu_allocation_size, GAME_STATE_CPU_SIZE))
@@ -449,6 +459,9 @@ void game_state_save_to_persistent_storage(
 	{
 		game_state_note_event("save and quit");
 		game_state_revert();
+#ifdef CHUPA_SHELL
+		if (!game_state_globals.saved_game_valid || !chupa_clock_capture()) return;
+#endif
 		game_state_write_to_persistent_storage(
 			game_state_globals.base_address,
 			&game_state_globals.header->checksum,
@@ -521,6 +534,9 @@ boolean game_state_test_persistent_storage(
 void game_state_save_core(
 	const char *name)
 {
+#ifdef CHUPA_SHELL
+	if (!chupa_clock_capture()) return;
+#endif
 	if (mcc_cache_tags_loaded() && !mcc_checkpoint_capture(game_state_globals.base_address,
 		GAME_STATE_SIZE, game_state_globals.cpu_allocation_size, GAME_STATE_CPU_SIZE))
 		return;
@@ -1001,6 +1017,13 @@ boolean game_state_image_accept(
 
 	if (size != GAME_STATE_SIZE)
 		return game_state_image_refuse("the image", "is of another size");
+#ifdef CHUPA_SHELL
+	struct chupa_sim_clock staged_clock;
+	const void *slot = chupa_clock_slot();
+	if (!image || !slot || !game_state_image_contains(slot, CHUPA_CLOCK_BYTES) ||
+		!chupa_clock_decode(game_state_image_pointer(image, slot), &staged_clock))
+		return game_state_image_refuse("the simulation clock", "is invalid");
+#endif
 	for (index = 0; index < game_state_allocation_count; index++)
 	{
 		struct game_state_allocation const *allocation = &game_state_allocations[index];
@@ -1051,6 +1074,9 @@ boolean game_state_image_accept(
 	if (mcc_cache_tags_loaded() && !mcc_checkpoint_restore(game_state_globals.base_address, size,
 		game_state_globals.cpu_allocation_size, GAME_STATE_CPU_SIZE))
 		return FALSE;
+#ifdef CHUPA_SHELL
+	chupa_clock_commit(&staged_clock);
+#endif
 	error(_error_silent, "the saved game is taken");
 
 	return TRUE;
