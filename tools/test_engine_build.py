@@ -38,7 +38,7 @@ def test_engine_build_without_halo(tmp_path):
                     "tools/tests/engine_view_geometry_test.c", "tools/tests/engine_runtime_split_test.c",
                     "tools/tests/engine_math_runtime_test.c", "tools/tests/scene3_test.c",
                     "tools/tests/submission3_test.c", "tools/tests/pose_test.c",
-                    "tools/tests/entity_snapshot_test.c"):
+                    "tools/tests/entity_snapshot_test.c", "tools/tests/datum_test.c"):
         subprocess.run([cc, "-std=c11", "-Iengine", str(ROOT / fixture),
                         "build/engine/libchupa_engine.a", *math_lib, "-o", str(executable)], cwd=tmp_path,
                        check=True, timeout=60)
