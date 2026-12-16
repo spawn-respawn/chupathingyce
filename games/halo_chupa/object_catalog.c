@@ -4,18 +4,26 @@
 #include <stdlib.h>
 
 struct object_entry {
-    uint32_t tag, datum, sound_datum;
+    uint32_t datum;
     struct chupa_object_info info;
-    union {
-        struct chupa_equipment_info equipment;
-        struct {
-            struct chupa_device_info device;
-            struct chupa_machine_info machine;
-        } mechanism;
-    } detail;
+    uint16_t detail;
 };
-static struct object_entry *entries;
-static uint32_t count;
+union detail {
+    struct equipment_values equipment;
+    struct {
+        struct chupa_device_info device;
+        struct machine_values machine;
+    } mechanism;
+};
+
+/* One level allocation. Slot zero in the index means "not an object". */
+static struct {
+    struct object_entry *entries;
+    const union detail *details;
+    const void *slots;
+    uint32_t count, bytes;
+    int wide;
+} catalog;
 
 static int is_object(const unsigned char *entry)
 {
@@ -56,7 +64,7 @@ static int decode(const struct v5_tags *tags, const unsigned char *entry, struct
            resource(tags,content_u32le(p+140),"syhp",&out->physics);
 }
 
-static int decode_machine(const unsigned char *p, struct chupa_machine_info *out)
+static int decode_machine(const unsigned char *p, struct machine_values *out)
 {
     /* v5: 380-byte object + 276-byte device + 148-byte machine. Use
      * precomputed per-tick speeds and ticks, not rounded authoring times. */
@@ -67,38 +75,38 @@ static int decode_machine(const unsigned char *p, struct chupa_machine_info *out
     out->flags = content_u16le(p+658);
     uint32_t node = content_u16le(p+746);
     uint32_t ticks = content_u32le(p+800);
-    if (out->type > 2 || (node != UINT16_MAX && node > INT16_MAX) ||
+    if (out->type < 0 || out->type > 2 || (node != UINT16_MAX && node > INT16_MAX) ||
         ticks > INT32_MAX || !isfinite(out->depowered_velocity) ||
         !isfinite(out->powered_velocity)) return 0;
-    out->elevator_node = node == UINT16_MAX ? -1 : (int32_t)node;
+    out->elevator_node_index = node == UINT16_MAX ? -1 : (short)node;
     out->door_open_ticks = (int32_t)ticks;
     return 1;
 }
 
-static int decode_detail(const struct v5_tags *tags, const unsigned char *entry, struct object_entry *record)
+static int decode_detail(const struct v5_tags *tags, const unsigned char *entry, uint16_t type, union detail *detail)
 {
     uint32_t address = content_u32le(entry+20);
-    uint16_t type = record->info.type;
     if (type == 3) {
         /* Common object (380 bytes), item (396), then the equipment block. */
         const unsigned char *p = v5_resolve(tags,address,800);
         if (!p || memcmp(entry,"piqe",4)) return 0;
-        struct chupa_equipment_info *out = &record->detail.equipment;
+        struct equipment_values *out = &detail->equipment;
+        uint32_t sound = content_u32le(p+796), slot;
+        if (!resource(tags,sound,"!dns",&slot)) return 0;
         out->powerup_type = content_u16le(p+776);
         uint32_t kind = content_u16le(p+778);
         out->grenade_type = kind <= INT16_MAX ? (int32_t)kind : (int32_t)kind - 65536;
-        record->sound_datum = content_u32le(p+796);
-        out->duration_seconds = v5_f32le(p+780);
-        return out->powerup_type < 7 && isfinite(out->duration_seconds) &&
-               resource(tags,record->sound_datum,"!dns",&out->pickup_sound);
+        out->pickup_sound = (int32_t)sound;
+        out->powerup_time = v5_f32le(p+780);
+        return out->powerup_type >= 0 && out->powerup_type < 7 && isfinite(out->powerup_time);
     }
     if (type >= 7 && type <= 9) {
         static const char *const classes[] = {"hcam","lrtc","ifil"};
         const unsigned char *p = v5_resolve(tags,address,type == 7 ? 804 : 544);
         if (!p || memcmp(entry,classes[type-7],4)) return 0;
-        if (type == 7 && !decode_machine(p,&record->detail.mechanism.machine)) return 0;
+        if (type == 7 && !decode_machine(p,&detail->mechanism.machine)) return 0;
         p += 380;
-        struct chupa_device_info *out = &record->detail.mechanism.device;
+        struct chupa_device_info *out = &detail->mechanism.device;
         out->flags = content_u32le(p);
         out->power_seconds = v5_f32le(p+4);
         out->powered_seconds = v5_f32le(p+12);
@@ -115,45 +123,68 @@ static int decode_detail(const struct v5_tags *tags, const unsigned char *entry,
 int object_catalog_open(const unsigned char *data, uint32_t bytes)
 {
     struct v5_tags tags;
-    if (entries || !v5_tags_open(&tags,data,bytes)) return 0;
-    uint32_t objects = 0;
-    for (uint32_t i=0; i<tags.count; i++) objects += is_object(data+V5_HEADER+i*V5_ENTRY);
-    if (!objects) return 1;
-    struct object_entry *next = calloc(objects,sizeof(*next));
-    if (!next) return 0;
-    uint32_t at = 0;
+    if (catalog.entries || !v5_tags_open(&tags,data,bytes)) return 0;
+    uint32_t objects = 0, details = 0;
     for (uint32_t i=0; i<tags.count; i++) {
         const unsigned char *entry = data+V5_HEADER+i*V5_ENTRY;
         if (!is_object(entry)) continue;
-        if (!decode(&tags,entry,&next[at].info) || !decode_detail(&tags,entry,&next[at])) {
-            free(next);
-            return 0;
-        }
-        next[at].datum = content_u32le(entry+12);
-        next[at++].tag = i;
+        objects++;
+        details += !memcmp(entry,"piqe",4) || !memcmp(entry,"hcam",4) ||
+                   !memcmp(entry,"lrtc",4) || !memcmp(entry,"ifil",4);
     }
-    entries = next;
-    count = objects;
+    if (!objects) return 1;
+    /* v5_tags_open caps every count at UINT16_MAX. Both record arrays
+     * have 4-byte alignment. The trailing index uses one-based offsets. */
+    int wide = objects > UINT8_MAX;
+    size_t bytes_needed = objects*sizeof(struct object_entry) + details*sizeof(union detail) +
+                          tags.count*(wide ? sizeof(uint16_t) : sizeof(uint8_t));
+    struct object_entry *next = calloc(1,bytes_needed);
+    if (!next) return 0;
+    union detail *values = (union detail *)(next+objects);
+    void *slots = values+details;
+    uint32_t at = 0, used = 0;
+    for (uint32_t i=0; i<tags.count; i++) {
+        const unsigned char *entry = data+V5_HEADER+i*V5_ENTRY;
+        if (!is_object(entry)) continue;
+        struct object_entry *object = &next[at];
+        object->datum = content_u32le(entry+12);
+        if ((object->datum & UINT16_MAX) != i || !decode(&tags,entry,&object->info)) goto invalid;
+        uint16_t type = object->info.type;
+        if (type == 3 || (type >= 7 && type <= 9)) {
+            if (used >= details || !decode_detail(&tags,entry,type,&values[used])) goto invalid;
+            object->detail = (uint16_t)used++;
+        }
+        at++;
+        if (wide) ((uint16_t *)slots)[i] = (uint16_t)at;
+        else ((uint8_t *)slots)[i] = (uint8_t)at;
+    }
+    if (used != details) goto invalid;
+    catalog.entries = next;
+    catalog.details = values;
+    catalog.slots = slots;
+    catalog.count = tags.count;
+    catalog.bytes = (uint32_t)bytes_needed;
+    catalog.wide = wide;
     return 1;
+invalid:
+    free(next);
+    return 0;
 }
+
+uint32_t object_catalog_bytes(void) { return catalog.bytes; }
 
 void object_catalog_close(void)
 {
-    free(entries);
-    entries = NULL;
-    count = 0;
+    free(catalog.entries);
+    memset(&catalog,0,sizeof(catalog));
 }
 
 static const struct object_entry *find_object(uint32_t tag)
 {
-    uint32_t lo = 0, hi = count;
-    while (lo < hi) {
-        uint32_t mid = lo+(hi-lo)/2;
-        if (entries[mid].tag == tag) return &entries[mid];
-        if (entries[mid].tag < tag) lo = mid+1;
-        else hi = mid;
-    }
-    return NULL;
+    if (tag >= catalog.count) return NULL;
+    uint32_t offset = catalog.wide ? ((const uint16_t *)catalog.slots)[tag] :
+                                     ((const uint8_t *)catalog.slots)[tag];
+    return offset ? &catalog.entries[offset-1] : NULL;
 }
 
 int chupa_object_info(uint32_t tag, struct chupa_object_info *out)
@@ -168,25 +199,34 @@ int chupa_equipment_info(uint32_t tag, struct chupa_equipment_info *out)
 {
     const struct object_entry *entry = find_object(tag);
     if (!entry || !out || entry->info.type != 3) return 0;
-    *out = entry->detail.equipment;
+    const struct equipment_values *values = &catalog.details[entry->detail].equipment;
+    out->powerup_type = values->powerup_type;
+    out->grenade_type = values->grenade_type;
+    out->duration_seconds = values->powerup_time;
+    out->pickup_sound = values->pickup_sound == -1 ? UINT32_MAX : (uint32_t)values->pickup_sound & UINT16_MAX;
     return 1;
 }
 
-int chupa_equipment_for_datum(uint32_t datum, struct chupa_equipment_info *out, uint32_t *sound_datum)
+static const union detail *find_detail(uint32_t datum, uint16_t type)
 {
     const struct object_entry *entry = find_object(datum & UINT16_MAX);
-    if (!entry || !out || !sound_datum || entry->info.type != 3 ||
-        entry->datum != datum) return 0;
-    *out = entry->detail.equipment;
-    *sound_datum = entry->sound_datum;
+    if (!entry || entry->datum != datum || entry->info.type != type) return NULL;
+    return &catalog.details[entry->detail];
+}
+
+unsigned char equipment_read(int index, struct equipment_values *out)
+{
+    const union detail *detail = find_detail(index,3);
+    if (!out || !detail) return 0;
+    *out = detail->equipment;
     return 1;
 }
 
-int chupa_machine_for_datum(uint32_t datum, struct chupa_machine_info *out)
+unsigned char machine_read(int index, struct machine_values *out)
 {
-    const struct object_entry *entry = find_object(datum & UINT16_MAX);
-    if (!entry || !out || entry->info.type != 7 || entry->datum != datum) return 0;
-    *out = entry->detail.mechanism.machine;
+    const union detail *detail = find_detail(index,7);
+    if (!out || !detail) return 0;
+    *out = detail->mechanism.machine;
     return 1;
 }
 
@@ -194,6 +234,6 @@ int chupa_device_info(uint32_t tag, struct chupa_device_info *out)
 {
     const struct object_entry *entry = find_object(tag);
     if (!entry || !out || entry->info.type < 7 || entry->info.type > 9) return 0;
-    *out = entry->detail.mechanism.device;
+    *out = catalog.details[entry->detail].mechanism.device;
     return 1;
 }

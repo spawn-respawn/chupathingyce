@@ -8,7 +8,9 @@ header included in hcex build.
 #define __EQUIPMENT_DEFINITIONS_H
 #pragma once
 
-#include "items/item_definitions.h"
+#include "cseries.h"
+#include "item_definitions.h"
+#include "../objects/definition_values.h"
 
 /* ---------- constants */
 
@@ -50,16 +52,7 @@ struct equipment_definition
 	struct _equipment_definition equipment;
 };
 
-/* Copy the gameplay values; never expose a tag pointer to pickup logic. */
-struct equipment_values
-{
-	short powerup_type;
-	short grenade_type;
-	real powerup_time;
-	long pickup_sound;
-};
-
-boolean equipment_read(long index, struct equipment_values *out);
+/* Network messages require a checked full datum even on map-backed builds. */
 boolean equipment_read_network(long index, struct equipment_values *out);
 
 /* ---------- globals */

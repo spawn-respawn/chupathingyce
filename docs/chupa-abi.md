@@ -21,6 +21,33 @@ For example, the shell uses the bitmap and sample catalogs for byte-range
 checks even when no separate object imports their public metadata functions.
 A zero count is not a removal criterion.
 
+## Migration rule and cost checks
+
+A migrated reader must replace its legacy implementation in `build/chupa`,
+not wrap it. The map-backed target can retain a separate provider. For example,
+`equipment_read` and `machine_read` are defined by the converted catalog itself;
+the two providers share `games/halo/gameplay/objects/definition_values.h`.
+The catalog allocates one level block for dense records, class details and a
+one-based slot index (one byte through 255 objects, two bytes thereafter).
+Gameplay checks full datums. The public resource API uses level-local slots.
+
+Compare the same configuration, compiler and banks before and after changes:
+
+```sh
+size build/chupa
+stat -f %z build/chupa
+cc -O2 tools/tests/object_catalog_bench.c games/halo_chupa/object_catalog.c -o build/object-bench
+build/object-bench build/chupa-content/bloodgulch/tags
+nm build/macos/obj/chupa/object_catalog.o | grep -E ' T _(equipment|machine)_read$'
+```
+
+Record allocated bytes and the median of three runs. The benchmark times four
+million randomized successful `chupa_object_info` calls including index selection
+and checksum, not level opening or frame rendering. Compare checksums on the
+same bank. The fixture tests also guard the slot-width boundary and a storage
+budget for common objects. File size includes debug and link metadata; check
+segment sizes separately.
+
 ## What still depends on the ABI
 
 - **Definitions.** `games/halo/assets/cache/cache_files.c` resolves tag instances
