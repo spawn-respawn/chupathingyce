@@ -62,7 +62,12 @@ lookup, and MCC's alternate block semantics stay with the callers.
 - `entities/handle.h`: slot/generation packing; Halo retains its datum storage.
 - `entities/snapshot.h`: a presentation snapshot contains a generation-aware
   handle, a definition key and a world matrix, not simulation or GPU pointers.
-  `chupa_entity_bind` matches a complete frame against up to 256 caller-owned
+  `chupa_entity_pool_init` takes dense snapshot storage and a caller-owned
+  16-bit index per addressable slot. Insert, remove, clear and full-handle
+  lookup take constant time. Removal moves the last row; never retain row
+  numbers across mutations. The caller supplies generations. Discard a frame
+  if any insert fails, before publishing it with `chupa_entity_bind`.
+  `chupa_entity_bind` matches the pool against up to 256 caller-owned
   presentation slots. Surviving identities keep their slots even if enumeration
   order changes. Unsubmitted entities disappear. A rejected batch leaves the
   previous bindings unchanged. The caller owns level resets and any parallel

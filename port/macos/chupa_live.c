@@ -19,7 +19,10 @@ static struct chupa_draw_pose *draws;
 static size_t draw_count, slot_count;
 /* v5 object categories stay in the game adapter, not the entity interface. */
 enum { LIVE_VEHICLE = 1, LIVE_EQUIPMENT = 3, LIVE_SCENERY = 6, LIVE_MACHINE = 7, LIVE_FIXTURE = 9 };
-static uint32_t entity_count, vehicles, scenery, devices, pickups;
+static uint32_t vehicles, scenery, devices, pickups;
+static bool invalid_frame;
+static struct chupa_entity_pool pool;
+static uint16_t indices[8192]; /* Largest Halo port object table. */
 static struct chupa_entity_binding bindings[CHUPA_ENTITY_BATCH_LIMIT];
 static struct chupa_entity_snapshot entities[CHUPA_ENTITY_BATCH_LIMIT];
 static uint32_t joint_counts[CHUPA_ENTITY_BATCH_LIMIT];
@@ -173,7 +176,11 @@ int chupa_live_begin(const char *map)
 		failed = true;
 		return 0;
 	}
-	entity_count = vehicles = scenery = devices = pickups = 0;
+	if (opening && !chupa_entity_pool_init(&pool,entities,SDL_arraysize(entities),indices,SDL_arraysize(indices)))
+		return 0;
+	chupa_entity_clear(&pool);
+	invalid_frame = false;
+	vehicles = scenery = devices = pickups = 0;
 	posed_count = 0;
 	for (size_t i = 0; i < slot_count; i++)
 		for (size_t j = 0; j < slots[i].count; j++)
@@ -192,24 +199,24 @@ int chupa_live_bound(uint32_t definition)
 void chupa_live_entity(const struct chupa_entity_snapshot *entity, uint32_t type,
 	const float nodes[][16], uint32_t count)
 {
-	if (entity_count >= slot_count || count > CHUPA_JOINT_LIMIT || (count && !nodes))
+	uint32_t source = pool.count;
+	if (invalid_frame || source >= slot_count || count > CHUPA_JOINT_LIMIT ||
+		(count && !nodes) || !chupa_entity_insert(&pool,entity))
 	{
-		entity_count = (uint32_t)slot_count+1; /* Reject the entire frame, never a partial scene. */
+		invalid_frame = true; /* Reject the entire frame, never a partial scene. */
 		return;
 	}
 	if (type == LIVE_VEHICLE) vehicles++;
 	else if (type == LIVE_SCENERY) scenery++;
 	else if (type == LIVE_EQUIPMENT) pickups++;
 	else devices++;
-	uint32_t source = entity_count++;
-	entities[source] = *entity;
 	joint_counts[source] = count;
 	if (poses && count) SDL_memcpy(poses[source].model,nodes,count*sizeof(*nodes));
 }
 
 static bool apply_entities(void)
 {
-	if (!chupa_entity_bind(bindings,(uint32_t)slot_count,entities,entity_count))
+	if (invalid_frame || !chupa_entity_bind(bindings,(uint32_t)slot_count,&pool))
 		return SDL_SetError("Invalid or unbound live entity frame");
 	for (size_t i = 0; i < slot_count; i++)
 	{
