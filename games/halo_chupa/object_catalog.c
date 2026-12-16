@@ -9,7 +9,10 @@ struct object_entry {
     uint16_t detail;
 };
 union detail {
-    struct equipment_values equipment;
+    struct {
+        struct item_values common;
+        struct equipment_values equipment;
+    } item;
     struct {
         struct chupa_device_info device;
         struct machine_values machine;
@@ -86,11 +89,22 @@ static int decode_machine(const unsigned char *p, struct machine_values *out)
 static int decode_detail(const struct v5_tags *tags, const unsigned char *entry, uint16_t type, union detail *detail)
 {
     uint32_t address = content_u32le(entry+20);
+    if (type >= 2 && type <= 4) {
+        static const char *const classes[] = {"paew","piqe","brag"};
+        const unsigned char *p = v5_resolve(tags,address,type == 2 ? 780 : 396);
+        if (!p || memcmp(entry,classes[type-2],4)) return 0;
+        struct item_values *item = &detail->item.common;
+        item->hud_message_index = (int16_t)content_u16le(p+384);
+        item->scale = v5_f32le(p+388);
+        item->hud_message_value_scale = (int16_t)content_u16le(p+392);
+        if (!isfinite(item->scale)) return 0;
+        if (type == 2) item->weapon_flags = content_u32le(p+776);
+    }
     if (type == 3) {
         /* Common object (380 bytes), item (396), then the equipment block. */
         const unsigned char *p = v5_resolve(tags,address,800);
-        if (!p || memcmp(entry,"piqe",4)) return 0;
-        struct equipment_values *out = &detail->equipment;
+        if (!p) return 0;
+        struct equipment_values *out = &detail->item.equipment;
         uint32_t sound = content_u32le(p+796), slot;
         if (!resource(tags,sound,"!dns",&slot)) return 0;
         out->powerup_type = content_u16le(p+776);
@@ -129,7 +143,7 @@ int object_catalog_open(const unsigned char *data, uint32_t bytes)
         const unsigned char *entry = data+V5_HEADER+i*V5_ENTRY;
         if (!is_object(entry)) continue;
         objects++;
-        details += !memcmp(entry,"piqe",4) || !memcmp(entry,"hcam",4) ||
+        details += !memcmp(entry+4,"meti",4) || !memcmp(entry,"hcam",4) ||
                    !memcmp(entry,"lrtc",4) || !memcmp(entry,"ifil",4);
     }
     if (!objects) return 1;
@@ -150,7 +164,7 @@ int object_catalog_open(const unsigned char *data, uint32_t bytes)
         object->datum = content_u32le(entry+12);
         if ((object->datum & UINT16_MAX) != i || !decode(&tags,entry,&object->info)) goto invalid;
         uint16_t type = object->info.type;
-        if (type == 3 || (type >= 7 && type <= 9)) {
+        if ((type >= 2 && type <= 4) || (type >= 7 && type <= 9)) {
             if (used >= details || !decode_detail(&tags,entry,type,&values[used])) goto invalid;
             object->detail = (uint16_t)used++;
         }
@@ -199,7 +213,7 @@ int chupa_equipment_info(uint32_t tag, struct chupa_equipment_info *out)
 {
     const struct object_entry *entry = find_object(tag);
     if (!entry || !out || entry->info.type != 3) return 0;
-    const struct equipment_values *values = &catalog.details[entry->detail].equipment;
+    const struct equipment_values *values = &catalog.details[entry->detail].item.equipment;
     out->powerup_type = values->powerup_type;
     out->grenade_type = values->grenade_type;
     out->duration_seconds = values->powerup_time;
@@ -214,11 +228,20 @@ static const union detail *find_detail(uint32_t datum, uint16_t type)
     return &catalog.details[entry->detail];
 }
 
+unsigned char item_read(int index, struct item_values *out)
+{
+    const struct object_entry *entry = find_object((uint32_t)index & UINT16_MAX);
+    if (!entry || !out || entry->datum != (uint32_t)index ||
+        entry->info.type < 2 || entry->info.type > 4) return 0;
+    *out = catalog.details[entry->detail].item.common;
+    return 1;
+}
+
 unsigned char equipment_read(int index, struct equipment_values *out)
 {
     const union detail *detail = find_detail(index,3);
     if (!out || !detail) return 0;
-    *out = detail->equipment;
+    *out = detail->item.equipment;
     return 1;
 }
 

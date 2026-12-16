@@ -56,6 +56,19 @@ void equipment_place(
 }
 
 #ifndef CHUPA_SHELL
+#include "weapon_definitions.h"
+
+boolean item_read(int index, struct item_values *out)
+{
+	const struct item_definition *definition = item_definition_get(index);
+	out->scale = definition->item.scale;
+	out->hud_message_index = definition->item.hud_message_index;
+	out->hud_message_value_scale = definition->item.hud_message_value_scale;
+	out->weapon_flags = definition->object.type == _object_type_weapon
+		? ((const struct weapon_definition *)definition)->weapon.flags : 0;
+	return TRUE;
+}
+
 boolean equipment_read(int index, struct equipment_values *out)
 {
 	const struct equipment_definition *definition = equipment_definition_get(index);

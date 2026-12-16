@@ -9609,13 +9609,9 @@ static void game_engine_update_weapons(
 		}
 		else
 		{
-			struct item_definition *definition =
-				item_definition_get(item->definition_index);
-
-			item->object.scale =
-				definition->item.scale != 0.f
-					? definition->item.scale
-					: 1.f;
+			struct item_values definition;
+			item->object.scale = item_read(item->definition_index, &definition) && definition.scale != 0.f
+				? definition.scale : 1.f;
 
 			/* port: a Custom Edition map's item may have any scale, which
 			Halo PC's engine drew it at (grifball's gravity hammer has

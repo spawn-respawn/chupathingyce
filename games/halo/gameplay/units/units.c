@@ -1971,9 +1971,10 @@ short unit_get_weapon_count(
 		if (weapon_object_index!=NONE)
 		{
 			struct weapon_datum *weapon = weapon_get(weapon_object_index);
-			struct weapon_definition *weapon_definition = weapon_definition_get(weapon->definition_index);
+			struct item_values item;
 
-			if (!TEST_FLAG(weapon_definition->weapon.flags, _weapon_doesnt_count_toward_maximum_bit))
+			if (!item_read(weapon->definition_index, &item) ||
+				!TEST_FLAG(item.weapon_flags, _weapon_doesnt_count_toward_maximum_bit))
 			{
 				++weapon_count;
 			}
@@ -1993,7 +1994,6 @@ boolean unit_approve_weapon_pickup(
 	long remaining_weapon_count;
 	boolean approved;
 
-	weapon_definition_get(weapon->definition_index);
 	approved = TRUE;
 	inventory_weapon_index = unit->unit.weapon_object_indices;
 	remaining_weapon_count = MAXIMUM_WEAPONS_PER_UNIT;
@@ -2022,7 +2022,6 @@ boolean unit_approve_weapon_swap(
 	short inventory_index;
 
 	HALO2({ int h2_dual_wield_approve_swap(long, long); int h2_answer = h2_dual_wield_approve_swap(unit_index, weapon_index); /* port: a Halo 2 dual wielder's right hand, by retail Halo 2's rules for each hand (h2_dual_wield.c) */ if (h2_answer >= 0) return (boolean)h2_answer; })
-	weapon_definition_get(weapon->definition_index);
 	approved = TRUE;
 	if (unit_get_current_weapon_index(unit_index)!=NONE)
 	{

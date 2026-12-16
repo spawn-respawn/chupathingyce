@@ -111,6 +111,22 @@ int main(void)
     bank_put_u32(p+780,0x7f800000);
     assert(!object_catalog_open(tags,sizeof(tags)));
 
+    memcpy(tags+36,"paewmeti",8);
+    p[0] = 2;
+    bank_put_u32(p+384,0xffff);
+    bank_put_u32(p+388,0x3f000000);
+    bank_put_u32(p+392,3);
+    bank_put_u32(p+776,0x12345678);
+    struct item_values item;
+    assert(object_catalog_open(tags,OBJECT+780));
+    assert(item_read(id,&item) && item.weapon_flags == 0x12345678);
+    assert(item.scale == .5f && item.hud_message_index == -1 && item.hud_message_value_scale == 3);
+    assert(!item_read(id ^ 0x10000u,&item) && !equipment_read(id,&pickup));
+    object_catalog_close();
+    assert(!object_catalog_open(tags,OBJECT+779));
+    bank_put_u32(p+388,0x7fc00000);
+    assert(!object_catalog_open(tags,sizeof(tags)));
+
     memcpy(tags+36,"hcamived",8);
     p[0] = 7;
     bank_put_u32(p+640,0x3e800000);
