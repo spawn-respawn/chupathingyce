@@ -3433,16 +3433,12 @@ long game_engine_remap_equipment(
 		if (game_engine_bomb_melee_only())
 			return NONE;
 #endif
-		if (pickup.powerup_type == _equipment_powerup_overshield)
-		{
-			if (TEST_FLAG(global_variant.universal_variant.flags, _game_variant_no_shields_bit))
-				return NONE;
-		}
-		else if (pickup.powerup_type == _equipment_powerup_active_camouflage)
-		{
-			if (TEST_FLAG(global_variant.universal_variant.flags, _game_variant_always_invisible_bit))
-				return NONE;
-		}
+		if (pickup.powerup_type == _equipment_powerup_overshield &&
+			TEST_FLAG(global_variant.universal_variant.flags, _game_variant_no_shields_bit))
+			return NONE;
+		if (pickup.powerup_type == _equipment_powerup_active_camouflage &&
+			TEST_FLAG(global_variant.universal_variant.flags, _game_variant_always_invisible_bit))
+			return NONE;
 	}
 	else
 	{
