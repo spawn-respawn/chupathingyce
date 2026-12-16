@@ -3225,11 +3225,11 @@ static void biped_update_physics(
 
 				if (machine)
 				{
-					struct machine_definition *machine_definition =
-						machine_definition_get(machine->definition_index);
+					struct machine_values definition;
 
-					if (TEST_FLAG(machine_definition->machine.flags, _machine_never_appears_locked_bit) &&
-						machine_definition->machine.elevator_node_index != NONE)
+					if (machine_read(machine->definition_index, &definition) &&
+						TEST_FLAG(definition.flags, _machine_never_appears_locked_bit) &&
+						definition.elevator_node_index != NONE)
 					{
 						physics->elevator_object_index = object_index;
 					}

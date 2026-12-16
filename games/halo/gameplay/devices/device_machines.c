@@ -74,6 +74,31 @@ struct device_group_datum
 
 /* ---------- public code */
 
+boolean machine_read(long index, struct machine_values *out)
+{
+#ifdef CHUPA_SHELL
+	struct chupa_machine_info values;
+	if (!chupa_machine_for_datum(index, &values)) return FALSE;
+	out->type = (short)values.type;
+	out->flags = values.flags;
+	out->elevator_node_index = (short)values.elevator_node;
+	out->door_open_ticks = values.door_open_ticks;
+	out->activation_radius = values.activation_radius;
+	out->depowered_velocity = values.depowered_velocity;
+	out->powered_velocity = values.powered_velocity;
+#else
+	const struct machine_definition *definition = machine_definition_get(index);
+	out->type = definition->machine.type;
+	out->flags = definition->machine.flags;
+	out->elevator_node_index = definition->machine.elevator_node_index;
+	out->door_open_ticks = definition->machine.runtime_door_open_ticks;
+	out->activation_radius = definition->device.automatic_activation_radius;
+	out->depowered_velocity = definition->device.runtime_maximum_depowered_position_velocity;
+	out->powered_velocity = definition->device.runtime_maximum_powered_position_velocity;
+#endif
+	return TRUE;
+}
+
 void machines_initialize(
 	void)
 {
@@ -129,10 +154,11 @@ boolean machine_new(
 	long machine_index)
 {
 	struct machine_datum *machine = machine_get(machine_index);
-	struct machine_definition *definition = machine_definition_get(machine->definition_index);
+	struct machine_values definition;
 
+	if (!machine_read(machine->definition_index, &definition)) return FALSE;
 	machine->object.flags |= FLAG(13);
-	if (TEST_FLAG(definition->machine.flags, _machine_is_elevator_bit))
+	if (TEST_FLAG(definition.flags, _machine_is_elevator_bit))
 	{
 		machine->object.flags |= FLAG(14);
 	}
@@ -141,7 +167,7 @@ boolean machine_new(
 		machine->object.flags &= ~FLAG(14);
 	}
 
-	if (TEST_FLAG(definition->machine.flags, _machine_is_elevator_bit))
+	if (TEST_FLAG(definition.flags, _machine_is_elevator_bit))
 	{
 		machine->object.flags |= FLAG(15);
 	}
@@ -163,10 +189,7 @@ void machine_bumped(
 	long machine_index,
 	long biped_index)
 {
-	struct machine_datum *machine = machine_get(machine_index);
-
-	machine_definition_get(machine->definition_index);
-
+	(void)machine_get(machine_index);
 	return;
 }
 
@@ -175,7 +198,6 @@ void machine_try_to_open_with_damage(
 {
 	struct machine_datum *machine = machine_get(machine_index);
 
-	machine_definition_get(machine->definition_index);
 	if (TEST_FLAG(machine->machine.flags, _machine_opened_by_melee_attack_bit))
 	{
 		device_set_actual_position(machine_index, 1.0f);
@@ -188,19 +210,19 @@ boolean machine_update(
 	long machine_index)
 {
 	boolean activate;
-	struct machine_definition *definition;
+	struct machine_values definition;
 	long *object_index;
 	short object_count;
 	real_vector3d elevator_offset;
 	long object_indices[16];
 	struct machine_datum *machine = machine_get(machine_index);
 
-	definition = machine_definition_get(machine->definition_index);
-	if (definition->machine.type == _machine_type_platform)
+	if (!machine_read(machine->definition_index, &definition)) return FALSE;
+	if (definition.type == _machine_type_platform)
 	{
 		machine->device.position +=
-			(1.0f - machine->device.power) * definition->device.runtime_maximum_depowered_position_velocity +
-			machine->device.power * definition->device.runtime_maximum_powered_position_velocity;
+			(1.0f - machine->device.power) * definition.depowered_velocity +
+			machine->device.power * definition.powered_velocity;
 		if (machine->device.position >= 1.0f)
 		{
 			machine->device.position -= 1.0f;
@@ -218,21 +240,13 @@ boolean machine_update(
 	}
 
 	if (!TEST_FLAG(machine->machine.flags, _machine_does_not_operate_automatically_bit) &&
-		definition->machine.type == _machine_type_door &&
+		definition.type == _machine_type_door &&
 		((game_time_get() + machine_index) & 3) == 0)
 	{
 		real automatic_activation_radius;
 
 		activate = FALSE;
-#ifdef CHUPA_SHELL
-		struct chupa_device_info device;
-		automatic_activation_radius = chupa_device_info(DATUM_INDEX_TO_ABSOLUTE_INDEX(machine->definition_index), &device)
-			? device.activation_radius : 0.f;
-#else
-		automatic_activation_radius = definition->device.automatic_activation_radius < _real_epsilon
-			? machine->object.bounding_sphere_radius
-			: definition->device.automatic_activation_radius; HALO2(if (h2_rules_level_fast()) { real_point3d center = machine->object.bounding_sphere_center; if (definition->machine.h2_bounding_radius > 0.0f) { real_vector3d const *offset = &definition->machine.h2_bounding_offset; real_vector3d left; real scale = machine->object.scale > 0.0f ? machine->object.scale : 1.0f; cross_product3d(&machine->object.up, &machine->object.forward, &left); center.x = machine->object.position.x + scale * (machine->object.forward.i * offset->i + left.i * offset->j + machine->object.up.i * offset->k); center.y = machine->object.position.y + scale * (machine->object.forward.j * offset->i + left.j * offset->j + machine->object.up.j * offset->k); center.z = machine->object.position.z + scale * (machine->object.forward.k * offset->i + left.k * offset->j + machine->object.up.k * offset->k); if (definition->device.automatic_activation_radius < _real_epsilon) automatic_activation_radius = scale * definition->machine.h2_bounding_radius; } object_count = objects_in_sphere( _object_mask_biped, _object_mask_biped | _object_mask_vehicle, &machine->object.location, &center, automatic_activation_radius, object_indices, NUMBEROF(object_indices)); for (object_index = object_indices; object_index < object_indices + object_count; object_index++) { if (machine_door_h2_opener(machine_index, *object_index)) activate = TRUE; } object_count = 0; } else)
-#endif
+		automatic_activation_radius = definition.activation_radius;
 		if (automatic_activation_radius < _real_epsilon)
 			automatic_activation_radius = machine->object.bounding_sphere_radius;
 		object_count = objects_in_sphere(
@@ -297,12 +311,12 @@ boolean machine_update(
 		}
 	}
 
-	if (definition->machine.type == _machine_type_door)
+	if (definition.type == _machine_type_door)
 	{
 		if (machine->device.position == 1.0f)
 		{
 			machine->machine.door_open_ticks++;
-			if (machine->machine.door_open_ticks > definition->machine.runtime_door_open_ticks &&
+			if (machine->machine.door_open_ticks > definition.door_open_ticks &&
 				machine->device.position_group_index != NONE HALO2(&& !TEST_FLAG(machine->machine.flags, _machine_does_not_close_automatically_bit)))
 			{
 				device_group_set_desired_value(machine->device.position_group_index, 0.0f);
@@ -318,8 +332,8 @@ boolean machine_update(
 	the game always did: by the node's movement since the last tick, from the
 	node matrices as they are before this tick's (network games: objects.c's
 	object_update, machine_elevator_sample) */
-	if (!machine_elevator_networked() && TEST_FLAG(definition->machine.flags, _machine_is_elevator_bit) &&
-		definition->machine.elevator_node_index != NONE)
+	if (!machine_elevator_networked() && TEST_FLAG(definition.flags, _machine_is_elevator_bit) &&
+		definition.elevator_node_index != NONE)
 	{
 		real_point3d previous = machine->machine.elevator_position;
 
@@ -357,15 +371,16 @@ boolean machine_elevator_sample(
 	real_point3d *sample)
 {
 	struct machine_datum *machine = machine_get(machine_index);
-	struct machine_definition *definition = machine_definition_get(machine->definition_index);
+	struct machine_values definition;
 
-	if (!machine_elevator_networked() || !TEST_FLAG(definition->machine.flags, _machine_is_elevator_bit) ||
-		definition->machine.elevator_node_index < 0 ||
-		definition->machine.elevator_node_index >= machine->object.node_matrices.size / (short)sizeof(real_matrix4x3))
+	if (!machine_elevator_networked() || !machine_read(machine->definition_index, &definition) ||
+		!TEST_FLAG(definition.flags, _machine_is_elevator_bit) ||
+		definition.elevator_node_index < 0 ||
+		definition.elevator_node_index >= machine->object.node_matrices.size / (short)sizeof(real_matrix4x3))
 	{
 		return FALSE;
 	}
-	*sample = object_get_node_matrix(machine_index, (unsigned short)definition->machine.elevator_node_index)->position;
+	*sample = object_get_node_matrix(machine_index, (unsigned short)definition.elevator_node_index)->position;
 	return TRUE;
 }
 
@@ -377,15 +392,19 @@ void machine_elevator_carry_riders(
 	real_point3d const *sample)
 {
 	struct machine_datum *machine = machine_get(machine_index);
-	struct machine_definition *definition = machine_definition_get(machine->definition_index);
+	struct machine_values definition;
 	real_point3d const *node_position;
 	real_vector3d elevator_offset;
 	long elevator_object_indices[2048];
 	short object_count;
 
+	if (!machine_read(machine->definition_index, &definition) ||
+		definition.elevator_node_index < 0 ||
+		definition.elevator_node_index >= machine->object.node_matrices.size / (short)sizeof(real_matrix4x3))
+		return;
 	node_position = &object_get_node_matrix(
 		machine_index,
-		(unsigned short)definition->machine.elevator_node_index)->position;
+		(unsigned short)definition.elevator_node_index)->position;
 	elevator_offset.i = node_position->x - sample->x;
 	elevator_offset.j = node_position->y - sample->y;
 	elevator_offset.k = node_position->z - sample->z;

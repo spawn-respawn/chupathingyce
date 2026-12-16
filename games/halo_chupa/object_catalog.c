@@ -8,7 +8,10 @@ struct object_entry {
     struct chupa_object_info info;
     union {
         struct chupa_equipment_info equipment;
-        struct chupa_device_info device;
+        struct {
+            struct chupa_device_info device;
+            struct chupa_machine_info machine;
+        } mechanism;
     } detail;
 };
 static struct object_entry *entries;
@@ -53,6 +56,25 @@ static int decode(const struct v5_tags *tags, const unsigned char *entry, struct
            resource(tags,content_u32le(p+140),"syhp",&out->physics);
 }
 
+static int decode_machine(const unsigned char *p, struct chupa_machine_info *out)
+{
+    /* v5: 380-byte object + 276-byte device + 148-byte machine. Use
+     * precomputed per-tick speeds and ticks, not rounded authoring times. */
+    out->activation_radius = v5_f32le(p+540);
+    out->depowered_velocity = v5_f32le(p+640);
+    out->powered_velocity = v5_f32le(p+648);
+    out->type = content_u16le(p+656);
+    out->flags = content_u16le(p+658);
+    uint32_t node = content_u16le(p+746);
+    uint32_t ticks = content_u32le(p+800);
+    if (out->type > 2 || (node != UINT16_MAX && node > INT16_MAX) ||
+        ticks > INT32_MAX || !isfinite(out->depowered_velocity) ||
+        !isfinite(out->powered_velocity)) return 0;
+    out->elevator_node = node == UINT16_MAX ? -1 : (int32_t)node;
+    out->door_open_ticks = (int32_t)ticks;
+    return 1;
+}
+
 static int decode_detail(const struct v5_tags *tags, const unsigned char *entry, struct object_entry *record)
 {
     uint32_t address = content_u32le(entry+20);
@@ -72,10 +94,11 @@ static int decode_detail(const struct v5_tags *tags, const unsigned char *entry,
     }
     if (type >= 7 && type <= 9) {
         static const char *const classes[] = {"hcam","lrtc","ifil"};
-        const unsigned char *p = v5_resolve(tags,address,544);
+        const unsigned char *p = v5_resolve(tags,address,type == 7 ? 804 : 544);
         if (!p || memcmp(entry,classes[type-7],4)) return 0;
+        if (type == 7 && !decode_machine(p,&record->detail.mechanism.machine)) return 0;
         p += 380;
-        struct chupa_device_info *out = &record->detail.device;
+        struct chupa_device_info *out = &record->detail.mechanism.device;
         out->flags = content_u32le(p);
         out->power_seconds = v5_f32le(p+4);
         out->powered_seconds = v5_f32le(p+12);
@@ -159,10 +182,18 @@ int chupa_equipment_for_datum(uint32_t datum, struct chupa_equipment_info *out, 
     return 1;
 }
 
+int chupa_machine_for_datum(uint32_t datum, struct chupa_machine_info *out)
+{
+    const struct object_entry *entry = find_object(datum & UINT16_MAX);
+    if (!entry || !out || entry->info.type != 7 || entry->datum != datum) return 0;
+    *out = entry->detail.mechanism.machine;
+    return 1;
+}
+
 int chupa_device_info(uint32_t tag, struct chupa_device_info *out)
 {
     const struct object_entry *entry = find_object(tag);
     if (!entry || !out || entry->info.type < 7 || entry->info.type > 9) return 0;
-    *out = entry->detail.device;
+    *out = entry->detail.mechanism.device;
     return 1;
 }

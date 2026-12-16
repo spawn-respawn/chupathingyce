@@ -512,7 +512,8 @@ void door_portals_update(
 		struct door_portals_door *door;
 		short end, index;
 
-		if (machine_definition_get(machine->definition_index)->machine.type != DOOR_PORTALS_MACHINE_TYPE_DOOR)
+		struct machine_values definition;
+		if (!machine_read(machine->definition_index, &definition) || definition.type != DOOR_PORTALS_MACHINE_TYPE_DOOR)
 			continue;
 		door = door_portals_door_get(iterator.index);
 		if (!door)
