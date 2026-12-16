@@ -16,9 +16,6 @@ symbols in this file:
 #include "equipment.h"
 
 #include "equipment_definitions.h"
-#ifdef CHUPA_SHELL
-#include "chupa_library.h"
-#endif
 #include "items/items.h"
 #include "objects/object_types.h"
 #include "objects/objects.h"
@@ -58,26 +55,17 @@ void equipment_place(
 	return;
 }
 
-boolean equipment_read(long index, struct equipment_values *out)
+#ifndef CHUPA_SHELL
+boolean equipment_read(int index, struct equipment_values *out)
 {
-#ifdef CHUPA_SHELL
-	struct chupa_equipment_info info;
-	uint32_t sound;
-	if (!chupa_equipment_for_datum(index, &info, &sound))
-		return FALSE;
-	out->powerup_type = (short)info.powerup_type;
-	out->grenade_type = (short)info.grenade_type;
-	out->powerup_time = info.duration_seconds;
-	out->pickup_sound = (int32_t)sound;
-#else
 	const struct equipment_definition *definition = equipment_definition_get(index);
 	out->powerup_type = definition->equipment.powerup_type;
 	out->grenade_type = definition->equipment.grenade_type;
 	out->powerup_time = definition->equipment.powerup_time;
 	out->pickup_sound = definition->equipment.pickup_sound.index;
-#endif
 	return TRUE;
 }
+#endif
 
 boolean equipment_read_network(long index, struct equipment_values *out)
 {

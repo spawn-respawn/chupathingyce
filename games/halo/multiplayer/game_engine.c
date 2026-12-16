@@ -3419,7 +3419,8 @@ long game_engine_remap_equipment(
 	long weapon_list_index;
 	boolean remap_equipment;
 
-	if (equipment_definition_index == NONE || !equipment_read(equipment_definition_index, &pickup))
+	if (equipment_definition_index == NONE ||
+		!equipment_read(equipment_definition_index, &pickup))
 		return NONE;
 
 	weapon_list_index =

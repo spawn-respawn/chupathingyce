@@ -2,8 +2,37 @@
 #include "../../games/halo_chupa/banks.h"
 #include <assert.h>
 
+static void test_slot_width(unsigned objects)
+{
+    enum { BODY = 36+257*32 };
+    unsigned char tags[BODY+144] = {0};
+    const uint32_t base = 0x803a6000u;
+    bank_put_u32(tags,base+36);
+    bank_put_u32(tags+12,objects+1);
+    memcpy(tags+32,"sgat",4);
+    /* Leave slot zero empty. Index 256 must not alias the empty sentinel. */
+    for (unsigned i=1; i<=objects; i++) {
+        unsigned char *entry = tags+36+32*i;
+        memcpy(entry,"ejbo",4);
+        bank_put_u32(entry+12,0xe1700000u+i);
+        bank_put_u32(entry+20,base+BODY);
+    }
+    memset(tags+BODY+52,0xff,92);
+    struct chupa_object_info info;
+    assert(object_catalog_open(tags,sizeof(tags)));
+    assert(!chupa_object_info(0,&info) && !chupa_object_info(objects+1,&info));
+    assert(chupa_object_info(1,&info) && chupa_object_info(objects,&info));
+    assert(object_catalog_bytes() <= objects*60+2);
+    object_catalog_close();
+    assert(!object_catalog_bytes());
+    bank_put_u32(tags+36+32*objects+12,1);
+    assert(!object_catalog_open(tags,sizeof(tags)) && !chupa_object_info(1,&info));
+}
+
 int main(void)
 {
+    test_slot_width(255);
+    test_slot_width(256);
     enum { OBJECT = 36+3*32 };
     unsigned char tags[OBJECT+804] = {0};
     const uint32_t base = 0x803a6000u, model = 0xe1720001u, graph = 0xe1740002u;
@@ -56,14 +85,14 @@ int main(void)
     assert(object_catalog_open(tags,sizeof(tags)));
     assert(chupa_equipment_info(0,&equipment) && equipment.powerup_type == 5);
     assert(equipment.duration_seconds == 1 && equipment.pickup_sound == UINT32_MAX);
-    uint32_t sound;
-    assert(chupa_equipment_for_datum(id,&equipment,&sound));
-    assert(sound == UINT32_MAX && equipment.grenade_type == -1);
-    assert(!chupa_equipment_for_datum(id ^ 0x10000u,&equipment,&sound));
-    assert(!chupa_equipment_for_datum(0,&equipment,&sound));
+    struct equipment_values pickup;
+    assert(equipment_read(id,&pickup));
+    assert(pickup.pickup_sound == -1 && pickup.grenade_type == -1);
+    assert(!equipment_read(id ^ 0x10000u,&pickup));
+    assert(!equipment_read(0,&pickup));
     assert(!chupa_device_info(0,&device));
     object_catalog_close();
-    assert(!chupa_equipment_for_datum(id,&equipment,&sound));
+    assert(!equipment_read(id,&pickup));
     memcpy(tags+100,"!dns",4);
     bank_put_u32(p+68,UINT32_MAX);
     bank_put_u32(p+796,graph);
@@ -71,8 +100,9 @@ int main(void)
     p[778] = 1;
     p[779] = 0;
     assert(object_catalog_open(tags,sizeof(tags)));
-    assert(chupa_equipment_for_datum(id,&equipment,&sound));
-    assert(equipment.grenade_type == 1 && equipment.pickup_sound == 2 && sound == graph);
+    assert(equipment_read(id,&pickup));
+    assert(chupa_equipment_info(0,&equipment) && equipment.pickup_sound == 2);
+    assert(pickup.grenade_type == 1 && (uint32_t)pickup.pickup_sound == graph);
     object_catalog_close();
     assert(!object_catalog_open(tags,OBJECT+799));
     bank_put_u32(p+796,model);
@@ -94,23 +124,23 @@ int main(void)
     assert(object_catalog_open(tags,sizeof(tags)));
     assert(chupa_device_info(0,&device) && device.activation_radius == 2);
     assert(device.power_seconds == 1 && device.delay_seconds == .5f);
-    struct chupa_machine_info machine;
-    assert(chupa_machine_for_datum(id,&machine));
-    assert(machine.type == 2 && machine.flags == 4 && machine.elevator_node == 9);
+    struct machine_values machine;
+    assert(machine_read(id,&machine));
+    assert(machine.type == 2 && machine.flags == 4 && machine.elevator_node_index == 9);
     assert(machine.activation_radius == 2 && machine.door_open_ticks == 45);
     assert(machine.depowered_velocity == .25f && machine.powered_velocity == .5f);
-    assert(!chupa_machine_for_datum(id ^ 0x10000u,&machine));
+    assert(!machine_read(id ^ 0x10000u,&machine));
     assert(!chupa_equipment_info(0,&equipment));
     object_catalog_close();
     assert(!chupa_device_info(0,&device));
-    assert(!chupa_machine_for_datum(id,&machine));
+    assert(!machine_read(id,&machine));
     assert(!object_catalog_open(tags,OBJECT+803));
     bank_put_u32(p+648,0x7fc00000);
     assert(!object_catalog_open(tags,sizeof(tags)));
     memcpy(tags+36,"lrtc",4);
     p[0] = 8;
     assert(object_catalog_open(tags,OBJECT+544));
-    assert(chupa_device_info(0,&device) && !chupa_machine_for_datum(id,&machine));
+    assert(chupa_device_info(0,&device) && !machine_read(id,&machine));
     object_catalog_close();
     assert(!object_catalog_open(tags,OBJECT+543));
     return 0;

@@ -10,7 +10,9 @@ header included in hcex build.
 
 /* ---------- headers */
 
-#include "objects/object_definitions.h"
+#include "cseries.h"
+#include "../objects/definition_values.h"
+#include "../objects/object_definitions.h"
 
 /* ---------- constants */
 
@@ -113,21 +115,6 @@ struct machine_definition
 	struct _device_definition device;
 	struct _machine_definition machine;
 };
-
-/* Simulation values only. The map-backed and converted builds supply
- * different readers; neither exposes a definition pointer to callers. */
-struct machine_values
-{
-	short type;
-	word flags;
-	short elevator_node_index;
-	long door_open_ticks;
-	real activation_radius;
-	real depowered_velocity;
-	real powered_velocity;
-};
-
-boolean machine_read(long index, struct machine_values *out);
 
 /* ---------- globals */
 

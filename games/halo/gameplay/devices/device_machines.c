@@ -29,9 +29,6 @@ symbols in this file:
 #include "cseries.h"
 
 #include "device_machines.h"
-#ifdef CHUPA_SHELL
-#include "chupa_library.h"
-#endif
 #include "game/game.h"
 #include "game/game_allegiance.h"
 #include "memory/data.h"
@@ -74,19 +71,9 @@ struct device_group_datum
 
 /* ---------- public code */
 
-boolean machine_read(long index, struct machine_values *out)
+#ifndef CHUPA_SHELL
+boolean machine_read(int index, struct machine_values *out)
 {
-#ifdef CHUPA_SHELL
-	struct chupa_machine_info values;
-	if (!chupa_machine_for_datum(index, &values)) return FALSE;
-	out->type = (short)values.type;
-	out->flags = values.flags;
-	out->elevator_node_index = (short)values.elevator_node;
-	out->door_open_ticks = values.door_open_ticks;
-	out->activation_radius = values.activation_radius;
-	out->depowered_velocity = values.depowered_velocity;
-	out->powered_velocity = values.powered_velocity;
-#else
 	const struct machine_definition *definition = machine_definition_get(index);
 	out->type = definition->machine.type;
 	out->flags = definition->machine.flags;
@@ -95,9 +82,9 @@ boolean machine_read(long index, struct machine_values *out)
 	out->activation_radius = definition->device.automatic_activation_radius;
 	out->depowered_velocity = definition->device.runtime_maximum_depowered_position_velocity;
 	out->powered_velocity = definition->device.runtime_maximum_powered_position_velocity;
-#endif
 	return TRUE;
 }
+#endif
 
 void machines_initialize(
 	void)

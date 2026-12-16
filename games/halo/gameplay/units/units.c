@@ -2265,7 +2265,7 @@ boolean unit_add_grenade_to_inventory(
 		7282,
 		pickup.powerup_type==_equipment_powerup_grenade);
 
-	/* port: only the types a unit carries (a map's type) */
+	/* The inventory has fixed capacity; a level may define fewer types. */
 	if (!VALID_INDEX(pickup.grenade_type, NUMBER_OF_UNIT_GRENADE_TYPES) ||
 		!VALID_INDEX(pickup.grenade_type, scenario_get_game_globals()->grenades.count))
 	{
