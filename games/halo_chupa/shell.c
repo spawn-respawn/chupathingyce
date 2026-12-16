@@ -5,12 +5,19 @@
 #include "model_catalog.h"
 #include "object_catalog.h"
 #include "sample_catalog.h"
+#include "simulation_clock.h"
+#include "../../engine/memory/arena.h"
 #include <SDL3/SDL.h>
 #include <stdio.h>
 #include <stdlib.h>
 #include <limits.h> /* IWYU pragma: keep */
 
 int halo_shell_main(void);
+
+/* Process-owned simulation storage. Level changes reset the clock in place;
+ * no checkpoint, tag bank or renderer owns the live bytes. */
+static unsigned char simulation_storage[4096];
+struct chupa_arena chupa_simulation = {simulation_storage,sizeof(simulation_storage),0};
 static char root[PATH_MAX];
 static int ui_ready;
 static struct chupa_level initial_ui;

@@ -67,20 +67,20 @@ symbols in this file:
 /* ---------- headers */
 
 #include "cseries.h"
-#include "cseries_windows.h"
+#include "cseries_windows.h" // IWYU pragma: keep
 #include "cseries/errors.h"
 #include "real_math.h"
 #include "game.h"
 #include "player_queues_new.h"
-#include "networking/network_client_manager.h"
-#include "networking/network_game_globals.h"
-#include "networking/network_server_manager.h"
-#include "saved games/game_state.h"
-#include "interface/ui_widget.h" /* port: main_menu_is_active, for debug.freeze_at_tick */
+#include "networking/network_client_manager.h" // IWYU pragma: keep
+#include "networking/network_game_globals.h" // IWYU pragma: keep
+#include "networking/network_server_manager.h" // IWYU pragma: keep
+#include "saved games/game_state.h" // IWYU pragma: keep
+#include "interface/ui_widget.h" /* port: main_menu_is_active, for debug.freeze_at_tick */ // IWYU pragma: keep
 #include "halo_perf_log.h" /* port: console.perf_log */
-#include "mcc_game_speed.h" /* port: port/linux/game/mcc_game_speed.c */
+#include "mcc_game_speed.h" /* port: port/linux/game/mcc_game_speed.c */ // IWYU pragma: keep
 #include "ragdolls.h" /* port: display.ragdolls (port/linux/game/ragdolls.c) */
-#include "scenario/scenario.h" /* port: global_structure_bsp_try_and_get */
+#include "scenario/scenario.h" /* port: global_structure_bsp_try_and_get */ // IWYU pragma: keep
 /* port/linux/game/network_distributed.c's */
 void network_distributed_tick(void);
 /* port/linux/game/determinism_check.c's */
@@ -105,6 +105,9 @@ enum
 
 /* ---------- structures */
 
+#ifdef CHUPA_SHELL
+#include "simulation_clock.h"
+#else
 struct game_time_globals_struct
 {
 	boolean initialized;
@@ -120,12 +123,17 @@ struct game_time_globals_struct
 	real speed;
 	real leftover_dt;
 };
+#endif
 
 /* ---------- prototypes */
 
 /* ---------- globals */
 
+#ifdef CHUPA_SHELL
+static struct chupa_sim_clock *game_time_globals;
+#else
 static struct game_time_globals_struct *game_time_globals;
+#endif
 /* port: ticks were due and none could run (a client's clock held for the
 host, as while Online Games or System Link searches from the main menu): the
 frames drawn meanwhile stay on the last tick (game_time_get_tick_fraction) */
@@ -203,7 +211,13 @@ boolean game_time_initialized(
 void game_time_initialize(
 	void)
 {
+#ifdef CHUPA_SHELL
+	game_time_globals = chupa_clock_open(&chupa_simulation,
+		game_state_malloc("game time globals", NULL, CHUPA_CLOCK_BYTES));
+	if (!game_time_globals) system_exit(-1);
+#else
 	game_time_globals = (struct game_time_globals_struct *)game_state_malloc("game time globals", NULL, sizeof(*game_time_globals));
+#endif
 	memset(game_time_globals, 0, sizeof(*game_time_globals));
 
 	return;
@@ -236,6 +250,10 @@ void game_time_dispose_from_old_map(
 void game_time_dispose(
 	void)
 {
+#ifdef CHUPA_SHELL
+	chupa_clock_close();
+	game_time_globals = NULL;
+#endif
 	return;
 }
 

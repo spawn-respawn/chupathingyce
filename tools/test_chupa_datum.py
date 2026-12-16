@@ -1,4 +1,4 @@
-"""Replay a converted-only match with the two macOS datum providers."""
+"""Compare macOS simulation providers and exercise the actual checkpoint file."""
 import os
 import shlex
 import subprocess
@@ -8,18 +8,37 @@ from tools import test_chupa_shell as shell
 from tools.test_determinism import read_hashes
 
 
-def legacy_control(output):
-    """Relink the same shell, changing only the allocator translation unit."""
+def relink(output, *, clock=False, probe=False):
+    """Keep the shell and content identical; swap only the providers under test."""
     def ninja(*args):
         return subprocess.check_output(['ninja', '-t', *args, 'build/chupa'], cwd=shell.ROOT, text=True)
 
     objects = [line.strip() for line in ninja('query').splitlines() if line.endswith('.o')]
-    native = 'build/macos/obj/chupa/source/memory/data.o'
-    legacy = 'build/macos/obj/source/memory/data.o'
-    if objects.count(native) != 1 or legacy in objects:
-        raise RuntimeError('Expected the single-architecture macOS converted shell')
-    objects[objects.index(native)] = legacy
-    subprocess.run(['ninja', legacy], cwd=shell.ROOT, check=True)
+    prefix = 'build/macos/obj/'
+    if probe:
+        # Redirect only the end-of-tick callback in the test executable.
+        original = prefix+'chupa/games/halo/gameplay/game_time.o'
+        command = shlex.split(subprocess.check_output(
+            ['ninja', '-t', 'commands', '-s', original], cwd=shell.ROOT, text=True))
+        obj = output.with_suffix('.o')
+        command[command.index('-o')+1] = str(obj)
+        command[command.index('-MF')+1] = str(obj)+'.d'
+        subprocess.run([*command, '-Ddeterminism_check_tick_end=clock_replay_tick'], cwd=shell.ROOT, check=True)
+        objects[objects.index(original)] = str(obj)
+        hook = output.with_suffix('.hook.o')
+        target = next(flag for flag in command if flag.startswith('--target='))
+        subprocess.run([command[0], target, '-std=c11', '-c', 'tools/tests/clock_replay.c', '-o', hook],
+                       cwd=shell.ROOT, check=True)
+        objects.append(str(hook))
+    else:
+        providers = (['games/halo/gameplay/game_time.o', 'games/halo/campaign/saved games/game_state.o']
+                     if clock else ['source/memory/data.o'])
+        for provider in providers:
+            native, legacy = prefix+'chupa/'+provider, prefix+provider
+            if objects.count(native) != 1 or legacy in objects:
+                raise RuntimeError('Expected the single-architecture macOS converted shell')
+            objects[objects.index(native)] = legacy
+            subprocess.run(['ninja', legacy], cwd=shell.ROOT, check=True)
     args = shlex.split(ninja('commands', '-s'))
     args[args.index('-o')+1] = str(output)
     response = output.with_suffix('.rsp')
@@ -31,14 +50,24 @@ def legacy_control(output):
 @unittest.skipUnless(os.getenv('CHUPA_TEST_BANKS'), 'requires macOS build/chupa and converted banks')
 class DatumParity(unittest.TestCase):
     def test_replay(self):
+        self.compare(clock=False)
+
+    def test_clock_checkpoint(self):
+        self.compare(clock=True)
+
+    def compare(self, *, clock):
         fixture = shell.ConvertedShell
         fixture.setUpClass()
         self.addCleanup(fixture.doClassCleanups)
         root = fixture.root
         control = root/'legacy-control'
-        legacy_control(control)
+        relink(control, clock=clock)
+        replay = shell.APP
+        if clock:
+            replay = root/'clock-probe'
+            relink(replay, probe=True)
         runs = []
-        for mode, binary in [('record', control), ('replay', shell.APP)]:
+        for mode, binary in [('record', control), ('replay', replay)]:
             saves = root/mode
             saves.mkdir()
             hashes = root/(mode+'.txt')
@@ -52,6 +81,8 @@ class DatumParity(unittest.TestCase):
                                     stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True)
             self.assertEqual(result.returncode, 0, result.stdout[-2000:])
             self.assertIn('loaded bloodgulch from verified resource banks', result.stdout)
+            if clock and mode == 'replay':
+                self.assertIn('Chupa clock: checkpoint restored at tick 120', result.stdout)
             ticks, _ = read_hashes(hashes)
             self.assertEqual(len(ticks), 300)
             runs.append(ticks)
