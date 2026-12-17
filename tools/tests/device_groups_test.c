@@ -46,6 +46,28 @@ static void native_slots(void)
     assert(!device_group_resolve(&store, 8));
 }
 
+/* Independent fixture for the converted shell's little-endian 0x38 header.
+ * Exercise a legacy hole with stale payload and a non-default generation. */
+static void legacy_fixture(void)
+{
+    unsigned char image[8248] = {
+        [44] = 1, [46] = 3, [48] = 2, [50] = 0x67, [51] = 0xe5,
+        [52] = 0x38, [55] = 0x40,
+        [56] = 0x64, [57] = 0xe5, [58] = 3, [62] = 0x40, [63] = 0x3f,
+        [66] = 0xff,
+        [72] = 0x66, [73] = 0xe5, [74] = 4, [79] = 0x3f
+    };
+    struct device_group_store candidate;
+    assert(device_group_stage(&candidate, image, sizeof(image)));
+    assert(candidate.rows[0].actual_value == 0.75f && candidate.rows[0].flags == 3);
+    assert(!device_group_resolve(&candidate, 1));
+    assert(candidate.rows[2].actual_value == 0.5f && candidate.rows[2].flags == 4);
+    assert(chupa_datum_new(&candidate.pool) == 0xe5670001u);
+    assert(device_group_capture(&candidate, image, sizeof(image)));
+    assert(image[44] == 2 && image[48] == 3 && image[50] == 0x68);
+    assert(image[52] == 0x38 && image[55] == 0x40 && !image[66]);
+}
+
 static void legacy_checkpoint(void)
 {
     struct device_group_store live = {0}, candidate = {0}, moved = {0};
@@ -83,6 +105,7 @@ static void legacy_checkpoint(void)
 
 int main(void)
 {
+    legacy_fixture();
     legacy_checkpoint();
     native_slots();
     import_groups();

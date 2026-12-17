@@ -102,6 +102,7 @@ symbols in this file:
 #include "game_state.h"
 #ifdef CHUPA_SHELL
 #include "simulation_clock.h"
+#include "state/registry.h"
 #include "../../gameplay/devices/device_group_store.h"
 #endif
 #include "game.h"
@@ -112,23 +113,23 @@ symbols in this file:
 #include "main.h"
 #include "objects.h"
 #include "game_sound.h"
-#include "sound_manager.h"
+#include "sound_manager.h" // IWYU pragma: keep
 #include "observer.h"
 #include "players.h"
-#include "player_queues_new.h"
+#include "player_queues_new.h" // IWYU pragma: keep
 #include "rasterizer.h"
-#include "recorded_animations.h"
+#include "recorded_animations.h" // IWYU pragma: keep
 #include "ai_debug.h"
-#include "structures.h"
+#include "structures.h" // IWYU pragma: keep
 #include "director.h"
-#include "hud_messaging.h"
+#include "hud_messaging.h" // IWYU pragma: keep
 #include "crc.h"
 #include "data.h"
 #include "lruv_cache.h"
 #include "memory_pool.h"
 #include "cluster_partitions.h"
 #include "mcc_cache.h"
-#include "mcc_checkpoint.h"
+#include "mcc_checkpoint.h" // IWYU pragma: keep
 #include "stubbs_regions.h"
 #include "opensauce_bsp_sets.h"
 #include "opensauce_scripts.h"
@@ -367,9 +368,40 @@ void game_state_dispose_from_old_map(
 }
 
 #ifdef CHUPA_SHELL
+/* The legacy image supplies the region spans. Keep the guest header and
+ * address validation in this adapter, never in the standalone registry. */
+static struct chupa_sim_clock staged_clock;
+static struct device_group_store staged_groups;
+
+static int clock_stage(void *context, const unsigned char *in, size_t bytes)
+{
+	return bytes == CHUPA_CLOCK_BYTES && chupa_clock_decode(in, context);
+}
+
+static void clock_publish(void *context)
+{
+	chupa_clock_commit(context);
+}
+
+static int groups_stage(void *context, const unsigned char *in, size_t bytes)
+{
+	return device_group_stage(context, in, bytes);
+}
+
+static void groups_publish(void *context)
+{
+	device_group_publish(chupa_device_groups(), context);
+}
+
+static const struct chupa_region native_regions[] = {
+	{1, 1, &staged_clock, NULL, clock_stage, clock_publish},
+	{2, 1, &staged_groups, NULL, groups_stage, groups_publish}
+};
+
 static boolean game_state_capture_native(void)
 {
 	struct data_array *slot = chupa_device_group_slot();
+	/* These are in-place compatibility slots, not CST1 payloads. */
 	return slot && slot->valid && chupa_clock_capture() &&
 		device_group_capture(chupa_device_groups(), slot, DEVICE_GROUP_IMAGE);
 }
@@ -1028,13 +1060,13 @@ boolean game_state_image_accept(
 	if (size != GAME_STATE_SIZE)
 		return game_state_image_refuse("the image", "is of another size");
 #ifdef CHUPA_SHELL
-	struct chupa_sim_clock staged_clock;
-	struct device_group_store staged_groups;
+	struct chupa_state native;
 	struct data_array *group_slot = chupa_device_group_slot();
 	const void *slot = chupa_clock_slot();
+	boolean groups_registered = FALSE;
 	if (!image || !slot || !game_state_image_contains(slot, CHUPA_CLOCK_BYTES) ||
-		!chupa_clock_decode(game_state_image_pointer(image, slot), &staged_clock))
-		return game_state_image_refuse("the simulation clock", "is invalid");
+		!group_slot || !game_state_image_contains(group_slot, DEVICE_GROUP_IMAGE))
+		return game_state_image_refuse("native state", "has invalid slots");
 #endif
 	for (index = 0; index < game_state_allocation_count; index++)
 	{
@@ -1044,6 +1076,11 @@ boolean game_state_image_accept(
 		switch (allocation->kind)
 		{
 		case _game_state_allocation_data:
+#ifdef CHUPA_SHELL
+			if (allocation->address == group_slot)
+				groups_registered = allocation->maximum_count == DEVICE_GROUP_CAPACITY &&
+					allocation->element_size == sizeof(struct device_group_datum);
+#endif
 			valid = game_state_image_data_valid(image, allocation->address, allocation->maximum_count,
 				allocation->element_size);
 			break;
@@ -1061,9 +1098,15 @@ boolean game_state_image_accept(
 			return FALSE;
 	}
 #ifdef CHUPA_SHELL
-	if (!group_slot || !game_state_image_contains(group_slot, DEVICE_GROUP_IMAGE) ||
-		!device_group_stage(&staged_groups, game_state_image_pointer(image, group_slot), DEVICE_GROUP_IMAGE))
-		return game_state_image_refuse("device groups", "are invalid");
+	{
+		const struct chupa_region_view views[] = {
+			{1, 1, game_state_image_pointer(image, slot), CHUPA_CLOCK_BYTES},
+			{2, 1, game_state_image_pointer(image, group_slot), DEVICE_GROUP_IMAGE}
+		};
+		if (!groups_registered || !chupa_state_init(&native, native_regions, NUMBEROF(native_regions)) ||
+			!chupa_state_stage(&native, views, NUMBEROF(views)))
+			return game_state_image_refuse("native state", "failed validation");
+	}
 #endif
 	if (global_scenario_index != NONE && hs_global_data && hs_global_data->valid)
 	{
@@ -1092,8 +1135,7 @@ boolean game_state_image_accept(
 		game_state_globals.cpu_allocation_size, GAME_STATE_CPU_SIZE))
 		return FALSE;
 #ifdef CHUPA_SHELL
-	device_group_publish(chupa_device_groups(), &staged_groups);
-	chupa_clock_commit(&staged_clock);
+	if (!chupa_state_publish(&native)) return FALSE;
 #endif
 	error(_error_silent, "the saved game is taken");
 
