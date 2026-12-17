@@ -85,6 +85,7 @@ symbols in this file:
 #include "cseries/cseries.h"
 #include "cseries/errors.h"
 #include "devices.h"
+#include "device_group_definition.h"
 #include "device_controls.h"
 #include "device_definitions.h"
 #include "device_machines.h"
@@ -112,7 +113,6 @@ enum
 	_device_group_can_change_only_once_bit = 0,
 	_device_group_changed_once_bit = 1,
 	_device_group_runtime_bit = 2,
-	_scenario_device_group_can_change_only_once_bit = 0,
 };
 
 /* port: the group flags network_coop.c syncs */
@@ -149,13 +149,7 @@ struct device_group_datum
 	real actual_value;
 };
 
-struct scenario_device_group
-{
-	char name[32];
-	real initial_value;
-	unsigned long flags;
-	long unused[3];
-};
+
 
 struct animation_graph_device_animations
 {
@@ -213,7 +207,7 @@ void devices_initialize(
 {
 	device_groups_data = game_state_data_new(
 		"device groups",
-		1024,
+		DEVICE_GROUP_CAPACITY,
 		sizeof(struct device_group_datum));
 	match_assert(
 		"c:\\halo\\SOURCE\\devices\\devices.c",
@@ -1172,20 +1166,17 @@ static void create_initial_device_groups(
 	struct scenario *scenario = global_scenario_get();
 	short group_index;
 
-	/* port: no more groups than device_groups_data holds (a map's count, which
-	the short counter would never reach; retail has up to 26) */
-	for (group_index = 0; group_index < MIN(scenario->device_groups.count, device_groups_data->maximum_count); group_index++)
+	/* Preserve placement indices even on maps above the editing kit limit. */
+	static struct device_group_catalog catalog;
+	const struct scenario_device_group *source = scenario->device_groups.count > 0
+		? TAG_BLOCK_GET_ELEMENT(&scenario->device_groups, 0, struct scenario_device_group)
+		: NULL;
+	device_group_import(&catalog, source, scenario->device_groups.count);
+	for (group_index = 0; group_index < catalog.count; group_index++)
 	{
-		struct scenario_device_group *definition = TAG_BLOCK_GET_ELEMENT(
-			&scenario->device_groups,
-			group_index,
-			struct scenario_device_group);
-		word flags = 0;
-		short new_group_index;
-
-		if (TEST_FLAG(definition->flags, _scenario_device_group_can_change_only_once_bit))
-			flags |= FLAG(_device_group_can_change_only_once_bit);
-		new_group_index = device_group_new(definition->initial_value, flags);
+		const struct device_group_definition *definition = &catalog.groups[group_index];
+		word flags = definition->change_once ? FLAG(_device_group_can_change_only_once_bit) : 0;
+		short new_group_index = device_group_new(definition->initial_value, flags);
 		match_assert(
 			"c:\\halo\\SOURCE\\devices\\devices.c",
 			0x339,
