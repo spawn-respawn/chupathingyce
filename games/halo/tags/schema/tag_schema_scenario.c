@@ -27,7 +27,7 @@ bad_sky).
 #include "devices/device_light_fixtures.h"
 #include "devices/device_machines.h"
 #include "devices/devices.h"
-#include "../../gameplay/devices/device_group_definition.h"
+#include "../../gameplay/devices/device_group_definition.h" /* shared loaded layout */
 #include "game/game.h"
 #include "hs/hs.h"
 #include "hs/hs_scenario_definitions.h"

@@ -46,8 +46,44 @@ static void native_slots(void)
     assert(!device_group_resolve(&store, 8));
 }
 
+static void legacy_checkpoint(void)
+{
+    struct device_group_store live = {0}, candidate = {0}, moved = {0};
+    unsigned char image[8248], again[8248];
+    memset(image, 0xa5, sizeof(image));
+    assert(sizeof(image) == DEVICE_GROUP_IMAGE);
+    assert(device_group_store_open(&live, 0xe564));
+    for (unsigned i = 0; i < DEVICE_GROUP_CAPACITY; ++i) {
+        assert(chupa_entity_slot(chupa_datum_new(&live.pool)) == i);
+        live.rows[i].actual_value = (float)i;
+        live.rows[i].flags = i & 7;
+    }
+    assert(device_group_capture(&live, image, sizeof(image)));
+    assert(image[52] == 0xa5 && image[55] == 0xa5 && image[43] == 0xa5);
+    assert(device_group_stage(&candidate, image, sizeof(image)));
+    device_group_publish(&moved, &candidate);
+    assert(device_group_resolve(&moved, 1023) == &moved.rows[1023]);
+    assert(moved.rows[1023].actual_value == 1023 && moved.rows[1023].flags == 7);
+    assert(chupa_datum_delete(&live.pool, device_group_handle(&live, 17)));
+    assert(device_group_capture(&live, image, sizeof(image)));
+    assert(!device_group_stage(&candidate, image, sizeof(image)-1));
+    image[sizeof(image)-6] ^= 8;
+    assert(!device_group_stage(&candidate, image, sizeof(image)));
+    assert(moved.pool.live == 1024 && moved.rows[17].actual_value == 17);
+    image[sizeof(image)-6] ^= 8;
+    assert(device_group_stage(&candidate, image, sizeof(image)));
+    device_group_publish(&moved, &candidate);
+    memset(again, 0xa5, sizeof(again));
+    assert(device_group_capture(&moved, again, sizeof(again)));
+    assert(!memcmp(image, again, sizeof(image)));
+    assert(!device_group_resolve(&moved, 17));
+    assert(chupa_datum_new(&live.pool) == chupa_datum_new(&moved.pool));
+    assert(moved.rows[17].actual_value == 0);
+}
+
 int main(void)
 {
+    legacy_checkpoint();
     native_slots();
     import_groups();
     return 0;

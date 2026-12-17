@@ -102,6 +102,7 @@ symbols in this file:
 #include "game_state.h"
 #ifdef CHUPA_SHELL
 #include "simulation_clock.h"
+#include "../../gameplay/devices/device_group_store.h"
 #endif
 #include "game.h"
 #include "cutscene/cinematics.h"
@@ -396,13 +397,22 @@ void game_state_dispose_from_old_map(
 	return;
 }
 
+#ifdef CHUPA_SHELL
+static boolean game_state_capture_native(void)
+{
+	struct data_array *slot = chupa_device_group_slot();
+	return slot && slot->valid && chupa_clock_capture() &&
+		device_group_capture(chupa_device_groups(), slot, DEVICE_GROUP_IMAGE);
+}
+#endif
+
 void game_state_save(
 	void)
 {
 	game_state_call_before_save_procs();
 	HALO2({ void h2_vehicle_physics_game_state_saved(void); /* port: the vehicle force model's state kept with the checkpoint (h2_vehicle_physics.c) */ h2_vehicle_physics_game_state_saved(); })
 #ifdef CHUPA_SHELL
-	if (!chupa_clock_capture())
+	if (!game_state_capture_native())
 	{
 		game_state_globals.saved_game_valid = FALSE;
 		return;
@@ -494,7 +504,7 @@ void game_state_save_to_persistent_storage(
 		game_state_note_event("save and quit");
 		game_state_revert();
 #ifdef CHUPA_SHELL
-		if (!game_state_globals.saved_game_valid || !chupa_clock_capture()) return;
+		if (!game_state_globals.saved_game_valid || !game_state_capture_native()) return;
 #endif
 		game_state_write_to_persistent_storage(
 			game_state_globals.base_address,
@@ -569,7 +579,7 @@ void game_state_save_core(
 	const char *name)
 {
 #ifdef CHUPA_SHELL
-	if (!chupa_clock_capture()) return;
+	if (!game_state_capture_native()) return;
 #endif
 	if (mcc_cache_tags_loaded() && !mcc_checkpoint_capture(game_state_globals.base_address,
 		GAME_STATE_SIZE, game_state_globals.cpu_allocation_size, GAME_STATE_CPU_SIZE))
@@ -1129,6 +1139,8 @@ boolean game_state_image_accept(
 		game_state_image_rebase(image, saved_base);
 #ifdef CHUPA_SHELL
 	struct chupa_sim_clock staged_clock;
+	struct device_group_store staged_groups;
+	struct data_array *group_slot = chupa_device_group_slot();
 	const void *slot = chupa_clock_slot();
 	if (!image || !slot || !game_state_image_contains(slot, CHUPA_CLOCK_BYTES) ||
 		!chupa_clock_decode(game_state_image_pointer(image, slot), &staged_clock))
@@ -1158,6 +1170,11 @@ boolean game_state_image_accept(
 		if (!valid)
 			return FALSE;
 	}
+#ifdef CHUPA_SHELL
+	if (!group_slot || !game_state_image_contains(group_slot, DEVICE_GROUP_IMAGE) ||
+		!device_group_stage(&staged_groups, game_state_image_pointer(image, group_slot), DEVICE_GROUP_IMAGE))
+		return game_state_image_refuse("device groups", "are invalid");
+#endif
 	if (global_scenario_index != NONE && hs_global_data && hs_global_data->valid)
 	{
 		struct data_array const *globals = game_state_image_pointer(image, hs_global_data);
@@ -1195,6 +1212,7 @@ boolean game_state_image_accept(
 		game_state_globals.cpu_allocation_size, GAME_STATE_CPU_SIZE))
 		return FALSE;
 #ifdef CHUPA_SHELL
+	device_group_publish(chupa_device_groups(), &staged_groups);
 	chupa_clock_commit(&staged_clock);
 #endif
 	error(_error_silent, "the saved game is taken");

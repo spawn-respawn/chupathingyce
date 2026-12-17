@@ -34,8 +34,7 @@ symbols in this file:
 #include "device_group.h"
 
 #include "device_controls.h"
-#include "memory/data.h"
-#include "scenario/scenario_definitions.h"
+#include "scenario/scenario_definitions.h" // IWYU pragma: keep
 
 /* ---------- constants */
 

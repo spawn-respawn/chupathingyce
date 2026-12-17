@@ -27,7 +27,7 @@ symbols in this file:
 /* ---------- headers */
 
 #include "cseries.h"
-#include "device_group.h"
+#include "device_group.h" /* device_group_lookup */
 
 #include "device_machines.h"
 #include "game/game.h"
