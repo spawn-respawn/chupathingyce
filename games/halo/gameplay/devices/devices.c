@@ -86,6 +86,11 @@ symbols in this file:
 #include "cseries/errors.h"
 #include "devices.h"
 #include "device_group_definition.h"
+#include "device_group.h"
+#ifdef CHUPA_SHELL
+#include "device_group_store.h"
+static struct device_group_store groups;
+#endif
 #include "device_controls.h"
 #include "device_definitions.h"
 #include "device_machines.h"
@@ -142,12 +147,6 @@ enum
 
 /* ---------- structures */
 
-struct device_group_datum
-{
-	short identifier;
-	word flags;
-	real actual_value;
-};
 
 
 
@@ -202,6 +201,26 @@ static void device_group_delete(
 
 /* ---------- public code */
 
+static struct device_group_datum *device_group_try_lookup(short slot)
+{
+#ifdef CHUPA_SHELL
+	return device_group_resolve(&groups, slot);
+#else
+	return datum_try_and_get(device_groups_data, slot);
+#endif
+}
+
+struct device_group_datum *device_group_lookup(short slot)
+{
+#ifdef CHUPA_SHELL
+	struct device_group_datum *group = device_group_resolve(&groups, slot);
+	match_assert("devices.c", 0, group);
+	return group;
+#else
+	return datum_get(device_groups_data, slot);
+#endif
+}
+
 void devices_initialize(
 	void)
 {
@@ -221,6 +240,13 @@ void devices_initialize_for_new_map(
 	void)
 {
 	data_make_valid(device_groups_data);
+#ifdef CHUPA_SHELL
+	if (!device_group_store_open(&groups, device_groups_data->next_identifier))
+	{
+		error(_error_immediate, "could not initialize native device groups");
+		return;
+	}
+#endif
 	create_initial_device_groups();
 
 	return;
@@ -247,6 +273,9 @@ void devices_dispose(
 void devices_dispose_from_old_map(
 	void)
 {
+#ifdef CHUPA_SHELL
+	chupa_datum_reset(&groups.pool, 0);
+#endif
 	data_make_invalid(device_groups_data);
 
 	return;
@@ -307,7 +336,7 @@ void device_export_function_values(
 				if (device->object.type == _object_type_machine && device->device.position_group_index != NONE)
 				{
 					struct machine_datum *machine = machine_get(device_index);
-					struct device_group_datum *group = datum_get(device_groups_data, machine->device.position_group_index);
+					struct device_group_datum *group = device_group_lookup(machine->device.position_group_index);
 
 					if (TEST_FLAG(machine->machine.flags, _machine_does_not_operate_automatically_bit) ||
 						TEST_FLAG(machine->machine.flags, _machine_one_sided_bit))
@@ -458,9 +487,7 @@ boolean device_update(
 
 	if (device->device.power_group_index != NONE)
 	{
-		struct device_group_datum *group = datum_get(
-			device_groups_data,
-			device->device.power_group_index);
+		struct device_group_datum *group = device_group_lookup(device->device.power_group_index);
 
 		if (group->actual_value != device->device.power ||
 			device->device.power_velocity != 0.0f)
@@ -487,9 +514,7 @@ boolean device_update(
 
 	if (device->device.position_group_index != NONE)
 	{
-		struct device_group_datum *group = datum_get(
-			device_groups_data,
-			device->device.position_group_index);
+		struct device_group_datum *group = device_group_lookup(device->device.position_group_index);
 
 		if (group->actual_value != device->device.position ||
 			device->device.position_velocity != 0.0f)
@@ -630,7 +655,7 @@ void device_group_set_actual_value(
 	else if (actual_value > 1.0f)
 		actual_value = 1.0f;
 
-	group = datum_get(device_groups_data, group_index);
+	group = device_group_lookup(group_index);
 	group->actual_value = actual_value;
 	network_coop_note_device_snap(group_index);
 
@@ -673,9 +698,7 @@ void device_render_debug(
 			device->device.power_velocity);
 		if (device->device.power_group_index != NONE)
 		{
-			struct device_group_datum *group = datum_get(
-				device_groups_data,
-				device->device.power_group_index);
+			struct device_group_datum *group = device_group_lookup(device->device.power_group_index);
 
 			sprintf(
 				string+csstrlen(string),
@@ -691,9 +714,7 @@ void device_render_debug(
 			device->device.position_velocity);
 		if (device->device.position_group_index != NONE)
 		{
-			struct device_group_datum *group = datum_get(
-				device_groups_data,
-				device->device.position_group_index);
+			struct device_group_datum *group = device_group_lookup(device->device.position_group_index);
 
 			sprintf(
 				string+csstrlen(string),
@@ -731,7 +752,7 @@ boolean device_group_network_get(
 	word *flags,
 	boolean *runtime)
 {
-	struct device_group_datum *group = group_index != NONE ? datum_try_and_get(device_groups_data, group_index) : NULL;
+	struct device_group_datum *group = group_index != NONE ? device_group_try_lookup(group_index) : NULL;
 
 	if (!group)
 		return FALSE;
@@ -750,7 +771,7 @@ void device_group_network_set(
 	word flags,
 	boolean snap)
 {
-	struct device_group_datum *group = group_index != NONE ? datum_try_and_get(device_groups_data, group_index) : NULL;
+	struct device_group_datum *group = group_index != NONE ? device_group_try_lookup(group_index) : NULL;
 
 	if (!group)
 		return;
@@ -794,7 +815,7 @@ static boolean device_group_change(
 
 	if (group_index != NONE)
 	{
-		struct device_group_datum *group = datum_get(device_groups_data, group_index);
+		struct device_group_datum *group = device_group_lookup(group_index);
 
 		if (group->actual_value != desired_value &&
 			(!TEST_FLAG(group->flags, _device_group_can_change_only_once_bit) ||
@@ -854,7 +875,7 @@ real device_group_get_value(
 {
 	struct device_group_datum *group;
 
-	group = datum_get(device_groups_data, group_index);
+	group = device_group_lookup(group_index);
 
 	return group->actual_value;
 }
@@ -867,7 +888,7 @@ void device_group_change_only_once_more_set(
 	{
 		struct device_group_datum *group;
 
-		group = datum_get(device_groups_data, group_index);
+		group = device_group_lookup(group_index);
 		if (change_only_once_more)
 		{
 			group->flags |= FLAG(_device_group_can_change_only_once_bit);
@@ -928,12 +949,8 @@ boolean device_can_change_position(
 
 	if (device->device.position_group_index != NONE)
 	{
-		struct device_group_datum *position_group = datum_get(
-			device_groups_data,
-			device->device.position_group_index);
-		struct device_group_datum *power_group = datum_get(
-			device_groups_data,
-			device->device.power_group_index);
+		struct device_group_datum *position_group = device_group_lookup(device->device.position_group_index);
+		struct device_group_datum *power_group = device_group_lookup(device->device.power_group_index);
 
 		can_change = TRUE;
 		if (TEST_FLAG(position_group->flags, _device_group_can_change_only_once_bit) &&
@@ -1070,14 +1087,14 @@ void device_add_scenario_information(
 	0.8.0e, a map loading as a game began) */
 	device->device.power_group_index =
 		scenario_device->power_group_index != NONE &&
-			datum_try_and_get(device_groups_data, scenario_device->power_group_index)
+			device_group_try_lookup(scenario_device->power_group_index)
 		? scenario_device->power_group_index
 		: device_group_new(
 			TEST_FLAG(scenario_device->flags, _scenario_device_initially_off_bit) ? 0.0f : 1.0f,
 			FLAG(_device_group_runtime_bit));
 	device->device.position_group_index =
 		scenario_device->position_group_index != NONE &&
-			datum_try_and_get(device_groups_data, scenario_device->position_group_index)
+			device_group_try_lookup(scenario_device->position_group_index)
 		? scenario_device->position_group_index
 		: device_group_new(
 			TEST_FLAG(scenario_device->flags, _scenario_device_initially_open_bit) ? 1.0f : 0.0f,
@@ -1086,23 +1103,19 @@ void device_add_scenario_information(
 				? FLAG(_device_group_can_change_only_once_bit) : 0));
 
 	{
-		struct device_group_datum *group = datum_get(
-			device_groups_data,
-			device->device.power_group_index);
+		struct device_group_datum *group = device_group_lookup(device->device.power_group_index);
 
 		device->device.power = group->actual_value;
 	}
 	{
-		struct device_group_datum *group = datum_get(
-			device_groups_data,
-			device->device.position_group_index);
+		struct device_group_datum *group = device_group_lookup(device->device.position_group_index);
 
 		device->device.position = group->actual_value;
 	}
 
 	/* January revalidates both assigned groups after copying their values. */
-	datum_get(device_groups_data, device->device.power_group_index);
-	datum_get(device_groups_data, device->device.position_group_index);
+	device_group_lookup(device->device.power_group_index);
+	device_group_lookup(device->device.position_group_index);
 
 	if (TEST_FLAG(scenario_device->flags, _scenario_device_position_reversed_bit))
 		device->device.flags |= FLAG(_device_position_reversed_bit);
@@ -1139,11 +1152,15 @@ static short device_group_new(
 	real initial_value,
 	unsigned long flags)
 {
+#ifdef CHUPA_SHELL
+	short group_index = (short)chupa_datum_new(&groups.pool);
+#else
 	short group_index = datum_new(device_groups_data);
+#endif
 
 	if (group_index != NONE)
 	{
-		struct device_group_datum *group = datum_get(device_groups_data, group_index);
+		struct device_group_datum *group = device_group_lookup(group_index);
 
 		group->actual_value = initial_value;
 		group->flags = flags;
@@ -1193,9 +1210,16 @@ static void device_group_delete(
 	{
 		struct device_group_datum *group;
 
-		group = datum_get(device_groups_data, group_index);
+		group = device_group_lookup(group_index);
 		if (TEST_FLAG(group->flags, _device_group_runtime_bit))
+		{
+#ifdef CHUPA_SHELL
+			if (!chupa_datum_delete(&groups.pool, device_group_handle(&groups, group_index)))
+				error(_error_immediate, "invalid device group deletion");
+#else
 			datum_delete(device_groups_data, group_index);
+#endif
+		}
 	}
 
 	return;

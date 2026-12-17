@@ -27,6 +27,7 @@ symbols in this file:
 /* ---------- headers */
 
 #include "cseries.h"
+#include "device_group.h"
 
 #include "device_machines.h"
 #include "game/game.h"
@@ -57,13 +58,6 @@ enum
 /* ---------- macros */
 
 /* ---------- structures */
-
-struct device_group_datum
-{
-	short identifier;
-	word pad;
-	real actual_value;
-};
 
 /* ---------- prototypes */
 
@@ -218,9 +212,7 @@ boolean machine_update(
 		machine->device.flags |= FLAG(_device_position_changed_bit);
 		if (machine->device.position_group_index != NONE)
 		{
-			struct device_group_datum *group = (struct device_group_datum *)datum_get(
-				device_groups_data,
-				machine->device.position_group_index);
+			struct device_group_datum *group = device_group_lookup(machine->device.position_group_index);
 
 			group->actual_value = machine->device.position;
 		}

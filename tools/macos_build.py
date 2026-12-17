@@ -371,7 +371,7 @@ def generate_macos_build(n: Writer, sln: Any) -> None:
 
         # Reuse the real game, compiling just its storage boundary and entry point twice.
         variants = {"shell_xbox.c", "cache_files_windows.c", "ui_map_list.c", "xbox_files.c", "cache_files.c",
-                    "game_engine.c", "equipment.c", "device_machines.c", "data.c", "game_time.c",
+                    "game_engine.c", "equipment.c", "device_machines.c", "devices.c", "data.c", "game_time.c",
                     "game_state.c"}
         converted = [live_variants.get(obj, obj) for obj in objects]
         for unit in lp64.units(host, generated_sources):
