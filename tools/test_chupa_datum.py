@@ -33,6 +33,9 @@ def relink(output, *, clock=False, probe=False):
     else:
         providers = (['games/halo/gameplay/game_time.o', 'games/halo/campaign/saved games/game_state.o']
                      if clock else ['source/memory/data.o'])
+        # The legacy checkpoint provider has no native device-group capture.
+        if clock:
+            providers.append('games/halo/gameplay/devices/devices.o')
         for provider in providers:
             native, legacy = prefix+'chupa/'+provider, prefix+provider
             if objects.count(native) != 1 or legacy in objects:

@@ -87,26 +87,41 @@ symbols in this file:
 #include "devices.h"
 #include "device_group_definition.h"
 #include "device_group.h"
-#ifdef CHUPA_SHELL
-#include "device_group_store.h"
-static struct device_group_store groups;
-#endif
 #include "device_controls.h"
 #include "device_definitions.h"
 #include "device_machines.h"
-#include "cache/cache_files.h"
-#include "effects/effect_definitions.h"
-#include "effects/effects.h"
+#include "cache/cache_files.h" // IWYU pragma: keep
+#include "effects/effect_definitions.h" // IWYU pragma: keep
+#include "effects/effects.h" // IWYU pragma: keep
 #include "memory/data.h"
-#include "models/model_animation_definitions.h"
-#include "models/model_definitions.h"
-#include "render/render_debug.h"
-#include "saved games/game_state.h"
-#include "scenario/scenario.h"
-#include "scenario/scenario_definitions.h"
-#include "sound/game_sound.h"
-#include "sound/sound_definitions.h"
-#include "network_coop.h" /* port: port/linux/game/network_coop.c */
+#include "models/model_animation_definitions.h" // IWYU pragma: keep
+#include "models/model_definitions.h" // IWYU pragma: keep
+#include "render/render_debug.h" // IWYU pragma: keep
+#include "saved games/game_state.h" // IWYU pragma: keep
+#include "scenario/scenario.h" // IWYU pragma: keep
+#include "scenario/scenario_definitions.h" // IWYU pragma: keep
+#include "sound/game_sound.h" // IWYU pragma: keep
+#include "sound/sound_definitions.h" // IWYU pragma: keep
+#include "network_coop.h" /* port: port/linux/game/network_coop.c */ // IWYU pragma: keep
+
+#ifdef CHUPA_SHELL
+#include "device_group_store.h"
+static struct device_group_store groups;
+typedef char device_group_header_check[
+	sizeof(struct data_array) == DEVICE_GROUP_HEADER &&
+	offsetof(struct data_array, first_free_absolute_index) == DEVICE_GROUP_COUNTS &&
+	offsetof(struct data_array, next_identifier) == DEVICE_GROUP_COUNTS + 6 ? 1 : -1];
+
+struct device_group_store *chupa_device_groups(void)
+{
+	return &groups;
+}
+
+struct data_array *chupa_device_group_slot(void)
+{
+	return device_groups_data;
+}
+#endif
 
 /* ---------- constants */
 
