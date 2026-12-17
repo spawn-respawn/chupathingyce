@@ -31,6 +31,7 @@ symbols in this file:
 /* ---------- headers */
 
 #include "cseries.h"
+#include "device_group.h"
 
 #include "device_controls.h"
 #include "memory/data.h"
@@ -49,13 +50,6 @@ struct scenario_control_datum
 	word flags;
 	short unused;
 	short custom_name_index;
-};
-
-struct device_group_datum
-{
-	short identifier;
-	word pad;
-	real actual_value;
 };
 
 /* ---------- prototypes */
@@ -169,9 +163,7 @@ static void control_toggle(
 
 	if (control->device.position_group_index != NONE)
 	{
-		struct device_group_datum *group= datum_get(
-			device_groups_data,
-			control->device.position_group_index);
+		struct device_group_datum *group= device_group_lookup(control->device.position_group_index);
 		real desired_value;
 
 		switch (definition->control.type)
