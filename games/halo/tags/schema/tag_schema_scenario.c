@@ -27,6 +27,7 @@ bad_sky).
 #include "devices/device_light_fixtures.h"
 #include "devices/device_machines.h"
 #include "devices/devices.h"
+#include "../../gameplay/devices/device_group_definition.h"
 #include "game/game.h"
 #include "hs/hs.h"
 #include "hs/hs_scenario_definitions.h"
@@ -183,14 +184,6 @@ struct sound_scenery_placement
 };
 
 /* devices.c */
-struct scenario_device_group
-{
-	char name[32];
-	real initial_value;
-	unsigned long flags;
-	long unused[3];
-};
-
 /* players.c */
 struct scenario_bsp_switch_trigger_volume
 {
