@@ -17,6 +17,14 @@ lookup, and MCC's alternate block semantics stay with the callers.
 - `memory/`: a caller-owned scratch arena, byte queue, bounded hash-table
   probing, and fixed-capacity packed arrays with ordered removal. Halo retains
   its array layout and growth policy, movable pools, and hash-table storage.
+- `memory/block_pool.h`: caller-owned movable storage indexed by full datum
+  handles. Borrowed bytes can move on resize or explicit compaction. Free
+  bytes include holes; contiguous tail space is capacity minus end.
+- `state/registry.h`: bounded region registration, staged restore at a tick
+  barrier and CST1 framing. Failed decoding never publishes candidates.
+  Games own storage, reference validation and non-failing publication.
+  `serialization/schema.h` projects named 1/2/4-byte scalars into packed
+  little-endian rows; it does not infer layouts or follow pointers.
 - `serialization/`: streaming IEEE CRC-32 and unaligned 2/4/8-byte swaps;
   Halo retains its raw-CRC interface and byte-swap schema interpreter.
 - `math/transform3.h`: 3D basis/vector operations, uniform-scale transforms,

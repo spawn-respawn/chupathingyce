@@ -1,6 +1,15 @@
 # Native state and resource migration: feasibility at `a8872337d`
 
-**Use the allocation sites to declare ownership and the tag schemas to locate validated inputs. Neither describes enough to serialize a world.** Start with one vertical slice: import scenario device groups, instantiate mutable groups, and round-trip them. Use object headers plus their backing blocks as the second test before extracting an engine registry. This is a design investigation, not a runtime change.
+**Use the allocation sites to declare ownership and the tag schemas to locate validated inputs. Neither describes enough to serialize a world.** Start with one vertical slice: import scenario device groups, instantiate mutable groups, and round-trip them. Use object headers plus their backing blocks as the second test before extracting an engine registry. The feasibility notes below describe the baseline. The five-step pilot is now implemented as follows.
+
+## Implementation status
+
+- [Device definitions](../games/halo/gameplay/devices/device_group_definition.h) share the loaded scenario row with the validation schema. Map setup projects it once, then instantiates by slot. Only the converted macOS shell switches mutable groups to [native storage](../games/halo/gameplay/devices/device_group_store.h); the stock game retains legacy rows.
+- The shell keeps the original 8,248-byte allocation. Saves write allocator counters and occupied rows, clearing holes without changing the guest data address. Restore verifies registration, stages the clock and groups through [the registry](../engine/state/registry.h), and publishes after legacy checks and MCC restore. This does not make the legacy image copy itself transactional.
+- [The object pilot](../games/halo_chupa/object_store.h) is standalone. Full handles own blocks, growth can move to the tail, and compaction reclaims holes. Metadata is charged separately, so legacy garbage-collection thresholds are not portable unchanged. Live Halo objects still use the original pool.
+- [The native checkpoint pilot](../games/halo_chupa/world_checkpoint.c) uses CST1 framing, DPM1 allocator state and [explicit scalar schemas](../engine/serialization/schema.h). Block payloads must already be pointer-free wire bytes. Restore packs blocks in slot order; physical fragmentation is not checkpoint state. The pilot cannot load a legacy save directly and does not serialize arbitrary object graphs or tags.
+
+Run `CHUPA_SANITIZE=1 python3 -m pytest -q tools/test_native_state.py` for standalone coverage, including an invalid final block owner with a recomputed CRC. The optional converted-bank replay probe in [clock_replay.c](../tools/tests/clock_replay.c) separately exercises the actual file path. It is not part of the standalone tests.
 
 ## Mutable state: keep the legacy image contract separate
 
