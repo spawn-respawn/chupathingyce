@@ -265,8 +265,9 @@ size_t halo_objects_save(byte *out, size_t capacity)
     return hob_transfer(&s, &crc, sizeof(crc)) ? s.pos : 0;
 }
 
-int halo_objects_restore(const byte *in, size_t bytes)
+static int hob_stage(void *context, const byte *in, size_t bytes)
 {
+    struct halo_object_candidate *candidate = context;
     struct chupa_datum_pool *h = &chupa_objects.store.headers;
     struct chupa_block_pool *p = &chupa_objects.store.blocks;
     struct hob_header header;
@@ -298,9 +299,24 @@ int halo_objects_restore(const byte *in, size_t bytes)
         used += charge;
         if (slot >= end) end = slot+1;
     }
-    if (s.pos != s.limit || header.end != end || !hob_links(end, chupa_widgets()) || !hob_live_actor_links(end)) return 0;
+    if (s.pos != s.limit || header.end != end || !hob_links(end, candidate->widgets) || !hob_live_actor_links(end)) return 0;
     for (unsigned j = 0; j < header.cursor; ++j) if (!hob_entries[j].record.owner) return 0;
 
+    candidate->wire = in;
+    candidate->bytes = bytes;
+    candidate->high = high;
+    candidate->used = used;
+    return 1;
+}
+
+static void hob_publish(void *context)
+{
+    const struct halo_object_candidate *candidate = context;
+    struct chupa_datum_pool *h = &chupa_objects.store.headers;
+    struct chupa_block_pool *p = &chupa_objects.store.blocks;
+    struct hob_stream s = {NULL, candidate->wire, 0, candidate->bytes-4};
+    struct hob_header header;
+    hob_transfer(&s, &header, sizeof(header));
     /* All reads below repeat proven spans. No allocation, callbacks or
      * failure paths after publication begins. */
     memset(h->records, 0, h->capacity*h->stride);
@@ -310,9 +326,8 @@ int halo_objects_restore(const byte *in, size_t bytes)
     h->live = header.live;
     h->next = header.next;
     p->first = p->last = UINT16_MAX;
-    p->end = high;
-    p->free_bytes = p->capacity-used;
-    s.pos = sizeof(header);
+    p->end = candidate->high;
+    p->free_bytes = p->capacity-candidate->used;
     for (unsigned k = 0; k < header.live; ++k) {
         struct hob_record r;
         hob_transfer(&s, &r, sizeof(r));
@@ -331,6 +346,24 @@ int halo_objects_restore(const byte *in, size_t bytes)
         hob_transfer(&s, data+e->fixed, e->size-e->fixed);
     }
     halo_live_rebind(&chupa_objects);
+}
+
+static size_t hob_save(void *context, byte *out, size_t capacity)
+{
+    (void)context;
+    return halo_objects_save(out, capacity);
+}
+
+void halo_objects_region(struct chupa_region *region, struct halo_object_candidate *candidate)
+{
+    *region = (struct chupa_region){0x31424f48, 1, candidate, hob_save, hob_stage, hob_publish};
+}
+
+int halo_objects_restore(const byte *in, size_t bytes)
+{
+    struct halo_object_candidate candidate = {chupa_widgets()};
+    if (!hob_stage(&candidate, in, bytes)) return 0;
+    hob_publish(&candidate);
     return 1;
 }
 #endif

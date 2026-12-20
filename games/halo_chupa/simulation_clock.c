@@ -49,27 +49,32 @@ static uint32_t checksum(const unsigned char *p)
     return chupa_crc32_update(crc,p+12,CHUPA_CLOCK_BYTES-12) ^ UINT32_MAX;
 }
 
-int chupa_clock_capture(void)
+int chupa_clock_encode(unsigned char *wire)
 {
     const struct chupa_sim_clock *c = clock_state;
-    if (!c || !valid(c)) return 0;
+    if (!wire || !c || !valid(c)) return 0;
     /* Preserve the historical field offsets. Version and CRC occupy the old
      * unused monitor bytes; no runtime address or native padding is saved. */
-    slot[0] = c->initialized;
-    slot[1] = c->active;
-    slot[2] = c->paused;
-    slot[3] = 0;
-    memcpy(slot+4,"CLK1",4);
-    put32(slot+12,(uint32_t)c->local_time);
-    put32(slot+16,(uint16_t)c->last_local_time_elapsed);
-    put32(slot+20,(uint32_t)c->server_time);
+    wire[0] = c->initialized;
+    wire[1] = c->active;
+    wire[2] = c->paused;
+    wire[3] = 0;
+    memcpy(wire+4,"CLK1",4);
+    put32(wire+12,(uint32_t)c->local_time);
+    put32(wire+16,(uint16_t)c->last_local_time_elapsed);
+    put32(wire+20,(uint32_t)c->server_time);
     uint32_t bits;
     memcpy(&bits,&c->speed,4);
-    put32(slot+24,bits);
+    put32(wire+24,bits);
     memcpy(&bits,&c->leftover_dt,4);
-    put32(slot+28,bits);
-    put32(slot+8,checksum(slot));
+    put32(wire+28,bits);
+    put32(wire+8,checksum(wire));
     return 1;
+}
+
+int chupa_clock_capture(void)
+{
+    return chupa_clock_encode(slot);
 }
 
 int chupa_clock_decode(const unsigned char *wire, struct chupa_sim_clock *out)

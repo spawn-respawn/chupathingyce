@@ -206,10 +206,89 @@ static void probe_object_shapes(unsigned char *wire, size_t capacity)
     if (!halo_objects_capture_image() || halo_objects_validate_image(headers, blocks, chupa_widgets(), &actors)) exit(147);
 }
 
+static void stamp(unsigned char *data, size_t size)
+{
+    uint32_t crc = ~chupa_crc32_update(chupa_crc32_begin(), data, size-4);
+    memcpy(data+size-4, &crc, 4);
+}
+
+/* Make the incoming widget generation stale only with respect to the HOB1
+ * root. Both the standalone DPM1 rows and the outer checksum remain valid. */
+static void stale_root(unsigned char *data, size_t size, uint32_t root)
+{
+    for (size_t at = 4; at+16 <= size;) {
+        uint32_t id, length;
+        memcpy(&id, data+at, 4);
+        memcpy(&length, data+at+8, 4);
+        if (length > size-at-16) exit(148);
+        unsigned char *region = data+at+12;
+        if (id == halo_widget_codec.schema && length >= 24) {
+            for (size_t i = 20; i+14 <= length-4; i += 14) {
+                if (memcmp(region+i, &root, 4)) continue;
+                region[i+2] ^= 1;
+                stamp(region, length);
+                stamp(data, size);
+                return;
+            }
+        }
+        at += 12+length;
+    }
+    exit(149);
+}
+
+static void logical_checkpoint(void)
+{
+    const size_t capacity = chupa_objects.store.blocks.capacity + 65536;
+    unsigned char *base = malloc(capacity), *snapshot = malloc(capacity), *check = malloc(capacity);
+    if (!base || !snapshot || !check) exit(150);
+    unsigned char slot[CHUPA_CLOCK_BYTES];
+    memcpy(slot, chupa_clock_slot(), sizeof(slot));
+    uint32_t digest = object_digest(), external = map_digest();
+    size_t baseline = halo_simulation_save(base, capacity);
+    if (!baseline || halo_simulation_save(check, baseline-1)) exit(151);
+
+    /* Attach a real volume to an existing object. Preserve the old chain. */
+    unsigned first = chupa_objects.store.blocks.first;
+    unsigned char *root = (unsigned char *)halo_live_rows(&chupa_objects)[first].datum+284;
+    uint32_t previous;
+    memcpy(&previous, root, 4);
+    int32_t volume = light_volume_new(0x12340007);
+    if (volume == -1) exit(152);
+    uint32_t head = attach(chupa_widgets(), HALO_WIDGET_VOLUME, volume, previous);
+    memcpy(root, &head, 4);
+    chupa_clock_commit(&(struct chupa_sim_clock){.initialized=1, .local_time=17, .server_time=18});
+    if (chupa_datum_new(&chupa_device_groups()->pool) == UINT32_MAX) exit(153);
+    size_t bytes = halo_simulation_save(snapshot, capacity);
+    if (!bytes || !halo_simulation_restore(base, baseline) || game_time_get() != 120 ||
+        chupa_datum_get(chupa_widgets(), head)) exit(154);
+
+    stale_root(snapshot, bytes, head);
+    if (halo_simulation_restore(snapshot, bytes) || object_digest() != digest ||
+        halo_simulation_save(check, capacity) != baseline || memcmp(check, base, baseline)) exit(155);
+    stale_root(snapshot, bytes, head ^ 0x10000u);
+    relocate_objects();
+    if (!halo_simulation_restore(snapshot, bytes) || game_time_get() != 17 ||
+        !chupa_datum_get(chupa_widgets(), head) || !chupa_datum_get(chupa_light_volumes(), volume) ||
+        halo_simulation_save(check, capacity) != bytes || memcmp(snapshot, check, bytes)) exit(156);
+    if (!halo_simulation_restore(base, baseline) || object_digest() != digest || map_digest() != external ||
+        game_time_get() != 120 || halo_simulation_save(check, capacity) != baseline ||
+        memcmp(check, base, baseline) || memcmp(slot, chupa_clock_slot(), sizeof(slot))) exit(157);
+    fprintf(stderr, "Chupa CST1: restored at tick 120, %zu bytes, no file checkpoint\n", baseline);
+    free(check);
+    free(snapshot);
+    free(base);
+}
+
 void clock_replay_tick(void)
 {
     static int tested;
     if (!tested && determinism_check_replaying() && game_time_get() == 120) {
+        if (getenv("CHUPA_LOGICAL_ONLY")) {
+            tested = 1;
+            logical_checkpoint();
+            determinism_check_tick_end();
+            return;
+        }
         unsigned char expected[CHUPA_CLOCK_BYTES];
         struct device_group_store *groups = chupa_device_groups();
         unsigned char expected_groups[DEVICE_GROUP_IMAGE] = {0};
