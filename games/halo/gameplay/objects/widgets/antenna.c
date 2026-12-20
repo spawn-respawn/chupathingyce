@@ -98,7 +98,7 @@ static struct antenna_shape antenna_shapes[MAXIMUM_ANTENNAS];
 void antennas_initialize(
 	void)
 {
-	antenna_data = game_state_data_new(
+	antenna_data = game_state_owned_data_new(HALO_ANTENNAS,
 		"antenna",
 		MAXIMUM_ANTENNAS,
 		sizeof(struct antenna_datum));
