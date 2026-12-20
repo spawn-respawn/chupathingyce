@@ -22,12 +22,12 @@ int main(void)
     struct halo_checkpoint checkpoint = {0};
     struct halo_object_store live, candidate;
     struct backing a, b;
-    unsigned char scratch[8192], wire[12000], again[12000];
+    unsigned char wire[12000], again[12000];
     assert(device_group_store_open(&groups, 0xe564));
     assert(halo_objects_init(&live, a.headers, a.blocks, 4, a.bytes, sizeof(a.bytes)));
     assert(halo_objects_init(&candidate, b.headers, b.blocks, 4, b.bytes, sizeof(b.bytes)));
-    assert(!halo_checkpoint_init(&checkpoint, &groups, &live, &live, scratch, sizeof(scratch)));
-    assert(halo_checkpoint_init(&checkpoint, &groups, &live, &candidate, scratch, sizeof(scratch)));
+    assert(!halo_checkpoint_init(&checkpoint, &groups, &live, &live));
+    assert(halo_checkpoint_init(&checkpoint, &groups, &live, &candidate));
     struct chupa_state *state = &checkpoint.state;
     uint32_t group = chupa_datum_new(&groups.pool);
     groups.rows[0].actual_value = 0.75f;

@@ -46,39 +46,51 @@ size_t chupa_datum_save(const struct chupa_datum_pool *p, const struct chupa_dat
     return length;
 }
 
-int chupa_datum_restore(struct chupa_datum_pool *p, const struct chupa_datum_codec *codec,
-                        const unsigned char *wire, size_t length, void *scratch, size_t bytes)
+int chupa_datum_stage(struct chupa_datum_pool *p, const struct chupa_datum_codec *codec,
+                      const unsigned char *wire, size_t length)
 {
-    if (!p || !codec || !codec->decode || !wire || !scratch || scratch == p->records ||
+    if (!p || !codec || !codec->decode || !wire || !p->records || !p->capacity || p->stride < 2 ||
         codec->stride != p->stride || length < HEADER+TRAILER || memcmp(wire,"DPM1",4) ||
         content_u32le(wire+4) != codec->schema || content_u32le(wire+8) != codec->bytes ||
         content_u16le(wire+12) != p->capacity) return 0;
     uint16_t live = content_u16le(wire+14), cursor = content_u16le(wire+16), next = content_u16le(wire+18);
     if (!next || cursor > live || live > p->capacity || length != encoded_size(live,codec) ||
         checksum(wire,length) != content_u32le(wire+length-TRAILER)) return 0;
-    struct chupa_datum_pool temp;
-    if (!chupa_datum_init(&temp,scratch,bytes,p->capacity,p->stride,next)) return 0;
+    chupa_datum_reset(p,next);
     const unsigned char *at = wire+HEADER;
     int32_t previous = -1;
     for (uint32_t i=0; i<live; i++) {
         uint32_t handle = content_u32le(at);
         int32_t slot = chupa_entity_slot(handle);
         if (slot <= previous || (i < cursor && (uint32_t)slot != i) ||
-            chupa_datum_new_at(&temp,handle) == UINT32_MAX) return 0;
-        unsigned char *record = chupa_datum_get(&temp,handle);
+            chupa_datum_new_at(p,handle) == UINT32_MAX) return 0;
+        unsigned char *record = chupa_datum_get(p,handle);
         if (!codec->decode(record+2,at+4)) return 0;
         previous = slot;
         at += 4ull+codec->bytes;
     }
+    p->cursor = cursor;
+    p->next = next;
+    return 1;
+}
+
+int chupa_datum_restore(struct chupa_datum_pool *p, const struct chupa_datum_codec *codec,
+                        const unsigned char *wire, size_t length, void *scratch, size_t bytes)
+{
+    if (!p || !scratch || scratch == p->records || !p->stride ||
+        p->capacity > bytes / p->stride) return 0;
+    struct chupa_datum_pool temp = *p;
+    temp.records = scratch;
+    if (!chupa_datum_stage(&temp,codec,wire,length)) return 0;
     /* Keep the destination address and vacant payload bytes, just as reset does. */
-    chupa_datum_reset(p,next);
+    chupa_datum_reset(p,temp.next);
     for (uint32_t slot=0; slot<temp.end; slot++) {
         size_t offset = slot*(size_t)p->stride;
         if (temp.records[offset] || temp.records[offset+1])
             memcpy(p->records+offset,temp.records+offset,p->stride);
     }
-    p->cursor = cursor;
+    p->cursor = temp.cursor;
     p->end = temp.end;
-    p->live = live;
+    p->live = temp.live;
     return 1;
 }

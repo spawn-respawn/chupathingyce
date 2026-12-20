@@ -402,7 +402,44 @@ void game_state_dispose_from_old_map(
 /* The legacy image supplies the region spans. Keep the guest header and
  * address validation in this adapter, never in the standalone registry. */
 static struct chupa_sim_clock staged_clock;
-static struct device_group_store staged_groups;
+enum { VOLUME_IMAGE = HALO_DATUM_HEADER + HALO_PORT_MAXIMUM_LIGHT_VOLUMES * 8 };
+static struct device_group_datum staged_groups[DEVICE_GROUP_CAPACITY];
+static unsigned char staged_volumes[HALO_PORT_MAXIMUM_LIGHT_VOLUMES * 8];
+static struct halo_pool_region pools[2];
+
+static int simulation_pools_bind(void)
+{
+	struct data_array *groups = chupa_device_group_slot();
+	struct data_array *volumes = chupa_light_volume_slot();
+	if (!groups || !groups->valid || !volumes || !volumes->valid) return 0;
+	pools[0].live = &chupa_device_groups()->pool;
+	pools[0].codec = &halo_group_codec;
+	pools[1].live = chupa_light_volumes();
+	pools[1].codec = &halo_volume_codec;
+	if (!pools[0].candidate.records &&
+		!chupa_datum_init(&pools[0].candidate, staged_groups, sizeof(staged_groups),
+			DEVICE_GROUP_CAPACITY, sizeof(staged_groups[0]), 1)) return 0;
+	if (!pools[1].candidate.records &&
+		!chupa_datum_init(&pools[1].candidate, staged_volumes, sizeof(staged_volumes),
+			HALO_PORT_MAXIMUM_LIGHT_VOLUMES, 8, 1)) return 0;
+	return 1;
+}
+
+size_t halo_simulation_pools_save(unsigned char *out, size_t capacity)
+{
+	struct chupa_state state;
+	struct chupa_region regions[2];
+	if (!simulation_pools_bind() || !halo_pool_regions(&state, regions, pools)) return 0;
+	return chupa_state_save(&state, out, capacity);
+}
+
+int halo_simulation_pools_restore(const unsigned char *in, size_t bytes)
+{
+	struct chupa_state state;
+	struct chupa_region regions[2];
+	return simulation_pools_bind() && halo_pool_regions(&state, regions, pools) &&
+		chupa_state_restore(&state, in, bytes);
+}
 
 static int clock_stage(void *context, const unsigned char *in, size_t bytes)
 {
@@ -414,27 +451,26 @@ static void clock_publish(void *context)
 	chupa_clock_commit(context);
 }
 
-static int groups_stage(void *context, const unsigned char *in, size_t bytes)
+static int image_pool_stage(void *context, const unsigned char *in, size_t bytes)
 {
-	return device_group_stage(context, in, bytes);
-}
-
-static void groups_publish(void *context)
-{
-	device_group_publish(chupa_device_groups(), context);
+	struct halo_pool_region *pool = context;
+	return halo_pool_stage(&pool->candidate, pool->codec, in, bytes);
 }
 
 static const struct chupa_region native_regions[] = {
 	{1, 1, &staged_clock, NULL, clock_stage, clock_publish},
-	{2, 1, &staged_groups, NULL, groups_stage, groups_publish}
+	{2, 1, &pools[0], NULL, image_pool_stage, halo_pool_publish},
+	{3, 1, &pools[1], NULL, image_pool_stage, halo_pool_publish}
 };
 
 static boolean game_state_capture_native(void)
 {
 	struct data_array *slot = chupa_device_group_slot();
+	struct data_array *volumes = chupa_light_volume_slot();
 	/* These are in-place compatibility slots, not CST1 payloads. */
-	return slot && slot->valid && chupa_clock_capture() &&
-		device_group_capture(chupa_device_groups(), slot, DEVICE_GROUP_IMAGE);
+	return slot && slot->valid && volumes && volumes->valid && chupa_clock_capture() &&
+		device_group_capture(chupa_device_groups(), slot, DEVICE_GROUP_IMAGE) &&
+		halo_pool_capture(chupa_light_volumes(), &halo_volume_codec, volumes, VOLUME_IMAGE);
 }
 #endif
 
@@ -1173,9 +1209,11 @@ boolean game_state_image_accept(
 	struct chupa_state native;
 	struct data_array *group_slot = chupa_device_group_slot();
 	const void *slot = chupa_clock_slot();
-	boolean groups_registered = FALSE;
+	struct data_array *volume_slot = chupa_light_volume_slot();
+	boolean groups_registered = FALSE, volumes_registered = FALSE;
 	if (!image || !slot || !game_state_image_contains(slot, CHUPA_CLOCK_BYTES) ||
-		!group_slot || !game_state_image_contains(group_slot, DEVICE_GROUP_IMAGE))
+		!group_slot || !game_state_image_contains(group_slot, DEVICE_GROUP_IMAGE) ||
+		!volume_slot || !game_state_image_contains(volume_slot, VOLUME_IMAGE))
 		return game_state_image_refuse("native state", "has invalid slots");
 #endif
 	for (index = 0; index < game_state_allocation_count; index++)
@@ -1190,6 +1228,9 @@ boolean game_state_image_accept(
 			if (allocation->address == group_slot)
 				groups_registered = allocation->maximum_count == DEVICE_GROUP_CAPACITY &&
 					allocation->element_size == sizeof(struct device_group_datum);
+			if (allocation->address == volume_slot)
+				volumes_registered = allocation->maximum_count == HALO_PORT_MAXIMUM_LIGHT_VOLUMES &&
+					allocation->element_size == 8;
 #endif
 			valid = game_state_image_data_valid(image, allocation->address, allocation->maximum_count,
 				allocation->element_size);
@@ -1211,9 +1252,11 @@ boolean game_state_image_accept(
 	{
 		const struct chupa_region_view views[] = {
 			{1, 1, game_state_image_pointer(image, slot), CHUPA_CLOCK_BYTES},
-			{2, 1, game_state_image_pointer(image, group_slot), DEVICE_GROUP_IMAGE}
+			{2, 1, game_state_image_pointer(image, group_slot), DEVICE_GROUP_IMAGE},
+			{3, 1, game_state_image_pointer(image, volume_slot), VOLUME_IMAGE}
 		};
-		if (!groups_registered || !chupa_state_init(&native, native_regions, NUMBEROF(native_regions)) ||
+		if (!groups_registered || !volumes_registered || !simulation_pools_bind() ||
+			!chupa_state_init(&native, native_regions, NUMBEROF(native_regions)) ||
 			!chupa_state_stage(&native, views, NUMBEROF(views)))
 			return game_state_image_refuse("native state", "failed validation");
 	}

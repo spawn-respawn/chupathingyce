@@ -9,6 +9,8 @@
 extern void determinism_check_tick_end(void);
 extern unsigned char determinism_check_replaying(void);
 extern int game_time_get(void);
+extern int32_t light_volume_new(int32_t definition);
+extern void light_volume_delete(int32_t index);
 extern void game_state_save(void);
 extern unsigned char game_state_port_saved_game_valid(void);
 extern unsigned char game_state_read_from_file(void);
@@ -21,6 +23,18 @@ void clock_replay_tick(void)
         struct device_group_store *groups = chupa_device_groups();
         unsigned char expected_groups[DEVICE_GROUP_IMAGE] = {0};
         unsigned char restored_groups[DEVICE_GROUP_IMAGE] = {0};
+        struct chupa_datum_pool *volumes = chupa_light_volumes();
+        unsigned char original[32768], snapshot[32768], restored[32768];
+        size_t baseline = halo_simulation_pools_save(original, sizeof(original));
+        if (!baseline) exit(98);
+        /* Exercise actual widget lifetime even on maps without light volumes.
+         * The synthetic definition is never submitted to the renderer. */
+        int32_t first = light_volume_new(0x12340007);
+        int32_t second = light_volume_new(0x12340008);
+        if (first == -1 || second == -1) exit(99);
+        light_volume_delete(first);
+        size_t bytes = halo_simulation_pools_save(snapshot, sizeof(snapshot));
+        if (!bytes) exit(100);
         tested = 1;
         if (!device_group_capture(groups, expected_groups, sizeof(expected_groups))) exit(95);
         game_state_save();
@@ -32,7 +46,28 @@ void clock_replay_tick(void)
         chupa_datum_reset(&groups->pool, 7);
         if (chupa_datum_new(&groups->pool) == UINT32_MAX) exit(96);
         groups->rows[0].actual_value = 0.375f;
+        light_volume_delete(second);
         if (!game_state_read_from_file()) exit(93);
+        if (halo_simulation_pools_save(restored, sizeof(restored)) != bytes ||
+            memcmp(snapshot, restored, bytes)) exit(101);
+        int32_t next = light_volume_new(0x12340009);
+        if (next == -1 || next == first || (uint16_t)next != (uint16_t)first ||
+            chupa_datum_get(volumes, first)) exit(102);
+        /* Relocate only the live native rows. Leave the guest image slot fixed
+         * and poison the old rows to expose any cached host addresses. */
+        size_t row_bytes = (size_t)volumes->capacity * volumes->stride;
+        unsigned char *moved = malloc(row_bytes);
+        if (!moved || moved == volumes->records) exit(104);
+        memset(volumes->records, 0xa5, row_bytes);
+        volumes->records = moved;
+        chupa_datum_reset(volumes, 1);
+        if (!halo_simulation_pools_restore(snapshot, bytes) ||
+            volumes->records != moved ||
+            chupa_datum_get(volumes, second) != moved + (uint16_t)second * volumes->stride ||
+            halo_simulation_pools_save(restored, sizeof(restored)) != bytes ||
+            memcmp(snapshot, restored, bytes) ||
+            light_volume_new(0x12340009) != next ||
+            !halo_simulation_pools_restore(original, baseline)) exit(103);
         if (!device_group_capture(groups, restored_groups, sizeof(restored_groups)) ||
             memcmp(expected_groups, restored_groups, sizeof(expected_groups))) exit(97);
         if (game_time_get() != 120 || !chupa_clock_capture() ||

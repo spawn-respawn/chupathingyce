@@ -51,8 +51,19 @@ symbols in this file:
 
 /* ---------- macros */
 
+#ifdef CHUPA_SHELL
+#include "simulation_pools.h"
+static struct chupa_datum_pool volumes;
+static struct light_volume_datum volume_rows[HALO_PORT_MAXIMUM_LIGHT_VOLUMES];
+
+static struct light_volume_datum *light_volume_get(long index)
+{
+	return chupa_datum_get(&volumes, (uint32_t)index);
+}
+#else
 #define light_volume_get(light_volume_index) \
 	((struct light_volume_datum *)datum_get(light_volume_globals.light_volume_data, (light_volume_index)))
+#endif
 
 /* ---------- prototypes */
 
@@ -66,6 +77,18 @@ static real pow1(
 /* ---------- globals */
 
 static struct light_volume_globals light_volume_globals = {0};
+
+#ifdef CHUPA_SHELL
+struct chupa_datum_pool *chupa_light_volumes(void)
+{
+	return &volumes;
+}
+
+struct data_array *chupa_light_volume_slot(void)
+{
+	return light_volume_globals.light_volume_data;
+}
+#endif
 
 /* ---------- public code */
 
@@ -96,7 +119,15 @@ void light_volumes_initialize_for_new_map(
 	void)
 {
 	if (light_volume_globals.light_volume_data)
+	{
 		data_make_valid(light_volume_globals.light_volume_data);
+#ifdef CHUPA_SHELL
+		if (!chupa_datum_init(&volumes, volume_rows, sizeof(volume_rows),
+			HALO_PORT_MAXIMUM_LIGHT_VOLUMES, sizeof(volume_rows[0]),
+			light_volume_globals.light_volume_data->next_identifier))
+			system_exit(-1);
+#endif
+	}
 
 	return;
 }
@@ -105,7 +136,12 @@ void light_volumes_dispose_from_old_map(
 	void)
 {
 	if (light_volume_globals.light_volume_data)
+	{
+#ifdef CHUPA_SHELL
+		chupa_datum_reset(&volumes, 0);
+#endif
 		data_make_invalid(light_volume_globals.light_volume_data);
+	}
 
 	return;
 }
@@ -113,7 +149,11 @@ void light_volumes_dispose_from_old_map(
 long light_volume_new(
 	long definition_index)
 {
+#ifdef CHUPA_SHELL
+	long light_volume_index = (int32_t)chupa_datum_new(&volumes);
+#else
 	long light_volume_index = datum_new(light_volume_globals.light_volume_data);
+#endif
 
 	if (light_volume_index != NONE)
 		light_volume_get(light_volume_index)->definition_index = definition_index;
@@ -125,7 +165,11 @@ void light_volume_delete(
 	long light_volume_index)
 {
 	if (light_volume_index != NONE)
+#ifdef CHUPA_SHELL
+		chupa_datum_delete(&volumes, (uint32_t)light_volume_index);
+#else
 		datum_delete(light_volume_globals.light_volume_data, light_volume_index);
+#endif
 
 	return;
 }

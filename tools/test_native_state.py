@@ -10,12 +10,15 @@ OBJECTS = ('games/halo_chupa/object_store.c', 'engine/memory/block_pool.c')
 CHECKPOINT = ('engine/serialization/datum_checkpoint.c', 'engine/serialization/crc32.c')
 
 
+POOLS = (*CHECKPOINT, 'engine/state/registry.c', 'engine/serialization/schema.c',
+         'games/halo_chupa/simulation_pools.c')
+
 FIXTURES = [
     ('datum', ('engine/memory/arena.c', *CHECKPOINT)),
-    ('device_groups', ()),
+    ('device_groups', POOLS),
+    ('simulation_pools', POOLS),
     ('object_store', OBJECTS),
-    ('world_checkpoint', (*OBJECTS, *CHECKPOINT, 'engine/state/registry.c',
-                          'engine/serialization/schema.c', 'games/halo_chupa/world_checkpoint.c')),
+    ('world_checkpoint', (*OBJECTS, *POOLS, 'games/halo_chupa/world_checkpoint.c')),
 ]
 
 
