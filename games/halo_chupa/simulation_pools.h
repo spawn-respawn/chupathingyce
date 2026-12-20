@@ -29,6 +29,11 @@ int halo_pool_regions(struct chupa_state *state, struct chupa_region regions[HAL
 size_t halo_simulation_pools_save(unsigned char *out, size_t capacity);
 int halo_simulation_pools_restore(const unsigned char *in, size_t bytes);
 
+/* Coordinated CST1 checkpoint: four pools, CLK1 and HOB1. Same map and
+ * matching external state required; not a complete campaign save. */
+size_t halo_simulation_save(unsigned char *out, size_t capacity);
+int halo_simulation_restore(const unsigned char *in, size_t bytes);
+
 /* Original little-endian data_array slots. Keep guest addresses untouched. */
 enum { HALO_DATUM_COUNTS = 44, HALO_DATUM_HEADER = 56 };
 int halo_pool_capture(const struct chupa_datum_pool *pool, const struct chupa_datum_codec *codec,

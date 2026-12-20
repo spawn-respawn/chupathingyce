@@ -460,6 +460,56 @@ static void clock_publish(void *context)
 	chupa_clock_commit(context);
 }
 
+static size_t clock_save(void *context, unsigned char *out, size_t capacity)
+{
+	(void)context;
+	return capacity >= CHUPA_CLOCK_BYTES && chupa_clock_encode(out) ? CHUPA_CLOCK_BYTES : 0;
+}
+
+static int logical_clock_stage(void *context, const unsigned char *in, size_t bytes)
+{
+	/* Unlike the image importer, CST1 must never accept an unversioned clock. */
+	return bytes == CHUPA_CLOCK_BYTES && !memcmp(in+4, "CLK1", 4) && clock_stage(context, in, bytes);
+}
+
+struct simulation_checkpoint
+{
+	struct chupa_state state;
+	struct chupa_region regions[HALO_POOL_COUNT+2];
+	struct chupa_sim_clock clock;
+	struct halo_object_candidate objects;
+};
+
+static int simulation_bind(struct simulation_checkpoint *checkpoint)
+{
+	struct chupa_region *regions = checkpoint->regions;
+	if (!chupa_clock_slot() || !simulation_pools_bind() ||
+		!halo_pool_regions(&checkpoint->state, regions, pools)) return 0;
+	regions[HALO_POOL_COUNT] = (struct chupa_region){0x314b4c43, 1, &checkpoint->clock,
+		clock_save, logical_clock_stage, clock_publish};
+	/* Registry stages in registration order even for reordered wire records.
+	 * Object roots must resolve against the incoming widgets, never live ones. */
+	checkpoint->objects.widgets = &pools[HALO_WIDGETS].candidate;
+	halo_objects_region(&regions[HALO_POOL_COUNT+1], &checkpoint->objects);
+	if (!chupa_state_init(&checkpoint->state, regions, NUMBEROF(checkpoint->regions))) return 0;
+	checkpoint->state.validate = simulation_links_valid;
+	checkpoint->state.validation_context = pools;
+	return 1;
+}
+
+size_t halo_simulation_save(unsigned char *out, size_t capacity)
+{
+	struct simulation_checkpoint checkpoint;
+	if (!simulation_bind(&checkpoint)) return 0;
+	return chupa_state_save(&checkpoint.state, out, capacity);
+}
+
+int halo_simulation_restore(const unsigned char *in, size_t bytes)
+{
+	struct simulation_checkpoint checkpoint;
+	return simulation_bind(&checkpoint) && chupa_state_restore(&checkpoint.state, in, bytes);
+}
+
 static int image_pool_stage(void *context, const unsigned char *in, size_t bytes)
 {
 	struct halo_pool_region *pool = context;

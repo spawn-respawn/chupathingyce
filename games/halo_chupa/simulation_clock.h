@@ -18,6 +18,7 @@ struct chupa_sim_clock *chupa_clock_open(struct chupa_arena *arena, void *checkp
 void chupa_clock_close(void);
 const void *chupa_clock_slot(void);
 int chupa_clock_capture(void);
+int chupa_clock_encode(unsigned char *wire);
 int chupa_clock_decode(const unsigned char *wire, struct chupa_sim_clock *out);
 void chupa_clock_commit(const struct chupa_sim_clock *staged);
 

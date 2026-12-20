@@ -75,7 +75,10 @@ class DatumParity(unittest.TestCase):
     def test_clock_checkpoint(self):
         self.compare(clock=True)
 
-    def compare(self, *, clock):
+    def test_logical_checkpoint(self):
+        self.compare(clock=True, logical=True)
+
+    def compare(self, *, clock, logical=False):
         fixture = shell.ConvertedShell
         fixture.setUpClass()
         self.addCleanup(fixture.doClassCleanups)
@@ -95,13 +98,18 @@ class DatumParity(unittest.TestCase):
                        HALO_NETWORK_TEST_START='2', HALO_SOLO_GAME='true', HALO_DETERMINISM_SEED='17',
                        HALO_DETERMINISM_TICKS='300', HALO_DETERMINISM=f'{mode}:{root}/actions',
                        HALO_DETERMINISM_HASHES=str(hashes))
+            if logical and mode == 'replay':
+                env['CHUPA_LOGICAL_ONLY'] = '1'
             if mode == 'record':
                 env['HALO_TEST_INPUT'] = 'bot:42'
             result = subprocess.run([binary, root], cwd=root, env=env, timeout=65, check=False,
                                     stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True)
             self.assertEqual(result.returncode, 0, result.stdout[-2000:])
             self.assertIn('loaded bloodgulch from verified resource banks', result.stdout)
-            if clock and mode == 'replay':
+            if logical and mode == 'replay':
+                self.assertIn('Chupa CST1: restored at tick 120', result.stdout)
+                print(next(line for line in result.stdout.splitlines() if 'Chupa CST1:' in line))
+            elif clock and mode == 'replay':
                 self.assertIn('Chupa clock: checkpoint restored at tick 120', result.stdout)
                 self.assertIn('Chupa objects: restored at new addresses', result.stdout)
                 for line in result.stdout.splitlines():
