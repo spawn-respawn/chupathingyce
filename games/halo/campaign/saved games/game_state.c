@@ -452,9 +452,44 @@ static int image_pool_stage(void *context, const unsigned char *in, size_t bytes
 	return halo_pool_stage(&pool->candidate, pool->codec, in, bytes);
 }
 
+/* The legacy container supplies the candidate rows until publication.
+ * Keep guest addresses in its descriptors and native rows inline in Chupa.
+ * Only the occupied records and allocator state belong to this snapshot. */
+static int map_array_valid(struct halo_map_array const *binding, struct data_array const *data)
+{
+	if (data->maximum_count != binding->count || data->size != binding->stride) return 0;
+	if (!data->valid) return !binding->live->valid;
+	return halo_map_rows_valid(data + 1, binding->count, binding->stride,
+		data->first_free_absolute_index, data->count, data->actual_count, data->next_identifier);
+}
+
+static void map_array_copy(struct data_array *to, struct data_array const *from)
+{
+	to->valid = from->valid;
+	to->identifier_zero_invalid = from->identifier_zero_invalid;
+	to->first_free_absolute_index = from->first_free_absolute_index;
+	to->count = from->count;
+	to->actual_count = from->actual_count;
+	to->next_identifier = from->next_identifier;
+	memset(to + 1, 0, (size_t)to->maximum_count * to->size);
+	if (!from->valid) return;
+	for (int i = 0; i < from->count; ++i)
+	{
+		size_t offset = (size_t)i * from->size;
+		byte const *row = (byte const *)(from + 1) + offset;
+		if (row[0] || row[1]) memcpy((byte *)(to + 1) + offset, row, from->size);
+	}
+}
+
 static boolean game_state_capture_native(void)
 {
 	if (!simulation_pools_bind() || !chupa_clock_capture() || !halo_objects_capture_image()) return FALSE;
+	for (int id = 0; id < HALO_MAP_COUNT; ++id)
+	{
+		struct halo_map_array *binding = &halo_map_arrays[id];
+		if (!binding->live || !map_array_valid(binding, binding->live)) return FALSE;
+		map_array_copy(binding->image, binding->live);
+	}
 	for (int i = 0; i < HALO_POOL_COUNT; ++i)
 		if (!halo_pool_capture(pools[i].live, pools[i].codec, pool_slots[i], pool_image_size(i)))
 			return FALSE;
@@ -883,6 +918,9 @@ enum
 
 struct game_state_allocation
 {
+#ifdef CHUPA_SHELL
+	struct halo_map_array *owned;
+#endif
 	short kind;
 	short maximum_count;
 	short element_size;
@@ -1121,6 +1159,8 @@ boolean game_state_image_accept(
 	};
 	const void *slot = chupa_clock_slot();
 	boolean registered[HALO_POOL_COUNT] = {0};
+	struct chupa_datum_pool incoming_pools[HALO_MAP_COUNT] = {0};
+	int owned_count = 0;
 	boolean headers_registered = FALSE, blocks_registered = FALSE;
 	if (!image || !slot || !game_state_image_contains(slot, CHUPA_CLOCK_BYTES) || !simulation_pools_bind())
 		return game_state_image_refuse("native state", "has invalid slots");
@@ -1151,6 +1191,20 @@ boolean game_state_image_accept(
 #endif
 			valid = game_state_image_data_valid(image, allocation->address, allocation->maximum_count,
 				allocation->element_size);
+#ifdef CHUPA_SHELL
+			if (valid && allocation->owned)
+			{
+				struct halo_map_array *binding = allocation->owned;
+				struct data_array *incoming = game_state_image_pointer(image, binding->image);
+				if (binding->image != allocation->address || !map_array_valid(binding, incoming))
+					return game_state_image_refuse("native array", "invalid allocation state");
+				incoming_pools[binding - halo_map_arrays] = (struct chupa_datum_pool){
+					(byte *)(incoming + 1), binding->stride, binding->count, incoming->first_free_absolute_index,
+					incoming->valid ? incoming->count : 0, incoming->actual_count, incoming->next_identifier
+				};
+				++owned_count;
+			}
+#endif
 			break;
 		case _game_state_allocation_memory_pool:
 #ifdef CHUPA_SHELL
@@ -1186,7 +1240,8 @@ boolean game_state_image_accept(
 			return game_state_image_refuse("native state", "invalid regions");
 		native.validate = halo_pool_links_valid;
 		native.validation_context = pools;
-		if (!headers_registered || !blocks_registered ||
+		if (owned_count != HALO_MAP_COUNT || !halo_actor_links_valid(incoming_pools) ||
+			!headers_registered || !blocks_registered ||
 			!chupa_state_stage(&native, views, NUMBEROF(views)) ||
 			!halo_objects_validate_image(game_state_image_pointer(image, chupa_objects.image_headers),
 				game_state_image_pointer(image, chupa_objects.image_blocks), &pools[HALO_WIDGETS].candidate))
@@ -1222,6 +1277,8 @@ boolean game_state_image_accept(
 #ifdef CHUPA_SHELL
 	if (!chupa_state_publish(&native)) return FALSE;
 	halo_objects_publish_image();
+	for (int id = 0; id < HALO_MAP_COUNT; ++id)
+		map_array_copy(halo_map_arrays[id].live, halo_map_arrays[id].image);
 #endif
 	error(_error_silent, "the saved game is taken");
 
@@ -1249,13 +1306,42 @@ struct data_array *game_state_data_new(
 	return data;
 }
 
+#ifdef CHUPA_SHELL
+struct data_array *game_state_owned_data_new(enum halo_map_id id, const char *name, short count, short stride)
+{
+	struct halo_map_array *binding;
+	struct data_array *slot, *live;
+	long index = game_state_allocation_count;
+	if ((unsigned)id >= HALO_MAP_COUNT || count <= 0 || stride < 2 || halo_map_arrays[id].live)
+		system_exit(-1);
+	slot = game_state_data_new(name, count, stride);
+	live = chupa_arena_allocate(&halo_map_arena, data_allocation_size(count, stride), 8);
+	if (!slot || !live || game_state_allocation_count != index + 1)
+	{
+		error(_error_immediate, "native array allocation failed: %s", name);
+		system_exit(-1);
+	}
+	*live = *slot;
+	live->data = 0;
+	binding = &halo_map_arrays[id];
+	*binding = (struct halo_map_array){live, slot, count, stride};
+	game_state_allocations[index].owned = binding;
+	return live;
+}
+#endif
+
 /* port: a data array in order: an array (its signature, its own elements)
 made valid for the map, with an identifier to give out and counts that fit
 (data.c's data_usable) */
 static boolean game_state_data_array_good(
 	struct data_array const *data)
 {
-	return data->signature == 'd@t@' && data->data == DATA_ARRAY_OWN_ELEMENTS(data) && data->valid && data->next_identifier &&
+	boolean inline_data =
+#ifdef CHUPA_SHELL
+		halo_map_owns(data) ? !data->data :
+#endif
+		data->data == DATA_ARRAY_OWN_ELEMENTS(data);
+	return data->signature == 'd@t@' && inline_data && data->valid && data->next_identifier &&
 		data->count >= 0 && data->count <= data->maximum_count &&
 		data->actual_count >= 0 && data->actual_count <= data->count &&
 		data->first_free_absolute_index >= 0 && data->first_free_absolute_index <= data->maximum_count;
@@ -1292,6 +1378,9 @@ void game_state_check_data_arrays(
 
 		if (allocation->kind != _game_state_allocation_data)
 			continue;
+#ifdef CHUPA_SHELL
+		if (allocation->owned) data = allocation->owned->live;
+#endif
 		if (game_state_data_array_good(data))
 		{
 			allocation->good_time = now;
@@ -1451,6 +1540,11 @@ void game_state_load_core(
 void game_state_initialize(
 	void)
 {
+#ifdef CHUPA_SHELL
+	halo_map_arena.used = 0;
+	memset(halo_map_arrays, 0, sizeof(halo_map_arrays));
+	game_state_allocation_count = 0;
+#endif
 	crc_new(&game_state_globals.allocation_size_checksum);
 #ifndef HALO_XBOX_CONSOLE
 	/* the native builds place their larger game state above the tag cache

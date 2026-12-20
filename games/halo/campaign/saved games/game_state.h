@@ -8,6 +8,13 @@ header included in hcex build.
 #define __GAME_STATE_H
 #pragma once
 
+#include "cseries.h"
+#ifdef CHUPA_SHELL
+#include "map_arrays.h"
+#else
+#define game_state_owned_data_new(id, name, count, stride) game_state_data_new(name, count, stride)
+#endif
+
 /* ---------- constants */
 
 /* ---------- macros */

@@ -569,15 +569,46 @@ short const global_movement_animation_states[NUMBER_OF_ACTOR_MOVEMENT_TYPES] =
 
 /* ---------- public code */
 
+#ifdef CHUPA_SHELL
+/* A swarm cache belongs to one actor. Only the first unit_count slots
+ * participate; the remainder may be stale after swap-delete. */
+int halo_actor_links_valid(const struct chupa_datum_pool *pools)
+{
+	struct chupa_datum_pool const *actors = pools + HALO_ACTORS;
+	struct chupa_datum_pool const *swarms = pools + HALO_SWARMS;
+	struct chupa_datum_pool const *components = pools + HALO_COMPONENTS;
+	byte seen[MAXIMUM_SWARM_COMPONENTS] = {0};
+	int caches = 0, children = 0;
+	for (int i = 0; i < actors->end; ++i)
+	{
+		struct actor_datum const *actor = (void const *)(actors->records + i * actors->stride);
+		if (!actor->identifier || !actor->meta.swarm || actor->meta.swarm_cache_index == NONE) continue;
+		struct swarm_datum const *swarm = chupa_datum_get(swarms, actor->meta.swarm_cache_index);
+		if (!swarm || (uint32_t)swarm->actor_index != chupa_entity_handle(i, actor->identifier) ||
+			(unsigned)swarm->unit_count > MAXIMUM_COMPONENT_INDICES_PER_SWARM) return 0;
+		++caches;
+		for (int j = 0; j < swarm->unit_count; ++j)
+		{
+			uint32_t handle = swarm->component_indices[j];
+			unsigned slot = chupa_entity_slot(handle);
+			if (!chupa_datum_get(components, handle) || seen[slot]) return 0;
+			seen[slot] = 1;
+			++children;
+		}
+	}
+	return caches == swarms->live && children == components->live;
+}
+#endif
+
 void actors_initialize(
 	void)
 {
 	actor_types_initialize();
-	actor_data = game_state_data_new("actor", MAXIMUM_ACTORS, sizeof(struct actor_datum));
+	actor_data = game_state_owned_data_new(HALO_ACTORS, "actor", MAXIMUM_ACTORS, sizeof(struct actor_datum));
 	match_assert("c:\\halo\\SOURCE\\ai\\actors.c", 121, actor_data);
-	swarm_data = game_state_data_new("swarm", MAXIMUM_SWARMS, sizeof(struct swarm_datum));
+	swarm_data = game_state_owned_data_new(HALO_SWARMS, "swarm", MAXIMUM_SWARMS, sizeof(struct swarm_datum));
 	match_assert("c:\\halo\\SOURCE\\ai\\actors.c", 124, swarm_data);
-	swarm_component_data = game_state_data_new(
+	swarm_component_data = game_state_owned_data_new(HALO_COMPONENTS,
 		"swarm component",
 		MAXIMUM_SWARM_COMPONENTS,
 		SWARM_COMPONENT_DATUM_SIZE);
