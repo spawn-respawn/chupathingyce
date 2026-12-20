@@ -337,12 +337,94 @@ struct
 
 /* ---------- public code */
 
+#ifdef CHUPA_SHELL
+/* The image uses zero or a full particle handle in each pointer slot.
+ * Translate live references by address arithmetic, never by following an
+ * unchecked pointer. On restore, resolve only after validating every chain. */
+static int glow_encode(struct glow_particle **field, const struct chupa_datum_pool *particles)
+{
+	uintptr_t delta, handle;
+	const struct glow_particle *particle;
+	if (!*field) return 1;
+	delta = (uintptr_t)*field - (uintptr_t)(glow_globals.glow_particle_data + 1);
+	if (delta % particles->stride || delta / particles->stride >= particles->end) return 0;
+	particle = (const void *)(particles->records + delta);
+	handle = (uint32_t)particle->index;
+	if (chupa_datum_get(particles, handle) != particle) return 0;
+	memcpy(field, &handle, sizeof(handle));
+	return 1;
+}
+
+int halo_glow_links_valid(const struct chupa_datum_pool *pools, int capture)
+{
+	const struct chupa_datum_pool *glows = pools + HALO_GLOWS;
+	const struct chupa_datum_pool *particles = pools + HALO_GLOW_PARTICLES;
+	byte seen[MAXIMUM_GLOW_PARTICLES] = {0};
+	unsigned total = 0;
+	if (capture)
+	{
+		for (unsigned j = 0; j < particles->end; ++j)
+		{
+			struct glow_particle *p = (void *)(particles->records + j*particles->stride);
+			if (p->header.identifier && (!glow_encode(&p->next, particles) ||
+				!glow_encode(&p->previous, particles))) return 0;
+		}
+	}
+	for (unsigned i = 0; i < glows->end; ++i)
+	{
+		struct glow_datum *glow = (void *)(glows->records + i*glows->stride);
+		uintptr_t id, previous = 0;
+		if (!glow->header.identifier) continue;
+		if (capture && (!glow_encode(&glow->head_particle, particles) ||
+			!glow_encode(&glow->tail_particle, particles))) return 0;
+		id = (uintptr_t)glow->head_particle;
+		while (id)
+		{
+			const struct glow_particle *p = chupa_datum_get(particles, (uint32_t)id);
+			unsigned slot = chupa_entity_slot(id);
+			if (!p || id != (uint32_t)p->index || seen[slot] || (uintptr_t)p->previous != previous) return 0;
+			seen[slot] = 1;
+			++total;
+			previous = id;
+			id = (uintptr_t)p->next;
+		}
+		if ((uintptr_t)glow->tail_particle != previous) return 0;
+	}
+	return total == particles->live;
+}
+
+static struct glow_particle *glow_resolve(struct glow_particle *encoded)
+{
+	struct glow_particle *rows = (void *)(glow_globals.glow_particle_data + 1);
+	return encoded ? rows + chupa_entity_slot((uintptr_t)encoded) : NULL;
+}
+
+void halo_glow_rebind(void)
+{
+	struct data_array *glows = glow_globals.glow_data, *particles = glow_globals.glow_particle_data;
+	for (int i = 0; glows->valid && i < glows->count; ++i)
+	{
+		struct glow_datum *g = (struct glow_datum *)(glows + 1) + i;
+		if (!g->header.identifier) continue;
+		g->head_particle = glow_resolve(g->head_particle);
+		g->tail_particle = glow_resolve(g->tail_particle);
+	}
+	for (int j = 0; particles->valid && j < particles->count; ++j)
+	{
+		struct glow_particle *p = (struct glow_particle *)(particles + 1) + j;
+		if (!p->header.identifier) continue;
+		p->next = glow_resolve(p->next);
+		p->previous = glow_resolve(p->previous);
+	}
+}
+#endif
+
 void glow_initialize(
 	void)
 {
 	if (!glow_globals.glow_data)
 	{
-		glow_globals.glow_data = game_state_data_new(
+		glow_globals.glow_data = game_state_owned_data_new(HALO_GLOWS,
 			"glow",
 			MAXIMUM_GLOWS,
 			sizeof(struct glow_datum));
@@ -350,7 +432,7 @@ void glow_initialize(
 		{
 			if (!glow_globals.glow_particle_data)
 			{
-				glow_globals.glow_particle_data = game_state_data_new(
+				glow_globals.glow_particle_data = game_state_owned_data_new(HALO_GLOW_PARTICLES,
 					"glow particles",
 					MAXIMUM_GLOW_PARTICLES,
 					sizeof(struct glow_particle));

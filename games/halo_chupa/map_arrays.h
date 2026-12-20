@@ -17,6 +17,7 @@ enum halo_map_id {
     HALO_DECALS,
     HALO_FLAGS,
     HALO_ANTENNAS,
+    HALO_GLOWS, HALO_GLOW_PARTICLES,
     HALO_MAP_COUNT
 };
 
@@ -36,6 +37,8 @@ static inline int halo_map_owns(const void *array)
 struct data_array *game_state_owned_data_new(enum halo_map_id id, const char *name, short count, short stride);
 int halo_list_links_valid(const struct chupa_datum_pool *pools);
 int halo_effect_links_valid(const struct chupa_datum_pool *pools);
+int halo_glow_links_valid(const struct chupa_datum_pool *pools, int capture);
+void halo_glow_rebind(void);
 int halo_actor_links_valid(const struct chupa_datum_pool *pools);
 int halo_map_rows_valid(const void *rows, uint16_t count, uint16_t stride,
                         uint16_t cursor, uint16_t end, uint16_t live, uint16_t next);
