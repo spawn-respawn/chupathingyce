@@ -175,6 +175,35 @@ static void probe_object_shapes(unsigned char *wire, size_t capacity)
     uint32_t before = object_digest();
     size_t bytes = halo_objects_save(wire, capacity);
     if (!bytes || !halo_objects_restore(wire, bytes) || object_digest() != before) exit(140);
+
+    /* Cross-region tests use isolated candidate actor rows. Do not perturb
+     * the gameplay allocator or assume Blood Gulch contains campaign AI. */
+    struct chupa_datum_pool actors;
+    unsigned char actor[2048];
+    if (!chupa_datum_init(&actors, actor, sizeof(actor), 1, halo_map_arrays[HALO_ACTORS].stride, 7)) exit(142);
+    uint32_t owner = chupa_datum_new(&actors);
+    memcpy(actor+24, &ids[0], 4);
+    memcpy(parent+420, &owner, 4);
+    struct data_array *headers = chupa_objects.image_headers;
+    struct memory_pool *blocks = chupa_objects.image_blocks;
+    if (!halo_objects_capture_image() || !halo_objects_validate_image(headers, blocks, chupa_widgets(), &actors)) exit(143);
+    actor[26] ^= 1;
+    if (halo_objects_validate_image(headers, blocks, chupa_widgets(), &actors)) exit(144);
+    actor[6] = 1;
+    actor[30] = 2;
+    memset(actor+24, 255, 4);
+    memcpy(actor+36, &ids[0], 4);
+    memset(parent+420, 255, 4);
+    memcpy(parent+424, &owner, 4);
+    memcpy(parent+428, &ids[1], 4);
+    memcpy(child+424, &owner, 4);
+    memcpy(child+432, &ids[0], 4);
+    if (!halo_objects_capture_image() || !halo_objects_validate_image(headers, blocks, chupa_widgets(), &actors)) exit(145);
+    actor[30] = 1;
+    if (halo_objects_validate_image(headers, blocks, chupa_widgets(), &actors)) exit(146);
+    actor[30] = 2;
+    child[434] ^= 1;
+    if (!halo_objects_capture_image() || halo_objects_validate_image(headers, blocks, chupa_widgets(), &actors)) exit(147);
 }
 
 void clock_replay_tick(void)
@@ -218,9 +247,9 @@ void clock_replay_tick(void)
         struct object_header_datum *saved = (void *)((unsigned char *)array + HALO_DATUM_HEADER);
         uint16_t last = chupa_objects.store.blocks.last;
         int16_t size = saved[last].data_size;
-        if (!halo_objects_validate_image(array, pool, nodes)) exit(118);
+        if (!halo_objects_validate_image(array, pool, nodes, NULL)) exit(118);
         saved[last].data_size = 0;
-        if (halo_objects_validate_image(array, pool, nodes) || object_digest() != digest) exit(119);
+        if (halo_objects_validate_image(array, pool, nodes, NULL) || object_digest() != digest) exit(119);
         saved[last].data_size = size;
         /* Restore directly from the logical region, before touching the file.
          * Recompute checksums so malformed shapes reach semantic validation. */

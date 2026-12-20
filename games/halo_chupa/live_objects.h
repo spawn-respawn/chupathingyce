@@ -39,7 +39,7 @@ int halo_objects_restore(const unsigned char *in, size_t bytes);
 /* Converted shell image boundary, after generic array and pool validation. */
 int halo_objects_capture_image(void);
 int halo_objects_validate_image(const struct data_array *array, const struct memory_pool *pool,
-                                const struct chupa_datum_pool *widgets);
+                                const struct chupa_datum_pool *widgets, const struct chupa_datum_pool *actors);
 void halo_objects_publish_image(void);
 
 #endif

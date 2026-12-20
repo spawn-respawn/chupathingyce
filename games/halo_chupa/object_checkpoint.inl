@@ -4,6 +4,8 @@
 #ifdef CHUPA_SHELL
 #include "object_fields.inl"
 #include "simulation_pools.h"
+#include "map_arrays.h"
+#include "ai/actors.h"
 #include "../../engine/serialization/crc32.h"
 
 struct hob_header {
@@ -22,6 +24,7 @@ typedef char hob_layout_check[sizeof(struct hob_header) == 12 && sizeof(struct h
 struct hob_entry {
     struct hob_record record;
     uint32_t parent, child, sibling, widget;
+    uint32_t actor, swarm, next_unit, prev_unit;
     uint16_t size, fixed;
     byte attached, visited;
 };
@@ -119,6 +122,55 @@ static int hob_exists(uint32_t id)
     return id && i < MAXIMUM_OBJECTS_PER_MAP && hob_entries[i].record.owner == id;
 }
 
+/* Validate only current AI ownership. Damage attribution, old targets and
+ * other historical handles are allowed to outlive the referenced object. */
+static int hob_actor_links(unsigned end, const struct chupa_datum_pool *actors)
+{
+    unsigned linked = 0, claimed = 0;
+    for (unsigned i = 0; i < end; ++i) {
+        const struct hob_entry *e = hob_entries+i;
+        if (!e->record.owner || !TEST_FLAG(_object_mask_unit, e->record.type)) continue;
+        if (e->actor != UINT32_MAX && e->swarm != UINT32_MAX) return 0;
+        if (e->actor != UINT32_MAX || e->swarm != UINT32_MAX) ++linked;
+    }
+    for (unsigned j = 0; j < actors->end; ++j) {
+        const struct actor_datum *actor = (const void *)(actors->records + j*actors->stride);
+        if (!actor->identifier) continue;
+        uint32_t owner = chupa_entity_handle(j, actor->identifier);
+        if (!actor->meta.swarm) {
+            uint32_t id = actor->meta.unit_index;
+            if (id == UINT32_MAX) continue;
+            if (!hob_exists(id)) return 0;
+            const struct hob_entry *unit = hob_entries+chupa_entity_slot(id);
+            if (!TEST_FLAG(_object_mask_unit, unit->record.type) || unit->actor != owner) return 0;
+            ++claimed;
+            continue;
+        }
+        uint32_t id = actor->meta.swarm_unit_index, previous = UINT32_MAX;
+        if ((unsigned)actor->meta.swarm_unit_count > end) return 0;
+        for (int n = 0; n < actor->meta.swarm_unit_count; ++n) {
+            if (!hob_exists(id)) return 0;
+            const struct hob_entry *unit = hob_entries+chupa_entity_slot(id);
+            if (!TEST_FLAG(_object_mask_unit, unit->record.type) || unit->swarm != owner ||
+                unit->prev_unit != previous) return 0;
+            ++claimed;
+            previous = id;
+            id = unit->next_unit;
+        }
+        if (id != UINT32_MAX) return 0;
+    }
+    return linked == claimed;
+}
+
+static int hob_live_actor_links(unsigned end)
+{
+    const struct data_array *a = halo_map_arrays[HALO_ACTORS].live;
+    if (!a) return 0;
+    const struct chupa_datum_pool actors = {(byte *)(a+1), a->size, a->maximum_count,
+        a->first_free_absolute_index, a->valid ? a->count : 0, a->actual_count, a->next_identifier};
+    return hob_actor_links(end, &actors);
+}
+
 /* A child belongs to exactly one parent's chain. Following parent links
  * must cover the entire forest, including disconnected-cycle detection. */
 static int hob_links(unsigned end, const struct chupa_datum_pool *widgets)
@@ -169,6 +221,13 @@ static void hob_relations(struct hob_entry *e, const struct object_datum *object
     e->child = object->object.first_child_object_index;
     e->sibling = object->object.next_object_index;
     e->widget = object->object.first_widget_index;
+    if (TEST_FLAG(_object_mask_unit, e->record.type)) {
+        const byte *data = (const byte *)object;
+        memcpy(&e->actor, data+offsetof(struct unit_datum, unit.actor_index), 4);
+        memcpy(&e->swarm, data+offsetof(struct unit_datum, unit.swarm_actor_index), 4);
+        memcpy(&e->next_unit, data+offsetof(struct unit_datum, unit.swarm_next_unit_index), 4);
+        memcpy(&e->prev_unit, data+offsetof(struct unit_datum, unit.swarm_prev_unit_index), 4);
+    }
 }
 
 static uint32_t hob_crc(const byte *in, size_t size)
@@ -201,7 +260,7 @@ size_t halo_objects_save(byte *out, size_t capacity)
             !hob_transfer(&s, (byte *)row->datum+e->fixed, e->size-e->fixed)) return 0;
         hob_relations(e, row->datum);
     }
-    if (count != h->live || !hob_links(h->end, chupa_widgets())) return 0;
+    if (count != h->live || !hob_links(h->end, chupa_widgets()) || !hob_live_actor_links(h->end)) return 0;
     uint32_t crc = hob_crc(out, s.pos);
     return hob_transfer(&s, &crc, sizeof(crc)) ? s.pos : 0;
 }
@@ -239,7 +298,7 @@ int halo_objects_restore(const byte *in, size_t bytes)
         used += charge;
         if (slot >= end) end = slot+1;
     }
-    if (s.pos != s.limit || header.end != end || !hob_links(end, chupa_widgets())) return 0;
+    if (s.pos != s.limit || header.end != end || !hob_links(end, chupa_widgets()) || !hob_live_actor_links(end)) return 0;
     for (unsigned j = 0; j < header.cursor; ++j) if (!hob_entries[j].record.owner) return 0;
 
     /* All reads below repeat proven spans. No allocation, callbacks or
