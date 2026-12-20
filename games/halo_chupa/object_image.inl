@@ -65,16 +65,6 @@ int halo_objects_capture_image(void)
     return count == headers->live;
 }
 
-/* Attachment links are strong full handles. Do not apply this to historical
- * damage/owner handles that may legitimately outlive their targets. */
-static int object_image_link_valid(const struct object_header_datum *rows, unsigned end, uint32_t id)
-{
-    if (id == UINT32_MAX) return 1;
-    unsigned slot = chupa_entity_slot(id);
-    return slot < end && rows[slot].identifier &&
-           (uint16_t)rows[slot].identifier == chupa_entity_generation(id);
-}
-
 static unsigned object_image_slot(const struct memory_pool_block *block)
 {
     uintptr_t first = (uintptr_t)(chupa_objects.image_headers + 1) + offsetof(struct object_header_datum, datum);
@@ -88,7 +78,7 @@ static unsigned object_image_slot(const struct memory_pool_block *block)
  * signatures, back-pointers and free bytes. Narrow owners to live object
  * slots, and validate the allocator and child roots before any publication. */
 int halo_objects_validate_image(const struct data_array *array, const struct memory_pool *pool,
-                                const struct chupa_datum_pool *widgets)
+                                const struct chupa_datum_pool *widgets, const struct chupa_datum_pool *actors)
 {
     const struct object_header_datum *rows = (const struct object_header_datum *)(array+1);
     if (!array->valid || array->maximum_count != MAXIMUM_OBJECTS_PER_MAP ||
@@ -104,7 +94,7 @@ int halo_objects_validate_image(const struct data_array *array, const struct mem
         ++live;
     }
     if (live != array->actual_count || end != array->count) return 0;
-    byte widget_seen[HALO_PORT_MAXIMUM_WIDGETS] = {0};
+    memset(hob_entries, 0, sizeof(hob_entries));
     const struct memory_pool_block *address = pool->first_block;
     while (address) {
         uintptr_t offset = (uintptr_t)address - (uintptr_t)(chupa_objects.image_blocks+1);
@@ -118,25 +108,21 @@ int halo_objects_validate_image(const struct data_array *array, const struct mem
             header->type >= NUMBER_OF_OBJECT_TYPES || header->data_size < (int)sizeof(struct object_datum) ||
             header->data_size < object_type_definition_get(header->type)->game_datum_size ||
             link.size != object_image_charge(header->data_size)) return 0;
+        struct hob_entry *e = hob_entries+slot;
         struct object_datum object;
         memcpy(&object, bytes+sizeof(link), sizeof(object));
-        if (object.object.type != header->type ||
-            !object_image_link_valid(rows, end, object.object.parent_object_index) ||
-            !object_image_link_valid(rows, end, object.object.first_child_object_index) ||
-            !object_image_link_valid(rows, end, object.object.next_object_index)) return 0;
-        uint32_t widget = object.object.first_widget_index;
-        while (widget != UINT32_MAX) {
-            unsigned index = chupa_entity_slot(widget);
-            const byte *node = chupa_datum_get(widgets, widget);
-            if (!node || index >= HALO_PORT_MAXIMUM_WIDGETS || widget_seen[index]) return 0;
-            widget_seen[index] = 1;
-            memcpy(&widget, node + offsetof(struct widget_datum, next_widget_index), sizeof(widget));
-        }
+        e->record.owner = chupa_entity_handle(slot, header->identifier);
+        e->record.type = header->type;
+        e->record.nodes = object.object.node_matrices.size / sizeof(real_matrix4x3);
+        if (object.object.type != header->type || !hob_shape(e) || e->size != header->data_size ||
+            !hob_references(e, &object, 1)) return 0;
+        hob_relations(e, (const struct object_datum *)(bytes+sizeof(link)));
         address = link.next_block;
     }
     /* A duplicate owner cannot pass the generic back-pointer equality for
      * two disjoint blocks. Equal counts therefore imply a bijection. */
-    return live == 0;
+    return live == 0 && hob_links(end, widgets) &&
+        (actors ? hob_actor_links(end, actors) : hob_live_actor_links(end));
 }
 
 /* Rebuild only after image validation, legacy copy and MCC restoration. No

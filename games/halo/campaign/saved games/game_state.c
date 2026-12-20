@@ -1408,7 +1408,8 @@ boolean game_state_image_accept(
 			!chupa_state_stage(&native, views, NUMBEROF(views)) ||
 			!halo_widget_children_valid(&pools[HALO_WIDGETS].candidate, incoming_pools) ||
 			!halo_objects_validate_image(game_state_image_pointer(image, chupa_objects.image_headers),
-				game_state_image_pointer(image, chupa_objects.image_blocks), &pools[HALO_WIDGETS].candidate))
+				game_state_image_pointer(image, chupa_objects.image_blocks), &pools[HALO_WIDGETS].candidate,
+				&incoming_pools[HALO_ACTORS]))
 			return game_state_image_refuse("native state", "failed validation");
 	}
 #endif
