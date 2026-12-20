@@ -507,22 +507,31 @@ static int logical_clock_stage(void *context, const unsigned char *in, size_t by
 struct simulation_checkpoint
 {
 	struct chupa_state state;
-	struct chupa_region regions[HALO_POOL_COUNT+2];
+	struct chupa_region regions[HALO_POOL_COUNT+3];
+	struct chupa_datum_pool globals;
+	struct halo_pool_region global_region;
 	struct chupa_sim_clock clock;
 	struct halo_object_candidate objects;
 };
 
 static int simulation_bind(struct simulation_checkpoint *checkpoint)
 {
+	static byte staged_globals[1024 * 8];
 	struct chupa_region *regions = checkpoint->regions;
+	struct data_array *a = halo_map_arrays[HALO_GLOBALS].live;
+	if (!a || a != hs_global_data || !a->valid || a->maximum_count != 1024 || a->size != 8) return 0;
+	checkpoint->globals = (struct chupa_datum_pool){(byte *)(a+1), a->size, a->maximum_count,
+		a->first_free_absolute_index, a->count, a->actual_count, a->next_identifier};
 	if (!chupa_clock_slot() || !simulation_pools_bind() ||
 		!halo_pool_regions(&checkpoint->state, regions, pools)) return 0;
 	regions[HALO_POOL_COUNT] = (struct chupa_region){0x314b4c43, 1, &checkpoint->clock,
 		clock_save, logical_clock_stage, clock_publish};
+	if (!halo_globals_region(&regions[HALO_POOL_COUNT+1], &checkpoint->global_region,
+		&checkpoint->globals, staged_globals, sizeof(staged_globals))) return 0;
 	/* Registry stages in registration order even for reordered wire records.
 	 * Object roots must resolve against the incoming widgets, never live ones. */
 	checkpoint->objects.widgets = &pools[HALO_WIDGETS].candidate;
-	halo_objects_region(&regions[HALO_POOL_COUNT+1], &checkpoint->objects);
+	halo_objects_region(&regions[HALO_POOL_COUNT+2], &checkpoint->objects);
 	if (!chupa_state_init(&checkpoint->state, regions, NUMBEROF(checkpoint->regions))) return 0;
 	checkpoint->state.validate = simulation_links_valid;
 	checkpoint->state.validation_context = pools;
