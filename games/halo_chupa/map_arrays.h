@@ -1,0 +1,33 @@
+#ifndef HALO_MAP_ARRAYS_H
+#define HALO_MAP_ARRAYS_H
+
+#include "../../engine/memory/arena.h"
+#include "../../engine/entities/datum.h"
+#include <stdint.h>
+
+/* Explicit allocation-site IDs, not names or allocation order. The image
+ * slot and native array have equal strides, but independent addresses. */
+enum halo_map_id {
+    HALO_ACTORS, HALO_SWARMS, HALO_COMPONENTS,
+    HALO_MAP_COUNT
+};
+
+struct halo_map_array {
+    struct data_array *live, *image;
+    uint16_t count, stride;
+};
+
+extern struct halo_map_array halo_map_arrays[HALO_MAP_COUNT];
+extern struct chupa_arena halo_map_arena;
+
+static inline int halo_map_owns(const void *array)
+{
+    return (uintptr_t)array - (uintptr_t)halo_map_arena.storage < halo_map_arena.used;
+}
+
+struct data_array *game_state_owned_data_new(enum halo_map_id id, const char *name, short count, short stride);
+int halo_actor_links_valid(const struct chupa_datum_pool *pools);
+int halo_map_rows_valid(const void *rows, uint16_t count, uint16_t stride,
+                        uint16_t cursor, uint16_t end, uint16_t live, uint16_t next);
+
+#endif

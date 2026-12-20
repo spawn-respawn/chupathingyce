@@ -77,13 +77,15 @@ symbols in this file:
 #ifdef CHUPA_SHELL
 #include "entities/datum.h"
 #include "live_objects.h"
+#include "map_arrays.h"
 
-/* Borrow checkpoint-owned rows, never store a native pointer in the image.
+#define DATA_HAS_ROWS(array) ((array)->data || halo_map_owns(array))
+/* Owned arrays place their rows inline, with no guest data address.
  * Script syntax and other externally supplied arrays may not be inline. */
 static struct chupa_datum_pool datum_pool(struct data_array *data)
 {
 	struct chupa_datum_pool pool;
-	pool.records = data->data == DATA_ARRAY_OWN_ELEMENTS(data) ?
+	pool.records = (!data->data && halo_map_owns(data)) || data->data == DATA_ARRAY_OWN_ELEMENTS(data) ?
 		(byte *)(data + 1) : (byte *)xbox_pointer(data->data);
 	pool.stride = data->size;
 	pool.capacity = data->maximum_count;
@@ -124,6 +126,7 @@ static void *datum_lookup(struct data_array *data, long index, short limit)
 	return chupa_datum_get(&pool,index);
 }
 #else
+#define DATA_HAS_ROWS(array) ((array)->data)
 static void datum_initialize(struct data_array *data, struct datum_header *header);
 #endif
 static boolean data_usable(struct data_array *data, void const *caller);
@@ -271,7 +274,7 @@ void data_verify(
 	match_vassert(
 		"c:\\halo\\SOURCE\\memory\\data.c",
 		470,
-		data->data &&
+		DATA_HAS_ROWS(data) &&
 		data->signature=='d@t@' &&
 		data->maximum_count>=0 &&
 		data->count>=0 &&
@@ -722,7 +725,7 @@ static boolean data_usable(
 	static long reported_count;
 	long index;
 
-	if (data->signature == 'd@t@' && data->data && data->valid && data->next_identifier)
+	if (data->signature == 'd@t@' && DATA_HAS_ROWS(data) && data->valid && data->next_identifier)
 		return TRUE;
 	for (index = 0; index < reported_count; index++)
 	{

@@ -2,6 +2,7 @@
  * Use the actual macOS game's public ABI, file I/O and image validation. */
 #include "../../games/halo_chupa/simulation_clock.h"
 #include "../../games/halo_chupa/live_objects.h"
+#include "../../games/halo_chupa/map_arrays.h"
 #include "../../engine/serialization/crc32.h"
 #include <time.h>
 #include "../../games/halo/gameplay/devices/device_group_store.h"
@@ -12,6 +13,9 @@
 extern void determinism_check_tick_end(void);
 extern unsigned char determinism_check_replaying(void);
 extern int game_time_get(void);
+extern int32_t datum_new(struct data_array *array);
+extern void datum_delete(struct data_array *array, int32_t id);
+extern void *datum_get(struct data_array *array, int32_t id);
 extern int32_t light_volume_new(int32_t definition);
 extern void light_volume_delete(int32_t index);
 extern int32_t lightning_new(int32_t definition);
@@ -72,6 +76,23 @@ static void relocate_objects(void)
     if (!halo_live_init(&chupa_objects, rows, slots, count, bytes, capacity, chupa_objects.prefix, 1)) exit(115);
 }
 
+/* Check the same ABI as the legacy image fixture. Ignore vacant payloads. */
+static uint32_t map_digest(void)
+{
+    uint32_t crc = chupa_crc32_begin();
+    for (unsigned i = 0; i < HALO_MAP_COUNT; ++i) {
+        struct halo_map_array *binding = &halo_map_arrays[i];
+        unsigned char *live = (void *)binding->live;
+        if (!halo_map_owns(live) || halo_map_owns(binding->image)) exit(120);
+        crc = chupa_crc32_update(crc, live+HALO_DATUM_COUNTS, 8);
+        for (unsigned j = 0; j < binding->count; ++j) {
+            unsigned char *row = live+HALO_DATUM_HEADER+j*binding->stride;
+            if (row[0] || row[1]) crc = chupa_crc32_update(crc, row, binding->stride);
+        }
+    }
+    return crc;
+}
+
 void clock_replay_tick(void)
 {
     static int tested;
@@ -100,7 +121,8 @@ void clock_replay_tick(void)
         if (!bytes) exit(100);
         tested = 1;
         if (!device_group_capture(groups, expected_groups, sizeof(expected_groups))) exit(95);
-        uint32_t digest = object_digest();
+        uint32_t digest = object_digest(), map_crc = map_digest();
+        fprintf(stderr, "Chupa arrays: %zu native bytes, %u pools\n", halo_map_arena.used, HALO_MAP_COUNT);
         clock_t start = clock();
         for (int i = 0; i < 100; ++i) if (!halo_objects_capture_image()) exit(116);
         fprintf(stderr, "Chupa objects: live=%u end=%u prefix=%u capture=%.1f us CPU\n",
@@ -128,9 +150,15 @@ void clock_replay_tick(void)
         if (!chupa_datum_delete(nodes, head) || !chupa_datum_delete(nodes, tail)) exit(110);
         light_volume_delete(second);
         lightning_delete(bolt);
+        /* Even with no campaign AI on this map, allocate through the actual
+         * actor descriptor, leave a hole and require the file to undo it. */
+        struct data_array *actors = halo_map_arrays[HALO_ACTORS].live;
+        int32_t old = datum_new(actors), other = datum_new(actors);
+        if (old == -1 || other == -1 || !halo_map_owns(datum_get(actors, other))) exit(121);
+        datum_delete(actors, old);
         relocate_objects();
         if (!game_state_read_from_file()) exit(93);
-        if (object_digest() != digest) exit(117);
+        if (object_digest() != digest || map_digest() != map_crc) exit(117);
         fprintf(stderr, "Chupa objects: restored at new addresses\n");
         if (halo_simulation_pools_save(restored, sizeof(restored)) != bytes ||
             memcmp(snapshot, restored, bytes)) exit(101);

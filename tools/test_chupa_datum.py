@@ -39,7 +39,8 @@ def relink(output, *, clock=False, probe=False):
                      'games/halo/gameplay/objects/widgets/widgets.o',
                      'games/halo/gameplay/objects/objects.o',
                      'games/halo/multiplayer/native/network_objects.o',
-                     'games/halo/features/mods/lua_twiddlings_objects.o']
+                     'games/halo/features/mods/lua_twiddlings_objects.o',
+                     'games/halo/campaign/ai/actors.o']
         if not clock:
             providers.append('source/memory/data.o')
         for provider in providers:
@@ -93,7 +94,9 @@ class DatumParity(unittest.TestCase):
             if clock and mode == 'replay':
                 self.assertIn('Chupa clock: checkpoint restored at tick 120', result.stdout)
                 self.assertIn('Chupa objects: restored at new addresses', result.stdout)
-                print(next(line for line in result.stdout.splitlines() if 'Chupa objects: live=' in line))
+                for line in result.stdout.splitlines():
+                    if 'Chupa objects: live=' in line or 'Chupa arrays:' in line:
+                        print(line)
             ticks, _ = read_hashes(hashes)
             self.assertEqual(len(ticks), 300)
             runs.append(ticks)
