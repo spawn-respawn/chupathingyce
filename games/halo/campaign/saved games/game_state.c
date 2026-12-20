@@ -487,6 +487,29 @@ static int image_pool_stage(void *context, const unsigned char *in, size_t bytes
 /* The legacy container supplies the candidate rows until publication.
  * Keep guest addresses in its descriptors and native rows inline in Chupa.
  * Only the occupied records and allocator state belong to this snapshot. */
+#include "script_frames.h"
+static byte staged_threads[256][HS_ROW];
+
+static int script_rows(struct data_array const *source, unsigned globals_count, int save)
+{
+	struct halo_map_array const *threads = &halo_map_arrays[HALO_THREADS];
+	struct halo_map_array const *globals = &halo_map_arrays[HALO_GLOBALS];
+	if (threads->stride != HS_ROW || threads->count > NUMBEROF(staged_threads)) return 0;
+	if (!source->valid) return 1;
+	for (int i = 0; i < source->count; ++i)
+	{
+		size_t offset = (size_t)i * HS_ROW;
+		byte const *row = (byte const *)(source + 1) + offset;
+		struct halo_script_bases bases = {
+			(uintptr_t)(threads->live + 1) + offset, (uintptr_t)(globals->live + 1),
+			(uintptr_t)(threads->image + 1) + offset, (uintptr_t)(globals->image + 1), globals_count
+		};
+		byte *out = save ? (byte *)(threads->image + 1) + offset : staged_threads[i];
+		if ((row[0] || row[1]) && !halo_script_frames(out, row, &bases, save)) return 0;
+	}
+	return 1;
+}
+
 static int map_array_valid(struct halo_map_array const *binding, struct data_array const *data)
 {
 	if (data->maximum_count != binding->count || data->size != binding->stride) return 0;
@@ -509,7 +532,10 @@ static void map_array_copy(struct data_array *to, struct data_array const *from)
 	{
 		size_t offset = (size_t)i * from->size;
 		byte const *row = (byte const *)(from + 1) + offset;
-		if (row[0] || row[1]) memcpy((byte *)(to + 1) + offset, row, from->size);
+		if (!row[0] && !row[1]) continue;
+		if (to == halo_map_arrays[HALO_THREADS].image) continue;
+		if (to == halo_map_arrays[HALO_THREADS].live) row = staged_threads[i];
+		memcpy((byte *)(to + 1) + offset, row, from->size);
 	}
 }
 
@@ -522,6 +548,7 @@ static boolean game_state_capture_native(void)
 		if (!binding->live || !map_array_valid(binding, binding->live)) return FALSE;
 		map_array_copy(binding->image, binding->live);
 	}
+	if (!script_rows(halo_map_arrays[HALO_THREADS].live, hs_global_data->count, 1)) return FALSE;
 	for (int i = 0; i < HALO_POOL_COUNT; ++i)
 		if (!halo_pool_capture(pools[i].live, pools[i].codec, pool_slots[i], pool_image_size(i)))
 			return FALSE;
@@ -1352,6 +1379,9 @@ boolean game_state_image_accept(
 		native.validate = halo_pool_links_valid;
 		native.validation_context = pools;
 		if (owned_count != HALO_MAP_COUNT || !halo_actor_links_valid(incoming_pools) ||
+			!halo_list_links_valid(incoming_pools) ||
+			!script_rows(game_state_image_pointer(image, halo_map_arrays[HALO_THREADS].image),
+				incoming_pools[HALO_GLOBALS].end, 0) ||
 			!headers_registered || !blocks_registered ||
 			!chupa_state_stage(&native, views, NUMBEROF(views)) ||
 			!halo_objects_validate_image(game_state_image_pointer(image, chupa_objects.image_headers),
@@ -1361,7 +1391,11 @@ boolean game_state_image_accept(
 #endif
 	if (global_scenario_index != NONE && hs_global_data && hs_global_data->valid)
 	{
+#ifdef CHUPA_SHELL
+		struct data_array const *globals = game_state_image_pointer(image, halo_map_arrays[HALO_GLOBALS].image);
+#else
 		struct data_array const *globals = game_state_image_pointer(image, hs_global_data);
+#endif
 		/* (and OpenSauce's after the map's, on an OpenSauce map:
 		port/linux/game/opensauce_scripts.c) */
 		long scenario_count = global_scenario_get()->hs_globals.count + opensauce_script_global_count(); HALO2({ boolean halo2_hs_threads_on_demand(void); if (halo2_hs_threads_on_demand()) scenario_count = 0x400 - hs_external_global_count; })

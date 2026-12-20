@@ -384,7 +384,8 @@ def generate_macos_build(n: Writer, sln: Any) -> None:
         variants = {"shell_xbox.c", "cache_files_windows.c", "ui_map_list.c", "xbox_files.c", "cache_files.c",
                     "game_engine.c", "equipment.c", "device_machines.c", "devices.c", "data.c", "game_time.c",
                     "game_state.c", "light_volumes.c", "lightning.c", "widgets.c",
-                    "objects.c", "network_objects.c", "lua_twiddlings_objects.c", "actors.c"}
+                    "objects.c", "network_objects.c", "lua_twiddlings_objects.c", "actors.c",
+                    "hs_runtime.c", "object_lists.c"}
         converted = [live_variants.get(obj, obj) for obj in objects]
         for unit in lp64.units(host, generated_sources):
             if unit.source.name not in variants:
@@ -403,7 +404,7 @@ def generate_macos_build(n: Writer, sln: Any) -> None:
         if variants:
             raise ValueError(f"missing converted shell sources: {sorted(variants)}")
         for module in ("shell", "bitmap_catalog", "sample_catalog", "model_catalog", "object_catalog", "bsp_catalog",
-                       "simulation_clock", "simulation_pools", "live_objects", "map_arrays"):
+                       "simulation_clock", "simulation_pools", "live_objects", "map_arrays", "script_frames"):
             obj = arch_obj_dir / f"chupa/{module}.o"
             n.build(outputs=obj, rule=f"{name}_cc", inputs=f"games/halo_chupa/{module}.c",
                     variables={"cflags": f"{target} -std=gnu11 -O2 -g -Wall -Wextra -Werror {host.host_include}"})
