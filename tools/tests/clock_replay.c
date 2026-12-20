@@ -11,6 +11,8 @@ extern unsigned char determinism_check_replaying(void);
 extern int game_time_get(void);
 extern int32_t light_volume_new(int32_t definition);
 extern void light_volume_delete(int32_t index);
+extern int32_t lightning_new(int32_t definition);
+extern void lightning_delete(int32_t index);
 extern void game_state_save(void);
 extern unsigned char game_state_port_saved_game_valid(void);
 extern unsigned char game_state_read_from_file(void);
@@ -33,6 +35,8 @@ void clock_replay_tick(void)
         int32_t second = light_volume_new(0x12340008);
         if (first == -1 || second == -1) exit(99);
         light_volume_delete(first);
+        int32_t bolt = lightning_new(0x1234000a);
+        if (bolt == -1) exit(105);
         size_t bytes = halo_simulation_pools_save(snapshot, sizeof(snapshot));
         if (!bytes) exit(100);
         tested = 1;
@@ -47,9 +51,14 @@ void clock_replay_tick(void)
         if (chupa_datum_new(&groups->pool) == UINT32_MAX) exit(96);
         groups->rows[0].actual_value = 0.375f;
         light_volume_delete(second);
+        lightning_delete(bolt);
         if (!game_state_read_from_file()) exit(93);
         if (halo_simulation_pools_save(restored, sizeof(restored)) != bytes ||
             memcmp(snapshot, restored, bytes)) exit(101);
+        if (!chupa_datum_get(chupa_lightnings(), bolt)) exit(106);
+        lightning_delete(bolt);
+        int32_t next_bolt = lightning_new(0x1234000b);
+        if (next_bolt == -1 || next_bolt == bolt || (uint16_t)next_bolt != (uint16_t)bolt) exit(107);
         int32_t next = light_volume_new(0x12340009);
         if (next == -1 || next == first || (uint16_t)next != (uint16_t)first ||
             chupa_datum_get(volumes, first)) exit(102);
@@ -66,6 +75,7 @@ void clock_replay_tick(void)
             chupa_datum_get(volumes, second) != moved + (uint16_t)second * volumes->stride ||
             halo_simulation_pools_save(restored, sizeof(restored)) != bytes ||
             memcmp(snapshot, restored, bytes) ||
+            !chupa_datum_get(chupa_lightnings(), bolt) ||
             light_volume_new(0x12340009) != next ||
             !halo_simulation_pools_restore(original, baseline)) exit(103);
         if (!device_group_capture(groups, restored_groups, sizeof(restored_groups)) ||

@@ -8,9 +8,9 @@ static const struct chupa_field group_fields[] = {
     {offsetof(struct device_group_datum, actual_value)-2, 4}
 };
 /* The two unused bytes between generation and definition are never saved. */
-static const struct chupa_field volume_fields[] = {{2, 4}};
+static const struct chupa_field definition_fields[] = {{2, 4}};
 static const struct chupa_schema groups = {group_fields, 2, 6, 6};
-static const struct chupa_schema volumes = {volume_fields, 1, 6, 4};
+static const struct chupa_schema definitions = {definition_fields, 1, 6, 4};
 
 static int group_encode(unsigned char *out, const unsigned char *in)
 {
@@ -22,20 +22,21 @@ static int group_decode(unsigned char *out, const unsigned char *in)
     return content_u16le(in) <= 7 && chupa_schema_decode(&groups, out, in);
 }
 
-static int volume_encode(unsigned char *out, const unsigned char *in)
+static int definition_encode(unsigned char *out, const unsigned char *in)
 {
-    return chupa_schema_encode(&volumes, out, in) && content_u32le(out) != UINT32_MAX;
+    return chupa_schema_encode(&definitions, out, in) && content_u32le(out) != UINT32_MAX;
 }
 
-static int volume_decode(unsigned char *out, const unsigned char *in)
+static int definition_decode(unsigned char *out, const unsigned char *in)
 {
-    return content_u32le(in) != UINT32_MAX && chupa_schema_decode(&volumes, out, in);
+    return content_u32le(in) != UINT32_MAX && chupa_schema_decode(&definitions, out, in);
 }
 
 const struct chupa_datum_codec halo_group_codec = {
     1, 6, sizeof(struct device_group_datum), group_encode, group_decode
 };
-const struct chupa_datum_codec halo_volume_codec = {3, 4, 8, volume_encode, volume_decode};
+const struct chupa_datum_codec halo_volume_codec = {3, 4, 8, definition_encode, definition_decode};
+const struct chupa_datum_codec halo_lightning_codec = {4, 4, 8, definition_encode, definition_decode};
 
 static size_t pool_save(void *context, unsigned char *out, size_t capacity)
 {
@@ -58,19 +59,19 @@ void halo_pool_publish(void *context)
     r->live->records = rows;
 }
 
-int halo_pool_regions(struct chupa_state *state, struct chupa_region regions[2],
-                      struct halo_pool_region pools[2])
+int halo_pool_regions(struct chupa_state *state, struct chupa_region regions[HALO_POOL_COUNT],
+                      struct halo_pool_region pools[HALO_POOL_COUNT])
 {
-    if (!state || !regions || !pools || pools[0].codec != &halo_group_codec ||
-        pools[1].codec != &halo_volume_codec) return 0;
-    for (unsigned i = 0; i < 2; ++i) {
+    if (!state || !regions || !pools || pools[HALO_GROUPS].codec != &halo_group_codec ||
+        pools[HALO_VOLUMES].codec != &halo_volume_codec || pools[HALO_LIGHTNINGS].codec != &halo_lightning_codec) return 0;
+    for (unsigned i = 0; i < HALO_POOL_COUNT; ++i) {
         struct halo_pool_region *r = pools+i;
         if (!r->live || !r->live->records || !r->candidate.records ||
             r->live->records == r->candidate.records || r->live->capacity != r->candidate.capacity ||
             r->live->stride != r->candidate.stride || r->live->stride != r->codec->stride) return 0;
         regions[i] = (struct chupa_region){r->codec->schema, 1, r, pool_save, pool_stage, halo_pool_publish};
     }
-    return chupa_state_init(state, regions, 2);
+    return chupa_state_init(state, regions, HALO_POOL_COUNT);
 }
 
 /* Both historical rows are eight bytes with the logical payload right-aligned.

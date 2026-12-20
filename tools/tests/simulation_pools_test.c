@@ -5,16 +5,16 @@
 #include <stdio.h>
 #include <time.h>
 
-enum { VOLUMES = 2048, IMAGE = HALO_DATUM_HEADER + 8 * VOLUMES };
+enum { VOLUMES = 2048, BOLTS = 256, IMAGE = HALO_DATUM_HEADER + 8 * VOLUMES };
 struct volume { uint16_t generation, unused; uint32_t definition; };
 struct fixture {
     struct device_group_store groups;
-    struct volume volumes[VOLUMES];
-    struct chupa_datum_pool volume_pool;
-    struct halo_pool_region pools[2];
-    struct chupa_region regions[2];
+    struct volume volumes[VOLUMES], bolts[BOLTS];
+    struct chupa_datum_pool volume_pool, bolt_pool;
+    struct halo_pool_region pools[HALO_POOL_COUNT];
+    struct chupa_region regions[HALO_POOL_COUNT];
     struct chupa_state state;
-    unsigned char group_stage[DEVICE_GROUP_CAPACITY * 8], volume_stage[VOLUMES * 8];
+    unsigned char group_stage[DEVICE_GROUP_CAPACITY * 8], volume_stage[VOLUMES * 8], bolt_stage[BOLTS * 8];
 };
 
 static void open_map(struct fixture *f)
@@ -29,6 +29,11 @@ static void open_map(struct fixture *f)
                             DEVICE_GROUP_CAPACITY, 8, 1));
     assert(chupa_datum_init(&f->pools[1].candidate, f->volume_stage, sizeof(f->volume_stage),
                             VOLUMES, 8, 1));
+    assert(chupa_datum_init(&f->bolt_pool, f->bolts, sizeof(f->bolts), BOLTS, 8, 0xe96c));
+    f->pools[HALO_LIGHTNINGS].live = &f->bolt_pool;
+    f->pools[HALO_LIGHTNINGS].codec = &halo_lightning_codec;
+    assert(chupa_datum_init(&f->pools[HALO_LIGHTNINGS].candidate, f->bolt_stage, sizeof(f->bolt_stage),
+                            BOLTS, 8, 1));
     assert(halo_pool_regions(&f->state, f->regions, f->pools));
 }
 
@@ -54,11 +59,16 @@ int main(void)
     a.volumes[0].definition = 0x81234567;
     a.volumes[2].definition = 0x82345678;
     assert(chupa_datum_delete(&a.volume_pool, hole));
+    uint32_t bolt = chupa_datum_new(&a.bolt_pool);
+    assert(bolt == 0xe96c0000u);
+    a.bolts[0].definition = 0x87654321;
     size_t bytes = chupa_state_save(&a.state, wire, sizeof(wire));
-    assert(bytes == 32 + 24 + 10 + 24 + 16);
+    assert(bytes == 44 + 24 + 10 + 24 + 16 + 24 + 8);
     assert(!chupa_state_save(&a.state, again, bytes-1));
     assert(chupa_state_restore(&b.state, wire, bytes));
     assert(chupa_datum_get(&b.volume_pool, first) == &b.volumes[0]);
+    assert(chupa_datum_get(&b.bolt_pool, bolt) == &b.bolts[0]);
+    assert(b.bolts[0].definition == 0x87654321);
     assert(!b.volumes[0].unused && b.volumes[0].definition == 0x81234567);
     assert(chupa_datum_scan(&b.volume_pool, 1, 1) == last);
     assert(chupa_datum_get(&b.groups.pool, group) == &b.groups.rows[0]);
@@ -69,8 +79,8 @@ int main(void)
     b.groups.rows[0].actual_value = 1;
     b.volumes[2].definition = 7;
     memset(wire+bytes-12, 0xff, 4);
-    size_t volume_bytes = 24 + 16;
-    seal(wire+bytes-4-volume_bytes, volume_bytes);
+    size_t bolt_bytes = 24 + 8;
+    seal(wire+bytes-4-bolt_bytes, bolt_bytes);
     seal(wire, bytes);
     assert(!chupa_state_restore(&b.state, wire, bytes) && !chupa_state_publish(&b.state));
     assert(b.groups.rows[0].actual_value == 1 && b.volumes[2].definition == 7);
@@ -90,15 +100,19 @@ int main(void)
     assert(chupa_datum_new(&b.volume_pool) == UINT32_MAX);
     for (unsigned i = 1; i < DEVICE_GROUP_CAPACITY; ++i)
         assert(chupa_datum_new(&a.groups.pool) != UINT32_MAX);
+    for (unsigned i = 1; i < BOLTS; ++i)
+        assert(chupa_datum_new(&a.bolt_pool) != UINT32_MAX);
+    assert(chupa_datum_new(&a.bolt_pool) == UINT32_MAX);
     enum { ITERATIONS = 100 };
     clock_t start = clock();
     for (unsigned i = 0; i < ITERATIONS; ++i) {
         bytes = chupa_state_save(&a.state, wire, sizeof(wire));
-        assert(bytes == 32 + 48 + 10 * DEVICE_GROUP_CAPACITY + 8 * VOLUMES);
+        assert(bytes == 44 + 72 + 10 * DEVICE_GROUP_CAPACITY + 8 * (VOLUMES + BOLTS));
         assert(chupa_state_restore(&b.state, wire, bytes));
     }
     printf("full pools: live rows=%zu candidate rows=%zu wire=%zu save+restore=%.1f us CPU\n",
-           sizeof(a.groups.rows)+sizeof(a.volumes), sizeof(a.group_stage)+sizeof(a.volume_stage),
+           sizeof(a.groups.rows)+sizeof(a.volumes)+sizeof(a.bolts),
+           sizeof(a.group_stage)+sizeof(a.volume_stage)+sizeof(a.bolt_stage),
            bytes, 1e6*(clock()-start)/CLOCKS_PER_SEC/ITERATIONS);
     return 0;
 }

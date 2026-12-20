@@ -5,8 +5,11 @@
 #include "../../engine/state/registry.h"
 
 /* Same-map tick barriers only. The enclosing world owns the tag namespace.
- * These two pools are a partial checkpoint, not a replacement for world saves. */
-extern const struct chupa_datum_codec halo_group_codec, halo_volume_codec;
+ * These pools are a partial checkpoint, not a replacement for world saves. */
+enum { HALO_GROUPS, HALO_VOLUMES, HALO_LIGHTNINGS, HALO_POOL_COUNT };
+extern const struct chupa_datum_codec halo_group_codec, halo_volume_codec, halo_lightning_codec;
+struct chupa_datum_pool *chupa_lightnings(void);
+struct data_array *chupa_lightning_slot(void);
 struct chupa_datum_pool *chupa_light_volumes(void);
 struct data_array *chupa_light_volume_slot(void);
 
@@ -18,8 +21,8 @@ struct halo_pool_region {
 
 /* Candidates must have disjoint storage and the same shape as live pools.
  * Both the image loader and logical checkpoints reuse them, never concurrently. */
-int halo_pool_regions(struct chupa_state *state, struct chupa_region regions[2],
-                      struct halo_pool_region pools[2]);
+int halo_pool_regions(struct chupa_state *state, struct chupa_region regions[HALO_POOL_COUNT],
+                      struct halo_pool_region pools[HALO_POOL_COUNT]);
 size_t halo_simulation_pools_save(unsigned char *out, size_t capacity);
 int halo_simulation_pools_restore(const unsigned char *in, size_t bytes);
 
