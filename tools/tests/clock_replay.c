@@ -1,6 +1,9 @@
 /* Only the replay test redirects game_time.c's end-of-tick call here.
  * Use the actual macOS game's public ABI, file I/O and image validation. */
 #include "../../games/halo_chupa/simulation_clock.h"
+#include "../../games/halo_chupa/live_objects.h"
+#include "../../engine/serialization/crc32.h"
+#include <time.h>
 #include "../../games/halo/gameplay/devices/device_group_store.h"
 #include <stdlib.h>
 #include <stdio.h>
@@ -28,6 +31,45 @@ static uint32_t attach(struct chupa_datum_pool *pool, uint16_t type, uint32_t ch
     memcpy(row+4, &child, 4);
     memcpy(row+8, &next, 4);
     return handle;
+}
+
+/* Hash every active header and payload in physical order. Exclude cached
+ * host pointers; verify those independently against the new backing. */
+static uint32_t object_digest(void)
+{
+    struct halo_object_store *s = &chupa_objects.store;
+    struct chupa_block_pool *p = &s->blocks;
+    uint32_t counts[] = {s->headers.cursor, s->headers.end, s->headers.live, s->headers.next,
+                         p->end, p->free_bytes, p->first, p->last};
+    uint32_t crc = chupa_crc32_update(chupa_crc32_begin(), counts, sizeof(counts));
+    unsigned seen = 0;
+    for (uint16_t i = p->first; i != UINT16_MAX; i = p->slots[i].next) {
+        if (i >= p->count || ++seen > s->headers.live) exit(111);
+        struct chupa_block *b = p->slots+i;
+        struct object_header_datum *h = chupa_datum_get(&s->headers, b->owner);
+        if (h != halo_live_rows(&chupa_objects)+i || h->data_size <= 0 ||
+            (unsigned char *)h->datum != p->bytes + b->offset + chupa_objects.prefix) exit(112);
+        crc = chupa_crc32_update(crc, b, sizeof(*b));
+        crc = chupa_crc32_update(crc, h, offsetof(struct object_header_datum, datum));
+        crc = chupa_crc32_update(crc, h->datum, h->data_size);
+    }
+    if (!seen || seen != s->headers.live) exit(113);
+    return crc;
+}
+
+static void relocate_objects(void)
+{
+    struct halo_object_store *s = &chupa_objects.store;
+    uint16_t count = s->headers.capacity;
+    uint32_t capacity = s->blocks.capacity;
+    struct object_header_datum *rows = calloc(count, sizeof(*rows));
+    struct chupa_block *slots = calloc(count, sizeof(*slots));
+    void *bytes = malloc(capacity);
+    if (!rows || !slots || !bytes) exit(114);
+    memset(s->headers.records, 0xa5, (size_t)count*s->headers.stride);
+    memset(s->blocks.bytes, 0xa5, s->blocks.end);
+    memset(s->blocks.slots, 0xa5, (size_t)count*sizeof(*slots));
+    if (!halo_live_init(&chupa_objects, rows, slots, count, bytes, capacity, chupa_objects.prefix, 1)) exit(115);
 }
 
 void clock_replay_tick(void)
@@ -58,6 +100,22 @@ void clock_replay_tick(void)
         if (!bytes) exit(100);
         tested = 1;
         if (!device_group_capture(groups, expected_groups, sizeof(expected_groups))) exit(95);
+        uint32_t digest = object_digest();
+        clock_t start = clock();
+        for (int i = 0; i < 100; ++i) if (!halo_objects_capture_image()) exit(116);
+        fprintf(stderr, "Chupa objects: live=%u end=%u prefix=%u capture=%.1f us CPU\n",
+                chupa_objects.store.headers.live, chupa_objects.store.blocks.end, chupa_objects.prefix,
+                1e4*(clock()-start)/CLOCKS_PER_SEC);
+        /* Damage a late owner size in the projection, not native memory. */
+        struct data_array *array = chupa_objects.image_headers;
+        struct memory_pool *pool = chupa_objects.image_blocks;
+        struct object_header_datum *saved = (void *)((unsigned char *)array + HALO_DATUM_HEADER);
+        uint16_t last = chupa_objects.store.blocks.last;
+        int16_t size = saved[last].data_size;
+        if (!halo_objects_validate_image(array, pool, nodes)) exit(118);
+        saved[last].data_size = 0;
+        if (halo_objects_validate_image(array, pool, nodes) || object_digest() != digest) exit(119);
+        saved[last].data_size = size;
         game_state_save();
         if (!game_state_port_saved_game_valid()) exit(91);
         memcpy(expected,chupa_clock_slot(),sizeof(expected));
@@ -70,7 +128,10 @@ void clock_replay_tick(void)
         if (!chupa_datum_delete(nodes, head) || !chupa_datum_delete(nodes, tail)) exit(110);
         light_volume_delete(second);
         lightning_delete(bolt);
+        relocate_objects();
         if (!game_state_read_from_file()) exit(93);
+        if (object_digest() != digest) exit(117);
+        fprintf(stderr, "Chupa objects: restored at new addresses\n");
         if (halo_simulation_pools_save(restored, sizeof(restored)) != bytes ||
             memcmp(snapshot, restored, bytes)) exit(101);
         if (!chupa_datum_get(chupa_lightnings(), bolt) || widgets_need_lighting((int32_t)head)) exit(106);

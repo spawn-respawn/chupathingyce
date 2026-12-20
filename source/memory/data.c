@@ -76,6 +76,7 @@ symbols in this file:
 
 #ifdef CHUPA_SHELL
 #include "entities/datum.h"
+#include "live_objects.h"
 
 /* Borrow checkpoint-owned rows, never store a native pointer in the image.
  * Script syntax and other externally supplied arrays may not be inline. */
@@ -104,8 +105,16 @@ static void datum_commit(struct data_array *data, struct chupa_datum_pool const 
 /* Only the legacy API permits an unqualified slot. */
 static void *datum_lookup(struct data_array *data, long index, short limit)
 {
-	struct chupa_datum_pool pool = datum_pool(data);
-	pool.end = limit;
+	/* Shared gameplay units still call datum_get on the registered object
+	 * descriptor. Its image counters and rows are deliberately stale. */
+	struct chupa_datum_pool pool;
+	if (data == chupa_objects.image_headers)
+		pool = chupa_objects.store.headers;
+	else
+	{
+		pool = datum_pool(data);
+		pool.end = limit;
+	}
 	if (!(index >> 16) && !data->identifier_zero_invalid)
 	{
 		if ((unsigned)index >= pool.end) return NULL;
