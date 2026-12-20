@@ -2,6 +2,7 @@
 #define HALO_SCRIPT_FRAMES_H
 
 #include <stdint.h>
+#include "../../engine/entities/datum.h"
 
 /* LP64 inline thread shape. Game-side assertions guard these offsets.
  * Stack frames need not be aligned, including on arm64 macOS. */
@@ -19,5 +20,15 @@ struct halo_script_bases {
 };
 int halo_script_frames(unsigned char *dst, const unsigned char *src,
                        const struct halo_script_bases *bases, int save);
+
+/* The live pool supplies final addresses only during stage. The candidate
+ * and wire are separate buffers; publish only at a stopped VM barrier. */
+enum { HALO_THREADS_REGION = 0x31545348 };
+struct data_array;
+int halo_threads_idle(const struct data_array *threads);
+size_t halo_threads_save(const struct chupa_datum_pool *threads, const struct chupa_datum_pool *globals,
+                         unsigned char *out, size_t capacity);
+int halo_threads_stage(const struct chupa_datum_pool *threads, const struct chupa_datum_pool *globals,
+                       struct chupa_datum_pool *candidate, const unsigned char *in, size_t bytes);
 
 #endif
