@@ -51,8 +51,38 @@ static void seal(unsigned char *wire, size_t size)
     for (unsigned i = 0; i < 4; ++i) wire[size-4+i] = (unsigned char)(crc >> (8*i));
 }
 
+static void test_globals(void)
+{
+    struct chupa_state state;
+    struct chupa_region region;
+    struct halo_pool_region globals;
+    struct chupa_datum_pool live;
+    struct volume rows[4];
+    unsigned char scratch[sizeof(rows)], wire[128];
+    assert(chupa_datum_init(&live, rows, sizeof(rows), 4, 8, 7));
+    assert(chupa_datum_new_at(&live, 0xaced0000) == 0xaced0000);
+    assert(chupa_datum_new_at(&live, 0xaced0003) == 0xaced0003);
+    rows[0].definition = UINT32_MAX;
+    rows[3].definition = 0x7fc00001;
+    rows[3].unused = 0xffff;
+    assert(halo_globals_region(&region, &globals, &live, scratch, sizeof(scratch)));
+    assert(chupa_state_init(&state, &region, 1));
+    size_t n = chupa_state_save(&state, wire, sizeof(wire));
+    assert(n == 60);
+    rows[0].definition = rows[3].definition = 0;
+    assert(chupa_state_restore(&state, wire, n));
+    assert(rows[0].definition == UINT32_MAX && rows[3].definition == 0x7fc00001 && !rows[3].unused);
+    /* Mutate a generation, preserving occupancy, length and both checksums. */
+    wire[16+20+2] ^= 1;
+    seal(wire+16, n-20);
+    seal(wire, n);
+    rows[0].definition = 123;
+    assert(!chupa_state_restore(&state, wire, n) && rows[0].definition == 123);
+}
+
 int main(void)
 {
+    test_globals();
     static struct fixture a, b;
     static unsigned char wire[65536], again[65536], image[IMAGE];
     open_map(&a);

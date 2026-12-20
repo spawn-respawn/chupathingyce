@@ -77,6 +77,47 @@ void halo_pool_publish(void *context)
     r->live->records = rows;
 }
 
+/* Script globals use the same four-byte projection as definitions but
+ * every bit pattern is meaningful, including NONE, NaN and signed zero. */
+static int global_encode(unsigned char *out, const unsigned char *in)
+{
+    return chupa_schema_encode(&definitions, out, in);
+}
+
+static int global_decode(unsigned char *out, const unsigned char *in)
+{
+    return chupa_schema_decode(&definitions, out, in);
+}
+
+static const struct chupa_datum_codec global_codec = {0x31475348, 4, 8, global_encode, global_decode};
+
+static int globals_stage(void *context, const unsigned char *in, size_t bytes)
+{
+    struct halo_pool_region *r = context;
+    const struct chupa_datum_pool *live = r->live, *candidate = &r->candidate;
+    /* Designators index the map's fixed global slots. A valid DPM1 pool
+     * with a different slot set would silently retarget suspended calls. */
+    if (!pool_stage(r, in, bytes) || candidate->live != live->live || candidate->end != live->end ||
+        candidate->next != live->next || candidate->cursor != live->cursor) return 0;
+    for (unsigned i = 0; i < live->end; ++i) {
+        size_t offset = i * live->stride;
+        if (memcmp(candidate->records+offset, live->records+offset, 2)) return 0;
+    }
+    return 1;
+}
+
+int halo_globals_region(struct chupa_region *region, struct halo_pool_region *globals,
+                        struct chupa_datum_pool *live, unsigned char *scratch, size_t bytes)
+{
+    if (!region || !globals || !live || !live->records || live->stride != global_codec.stride ||
+        live->records == scratch || !chupa_datum_init(&globals->candidate, scratch, bytes,
+            live->capacity, live->stride, 1)) return 0;
+    globals->live = live;
+    globals->codec = &global_codec;
+    *region = (struct chupa_region){global_codec.schema, 1, globals, pool_save, globals_stage, halo_pool_publish};
+    return 1;
+}
+
 /* Widgets own disjoint, singly linked chains. Only migrated child pools can
  * be checked here; object roots, flags, antennas and glow remain external. */
 int halo_pool_links_valid(const void *context)

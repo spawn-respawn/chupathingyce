@@ -258,16 +258,20 @@ static void logical_checkpoint(void)
     memcpy(root, &head, 4);
     chupa_clock_commit(&(struct chupa_sim_clock){.initialized=1, .local_time=17, .server_time=18});
     if (chupa_datum_new(&chupa_device_groups()->pool) == UINT32_MAX) exit(153);
+    unsigned char *global = datum_get(halo_map_arrays[HALO_GLOBALS].live, (int32_t)0xaced0000u);
+    if (!global) exit(158);
+    unsigned char initial = global[4];
+    global[4] ^= 1;
     size_t bytes = halo_simulation_save(snapshot, capacity);
     if (!bytes || !halo_simulation_restore(base, baseline) || game_time_get() != 120 ||
-        chupa_datum_get(chupa_widgets(), head)) exit(154);
+        global[4] != initial || chupa_datum_get(chupa_widgets(), head)) exit(154);
 
     stale_root(snapshot, bytes, head);
     if (halo_simulation_restore(snapshot, bytes) || object_digest() != digest ||
         halo_simulation_save(check, capacity) != baseline || memcmp(check, base, baseline)) exit(155);
     stale_root(snapshot, bytes, head ^ 0x10000u);
     relocate_objects();
-    if (!halo_simulation_restore(snapshot, bytes) || game_time_get() != 17 ||
+    if (!halo_simulation_restore(snapshot, bytes) || game_time_get() != 17 || global[4] == initial ||
         !chupa_datum_get(chupa_widgets(), head) || !chupa_datum_get(chupa_light_volumes(), volume) ||
         halo_simulation_save(check, capacity) != bytes || memcmp(snapshot, check, bytes)) exit(156);
     if (!halo_simulation_restore(base, baseline) || object_digest() != digest || map_digest() != external ||
