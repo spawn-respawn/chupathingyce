@@ -624,6 +624,38 @@ static struct profile_section effects_update_section = {"effects_update", NONE, 
 
 /* ---------- public code */
 
+#ifdef CHUPA_SHELL
+int halo_effect_links_valid(const struct chupa_datum_pool *pools)
+{
+	const struct chupa_datum_pool *effects = pools + HALO_EFFECTS;
+	const struct chupa_datum_pool *locations = pools + HALO_LOCATIONS;
+	byte seen[HALO_PORT_MAXIMUM_EFFECT_LOCATIONS] = {0};
+	unsigned total = 0;
+	for (unsigned i = 0; i < effects->end; ++i)
+	{
+		const struct effect_datum *effect = (const void *)(effects->records + i*effects->stride);
+		if (!effect->header.identifier) continue;
+		/* Never import or persist executable addresses or opaque contexts. */
+		if (effect->impulse_field.translational_function || effect->impulse_field.angular_function ||
+			effect->impulse_field.user_data) return 0;
+		for (unsigned j = 0; j < NUMBEROF(effect->location_datum_indices); ++j)
+		{
+			long id = effect->location_datum_indices[j];
+			while (id != NONE)
+			{
+				const struct effect_location_datum *location = chupa_datum_get(locations, id);
+				unsigned slot = chupa_entity_slot(id);
+				if (!location || seen[slot]) return 0;
+				seen[slot] = 1;
+				++total;
+				id = location->next_instance_location_index;
+			}
+		}
+	}
+	return total == locations->live;
+}
+#endif
+
 void effects_initialize(
 	void)
 {
@@ -636,14 +668,14 @@ void effects_initialize(
 	(an event's 21st particles on) were the next effect's identifier and
 	definition, and a deleted effect could come back with its freed
 	locations */
-	effect_data = game_state_data_new("effect", HALO_PORT_MAXIMUM_EFFECTS, sizeof(struct effect_datum));
+	effect_data = game_state_owned_data_new(HALO_EFFECTS, "effect", HALO_PORT_MAXIMUM_EFFECTS, sizeof(struct effect_datum));
 #else
-	effect_data = game_state_data_new("effect", HALO_PORT_MAXIMUM_EFFECTS, 0xFC);
+	effect_data = game_state_owned_data_new(HALO_EFFECTS, "effect", HALO_PORT_MAXIMUM_EFFECTS, 0xFC);
 #endif
-	effect_location_data = game_state_data_new("effect location", HALO_PORT_MAXIMUM_EFFECT_LOCATIONS, 0x3C);
+	effect_location_data = game_state_owned_data_new(HALO_LOCATIONS, "effect location", HALO_PORT_MAXIMUM_EFFECT_LOCATIONS, 0x3C);
 #else
-	effect_data = game_state_data_new("effect", 0x100, 0xFC);
-	effect_location_data = game_state_data_new("effect location", 0x200, 0x3C);
+	effect_data = game_state_owned_data_new(HALO_EFFECTS, "effect", 0x100, 0xFC);
+	effect_location_data = game_state_owned_data_new(HALO_LOCATIONS, "effect location", 0x200, 0x3C);
 #endif
 	if (!effect_data || !effect_location_data)
 		error(_error_immediate, "couldn't allocate effect globals");
