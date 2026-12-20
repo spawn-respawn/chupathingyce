@@ -1,6 +1,7 @@
 /* Only the replay test redirects game_time.c's end-of-tick call here.
  * Use the actual macOS game's public ABI, file I/O and image validation. */
 #include "../../games/halo_chupa/simulation_clock.h"
+#include "../../games/halo_chupa/script_frames.h"
 #include "../../games/halo_chupa/live_objects.h"
 #include "../../games/halo_chupa/map_arrays.h"
 #include "../../engine/serialization/crc32.h"
@@ -12,6 +13,8 @@
 
 extern void determinism_check_tick_end(void);
 extern unsigned char determinism_check_replaying(void);
+extern int32_t determinism_check_ticks_done(void);
+extern unsigned char main_menu_is_active(void);
 extern int game_time_get(void);
 extern int32_t datum_new(struct data_array *array);
 extern void datum_delete(struct data_array *array, int32_t id);
@@ -280,10 +283,35 @@ static void logical_checkpoint(void)
     object_list_add(list, object);
     object_list_add(list, 0x12340009); /* a historical object, not a strong link */
     if (object_list_get_first(list, &ref) != 0x12340009 || ref == -1) exit(161);
+    /* Suspend a two-frame call in the actual thread array. Its result
+     * targets a global, so neither address may refer to staging storage. */
+    struct data_array *threads = halo_map_arrays[HALO_THREADS].live;
+    int32_t thread_id = datum_new(threads);
+    if (thread_id == -1) exit(164);
+    unsigned char *thread = datum_get(threads, thread_id);
+    unsigned char *frame = thread+HS_STACK, *leaf = frame+HS_FRAME;
+    unsigned char *result = global+4;
+    memcpy(thread+HS_TOP, &leaf, sizeof(leaf));
+    memcpy(frame+HS_DEST, &result, sizeof(result));
+    memcpy(leaf+HS_PREVIOUS, &frame, sizeof(frame));
+    leaf[HS_SIZE] = 4;
+    memcpy(leaf+HS_DATA, &list, 4);
     size_t bytes = halo_simulation_save(snapshot, capacity);
     if (!bytes || !halo_simulation_restore(base, baseline) || game_time_get() != 120 ||
         global[4] != initial || chupa_datum_get(chupa_widgets(), head)) exit(154);
 
+    /* A result offset inside the frame header is not a writable value. */
+    size_t length;
+    unsigned char *region = find_region(snapshot, bytes, HALO_THREADS_REGION, &length);
+    if (length < 46) exit(165);
+    uint32_t destination, invalid = HS_STACK;
+    memcpy(&destination, region+36, 4);
+    memcpy(region+36, &invalid, 4);
+    stamp(snapshot, bytes);
+    if (halo_simulation_restore(snapshot, bytes) || halo_simulation_save(check, capacity) != baseline ||
+        memcmp(check, base, baseline)) exit(166);
+    memcpy(region+36, &destination, 4);
+    stamp(snapshot, bytes);
     stale_handle(snapshot, bytes, &halo_reference_codec, ref);
     if (halo_simulation_restore(snapshot, bytes) || halo_simulation_save(check, capacity) != baseline ||
         memcmp(check, base, baseline)) exit(162);
@@ -296,6 +324,9 @@ static void logical_checkpoint(void)
     if (!halo_simulation_restore(snapshot, bytes) || game_time_get() != 17 || global[4] == initial ||
         !chupa_datum_get(chupa_widgets(), head) || !chupa_datum_get(chupa_light_volumes(), volume) ||
         halo_simulation_save(check, capacity) != bytes || memcmp(snapshot, check, bytes)) exit(156);
+    if (datum_get(threads, thread_id) != thread || memcmp(thread+HS_TOP, &leaf, sizeof(leaf)) ||
+        memcmp(frame+HS_DEST, &result, sizeof(result)) || memcmp(leaf+HS_PREVIOUS, &frame, sizeof(frame)) ||
+        memcmp(leaf+HS_DATA, &list, 4)) exit(167);
     if (object_list_get_first(list, &ref) != 0x12340009 ||
         object_list_get_next(list, &ref) != object || ref != -1) exit(163);
     if (!halo_simulation_restore(base, baseline) || object_digest() != digest || map_digest() != external ||
@@ -310,7 +341,10 @@ static void logical_checkpoint(void)
 void clock_replay_tick(void)
 {
     static int tested;
-    if (!tested && determinism_check_replaying() && game_time_get() == 120) {
+    /* The menu runs its own clock and can reach 120 during a slow load.
+     * Match the determinism recorder's started/non-menu gate. */
+    if (!tested && determinism_check_replaying() && determinism_check_ticks_done() >= 0 &&
+        !main_menu_is_active() && game_time_get() == 120) {
         if (getenv("CHUPA_LOGICAL_ONLY")) {
             tested = 1;
             logical_checkpoint();

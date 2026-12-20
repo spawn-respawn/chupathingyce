@@ -33,7 +33,8 @@ int halo_simulation_pools_restore(const unsigned char *in, size_t bytes);
 int halo_globals_region(struct chupa_region *region, struct halo_pool_region *globals,
                         struct chupa_datum_pool *live, unsigned char *scratch, size_t bytes);
 
-/* Coordinated CST1 checkpoint: four pools, globals, lists, CLK1 and HOB1. Same map and
+/* Coordinated CST1 checkpoint: four pools, globals, lists, threads, CLK1 and HOB1.
+ * Same map and
  * matching external state required; not a complete campaign save. */
 size_t halo_simulation_save(unsigned char *out, size_t capacity);
 int halo_simulation_restore(const unsigned char *in, size_t bytes);

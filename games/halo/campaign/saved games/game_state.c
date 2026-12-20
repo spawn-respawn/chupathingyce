@@ -504,6 +504,9 @@ static int logical_clock_stage(void *context, const unsigned char *in, size_t by
 	return bytes == CHUPA_CLOCK_BYTES && !memcmp(in+4, "CLK1", 4) && clock_stage(context, in, bytes);
 }
 
+#include "script_frames.h"
+static byte staged_threads[256][HS_ROW];
+
 /* A native map array has a game-side descriptor, not just a datum pool.
  * Bind a temporary view and publish its allocator counters with its rows. */
 struct map_region
@@ -537,33 +540,59 @@ static void map_publish(void *context)
 	array->next_identifier = pool->next;
 }
 
-static int map_bind(struct chupa_region *region, struct map_region *r, enum halo_map_id id,
-	const struct chupa_datum_codec *codec, byte *scratch, size_t bytes)
+static int map_view(struct map_region *r, enum halo_map_id id, unsigned stride, byte *scratch, size_t bytes)
 {
 	const struct halo_map_array *binding = &halo_map_arrays[id];
 	struct data_array *a = binding->live;
-	if (!a || !a->valid || a->size != codec->stride || a->maximum_count != binding->count ||
-		!chupa_datum_init(&r->candidate, scratch, bytes, binding->count, codec->stride, 1)) return 0;
+	if (!a || !a->valid || a->size != stride || a->maximum_count != binding->count ||
+		!chupa_datum_init(&r->candidate, scratch, bytes, binding->count, stride, 1)) return 0;
 	r->array = a;
-	r->codec = codec;
 	r->live = (struct chupa_datum_pool){(byte *)(a+1), a->size, a->maximum_count,
 		a->first_free_absolute_index, a->count, a->actual_count, a->next_identifier};
+	return 1;
+}
+
+static int map_bind(struct chupa_region *region, struct map_region *r, enum halo_map_id id,
+	const struct chupa_datum_codec *codec, byte *scratch, size_t bytes)
+{
+	if (!map_view(r, id, codec->stride, scratch, bytes)) return 0;
+	r->codec = codec;
 	*region = (struct chupa_region){codec->schema, 1, r, map_save, map_stage, map_publish};
 	return 1;
 }
 
-enum { REGION_CLOCK = HALO_POOL_COUNT, REGION_GLOBALS, REGION_LISTS, REGION_REFS, REGION_OBJECTS, REGION_COUNT };
+enum { REGION_CLOCK = HALO_POOL_COUNT, REGION_GLOBALS, REGION_LISTS, REGION_REFS, REGION_THREADS, REGION_OBJECTS, REGION_COUNT };
 
 struct simulation_checkpoint
 {
 	struct chupa_state state;
 	struct chupa_region regions[REGION_COUNT];
-	struct map_region lists, refs;
+	struct map_region lists, refs, threads;
 	struct chupa_datum_pool globals;
 	struct halo_pool_region global_region;
 	struct chupa_sim_clock clock;
 	struct halo_object_candidate objects;
 };
+
+static size_t threads_save(void *context, byte *out, size_t capacity)
+{
+	struct simulation_checkpoint *c = context;
+	return halo_threads_save(&c->threads.live, &c->globals, out, capacity);
+}
+
+static int threads_stage(void *context, const byte *in, size_t bytes)
+{
+	struct simulation_checkpoint *c = context;
+	/* Global slots are fixed and validated before threads. Rebind to the
+	 * final live addresses, never to the staged global values. */
+	return halo_threads_stage(&c->threads.live, &c->globals, &c->threads.candidate, in, bytes);
+}
+
+static void threads_publish(void *context)
+{
+	struct simulation_checkpoint *c = context;
+	map_publish(&c->threads);
+}
 
 static int checkpoint_links_valid(const void *context)
 {
@@ -592,6 +621,10 @@ static int simulation_bind(struct simulation_checkpoint *checkpoint)
 			&halo_list_codec, staged_lists, sizeof(staged_lists)) ||
 		!map_bind(&regions[REGION_REFS], &checkpoint->refs, HALO_REFERENCES,
 			&halo_reference_codec, staged_refs, sizeof(staged_refs))) return 0;
+	if (!map_view(&checkpoint->threads, HALO_THREADS, HS_ROW, staged_threads[0], sizeof(staged_threads)) ||
+		!halo_threads_idle(checkpoint->threads.array)) return 0;
+	regions[REGION_THREADS] = (struct chupa_region){HALO_THREADS_REGION, 1, checkpoint,
+		threads_save, threads_stage, threads_publish};
 	/* Registry stages in registration order even for reordered wire records.
 	 * Object roots must resolve against the incoming widgets, never live ones. */
 	checkpoint->objects.widgets = &pools[HALO_WIDGETS].candidate;
@@ -624,9 +657,6 @@ static int image_pool_stage(void *context, const unsigned char *in, size_t bytes
 /* The legacy container supplies the candidate rows until publication.
  * Keep guest addresses in its descriptors and native rows inline in Chupa.
  * Only the occupied records and allocator state belong to this snapshot. */
-#include "script_frames.h"
-static byte staged_threads[256][HS_ROW];
-
 static int script_rows(struct data_array const *source, unsigned globals_count, int save)
 {
 	struct halo_map_array const *threads = &halo_map_arrays[HALO_THREADS];

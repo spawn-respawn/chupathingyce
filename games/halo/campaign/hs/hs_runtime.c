@@ -792,12 +792,24 @@ demand, and a console's header gives the empty one) */
 
 #ifdef CHUPA_SHELL
 #include "script_frames.h"
+
+int halo_threads_idle(const struct data_array *threads)
+{
+	/* MCC can swap in a different, extended stack array. Never checkpoint
+	 * the dormant CE threads as though they were executing that map. */
+	return hs_thread_data == threads && hs_runtime_globals.initialized &&
+		hs_runtime_globals.executing_thread_index == NONE;
+}
+
 typedef char script_frame_schema_check[
 	sizeof(struct hs_stack_frame) == HS_FRAME && sizeof(struct hs_thread_datum) == HS_ROW &&
 	offsetof(struct hs_stack_frame, previous) == HS_PREVIOUS &&
 	offsetof(struct hs_stack_frame, expression_index) == HS_EXPRESSION &&
 	offsetof(struct hs_stack_frame, result) == HS_DEST &&
 	offsetof(struct hs_stack_frame, size) == HS_SIZE && offsetof(struct hs_stack_frame, data) == HS_DATA &&
+	offsetof(struct hs_thread_datum, type) == 2 && offsetof(struct hs_thread_datum, flags) == 3 &&
+	offsetof(struct hs_thread_datum, script_index) == 4 && offsetof(struct hs_thread_datum, sleep_until) == 8 &&
+	offsetof(struct hs_thread_datum, previous_sleep_until) == 12 &&
 	offsetof(struct hs_thread_datum, stack) == HS_TOP && offsetof(struct hs_thread_datum, result) == HS_RESULT &&
 	offsetof(struct hs_thread_datum, stack_data) == HS_STACK && HS_THREAD_STACK_SIZE == HS_STACK_BYTES &&
 	sizeof(struct hs_global_datum) == 8 && offsetof(struct hs_global_datum, value) == 4 ? 1 : -1];
@@ -2785,8 +2797,15 @@ void hs_evaluate_debug_string(
 	struct hs_thread_datum *thread = hs_thread_get(thread_index);
 	long *expression_index = hs_stack_allocate(thread_index, sizeof(long));
 	long *argument_count = hs_stack_allocate(thread_index, sizeof(long));
+#ifdef CHUPA_SHELL
+	/* Keep the established slot charge, but persist script values rather
+	 * than translated host pointers across calls to this evaluator. */
+	byte *arguments = hs_stack_allocate(thread_index,
+		MAXIMUM_HS_DEBUG_STRING_ARGUMENTS*sizeof(char const *));
+#else
 	char const **arguments = hs_stack_allocate(thread_index,
 		MAXIMUM_HS_DEBUG_STRING_ARGUMENTS*sizeof(char const *));
+#endif
 
 	match_assert("c:\\halo\\source\\hs\\hs_library_internal_runtime.h", 0x304,
 		(function_index>=_hs_function_debug_string__first) &&
@@ -2805,13 +2824,22 @@ void hs_evaluate_debug_string(
 			MAXIMUM_HS_DEBUG_STRING_ARGUMENTS*sizeof(char const *));
 	}
 
+#ifdef CHUPA_SHELL
+	if ((unsigned long)*argument_count > MAXIMUM_HS_DEBUG_STRING_ARGUMENTS)
+	{
+		hs_return(thread_index, NONE);
+		return;
+	}
+#endif
 	if (*expression_index!=NONE && *argument_count<MAXIMUM_HS_DEBUG_STRING_ARGUMENTS)
 	{
 		long argument;
 
 		hs_evaluate(thread_index, *expression_index, &argument);
 		*expression_index = hs_syntax_get(*expression_index)->next_node_index;
-#ifdef HALO_ADDRESS_TRANSLATED
+#ifdef CHUPA_SHELL
+		memcpy(arguments + *argument_count*sizeof(char const *), &argument, sizeof(argument));
+#elif defined(HALO_ADDRESS_TRANSLATED)
 		arguments[*argument_count] = xbox_pointer(argument);
 #else
 		arguments[*argument_count] = (char const *)argument;
@@ -2841,7 +2869,20 @@ void hs_evaluate_debug_string(
 		}
 
 		if (procedure)
+		{
+#ifdef CHUPA_SHELL
+			char const *resolved[MAXIMUM_HS_DEBUG_STRING_ARGUMENTS];
+			for (long i = 0; i < *argument_count; ++i)
+			{
+				long value;
+				memcpy(&value, arguments + i*sizeof(char const *), sizeof(value));
+				resolved[i] = xbox_pointer(value);
+			}
+			procedure(*argument_count, resolved);
+#else
 			procedure(*argument_count, arguments);
+#endif
+		}
 
 		hs_return(thread_index, NONE);
 	}
