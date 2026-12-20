@@ -10,11 +10,11 @@ from tools.harness import build, read, run, structure, enum_with, function
 @pytest.fixture(scope="module")
 def thread_tool(tmp_path_factory):
     runtime = read("games/halo/campaign/hs/hs_runtime.c")
-    # port: (the stack's size first: our hs_thread_datum is sized by it)
-    types = enum_with(runtime, "HS_THREAD_STACK_SIZE =")
-    types += "\n" + "\n".join(structure(runtime, name) for name in ("hs_stack_frame", "hs_thread_datum"))
-    types += "\n" + structure(read("source/memory/data.h"), "data_array")
-    types += "\n" + enum_with(runtime, "_hs_thread_type_script =")
+    storage = read("games/halo/campaign/hs/hs_thread_storage.h")
+    types = "\n".join((enum_with(storage, "HS_THREAD_STACK_SIZE ="),
+                       structure(storage, "hs_stack_frame"), structure(storage, "hs_thread_datum"),
+                       structure(read("source/memory/data.h"), "data_array"),
+                       enum_with(storage, "_hs_thread_type_script =")))
     types += "\n" + enum_with(runtime, "_hs_thread_in_function_call_bit =")
     checkpoint = read("games/halo/compatibility/mcc_checkpoint.c")
     definitions = "\n".join(line for line in checkpoint.splitlines() if line.startswith("#define MCC_CHECKPOINT_"))

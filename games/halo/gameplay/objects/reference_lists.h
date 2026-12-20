@@ -10,6 +10,7 @@ file has inline function assertions.
 
 /* ---------- headers */
 
+#include "memory/data.h"
 #include "game_state.h"
 
 /* ---------- constants */
