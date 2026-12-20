@@ -44,6 +44,7 @@ def relink(output, *, clock=False, probe=False):
                      'games/halo/campaign/hs/hs_runtime.o',
                      'games/halo/effects/effects.o',
                      'games/halo/effects/particles.o',
+                     'games/halo/effects/contrails.o',
                      'games/halo/campaign/hs/object_lists.o']
         if not clock:
             providers.append('source/memory/data.o')
