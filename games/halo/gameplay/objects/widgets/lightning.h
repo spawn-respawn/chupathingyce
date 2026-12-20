@@ -16,10 +16,7 @@ header included in hcex build.
 
 /* ---------- constants */
 
-/* ---------- macros */
-
-#define lightning_get(lightning_index) \
-	((struct lightning_datum *)datum_get(lightning_globals.lightning_data, (lightning_index)))
+enum { MAXIMUM_LIGHTNINGS = 256 };
 
 /* ---------- structures */
 

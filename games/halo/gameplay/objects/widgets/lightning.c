@@ -165,12 +165,36 @@ static void lightning_offset_marker_position(
 
 static struct lightning_globals lightning_globals = {0};
 
+#ifdef CHUPA_SHELL
+#include "simulation_pools.h"
+static struct chupa_datum_pool lightnings;
+static struct lightning_datum lightning_rows[MAXIMUM_LIGHTNINGS];
+typedef char lightning_definition_offset_check[offsetof(struct lightning_datum, definition_index) == 4 ? 1 : -1];
+
+struct chupa_datum_pool *chupa_lightnings(void)
+{
+	return &lightnings;
+}
+
+struct data_array *chupa_lightning_slot(void)
+{
+	return lightning_globals.lightning_data;
+}
+
+static struct lightning_datum *lightning_get(long index)
+{
+	return chupa_datum_get(&lightnings, (uint32_t)index);
+}
+#else
+#define lightning_get(index) ((struct lightning_datum *)datum_get(lightning_globals.lightning_data, (index)))
+#endif
+
 /* ---------- public code */
 
 void lightnings_initialize(
 	void)
 {
-	lightning_globals.lightning_data = game_state_data_new("lightnings", 256, 8);
+	lightning_globals.lightning_data = game_state_data_new("lightnings", MAXIMUM_LIGHTNINGS, sizeof(struct lightning_datum));
 	match_assert("c:\\halo\\SOURCE\\objects\\widgets\\lightning.c", 50, lightning_globals.lightning_data);
 
 	return;
@@ -186,7 +210,14 @@ void lightnings_initialize_for_new_map(
 	void)
 {
 	if (lightning_globals.lightning_data)
+	{
 		data_make_valid(lightning_globals.lightning_data);
+#ifdef CHUPA_SHELL
+		if (!chupa_datum_init(&lightnings, lightning_rows, sizeof(lightning_rows),
+			MAXIMUM_LIGHTNINGS, sizeof(lightning_rows[0]), lightning_globals.lightning_data->next_identifier))
+			system_exit(-1);
+#endif
+	}
 
 	return;
 }
@@ -195,7 +226,12 @@ void lightnings_dispose_from_old_map(
 	void)
 {
 	if (lightning_globals.lightning_data)
+	{
+#ifdef CHUPA_SHELL
+		chupa_datum_reset(&lightnings, 0);
+#endif
 		data_make_invalid(lightning_globals.lightning_data);
+	}
 
 	return;
 }
@@ -203,7 +239,11 @@ void lightnings_dispose_from_old_map(
 long lightning_new(
 	long definition_index)
 {
+#ifdef CHUPA_SHELL
+	long lightning_index = (int32_t)chupa_datum_new(&lightnings);
+#else
 	long lightning_index = datum_new(lightning_globals.lightning_data);
+#endif
 
 	if (lightning_index != NONE)
 		lightning_get(lightning_index)->definition_index = definition_index;
@@ -215,7 +255,13 @@ void lightning_delete(
 	long lightning_index)
 {
 	if (lightning_index != NONE)
+	{
+#ifdef CHUPA_SHELL
+		chupa_datum_delete(&lightnings, (uint32_t)lightning_index);
+#else
 		datum_delete(lightning_globals.lightning_data, lightning_index);
+#endif
+	}
 
 	return;
 }
