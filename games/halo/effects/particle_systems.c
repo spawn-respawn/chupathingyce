@@ -212,8 +212,8 @@ struct data_array *system_particles;
 void particle_systems_initialize(
 	void)
 {
-	particle_systems = game_state_data_new("particle systems", MAXIMUM_PARTICLE_SYSTEMS, PARTICLE_SYSTEM_DATUM_SIZE);
-	system_particles = game_state_data_new("particle system particles", MAXIMUM_SYSTEM_PARTICLES, SYSTEM_PARTICLE_DATUM_SIZE);
+	particle_systems = game_state_owned_data_new(HALO_PARTICLE_SYSTEMS, "particle systems", MAXIMUM_PARTICLE_SYSTEMS, PARTICLE_SYSTEM_DATUM_SIZE);
+	system_particles = game_state_owned_data_new(HALO_SYSTEM_PARTICLES, "particle system particles", MAXIMUM_SYSTEM_PARTICLES, SYSTEM_PARTICLE_DATUM_SIZE);
 
 	return;
 }
