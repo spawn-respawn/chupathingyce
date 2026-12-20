@@ -208,11 +208,11 @@ void contrails_initialize(
 {
 #ifndef HALO_XBOX_CONSOLE
 	/* the native builds' larger contrail pools (halo_port_capacity.h) */
-	contrail_data = game_state_data_new("contrail", HALO_PORT_MAXIMUM_CONTRAILS, 0x44);
-	contrail_point_data = game_state_data_new("contrail point", MAXIMUM_CONTRAIL_POINTS, 0x38);
+	contrail_data = game_state_owned_data_new(HALO_CONTRAILS, "contrail", HALO_PORT_MAXIMUM_CONTRAILS, 0x44);
+	contrail_point_data = game_state_owned_data_new(HALO_CONTRAIL_POINTS, "contrail point", MAXIMUM_CONTRAIL_POINTS, 0x38);
 #else
-	contrail_data = game_state_data_new("contrail", 256, 0x44);
-	contrail_point_data = game_state_data_new("contrail point", 1024, 0x38);
+	contrail_data = game_state_owned_data_new(HALO_CONTRAILS, "contrail", 256, 0x44);
+	contrail_point_data = game_state_owned_data_new(HALO_CONTRAIL_POINTS, "contrail point", 1024, 0x38);
 #endif
 	if (contrail_data && contrail_point_data)
 		return;
