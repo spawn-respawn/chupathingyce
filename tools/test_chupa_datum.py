@@ -49,6 +49,7 @@ def relink(output, *, clock=False, probe=False):
                      'games/halo/effects/decals.o',
                      'games/halo/gameplay/objects/widgets/flags.o',
                      'games/halo/gameplay/objects/widgets/antenna.o',
+                     'games/halo/gameplay/objects/widgets/glow.o',
                      'games/halo/campaign/hs/object_lists.o']
         if not clock:
             providers.append('source/memory/data.o')

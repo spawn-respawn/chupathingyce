@@ -93,6 +93,43 @@ static uint32_t map_digest(void)
     return crc;
 }
 
+/* Exercise the LP64 glow projection even on a map with no live glows.
+ * The following file restore discards these test allocations. */
+static void probe_glow(void)
+{
+    struct chupa_datum_pool pools[HALO_MAP_COUNT] = {0};
+    struct data_array *g = halo_map_arrays[HALO_GLOWS].live;
+    struct data_array *p = halo_map_arrays[HALO_GLOW_PARTICLES].live;
+    int32_t root = datum_new(g), first = datum_new(p), last = datum_new(p);
+    if (root == -1 || first == -1 || last == -1) exit(122);
+    unsigned char *glow = datum_get(g, root), *a = datum_get(p, first), *b = datum_get(p, last);
+    for (int i = HALO_GLOWS; i <= HALO_GLOW_PARTICLES; ++i) {
+        struct halo_map_array *binding = &halo_map_arrays[i];
+        unsigned char *data = (void *)binding->live;
+        pools[i].records = data + HALO_DATUM_HEADER;
+        pools[i].stride = binding->stride;
+        pools[i].capacity = binding->count;
+        memcpy(&pools[i].end, data+HALO_DATUM_COUNTS+2, 2);
+        memcpy(&pools[i].live, data+HALO_DATUM_COUNTS+4, 2);
+    }
+    if (pools[HALO_GLOWS].stride != 616 || pools[HALO_GLOW_PARTICLES].stride != 112) exit(123);
+    memcpy(a+4, &first, 4);
+    memcpy(b+4, &last, 4);
+    memcpy(glow+592, &a, 8);
+    memcpy(glow+600, &b, 8);
+    memcpy(a+96, &b, 8);
+    memcpy(b+104, &a, 8);
+    if (!halo_glow_links_valid(pools, 1) || !halo_glow_links_valid(pools, 0)) exit(124);
+    memcpy(b+96, glow+592, 8);
+    if (halo_glow_links_valid(pools, 0)) exit(125);
+    memset(b+96, 0, 8);
+    b[106] ^= 1;
+    if (halo_glow_links_valid(pools, 0)) exit(126);
+    b[106] ^= 1;
+    halo_glow_rebind();
+    if (memcmp(glow+592, &a, 8) || memcmp(a+96, &b, 8) || memcmp(b+104, &a, 8)) exit(127);
+}
+
 void clock_replay_tick(void)
 {
     static int tested;
@@ -156,6 +193,7 @@ void clock_replay_tick(void)
         int32_t old = datum_new(actors), other = datum_new(actors);
         if (old == -1 || other == -1 || !halo_map_owns(datum_get(actors, other))) exit(121);
         datum_delete(actors, old);
+        probe_glow();
         relocate_objects();
         if (!game_state_read_from_file()) exit(93);
         if (object_digest() != digest || map_digest() != map_crc) exit(117);

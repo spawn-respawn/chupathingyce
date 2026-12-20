@@ -521,7 +521,7 @@ static boolean game_state_capture_native(void)
 			captured[id] = (struct chupa_datum_pool){(byte *)(array + 1), array->size, array->maximum_count,
 				array->first_free_absolute_index, array->count, array->actual_count, array->next_identifier};
 	}
-	if (!halo_effect_links_valid(captured)) return FALSE;
+	if (!halo_effect_links_valid(captured) || !halo_glow_links_valid(captured, 1)) return FALSE;
 	if (!script_rows(halo_map_arrays[HALO_THREADS].live, hs_global_data->count, 1)) return FALSE;
 	for (int i = 0; i < HALO_POOL_COUNT; ++i)
 		if (!halo_pool_capture(pools[i].live, pools[i].codec, pool_slots[i], pool_image_size(i)))
@@ -1275,6 +1275,7 @@ boolean game_state_image_accept(
 		native.validation_context = pools;
 		if (owned_count != HALO_MAP_COUNT || !halo_actor_links_valid(incoming_pools) ||
 			!halo_list_links_valid(incoming_pools) || !halo_effect_links_valid(incoming_pools) ||
+			!halo_glow_links_valid(incoming_pools, 0) ||
 			!script_rows(game_state_image_pointer(image, halo_map_arrays[HALO_THREADS].image),
 				incoming_pools[HALO_GLOBALS].end, 0) ||
 			!headers_registered || !blocks_registered ||
@@ -1319,6 +1320,7 @@ boolean game_state_image_accept(
 	halo_objects_publish_image();
 	for (int id = 0; id < HALO_MAP_COUNT; ++id)
 		map_array_copy(halo_map_arrays[id].live, halo_map_arrays[id].image);
+	halo_glow_rebind();
 #endif
 	error(_error_silent, "the saved game is taken");
 
