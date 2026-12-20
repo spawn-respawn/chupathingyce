@@ -34,8 +34,10 @@ typedef char widget_datum_size_assert[
 
 /* ---------- macros */
 
+#ifndef CHUPA_SHELL
 #define widget_get(widget_index) \
 	((struct widget_datum *)datum_get(widget_data, (widget_index)))
+#endif
 
 /* ---------- prototypes/WIDGETS.C */
 

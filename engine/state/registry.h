@@ -21,6 +21,10 @@ struct chupa_state {
     const struct chupa_region *regions;
     size_t count;
     int ready;
+    /* Optional cross-region checks, after all candidates decode and before
+     * any publication. Install after init. Must not mutate live state. */
+    int (*validate)(const void *context);
+    const void *validation_context;
 };
 
 struct chupa_region_view {

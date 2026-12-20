@@ -5,12 +5,15 @@
 #include <stdio.h>
 #include <time.h>
 
-enum { VOLUMES = 2048, BOLTS = 256, IMAGE = HALO_DATUM_HEADER + 8 * VOLUMES };
+enum { VOLUMES = 2048, BOLTS = 256, NODES = HALO_WIDGET_LIMIT, IMAGE = HALO_DATUM_HEADER + 8 * VOLUMES };
 struct volume { uint16_t generation, unused; uint32_t definition; };
+struct widget { uint16_t generation, type; uint32_t child, next; };
 struct fixture {
     struct device_group_store groups;
     struct volume volumes[VOLUMES], bolts[BOLTS];
-    struct chupa_datum_pool volume_pool, bolt_pool;
+    struct widget widgets[NODES];
+    unsigned char widget_stage[NODES * 12];
+    struct chupa_datum_pool volume_pool, bolt_pool, nodes;
     struct halo_pool_region pools[HALO_POOL_COUNT];
     struct chupa_region regions[HALO_POOL_COUNT];
     struct chupa_state state;
@@ -34,6 +37,11 @@ static void open_map(struct fixture *f)
     f->pools[HALO_LIGHTNINGS].codec = &halo_lightning_codec;
     assert(chupa_datum_init(&f->pools[HALO_LIGHTNINGS].candidate, f->bolt_stage, sizeof(f->bolt_stage),
                             BOLTS, 8, 1));
+    assert(chupa_datum_init(&f->nodes, f->widgets, sizeof(f->widgets), NODES, 12, 0xe977));
+    f->pools[HALO_WIDGETS].live = &f->nodes;
+    f->pools[HALO_WIDGETS].codec = &halo_widget_codec;
+    assert(chupa_datum_init(&f->pools[HALO_WIDGETS].candidate, f->widget_stage, sizeof(f->widget_stage),
+                            NODES, 12, 1));
     assert(halo_pool_regions(&f->state, f->regions, f->pools));
 }
 
@@ -46,7 +54,7 @@ static void seal(unsigned char *wire, size_t size)
 int main(void)
 {
     static struct fixture a, b;
-    static unsigned char wire[32768], again[32768], image[IMAGE];
+    static unsigned char wire[65536], again[65536], image[IMAGE];
     open_map(&a);
     open_map(&b);
     uint32_t group = chupa_datum_new(&a.groups.pool);
@@ -62,8 +70,16 @@ int main(void)
     uint32_t bolt = chupa_datum_new(&a.bolt_pool);
     assert(bolt == 0xe96c0000u);
     a.bolts[0].definition = 0x87654321;
+    uint32_t tail = chupa_datum_new(&a.nodes);
+    uint32_t head = chupa_datum_new(&a.nodes);
+    a.widgets[0].type = HALO_WIDGET_VOLUME;
+    a.widgets[0].child = first;
+    a.widgets[0].next = UINT32_MAX;
+    a.widgets[1].type = HALO_WIDGET_LIGHTNING;
+    a.widgets[1].child = bolt;
+    a.widgets[1].next = tail;
     size_t bytes = chupa_state_save(&a.state, wire, sizeof(wire));
-    assert(bytes == 44 + 24 + 10 + 24 + 16 + 24 + 8);
+    assert(bytes == 56 + 24 + 10 + 24 + 16 + 24 + 8 + 24 + 28);
     assert(!chupa_state_save(&a.state, again, bytes-1));
     assert(chupa_state_restore(&b.state, wire, bytes));
     assert(chupa_datum_get(&b.volume_pool, first) == &b.volumes[0]);
@@ -75,15 +91,31 @@ int main(void)
     assert(b.groups.rows[0].actual_value == 0.625f);
     assert(chupa_state_save(&b.state, again, sizeof(again)) == bytes && !memcmp(wire, again, bytes));
 
-    /* NONE in the last definition must fail after staging the first region. */
+    assert(chupa_datum_get(&b.nodes, head) == &b.widgets[1]);
+    assert(b.widgets[1].next == tail && b.widgets[0].child == first);
+
+    /* Corrupt only links, retaining valid inner and outer checksums. */
     b.groups.rows[0].actual_value = 1;
     b.volumes[2].definition = 7;
-    memset(wire+bytes-12, 0xff, 4);
-    size_t bolt_bytes = 24 + 8;
-    seal(wire+bytes-4-bolt_bytes, bolt_bytes);
-    seal(wire, bytes);
-    assert(!chupa_state_restore(&b.state, wire, bytes) && !chupa_state_publish(&b.state));
-    assert(b.groups.rows[0].actual_value == 1 && b.volumes[2].definition == 7);
+    size_t node_bytes = 24 + 28;
+    unsigned char *stream = wire+bytes-4-node_bytes;
+    const struct { unsigned offset; uint32_t value; } invalid[] = {
+        {30, head},                /* cycle */
+        {44, tail ^ 0x10000u},     /* stale next */
+        {40, bolt ^ 0x10000u},     /* stale child */
+        {26, hole},                /* deleted volume */
+        {40, UINT32_MAX}           /* no child */
+    };
+    for (unsigned i = 0; i < sizeof(invalid)/sizeof(invalid[0]); ++i) {
+        memcpy(wire, again, bytes);
+        for (unsigned j = 0; j < 4; ++j)
+            stream[invalid[i].offset+j] = (unsigned char)(invalid[i].value >> (8*j));
+        seal(stream, node_bytes);
+        seal(wire, bytes);
+        assert(!chupa_state_restore(&b.state, wire, bytes) && !chupa_state_publish(&b.state));
+        assert(b.groups.rows[0].actual_value == 1 && b.volumes[2].definition == 7);
+        assert(b.widgets[1].next == tail && b.widgets[1].child == bolt);
+    }
     memset(image, 0xa5, sizeof(image));
     assert(halo_pool_capture(&a.volume_pool, &halo_volume_codec, image, sizeof(image)));
     assert(image[52] == 0xa5 && !image[58] && !image[59] && !image[68]);
@@ -103,16 +135,34 @@ int main(void)
     for (unsigned i = 1; i < BOLTS; ++i)
         assert(chupa_datum_new(&a.bolt_pool) != UINT32_MAX);
     assert(chupa_datum_new(&a.bolt_pool) == UINT32_MAX);
+    /* A chain spanning the entire pool must validate without recursion. */
+    uint32_t previous = head;
+    for (unsigned i = 2; i < NODES; ++i) {
+        uint32_t id = chupa_datum_new(&a.nodes);
+        a.widgets[i].type = HALO_WIDGET_VOLUME;
+        a.widgets[i].child = chupa_datum_scan(&a.volume_pool, (int32_t)i, 1);
+        a.widgets[i].next = previous;
+        previous = id;
+    }
+    assert(chupa_datum_new(&a.nodes) == UINT32_MAX);
+    a.widgets[2].next = tail;
+    bytes = chupa_state_save(&a.state, wire, sizeof(wire));
+    assert(bytes && !chupa_state_restore(&b.state, wire, bytes)); /* shared tail */
+    a.widgets[2].next = head;
+    a.widgets[2].child = first;
+    bytes = chupa_state_save(&a.state, wire, sizeof(wire));
+    assert(bytes && !chupa_state_restore(&b.state, wire, bytes)); /* shared owner */
+    a.widgets[2].child = last;
     enum { ITERATIONS = 100 };
     clock_t start = clock();
     for (unsigned i = 0; i < ITERATIONS; ++i) {
         bytes = chupa_state_save(&a.state, wire, sizeof(wire));
-        assert(bytes == 44 + 72 + 10 * DEVICE_GROUP_CAPACITY + 8 * (VOLUMES + BOLTS));
+        assert(bytes == 56 + 96 + 10 * DEVICE_GROUP_CAPACITY + 8 * (VOLUMES + BOLTS) + 14 * NODES);
         assert(chupa_state_restore(&b.state, wire, bytes));
     }
     printf("full pools: live rows=%zu candidate rows=%zu wire=%zu save+restore=%.1f us CPU\n",
-           sizeof(a.groups.rows)+sizeof(a.volumes)+sizeof(a.bolts),
-           sizeof(a.group_stage)+sizeof(a.volume_stage)+sizeof(a.bolt_stage),
+           sizeof(a.groups.rows)+sizeof(a.volumes)+sizeof(a.bolts)+sizeof(a.widgets),
+           sizeof(a.group_stage)+sizeof(a.volume_stage)+sizeof(a.bolt_stage)+sizeof(a.widget_stage),
            bytes, 1e6*(clock()-start)/CLOCKS_PER_SEC/ITERATIONS);
     return 0;
 }

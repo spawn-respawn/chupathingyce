@@ -149,6 +149,39 @@ static struct widget_type_definition data_0030b2b0[NUMBER_OF_WIDGET_TYPES] =
 };
 struct data_array *widget_data;
 
+#ifdef CHUPA_SHELL
+#include "simulation_pools.h"
+static struct chupa_datum_pool widgets;
+static struct widget_datum widget_rows[MAXIMUM_WIDGETS_PER_MAP];
+typedef char widget_schema_check[
+	offsetof(struct widget_datum, type) == 2 &&
+	offsetof(struct widget_datum, type_datum_index) == 4 &&
+	offsetof(struct widget_datum, next_widget_index) == 8 &&
+	_widget_type_light_volume == HALO_WIDGET_VOLUME &&
+	_widget_type_lightning == HALO_WIDGET_LIGHTNING &&
+	NUMBER_OF_WIDGET_TYPES == HALO_WIDGET_TYPES &&
+	MAXIMUM_WIDGETS_PER_MAP <= HALO_WIDGET_LIMIT ? 1 : -1];
+
+struct chupa_datum_pool *chupa_widgets(void)
+{
+	return &widgets;
+}
+
+static struct widget_datum *widget_get(long index)
+{
+	return chupa_datum_get(&widgets, (uint32_t)index);
+}
+#endif
+
+static void widget_release(long index)
+{
+#ifdef CHUPA_SHELL
+	chupa_datum_delete(&widgets, (uint32_t)index);
+#else
+	datum_delete(widget_data, index);
+#endif
+}
+
 /* ---------- public code */
 
 short tag_group_to_widget_type(
@@ -204,6 +237,11 @@ void widgets_initialize_for_new_map(
 	short type;
 
 	data_make_valid(widget_data);
+#ifdef CHUPA_SHELL
+	if (!chupa_datum_init(&widgets, widget_rows, sizeof(widget_rows), MAXIMUM_WIDGETS_PER_MAP,
+		sizeof(widget_rows[0]), widget_data->next_identifier))
+		system_exit(-1);
+#endif
 	for (type = 0; type < NUMBER_OF_WIDGET_TYPES; type++)
 	{
 		struct widget_type_definition *type_definition = widget_type_definition_get(type);
@@ -227,6 +265,9 @@ void widgets_dispose_from_old_map(
 		if (type_definition->dispose_from_old_map)
 			type_definition->dispose_from_old_map();
 	}
+#ifdef CHUPA_SHELL
+	chupa_datum_reset(&widgets, 0);
+#endif
 	data_make_invalid(widget_data);
 
 	return;
@@ -270,7 +311,11 @@ void widgets_new(
 			if (type != NONE && widget_reference->type.index != NONE)
 			{
 				struct widget_type_definition *type_definition = widget_type_definition_get(type);
+#ifdef CHUPA_SHELL
+				long widget_index = (int32_t)chupa_datum_new(&widgets);
+#else
 				long widget_index = datum_new(widget_data);
+#endif
 
 				if (widget_index != NONE)
 				{
@@ -286,7 +331,7 @@ void widgets_new(
 							object->object.first_widget_index = widget_index;
 						}
 						else
-							datum_delete(widget_data, widget_index);
+							widget_release(widget_index);
 					}
 					else
 					{
@@ -325,7 +370,7 @@ void widgets_delete(
 				type_definition->delete_proc);
 			type_definition->delete_proc(widget->type_datum_index);
 		}
-		datum_delete(widget_data, widget_index);
+		widget_release(widget_index);
 		widget_index = next_widget_index;
 	}
 	object->object.first_widget_index = NONE;
