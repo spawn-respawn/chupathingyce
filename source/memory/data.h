@@ -10,6 +10,7 @@ header included in hcex build.
 
 /* ---------- headers */
 
+#include "cseries/cseries.h"
 #include "tag_files.h"
 
 /* ---------- constants */

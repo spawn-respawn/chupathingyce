@@ -301,13 +301,7 @@ extern boolean player_magnetism_flag;
 
 /* ---------- constants */
 
-enum
-{
-	_hs_thread_type_script = 0,
-	_hs_thread_type_global_initialize,
-	_hs_thread_type_console_command,
-	NUMBER_OF_HS_THREAD_TYPES,
-};
+#include "hs_thread_storage.h"
 
 enum
 {
@@ -319,18 +313,6 @@ enum
 enum
 {
 	MAXIMUM_HS_DEBUG_STRING_ARGUMENTS = 32
-};
-
-enum
-{
-#ifdef HALO_64BIT
-	/* doubled: stack frames hold two native pointers; and doubled again
-	for Halo PC's maps, whose scripts run deeper than the Xbox's (Halo
-	Kart's), which Halo PC's engine let them */
-	HS_THREAD_STACK_SIZE = 0x800
-#else
-	HS_THREAD_STACK_SIZE = 0x200
-#endif
 };
 
 /* port: the size of the text an inspector writes (hs_evaluate_inspect) */
@@ -455,15 +437,6 @@ struct hs_runtime_globals
 	short executing_thread_index;
 };
 
-struct hs_stack_frame
-{
-	struct hs_stack_frame *previous;
-	long expression_index;
-	void *result;
-	short size;
-	byte data[2];
-};
-
 struct hs_global_datum
 {
 	short identifier;
@@ -476,20 +449,7 @@ struct hs_global_datum
 #define HS_SCRIPT_WAIT_LOG_TICKS (2*60*30)
 #endif
 
-struct hs_thread_datum
-{
-	short identifier;
-	byte type;
-	byte flags;
-	long script_index;
-	long sleep_until;
-	long previous_sleep_until;
-	struct hs_stack_frame *stack;
-	long result;
-	/* sized by the limit the stack checks allow: with 0x200 here, a 64-bit
-	   script deeper than 0x200 bytes wrote over the next thread's datum */
-	byte stack_data[HS_THREAD_STACK_SIZE];
-};
+
 #ifndef HALO_64BIT
 
 typedef char hs_thread_datum_size_assert[
@@ -808,7 +768,6 @@ boolean debug_trigger_volumes;
 
 /* ---------- public code */
 
-#include "mcc_cache.h"
 #if !defined(HALO_MCC) || !HALO_MCC
 /* port: no MCC maps in this build (HALO_MCC): the native threads and
 evaluation, as before */
