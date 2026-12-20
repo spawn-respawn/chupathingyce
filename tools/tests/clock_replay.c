@@ -21,6 +21,10 @@ extern void light_volume_delete(int32_t index);
 extern int32_t lightning_new(int32_t definition);
 extern void lightning_delete(int32_t index);
 extern unsigned char widgets_need_lighting(int32_t index);
+extern int32_t object_list_new(void);
+extern void object_list_add(int32_t list, int32_t object);
+extern int32_t object_list_get_first(int32_t list, int32_t *ref);
+extern int32_t object_list_get_next(int32_t list, int32_t *ref);
 extern void game_state_save(void);
 extern unsigned char game_state_port_saved_game_valid(void);
 extern unsigned char game_state_read_from_file(void);
@@ -212,28 +216,36 @@ static void stamp(unsigned char *data, size_t size)
     memcpy(data+size-4, &crc, 4);
 }
 
-/* Make the incoming widget generation stale only with respect to the HOB1
- * root. Both the standalone DPM1 rows and the outer checksum remain valid. */
-static void stale_root(unsigned char *data, size_t size, uint32_t root)
+static unsigned char *find_region(unsigned char *data, size_t size, uint32_t schema, size_t *bytes)
 {
     for (size_t at = 4; at+16 <= size;) {
         uint32_t id, length;
         memcpy(&id, data+at, 4);
         memcpy(&length, data+at+8, 4);
         if (length > size-at-16) exit(148);
-        unsigned char *region = data+at+12;
-        if (id == halo_widget_codec.schema && length >= 24) {
-            for (size_t i = 20; i+14 <= length-4; i += 14) {
-                if (memcmp(region+i, &root, 4)) continue;
-                region[i+2] ^= 1;
-                stamp(region, length);
-                stamp(data, size);
-                return;
-            }
+        if (id == schema) {
+            *bytes = length;
+            return data+at+12;
         }
         at += 12+length;
     }
     exit(149);
+}
+
+/* Invalidate one generation without changing row order or occupancy.
+ * Recalculate both CRCs to reach cross-region validation. */
+static void stale_handle(unsigned char *data, size_t size, const struct chupa_datum_codec *codec, uint32_t handle)
+{
+    size_t length;
+    unsigned char *region = find_region(data, size, codec->schema, &length);
+    for (size_t i = 20; i+8+codec->bytes <= length; i += 4+codec->bytes) {
+        if (memcmp(region+i, &handle, 4)) continue;
+        region[i+2] ^= 1;
+        stamp(region, length);
+        stamp(data, size);
+        return;
+    }
+    exit(159);
 }
 
 static void logical_checkpoint(void)
@@ -262,18 +274,30 @@ static void logical_checkpoint(void)
     if (!global) exit(158);
     unsigned char initial = global[4];
     global[4] ^= 1;
+    int32_t list = object_list_new(), ref;
+    int32_t object = chupa_objects.store.blocks.slots[first].owner;
+    if (list == -1) exit(160);
+    object_list_add(list, object);
+    object_list_add(list, 0x12340009); /* a historical object, not a strong link */
+    if (object_list_get_first(list, &ref) != 0x12340009 || ref == -1) exit(161);
     size_t bytes = halo_simulation_save(snapshot, capacity);
     if (!bytes || !halo_simulation_restore(base, baseline) || game_time_get() != 120 ||
         global[4] != initial || chupa_datum_get(chupa_widgets(), head)) exit(154);
 
-    stale_root(snapshot, bytes, head);
+    stale_handle(snapshot, bytes, &halo_reference_codec, ref);
+    if (halo_simulation_restore(snapshot, bytes) || halo_simulation_save(check, capacity) != baseline ||
+        memcmp(check, base, baseline)) exit(162);
+    stale_handle(snapshot, bytes, &halo_reference_codec, ref ^ 0x10000u);
+    stale_handle(snapshot, bytes, &halo_widget_codec, head);
     if (halo_simulation_restore(snapshot, bytes) || object_digest() != digest ||
         halo_simulation_save(check, capacity) != baseline || memcmp(check, base, baseline)) exit(155);
-    stale_root(snapshot, bytes, head ^ 0x10000u);
+    stale_handle(snapshot, bytes, &halo_widget_codec, head ^ 0x10000u);
     relocate_objects();
     if (!halo_simulation_restore(snapshot, bytes) || game_time_get() != 17 || global[4] == initial ||
         !chupa_datum_get(chupa_widgets(), head) || !chupa_datum_get(chupa_light_volumes(), volume) ||
         halo_simulation_save(check, capacity) != bytes || memcmp(snapshot, check, bytes)) exit(156);
+    if (object_list_get_first(list, &ref) != 0x12340009 ||
+        object_list_get_next(list, &ref) != object || ref != -1) exit(163);
     if (!halo_simulation_restore(base, baseline) || object_digest() != digest || map_digest() != external ||
         game_time_get() != 120 || halo_simulation_save(check, capacity) != baseline ||
         memcmp(check, base, baseline) || memcmp(slot, chupa_clock_slot(), sizeof(slot))) exit(157);

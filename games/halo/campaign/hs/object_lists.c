@@ -57,9 +57,8 @@ symbols in this file:
 #include "cseries.h"
 #include "object_lists.h"
 
-#include "errors.h"
-#include "data.h"
-#include "reference_lists.h"
+#include "memory/data.h"
+#include "../../gameplay/objects/reference_lists.h"
 
 /* ---------- constants */
 
@@ -86,16 +85,40 @@ struct data_array *object_list_data;
 /* ---------- public code */
 
 #ifdef CHUPA_SHELL
-int halo_list_links_valid(const struct chupa_datum_pool *pools)
+#include "simulation_pools.h"
+#include "../../engine/serialization/schema.h"
+
+/* The generation is in the DPM1 handle. Skip the unused word in both
+ * payloads, but preserve the list count even after an allocation failure. */
+static const struct chupa_field list_fields[] = {
+	{offsetof(struct object_list_header_datum, reference_count)-2, 2},
+	{offsetof(struct object_list_header_datum, count)-2, 2},
+	{offsetof(struct object_list_header_datum, first_reference_index)-2, 4}
+};
+static const struct chupa_field reference_fields[] = {
+	{offsetof(struct data_reference, datum_index)-2, 4},
+	{offsetof(struct data_reference, next_reference_index)-2, 4}
+};
+static const struct chupa_schema list_schema = {list_fields, 3, 10, 8};
+static const struct chupa_schema reference_schema = {reference_fields, 2, 10, 8};
+
+static int list_encode(byte *out, const byte *in) { return chupa_schema_encode(&list_schema, out, in); }
+static int list_decode(byte *out, const byte *in) { return chupa_schema_decode(&list_schema, out, in); }
+static int reference_encode(byte *out, const byte *in) { return chupa_schema_encode(&reference_schema, out, in); }
+static int reference_decode(byte *out, const byte *in) { return chupa_schema_decode(&reference_schema, out, in); }
+
+const struct chupa_datum_codec halo_list_codec = {0x314c5348, 8, 12, list_encode, list_decode};
+const struct chupa_datum_codec halo_reference_codec = {0x31525348, 8, 12, reference_encode, reference_decode};
+
+int halo_list_links_valid(const struct chupa_datum_pool *lists, const struct chupa_datum_pool *refs)
 {
-	const struct chupa_datum_pool *lists = pools + HALO_LISTS;
-	const struct chupa_datum_pool *refs = pools + HALO_REFERENCES;
 	byte seen[MAXIMUM_LISTED_OBJECTS_PER_MAP] = {0};
 	unsigned total = 0;
 	for (unsigned i = 0; i < lists->end; ++i)
 	{
 		const struct object_list_header_datum *list = (void const *)(lists->records + i*lists->stride);
 		if (!list->identifier) continue;
+		if (list->reference_count < 0) return 0;
 		long id = list->first_reference_index;
 		while (id != NONE)
 		{
