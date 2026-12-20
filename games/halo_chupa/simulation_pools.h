@@ -6,8 +6,11 @@
 
 /* Same-map tick barriers only. The enclosing world owns the tag namespace.
  * These pools are a partial checkpoint, not a replacement for world saves. */
-enum { HALO_GROUPS, HALO_VOLUMES, HALO_LIGHTNINGS, HALO_POOL_COUNT };
-extern const struct chupa_datum_codec halo_group_codec, halo_volume_codec, halo_lightning_codec;
+enum { HALO_GROUPS, HALO_VOLUMES, HALO_LIGHTNINGS, HALO_WIDGETS, HALO_POOL_COUNT };
+enum { HALO_WIDGET_VOLUME = 3, HALO_WIDGET_LIGHTNING = 4, HALO_WIDGET_TYPES = 5, HALO_WIDGET_LIMIT = 2048 };
+extern const struct chupa_datum_codec halo_group_codec, halo_volume_codec, halo_lightning_codec, halo_widget_codec;
+struct chupa_datum_pool *chupa_widgets(void);
+int halo_pool_links_valid(const void *context);
 struct chupa_datum_pool *chupa_lightnings(void);
 struct data_array *chupa_lightning_slot(void);
 struct chupa_datum_pool *chupa_light_volumes(void);

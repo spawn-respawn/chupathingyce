@@ -103,6 +103,7 @@ symbols in this file:
 #ifdef CHUPA_SHELL
 #include "simulation_clock.h"
 #include "objects/widgets/lightning.h"
+#include "objects/widgets/widgets.h"
 #include "state/registry.h"
 #include "../../gameplay/devices/device_group_store.h"
 #endif
@@ -406,6 +407,7 @@ static struct chupa_sim_clock staged_clock;
 static unsigned char staged_groups[DEVICE_GROUP_CAPACITY * 8];
 static unsigned char staged_volumes[HALO_PORT_MAXIMUM_LIGHT_VOLUMES * 8];
 static unsigned char staged_lightnings[MAXIMUM_LIGHTNINGS * 8];
+static unsigned char staged_widgets[HALO_PORT_MAXIMUM_WIDGETS * sizeof(struct widget_datum)];
 static struct halo_pool_region pools[HALO_POOL_COUNT];
 static struct data_array *pool_slots[HALO_POOL_COUNT];
 
@@ -419,14 +421,17 @@ static int simulation_pools_bind(void)
 	} storage[HALO_POOL_COUNT] = {
 		{staged_groups, sizeof(staged_groups), &halo_group_codec},
 		{staged_volumes, sizeof(staged_volumes), &halo_volume_codec},
-		{staged_lightnings, sizeof(staged_lightnings), &halo_lightning_codec}
+		{staged_lightnings, sizeof(staged_lightnings), &halo_lightning_codec},
+		{staged_widgets, sizeof(staged_widgets), &halo_widget_codec}
 	};
 	pools[HALO_GROUPS].live = &chupa_device_groups()->pool;
 	pools[HALO_VOLUMES].live = chupa_light_volumes();
 	pools[HALO_LIGHTNINGS].live = chupa_lightnings();
+	pools[HALO_WIDGETS].live = chupa_widgets();
 	pool_slots[HALO_GROUPS] = chupa_device_group_slot();
 	pool_slots[HALO_VOLUMES] = chupa_light_volume_slot();
 	pool_slots[HALO_LIGHTNINGS] = chupa_lightning_slot();
+	pool_slots[HALO_WIDGETS] = widget_data;
 	for (int i = 0; i < HALO_POOL_COUNT; ++i)
 	{
 		struct halo_pool_region *r = &pools[i];
@@ -1279,8 +1284,11 @@ boolean game_state_image_accept(
 			views[i+1] = (struct chupa_region_view){id, 1,
 				game_state_image_pointer(image, pool_slots[i]), pool_image_size(i)};
 		}
-		if (!chupa_state_init(&native, native_regions, NUMBEROF(native_regions)) ||
-			!chupa_state_stage(&native, views, NUMBEROF(views)))
+		if (!chupa_state_init(&native, native_regions, NUMBEROF(native_regions)))
+			return game_state_image_refuse("native state", "invalid regions");
+		native.validate = halo_pool_links_valid;
+		native.validation_context = pools;
+		if (!chupa_state_stage(&native, views, NUMBEROF(views)))
 			return game_state_image_refuse("native state", "failed validation");
 	}
 #endif

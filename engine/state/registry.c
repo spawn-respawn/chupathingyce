@@ -29,6 +29,7 @@ int chupa_state_stage(struct chupa_state *state, const struct chupa_region_view 
         if (j == count || views[j].version != r->version || !views[j].data || !views[j].bytes ||
             !r->stage(r->context, views[j].data, views[j].bytes)) return 0;
     }
+    if (state->validate && !state->validate(state->validation_context)) return 0;
     state->ready = 1;
     return 1;
 }
