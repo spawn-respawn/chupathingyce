@@ -6,6 +6,8 @@ OBJECT_LISTS.H
 #define __OBJECT_LISTS_H
 #pragma once
 
+#include "cseries/cseries.h"
+
 /* ---------- constants */
 
 /* ---------- macros */

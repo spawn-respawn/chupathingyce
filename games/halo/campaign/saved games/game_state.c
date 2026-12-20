@@ -504,18 +504,78 @@ static int logical_clock_stage(void *context, const unsigned char *in, size_t by
 	return bytes == CHUPA_CLOCK_BYTES && !memcmp(in+4, "CLK1", 4) && clock_stage(context, in, bytes);
 }
 
+/* A native map array has a game-side descriptor, not just a datum pool.
+ * Bind a temporary view and publish its allocator counters with its rows. */
+struct map_region
+{
+	struct data_array *array;
+	struct chupa_datum_pool live, candidate;
+	const struct chupa_datum_codec *codec;
+};
+
+static size_t map_save(void *context, byte *out, size_t capacity)
+{
+	struct map_region *r = context;
+	return chupa_datum_save(&r->live, r->codec, out, capacity);
+}
+
+static int map_stage(void *context, const byte *in, size_t bytes)
+{
+	struct map_region *r = context;
+	return chupa_datum_stage(&r->candidate, r->codec, in, bytes);
+}
+
+static void map_publish(void *context)
+{
+	struct map_region *r = context;
+	struct data_array *array = r->array;
+	const struct chupa_datum_pool *pool = &r->candidate;
+	memcpy(array+1, pool->records, (size_t)pool->capacity*pool->stride);
+	array->first_free_absolute_index = pool->cursor;
+	array->count = pool->end;
+	array->actual_count = pool->live;
+	array->next_identifier = pool->next;
+}
+
+static int map_bind(struct chupa_region *region, struct map_region *r, enum halo_map_id id,
+	const struct chupa_datum_codec *codec, byte *scratch, size_t bytes)
+{
+	const struct halo_map_array *binding = &halo_map_arrays[id];
+	struct data_array *a = binding->live;
+	if (!a || !a->valid || a->size != codec->stride || a->maximum_count != binding->count ||
+		!chupa_datum_init(&r->candidate, scratch, bytes, binding->count, codec->stride, 1)) return 0;
+	r->array = a;
+	r->codec = codec;
+	r->live = (struct chupa_datum_pool){(byte *)(a+1), a->size, a->maximum_count,
+		a->first_free_absolute_index, a->count, a->actual_count, a->next_identifier};
+	*region = (struct chupa_region){codec->schema, 1, r, map_save, map_stage, map_publish};
+	return 1;
+}
+
+enum { REGION_CLOCK = HALO_POOL_COUNT, REGION_GLOBALS, REGION_LISTS, REGION_REFS, REGION_OBJECTS, REGION_COUNT };
+
 struct simulation_checkpoint
 {
 	struct chupa_state state;
-	struct chupa_region regions[HALO_POOL_COUNT+3];
+	struct chupa_region regions[REGION_COUNT];
+	struct map_region lists, refs;
 	struct chupa_datum_pool globals;
 	struct halo_pool_region global_region;
 	struct chupa_sim_clock clock;
 	struct halo_object_candidate objects;
 };
 
+static int checkpoint_links_valid(const void *context)
+{
+	const struct simulation_checkpoint *checkpoint = context;
+	return simulation_links_valid(pools) &&
+		halo_list_links_valid(&checkpoint->lists.candidate, &checkpoint->refs.candidate);
+}
+
 static int simulation_bind(struct simulation_checkpoint *checkpoint)
 {
+	static byte staged_lists[HALO_PORT_MAXIMUM_OBJECT_LISTS_PER_MAP * 12];
+	static byte staged_refs[HALO_PORT_MAXIMUM_LISTED_OBJECTS_PER_MAP * 12];
 	static byte staged_globals[1024 * 8];
 	struct chupa_region *regions = checkpoint->regions;
 	struct data_array *a = halo_map_arrays[HALO_GLOBALS].live;
@@ -524,24 +584,28 @@ static int simulation_bind(struct simulation_checkpoint *checkpoint)
 		a->first_free_absolute_index, a->count, a->actual_count, a->next_identifier};
 	if (!chupa_clock_slot() || !simulation_pools_bind() ||
 		!halo_pool_regions(&checkpoint->state, regions, pools)) return 0;
-	regions[HALO_POOL_COUNT] = (struct chupa_region){0x314b4c43, 1, &checkpoint->clock,
+	regions[REGION_CLOCK] = (struct chupa_region){0x314b4c43, 1, &checkpoint->clock,
 		clock_save, logical_clock_stage, clock_publish};
-	if (!halo_globals_region(&regions[HALO_POOL_COUNT+1], &checkpoint->global_region,
+	if (!halo_globals_region(&regions[REGION_GLOBALS], &checkpoint->global_region,
 		&checkpoint->globals, staged_globals, sizeof(staged_globals))) return 0;
+	if (!map_bind(&regions[REGION_LISTS], &checkpoint->lists, HALO_LISTS,
+			&halo_list_codec, staged_lists, sizeof(staged_lists)) ||
+		!map_bind(&regions[REGION_REFS], &checkpoint->refs, HALO_REFERENCES,
+			&halo_reference_codec, staged_refs, sizeof(staged_refs))) return 0;
 	/* Registry stages in registration order even for reordered wire records.
 	 * Object roots must resolve against the incoming widgets, never live ones. */
 	checkpoint->objects.widgets = &pools[HALO_WIDGETS].candidate;
-	halo_objects_region(&regions[HALO_POOL_COUNT+2], &checkpoint->objects);
+	halo_objects_region(&regions[REGION_OBJECTS], &checkpoint->objects);
 	if (!chupa_state_init(&checkpoint->state, regions, NUMBEROF(checkpoint->regions))) return 0;
-	checkpoint->state.validate = simulation_links_valid;
-	checkpoint->state.validation_context = pools;
+	checkpoint->state.validate = checkpoint_links_valid;
+	checkpoint->state.validation_context = checkpoint;
 	return 1;
 }
 
 size_t halo_simulation_save(unsigned char *out, size_t capacity)
 {
 	struct simulation_checkpoint checkpoint;
-	if (!simulation_bind(&checkpoint)) return 0;
+	if (!simulation_bind(&checkpoint) || !halo_list_links_valid(&checkpoint.lists.live, &checkpoint.refs.live)) return 0;
 	return chupa_state_save(&checkpoint.state, out, capacity);
 }
 
@@ -1459,7 +1523,7 @@ boolean game_state_image_accept(
 		native.validate = halo_pool_links_valid;
 		native.validation_context = pools;
 		if (owned_count != HALO_MAP_COUNT || !halo_actor_links_valid(incoming_pools) ||
-			!halo_list_links_valid(incoming_pools) || !halo_effect_links_valid(incoming_pools) ||
+			!halo_list_links_valid(&incoming_pools[HALO_LISTS], &incoming_pools[HALO_REFERENCES]) || !halo_effect_links_valid(incoming_pools) ||
 			!halo_glow_links_valid(incoming_pools, 0) ||
 			!script_rows(game_state_image_pointer(image, halo_map_arrays[HALO_THREADS].image),
 				incoming_pools[HALO_GLOBALS].end, 0) ||
