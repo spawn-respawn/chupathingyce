@@ -385,7 +385,7 @@ def generate_macos_build(n: Writer, sln: Any) -> None:
                     "game_engine.c", "equipment.c", "device_machines.c", "devices.c", "data.c", "game_time.c",
                     "game_state.c", "light_volumes.c", "lightning.c", "widgets.c",
                     "objects.c", "network_objects.c", "lua_twiddlings_objects.c", "actors.c",
-                    "hs_runtime.c", "object_lists.c"}
+                    "hs_runtime.c", "effects.c", "object_lists.c"}
         converted = [live_variants.get(obj, obj) for obj in objects]
         for unit in lp64.units(host, generated_sources):
             if unit.source.name not in variants:
