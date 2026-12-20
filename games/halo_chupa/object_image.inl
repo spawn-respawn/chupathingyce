@@ -8,6 +8,7 @@
 #include "objects/objects.h"
 #include "objects/widgets/widgets.h"
 #include <string.h>
+#include "object_checkpoint.inl"
 
 static uint32_t object_image_charge(uint32_t size)
 {

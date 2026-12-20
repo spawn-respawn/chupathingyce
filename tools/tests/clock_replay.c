@@ -130,6 +130,53 @@ static void probe_glow(void)
     if (memcmp(glow+592, &a, 8) || memcmp(a+96, &b, 8) || memcmp(b+104, &a, 8)) exit(127);
 }
 
+/* Build all twelve retail shapes in the emptied arena. These are LP64
+ * offsets, independent of the production codec's field declarations. */
+static void probe_object_shapes(unsigned char *wire, size_t capacity)
+{
+    static const uint16_t fixed[] = {1152,1148,636,500,500,552,424,472,460,476,508,424};
+    static const uint16_t field[] = {1060,1060,476,420,476,476,420,452,452,452,0,0};
+    uint32_t ids[12];
+    for (unsigned i = 0; i < 12; ++i) {
+        unsigned count = i+1, matrices = count*52, orientations = i < 5 ? count*32 : 0;
+        unsigned size = fixed[i]+matrices+2*orientations;
+        ids[i] = halo_live_new(&chupa_objects, 0xabc00000u + 31-i, size);
+        struct object_header_datum *row = chupa_datum_get(&chupa_objects.store.headers, ids[i]);
+        if (!row) exit(134);
+        unsigned char *data = (void *)row->datum;
+        row->type = data[100] = i;
+        data[field[i]] = 0x50+i;
+        memset(data+196, 255, 12);
+        memset(data+284, 255, 4);
+        if (i < 2) memset(data+420, 255, 16);
+        uint16_t refs[] = {orientations, orientations ? fixed[i]+matrices+orientations : 0,
+                           orientations, orientations ? fixed[i]+matrices : 0, matrices, fixed[i]};
+        memcpy(data+408, refs, sizeof(refs));
+        memset(data+fixed[i], i+1, size-fixed[i]);
+        if (i == 4) {
+            uint32_t hole = halo_live_new(&chupa_objects, UINT32_MAX, 73);
+            if (hole == UINT32_MAX) exit(135);
+            /* Keep this block until the next allocation so deletion leaves a hole. */
+            if (halo_live_new(&chupa_objects, 0xabc00040, 73) == UINT32_MAX ||
+                !halo_live_delete(&chupa_objects, hole)) exit(136);
+        }
+    }
+    if (!halo_live_delete(&chupa_objects, 0xabc00040)) exit(137);
+    struct object_header_datum *rows = halo_live_rows(&chupa_objects);
+    unsigned char *parent = (void *)rows[31].datum, *child = (void *)rows[30].datum;
+    memcpy(parent+200, &ids[1], 4);
+    if (halo_objects_save(wire, capacity)) exit(138); /* missing backlink */
+    memcpy(child+204, &ids[0], 4);
+    memcpy(child+200, &ids[0], 4);
+    memcpy(parent+204, &ids[1], 4);
+    if (halo_objects_save(wire, capacity)) exit(139); /* two-node parent cycle */
+    memset(child+200, 255, 4);
+    memset(parent+204, 255, 4);
+    uint32_t before = object_digest();
+    size_t bytes = halo_objects_save(wire, capacity);
+    if (!bytes || !halo_objects_restore(wire, bytes) || object_digest() != before) exit(140);
+}
+
 void clock_replay_tick(void)
 {
     static int tested;
@@ -175,6 +222,28 @@ void clock_replay_tick(void)
         saved[last].data_size = 0;
         if (halo_objects_validate_image(array, pool, nodes) || object_digest() != digest) exit(119);
         saved[last].data_size = size;
+        /* Restore directly from the logical region, before touching the file.
+         * Recompute checksums so malformed shapes reach semantic validation. */
+        size_t capacity = chupa_objects.store.blocks.capacity;
+        unsigned char *wire = malloc(capacity), *again = malloc(capacity);
+        if (!wire || !again) exit(128);
+        size_t size_wire = halo_objects_save(wire, capacity);
+        if (size_wire < 32 || halo_objects_save(again, size_wire-1)) exit(129);
+        fprintf(stderr, "Chupa objects: logical=%zu bytes\n", size_wire);
+        for (unsigned n = 0; n < 3; ++n) {
+            memcpy(again, wire, size_wire);
+            if (n == 0) memset(again+24, 0, 2); /* no matrices */
+            if (n == 1) again[21] = 255; /* invalid type */
+            if (n == 2) again[16] |= 1; /* misaligned physical offset */
+            uint32_t crc = ~chupa_crc32_update(chupa_crc32_begin(), again, size_wire-4);
+            memcpy(again+size_wire-4, &crc, 4);
+            if (halo_objects_restore(again, size_wire) || object_digest() != digest) exit(130);
+        }
+        relocate_objects();
+        probe_object_shapes(again, capacity);
+        if (!halo_objects_restore(wire, size_wire)) exit(131);
+        if (object_digest() != digest) exit(132);
+        if (halo_objects_save(again, capacity) != size_wire || memcmp(wire, again, size_wire)) exit(133);
         game_state_save();
         if (!game_state_port_saved_game_valid()) exit(91);
         memcpy(expected,chupa_clock_slot(),sizeof(expected));
@@ -197,6 +266,11 @@ void clock_replay_tick(void)
         relocate_objects();
         if (!game_state_read_from_file()) exit(93);
         if (object_digest() != digest || map_digest() != map_crc) exit(117);
+        /* Continue the actual replay from HOB1, not the file's payload. */
+        relocate_objects();
+        if (!halo_objects_restore(wire, size_wire) || object_digest() != digest) exit(141);
+        free(again);
+        free(wire);
         fprintf(stderr, "Chupa objects: restored at new addresses\n");
         if (halo_simulation_pools_save(restored, sizeof(restored)) != bytes ||
             memcmp(snapshot, restored, bytes)) exit(101);

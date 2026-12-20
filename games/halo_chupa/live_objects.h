@@ -30,6 +30,12 @@ static inline struct object_header_datum *halo_live_rows(const struct halo_live_
     return (struct object_header_datum *)world->store.headers.records;
 }
 
+/* HOB1: same-map object region, including physical holes. The wire buffer
+ * must be disjoint from live storage and immutable throughout restore.
+ * Call only at a simulation barrier with the matching external pools. */
+size_t halo_objects_save(unsigned char *out, size_t capacity);
+int halo_objects_restore(const unsigned char *in, size_t bytes);
+
 /* Converted shell image boundary, after generic array and pool validation. */
 int halo_objects_capture_image(void);
 int halo_objects_validate_image(const struct data_array *array, const struct memory_pool *pool,
