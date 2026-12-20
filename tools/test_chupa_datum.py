@@ -31,14 +31,17 @@ def relink(output, *, clock=False, probe=False):
                        cwd=shell.ROOT, check=True)
         objects.append(str(hook))
     else:
-        providers = (['games/halo/gameplay/game_time.o', 'games/halo/campaign/saved games/game_state.o']
-                     if clock else ['source/memory/data.o'])
-        # The legacy checkpoint provider has no native device-group capture.
-        if clock:
-            providers.extend(['games/halo/gameplay/devices/devices.o',
-                              'games/halo/gameplay/objects/widgets/light_volumes.o',
-                              'games/halo/gameplay/objects/widgets/lightning.o',
-                              'games/halo/gameplay/objects/widgets/widgets.o'])
+        # Object lookups, direct walks and the checkpoint provider must switch together.
+        providers = ['games/halo/gameplay/game_time.o', 'games/halo/campaign/saved games/game_state.o',
+                     'games/halo/gameplay/devices/devices.o',
+                     'games/halo/gameplay/objects/widgets/light_volumes.o',
+                     'games/halo/gameplay/objects/widgets/lightning.o',
+                     'games/halo/gameplay/objects/widgets/widgets.o',
+                     'games/halo/gameplay/objects/objects.o',
+                     'games/halo/multiplayer/native/network_objects.o',
+                     'games/halo/features/mods/lua_twiddlings_objects.o']
+        if not clock:
+            providers.append('source/memory/data.o')
         for provider in providers:
             native, legacy = prefix+'chupa/'+provider, prefix+provider
             if objects.count(native) != 1 or legacy in objects:
@@ -89,6 +92,8 @@ class DatumParity(unittest.TestCase):
             self.assertIn('loaded bloodgulch from verified resource banks', result.stdout)
             if clock and mode == 'replay':
                 self.assertIn('Chupa clock: checkpoint restored at tick 120', result.stdout)
+                self.assertIn('Chupa objects: restored at new addresses', result.stdout)
+                print(next(line for line in result.stdout.splitlines() if 'Chupa objects: live=' in line))
             ticks, _ = read_hashes(hashes)
             self.assertEqual(len(ticks), 300)
             runs.append(ticks)

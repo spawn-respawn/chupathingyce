@@ -244,6 +244,25 @@ static const struct object_memory_release_function object_memory_release_procs[3
 };
 static long *object_name_list = NULL;
 static struct memory_pool *object_memory_pool = NULL;
+#ifdef CHUPA_SHELL
+#include "object_image.inl"
+static struct object_header_datum live_headers[MAXIMUM_OBJECTS_PER_MAP];
+static struct chupa_block live_blocks[MAXIMUM_OBJECTS_PER_MAP];
+static union { double alignment; byte bytes[OBJECT_MEMORY_POOL_SIZE]; } live_storage;
+#define OBJECT_ROWS halo_live_rows(&chupa_objects)
+#define OBJECT_END chupa_objects.store.headers.end
+#define OBJECT_COUNT chupa_objects.store.headers.live
+#define OBJECT_FREE ((long)chupa_objects.store.blocks.free_bytes)
+#define OBJECT_TAIL ((long)(chupa_objects.store.blocks.capacity - chupa_objects.store.blocks.end))
+#define OBJECT_COMPACT() halo_live_compact(&chupa_objects)
+#else
+#define OBJECT_ROWS ((struct object_header_datum *)xbox_pointer(object_header_data->data))
+#define OBJECT_END object_header_data->count
+#define OBJECT_COUNT object_header_data->actual_count
+#define OBJECT_FREE memory_pool_get_free_size(object_memory_pool)
+#define OBJECT_TAIL memory_pool_get_contiguous_free_size(object_memory_pool)
+#define OBJECT_COMPACT() memory_pool_compact(object_memory_pool)
+#endif
 static struct object_globals *object_globals = NULL;
 
 boolean debug_objects_names;
@@ -408,9 +427,9 @@ void *object_iterator_next(
 	abs_index = iterator->absolute_index;
 
 	// The operation to get this header is inlined in the original code?
-	header = (struct object_header_datum *)((char*)xbox_pointer(object_header_data->data) + sizeof(struct object_header_datum) * abs_index);
+	header = OBJECT_ROWS + abs_index;
 
-	while (abs_index<object_header_data->count)
+	while (abs_index<OBJECT_END)
 	{
 		long index = DATUM_INDEX_NEW(abs_index++, header->identifier);
 		if (header->identifier)
@@ -595,8 +614,8 @@ void objects_information_get(
 
 	memset(information, 0, sizeof(*information));
 	
-	header = (struct object_header_datum *)xbox_pointer(object_header_data->data);
-	for (i = 0; i<object_header_data->count; header++)
+	header = OBJECT_ROWS;
+	for (i = 0; i<OBJECT_END; header++)
 	{
 		if (header->identifier)
 		{
@@ -610,7 +629,7 @@ void objects_information_get(
 		i++;
 	}
 	
-	information->used_memory = 1.f - (real)memory_pool_get_contiguous_free_size(object_memory_pool) / (real)OBJECT_MEMORY_POOL_SIZE;
+	information->used_memory = 1.f - (real)OBJECT_TAIL / (real)OBJECT_MEMORY_POOL_SIZE;
 	
 	return;
 }
@@ -818,6 +837,10 @@ static long object_header_new(
 	long index,
 	short size)
 {
+#ifdef CHUPA_SHELL
+	(void)data;
+	return (int32_t)halo_live_new(&chupa_objects, (uint32_t)index, size);
+#else
 	index = (index==NONE ? datum_new(data) : datum_new_at_index(data, index));
 	
 	if (index!=NONE)
@@ -836,12 +859,17 @@ static long object_header_new(
 	}
 
 	return index;
+#endif
 }
 
 static void object_header_delete(
 	struct data_array *data,
 	long object_index)
 {
+#ifdef CHUPA_SHELL
+	(void)data;
+	if (!halo_live_delete(&chupa_objects, (uint32_t)object_index)) system_exit(-1);
+#else
 	struct object_header_datum *object_header = (struct object_header_datum *)datum_get(data, object_index);
 
 	if (object_header->datum)
@@ -852,6 +880,7 @@ static void object_header_delete(
 	datum_delete(data, object_index);
 	object_header->datum = NULL;
 	object_header->flags = 0;
+#endif
 
 	return;
 }
@@ -864,21 +893,24 @@ boolean object_header_block_allocate(
 	boolean result;
 	struct object_header_datum *object_header = object_header_get(object_index);
 
+	short original_size = object_header->data_size;
 	match_assert("c:\\halo\\SOURCE\\objects\\objects.c", 2459, size>=0);
 	match_assert("c:\\halo\\SOURCE\\objects\\objects.c", 2460, object_header->data_size+size<=SHORT_MAX);
 
 	match_assert("c:\\halo\\SOURCE\\objects\\objects.c", 2462, block_reference_offset>=0);
 	match_assert("c:\\halo\\SOURCE\\objects\\objects.c", 2463, block_reference_offset+sizeof(struct object_header_block_reference)<=object_header->data_size);
 
+#ifdef CHUPA_SHELL
+	if (halo_live_resize(&chupa_objects, (uint32_t)object_index, size + original_size))
+#else
 	if (memory_pool_block_reallocate(
 		object_memory_pool,
 		(void **)&object_header->datum,
 		size + object_header->data_size))
+#endif
 	{
 		struct object_header_block_reference *block;
-		short original_size = object_header->data_size;
-
-		object_header->data_size+= size;
+		object_header->data_size = original_size + size;
 		block = (struct object_header_block_reference *)((byte *)object_get(object_index) + block_reference_offset);
 		
 		block->offset = original_size;
@@ -1209,6 +1241,14 @@ void objects_initialize_for_new_map(
 	lights_initialize_for_new_map(); HALO2({ void h2_object_sleep_reset(void); h2_object_sleep_reset(); })
 	
 	data_make_valid(object_header_data);
+#ifdef CHUPA_SHELL
+	if (game_in_editor() || !halo_live_init(&chupa_objects, live_headers, live_blocks,
+		MAXIMUM_OBJECTS_PER_MAP, live_storage.bytes, OBJECT_MEMORY_POOL_SIZE,
+		sizeof(struct memory_pool_block), object_header_data->next_identifier))
+		system_exit(-1);
+	chupa_objects.image_headers = object_header_data;
+	chupa_objects.image_blocks = object_memory_pool;
+#endif
 	object_name_list_clear();
 #ifdef HALO_NODE_MATRIX_MEMO
 	/* port: (the new map's tags) */
@@ -1239,6 +1279,14 @@ void objects_dispose_from_old_map(
 
 	if (object_header_data->valid)
 	{
+#ifdef CHUPA_SHELL
+		/* No gameplay destructors in this walk: discard both arenas together. */
+		chupa_datum_reset(&chupa_objects.store.headers, 0);
+		chupa_blocks_init(&chupa_objects.store.blocks, live_storage.bytes, OBJECT_MEMORY_POOL_SIZE,
+			live_blocks, MAXIMUM_OBJECTS_PER_MAP);
+		chupa_objects.image_headers = NULL;
+		chupa_objects.image_blocks = NULL;
+#else
 		long i;
 		for (i = data_next_index(object_header_data, NONE);
 			i!=NONE;
@@ -1256,6 +1304,7 @@ void objects_dispose_from_old_map(
 			header->datum = NULL;
 			header->flags = 0;
 		}
+#endif
 		data_make_invalid(object_header_data);
 	}
 
@@ -4598,11 +4647,11 @@ int objects_usage(
 {
 	if (!object_header_data || !object_memory_pool || !object_header_data->valid)
 		return FALSE;
-	*count = object_header_data->actual_count;
+	*count = OBJECT_COUNT;
 	*maximum = MAXIMUM_OBJECTS_PER_MAP;
 	*pool_size = OBJECT_MEMORY_POOL_SIZE;
-	*pool_free = memory_pool_get_free_size(object_memory_pool);
-	*pool_contiguous_free = memory_pool_get_contiguous_free_size(object_memory_pool);
+	*pool_free = OBJECT_FREE;
+	*pool_contiguous_free = OBJECT_TAIL;
 	return TRUE;
 }
 #endif
@@ -4660,18 +4709,18 @@ void objects_garbage_collection(
 	{
 		garbage_collect_mode = _garbage_collect_everything;
 	}
-	else if (memory_pool_get_contiguous_free_size(object_memory_pool)<=GARBAGE_LIMIT_FREE_MEMORY_CRITICAL)
+	else if (OBJECT_TAIL<=GARBAGE_LIMIT_FREE_MEMORY_CRITICAL)
 	{
-		memory_pool_compact(object_memory_pool);
+		OBJECT_COMPACT();
 		
-		if (memory_pool_get_contiguous_free_size(object_memory_pool)<=GARBAGE_LIMIT_FREE_MEMORY_TRIGGER)
+		if (OBJECT_TAIL<=GARBAGE_LIMIT_FREE_MEMORY_TRIGGER)
 		{
 			garbage_collect_mode = _garbage_collect_for_space;
 		}
 	}
 	else
 	{
-		if (MAXIMUM_OBJECTS_PER_MAP-object_header_data->actual_count<=GARBAGE_LIMIT_FREE_OBJECTS_TRIGGER)
+		if (MAXIMUM_OBJECTS_PER_MAP-OBJECT_COUNT<=GARBAGE_LIMIT_FREE_OBJECTS_TRIGGER)
 		{
 			garbage_collect_mode = _garbage_collect_for_space;
 		}
@@ -4700,9 +4749,9 @@ void objects_garbage_collection(
 				console_printf(
 					FALSE,
 					"#%d objects using 0x%x bytes (0x%x contiguous free)",
-					object_header_data->actual_count,
-					OBJECT_MEMORY_POOL_SIZE - memory_pool_get_free_size(object_memory_pool),
-					memory_pool_get_contiguous_free_size(object_memory_pool));
+					OBJECT_COUNT,
+					OBJECT_MEMORY_POOL_SIZE - OBJECT_FREE,
+					OBJECT_TAIL);
 			}
 
 			{
@@ -4741,8 +4790,8 @@ void objects_garbage_collection(
 					break;
 				case _garbage_collect_for_space:
 					should_collect =
-						memory_pool_get_free_size(object_memory_pool)>=GARBAGE_LIMIT_FREE_MEMORY_TRIGGER &&
-						MAXIMUM_OBJECTS_PER_MAP-object_header_data->count>=GARBAGE_LIMIT_FREE_OBJECTS_TARGET;
+						OBJECT_FREE>=GARBAGE_LIMIT_FREE_MEMORY_TRIGGER &&
+						MAXIMUM_OBJECTS_PER_MAP-OBJECT_END>=GARBAGE_LIMIT_FREE_OBJECTS_TARGET;
 					break;
 				default:
 					match_vassert("c:\\halo\\SOURCE\\objects\\objects.c", 4314, FALSE, NULL);
@@ -4802,15 +4851,15 @@ void objects_garbage_collection(
 			garbage_active_retry_time = should_collect ? NONE : game_time_get() + GARBAGE_ACTIVE_RETRY_TICKS;
 		if (!network_coop_active() || collected_count > 0 ||
 			garbage_collect_mode != _garbage_collect_active_objects)
-			memory_pool_compact(object_memory_pool);
+			OBJECT_COMPACT();
 		
 		if (debug_object_garbage_collection)
 		{
 			console_printf(
 				FALSE,
 				"compacted to #%d with 0x%x contiguous bytes free",
-				object_header_data->actual_count,
-				memory_pool_get_contiguous_free_size(object_memory_pool));
+				OBJECT_COUNT,
+				OBJECT_TAIL);
 		}
 
 		if (!should_collect)
@@ -4833,8 +4882,8 @@ void objects_garbage_collection(
 				{
 				case _garbage_collect_for_space:
 				{
-					long free_size = memory_pool_get_contiguous_free_size(object_memory_pool);
-					long free_objects = MAXIMUM_OBJECTS_PER_MAP-object_header_data->count;
+					long free_size = OBJECT_TAIL;
+					long free_objects = MAXIMUM_OBJECTS_PER_MAP-OBJECT_END;
 					boolean debug_slots_free = FALSE;
 
 					if (free_size<=GARBAGE_LIMIT_FREE_MEMORY_CRITICAL/2)
@@ -4959,7 +5008,7 @@ void objects_garbage_collection(
 						}
 
 						garbage_collection_after_first_attempt = TRUE;
-						memory_pool_compact(object_memory_pool);
+						OBJECT_COMPACT();
 					}
 					else
 					{
@@ -5012,8 +5061,8 @@ void objects_update(
 	HALO_PERF_BEGIN(_halo_perf_objects_activation);
 	if (csmemcmp(last_active_cluster_bits, active_cluster_bits, BIT_VECTOR_SIZE_IN_BYTES(cluster_count)))
 	{
-		object_header = (struct object_header_datum *)xbox_pointer(object_header_data->data);
-		for (i = 0; i<object_header_data->count; ++object_header)
+		object_header = OBJECT_ROWS;
+		for (i = 0; i<OBJECT_END; ++object_header)
 		{
 			if (object_header->identifier &&
 				TEST_FLAG(object_header->flags, _object_header_automatically_deactivate_bit) &&
@@ -5060,8 +5109,8 @@ void objects_update(
 	}
 	HALO_PERF_END(_halo_perf_objects_activation);
 
-	object_header = (struct object_header_datum *)xbox_pointer(object_header_data->data);
-	for (i = 0; i<object_header_data->count; ++object_header)
+	object_header = OBJECT_ROWS;
+	for (i = 0; i<OBJECT_END; ++object_header)
 	{
 		if (object_header->identifier)
 		{
@@ -5083,8 +5132,8 @@ void objects_update(
 		++i;
 	}
 
-	object_header = (struct object_header_datum *)xbox_pointer(object_header_data->data);
-	for (i = 0; i<object_header_data->count; ++object_header)
+	object_header = OBJECT_ROWS;
+	for (i = 0; i<OBJECT_END; ++object_header)
 	{
 		if (object_header->identifier)
 		{
@@ -5123,7 +5172,7 @@ void objects_memory_compact(
 	void)
 {
 	objects_garbage_collection();
-	memory_pool_compact(object_memory_pool);
+	OBJECT_COMPACT();
 	return;
 }
 

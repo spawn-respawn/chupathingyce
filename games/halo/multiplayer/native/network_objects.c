@@ -703,13 +703,24 @@ void network_distributed_item_statistics(
 
 /* ---------- objects (objects.c) */
 
+#ifdef CHUPA_SHELL
+#include "live_objects.h"
+#define NETWORK_OBJECT_ROWS chupa_objects.store.headers.records
+#else
+#define NETWORK_OBJECT_ROWS ((byte const *)xbox_pointer(object_header_data->data))
+#endif
+
 /* the datum index a new object takes: the host's, for its object a client
 makes, or a client's own from the upper half; NONE for the first free */
 long network_objects_new_object_index(
 	void)
 {
 	long object_index = objects_client_creating_index;
+#ifdef CHUPA_SHELL
+	long object_count = chupa_objects.store.headers.live;
+#else
 	long object_count = object_header_data->actual_count;
+#endif
 	long absolute_index;
 
 	/* (every object is made just after this: one more since the last, and
@@ -733,7 +744,7 @@ long network_objects_new_object_index(
 		absolute_index < object_header_data->maximum_count; absolute_index++)
 	{
 		struct datum_header const *header = (struct datum_header const *)
-			((byte const *)xbox_pointer(object_header_data->data) + absolute_index * object_header_data->size);
+			(NETWORK_OBJECT_ROWS + absolute_index * object_header_data->size);
 
 		if (!header->identifier)
 		{
@@ -3528,7 +3539,7 @@ static void distributed_client_create(
 		objects_statistics.create_failures++;
 		return;
 	}
-	header = (struct datum_header const *)((byte const *)xbox_pointer(object_header_data->data) +
+	header = (struct datum_header const *)(NETWORK_OBJECT_ROWS +
 		absolute_index * object_header_data->size);
 	if (header->identifier)
 	{

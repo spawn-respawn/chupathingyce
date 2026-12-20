@@ -10,12 +10,13 @@ file has inline function assertions.
 
 /* ---------- headers */
 
+#include "cseries.h"
 #include "object_definitions.h"
 #include "object_types.h"
 
 #include "math/real_math.h"
 #include "memory/data.h"
-#include "structures/cluster_partitions.h"
+#include "structures/cluster_partitions.h" // IWYU pragma: export
 
 /* ---------- constants */
 
@@ -220,15 +221,7 @@ struct object_cluster_iterator
 	long reference_index;
 };
 
-struct object_header_datum
-{
-	short identifier;
-	byte flags;
-	byte type;
-	short cluster_index;
-	short data_size;
-	struct object_datum *datum;
-};
+#include "object_header.h"
 
 struct location
 {

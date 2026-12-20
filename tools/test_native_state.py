@@ -18,6 +18,7 @@ FIXTURES = [
     ('device_groups', POOLS),
     ('simulation_pools', POOLS),
     ('object_store', OBJECTS),
+    ('live_objects', ('games/halo_chupa/live_objects.c', 'engine/memory/block_pool.c')),
     ('world_checkpoint', (*OBJECTS, *POOLS, 'games/halo_chupa/world_checkpoint.c')),
 ]
 

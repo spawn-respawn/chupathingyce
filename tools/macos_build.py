@@ -18,10 +18,10 @@ import os
 import platform
 import subprocess
 from pathlib import Path
-from typing import Any, List
+from typing import Any
 
 from .android_build import SDL_TAG, SDL_URL, check_sdl_commit
-from .bgfx_build import BgfxTarget, bgfx_build, bgfx_available, bgfx_include_flags
+from .bgfx_build import BgfxTarget, bgfx_available, bgfx_build, bgfx_include_flags
 from .embed_assets import hud_assets_build, hud_configure_inputs, ui_fonts_build
 from .linux_build import OPTIMISATION, compile_launcher, ffmpeg_build
 from .lp64_build import (
@@ -34,7 +34,15 @@ from .lp64_build import (
     lp64_excluded,
     lp64_game_flags,
 )
-from .metal_manifest import MAC_DIRS, MANIFEST, Manifest, ManifestError, drift, load, structure_problems
+from .metal_manifest import (
+    MAC_DIRS,
+    MANIFEST,
+    Manifest,
+    ManifestError,
+    drift,
+    load,
+    structure_problems,
+)
 from .modules import manifest
 from .ninja_syntax import NinjaPathOrPaths, Writer
 from .source_layout import HALO_NATIVE_BSP_MESH
@@ -65,7 +73,7 @@ def fetch_portable_sdl() -> bool:
     PORTABLE_SDL_DIR.parent.mkdir(parents=True, exist_ok=True)
     print(f"Cloning SDL3 {SDL_TAG} (the portable macOS build's)")
     if subprocess.run(["git", "clone", "-q", "--depth", "1", "--branch", SDL_TAG, SDL_URL,
-                       str(PORTABLE_SDL_DIR)]).returncode != 0:
+                       str(PORTABLE_SDL_DIR)], check=False).returncode != 0:
         return False
     check_sdl_commit(PORTABLE_SDL_DIR)
     return True
@@ -98,7 +106,7 @@ def macos_configure_inputs() -> list[Path]:
             *(METAL_DIR / folder for folder in MAC_DIRS), *lp64_configure_inputs(), *hud_configure_inputs()]
 
 
-@functools.lru_cache(maxsize=None)
+@functools.cache
 def metal_manifest() -> Manifest:
     """port/macos/metal/manifest.json, which must describe the tree: the
     Metal build is made from it, so a file it does not account for stops
@@ -106,7 +114,7 @@ def metal_manifest() -> Manifest:
     try:
         manifest = load()
     except ManifestError as error:
-        raise SystemExit(str(error))
+        raise SystemExit(str(error)) from error
     problems = structure_problems(manifest)
     if problems:
         raise SystemExit("port/macos/metal/manifest.json does not describe the tree:\n  " + "\n  ".join(problems))
@@ -295,9 +303,9 @@ def generate_macos_build(n: Writer, sln: Any) -> None:
         # the movies' FFmpeg, for this architecture: static, so the application
         # carries no library of Homebrew's (configure.py --without-ffmpeg: the
         # stubs, and the game skips the movies)
-        ffmpeg_cflags: List[str] = []
-        ffmpeg_libs: List[str] = []
-        ffmpeg_inputs: List[Path] = []
+        ffmpeg_cflags: list[str] = []
+        ffmpeg_libs: list[str] = []
+        ffmpeg_inputs: list[Path] = []
         if getattr(sln, "with_ffmpeg", True):
             ffmpeg_cflags, ffmpeg_libs, ffmpeg_stamp, ffmpeg_archives = ffmpeg_build(
                 n, f"macos_{arch}", build_dir / "third_party" / f"ffmpeg-{arch}", cc, "darwin",
@@ -375,7 +383,8 @@ def generate_macos_build(n: Writer, sln: Any) -> None:
         # Reuse the real game, compiling just its storage boundary and entry point twice.
         variants = {"shell_xbox.c", "cache_files_windows.c", "ui_map_list.c", "xbox_files.c", "cache_files.c",
                     "game_engine.c", "equipment.c", "device_machines.c", "devices.c", "data.c", "game_time.c",
-                    "game_state.c", "light_volumes.c", "lightning.c", "widgets.c"}
+                    "game_state.c", "light_volumes.c", "lightning.c", "widgets.c",
+                    "objects.c", "network_objects.c", "lua_twiddlings_objects.c"}
         converted = [live_variants.get(obj, obj) for obj in objects]
         for unit in lp64.units(host, generated_sources):
             if unit.source.name not in variants:
@@ -394,7 +403,7 @@ def generate_macos_build(n: Writer, sln: Any) -> None:
         if variants:
             raise ValueError(f"missing converted shell sources: {sorted(variants)}")
         for module in ("shell", "bitmap_catalog", "sample_catalog", "model_catalog", "object_catalog", "bsp_catalog",
-                       "simulation_clock", "simulation_pools"):
+                       "simulation_clock", "simulation_pools", "live_objects"):
             obj = arch_obj_dir / f"chupa/{module}.o"
             n.build(outputs=obj, rule=f"{name}_cc", inputs=f"games/halo_chupa/{module}.c",
                     variables={"cflags": f"{target} -std=gnu11 -O2 -g -Wall -Wextra -Werror {host.host_include}"})

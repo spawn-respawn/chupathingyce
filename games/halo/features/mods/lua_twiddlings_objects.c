@@ -73,7 +73,11 @@ SPDX-License-Identifier: GPL-3.0-only
 
 /* a data array's elements (in a 64-bit build its data field is their Xbox
 address; in the others, their pointer) */
-#ifdef DATA_ARRAY_DATA
+#ifdef CHUPA_SHELL
+#include "live_objects.h"
+#define TWIDDLINGS_ARRAY_DATA(array) ((array) == chupa_objects.image_headers ? \
+	chupa_objects.store.headers.records : DATA_ARRAY_DATA(array))
+#elif defined(DATA_ARRAY_DATA)
 #define TWIDDLINGS_ARRAY_DATA(array) DATA_ARRAY_DATA(array)
 #else
 #define TWIDDLINGS_ARRAY_DATA(array) ((void *)(array)->data)
@@ -543,6 +547,11 @@ static boolean twiddlings_object_table_read(
 		unsigned int elements = TWIDDLINGS_OBJECT_TABLE_ELEMENTS;
 
 		memcpy(bytes, array, PC_DATA_ARRAY_HEADER_SIZE);
+#ifdef CHUPA_SHELL
+		struct chupa_datum_pool const *headers = &chupa_objects.store.headers;
+		uint16_t counts[] = {headers->cursor, headers->end, headers->live, headers->next};
+		memcpy(bytes + offsetof(struct data_array, first_free_absolute_index), counts, sizeof(counts));
+#endif
 		memcpy(bytes + PC_DATA_ARRAY_DATA_OFFSET, &elements, sizeof(elements));
 		memcpy(value, bytes + (address - TWIDDLINGS_OBJECT_TABLE), size);
 		return TRUE;

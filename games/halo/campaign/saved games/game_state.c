@@ -95,13 +95,14 @@ symbols in this file:
 /* ---------- headers */
 
 #include "cseries.h"
-#include "cseries_windows.h"
+#include "cseries_windows.h" // IWYU pragma: keep
 #include "cseries/errors.h"
-#include "real_math.h"
-#include "console.h"
+#include "real_math.h" // IWYU pragma: keep
+#include "console.h" // IWYU pragma: keep
 #include "game_state.h"
 #ifdef CHUPA_SHELL
 #include "simulation_clock.h"
+#include "live_objects.h"
 #include "objects/widgets/lightning.h"
 #include "objects/widgets/widgets.h"
 #include "state/registry.h"
@@ -118,7 +119,7 @@ symbols in this file:
 #include "game_sound.h"
 #include "sound_manager.h" // IWYU pragma: keep
 #include "observer.h"
-#include "players.h"
+#include "players.h" // IWYU pragma: keep
 #include "player_queues_new.h" // IWYU pragma: keep
 #include "rasterizer.h"
 #include "recorded_animations.h" // IWYU pragma: keep
@@ -130,8 +131,8 @@ symbols in this file:
 #include "data.h"
 #include "lruv_cache.h"
 #include "memory_pool.h"
-#include "cluster_partitions.h"
-#include "mcc_cache.h"
+#include "cluster_partitions.h" // IWYU pragma: keep
+#include "mcc_cache.h" // IWYU pragma: keep
 #include "mcc_checkpoint.h" // IWYU pragma: keep
 #include "stubbs_regions.h"
 #include "opensauce_bsp_sets.h"
@@ -485,7 +486,7 @@ static int image_pool_stage(void *context, const unsigned char *in, size_t bytes
 
 static boolean game_state_capture_native(void)
 {
-	if (!simulation_pools_bind() || !chupa_clock_capture()) return FALSE;
+	if (!simulation_pools_bind() || !chupa_clock_capture() || !halo_objects_capture_image()) return FALSE;
 	for (int i = 0; i < HALO_POOL_COUNT; ++i)
 		if (!halo_pool_capture(pools[i].live, pools[i].codec, pool_slots[i], pool_image_size(i)))
 			return FALSE;
@@ -1231,6 +1232,7 @@ boolean game_state_image_accept(
 	};
 	const void *slot = chupa_clock_slot();
 	boolean registered[HALO_POOL_COUNT] = {0};
+	boolean headers_registered = FALSE, blocks_registered = FALSE;
 	if (!image || !slot || !game_state_image_contains(slot, CHUPA_CLOCK_BYTES) || !simulation_pools_bind())
 		return game_state_image_refuse("native state", "has invalid slots");
 	for (int i = 0; i < HALO_POOL_COUNT; ++i)
@@ -1246,6 +1248,9 @@ boolean game_state_image_accept(
 		{
 		case _game_state_allocation_data:
 #ifdef CHUPA_SHELL
+			if (allocation->address == chupa_objects.image_headers)
+				headers_registered = allocation->maximum_count == chupa_objects.store.headers.capacity &&
+					allocation->element_size == sizeof(struct object_header_datum);
 			for (int i = 0; i < HALO_POOL_COUNT; ++i)
 			{
 				if (allocation->address != pool_slots[i]) continue;
@@ -1259,6 +1264,10 @@ boolean game_state_image_accept(
 				allocation->element_size);
 			break;
 		case _game_state_allocation_memory_pool:
+#ifdef CHUPA_SHELL
+			if (allocation->address == chupa_objects.image_blocks)
+				blocks_registered = allocation->size == chupa_objects.store.blocks.capacity;
+#endif
 			valid = game_state_image_memory_pool_valid(image, allocation->address, allocation->size);
 			break;
 		case _game_state_allocation_lruv_cache:
@@ -1288,7 +1297,10 @@ boolean game_state_image_accept(
 			return game_state_image_refuse("native state", "invalid regions");
 		native.validate = halo_pool_links_valid;
 		native.validation_context = pools;
-		if (!chupa_state_stage(&native, views, NUMBEROF(views)))
+		if (!headers_registered || !blocks_registered ||
+			!chupa_state_stage(&native, views, NUMBEROF(views)) ||
+			!halo_objects_validate_image(game_state_image_pointer(image, chupa_objects.image_headers),
+				game_state_image_pointer(image, chupa_objects.image_blocks), &pools[HALO_WIDGETS].candidate))
 			return game_state_image_refuse("native state", "failed validation");
 	}
 #endif
@@ -1330,6 +1342,7 @@ boolean game_state_image_accept(
 		return FALSE;
 #ifdef CHUPA_SHELL
 	if (!chupa_state_publish(&native)) return FALSE;
+	halo_objects_publish_image();
 #endif
 	error(_error_silent, "the saved game is taken");
 
