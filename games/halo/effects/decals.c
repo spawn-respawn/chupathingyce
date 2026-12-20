@@ -497,7 +497,7 @@ boolean debug_decals;
 void decals_initialize(
 	void)
 {
-	global_decal_data = game_state_data_new(
+	global_decal_data = game_state_owned_data_new(HALO_DECALS,
 		"decals",
 		MAXIMUM_DECALS_PER_MAP,
 		sizeof(struct decal_datum));
