@@ -460,12 +460,26 @@ size_t halo_simulation_pools_save(unsigned char *out, size_t capacity)
 	return chupa_state_save(&state, out, capacity);
 }
 
+static int simulation_links_valid(const void *context)
+{
+	struct chupa_datum_pool live[HALO_MAP_COUNT] = {0};
+	for (int i = HALO_FLAGS; i <= HALO_GLOWS; ++i)
+	{
+		struct data_array *array = halo_map_arrays[i].live;
+		if (!array || !array->valid) continue;
+		live[i] = (struct chupa_datum_pool){(byte *)(array + 1), array->size, array->maximum_count,
+			array->first_free_absolute_index, array->count, array->actual_count, array->next_identifier};
+	}
+	return halo_pool_links_valid(context) && halo_widget_children_valid(&pools[HALO_WIDGETS].candidate, live);
+}
+
 int halo_simulation_pools_restore(const unsigned char *in, size_t bytes)
 {
 	struct chupa_state state;
 	struct chupa_region regions[HALO_POOL_COUNT];
-	return simulation_pools_bind() && halo_pool_regions(&state, regions, pools) &&
-		chupa_state_restore(&state, in, bytes);
+	if (!simulation_pools_bind() || !halo_pool_regions(&state, regions, pools)) return 0;
+	state.validate = simulation_links_valid;
+	return chupa_state_restore(&state, in, bytes);
 }
 
 static int clock_stage(void *context, const unsigned char *in, size_t bytes)
@@ -553,7 +567,8 @@ static boolean game_state_capture_native(void)
 			captured[id] = (struct chupa_datum_pool){(byte *)(array + 1), array->size, array->maximum_count,
 				array->first_free_absolute_index, array->count, array->actual_count, array->next_identifier};
 	}
-	if (!halo_effect_links_valid(captured) || !halo_glow_links_valid(captured, 1)) return FALSE;
+	if (!halo_widget_children_valid(pools[HALO_WIDGETS].live, captured) ||
+		!halo_effect_links_valid(captured) || !halo_glow_links_valid(captured, 1)) return FALSE;
 	if (!script_rows(halo_map_arrays[HALO_THREADS].live, hs_global_data->count, 1)) return FALSE;
 	for (int i = 0; i < HALO_POOL_COUNT; ++i)
 		if (!halo_pool_capture(pools[i].live, pools[i].codec, pool_slots[i], pool_image_size(i)))
@@ -1391,6 +1406,7 @@ boolean game_state_image_accept(
 				incoming_pools[HALO_GLOBALS].end, 0) ||
 			!headers_registered || !blocks_registered ||
 			!chupa_state_stage(&native, views, NUMBEROF(views)) ||
+			!halo_widget_children_valid(&pools[HALO_WIDGETS].candidate, incoming_pools) ||
 			!halo_objects_validate_image(game_state_image_pointer(image, chupa_objects.image_headers),
 				game_state_image_pointer(image, chupa_objects.image_blocks), &pools[HALO_WIDGETS].candidate))
 			return game_state_image_refuse("native state", "failed validation");

@@ -23,6 +23,22 @@ int main(void)
     assert(!halo_map_rows_valid(first, COUNT, STRIDE, 1, COUNT-1, 2, a.next));
     assert(!halo_map_rows_valid(first, COUNT, STRIDE, 1, COUNT, 3, a.next));
     assert(!halo_map_rows_valid(first, COUNT, STRIDE, 1, COUNT, 2, 0));
+    struct chupa_datum_pool arrays[HALO_MAP_COUNT] = {0}, nodes;
+    unsigned char rows[24];
+    assert(chupa_datum_init(&nodes, rows, sizeof(rows), 2, 12, 1));
+    for (unsigned type = 0; type < 3; ++type) {
+        arrays[HALO_FLAGS+type] = a;
+        chupa_datum_reset(&nodes, 1);
+        for (unsigned i = 0; i < 2; ++i) {
+            unsigned char *node = chupa_datum_get(&nodes, chupa_datum_new(&nodes));
+            node[2] = (unsigned char)type;
+            memcpy(node+4, &id, 4);
+            assert(halo_widget_children_valid(&nodes, arrays) == (i == 0));
+            node[6] ^= 1;
+            assert(!halo_widget_children_valid(&nodes, arrays));
+            node[6] ^= 1;
+        }
+    }
     memcpy(second, first, bytes);
     b = a;
     b.records = second;
