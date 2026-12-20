@@ -357,8 +357,8 @@ enum
 /* a thread is valid when it lies inside the thread data array and its stack pointer and
    the fill mark of its topmost frame lie inside its own inline stack buffer */
 #define valid_thread(thread) \
-	((byte *)(thread)>=(byte *)xbox_pointer(hs_thread_data->data) && \
-	(byte *)(thread)<(byte *)xbox_pointer(hs_thread_data->data)+hs_thread_data->count*hs_thread_data->size && \
+	((byte *)(thread)>=(byte *)(hs_thread_data + 1) && \
+	(byte *)(thread)<(byte *)(hs_thread_data + 1)+hs_thread_data->count*hs_thread_data->size && \
 	(byte *)(thread)->stack>=(thread)->stack_data && \
 	(byte *)(thread)->stack<mcc_hs_stack_end(thread) && \
 	(thread)->stack->data+(thread)->stack->size<=mcc_hs_stack_end(thread))
@@ -827,6 +827,19 @@ demand, and a console's header gives the empty one) */
 #include "stubbs_functions.h" /* port: port/linux/game/stubbs_functions.c */
 #include "opensauce_scripts.h" /* port: port/linux/game/opensauce_scripts.c */
 
+#ifdef CHUPA_SHELL
+#include "script_frames.h"
+typedef char script_frame_schema_check[
+	sizeof(struct hs_stack_frame) == HS_FRAME && sizeof(struct hs_thread_datum) == HS_ROW &&
+	offsetof(struct hs_stack_frame, previous) == HS_PREVIOUS &&
+	offsetof(struct hs_stack_frame, expression_index) == HS_EXPRESSION &&
+	offsetof(struct hs_stack_frame, result) == HS_DEST &&
+	offsetof(struct hs_stack_frame, size) == HS_SIZE && offsetof(struct hs_stack_frame, data) == HS_DATA &&
+	offsetof(struct hs_thread_datum, stack) == HS_TOP && offsetof(struct hs_thread_datum, result) == HS_RESULT &&
+	offsetof(struct hs_thread_datum, stack_data) == HS_STACK && HS_THREAD_STACK_SIZE == HS_STACK_BYTES &&
+	sizeof(struct hs_global_datum) == 8 && offsetof(struct hs_global_datum, value) == 4 ? 1 : -1];
+#endif
+
 void hs_runtime_initialize(
 	void)
 {
@@ -835,11 +848,11 @@ void hs_runtime_initialize(
 
 #ifdef HALO_64BIT
 	/* the thread holds a native stack frame pointer */
-	hs_thread_data = game_state_data_new("hs thread", 0x100, MAX(0x218, sizeof(struct hs_thread_datum)));
+	hs_thread_data = game_state_owned_data_new(HALO_THREADS, "hs thread", 0x100, MAX(0x218, sizeof(struct hs_thread_datum)));
 #else
 	hs_thread_data = game_state_data_new("hs thread", 0x100, 0x218);
 #endif
-	hs_global_data = game_state_data_new("hs globals", 0x400, 8);
+	hs_global_data = game_state_owned_data_new(HALO_GLOBALS, "hs globals", 0x400, 8);
 	if (hs_thread_data && hs_global_data)
 	{
 		match_vassert("c:\\halo\\SOURCE\\hs\\hs_runtime.c", 0xa9,

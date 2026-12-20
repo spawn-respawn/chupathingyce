@@ -40,7 +40,9 @@ def relink(output, *, clock=False, probe=False):
                      'games/halo/gameplay/objects/objects.o',
                      'games/halo/multiplayer/native/network_objects.o',
                      'games/halo/features/mods/lua_twiddlings_objects.o',
-                     'games/halo/campaign/ai/actors.o']
+                     'games/halo/campaign/ai/actors.o',
+                     'games/halo/campaign/hs/hs_runtime.o',
+                     'games/halo/campaign/hs/object_lists.o']
         if not clock:
             providers.append('source/memory/data.o')
         for provider in providers:

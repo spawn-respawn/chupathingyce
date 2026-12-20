@@ -85,11 +85,39 @@ struct data_array *object_list_data;
 
 /* ---------- public code */
 
+#ifdef CHUPA_SHELL
+int halo_list_links_valid(const struct chupa_datum_pool *pools)
+{
+	const struct chupa_datum_pool *lists = pools + HALO_LISTS;
+	const struct chupa_datum_pool *refs = pools + HALO_REFERENCES;
+	byte seen[MAXIMUM_LISTED_OBJECTS_PER_MAP] = {0};
+	unsigned total = 0;
+	for (unsigned i = 0; i < lists->end; ++i)
+	{
+		const struct object_list_header_datum *list = (void const *)(lists->records + i*lists->stride);
+		if (!list->identifier) continue;
+		long id = list->first_reference_index;
+		while (id != NONE)
+		{
+			const struct data_reference *ref = chupa_datum_get(refs, id);
+			unsigned slot = chupa_entity_slot(id);
+			if (!ref || seen[slot]) return 0;
+			seen[slot] = 1;
+			++total;
+			id = ref->next_reference_index;
+		}
+	}
+	/* list->count includes failed adds when the reference pool filled. */
+	return total == refs->live;
+}
+#endif
+
 void object_lists_initialize(
 	void)
 {
-	object_list_header_data = game_state_data_new("object list header", MAXIMUM_OBJECT_LISTS_PER_MAP, sizeof(struct object_list_header_datum));
-	object_list_data = reference_list_new("list object", MAXIMUM_LISTED_OBJECTS_PER_MAP);
+	object_list_header_data = game_state_owned_data_new(HALO_LISTS, "object list header", MAXIMUM_OBJECT_LISTS_PER_MAP, sizeof(struct object_list_header_datum));
+	object_list_data = game_state_owned_data_new(HALO_REFERENCES, "list object reference",
+		MAXIMUM_LISTED_OBJECTS_PER_MAP, sizeof(struct data_reference));
 
 	return;
 }
