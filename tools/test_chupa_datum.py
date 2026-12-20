@@ -105,7 +105,7 @@ class DatumParity(unittest.TestCase):
                 self.assertIn('Chupa clock: checkpoint restored at tick 120', result.stdout)
                 self.assertIn('Chupa objects: restored at new addresses', result.stdout)
                 for line in result.stdout.splitlines():
-                    if 'Chupa objects: live=' in line or 'Chupa arrays:' in line:
+                    if 'Chupa objects: logical=' in line or 'Chupa objects: live=' in line or 'Chupa arrays:' in line:
                         print(line)
             ticks, _ = read_hashes(hashes)
             self.assertEqual(len(ticks), 300)
