@@ -92,6 +92,9 @@ int chupa_level_open(const char *name, struct chupa_level *level)
         ui_ready = 0;
         return 1;
     }
+    /* init.txt can start a campaign before the menu claims the preloaded UI.
+     * Only discard that unclaimed preload, never an active map. */
+    if (ui_ready) chupa_level_close();
     if (banks[TAGS].data || !describe(name,level,&index)) return 0;
     uint32_t offset = BANK_BASE;
     for (unsigned i=0; i<BANK_COUNT; i++) {
