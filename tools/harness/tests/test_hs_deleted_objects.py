@@ -9,7 +9,16 @@ from pathlib import Path
 import pytest
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[2]))
-from harness import CHECK_FAILED, build, enum_with, function, mutated, read, run, structure  # noqa: E402
+from harness import (  # noqa: E402
+    CHECK_FAILED,
+    build,
+    enum_with,
+    function,
+    mutated,
+    read,
+    run,
+    structure,
+)
 
 # (source file, functions) whose real code the test runs
 SOURCES = [
@@ -70,12 +79,14 @@ CONTROLS = [
 def generated(control=None):
     config = '\n'.join([
         enum_with(read('games/halo/gameplay/objects/object_types.h'), '_object_mask_all'),
-        structure(read('games/halo/gameplay/objects/objects.h'), 'object_header_datum'),
+        structure(read('games/halo/gameplay/objects/object_header.h'), 'object_header_datum'),
     ]) + '\n'
     objects = read('games/halo/gameplay/objects/objects.h')
+    lookup = re.search(r'#define object_try_and_get\(index\).*', objects)
+    assert lookup is not None, 'missing object_try_and_get macro'
     code = [
         'static ' + function(read('source/memory/data.c'), 'datum_try_and_get'),
-        re.search(r'#define object_try_and_get\(index\).*', objects).group(0),
+        lookup.group(0),
     ]
     prototypes = []
     for path, names in SOURCES:

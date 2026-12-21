@@ -134,7 +134,7 @@ static void reached(char const *name)
 		reached_name = name;
 }
 
-static void *datum_try_and_get(struct data_array *data, long index);
+static void *datum_try_and_get(struct data_array *data, int32_t index);
 
 /* the game's object_get: halts on an index that is unused or changed */
 static void *object_get_and_verify_type(long object_index, unsigned long valid_type_flags)

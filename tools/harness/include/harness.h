@@ -9,6 +9,7 @@ that refuse when full, CHECK (exits CHECK_FAILED, 1) and CASE.
 #define HARNESS_H
 
 #include <limits.h>
+#include <stdint.h>
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>

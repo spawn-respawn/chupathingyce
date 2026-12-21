@@ -84,10 +84,20 @@ both sides of that boundary agree, including across clock wrap.
 The legacy mirror is now `build/<target>/legacy-lp64/`. A distinct path
 keeps stale generated engine headers in the old `lp64/` directory from
 shadowing source headers. The base input inventory dropped from 2,218 to
-2,105 files. Of those, 1,164 actually change under the token/format rewrite
-(708 under `games/`, 264 under `port/`, 175 under `source/`, 17 under
+2,103 files. Of those, 1,162 actually change under the token/format rewrite
+(708 under `games/`, 264 under `port/`, 173 under `source/`, 17 under
 `server/`). These are source inventory counts, not a count of linked units
 or a percentage of ABI removal. Optional platform roots add more files.
+
+The stock and Chupa datum providers now both compile `source/memory/data.c`
+and include `source/memory/data.h` directly. Handles are signed 32-bit values
+(including `NONE`); signatures are unsigned 32-bit values. Unlike the engine,
+these files still require Halo flags, translated row addresses, and rewritten
+dependencies such as `cseries.h`. List such modules in `DIRECT_GAME_FILES`.
+Configuration removes obsolete generated copies with the rewrite's matching
+`#line` marker. Verify both include spellings with `ninja -t deps`; the
+original header must appear, not a generated copy or an untracked system
+include.
 
 Run `python3 -m pytest -q tools/test_lp64_build.py tools/test_voice.py` to
 check the build boundary and jitter timing. For the next group, audit
