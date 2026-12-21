@@ -17,6 +17,16 @@ extern void campaign_checkpoint(int tick);
 extern void determinism_check_tick_end(void);
 extern int determinism_check_ticks_done(void);
 extern void campaign_time_update(real delta);
+extern struct data_array *effect_data, *effect_location_data;
+
+/* Seed cosmetic effects before the map builds looping attachments. The
+ * input recording seeds gameplay only; never reseed during restoration. */
+extern void campaign_start_clock(void);
+void game_time_initialize_for_new_map(void)
+{
+    *get_global_local_random_seed_address() = 17;
+    campaign_start_clock();
+}
 
 /* Once the campaign starts, run the simulation window without interleaving
  * host frames. Even stock vs stock diverges with wall-clock frame updates. */
@@ -94,6 +104,8 @@ void campaign_tick(void)
         crc = counters(chupa_crc32_begin(), actor_data);
         crc = counters(crc, swarm_data);
         crc = counters(crc, swarm_component_data);
+        crc = counters(crc, effect_data);
+        crc = counters(crc, effect_location_data);
 #ifdef CHUPA_SHELL
         const struct chupa_datum_pool *headers = &chupa_objects.store.headers;
         HASH(headers->cursor);

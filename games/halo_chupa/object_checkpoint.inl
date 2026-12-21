@@ -258,8 +258,9 @@ static uint32_t hob_crc(const byte *in, size_t size)
     return ~chupa_crc32_update(chupa_crc32_begin(), in, size);
 }
 
-size_t halo_objects_save(byte *out, size_t capacity)
+static size_t hob_save(void *context, byte *out, size_t capacity)
 {
+    const struct halo_object_candidate *candidate = context;
     const struct chupa_datum_pool *h = &chupa_objects.store.headers;
     const struct chupa_block_pool *p = &chupa_objects.store.blocks;
     struct hob_header header = {{'H','O','B','1'}, h->cursor, h->end, h->live, h->next};
@@ -281,6 +282,8 @@ size_t halo_objects_save(byte *out, size_t capacity)
             row->datum->object.type != row->type ||
             !hob_transfer(&s, &e->record, sizeof(e->record)) || !hob_fixed(&s, (byte *)row->datum, row->type) ||
             !hob_transfer(&s, (byte *)row->datum+e->fixed, e->size-e->fixed)) return 0;
+        if (candidate && candidate->live_effects &&
+            !halo_effect_attachments_valid(candidate->live_effects, row->datum, b->owner)) return 0;
         hob_relations(e, row->datum);
     }
     if (count != h->live || !hob_links(h->end, chupa_widgets()) || !hob_live_actor_links(h->end)) return 0;
@@ -315,6 +318,8 @@ static int hob_stage(void *context, const byte *in, size_t bytes)
         if (!hob_shape(e) || !hob_fixed(&s, scratch.data, record.type) ||
             scratch.object.object.type != record.type || (size_t)(e->size-e->fixed) > s.limit-s.pos) return 0;
         s.pos += e->size-e->fixed;
+        if (candidate->effects &&
+            !halo_effect_attachments_valid(candidate->effects, &scratch.object, record.owner)) return 0;
         hob_relations(e, &scratch.object);
         unsigned charge = (chupa_objects.prefix + e->size + 3u) & ~3u;
         if (charge > p->capacity-record.offset) return 0;
@@ -375,10 +380,9 @@ static void hob_publish(void *context)
     halo_live_rebind(&chupa_objects);
 }
 
-static size_t hob_save(void *context, byte *out, size_t capacity)
+size_t halo_objects_save(byte *out, size_t capacity)
 {
-    (void)context;
-    return halo_objects_save(out, capacity);
+    return hob_save(NULL, out, capacity);
 }
 
 void halo_objects_region(struct chupa_region *region, struct halo_object_candidate *candidate)
