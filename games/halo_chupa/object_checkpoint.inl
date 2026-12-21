@@ -162,13 +162,36 @@ static int hob_actor_links(unsigned end, const struct chupa_datum_pool *actors)
     return linked == claimed;
 }
 
+/* Actor chains and active caches can have different orders after
+ * swap-delete. The cache validator proves uniqueness and equal counts;
+ * require every member to belong to the same actor, not the same index. */
+static int hob_swarm_links(const struct chupa_datum_pool *swarms)
+{
+    for (unsigned i = 0; i < swarms->end; ++i) {
+        const struct swarm_datum *s = (const void *)(swarms->records + i*swarms->stride);
+        if (!s->identifier) continue;
+        if ((unsigned)s->unit_count > NUMBEROF(s->unit_indices)) return 0;
+        for (int j = 0; j < s->unit_count; ++j) {
+            uint32_t id = s->unit_indices[j];
+            if (!hob_exists(id)) return 0;
+            const struct hob_entry *e = hob_entries + chupa_entity_slot(id);
+            if (!TEST_FLAG(_object_mask_unit, e->record.type) || e->swarm != (uint32_t)s->actor_index) return 0;
+        }
+    }
+    return 1;
+}
+
 static int hob_live_actor_links(unsigned end)
 {
     const struct data_array *a = halo_map_arrays[HALO_ACTORS].live;
     if (!a) return 0;
     const struct chupa_datum_pool actors = {(byte *)(a+1), a->size, a->maximum_count,
         a->first_free_absolute_index, a->valid ? a->count : 0, a->actual_count, a->next_identifier};
-    return hob_actor_links(end, &actors);
+    const struct data_array *s = halo_map_arrays[HALO_SWARMS].live;
+    if (!s) return 0;
+    const struct chupa_datum_pool swarms = {(byte *)(s+1), s->size, s->maximum_count,
+        s->first_free_absolute_index, s->valid ? s->count : 0, s->actual_count, s->next_identifier};
+    return hob_actor_links(end, &actors) && hob_swarm_links(&swarms);
 }
 
 /* A child belongs to exactly one parent's chain. Following parent links
@@ -299,7 +322,11 @@ static int hob_stage(void *context, const byte *in, size_t bytes)
         used += charge;
         if (slot >= end) end = slot+1;
     }
-    if (s.pos != s.limit || header.end != end || !hob_links(end, candidate->widgets) || !hob_live_actor_links(end)) return 0;
+    if (s.pos != s.limit || header.end != end || !hob_links(end, candidate->widgets)) return 0;
+    if (candidate->actors) {
+        if (!candidate->swarms || !hob_actor_links(end, candidate->actors) ||
+            !hob_swarm_links(candidate->swarms)) return 0;
+    } else if (!hob_live_actor_links(end)) return 0;
     for (unsigned j = 0; j < header.cursor; ++j) if (!hob_entries[j].record.owner) return 0;
 
     candidate->wire = in;
@@ -361,7 +388,7 @@ void halo_objects_region(struct chupa_region *region, struct halo_object_candida
 
 int halo_objects_restore(const byte *in, size_t bytes)
 {
-    struct halo_object_candidate candidate = {chupa_widgets()};
+    struct halo_object_candidate candidate = {.widgets = chupa_widgets()};
     if (!hob_stage(&candidate, in, bytes)) return 0;
     hob_publish(&candidate);
     return 1;

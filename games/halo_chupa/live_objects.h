@@ -36,11 +36,11 @@ static inline struct object_header_datum *halo_live_rows(const struct halo_live_
 size_t halo_objects_save(unsigned char *out, size_t capacity);
 int halo_objects_restore(const unsigned char *in, size_t bytes);
 
-/* Register after the widget region. The shared object scratch and borrowed
+/* Register after the widget and actor regions. The shared object scratch and borrowed
  * wire remain reserved until publication or abandonment at this barrier. */
 struct chupa_region;
 struct halo_object_candidate {
-    const struct chupa_datum_pool *widgets;
+    const struct chupa_datum_pool *widgets, *actors, *swarms;
     const unsigned char *wire;
     size_t bytes;
     uint32_t high, used;

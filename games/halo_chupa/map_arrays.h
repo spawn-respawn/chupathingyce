@@ -37,6 +37,7 @@ static inline int halo_map_owns(const void *array)
 struct data_array *game_state_owned_data_new(enum halo_map_id id, const char *name, short count, short stride);
 int halo_widget_children_valid(const struct chupa_datum_pool *nodes, const struct chupa_datum_pool *arrays);
 struct chupa_datum_codec;
+extern const struct chupa_datum_codec halo_actor_codec, halo_swarm_codec, halo_component_codec;
 extern const struct chupa_datum_codec halo_list_codec, halo_reference_codec;
 int halo_list_links_valid(const struct chupa_datum_pool *lists, const struct chupa_datum_pool *refs);
 int halo_effect_links_valid(const struct chupa_datum_pool *pools);
