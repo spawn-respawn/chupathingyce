@@ -404,7 +404,7 @@ void *xbox_heap_allocate(size_t size, BOOL zero)
 	pthread_mutex_unlock(&heap_lock);
 	if (!block)
 	{
-		platform_log("Xbox heap exhausted (%lu bytes requested)", (unsigned long)size);
+		platform_log("Xbox heap exhausted (%u bytes requested)", (uint32_t)size);
 		return NULL;
 	}
 	if (zero)

@@ -33,12 +33,12 @@
 #include <string.h>
 #include "content_bytes.h"
 
-struct mcc_grenade_inventory {long handle;unsigned char counts[2];};
+struct mcc_grenade_inventory {int32_t handle;unsigned char counts[2];};
 static struct mcc_grenade_inventory mcc_grenade_inventories[MAXIMUM_OBJECTS_PER_MAP];
-static long mcc_grenade_flash_time[MAXIMUM_NUMBER_OF_LOCAL_PLAYERS];
+static int32_t mcc_grenade_flash_time[MAXIMUM_NUMBER_OF_LOCAL_PLAYERS];
 
 boolean network_game_distributed_client(void);
-void network_damage_note_grenade(long unit,short type);
+void network_damage_note_grenade(int32_t unit,short type);
 
 /* (the biped's two bytes are padding the datum always had: its size is
 the object type's, biped_data_definition's 0x480) */
@@ -58,7 +58,7 @@ boolean mcc_grenades_active(void) {return mcc_cache_tags_loaded() || mcc_grenade
 
 /* an OpenSauce map's third or fourth count of a unit: a biped's (a vehicle
  * carries none) */
-static char *mcc_grenades_opensauce_count(long unit,short type)
+static char *mcc_grenades_opensauce_count(int32_t unit,short type)
 {
     struct biped_datum *biped=biped_try_and_get(unit);
     return biped && type>=2 && type<4 ? &biped->biped.opensauce_grenade_counts[type-2] : NULL;
@@ -78,9 +78,9 @@ static struct game_globals_grenade *mcc_grenade_definition(short type)
     return (struct game_globals_grenade *)xbox_pointer(scenario_get_game_globals()->grenades.address)+type;
 }
 
-static struct mcc_grenade_inventory *mcc_grenade_inventory(long unit,int create)
+static struct mcc_grenade_inventory *mcc_grenade_inventory(int32_t unit,int create)
 {
-    unsigned index=(unsigned long)unit&0xFFFF;
+    unsigned index=(uint32_t)unit&0xFFFF;
     struct mcc_grenade_inventory *inventory;
     if (unit==NONE || index>=MAXIMUM_OBJECTS_PER_MAP || !unit_try_and_get(unit)) return NULL;
     inventory=&mcc_grenade_inventories[index];
@@ -98,9 +98,9 @@ void mcc_grenades_reset(void)
     for (i=0;i<NUMBEROF(mcc_grenade_flash_time);i++) mcc_grenade_flash_time[i]=NONE;
 }
 
-void mcc_grenades_clear(long unit)
+void mcc_grenades_clear(int32_t unit)
 {
-    unsigned index=(unsigned long)unit&0xFFFF;
+    unsigned index=(uint32_t)unit&0xFFFF;
     if (mcc_grenades_opensauce()) {
         char *count;
         if ((count=mcc_grenades_opensauce_count(unit,2))!=NULL) count[0]=count[1]=0;
@@ -112,7 +112,7 @@ void mcc_grenades_clear(long unit)
     }
 }
 
-short mcc_grenades_get(long unit,short type)
+short mcc_grenades_get(int32_t unit,short type)
 {
     struct unit_datum *object;
     struct mcc_grenade_inventory *inventory;
@@ -126,7 +126,7 @@ short mcc_grenades_get(long unit,short type)
     return inventory ? inventory->counts[type-2] : 0;
 }
 
-void mcc_grenades_set(long unit,short type,short count)
+void mcc_grenades_set(int32_t unit,short type,short count)
 {
     struct unit_datum *object;
     struct mcc_grenade_inventory *inventory;
@@ -140,14 +140,14 @@ void mcc_grenades_set(long unit,short type,short count)
     else if ((inventory=mcc_grenade_inventory(unit,1))!=NULL) inventory->counts[type-2]=(unsigned char)count;
 }
 
-short mcc_grenades_total(long unit)
+short mcc_grenades_total(int32_t unit)
 {
     short n,total=0;
     for (n=0;n<mcc_grenades_type_count();n++) total+=mcc_grenades_get(unit,n);
     return total;
 }
 
-short mcc_grenades_next(long unit,short current,short delta)
+short mcc_grenades_next(int32_t unit,short current,short delta)
 {
     short total=mcc_grenades_type_count(),n,index;
     if (!total) return NONE;
@@ -160,17 +160,17 @@ short mcc_grenades_next(long unit,short current,short delta)
     return NONE;
 }
 
-short mcc_grenades_add(long unit,short type,short count)
+short mcc_grenades_add(int32_t unit,short type,short count)
 {
     struct unit_datum *object=unit_try_and_get(unit);
     if (!object || !mcc_grenade_definition(type) || count<0) return 0;
-    mcc_grenades_set(unit,type,(short)MIN(mcc_grenades_get(unit,type)+(long)count,127));
+    mcc_grenades_set(unit,type,(short)MIN(mcc_grenades_get(unit,type)+(int32_t)count,127));
     object->unit.current_grenade_index=(char)type;
     object->unit.desired_grenade_index=(char)type;
     return mcc_grenades_get(unit,type);
 }
 
-void mcc_grenades_initialize_unit(long unit)
+void mcc_grenades_initialize_unit(int32_t unit)
 {
     struct unit_datum *object=unit_try_and_get(unit);
     struct unit_definition *definition;
@@ -181,14 +181,14 @@ void mcc_grenades_initialize_unit(long unit)
         mcc_grenades_set(unit,definition->unit.grenade_type,definition->unit.grenade_count);
 }
 
-boolean mcc_grenades_pickup(long unit,long equipment)
+boolean mcc_grenades_pickup(int32_t unit,int32_t equipment)
 {
     struct item_datum *item=equipment_get(equipment);
     struct equipment_values pickup;
     if (!equipment_read(item->definition_index,&pickup)) return FALSE;
     short type=pickup.grenade_type,count=mcc_grenades_get(unit,type);
     struct game_globals_grenade *grenade=mcc_grenade_definition(type);
-    long player;
+    int32_t player;
     if (pickup.powerup_type!=_equipment_powerup_grenade || !grenade ||
         count>=MIN(grenade->maximum_count,127) || !unit_try_and_get(unit)) return FALSE;
     mcc_grenades_set(unit,type,count+1);
@@ -198,14 +198,14 @@ boolean mcc_grenades_pickup(long unit,long equipment)
     return TRUE;
 }
 
-void mcc_grenades_move_to_hand(long unit)
+void mcc_grenades_move_to_hand(int32_t unit)
 {
     struct unit_datum *object=unit_get(unit);
     short type=object->unit.current_grenade_index;
     struct game_globals_grenade *grenade=mcc_grenade_definition(type);
     struct object_marker hand;
     struct object_placement_data placement;
-    long projectile;
+    int32_t projectile;
     boolean unlimited=(object->unit.player_index!=NONE &&
         (cheat.infinite_ammo || game_engine_infinite_grenades(object->unit.player_index))) ||
         (object->unit.actor_index!=NONE && actor_has_unlimited_grenades(object->unit.actor_index));
@@ -232,14 +232,14 @@ void mcc_grenades_move_to_hand(long unit)
     }
 }
 
-void mcc_grenades_drop_extra(long unit,void (*drop_item)(long,long))
+void mcc_grenades_drop_extra(int32_t unit,void (*drop_item)(int32_t,int32_t))
 {
     short type;
     for (type=2;type<mcc_grenades_type_count();type++) {
         struct game_globals_grenade *grenade=mcc_grenade_definition(type);
         while (mcc_grenades_get(unit,type)>0) {
             struct object_placement_data placement;
-            long item=NONE;
+            int32_t item=NONE;
             if (grenade && grenade->item.index!=NONE) {
                 object_placement_data_new(&placement,grenade->item.index,unit);
                 item=object_new(&placement);
@@ -252,7 +252,7 @@ void mcc_grenades_drop_extra(long unit,void (*drop_item)(long,long))
 
 struct number_hud_element_definition {
     struct hud_placement_definition placement;struct hud_color_definition colors;
-    char digits;unsigned char number_flags;char fractional_digits;unsigned char pad;long unused[3];
+    char digits;unsigned char number_flags;char fractional_digits;unsigned char pad;int32_t unused[3];
 };
 struct weapon_hud_overlay_definition {struct tag_reference bitmap;struct tag_block items;};
 struct mcc_grenade_hud {
@@ -262,13 +262,13 @@ struct mcc_grenade_hud {
     struct weapon_hud_overlay_definition overlays;
 };
 
-void mcc_grenades_hud(short local_player,long unit)
+void mcc_grenades_hud(short local_player,int32_t unit)
 {
     struct unit_datum *object=unit_try_and_get(unit),*parent;
     struct game_globals_grenade *grenade;
     struct mcc_grenade_hud const *hud;
     short count,flags,overlays;
-    long weapon,*flash;
+    int32_t weapon,*flash;
     if (!object || local_player<0 || local_player>=NUMBEROF(mcc_grenade_flash_time)) return;
     grenade=mcc_grenade_definition(object->unit.current_grenade_index);
     if (!grenade || grenade->hud_interface.index==NONE) return;
@@ -348,7 +348,7 @@ int mcc_grenades_restore(void const *in,uint32_t bytes)
     count=data[6]|((unsigned)data[7]<<8);
     for (i=0;i<count;i++) {
         unsigned char const *record=data+8+i*8;
-        if (!unit_try_and_get((long)content_u32le(record)) ||
+        if (!unit_try_and_get((int32_t)content_u32le(record)) ||
             (record[4] && mcc_grenades_type_count()<3) || (record[5] && mcc_grenades_type_count()<4)) return 0;
     }
     mcc_grenades_reset();
@@ -356,7 +356,7 @@ int mcc_grenades_restore(void const *in,uint32_t bytes)
         unsigned char const *record=data+8+i*8;
         uint32_t handle=content_u32le(record);
         struct mcc_grenade_inventory *inventory=&mcc_grenade_inventories[handle&0xFFFF];
-        inventory->handle=(long)handle;inventory->counts[0]=record[4];inventory->counts[1]=record[5];
+        inventory->handle=(int32_t)handle;inventory->counts[0]=record[4];inventory->counts[1]=record[5];
     }
     return 1;
 }

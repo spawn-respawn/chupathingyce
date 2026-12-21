@@ -910,7 +910,7 @@ def test_custom_edition_clients_are_machines():
         _function(manager, "boolean network_game_server_reset_to_pregame")
     assert "!network_game_server_client_machine_is_virtual(client_machine)" in \
         _function(manager, "boolean network_game_server_change_map_name")
-    virtual = _function(manager, "long network_game_server_port_add_virtual_machine")
+    virtual = _function(manager, "int32_t network_game_server_port_add_virtual_machine")
     assert "FLAG(_network_client_machine_level_loaded_bit) | FLAG(_network_client_machine_precached_bit)" in virtual
     assert "server->client_machines[index].connection = NULL;" in virtual
     # (its players' hits are the host's to deal: no report comes from it)
@@ -927,7 +927,7 @@ def test_custom_edition_clients_are_machines():
     # (a client's player and its lookups by machine hold only while that
     # machine is still its virtual one)
     assert "!network_game_server_port_machine_is_virtual(client->machine_index)" in \
-        _function(source, "static long client_player")
+        _function(source, "static int32_t client_player")
     assert "controller_index == 0 && network_game_server_port_machine_is_virtual(machine_index)" in \
         _function(source, "static struct ce_client *client_for_player")
 

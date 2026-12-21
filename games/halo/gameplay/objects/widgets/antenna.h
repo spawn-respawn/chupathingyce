@@ -6,6 +6,7 @@ header included in hcex build.
 
 #ifndef __ANTENNA_H
 #define __ANTENNA_H
+#include <stdint.h>
 #pragma once
 
 /* ---------- headers */
@@ -35,14 +36,14 @@ enum
 struct antenna_vertex_definition
 {
 	real spring_coefficient;
-	long unknown004[6];
+	int32_t unknown004[6];
 	real_euler_angles2d angle_to_next;
 	real length_to_next;
 	short sequence_index;
 	word pad2A;
 	real_argb_color color;
 	real_argb_color lod_color;
-	long unknown04C[10];
+	int32_t unknown04C[10];
 	real_vector3d vector_to_next;
 };
 
@@ -51,12 +52,12 @@ struct antenna_definition
 	char attachment_marker[32];
 	struct tag_reference texture;
 	struct tag_reference physics;
-	long unknown040[20];
+	int32_t unknown040[20];
 	real spring_coefficient;
 	real falloff_pixels;
 	real cutoff_pixels;
 	real runtime_total_length;
-	long unknown0A0[9];
+	int32_t unknown0A0[9];
 	struct tag_block vertices;
 };
 
@@ -76,8 +77,8 @@ struct antenna_datum
 	boolean initialized;
 	boolean disabled;
 	short updates_since_last_render;
-	long definition_index;
-	long object_index;
+	int32_t definition_index;
+	int32_t object_index;
 	real_point3d last_attachment_location;
 	struct antenna_vertex_datum vertices[MAXIMUM_ANTENNA_VERTICES + 1];
 };
@@ -102,15 +103,15 @@ void antennas_dispose_from_old_map(
 void antennas_dispose(
 	void);
 
-long antenna_new(
-	long definition_index);
+int32_t antenna_new(
+	int32_t definition_index);
 void antenna_delete(
-	long antenna_index);
+	int32_t antenna_index);
 void antennas_update(
 	real delta);
 void antenna_render(
-	long object_index,
-	long antenna_index,
+	int32_t object_index,
+	int32_t antenna_index,
 	struct render_lighting const *lighting,
 	struct render_animation const *animation);
 

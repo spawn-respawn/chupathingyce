@@ -51,7 +51,7 @@ static struct
 	its color (map_family_tag) */
 	char const *tag;
 	char const *title;
-	unsigned long color;
+	uint32_t color;
 } const map_families[NUMBER_OF_MAP_FAMILIES] =
 {
 	{ "", "", "maps", "Xbox", "XBX", "Xbox map", 0x8CCB7A },
@@ -91,11 +91,11 @@ static struct
 short map_family_parse(
 	char const *map,
 	char *file,
-	long size)
+	int32_t size)
 {
 	char const *base = map;
 	char const *cursor;
-	long length;
+	int32_t length;
 	short family;
 
 	for (cursor = map; *cursor; cursor++)
@@ -103,10 +103,10 @@ short map_family_parse(
 		if (*cursor == '\\' || *cursor == '/')
 			base = cursor + 1;
 	}
-	length = (long)strlen(base);
+	length = (int32_t)strlen(base);
 	for (family = NUMBER_OF_MAP_FAMILIES - 1; family > _map_family_xbox; family--)
 	{
-		long suffix_length = (long)strlen(map_families[family].suffix);
+		int32_t suffix_length = (int32_t)strlen(map_families[family].suffix);
 
 		if (suffix_length && length > suffix_length &&
 			!_stricmp(base + length - suffix_length, map_families[family].suffix))
@@ -120,10 +120,10 @@ short map_family_parse(
 	{
 		char const *at = strrchr(base, '@');
 
-		if (at && at > base && map_pack_id_valid(at + 1, (long)strlen(at + 1)))
+		if (at && at > base && map_pack_id_valid(at + 1, (int32_t)strlen(at + 1)))
 		{
 			family = _map_family_pack;
-			length = (long)(at - base);
+			length = (int32_t)(at - base);
 		}
 	}
 	if (file && size > 0)
@@ -144,10 +144,10 @@ static char const *const xbox_map_files[] =
 short map_family_parse_listed(
 	char const *map,
 	char *file,
-	long size)
+	int32_t size)
 {
 	short family = map_family_parse(map, file, size);
-	long index;
+	int32_t index;
 
 	if (family != _map_family_xbox || !map[0] || strpbrk(map, "\\/@"))
 		return family;
@@ -161,15 +161,15 @@ short map_family_parse_listed(
 
 boolean map_family_listed_mcc(
 	char const *map,
-	long version,
+	int32_t version,
 	boolean ce_present,
-	char const *(*level_at)(long index, void *context),
-	long count,
+	char const *(*level_at)(int32_t index, void *context),
+	int32_t count,
 	void *context,
 	char *level,
-	long size)
+	int32_t size)
 {
-	long index;
+	int32_t index;
 
 	if (!map || version < MAP_FAMILY_OPENCE_MCC_VERSION || ce_present || !level_at || !level || size <= 0 ||
 		map_family_parse_listed(map, NULL, 0) != _map_family_custom_edition || strpbrk(map, "\\/@"))
@@ -184,7 +184,7 @@ boolean map_family_listed_mcc(
 		/* (mcc_maps\<package>\<map>: its last part the file's name) */
 		if (!leaf || _strnicmp(candidate, "mcc_maps\\", 9) || _stricmp(leaf + 1, map))
 			continue;
-		if ((long)strlen(candidate) >= size)
+		if ((int32_t)strlen(candidate) >= size)
 			continue;
 		snprintf(level, (size_t)size, "%s", candidate);
 		return TRUE;
@@ -194,7 +194,7 @@ boolean map_family_listed_mcc(
 
 boolean map_family_opence_unknown(
 	char const *map,
-	long version,
+	int32_t version,
 	boolean has_platform,
 	boolean ce_present,
 	boolean mcc_found)
@@ -239,9 +239,9 @@ static char const *const reserved_pack_ids[] = { "ce", "md", "pc", "de", "fr", "
 
 boolean map_pack_id_valid(
 	char const *id,
-	long length)
+	int32_t length)
 {
-	long index;
+	int32_t index;
 
 	if (!id || length < 1 || length > MAP_PACK_ID_LENGTH)
 		return FALSE;
@@ -255,9 +255,9 @@ boolean map_pack_id_valid(
 			return FALSE;
 		}
 	}
-	for (index = 0; index < (long)NUMBEROF(reserved_pack_ids); index++)
+	for (index = 0; index < (int32_t)NUMBEROF(reserved_pack_ids); index++)
 	{
-		if ((long)strlen(reserved_pack_ids[index]) == length && !_strnicmp(id, reserved_pack_ids[index], (size_t)length))
+		if ((int32_t)strlen(reserved_pack_ids[index]) == length && !_strnicmp(id, reserved_pack_ids[index], (size_t)length))
 			return FALSE;
 	}
 	return TRUE;
@@ -266,10 +266,10 @@ boolean map_pack_id_valid(
 boolean map_family_pack_id(
 	char const *map,
 	char *pack,
-	long size)
+	int32_t size)
 {
 	char const *at;
-	long index;
+	int32_t index;
 
 	if (size > 0)
 		pack[0] = 0;
@@ -288,7 +288,7 @@ char const *cache_files_map_directory(void);
 boolean map_family_xbox_path(
 	char const *map_name,
 	char *path,
-	long size)
+	int32_t size)
 {
 	char file[MAP_FAMILY_FILE_LENGTH], pack[MAP_PACK_ID_LENGTH + 1];
 	int length;
@@ -345,7 +345,7 @@ char const *map_family_title(
 	return family >= _map_family_xbox && family < NUMBER_OF_MAP_FAMILIES ? map_families[family].title : "";
 }
 
-unsigned long map_family_color(
+uint32_t map_family_color(
 	short family)
 {
 	return family >= _map_family_xbox && family < NUMBER_OF_MAP_FAMILIES ? map_families[family].color :
@@ -367,7 +367,7 @@ char const *map_family_kind(
 void map_family_wire_name(
 	char const *map,
 	char *wire,
-	long size)
+	int32_t size)
 {
 	char file[MAP_FAMILY_FILE_LENGTH];
 	short family = map_family_parse(map, file, sizeof(file));
@@ -391,7 +391,7 @@ void map_family_wire_name(
 short map_family_from_wire_name(
 	char const *wire,
 	char *map,
-	long size)
+	int32_t size)
 {
 	short family;
 
@@ -432,23 +432,23 @@ short map_family_from_wire_name(
 		char const *separator = strchr(pack, '\\');
 		char const *file = separator ? separator + 1 : NULL;
 		char const *dot = file ? strrchr(file, '.') : NULL;
-		long pack_length = separator ? (long)(separator - pack) : 0;
-		long file_length = dot ? (long)(dot - file) : 0;
+		int32_t pack_length = separator ? (int32_t)(separator - pack) : 0;
+		int32_t file_length = dot ? (int32_t)(dot - file) : 0;
 
 		if (dot && file_length > 0 && file_length < MAP_FAMILY_FILE_LENGTH && map_pack_id_valid(pack, pack_length) &&
-			(long)strlen(dot + 1) == pack_length && !_strnicmp(dot + 1, pack, (size_t)pack_length) &&
+			(int32_t)strlen(dot + 1) == pack_length && !_strnicmp(dot + 1, pack, (size_t)pack_length) &&
 			!memchr(file, '\\', (size_t)file_length) && !memchr(file, '/', (size_t)file_length) &&
 			!memchr(file, '@', (size_t)file_length))
 		{
-			long index;
+			int32_t index;
 
 			if (size > 0)
 			{
 				snprintf(map, (size_t)size, "%.*s@", (int)file_length, file);
-				for (index = 0; index < pack_length && (long)strlen(map) < size - 1; index++)
+				for (index = 0; index < pack_length && (int32_t)strlen(map) < size - 1; index++)
 				{
 					char character = pack[index];
-					long length = (long)strlen(map);
+					int32_t length = (int32_t)strlen(map);
 
 					map[length] = (char)(character >= 'A' && character <= 'Z' ? character - 'A' + 'a' : character);
 					map[length + 1] = 0;
@@ -469,9 +469,9 @@ game plays none of them yet, and says so (MAP_REASON_MCC_UNSUPPORTED) */
 #define MCC_CACHE_VERSION 13UL
 
 boolean map_family_header_is_mcc(
-	unsigned long const *header)
+	uint32_t const *header)
 {
-	return header[0] == (unsigned long)'head' && header[1] == MCC_CACHE_VERSION;
+	return header[0] == (uint32_t)'head' && header[1] == MCC_CACHE_VERSION;
 }
 
 #ifdef HALO_CUSTOM_EDITION
@@ -567,7 +567,7 @@ void platform_log(char const *format, ...);
 
 static struct map_family_place const *family_places(
 	short family,
-	long *count)
+	int32_t *count)
 {
 	switch (family)
 	{
@@ -586,7 +586,7 @@ static struct map_family_place const *family_places(
 	}
 }
 
-static long family_cache_version(
+static int32_t family_cache_version(
 	short family)
 {
 	if (map_family_is_xbox_format(family))
@@ -598,7 +598,7 @@ static long family_cache_version(
 static void place_folder(
 	struct map_family_place const *place,
 	char *path,
-	long size)
+	int32_t size)
 {
 	snprintf(path, (size_t)size, "%s%s", place->under_maps ? cache_files_map_directory() : "d:\\", place->folder);
 }
@@ -609,11 +609,11 @@ chimera-compress too (port/linux/src/map_compressed.h), which keeps its
 header but for its version */
 static boolean cache_file_is(
 	char const *path,
-	long version,
-	long type)
+	int32_t version,
+	int32_t type)
 {
-	unsigned long header[(CACHE_HEADER_TYPE_OFFSET + 4) / 4];
-	unsigned long bytes_read = 0;
+	uint32_t header[(CACHE_HEADER_TYPE_OFFSET + 4) / 4];
+	uint32_t bytes_read = 0;
 	HANDLE file = CreateFileA(path, GENERIC_READ, FILE_SHARE_READ, NULL, OPEN_EXISTING, FILE_ATTRIBUTE_NORMAL, NULL);
 	boolean result = FALSE;
 
@@ -622,12 +622,12 @@ static boolean cache_file_is(
 	if (ReadFile(file, header, sizeof(header), &bytes_read, NULL) && bytes_read == sizeof(header))
 	{
 		result = header[0] == CACHE_HEADER_SIGNATURE &&
-			(header[1] == (unsigned long)version
+			(header[1] == (uint32_t)version
 #ifdef HALO_COMPRESSED_MAPS
-				|| header[1] == (COMPRESSED_CACHE_VERSION_MARK | (unsigned long)version)
+				|| header[1] == (COMPRESSED_CACHE_VERSION_MARK | (uint32_t)version)
 #endif
 			) &&
-			(type == CACHE_TYPE_ANY || (long)(header[CACHE_HEADER_TYPE_OFFSET / 4] & 0xffff) == type);
+			(type == CACHE_TYPE_ANY || (int32_t)(header[CACHE_HEADER_TYPE_OFFSET / 4] & 0xffff) == type);
 	}
 	CloseHandle(file);
 	return result;
@@ -640,7 +640,7 @@ static boolean cache_file_local_only(
 	char const *path)
 {
 	unsigned char header[0x78];
-	unsigned long bytes_read = 0;
+	uint32_t bytes_read = 0;
 	HANDLE file = CreateFileA(path, GENERIC_READ, FILE_SHARE_READ, NULL, OPEN_EXISTING, FILE_ATTRIBUTE_NORMAL, NULL);
 	boolean result = FALSE;
 
@@ -657,7 +657,7 @@ static boolean cache_file_local_only(
 static boolean mcc_cache_file(
 	char const *path)
 {
-	return cache_file_is(path, (long)MCC_CACHE_VERSION, CACHE_TYPE_ANY);
+	return cache_file_is(path, (int32_t)MCC_CACHE_VERSION, CACHE_TYPE_ANY);
 }
 
 /* whether a file in a place is a cache file of a version (cache_file_is); a
@@ -665,8 +665,8 @@ compressed map's is played from its expanded copy, which path then names
 (map_compressed_file_resolve: in the save root's cache, made once) */
 static boolean place_cache_file(
 	char *path,
-	long size,
-	long version)
+	int32_t size,
+	int32_t version)
 {
 	if (!cache_file_is(path, version, CACHE_TYPE_ANY))
 		return FALSE;
@@ -685,16 +685,16 @@ with the name's digits. The game plays it under the hashed name, which the
 host's game names it by */
 static boolean hashed_name_find(
 	struct map_family_place const *places,
-	long count,
+	int32_t count,
 	char const *file,
 	char *path,
-	long size)
+	int32_t size)
 {
 	static char logged[MAP_FAMILY_FILE_LENGTH + 256];
 	char base[MAP_FAMILY_FILE_LENGTH];
 	char line[sizeof(logged)];
 	unsigned int prefix, found;
-	long index;
+	int32_t index;
 
 	if (!map_archive_hashed_name(file, base, sizeof(base), &prefix))
 		return FALSE;
@@ -727,7 +727,7 @@ static struct
 {
 	short family;
 	char file[MAP_FAMILY_FILE_LENGTH];
-	unsigned long version;
+	uint32_t version;
 } map_family_game;
 
 /* whether the map file at path is of a host's version (cache_files_map_version
@@ -736,10 +736,10 @@ before then its header's checksum; 0 for any). The checksum first: no file
 is hashed for a host that sends it */
 static boolean version_matches(
 	char const *path,
-	unsigned long version)
+	uint32_t version)
 {
 	unsigned char header[MAP_ARCHIVE_HEADER_SIZE];
-	unsigned long bytes_read = 0;
+	uint32_t bytes_read = 0;
 	unsigned int checksum = 0;
 	unsigned int hash_version = 0;
 	HANDLE file;
@@ -764,9 +764,9 @@ static boolean place_file(
 	short family,
 	char const *file,
 	char *path,
-	long size)
+	int32_t size)
 {
-	long count, index;
+	int32_t count, index;
 	struct map_family_place const *places = family_places(family, &count);
 
 #ifdef HALO_MAP_LIST
@@ -809,9 +809,9 @@ boolean map_family_find_mcc(
 	short family,
 	char const *file,
 	char *path,
-	long size)
+	int32_t size)
 {
-	long count, index;
+	int32_t count, index;
 	struct map_family_place const *places;
 
 	if (family == _map_family_xbox || family == _map_family_pack)
@@ -833,9 +833,9 @@ static boolean find_any(
 	short family,
 	char const *file,
 	char *path,
-	long size)
+	int32_t size)
 {
-	long count, index;
+	int32_t count, index;
 	struct map_family_place const *places = family_places(family, &count);
 
 	if (place_file(family, file, path, size))
@@ -858,16 +858,16 @@ checked to be the same as it (map_stock_pairs): the player's file of either
 edition whose version is the host's, or is the pair of it */
 static boolean stock_find(
 	char const *file,
-	unsigned long version,
+	uint32_t version,
 	char *path,
-	long size)
+	int32_t size)
 {
 	short edition;
-	long pair;
+	int32_t pair;
 
 	for (edition = _map_family_custom_edition; edition <= _map_family_halo_pc; edition += _map_family_halo_pc - _map_family_custom_edition)
 	{
-		long count, index;
+		int32_t count, index;
 		struct map_family_place const *places = family_places(edition, &count);
 
 		for (index = 0; index < count; index++)
@@ -885,9 +885,9 @@ static boolean stock_find(
 				continue;
 			for (pair = 0; map_stock_pairs[pair].file; pair++)
 			{
-				unsigned long here = edition == _map_family_halo_pc ? map_stock_pairs[pair].halo_pc_version :
+				uint32_t here = edition == _map_family_halo_pc ? map_stock_pairs[pair].halo_pc_version :
 					map_stock_pairs[pair].custom_edition_version;
-				unsigned long there = edition == _map_family_halo_pc ? map_stock_pairs[pair].custom_edition_version :
+				uint32_t there = edition == _map_family_halo_pc ? map_stock_pairs[pair].custom_edition_version :
 					map_stock_pairs[pair].halo_pc_version;
 
 				if (!_stricmp(file, map_stock_pairs[pair].file) && local == here && (version & 0xffffffffUL) == there)
@@ -902,11 +902,11 @@ static boolean stock_find(
 static boolean find_version(
 	short family,
 	char const *file,
-	unsigned long version,
+	uint32_t version,
 	char *path,
-	long size)
+	int32_t size)
 {
-	long count, index;
+	int32_t count, index;
 	struct map_family_place const *places = family_places(family, &count);
 
 	for (index = 0; index < count; index++)
@@ -928,7 +928,7 @@ static boolean find_version(
 			char folder[256];
 
 			place_folder(&places[index], folder, sizeof(folder));
-			snprintf(path, (size_t)size, "%s%s_%08lx%s.map", folder, file, version & 0xffffffffUL,
+			snprintf(path, (size_t)size, "%s%s_%08x%s.map", folder, file, version & 0xffffffffUL,
 				places[index].suffix);
 			if (place_cache_file(path, size, CUSTOM_EDITION_CACHE_VERSION) && version_matches(path, version))
 				return TRUE;
@@ -971,11 +971,11 @@ ending: Custom Edition's bitmaps.map names each bitmap's pixels
 Halo PC retail's name them <path>_0 and <path>__0__0 */
 static boolean resource_paths_end_with(
 	char const *paths,
-	unsigned long size,
+	uint32_t size,
 	char const *ending)
 {
 	size_t ending_length = strlen(ending);
-	unsigned long start = 0, at;
+	uint32_t start = 0, at;
 
 	for (at = 0; at < size; at++)
 	{
@@ -993,12 +993,12 @@ its header (its type, its paths' and its table's offsets, how many
 resources), its table in the file, and its paths those of Custom Edition's */
 static short resource_map_state(
 	char const *path,
-	unsigned long type,
+	uint32_t type,
 	char const *ending)
 {
 	unsigned char header_bytes[CONTENT_RESOURCE_HEADER_SIZE];
 	struct content_resource_header header;
-	unsigned long bytes_read = 0, file_size;
+	uint32_t bytes_read = 0, file_size;
 	short state = _resource_map_unreadable;
 	HANDLE file = CreateFileA(path, GENERIC_READ, FILE_SHARE_READ, NULL, OPEN_EXISTING, FILE_ATTRIBUTE_NORMAL, NULL);
 
@@ -1014,7 +1014,7 @@ static short resource_map_state(
 	if (header.type == type && header.count && header.count <= 0x10000 &&
 		header.paths_offset >= CONTENT_RESOURCE_HEADER_SIZE && content_resource_header_within(&header, file_size))
 	{
-		unsigned long paths_size = header.table_offset - header.paths_offset;
+		uint32_t paths_size = header.table_offset - header.paths_offset;
 		char *paths;
 
 		state = _resource_map_ready;
@@ -1022,7 +1022,7 @@ static short resource_map_state(
 		if (ending && paths_size && paths_size <= 0x400000 && (paths = malloc(paths_size)) != NULL)
 		{
 			bytes_read = 0;
-			if (SetFilePointer(file, (long)header.paths_offset, NULL, FILE_BEGIN) == INVALID_SET_FILE_POINTER ||
+			if (SetFilePointer(file, (int32_t)header.paths_offset, NULL, FILE_BEGIN) == INVALID_SET_FILE_POINTER ||
 				!ReadFile(file, paths, paths_size, &bytes_read, NULL) || bytes_read != paths_size)
 			{
 				state = _resource_map_unreadable;
@@ -1049,7 +1049,7 @@ static void resource_host_path(
 	/* (a console names its paths as the game does: HALO_CONSOLE_PLAYERS is
 	every console port's, console_build.py) */
 #if !defined(HALO_CONSOLE) && !defined(HALO_CONSOLE_PLAYERS)
-	void platform_translate_path(const char *xbox_path, char *host_path, unsigned long host_path_size);
+	void platform_translate_path(const char *xbox_path, char *host_path, uint32_t host_path_size);
 	char host[256];
 
 	platform_translate_path(path, host, sizeof(host));
@@ -1061,7 +1061,7 @@ static void resource_host_path(
 
 /* ---------- public code */
 
-long map_family_cache_version(
+int32_t map_family_cache_version(
 	short family)
 {
 	return family_cache_version(family);
@@ -1070,9 +1070,9 @@ long map_family_cache_version(
 boolean map_family_resource(
 	char const *name,
 	char *path,
-	long size)
+	int32_t size)
 {
-	long index;
+	int32_t index;
 
 #ifdef HALO_MAP_LIST
 	/* (in SPV3 mode, SPV3's own: maps_spv3\bitmaps.map and the rest, which
@@ -1116,9 +1116,9 @@ boolean map_family_resource(
 boolean map_family_halo_pc_resource(
 	char const *name,
 	char *path,
-	long size)
+	int32_t size)
 {
-	long index;
+	int32_t index;
 
 	for (index = 0; index < NUMBEROF(halo_pc_resource_places); index++)
 	{
@@ -1140,7 +1140,7 @@ boolean map_family_halo_pc_resource(
 
 boolean map_family_resources_ready(
 	char *message,
-	long size)
+	int32_t size)
 {
 	static char const *const names[] = { "bitmaps", "sounds", "loc" };
 	static char const *const endings[] = { "__pixels", "__permutations", NULL };
@@ -1149,9 +1149,9 @@ boolean map_family_resources_ready(
 	/* (the last answer, and the files it was of: each one's path and size) */
 	static boolean answered, ready;
 	static char last_paths[NUMBEROF(names)][256];
-	static unsigned long last_sizes[NUMBEROF(names)];
+	static uint32_t last_sizes[NUMBEROF(names)];
 	char paths[NUMBEROF(names)][256];
-	unsigned long sizes[NUMBEROF(names)];
+	uint32_t sizes[NUMBEROF(names)];
 	short index;
 	boolean changed = !answered;
 
@@ -1181,7 +1181,7 @@ boolean map_family_resources_ready(
 		for (index = 0; index < (short)NUMBEROF(names); index++)
 		{
 			states_found[index] = paths[index][0] ?
-				resource_map_state(paths[index], (unsigned long)index + 1, endings[index]) : _resource_map_missing;
+				resource_map_state(paths[index], (uint32_t)index + 1, endings[index]) : _resource_map_missing;
 			ready &= states_found[index] == _resource_map_ready;
 			memcpy(last_paths[index], paths[index], sizeof(paths[index]));
 			last_sizes[index] = sizes[index];
@@ -1191,7 +1191,7 @@ boolean map_family_resources_ready(
 		for (index = 0; index < (short)NUMBEROF(names); index++)
 		{
 			char looked[800];
-			long place;
+			int32_t place;
 
 			looked[0] = 0;
 			for (place = 0; place < NUMBEROF(resource_places); place++)
@@ -1234,20 +1234,20 @@ boolean map_family_resources_ready(
 	return ready;
 }
 
-long map_family_stock_need(
+int32_t map_family_stock_need(
 	char const *file,
-	unsigned long version,
+	uint32_t version,
 	char *first,
-	long first_size,
+	int32_t first_size,
 	char *second,
-	long second_size,
+	int32_t second_size,
 	char *blocker,
-	long blocker_size)
+	int32_t blocker_size)
 {
 	short edition;
 	boolean held[NUMBER_OF_MAP_FAMILIES] = { FALSE };
 	char display[MAP_FAMILY_FILE_LENGTH], shown[MAP_FAMILY_FILE_LENGTH + 48];
-	long needed = _map_family_xbox;
+	int32_t needed = _map_family_xbox;
 
 	map_archive_display_name(file, display, (int)sizeof(display));
 	for (edition = _map_family_custom_edition; edition <= _map_family_halo_pc; edition += _map_family_halo_pc - _map_family_custom_edition)
@@ -1289,7 +1289,7 @@ boolean map_family_find(
 	short family,
 	char const *file,
 	char *path,
-	long size)
+	int32_t size)
 {
 	if (!file_name_valid(file))
 		return FALSE;
@@ -1307,9 +1307,9 @@ boolean map_family_find(
 boolean map_family_find_version(
 	short family,
 	char const *file,
-	unsigned long version,
+	uint32_t version,
 	char *path,
-	long size)
+	int32_t size)
 {
 	if (!file_name_valid(file))
 		return FALSE;
@@ -1318,7 +1318,7 @@ boolean map_family_find_version(
 
 void map_family_set_game_version(
 	char const *map,
-	unsigned long version)
+	uint32_t version)
 {
 	char file[MAP_FAMILY_FILE_LENGTH];
 	short family = map_family_parse(map ? map : "", file, sizeof(file));
@@ -1337,15 +1337,15 @@ void map_family_set_game_version(
 version (the family's own, or MCC's) */
 static void list_files(
 	short family,
-	long version,
-	long type,
+	int32_t version,
+	int32_t type,
 	void (*found)(char const *file, void *context),
 	void *context)
 {
 	static char listed[MAXIMUM_LISTED_FILES][MAP_FAMILY_FILE_LENGTH];
-	long listed_count = 0;
+	int32_t listed_count = 0;
 	struct map_family_place const *places;
-	long count, index;
+	int32_t count, index;
 
 	places = family_places(family, &count);
 	for (index = 0; index < count; index++)
@@ -1364,7 +1364,7 @@ static void list_files(
 		{
 			char file[MAP_FAMILY_FILE_LENGTH], path[384];
 			size_t length = strlen(data.cFileName);
-			long other;
+			int32_t other;
 
 			/* (<file><suffix>.map, its file's name not empty, and in a
 			place without a suffix not one named for a family: that is
@@ -1409,7 +1409,7 @@ static void list_files(
 		static char const *const patterns[] = { "d:\\" OPENSAUCE_MAPS_FOLDER "\\*.yelo",
 			"d:\\" OPENSAUCE_MAPS_FOLDER "\\*.map" };
 
-		for (index = 0; index < (long)NUMBEROF(patterns); index++)
+		for (index = 0; index < (int32_t)NUMBEROF(patterns); index++)
 		{
 			WIN32_FIND_DATAA data;
 			HANDLE find = FindFirstFileA(patterns[index], &data);
@@ -1421,7 +1421,7 @@ static void list_files(
 			{
 				char file[MAP_FAMILY_FILE_LENGTH], path[384];
 				size_t length = strlen(data.cFileName);
-				long other;
+				int32_t other;
 
 				if (length <= ending || length - ending >= MAP_FAMILY_FILE_LENGTH ||
 					_stricmp(data.cFileName + length - ending, index ? ".map" : ".yelo"))
@@ -1470,7 +1470,7 @@ void map_family_list_mcc(
 	void *context)
 {
 	if (family == _map_family_custom_edition || family == _map_family_halo_pc)
-		list_files(family, (long)MCC_CACHE_VERSION, CACHE_TYPE_MULTIPLAYER, found, context);
+		list_files(family, (int32_t)MCC_CACHE_VERSION, CACHE_TYPE_MULTIPLAYER, found, context);
 }
 
 #endif
@@ -1503,7 +1503,7 @@ they stay downloaded maps when the game starts again */
 #define DOWNLOADED_MAPS_LIST "d:\\maps_ce\\downloaded_maps.txt"
 
 static char map_downloaded_names[MAXIMUM_DOWNLOADED_MAPS][DOWNLOADED_MAP_NAME_LENGTH];
-static long map_downloaded_count;
+static int32_t map_downloaded_count;
 static boolean map_downloaded_list_read;
 
 const char *config_string(const char *name);
@@ -1511,13 +1511,13 @@ const char *config_string(const char *name);
 /* (a name compared as the game names maps: its file's, any case) */
 static boolean map_downloaded_name_is(
 	char const *name,
-	long length,
+	int32_t length,
 	char const *map_name)
 {
 	char const *stripped = strrchr(map_name, '\\');
 
 	stripped = stripped ? stripped + 1 : map_name;
-	return length > 0 && (long)strlen(stripped) == length && !_strnicmp(name, stripped, length);
+	return length > 0 && (int32_t)strlen(stripped) == length && !_strnicmp(name, stripped, length);
 }
 
 /* the list of the maps the downloader put in maps_ce, read once */
@@ -1530,7 +1530,7 @@ static void map_downloaded_read_list(
 }
 #else
 	static char text[MAXIMUM_DOWNLOADED_MAPS * DOWNLOADED_MAP_NAME_LENGTH];
-	unsigned long bytes_read = 0;
+	uint32_t bytes_read = 0;
 	HANDLE file;
 	char *line;
 
@@ -1563,7 +1563,7 @@ static void map_downloaded_read_list(
 void map_downloaded_remember(
 	char const *map_name)
 {
-	unsigned long written = 0;
+	uint32_t written = 0;
 	char line[DOWNLOADED_MAP_NAME_LENGTH + 2];
 	HANDLE file;
 
@@ -1578,14 +1578,14 @@ void map_downloaded_remember(
 		return;
 	SetFilePointer(file, 0, NULL, FILE_END);
 	snprintf(line, sizeof(line), "%s\n", map_name);
-	WriteFile(file, line, (unsigned long)strlen(line), &written, NULL);
+	WriteFile(file, line, (uint32_t)strlen(line), &written, NULL);
 	CloseHandle(file);
 }
 
 void map_downloaded_mark(
 	char const *map_name)
 {
-	long index;
+	int32_t index;
 
 	map_downloaded_read_list();
 	if (!map_name || !*map_name || map_is_downloaded(map_name))
@@ -1598,20 +1598,20 @@ boolean map_is_downloaded(
 	char const *map_name)
 {
 	char const *setting = config_string("game.downloaded_maps");
-	long index;
+	int32_t index;
 
 	if (!map_name || !*map_name)
 		return FALSE;
 	map_downloaded_read_list();
 	for (index = 0; index < map_downloaded_count; index++)
 	{
-		if (map_downloaded_name_is(map_downloaded_names[index], (long)strlen(map_downloaded_names[index]), map_name))
+		if (map_downloaded_name_is(map_downloaded_names[index], (int32_t)strlen(map_downloaded_names[index]), map_name))
 			return TRUE;
 	}
 	/* (game.downloaded_maps: names separated by commas or spaces, or "*") */
 	while (setting && *setting)
 	{
-		long length = (long)strcspn(setting, ", ");
+		int32_t length = (int32_t)strcspn(setting, ", ");
 
 		if ((length == 1 && *setting == '*') || map_downloaded_name_is(setting, length, map_name))
 			return TRUE;

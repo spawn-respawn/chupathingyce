@@ -24,11 +24,11 @@ gives none. test_ce_map_pictures.py takes the code (under_test.inc).
 struct table_maker
 {
 	struct ce_bitmaps_table table;
-	unsigned long resources[8 * 3];
+	uint32_t resources[8 * 3];
 	char paths[512];
 };
 
-static void table_begin(struct table_maker *maker, unsigned long file_size)
+static void table_begin(struct table_maker *maker, uint32_t file_size)
 {
 	memset(maker, 0, sizeof(*maker));
 	maker->table.resources = maker->resources;
@@ -36,19 +36,19 @@ static void table_begin(struct table_maker *maker, unsigned long file_size)
 	maker->table.file_size = file_size;
 }
 
-static void table_add(struct table_maker *maker, char const *path, unsigned long size, unsigned long offset)
+static void table_add(struct table_maker *maker, char const *path, uint32_t size, uint32_t offset)
 {
-	unsigned long *resource = maker->resources + maker->table.count++ * 3;
+	uint32_t *resource = maker->resources + maker->table.count++ * 3;
 
 	resource[0] = maker->table.paths_size;
 	resource[1] = size;
 	resource[2] = offset;
 	strcpy(maker->paths + maker->table.paths_size, path);
-	maker->table.paths_size += (unsigned long)strlen(path) + 1;
+	maker->table.paths_size += (uint32_t)strlen(path) + 1;
 }
 
 /* a deterministic sequence for the crafted tables */
-static unsigned long next_random(unsigned long *state)
+static uint32_t next_random(uint32_t *state)
 {
 	*state = *state * 1103515245UL + 12345UL;
 	return (*state >> 8) ^ (*state << 13);
@@ -58,7 +58,7 @@ int main(int argc, char **argv)
 {
 	char const *case_name = argc > 1 ? argv[1] : "";
 	struct table_maker maker;
-	unsigned long found;
+	uint32_t found;
 
 	/* Custom Edition's: the pictures in <tag>__pixels, at their own offsets */
 	CASE("custom_edition")
@@ -69,7 +69,7 @@ int main(int argc, char **argv)
 		found = 0;
 		CHECK(ce_picture_pixels(&maker.table, 19, 0xd62628 + 19 * PICTURE_SIZE, PICTURE_SIZE, &found),
 			"the unknown level's picture was not found");
-		CHECK(found == 0xd62628 + 19 * PICTURE_SIZE, "found at 0x%lx", found);
+		CHECK(found == 0xd62628 + 19 * PICTURE_SIZE, "found at 0x%x", found);
 		CHECK(ce_picture_pixels(&maker.table, 0, 0xd62628, PICTURE_SIZE, &found) && found == 0xd62628,
 			"the first picture was not found where it is");
 		CHECK(!ce_picture_pixels(&maker.table, 20, 0xd62628 + 20 * PICTURE_SIZE + 1, PICTURE_SIZE, &found),
@@ -88,9 +88,9 @@ int main(int argc, char **argv)
 		table_add(&maker, "ui\\shell\\bitmaps\\mp_map_grafix_1", PICTURE_SIZE / 2, 0x29e9c70);
 		found = 0;
 		CHECK(ce_picture_pixels(&maker.table, 19, 0xdae628, PICTURE_SIZE, &found) && found == 0x2a31c70,
-			"the unknown level's picture was not found by its path (0x%lx)", found);
+			"the unknown level's picture was not found by its path (0x%x)", found);
 		CHECK(ce_picture_pixels(&maker.table, 0, 0xd62628, PICTURE_SIZE, &found) && found == 0x29e5c70,
-			"the first picture was not found by its path (0x%lx)", found);
+			"the first picture was not found by its path (0x%x)", found);
 		CHECK(!ce_picture_pixels(&maker.table, 1, 0xd66628, PICTURE_SIZE, &found),
 			"a picture of another size was taken");
 		CHECK(!ce_picture_pixels(&maker.table, 2, 0xd6a628, PICTURE_SIZE, &found),
@@ -122,9 +122,9 @@ int main(int argc, char **argv)
 	/* a bitmaps.map's header: Custom Edition's numbers, and what isn't one */
 	CASE("headers")
 	{
-		unsigned long custom_edition[4] = { 1, 0x75b90b3, 0x75ce06d, 1706 };
-		unsigned long halo_pc[4] = { 1, 0xb0e95f3, 0xb0fec2a, 1818 };
-		unsigned long header[4];
+		uint32_t custom_edition[4] = { 1, 0x75b90b3, 0x75ce06d, 1706 };
+		uint32_t halo_pc[4] = { 1, 0xb0e95f3, 0xb0fec2a, 1818 };
+		uint32_t header[4];
 
 		CHECK(ce_bitmaps_header_valid(custom_edition, 123547749), "Custom Edition's bitmaps.map was refused");
 		CHECK(ce_bitmaps_header_valid(halo_pc, 185614690), "MCC's bitmaps.map was refused");
@@ -155,12 +155,12 @@ int main(int argc, char **argv)
 	/* crafted tables: whatever a found picture is, its bytes lie in the file */
 	CASE("crafted")
 	{
-		unsigned long state = 1, round;
+		uint32_t state = 1, round;
 
 		for (round = 0; round < 200000; round++)
 		{
-			unsigned long header[4], index, size, offset;
-			long picture = (long)(next_random(&state) % 24);
+			uint32_t header[4], index, size, offset;
+			int32_t picture = (int32_t)(next_random(&state) % 24);
 
 			for (index = 0; index < 4; index++)
 				header[index] = next_random(&state) % 8 == 0 ? next_random(&state) : next_random(&state) % 0x2000;
@@ -168,7 +168,7 @@ int main(int argc, char **argv)
 			if (ce_bitmaps_header_valid(header, 0x4000))
 			{
 				CHECK(header[2] <= 0x4000 && header[3] * 12 <= 0x4000 - header[2] && header[1] <= header[2],
-					"a header whose table isn't in the file was taken: %lx %lx %lx", header[1], header[2], header[3]);
+					"a header whose table isn't in the file was taken: %x %x %x", header[1], header[2], header[3]);
 			}
 			table_begin(&maker, next_random(&state) % 0x40000000UL);
 			for (index = 0; index < 1 + next_random(&state) % 7; index++)
@@ -178,7 +178,7 @@ int main(int argc, char **argv)
 				if (next_random(&state) % 2)
 					snprintf(path, sizeof(path), "%s", PIXELS);
 				else
-					snprintf(path, sizeof(path), "ui\\shell\\bitmaps\\mp_map_grafix_%ld", (long)(next_random(&state) % 24));
+					snprintf(path, sizeof(path), "ui\\shell\\bitmaps\\mp_map_grafix_%d", (int32_t)(next_random(&state) % 24));
 				table_add(&maker, path, next_random(&state) % 3 ? PICTURE_SIZE : next_random(&state),
 					next_random(&state) % 3 ? next_random(&state) % 0x40000000UL : next_random(&state));
 				if (next_random(&state) % 16 == 0)
@@ -189,7 +189,7 @@ int main(int argc, char **argv)
 			if (ce_picture_pixels(&maker.table, picture, offset, size, &found))
 			{
 				CHECK(found <= maker.table.file_size && size <= maker.table.file_size - found,
-					"a picture outside its file was found: 0x%lx bytes at 0x%lx of 0x%lx", size, found,
+					"a picture outside its file was found: 0x%x bytes at 0x%x of 0x%x", size, found,
 					maker.table.file_size);
 			}
 		}

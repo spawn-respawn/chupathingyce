@@ -181,7 +181,7 @@ HALO_COMMON(window_globals, 160); /* struct window_globals_prefix window_globals
 
 /* Round-to-integer as the x87 does in the current rounding mode, like the
 inline fast_ftol in cseries.h (fld/fistp). */
-__attribute__((weak)) long fast_ftol_C(float value)
+__attribute__((weak)) int32_t fast_ftol_C(float value)
 {
 	return lrintf(value);
 }

@@ -194,7 +194,7 @@ constant expressions in double and only rounds at the final assignment, so
 struct vehicle_definition
 {
 	struct unit_definition unit;
-	unsigned long flags;
+	uint32_t flags;
 	short vehicle_type;
 	short pad2f6;
 	/* 0x2f8 is a four-real 'speed' block and 0x308 a two-real 'turn' block;
@@ -226,7 +226,7 @@ struct vehicle_definition
 
 #ifdef HALO_FEATURE_BOTS
 /* port: the bot driver policy uses the three ground vehicle classes it knows. */
-boolean vehicle_supports_bot_driver(long vehicle_index)
+boolean vehicle_supports_bot_driver(int32_t vehicle_index)
 {
 	struct unit_datum *vehicle = vehicle_try_and_get(vehicle_index);
 	struct vehicle_definition *definition;
@@ -239,7 +239,7 @@ boolean vehicle_supports_bot_driver(long vehicle_index)
 		definition->vehicle_type == _vehicle_type_alien_scout;
 }
 
-boolean vehicle_is_fixed_turret(long vehicle_index)
+boolean vehicle_is_fixed_turret(int32_t vehicle_index)
 {
 	struct unit_datum *vehicle = vehicle_try_and_get(vehicle_index);
 	struct vehicle_definition *definition;
@@ -259,7 +259,7 @@ struct game_globals_falling_damage
 	struct tag_reference vehicle_killed_unit_damage_effect;
 	struct tag_reference vehicle_collision_damage;
 	struct tag_reference flaming_death_damage;
-	long unused7c[4];
+	int32_t unused7c[4];
 	real runtime_maximum_falling_velocity;
 	real runtime_minimum_damage_velocity;
 	real runtime_maximum_damage_velocity;
@@ -272,7 +272,7 @@ struct physics_mass_point_definition
 	byte unused0[0x20];
 	short powered_mass_point_index;
 	short pad22;
-	unsigned long flags;
+	uint32_t flags;
 	byte unused28[0x10];
 	real_point3d position;
 	byte unused44[0xc];
@@ -285,7 +285,7 @@ struct physics_mass_point_definition
 struct vehicle_animation
 {
 	struct animation_aiming_screen_bounds steering_screen_bounds;
-	long unused[0x11];
+	int32_t unused[0x11];
 	struct tag_block animations;
 	struct tag_block suspensions;
 };
@@ -357,7 +357,7 @@ void vehicles_dispose(
 }
 
 void vehicle_place(
-	long vehicle_index,
+	int32_t vehicle_index,
 	struct scenario_vehicle *vehicle)
 {
 	unit_place(vehicle_index, (struct scenario_unit_datum const *)vehicle->unit);
@@ -367,13 +367,13 @@ void vehicle_place(
 }
 
 void vehicle_delete(
-	long vehicle_index)
+	int32_t vehicle_index)
 {
 	return;
 }
 
 boolean vehicle_causes_collision_damage(
-	long vehicle_index)
+	int32_t vehicle_index)
 {
 	struct vehicle_datum *vehicle = vehicle_datum_get(vehicle_index);
 	struct vehicle_definition *definition = vehicle_specific_definition_get(
@@ -383,21 +383,21 @@ boolean vehicle_causes_collision_damage(
 }
 
 boolean vehicle_build_update(
-	long vehicle_index,
+	int32_t vehicle_index,
 	void *update)
 {
 	return TRUE;
 }
 
 boolean vehicle_parse_update(
-	long vehicle_index,
+	int32_t vehicle_index,
 	void *update)
 {
 	return TRUE;
 }
 
 void vehicle_hover(
-	long vehicle_index,
+	int32_t vehicle_index,
 	boolean hover)
 {
 	/* port: a vehicle deleted since the script had it is none (#1861) */
@@ -420,7 +420,7 @@ void vehicle_hover(
 }
 
 boolean vehicle_is_flipped(
-	long vehicle_index)
+	int32_t vehicle_index)
 {
 	struct vehicle_datum *vehicle = vehicle_datum_get(vehicle_index);
 
@@ -428,7 +428,7 @@ boolean vehicle_is_flipped(
 }
 
 void vehicle_reset(
-	long vehicle_index)
+	int32_t vehicle_index)
 {
 	struct vehicle_datum *vehicle = vehicle_datum_get(vehicle_index);
 
@@ -455,7 +455,7 @@ void vehicle_reset(
 }
 
 boolean vehicle_new(
-	long vehicle_index)
+	int32_t vehicle_index)
 {
 	struct vehicle_datum *vehicle = vehicle_datum_get(vehicle_index);
 	struct unit_definition *definition = vehicle_definition_get(vehicle->definition_index);
@@ -474,7 +474,7 @@ boolean vehicle_new(
 }
 
 void vehicle_accelerate(
-	long vehicle_index,
+	int32_t vehicle_index,
 	real_vector3d const *acceleration)
 {
 	struct vehicle_datum *vehicle = vehicle_datum_get(vehicle_index);
@@ -507,7 +507,7 @@ void vehicle_accelerate(
 }
 
 void vehicle_render_debug(
-	long vehicle_index)
+	int32_t vehicle_index)
 {
 	struct vehicle_datum *vehicle = vehicle_datum_get(vehicle_index);
 	struct unit_definition *definition = vehicle_definition_get(vehicle->definition_index);
@@ -530,7 +530,7 @@ void vehicle_render_debug(
 }
 
 boolean vehicle_stuck(
-	long vehicle_index,
+	int32_t vehicle_index,
 	real_vector3d *direction)
 {
 	struct vehicle_datum *vehicle = vehicle_datum_get(vehicle_index);
@@ -631,7 +631,7 @@ enum
 };
 
 void vehicle_export_function_values(
-	long vehicle_index)
+	int32_t vehicle_index)
 {
 	struct vehicle_datum *vehicle = vehicle_datum_get(vehicle_index);
 	struct vehicle_definition *definition = vehicle_specific_definition_get(
@@ -647,7 +647,7 @@ void vehicle_export_function_values(
 	real maximum_turn = MAX(left_turn, right_turn);
 	real *value = vehicle->object.incoming_function_values;
 	short *mode = definition->function_modes;
-	long remaining;
+	int32_t remaining;
 
 	for (remaining = NUMBER_OF_INCOMING_OBJECT_FUNCTIONS; remaining; remaining--)
 	{
@@ -822,7 +822,7 @@ void vehicle_export_function_values(
 boolean vehicle_moving_near_any_player(
 	void)
 {
-	long unit_indices[MAXIMUM_LOCAL_PLAYERS];
+	int32_t unit_indices[MAXIMUM_LOCAL_PLAYERS];
 	real_point3d unit_centers[MAXIMUM_LOCAL_PLAYERS];
 	short unit_count = 0;
 	boolean no_vehicles_moving = TRUE;
@@ -834,7 +834,7 @@ boolean vehicle_moving_near_any_player(
 	{
 		if (local_player_get_player_index(local_player_index)!=NONE)
 		{
-			long unit_index = player_get(local_player_get_player_index(local_player_index))->unit_index;
+			int32_t unit_index = player_get(local_player_get_player_index(local_player_index))->unit_index;
 
 			if (unit_index!=NONE
 				&& ((struct unit_datum *)unit_get(unit_index))->object.parent_object_index==NONE)
@@ -879,14 +879,14 @@ done:
 	return !no_vehicles_moving;
 }
 
-long vehicle_find_pathfinding_surface_index(
-	long vehicle_index,
+int32_t vehicle_find_pathfinding_surface_index(
+	int32_t vehicle_index,
 	real_point3d *position)
 {
 	struct vehicle_datum *vehicle = vehicle_datum_get(vehicle_index);
 	struct vehicle_definition *definition = vehicle_specific_definition_get(
 		vehicle->definition_index);
-	long surface_index = NONE;
+	int32_t surface_index = NONE;
 
 	object_get_origin(vehicle_index, position);
 
@@ -922,7 +922,7 @@ long vehicle_find_pathfinding_surface_index(
 }
 
 static void compute_airborne_ticks(
-	long vehicle_index,
+	int32_t vehicle_index,
 	struct mass_point_datum *mass_points,
 	void *state)
 {
@@ -963,7 +963,7 @@ static real_vector3d *compute_acceleration(
 	real minimum);
 
 static void update_alien_fighter_physics_new(
-	long vehicle_index,
+	int32_t vehicle_index,
 	struct powered_mass_point_datum *state,
 	struct mass_point_datum *mass_points)
 {
@@ -1078,7 +1078,7 @@ static void update_alien_fighter_physics_new(
 }
 
 static void update_alien_fighter_physics_old(
-	long vehicle_index,
+	int32_t vehicle_index,
 	struct mass_point_datum *mass_points,
 	struct powered_mass_point_datum *state)
 {
@@ -1174,7 +1174,7 @@ static void update_alien_fighter_physics_old(
 }
 
 static void slowly_stop_vehicle(
-	long vehicle_index)
+	int32_t vehicle_index)
 {
 	struct vehicle_datum *vehicle = vehicle_datum_get(vehicle_index);
 	real_point3d *object_position = &vehicle->object.position;
@@ -1251,7 +1251,7 @@ static real_vector3d *compute_acceleration(
 }
 
 static void create_ghost_effect(
-	long vehicle_index)
+	int32_t vehicle_index)
 {
 	struct vehicle_datum *vehicle = vehicle_datum_get(vehicle_index);
 	struct vehicle_definition *definition = vehicle_specific_definition_get(
@@ -1323,7 +1323,7 @@ static void create_ghost_effect(
 
 
 static void create_pelican_effect(
-	long vehicle_index)
+	int32_t vehicle_index)
 {
 	struct vehicle_datum *vehicle = vehicle_datum_get(vehicle_index);
 	struct vehicle_definition *definition = vehicle_specific_definition_get(
@@ -1333,7 +1333,7 @@ static void create_pelican_effect(
 	{
 		struct object_marker markers[16];
 		short marker_count = object_get_marker_by_name(vehicle_index, "hover thrusters", markers, 15);
-		long total_marker_count = marker_count;
+		int32_t total_marker_count = marker_count;
 		short marker_index;
 
 		total_marker_count += object_get_marker_by_name(vehicle_index,
@@ -1398,7 +1398,7 @@ static real vehicle_dot_product3d_test(
 }
 
 void vehicle_preprocess_node_orientations(
-	long vehicle_index,
+	int32_t vehicle_index,
 	struct real_orientation *node_orientations)
 {
 	struct vehicle_datum *vehicle = vehicle_datum_get(vehicle_index);
@@ -1496,7 +1496,7 @@ void vehicle_preprocess_node_orientations(
 	only animations the graph has and that fit the model (a map's index and
 	animation) */
 	for (suspension_index = 0;
-		suspension_index<MIN(animation->suspensions.count, (long)NUMBEROF(vehicle->vehicle.suspension));
+		suspension_index<MIN(animation->suspensions.count, (int32_t)NUMBEROF(vehicle->vehicle.suspension));
 		suspension_index++)
 	{
 		struct vehicle_suspension *suspension = TAG_BLOCK_GET_ELEMENT(
@@ -1519,7 +1519,7 @@ void vehicle_preprocess_node_orientations(
 }
 
 static void update_human_plane_physics(
-	long vehicle_index,
+	int32_t vehicle_index,
 	struct powered_mass_point_datum *state,
 	struct mass_point_datum *mass_points)
 {
@@ -1551,7 +1551,7 @@ static void update_human_plane_physics(
 		/* (port: a Pelican or dropship a player flies in Forge climbs,
 		holds and descends as a player's: port/linux/game/forge_flyable.inc) */
 		{
-			real forge_flyable_lift(long vehicle_index, real factor);
+			real forge_flyable_lift(int32_t vehicle_index, real factor);
 
 			factor = forge_flyable_lift(vehicle_index, factor);
 		}
@@ -1651,7 +1651,7 @@ static void update_human_plane_physics(
 		/* (port: a Pelican or dropship a player flies in Forge kept from
 		passing through the ground: port/linux/game/forge_flyable.inc) */
 		{
-			void forge_flyable_sweep(long vehicle_index);
+			void forge_flyable_sweep(int32_t vehicle_index);
 
 			forge_flyable_sweep(vehicle_index);
 		}
@@ -1664,7 +1664,7 @@ static void update_human_plane_physics(
 }
 
 static boolean update_suspension(
-	long vehicle_index)
+	int32_t vehicle_index)
 {
 	boolean result = FALSE;
 	struct vehicle_datum *vehicle = vehicle_datum_get(vehicle_index);
@@ -1698,21 +1698,21 @@ static boolean update_suspension(
 
 				/* port: no more suspensions than the vehicle keeps (a map's
 				count; the rest wrote past the vehicle) */
-				if (animation->suspensions.count>(long)NUMBEROF(vehicle->vehicle.suspension))
+				if (animation->suspensions.count>(int32_t)NUMBEROF(vehicle->vehicle.suspension))
 				{
 					static boolean reported = FALSE;
 
 					if (!reported)
 					{
 						reported = TRUE;
-						error(_error_silent, "### ERROR %s has %ld suspensions; only the first %d move",
+						error(_error_silent, "### ERROR %s has %d suspensions; only the first %d move",
 							tag_get_name(vehicle->definition_index), animation->suspensions.count,
 							(int)NUMBEROF(vehicle->vehicle.suspension));
 					}
 				}
 
 				for (suspension_index = 0;
-					suspension_index<MIN(animation->suspensions.count, (long)NUMBEROF(vehicle->vehicle.suspension));
+					suspension_index<MIN(animation->suspensions.count, (int32_t)NUMBEROF(vehicle->vehicle.suspension));
 					suspension_index++)
 				{
 					struct vehicle_suspension *suspension = TAG_BLOCK_GET_ELEMENT(
@@ -1789,7 +1789,7 @@ static boolean update_suspension(
 }
 
 static void create_crashing_effects(
-	long vehicle_index,
+	int32_t vehicle_index,
 	real_vector3d const *previous_velocity,
 	struct mass_point_datum *mass_points)
 {
@@ -1856,7 +1856,7 @@ static void create_crashing_effects(
 }
 
 static void update_turret_physics(
-	long vehicle_index,
+	int32_t vehicle_index,
 	struct mass_point_datum *mass_points)
 {
 	physics_update(vehicle_index, NULL, mass_points, NULL, NULL);
@@ -1865,7 +1865,7 @@ static void update_turret_physics(
 }
 
 static void create_slipping_effects(
-	long vehicle_index,
+	int32_t vehicle_index,
 	struct powered_mass_point_datum *state,
 	struct mass_point_datum *mass_points)
 {
@@ -1922,7 +1922,7 @@ static void create_slipping_effects(
 }
 
 static void update_human_tank_physics(
-	long vehicle_index,
+	int32_t vehicle_index,
 	struct mass_point_datum *mass_points,
 	struct powered_mass_point_datum *state)
 {
@@ -2010,7 +2010,7 @@ static real vehicle_triple_product3d_target(
 	}
 }
 static void update_human_boat_physics(
-	long vehicle_index,
+	int32_t vehicle_index,
 	struct mass_point_datum *mass_points,
 	struct powered_mass_point_datum *state)
 {
@@ -2028,7 +2028,7 @@ static void update_human_boat_physics(
 		real_vector3d up_relative;
 		real dot;
 		real angle;
-		long sign;
+		int32_t sign;
 		real speed;
 		real negative_k;
 		real spin;
@@ -2113,7 +2113,7 @@ static void update_human_boat_physics(
 }
 
 static void update_human_jeep_physics(
-	long vehicle_index,
+	int32_t vehicle_index,
 	struct mass_point_datum *mass_points,
 	struct powered_mass_point_datum *state)
 {
@@ -2153,7 +2153,7 @@ static void update_human_jeep_physics(
 }
 
 static void update_alien_scout_physics(
-	long vehicle_index,
+	int32_t vehicle_index,
 	real steering,
 	struct powered_mass_point_datum *state,
 	struct mass_point_datum *mass_points)
@@ -2238,7 +2238,7 @@ static void update_alien_scout_physics(
 		{
 			real current = dot_product3d(object_up,
 				object_angular_velocity);
-			long sign = steering!=0.0f ? (steering<0.0f ? -1 : 1) : 0;
+			int32_t sign = steering!=0.0f ? (steering<0.0f ? -1 : 1) : 0;
 			real desired = square_root((real)(fabs(steering)*0.0069813174f))*sign;
 			real error;
 			real torque;
@@ -2279,8 +2279,8 @@ static void update_alien_scout_physics(
 				real_vector2d rate;
 				real_vector2d up;
 				real_vector2d angular_velocity;
-				long sign_a;
-				long sign_b;
+				int32_t sign_a;
+				int32_t sign_b;
 				real weight_a;
 				real weight_b;
 
@@ -2405,8 +2405,8 @@ static void update_alien_scout_physics(
 
 	{
 		real maximum = MAX(vehicle->object.up.k, 0.4f);
-		long powered_count = 0;
-		long grounded_count = 0;
+		int32_t powered_count = 0;
+		int32_t grounded_count = 0;
 		real ratio = 0.0f;
 		real target;
 
@@ -2443,7 +2443,7 @@ static void update_alien_scout_physics(
 }
 
 static void update_alien_fighter_physics(
-	long vehicle_index,
+	int32_t vehicle_index,
 	struct powered_mass_point_datum *state,
 	struct mass_point_datum *mass_points)
 {
@@ -2467,9 +2467,9 @@ stack). A vehicle that doesn't fit gets no physics. Released maps have at
 most 22 mass points and 2 powered ones. (Each mass point's powered index is
 checked where it is used: physics.c, physics_powered_mass_point_index.) */
 static boolean vehicle_mass_points_fit(
-	long vehicle_index,
-	long maximum_mass_point_count,
-	long maximum_powered_mass_point_count)
+	int32_t vehicle_index,
+	int32_t maximum_mass_point_count,
+	int32_t maximum_powered_mass_point_count)
 {
 	static boolean reported = FALSE;
 	struct vehicle_datum *vehicle = vehicle_datum_get(vehicle_index);
@@ -2483,7 +2483,7 @@ static boolean vehicle_mass_points_fit(
 	if (!fit && !reported)
 	{
 		reported = TRUE;
-		error(_error_silent, "### ERROR %s has %ld mass points (%ld powered); it gets no physics",
+		error(_error_silent, "### ERROR %s has %d mass points (%d powered); it gets no physics",
 			tag_get_name(definition->object.physics.index), physics->mass_points.count,
 			physics->powered_mass_points.count);
 	}
@@ -2497,7 +2497,7 @@ instruction scheduling, branch layout, and relocation placement. Keep the
 file-static call topology intact while closing it. */
 
 boolean vehicle_update(
-	long vehicle_index)
+	int32_t vehicle_index)
 {
 	/* port: (named: 32 each, as before) */
 	struct mass_point_datum mass_points[MAXIMUM_MASS_POINTS_PER_PHYSICS];
@@ -2514,7 +2514,7 @@ boolean vehicle_update(
 
 	if (vehicle->object.parent_object_index!=NONE)
 	{
-		unsigned long *object_flags = &vehicle->object.flags;
+		uint32_t *object_flags = &vehicle->object.flags;
 
 		vehicle->object.angular_velocity.i = 0.0f;
 		vehicle->object.angular_velocity.j = 0.0f;
@@ -2766,7 +2766,7 @@ boolean vehicle_update(
 		if (vehicle->object.translational_velocity.k<
 			-falling_damage->runtime_maximum_falling_velocity)
 		{
-			long child_index = vehicle->object.first_child_object_index;
+			int32_t child_index = vehicle->object.first_child_object_index;
 
 			while (child_index!=NONE)
 			{

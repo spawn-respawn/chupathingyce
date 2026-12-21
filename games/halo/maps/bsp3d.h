@@ -6,6 +6,7 @@ header included in hcex build.
 
 #ifndef __BSP3D_H
 #define __BSP3D_H
+#include <stdint.h>
 #pragma once
 
 
@@ -37,8 +38,8 @@ struct bsp3d
 
 struct bsp3d_node
 {
-	long plane_designator;
-	long children[2];
+	int32_t plane_designator;
+	int32_t children[2];
 };
 
 typedef char bsp3d_node_size_check[
@@ -46,7 +47,7 @@ typedef char bsp3d_node_size_check[
 
 /* ---------- prototypes/BSP3D.C */
 
-long bsp3d_test_point(struct bsp3d const *bsp, long node_index, union real_point3d const *point);
+int32_t bsp3d_test_point(struct bsp3d const *bsp, int32_t node_index, union real_point3d const *point);
 
 /* ---------- globals */
 
@@ -54,7 +55,7 @@ long bsp3d_test_point(struct bsp3d const *bsp, long node_index, union real_point
 
 __inline real_plane3d *bsp3d_get_plane_from_designator(
 	struct bsp3d const *bsp,
-	long plane_designator,
+	int32_t plane_designator,
 	real_plane3d *result)
 {
 	real_plane3d* plane = TAG_BLOCK_GET_ELEMENT(&bsp->planes, plane_designator & LONG_MAX, real_plane3d);

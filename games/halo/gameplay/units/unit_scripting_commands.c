@@ -45,11 +45,11 @@ symbols in this file:
 /* ---------- prototypes */
 
 void unit_scripting_set_current_vitality(
-	long unit_index,
+	int32_t unit_index,
 	real body_vitality,
 	real shield_vitality);
 void unit_scripting_set_current_vitality_of(
-	long unit_index,
+	int32_t unit_index,
 	real body_vitality,
 	real shield_vitality);
 
@@ -58,7 +58,7 @@ void unit_scripting_set_current_vitality_of(
 /* ---------- public code */
 
 void unit_scripting_set_maximum_vitality(
-	long unit_index,
+	int32_t unit_index,
 	real body_vitality,
 	real shield_vitality)
 {
@@ -77,12 +77,12 @@ void unit_scripting_set_maximum_vitality(
 }
 
 void units_scripting_set_maximum_vitality(
-	long object_list_index,
+	int32_t object_list_index,
 	real body_vitality,
 	real shield_vitality)
 {
-	long reference_index;
-	long unit_index;
+	int32_t reference_index;
+	int32_t unit_index;
 	unit_index = object_list_get_first(object_list_index, &reference_index);
 	while (unit_index != NONE)
 	{
@@ -93,7 +93,7 @@ void units_scripting_set_maximum_vitality(
 }
 
 void unit_scripting_set_current_vitality(
-	long unit_index,
+	int32_t unit_index,
 	real body_vitality,
 	real shield_vitality)
 {
@@ -104,7 +104,7 @@ void unit_scripting_set_current_vitality(
 
 /* port: the set itself, for one unit (network_coop.c sets every player's) */
 void unit_scripting_set_current_vitality_of(
-	long unit_index,
+	int32_t unit_index,
 	real body_vitality,
 	real shield_vitality)
 {
@@ -156,12 +156,12 @@ void unit_scripting_set_current_vitality_of(
 }
 
 void units_scripting_set_current_vitality(
-	long object_list_index,
+	int32_t object_list_index,
 	real body_vitality,
 	real shield_vitality)
 {
-	long reference_index;
-	long unit_index;
+	int32_t reference_index;
+	int32_t unit_index;
 	unit_index = object_list_get_first(object_list_index, &reference_index);
 	while (unit_index != NONE)
 	{
@@ -172,7 +172,7 @@ void units_scripting_set_current_vitality(
 }
 
 real unit_scripting_get_health(
-	long unit_index)
+	int32_t unit_index)
 {
 	struct object_datum const *object;
 	real result;
@@ -191,7 +191,7 @@ real unit_scripting_get_health(
 }
 
 real unit_scripting_get_shield(
-	long unit_index)
+	int32_t unit_index)
 {
 	struct object_datum const *object;
 	real result;
@@ -210,7 +210,7 @@ real unit_scripting_get_shield(
 }
 
 short unit_scripting_get_grenade_count(
-	long unit_index)
+	int32_t unit_index)
 {
 	struct unit_datum const *unit;
 	short grenade_count;
@@ -228,11 +228,11 @@ short unit_scripting_get_grenade_count(
 }
 
 void unit_scripting_impervious(
-	long object_list_index,
+	int32_t object_list_index,
 	boolean impervious)
 {
-	long reference_index;
-	long unit_index;
+	int32_t reference_index;
+	int32_t unit_index;
 	unit_index = object_list_get_first(object_list_index, &reference_index);
 	while (unit_index != NONE)
 	{
@@ -246,14 +246,14 @@ void unit_scripting_impervious(
 }
 
 boolean unit_scripting_start_user_animation_list(
-	long object_list_index,
-	long animation_graph_index,
+	int32_t object_list_index,
+	int32_t animation_graph_index,
 	char const *animation_name,
 	boolean interpolate)
 {
 	boolean result;
-	long reference_index;
-	long unit_index;
+	int32_t reference_index;
+	int32_t unit_index;
 	result = TRUE;
 	unit_index = object_list_get_first(object_list_index, &reference_index);
 	while (unit_index != NONE)
@@ -266,8 +266,8 @@ boolean unit_scripting_start_user_animation_list(
 }
 
 boolean unit_scripting_has_weapon(
-	long unit_index,
-	long weapon_definition_index)
+	int32_t unit_index,
+	int32_t weapon_definition_index)
 {
 	boolean result;
 	result = FALSE;
@@ -278,8 +278,8 @@ boolean unit_scripting_has_weapon(
 }
 
 boolean unit_scripting_has_weapon_readied(
-	long unit_index,
-	long weapon_definition_index)
+	int32_t unit_index,
+	int32_t weapon_definition_index)
 {
 	boolean result;
 	result = FALSE;
@@ -287,7 +287,7 @@ boolean unit_scripting_has_weapon_readied(
 	if (object_try_and_get(unit_index) && weapon_definition_index != NONE)
 	{
 		struct unit_datum const *unit;
-		long weapon_index;
+		int32_t weapon_index;
 		unit = unit_get(unit_index);
 		weapon_index = unit_inventory_get_weapon(unit_index, unit->unit.current_weapon_index);
 		if (weapon_index != NONE)

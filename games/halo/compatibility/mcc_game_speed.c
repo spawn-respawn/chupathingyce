@@ -21,7 +21,7 @@
 
 static real mcc_remote_speed=1.0f;
 static boolean mcc_clock_started,mcc_speed_sent;
-static unsigned long mcc_clock_wall,mcc_clock_time,mcc_speed_last_sent;
+static uint32_t mcc_clock_wall,mcc_clock_time,mcc_speed_last_sent;
 static double mcc_clock_fraction;
 static real mcc_clock_speed=1.0f,mcc_sent_speed;
 
@@ -49,7 +49,7 @@ boolean mcc_game_speed_global(word designator)
  * simulation milliseconds. Integrate speed changes rather than applying
  * the latest multiplier to a whole detection window. A paused host still
  * has a small budget so a running client is detected instead of exempted. */
-unsigned long mcc_game_speed_clock(unsigned long now)
+uint32_t mcc_game_speed_clock(uint32_t now)
 {
     uint64_t whole;
     double elapsed;
@@ -57,10 +57,10 @@ unsigned long mcc_game_speed_clock(unsigned long now)
     if (!mcc_clock_started) {
         mcc_clock_started=TRUE;mcc_clock_wall=now;mcc_clock_time=now;
     }
-    elapsed=(double)(unsigned long)(now-mcc_clock_wall)*
+    elapsed=(double)(uint32_t)(now-mcc_clock_wall)*
         (mcc_clock_speed>0.01f ? mcc_clock_speed : 0.01f)+mcc_clock_fraction;
     whole=(uint64_t)elapsed;
-    mcc_clock_time+=(unsigned long)whole;mcc_clock_fraction=elapsed-(double)whole;
+    mcc_clock_time+=(uint32_t)whole;mcc_clock_fraction=elapsed-(double)whole;
     mcc_clock_wall=now;mcc_clock_speed=game_time_get_speed();
     return mcc_clock_time;
 }
@@ -91,7 +91,7 @@ void mcc_game_speed_frame(void)
         struct distributed_message_header header;
         real speed;
     } message;
-    unsigned long now;
+    uint32_t now;
     if (!mcc_cache_tags_loaded() || game_connection()!=_game_connection_network_server ||
         !game_in_progress()) return;
     now=system_milliseconds();

@@ -20,9 +20,9 @@ header included in hcex build.
 
 struct bored_camera
 {
-	unsigned long last_update_milliseconds;
-	long timer_milliseconds;
-	long boredom_count;
+	uint32_t last_update_milliseconds;
+	int32_t timer_milliseconds;
+	int32_t boredom_count;
 };
 
 struct camera_action;

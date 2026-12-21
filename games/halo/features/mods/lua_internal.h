@@ -12,6 +12,7 @@ SPDX-License-Identifier: GPL-3.0-or-later
 
 #ifndef LUA_INTERNAL_H
 #define LUA_INTERNAL_H
+#include <stdint.h>
 
 #ifdef HALO_LUA
 
@@ -87,7 +88,7 @@ real time with the arguments it was given (a table in the state's registry,
 by reference), until it returns false or is stopped */
 struct lua_timer
 {
-	long id;
+	int32_t id;
 	double interval;
 	double passed;
 	char function[LUA_FUNCTION_NAME_LENGTH];
@@ -113,7 +114,7 @@ struct lua_script
 	unsigned int memory;
 	struct lua_timer timers[LUA_MAXIMUM_TIMERS];
 	short timer_count;
-	long next_timer_id;
+	int32_t next_timer_id;
 };
 
 /* ---------- lua_scripting.c */
@@ -136,7 +137,7 @@ the functions only it may name are found then (lua_scripting_hs_function_find) *
 extern boolean lua_execute_script_running;
 /* a script set an object's node matrices (Twiddlings, in the object's node
 block): drawn as set until the next tick (lua_scripting_object_posed) */
-void lua_scripting_note_posed(long object_index);
+void lua_scripting_note_posed(int32_t object_index);
 
 /* ---------- lua_chimera_api.c */
 

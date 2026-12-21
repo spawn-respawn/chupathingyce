@@ -98,21 +98,21 @@ static struct
 	they were built (a hash of each one's kind, channel, place and facing:
 	any change builds them again) */
 	boolean dirty;
-	unsigned long built_hash;
+	uint32_t built_hash;
 	/* the layout's CTF flags' places as last warned about (any change, a
 	flag placed, moved or given to the other team: said again) */
-	unsigned long flags_hash;
+	uint32_t flags_hash;
 	/* the block's flags: the map's own, then the layout's. From the game's
 	heap (system_malloc), the first time a Forge game needs them: a tag
 	block's address is an Xbox address, and on the 64-bit builds only the
 	game's heap lies in the Xbox address space (a static array does not) */
 	struct scenario_netgame_flag *flags;
-	long count;
-	long own_count;
+	int32_t count;
+	int32_t own_count;
 	/* (the log's teleports) each player's unit where it was the last frame */
 	real_point3d last_position[FORGE_SPAWN_PLAYERS];
-	long last_unit[FORGE_SPAWN_PLAYERS];
-	long teleports;
+	int32_t last_unit[FORGE_SPAWN_PLAYERS];
+	int32_t teleports;
 } forge_netgame;
 
 /* ---------- private code */
@@ -296,7 +296,7 @@ static void forge_netgame_restore(
 	if (scenario && forge_netgame.flags && scenario->netgame_flags.address == XBOX_ADDRESS(forge_netgame.flags))
 	{
 		scenario->netgame_flags = forge_netgame.original;
-		platform_log("forge: the map's own %ld netgame flags back", (long)scenario->netgame_flags.count);
+		platform_log("forge: the map's own %d netgame flags back", (int32_t)scenario->netgame_flags.count);
 	}
 	forge_netgame.scenario = NULL;
 	forge_netgame.count = 0;
@@ -384,7 +384,7 @@ static void forge_netgame_flags_build(
 {
 	struct scenario *scenario;
 	struct tag_block const *own;
-	long index;
+	int32_t index;
 	short added = 0;
 	short objectives = 0;
 	short replaced = 0;
@@ -403,7 +403,7 @@ static void forge_netgame_flags_build(
 	}
 	if (!forge_netgame.flags)
 	{
-		forge_netgame.flags = system_malloc((long)(FORGE_NETGAME_MAXIMUM_FLAGS * sizeof(*forge_netgame.flags)));
+		forge_netgame.flags = system_malloc((int32_t)(FORGE_NETGAME_MAXIMUM_FLAGS * sizeof(*forge_netgame.flags)));
 		if (!forge_netgame.flags)
 		{
 			platform_log("forge: netgame flags: no memory: the map's own kept");
@@ -440,7 +440,7 @@ static void forge_netgame_flags_build(
 		flag->type = forge_objective_flag_type(spawn->kind);
 		flag->team_index = forge_objective_engine_index(spawn);
 		objectives++;
-		platform_log("forge: netgame flag: the %s #%ld as type %d, index %d, at %.2f %.2f %.2f", forge_spawn_kind_log_names[spawn->kind],
+		platform_log("forge: netgame flag: the %s #%d as type %d, index %d, at %.2f %.2f %.2f", forge_spawn_kind_log_names[spawn->kind],
 			spawn->id, (int)flag->type, (int)flag->team_index, flag->position.x, flag->position.y, flag->position.z);
 	}
 	for (index = 0; index < forge_globals.spawn_count && index < FORGE_SPAWN_TABLE; index++)
@@ -466,7 +466,7 @@ static void forge_netgame_flags_build(
 	scenario->netgame_flags.address = XBOX_ADDRESS(forge_netgame.flags);
 	forge_netgame.scenario = scenario;
 	forge_netgame_players_resync();
-	platform_log("forge: netgame flags: the map's %ld and %d teleporters (%d senders, %d receivers)", forge_netgame.own_count,
+	platform_log("forge: netgame flags: the map's %d and %d teleporters (%d senders, %d receivers)", forge_netgame.own_count,
 		added, forge_teleporters_count(_forge_spawn_teleporter_sender, NONE),
 		forge_teleporters_count(_forge_spawn_teleporter_receiver, NONE));
 	if (objectives || replaced)
@@ -490,7 +490,7 @@ static void forge_netgame_teleports_watch(
 	{
 		short absolute = (short)DATUM_INDEX_TO_ABSOLUTE_INDEX(iterator.datum_index);
 		real_point3d position;
-		long index;
+		int32_t index;
 
 		if (absolute < 0 || absolute >= FORGE_SPAWN_PLAYERS)
 			continue;
@@ -512,7 +512,7 @@ static void forge_netgame_teleports_watch(
 					distance_squared3d(&position, &flag->position) < FORGE_NETGAME_TELEPORT_NEAR * FORGE_NETGAME_TELEPORT_NEAR)
 				{
 					forge_netgame.teleports++;
-					platform_log("forge: player %d teleported on channel %d: %.2f %.2f %.2f to %.2f %.2f %.2f (%ld)", absolute,
+					platform_log("forge: player %d teleported on channel %d: %.2f %.2f %.2f to %.2f %.2f %.2f (%d)", absolute,
 						flag->team_index - FORGE_NETGAME_TELEPORTER_TEAM, forge_netgame.last_position[absolute].x,
 						forge_netgame.last_position[absolute].y, forge_netgame.last_position[absolute].z, position.x, position.y,
 						position.z, forge_netgame.teleports);
@@ -527,10 +527,10 @@ static void forge_netgame_teleports_watch(
 
 /* the layout's teleporters' hash: their kinds, channels, places and
 facings, in order */
-static unsigned long forge_netgame_hash(
+static uint32_t forge_netgame_hash(
 	void)
 {
-	unsigned long hash = 2166136261UL;
+	uint32_t hash = 2166136261UL;
 	short index;
 
 	for (index = 0; index < forge_globals.spawn_count && index < FORGE_SPAWN_TABLE; index++)
@@ -554,10 +554,10 @@ static unsigned long forge_netgame_hash(
 }
 
 /* the layout's CTF flags' hash: their teams and places */
-static unsigned long forge_netgame_flags_hash(
+static uint32_t forge_netgame_flags_hash(
 	void)
 {
-	unsigned long hash = 2166136261UL;
+	uint32_t hash = 2166136261UL;
 	short index;
 
 	for (index = 0; index < forge_globals.spawn_count && index < FORGE_SPAWN_TABLE; index++)
@@ -585,7 +585,7 @@ static struct scenario_netgame_flag const *forge_netgame_ctf_flag(
 	struct scenario const *scenario,
 	short team)
 {
-	long index;
+	int32_t index;
 
 	for (index = 0; index < scenario->netgame_flags.count; index++)
 	{
@@ -665,7 +665,7 @@ team has no spawn left said */
 static void forge_netgame_update(
 	void)
 {
-	unsigned long hash = forge_netgame_hash();
+	uint32_t hash = forge_netgame_hash();
 
 	if (forge_netgame.dirty || hash != forge_netgame.built_hash)
 	{
@@ -691,11 +691,11 @@ static void forge_netgame_log(
 	struct scenario *scenario;
 	struct data_iterator iterator;
 	struct object_header_datum const *header;
-	long index;
+	int32_t index;
 
 	if (global_scenario_index == NONE || (scenario = global_scenario_get()) == NULL)
 		return;
-	platform_log("forge: netgame flags: %ld (%s)", (long)scenario->netgame_flags.count,
+	platform_log("forge: netgame flags: %d (%s)", (int32_t)scenario->netgame_flags.count,
 		forge_netgame.flags && scenario->netgame_flags.address == XBOX_ADDRESS(forge_netgame.flags) ? "Forge's" :
 		"the map's own");
 	for (index = 0; index < scenario->netgame_flags.count; index++)
@@ -709,7 +709,7 @@ static void forge_netgame_log(
 			real_point3d ground;
 			boolean grounded = forge_netgame_ground(&flag->position, &ground);
 
-			platform_log("forge: netgame flag %ld: type %d index %d at %.2f %.2f %.2f, the ground %s%.2f", index, (int)flag->type,
+			platform_log("forge: netgame flag %d: type %d index %d at %.2f %.2f %.2f, the ground %s%.2f", index, (int)flag->type,
 				(int)flag->team_index, flag->position.x, flag->position.y, flag->position.z, grounded ? "at " : "not found ",
 				grounded ? ground.z : 0.f);
 		}

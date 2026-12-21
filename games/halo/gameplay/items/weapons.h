@@ -6,6 +6,7 @@ header included in hcex build.
 
 #ifndef __WEAPONS_H
 #define __WEAPONS_H
+#include <stdint.h>
 #pragma once
 
 /* ---------- headers */
@@ -163,7 +164,7 @@ struct weapon_trigger
 	char idle_ticks;
 	char state;
 	short state_timer;
-	unsigned long flags;
+	uint32_t flags;
 	word firing_effects_used_flags;
 	short firing_effect_index;
 	short firing_effect_shots_remaining;
@@ -172,7 +173,7 @@ struct weapon_trigger
 	real ejection_port_position;
 	real illumination;
 	real error;
-	long charging_effect_index;
+	int32_t charging_effect_index;
 };
 
 struct weapon_magazine
@@ -187,7 +188,7 @@ struct weapon_magazine
 
 struct _weapon_datum
 {
-	unsigned long flags;
+	uint32_t flags;
 	word control_flags;
 	real primary_trigger;
 	char state;
@@ -198,7 +199,7 @@ struct _weapon_datum
 	real overcharged;
 	real integrated_light_power;
 	char integrated_light_delay_ticks;
-	long tracked_object_index;
+	int32_t tracked_object_index;
 	real recoil_angular_velocity;
 	short recoil_recovery_time;
 	short shots_until_demotion;
@@ -206,13 +207,13 @@ struct _weapon_datum
 	struct weapon_trigger triggers[2];
 	struct weapon_magazine magazines[2];
 	struct animation_state animation;
-	long overheated_effect_index;
-	long game_time_last_fired;
+	int32_t overheated_effect_index;
+	int32_t game_time_last_fired;
 };
 
 struct weapon_datum
 {
-	long definition_index;
+	int32_t definition_index;
 	struct _object_datum object;
 	struct _item_datum item;
 	struct _weapon_datum weapon;
@@ -221,7 +222,7 @@ struct weapon_datum
 /* ---------- prototypes/WEAPONS.C */
 
 short weapon_rotate_zoom_level(
-	long weapon_index,
+	int32_t weapon_index,
 	short zoom_level);
 
 void weapons_initialize(
@@ -233,68 +234,68 @@ void weapons_dispose_from_old_map(
 void weapons_dispose(
 	void);
 
-boolean weapon_must_be_readied(long weapon_index);
+boolean weapon_must_be_readied(int32_t weapon_index);
 boolean weapon_overcharged(
-	long weapon_index);
+	int32_t weapon_index);
 real weapon_get_zoom_magnification(
-	long weapon_index,
+	int32_t weapon_index,
 	short zoom_level);
 real weapon_get_field_of_view(
-	long weapon_index,
+	int32_t weapon_index,
 	real field_of_view,
 	short zoom_level);
-boolean weapon_is_flag(long weapon_index);
+boolean weapon_is_flag(int32_t weapon_index);
 
-char const *weapon_get_label(long weapon_index);
+char const *weapon_get_label(int32_t weapon_index);
 
-void weapon_ready(long weapon_index);
+void weapon_ready(int32_t weapon_index);
 boolean weapon_handle_potential_inventory_item(
-	long weapon_index,
-	long item_object_index,
+	int32_t weapon_index,
+	int32_t item_object_index,
 	short local_player_index,
 	short *rounds_picked_up);
 short animation_choose_random_permutation(
-	long animation_graph_index,
+	int32_t animation_graph_index,
 	short animation_index);
-void weapon_unready(long weapon_index);
-boolean weapon_put_away(long weapon_index, boolean immediate);
+void weapon_unready(int32_t weapon_index);
+boolean weapon_put_away(int32_t weapon_index, boolean immediate);
 
-void weapon_set_integrated_light_power(long weapon_index, real light_power);
+void weapon_set_integrated_light_power(int32_t weapon_index, real light_power);
 
-void weapon_owner_update(long weapon_index, word control_flags, real primary_trigger);
+void weapon_owner_update(int32_t weapon_index, word control_flags, real primary_trigger);
 void weapon_preprocess_node_orientations(
-	long weapon_index,
+	int32_t weapon_index,
 	struct real_orientation *node_orientations);
 boolean weapon_update(
-	long object_index);
+	int32_t object_index);
 
 struct weapon_interface_state;
 
-boolean weapon_new(long weapon_index);
+boolean weapon_new(int32_t weapon_index);
 void weapon_export_function_values(
-	long weapon_index);
+	int32_t weapon_index);
 
-void weapon_set_total_rounds(long weapon_index, short *rounds_array);
+void weapon_set_total_rounds(int32_t weapon_index, short *rounds_array);
 void weapon_delete(
-	long object_index);
+	int32_t object_index);
 void weapon_set_current_amount(
-	long weapon_index,
+	int32_t weapon_index,
 	real current_amount);
 
-void weapon_build_weapon_interface_state(long weapon_index, struct weapon_interface_state *state);
+void weapon_build_weapon_interface_state(int32_t weapon_index, struct weapon_interface_state *state);
 
-boolean weapon_can_be_fired(long weapon_index);
+boolean weapon_can_be_fired(int32_t weapon_index);
 
-short weapon_get_first_person_animation_time(long weapon_index, short mode, short animation_type, short shotgun_reload_type);
+short weapon_get_first_person_animation_time(int32_t weapon_index, short mode, short animation_type, short shotgun_reload_type);
 void weapon_stop_reload(
-	long weapon_index);
+	int32_t weapon_index);
 boolean weapon_prevents_grenade_throwing(
-	long weapon_index);
+	int32_t weapon_index);
 boolean weapon_prevents_melee_attack(
-	long weapon_index);
+	int32_t weapon_index);
 
 boolean weapon_aim(
-	long weapon_index,
+	int32_t weapon_index,
 	short trigger_index,
 	real_point3d const *origin,
 	real_point3d const *target_point,
@@ -304,7 +305,7 @@ boolean weapon_aim(
 	real *result_distance,
 	boolean *result_linear);
 real weapon_estimate_time_to_target(
-	long weapon_index,
+	int32_t weapon_index,
 	short trigger_index,
 	real distance);
 

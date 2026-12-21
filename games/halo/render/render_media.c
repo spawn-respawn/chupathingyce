@@ -34,7 +34,7 @@ struct render_media_globals
 {
 	boolean initialized;
 	byte unused[3];
-	long render_target_index;
+	int32_t render_target_index;
 	byte unknown[36];
 };
 
@@ -43,7 +43,7 @@ typedef char render_media_globals_size_assert[
 
 struct frame_level_of_detail
 {
-	long level_count;
+	int32_t level_count;
 	real base_fraction;
 	real frame_fraction_thresholds[5];
 	real reserved_thresholds[3];

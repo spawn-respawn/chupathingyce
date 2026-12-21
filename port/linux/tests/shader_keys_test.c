@@ -61,7 +61,7 @@ static void print_key(const struct xgpu_program_key *key)
 {
 	unsigned long slot;
 
-	printf("%016llx %lx %lx", key->vertex_code, key->flags, key->packed_mask);
+	printf("%016llx %x %x", key->vertex_code, key->flags, key->packed_mask);
 	for (slot = 0; slot <= _slot_last; slot++)
 	{
 		unsigned long value;
@@ -154,7 +154,7 @@ int main(int argc, char **argv)
 	free(text);
 	if (again.count != list.count)
 	{
-		fprintf(stderr, "%lu keys written, %lu read back\n", list.count, again.count);
+		fprintf(stderr, "%u keys written, %u read back\n", list.count, again.count);
 		return 1;
 	}
 	for (index = 0; index < list.count; index++)

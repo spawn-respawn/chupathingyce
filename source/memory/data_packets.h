@@ -6,6 +6,7 @@ header included in hcex build.
 
 #ifndef __DATA_PACKETS_H
 #define __DATA_PACKETS_H
+#include <stdint.h>
 #pragma once
 
 /* ---------- constants */
@@ -23,7 +24,7 @@ void data_packet_verify(
 
 boolean data_packet_encode(
 	struct data_packet_definition *packet_definition,
-	long packet_version,
+	int32_t packet_version,
 	void const *decoded_packet,
 	void *encoded_packet,
 	short *encoded_packet_size,

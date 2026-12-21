@@ -23,7 +23,7 @@ the clock wraps.
 
 static const char signed_label[] = "chupathingy probe";
 
-static int since(unsigned long now, unsigned long then, unsigned long interval)
+static int since(uint32_t now, uint32_t then, uint32_t interval)
 {
 	return (unsigned int)(now - then) >= (unsigned int)interval;
 }
@@ -66,7 +66,7 @@ static int get_addresses(const unsigned char *message, int size, struct p2p_prob
 /* ---------- formats */
 
 int p2p_probe_put_packet(unsigned char *packet, int type, unsigned short sequence, const unsigned char *id,
-	unsigned long clock)
+	uint32_t clock)
 {
 	unsigned int stamp = (unsigned int)clock;
 
@@ -83,7 +83,7 @@ int p2p_probe_put_packet(unsigned char *packet, int type, unsigned short sequenc
 }
 
 int p2p_probe_get_packet(const unsigned char *packet, int size, int *type, unsigned short *sequence,
-	unsigned char *id, unsigned long *clock)
+	unsigned char *id, uint32_t *clock)
 {
 	if (size != P2P_PROBE_PACKET_SIZE || packet[0] != P2P_PROBE_MAGIC ||
 		(packet[1] != P2P_PROBE_PING && packet[1] != P2P_PROBE_PONG && packet[1] != P2P_PROBE_PUNCH))
@@ -93,7 +93,7 @@ int p2p_probe_get_packet(const unsigned char *packet, int size, int *type, unsig
 	*type = packet[1];
 	*sequence = (unsigned short)(packet[2] | packet[3] << 8);
 	memcpy(id, packet + 4, P2P_PROBE_ID_SIZE);
-	*clock = (unsigned long)((unsigned int)packet[20] | (unsigned int)packet[21] << 8 |
+	*clock = (uint32_t)((unsigned int)packet[20] | (unsigned int)packet[21] << 8 |
 		(unsigned int)packet[22] << 16 | (unsigned int)packet[23] << 24);
 	return 1;
 }
@@ -182,7 +182,7 @@ int p2p_probe_get_answer(const unsigned char *message, int size, unsigned char *
 
 /* ---------- the host */
 
-static struct p2p_probe_host_slot *host_slot(struct p2p_probe_host *host, unsigned long now, const unsigned char *id)
+static struct p2p_probe_host_slot *host_slot(struct p2p_probe_host *host, uint32_t now, const unsigned char *id)
 {
 	int index;
 
@@ -199,7 +199,7 @@ static struct p2p_probe_host_slot *host_slot(struct p2p_probe_host *host, unsign
 }
 
 /* whether a new probe may be taken now (spending one if so) */
-static int host_budget(struct p2p_probe_host *host, unsigned long now)
+static int host_budget(struct p2p_probe_host *host, uint32_t now)
 {
 	unsigned int earned;
 
@@ -212,7 +212,7 @@ static int host_budget(struct p2p_probe_host *host, unsigned long now)
 	earned = (unsigned int)(now - host->budget_time) / P2P_PROBE_HOST_INTERVAL;
 	if (earned)
 	{
-		if (host->budget + (long)earned >= P2P_PROBE_HOST_BURST)
+		if (host->budget + (int32_t)earned >= P2P_PROBE_HOST_BURST)
 		{
 			host->budget = P2P_PROBE_HOST_BURST;
 			host->budget_time = now;
@@ -229,7 +229,7 @@ static int host_budget(struct p2p_probe_host *host, unsigned long now)
 	return 1;
 }
 
-int p2p_probe_host_request(struct p2p_probe_host *host, unsigned long now, const unsigned char *id,
+int p2p_probe_host_request(struct p2p_probe_host *host, uint32_t now, const unsigned char *id,
 	const struct p2p_probe_address *addresses, int count)
 {
 	struct p2p_probe_host_slot *slot = host_slot(host, now, id);
@@ -263,13 +263,13 @@ int p2p_probe_host_request(struct p2p_probe_host *host, unsigned long now, const
 	return 1;
 }
 
-int p2p_probe_host_packet(struct p2p_probe_host *host, unsigned long now, const unsigned char *packet, int size,
+int p2p_probe_host_packet(struct p2p_probe_host *host, uint32_t now, const unsigned char *packet, int size,
 	unsigned char *answer)
 {
 	unsigned char id[P2P_PROBE_ID_SIZE];
 	struct p2p_probe_host_slot *slot;
 	unsigned short sequence;
-	unsigned long clock;
+	uint32_t clock;
 	int type;
 
 	if (!p2p_probe_get_packet(packet, size, &type, &sequence, id, &clock) || type != P2P_PROBE_PING)
@@ -293,7 +293,7 @@ int p2p_probe_host_packet(struct p2p_probe_host *host, unsigned long now, const 
 	return 1;
 }
 
-int p2p_probe_host_due(struct p2p_probe_host *host, unsigned long now, unsigned char (*packets)[P2P_PROBE_PACKET_SIZE],
+int p2p_probe_host_due(struct p2p_probe_host *host, uint32_t now, unsigned char (*packets)[P2P_PROBE_PACKET_SIZE],
 	struct p2p_probe_address *to, int maximum)
 {
 	int count = 0;
@@ -325,7 +325,7 @@ int p2p_probe_host_due(struct p2p_probe_host *host, unsigned long now, unsigned 
 
 /* ---------- the prober */
 
-struct p2p_probe_target *p2p_probe_target(struct p2p_probe_prober *prober, unsigned long now,
+struct p2p_probe_target *p2p_probe_target(struct p2p_probe_prober *prober, uint32_t now,
 	const unsigned char *host_hash, const unsigned char *token, int want)
 {
 	struct p2p_probe_target *oldest = NULL;
@@ -373,7 +373,7 @@ struct p2p_probe_target *p2p_probe_target(struct p2p_probe_prober *prober, unsig
 	return target;
 }
 
-static void finish(struct p2p_probe_target *target, unsigned long now)
+static void finish(struct p2p_probe_target *target, uint32_t now)
 {
 	if (target->pongs)
 	{
@@ -387,7 +387,7 @@ static void finish(struct p2p_probe_target *target, unsigned long now)
 	target->measured = now;
 }
 
-static int pings(struct p2p_probe_target *target, unsigned long now, unsigned char (*packets)[P2P_PROBE_PACKET_SIZE],
+static int pings(struct p2p_probe_target *target, uint32_t now, unsigned char (*packets)[P2P_PROBE_PACKET_SIZE],
 	struct p2p_probe_address *to, int maximum)
 {
 	int count = 0;
@@ -403,7 +403,7 @@ static int pings(struct p2p_probe_target *target, unsigned long now, unsigned ch
 	return count;
 }
 
-struct p2p_probe_target *p2p_probe_prober_next(struct p2p_probe_prober *prober, unsigned long now,
+struct p2p_probe_target *p2p_probe_prober_next(struct p2p_probe_prober *prober, uint32_t now,
 	const unsigned char *random, int *action, unsigned char (*packets)[P2P_PROBE_PACKET_SIZE],
 	struct p2p_probe_address *to, int maximum, int *packet_count)
 {
@@ -480,7 +480,7 @@ struct p2p_probe_target *p2p_probe_prober_next(struct p2p_probe_prober *prober, 
 	return NULL;
 }
 
-void p2p_probe_prober_answer(struct p2p_probe_prober *prober, unsigned long now, const unsigned char *id,
+void p2p_probe_prober_answer(struct p2p_probe_prober *prober, uint32_t now, const unsigned char *id,
 	const struct p2p_probe_address *addresses, int count)
 {
 	int index;
@@ -504,12 +504,12 @@ void p2p_probe_prober_answer(struct p2p_probe_prober *prober, unsigned long now,
 	}
 }
 
-int p2p_probe_prober_packet(struct p2p_probe_prober *prober, unsigned long now, const unsigned char *packet,
-	int size, unsigned long address, unsigned short port)
+int p2p_probe_prober_packet(struct p2p_probe_prober *prober, uint32_t now, const unsigned char *packet,
+	int size, uint32_t address, unsigned short port)
 {
 	unsigned char id[P2P_PROBE_ID_SIZE];
 	unsigned short sequence;
-	unsigned long clock;
+	uint32_t clock;
 	int type;
 	int index;
 
@@ -534,8 +534,8 @@ int p2p_probe_prober_packet(struct p2p_probe_prober *prober, unsigned long now, 
 		round_trip = (unsigned int)now - (unsigned int)clock;
 		if (round_trip >= 10000)
 			return 0;
-		if (target->best < 0 || (long)round_trip < target->best)
-			target->best = (long)round_trip;
+		if (target->best < 0 || (int32_t)round_trip < target->best)
+			target->best = (int32_t)round_trip;
 		target->pongs++;
 		if (target->pongs >= P2P_PROBE_PONGS_WANTED)
 			finish(target, now);

@@ -28,6 +28,7 @@ def test_bot_lobby():
     functions = "\n".join(body(source, name) for name in
                           ("bot_lobby_open", "row_mutable", "change", "start_match", "press", "button_event", "bot_lobby_process", "bot_lobby_pointer", "value_text", "bot_lobby_xml_open", "bot_lobby_xml_change", "bot_lobby_xml_text", "bot_lobby_xml_status", "bot_lobby_xml_start", "draw_rows"))
     fixture = r'''
+#include <stdint.h>
 #include <assert.h>
 #include <stdio.h>
 #include <string.h>
@@ -65,7 +66,7 @@ static int bot_scenario_enabled(void) { return 0; }
 static short bot_scenario_team(short bot_index) { (void)bot_index; return 0; }
 static short game_connection(void) { return _game_connection_local; }
 /* Local game-engine admission replaces the supplied network_player team. */
-static void game_engine_player_added(long p) {
+static void game_engine_player_added(int32_t p) {
     assert(p==1); added_player.team_index=1; added_player.network_player_data.team_index=1;
 }
 struct halo_ui_pointer { int right_clicks, left_clicks, click_x, click_y; };
@@ -86,8 +87,8 @@ static boolean main_map_name_before_change_captured;
 #define csstrncpy strncpy
 static int game_in_editor(void) { return 0; }
 static int game_in_progress(void) { return 1; }
-static unsigned long now=1000;
-static unsigned long system_milliseconds(void) { return now; }
+static uint32_t now=1000;
+static uint32_t system_milliseconds(void) { return now; }
 #define SHORT_MAX 32767
 #define SHORT_MIN (-32768)
 struct event_record { short type; union { struct { short x,y; } stick;
@@ -100,12 +101,12 @@ static int get_next_event(struct event_record *e, int controller) {
 static void event_manager_flush(void) { has_event=0; }
 static int ctf_enabled;
 static int config_boolean(char const *name) { assert(!strcmp(name,"bots.ctf")); return ctf_enabled; }
-static long config_integer(char const *name) { assert(!strcmp(name,"bots.count")); return 0; }
+static int32_t config_integer(char const *name) { assert(!strcmp(name,"bots.count")); return 0; }
 static char const *config_string(char const *name) { assert(!strcmp(name,"bots.skill")); return "marine"; }
 static void queue_button(short button, byte held) {
     queued.type=3; queued.data.button.index=(byte)button; queued.data.button.value=held; has_event=1;
 }
-static int cache_files_map_present(char const *p, unsigned long v) { (void)p; assert(v==0); return present; }
+static int cache_files_map_present(char const *p, uint32_t v) { (void)p; assert(v==0); return present; }
 static int cache_files_map_plays_multiplayer(char const *p, char *b) { (void)p; (void)b; return available; }
 static void game_engine_get_variant_by_name(struct game_variant *v, char const *n) {
     v->ctf=!strcmp(n,"ctf"); v->teams=v->ctf || !strcmp(n,"team_slayer");

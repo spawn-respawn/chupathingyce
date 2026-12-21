@@ -13,7 +13,7 @@ slots' count (config.inc) and the code (under_test.inc).
 #include <wchar.h>
 
 typedef unsigned short word;
-typedef unsigned long pixel32;
+typedef uint32_t pixel32;
 typedef struct { short y0, x0, y1, x1; } rectangle2d;
 typedef struct { real alpha, red, green, blue; } real_argb_color;
 #define TAG_STRING_LENGTH 31
@@ -22,7 +22,7 @@ typedef struct { real alpha, red, green, blue; } real_argb_color;
 #define MIN(a, b) ((a) < (b) ? (a) : (b))
 #define MAX(a, b) ((a) > (b) ? (a) : (b))
 #define PIN(n, low, high) ((n) < (low) ? (low) : ((n) > (high) ? (high) : (n)))
-#define fast_ftol(value) ((long)(value))
+#define fast_ftol(value) ((int32_t)(value))
 
 #include "config.inc"
 
@@ -34,7 +34,7 @@ static boolean menu_up;
 static boolean ui_widgets_active(void) { return menu_up; }
 
 /* the game's clock: one tick a frame */
-static long ticks;
+static int32_t ticks;
 #define game_time_get() (ticks)
 #define game_time_get_paused() FALSE
 #define game_time_get_elapsed() 1
@@ -42,32 +42,32 @@ static long ticks;
 
 /* the letterbox's camera and bars */
 static struct { struct { rectangle2d viewport_bounds; } camera; } render;
-static long quads;
+static int32_t quads;
 static void draw_quad(rectangle2d const *bounds, pixel32 color) { quads++; }
 
 /* the HUD's font and the scenario's one title, its text in the ingame help text */
 static struct
 {
-	struct { struct { long index; } single_player_font; } messaging;
+	struct { struct { int32_t index; } single_player_font; } messaging;
 	struct { rectangle2d default_title_bounds; } defaults;
 } hud_globals_data = { { { 3 } } }, *hud_globals = &hud_globals_data;
-struct tag_block { long count; void *address; };
+struct tag_block { int32_t count; void *address; };
 static struct scenario_cutscene_title titles[1];
 static struct
 {
 	struct tag_block cutscene_chapter_titles;
-	struct { long index; } ingame_help_text;
+	struct { int32_t index; } ingame_help_text;
 } scenario = { { 1, titles }, { 7 } };
 #define global_scenario_get() (&scenario)
 #define TAG_BLOCK_GET_ELEMENT(block, element, type) (&((type *)(block)->address)[(element)])
-struct string_list { struct { long count; } strings; };
+struct string_list { struct { int32_t count; } strings; };
 static struct string_list help_text = { { 1 } };
 #define unicode_string_list_definition_get(tag_index) (&help_text)
 static wchar_t const *title_text;
 #define unicode_string_list_get_string(tag_index, string_index) (title_text)
 
 /* the text drawn: recorded */
-static long draws;
+static int32_t draws;
 static real drawn_alpha;
 static pixel32 shadow, drawn_shadow;
 static void pixel32_to_real_argb_color(pixel32 pixel, real_argb_color *color)
@@ -77,7 +77,7 @@ static void pixel32_to_real_argb_color(pixel32 pixel, real_argb_color *color)
 	color->green = (real)((pixel >> 8) & 0xFF) / 255.0f;
 	color->blue = (real)(pixel & 0xFF) / 255.0f;
 }
-static void draw_string_set_draw_mode(long font_index, short style, short justification, unsigned long flags,
+static void draw_string_set_draw_mode(int32_t font_index, short style, short justification, uint32_t flags,
 	real_argb_color const *color)
 {
 	drawn_alpha = color->alpha;
@@ -126,7 +126,7 @@ static void queue_title(real up_time, real fade_out_time)
 }
 
 /* one frame: the draws it made */
-static long frame(void)
+static int32_t frame(void)
 {
 	draws = 0;
 	ticks++;
@@ -138,7 +138,7 @@ int main(int argc, char **argv)
 {
 	const char *case_name = argc > 1 ? argv[1] : "";
 	struct cinematic_title const *slot = &globals_data.queued_titles[0];
-	long index;
+	int32_t index;
 
 	CASE("mcc-title-bounds")
 	{
@@ -225,10 +225,10 @@ int main(int argc, char **argv)
 	{
 		queue_title(1000000.0f, 1.0f);
 		for (index = 0; index < 3; index++)
-			CHECK(frame() == 1, "the title was drawn %ld times in frame %ld", draws, index);
+			CHECK(frame() == 1, "the title was drawn %d times in frame %d", draws, index);
 		CHECK(drawn_alpha > 0.99f, "the title was drawn with alpha %f", drawn_alpha);
-		CHECK(drawn_shadow >> 24 == 0xFF, "the title's shadow was drawn with alpha %lu", drawn_shadow >> 24);
-		CHECK(quads == 0, "%ld letterbox bars drawn without a letterbox", quads);
+		CHECK(drawn_shadow >> 24 == 0xFF, "the title's shadow was drawn with alpha %u", drawn_shadow >> 24);
+		CHECK(quads == 0, "%d letterbox bars drawn without a letterbox", quads);
 		return 0;
 	}
 	/* a menu up: the title is not drawn over it, and is again once it is gone */
@@ -237,7 +237,7 @@ int main(int argc, char **argv)
 		queue_title(1000000.0f, 1.0f);
 		menu_up = TRUE;
 		for (index = 0; index < 3; index++)
-			CHECK(frame() == 0, "the title was drawn over a menu in frame %ld", index);
+			CHECK(frame() == 0, "the title was drawn over a menu in frame %d", index);
 		menu_up = FALSE;
 		CHECK(frame() == 1, "the title was not drawn after the menu was gone");
 		return 0;

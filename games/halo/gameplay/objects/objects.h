@@ -212,20 +212,20 @@ enum
 
 /* ---------- structures */
 
-typedef void (*object_deleted_proc)(long);
+typedef void (*object_deleted_proc)(int32_t);
 
 
 struct object_cluster_iterator
 {
 	struct cluster_partition *cluster_partition;
-	long reference_index;
+	int32_t reference_index;
 };
 
 #include "object_header.h"
 
 struct location
 {
-	long leaf_index;
+	int32_t leaf_index;
 	short cluster_index;
 	word bonus;
 };
@@ -238,7 +238,7 @@ struct animation_state
 
 struct object_animation_state
 {
-	long animation_graph_index;
+	int32_t animation_graph_index;
 	struct animation_state state;
 	short interpolation_frame_index;
 	short interpolation_frame_count;
@@ -252,8 +252,8 @@ struct object_header_block_reference
 
 struct _object_datum
 {
-	unsigned long flags;
-	long magic_number;
+	uint32_t flags;
+	int32_t magic_number;
 	real_point3d position;
 	real_vector3d translational_velocity;
 	real_vector3d forward;
@@ -269,9 +269,9 @@ struct _object_datum
 	short name_index;
 	short idle_ticks;
 	short variant_number;
-	long owner_player_index;
-	long owner_object_index;
-	long owner_object_definition_index;
+	int32_t owner_player_index;
+	int32_t owner_object_index;
+	int32_t owner_object_definition_index;
 	struct object_animation_state animation;
 	real maximum_body_vitality;
 	real maximum_shield_vitality;
@@ -279,19 +279,19 @@ struct _object_datum
 	real shield_vitality;
 	real current_shield_damage;
 	real current_body_damage;
-	long umbrella_shield_object_index;
+	int32_t umbrella_shield_object_index;
 	real recent_shield_damage;
 	real recent_body_damage;
-	long shield_damage_decay_timer;
-	long body_damage_decay_timer;
+	int32_t shield_damage_decay_timer;
+	int32_t body_damage_decay_timer;
 	short shield_stun_ticks;
 	word damage_flags;
-	long scenery_idx;
-	long first_cluster_reference_index;
-	long next_garbage_object_index;
-	long next_object_index;
-	long first_child_object_index;
-	long parent_object_index;
+	int32_t scenery_idx;
+	int32_t first_cluster_reference_index;
+	int32_t next_garbage_object_index;
+	int32_t next_object_index;
+	int32_t first_child_object_index;
+	int32_t parent_object_index;
 	char parent_node_index;
 	byte pad[1];
 	boolean force_shield_update;
@@ -299,9 +299,9 @@ struct _object_datum
 	real incoming_function_values[NUMBER_OF_INCOMING_OBJECT_FUNCTIONS];
 	real outgoing_function_values[NUMBER_OF_OUTGOING_OBJECT_FUNCTIONS];
 	char attachment_types[MAXIMUM_NUMBER_OF_ATTACHMENTS_PER_OBJECT];
-	long attachment_indices[MAXIMUM_NUMBER_OF_ATTACHMENTS_PER_OBJECT];
-	long first_widget_index;
-	long cached_render_state_index;
+	int32_t attachment_indices[MAXIMUM_NUMBER_OF_ATTACHMENTS_PER_OBJECT];
+	int32_t first_widget_index;
+	int32_t cached_render_state_index;
 	word regions_destroyed_flags;
 	short forced_shader_permutation_index;
 	byte region_damage[MAXIMUM_REGIONS_PER_OBJECT];
@@ -315,17 +315,17 @@ struct _object_datum
 
 struct object_datum
 {
-	long definition_index;
+	int32_t definition_index;
 	struct _object_datum object;
 };
 
 struct object_iterator
 {
-	unsigned long type_flags;
+	uint32_t type_flags;
 	byte flags;
 	short absolute_index;
-	long index;
-	unsigned long signature;
+	int32_t index;
+	uint32_t signature;
 };
 
 struct objects_information
@@ -344,11 +344,11 @@ struct object_marker
 
 struct object_placement_data
 {
-	long definition_index;
-	unsigned long flags;
-	long owner_player_index;
-	long owner_object_index;
-	long owner_object_definition_index;
+	int32_t definition_index;
+	uint32_t flags;
+	int32_t owner_player_index;
+	int32_t owner_object_index;
+	int32_t owner_object_definition_index;
 	short owner_team_index;
 	short variant_number;
 	real_point3d position;
@@ -364,31 +364,31 @@ struct object_placement_data
 
 struct scenario_object_permutation;
 
-long cluster_get_first_noncollideable_object(long *reference_index, short cluster_index);
-long cluster_get_next_noncollideable_object(long *reference_index);
-long cluster_get_first_collideable_object(long *reference_index, short cluster_index);
-long cluster_get_next_collideable_object(long *reference_index);
+int32_t cluster_get_first_noncollideable_object(int32_t *reference_index, short cluster_index);
+int32_t cluster_get_next_noncollideable_object(int32_t *reference_index);
+int32_t cluster_get_first_collideable_object(int32_t *reference_index, short cluster_index);
+int32_t cluster_get_next_collideable_object(int32_t *reference_index);
 #ifdef HALO_PORT_CLUSTER_OBJECT_LISTS
 /* port: the changes to the cluster's list of collideable objects so far
 (object_bounds_cache.c) */
-unsigned long cluster_port_collideable_object_changes(short cluster_index);
+uint32_t cluster_port_collideable_object_changes(short cluster_index);
 #endif
-short object_get_next_cluster(struct object_cluster_iterator *iterator, long object_index);
-void *object_try_and_get_and_verify_type(long object_index, unsigned long valid_type_flags);
-void *object_get_and_verify_type(long object_index, unsigned long valid_type_flags);
-void object_iterator_new(struct object_iterator *iterator, unsigned long type_flags, byte flags);
+short object_get_next_cluster(struct object_cluster_iterator *iterator, int32_t object_index);
+void *object_try_and_get_and_verify_type(int32_t object_index, uint32_t valid_type_flags);
+void *object_get_and_verify_type(int32_t object_index, uint32_t valid_type_flags);
+void object_iterator_new(struct object_iterator *iterator, uint32_t type_flags, byte flags);
 /* port: the object's region permutations and the regions they cover (its
 own eight, or Stubbs mode's sixteen: port/linux/game/stubbs_regions.c) */
-byte *object_get_region_permutations(long object_index, short *region_count);
+byte *object_get_region_permutations(int32_t object_index, short *region_count);
 void *object_iterator_next(struct object_iterator *iterator);
-long object_get_ultimate_parent(long object_index);
-void object_add_scenario_permutation(long object_index, struct scenario_object_permutation *permutation);
-void object_set_object_index_for_name_index(short name_index, long object_index);
-void objects_fix_for_deleted_object(long deleted_object_index);
-void object_set_garbage(long object_index, boolean garbage);
+int32_t object_get_ultimate_parent(int32_t object_index);
+void object_add_scenario_permutation(int32_t object_index, struct scenario_object_permutation *permutation);
+void object_set_object_index_for_name_index(short name_index, int32_t object_index);
+void objects_fix_for_deleted_object(int32_t deleted_object_index);
+void object_set_garbage(int32_t object_index, boolean garbage);
 void garbage_collect_now(void);
 void objects_information_get(struct objects_information *information);
-void object_pvs_set_object(long object_index);
+void object_pvs_set_object(int32_t object_index);
 void object_pvs_set_camera_point(short camera_point_index);
 void object_pvs_clear(void);
 short objects_get_activating_cluster_index(void);
@@ -396,88 +396,88 @@ short objects_get_activating_cluster_index(void);
 the players' own), for a network co-op client following the host's
 cutscene (port/linux/game/network_coop.c) */
 void objects_port_set_activating_cluster(short cluster_index);
-void object_definition_predict(long definition_index);
-void object_predict(long object_index);
-void object_beautify(long object_index, boolean beautiful);
-void *object_header_block_get(long object_index, struct object_header_block_reference *reference);
-boolean object_header_block_allocate(long object_index, short block_reference_offset, short size);
-void object_scripting_set_collideable(long object_index, boolean collideable);
+void object_definition_predict(int32_t definition_index);
+void object_predict(int32_t object_index);
+void object_beautify(int32_t object_index, boolean beautiful);
+void *object_header_block_get(int32_t object_index, struct object_header_block_reference *reference);
+boolean object_header_block_allocate(int32_t object_index, short block_reference_offset, short size);
+void object_scripting_set_collideable(int32_t object_index, boolean collideable);
 void object_marker_begin(void);
 void object_marker_end(void);
-boolean object_unmarked_function(long object_index);
-boolean object_mark_function(long object_index);
+boolean object_unmarked_function(int32_t object_index);
+boolean object_mark_function(int32_t object_index);
 void objects_place(void);
-long find_objects_from_point_vector(
+int32_t find_objects_from_point_vector(
 	real_point3d const *position,
 	real_vector3d const *direction,
-	boolean(*add_object_function)(long, void *),
+	boolean(*add_object_function)(int32_t, void *),
 	void *custom_data,
-	long maximum_object_count,
-	long *object_indices);
+	int32_t maximum_object_count,
+	int32_t *object_indices);
 void objects_dump_memory(void);
 void objects_initialize(void);
 void objects_initialize_for_new_map(void);
 void objects_dispose_from_old_map(void);
 void objects_dispose(void);
-void object_activate(long object_index);
-void object_deactivate(long object_index);
-void object_reset(long object_index);
-void object_placement_data_new(struct object_placement_data *data, long definition_index, long owner_object_index);
-void object_disconnect_from_map(long object_index);
-short object_get_first_cluster(struct object_cluster_iterator *iterator, long object_index);
-real_matrix4x3 *object_get_node_matrices(long object_index);
-char const *object_get_attachment_marker_name(long object_index, short attachment_index);
-boolean object_has_node(long object_index, short node_index);
-void object_set_automatic_deactivation(long object_index, boolean automatic_deactivation);
-void object_set_visibility(long object_index, boolean visible_flag);
-void object_get_velocities(long object_index, real_vector3d *translational_velocity, real_vector3d *angular_velocity);
-struct location *object_get_location(long object_index, struct location *location);
-void object_start_interpolation(long object_index, short frame_count);
-void object_offset_interpolation(long object_index, real_vector3d *offset);
-void object_permute_region(long object_index, char *permutation_name, short desired_region_index, boolean active_flag);
-boolean object_get_function_value(long object_index, short function_index, real *value_reference);
-real *object_get_function_values(long object_index);
-real_rgb_color *object_get_change_colors(long object_index);
-short objects_in_clusters_by_indices(unsigned long class_flags, short cluster_count, short const *cluster_indices, short maximum_object_count, long *object_indices);
-long object_index_from_name_index(short name_index);
+void object_activate(int32_t object_index);
+void object_deactivate(int32_t object_index);
+void object_reset(int32_t object_index);
+void object_placement_data_new(struct object_placement_data *data, int32_t definition_index, int32_t owner_object_index);
+void object_disconnect_from_map(int32_t object_index);
+short object_get_first_cluster(struct object_cluster_iterator *iterator, int32_t object_index);
+real_matrix4x3 *object_get_node_matrices(int32_t object_index);
+char const *object_get_attachment_marker_name(int32_t object_index, short attachment_index);
+boolean object_has_node(int32_t object_index, short node_index);
+void object_set_automatic_deactivation(int32_t object_index, boolean automatic_deactivation);
+void object_set_visibility(int32_t object_index, boolean visible_flag);
+void object_get_velocities(int32_t object_index, real_vector3d *translational_velocity, real_vector3d *angular_velocity);
+struct location *object_get_location(int32_t object_index, struct location *location);
+void object_start_interpolation(int32_t object_index, short frame_count);
+void object_offset_interpolation(int32_t object_index, real_vector3d *offset);
+void object_permute_region(int32_t object_index, char *permutation_name, short desired_region_index, boolean active_flag);
+boolean object_get_function_value(int32_t object_index, short function_index, real *value_reference);
+real *object_get_function_values(int32_t object_index);
+real_rgb_color *object_get_change_colors(int32_t object_index);
+short objects_in_clusters_by_indices(uint32_t class_flags, short cluster_count, short const *cluster_indices, short maximum_object_count, int32_t *object_indices);
+int32_t object_index_from_name_index(short name_index);
 /* port: this object takes a scenario name nobody holds, the way a placed
 vehicle does. A respawned vehicle keeps the name of the one it replaces, so
 a script that teleports that name still finds it. */
-void object_claim_scenario_name(long object_index, short name_index);
+void object_claim_scenario_name(int32_t object_index, short name_index);
 void objects_disconnect_from_structure_bsp(void);
-boolean object_visible_to_any_player(long object_index);
-void object_pvs_activate(long object_index);
-void objects_scripting_set_scale(long object_index, real scale, short interpolation_frame_count);
-void object_delete(long object_index);
-void object_reconnect_to_map(long object_index, struct location const *location);
-real_matrix4x3 *object_get_node_matrix(long object_index, short node_index);
-short object_get_marker_by_name(long object_index, char const *name, struct object_marker *markers, short maximum_marker_count);
+boolean object_visible_to_any_player(int32_t object_index);
+void object_pvs_activate(int32_t object_index);
+void objects_scripting_set_scale(int32_t object_index, real scale, short interpolation_frame_count);
+void object_delete(int32_t object_index);
+void object_reconnect_to_map(int32_t object_index, struct location const *location);
+real_matrix4x3 *object_get_node_matrix(int32_t object_index, short node_index);
+short object_get_marker_by_name(int32_t object_index, char const *name, struct object_marker *markers, short maximum_marker_count);
 void object_align_marker_to_matrix(struct object_datum *object, struct object_marker const *child_marker, real_matrix4x3 const *destination_matrix);
-void object_detach(long child_object_index);
-real_point3d *object_get_origin(long object_index, real_point3d *origin);
-void object_get_orientation(long object_index, real_vector3d *forward, real_vector3d *up);
-real_matrix4x3 *object_get_world_matrix(long object_index, real_matrix4x3 *matrix);
-void object_inverse_kinematics(long hand_object_index, char *hand_marker_name, long grip_object_index, char *grip_marker_name, real_matrix4x3 *node_matrices);
-short objects_in_sphere(unsigned long class_flags, unsigned long type_flags, struct location const *location, real_point3d const *center, real radius, long *object_indices, short maximum_count);
+void object_detach(int32_t child_object_index);
+real_point3d *object_get_origin(int32_t object_index, real_point3d *origin);
+void object_get_orientation(int32_t object_index, real_vector3d *forward, real_vector3d *up);
+real_matrix4x3 *object_get_world_matrix(int32_t object_index, real_matrix4x3 *matrix);
+void object_inverse_kinematics(int32_t hand_object_index, char *hand_marker_name, int32_t grip_object_index, char *grip_marker_name, real_matrix4x3 *node_matrices);
+short objects_in_sphere(uint32_t class_flags, uint32_t type_flags, struct location const *location, real_point3d const *center, real radius, int32_t *object_indices, short maximum_count);
 void objects_reconnect_to_structure_bsp(void);
 void objects_paparazzi(void);
-void object_export_function_values(long object_index);
-void object_compute_node_matrices(long object_index);
-void objects_scripting_detach(long parent_object_index, long child_object_index);
-void object_render_debug(long object_index);
-void object_set_position(long object_index, real_point3d const *position, real_vector3d const *forward, real_vector3d const *up);
-void object_translate(long object_index, real_point3d const *new_position, struct location const *new_location);
-long object_new(struct object_placement_data *data);
-void object_attach_to_node(long parent_object_index, long child_object_index, short parent_node_index);
-boolean object_force_inside_bsp(long object_index, real_point3d const *known_good_point);
+void object_export_function_values(int32_t object_index);
+void object_compute_node_matrices(int32_t object_index);
+void objects_scripting_detach(int32_t parent_object_index, int32_t child_object_index);
+void object_render_debug(int32_t object_index);
+void object_set_position(int32_t object_index, real_point3d const *position, real_vector3d const *forward, real_vector3d const *up);
+void object_translate(int32_t object_index, real_point3d const *new_position, struct location const *new_location);
+int32_t object_new(struct object_placement_data *data);
+void object_attach_to_node(int32_t parent_object_index, int32_t child_object_index, short parent_node_index);
+boolean object_force_inside_bsp(int32_t object_index, real_point3d const *known_good_point);
 /* port: exclude the shooter when validating a muzzle-origin projectile. */
-boolean object_force_inside_bsp_ignoring(long object_index, real_point3d const *known_good_point, long ignore_object_index);
-void object_compute_node_matrices_recursive(long object_index);
-long object_new_from_scenario(struct scenario_object_datum *scenario_object, struct tag_block *palette);
-void object_attach_to_marker(long parent_object_index, char const *parent_marker_name, long child_object_index, char const *child_marker_name);
-long object_new_by_name(short name_index);
-void objects_scripting_attach(long parent_object_index, char const *parent_marker_name, long child_object_index, char const *child_marker_name);
-void object_delete_immediately(long object_index);
+boolean object_force_inside_bsp_ignoring(int32_t object_index, real_point3d const *known_good_point, int32_t ignore_object_index);
+void object_compute_node_matrices_recursive(int32_t object_index);
+int32_t object_new_from_scenario(struct scenario_object_datum *scenario_object, struct tag_block *palette);
+void object_attach_to_marker(int32_t parent_object_index, char const *parent_marker_name, int32_t child_object_index, char const *child_marker_name);
+int32_t object_new_by_name(short name_index);
+void objects_scripting_attach(int32_t parent_object_index, char const *parent_marker_name, int32_t child_object_index, char const *child_marker_name);
+void object_delete_immediately(int32_t object_index);
 void objects_garbage_collection(void);
 void objects_update(void);
 void objects_memory_compact(void);
@@ -485,7 +485,7 @@ void objects_memory_compact(void);
 
 /* ---------- prototypes/OBJECT_DELETED_PROCS.C */
 
-void object_deleted_procs_call(long deleted_object_index);
+void object_deleted_procs_call(int32_t deleted_object_index);
 
 /* ---------- globals */
 
@@ -494,7 +494,7 @@ extern boolean debug_objects_pathfinding_spheres;
 extern boolean debug_objects_physics;
 extern boolean debug_objects_root_node;
 
-extern long global_object_marker;
+extern int32_t global_object_marker;
 
 extern struct cluster_partition noncollideable_object_cluster_partition;
 extern struct cluster_partition collideable_object_cluster_partition;
@@ -509,8 +509,8 @@ extern struct data_array *object_header_data;
 use (datum_get's checks, data.h) and it is of one of the types asked for.
 Anything else is the function's, which asserts as always */
 static __inline__ void *object_get_and_verify_type_fast(
-	long object_index,
-	unsigned long valid_type_flags)
+	int32_t object_index,
+	uint32_t valid_type_flags)
 {
 	struct object_header_datum *header = (struct object_header_datum *)datum_get_checked(object_header_data, object_index);
 
@@ -530,13 +530,13 @@ extern boolean debug_objects_collision_models;
 /* ---------- public code */
 
 __inline short object_get_type(
-	long object_index)
+	int32_t object_index)
 {
 	return object_header_get(object_index)->type;
 }
 
 __inline void object_get_bounding_sphere(
-	long object_index,
+	int32_t object_index,
 	real_point3d *center,
 	real *radius)
 {
@@ -552,7 +552,7 @@ __inline void object_get_bounding_sphere(
 }
 
 __inline void object_get_render_bounding_sphere(
-	long object_index,
+	int32_t object_index,
 	real_point3d *center,
 	real *radius)
 {

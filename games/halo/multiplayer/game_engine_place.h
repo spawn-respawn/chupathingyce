@@ -4,6 +4,7 @@ GAME_ENGINE_PLACE.H
 
 #ifndef __GAME_ENGINE_PLACE_H
 #define __GAME_ENGINE_PLACE_H
+#include <stdint.h>
 #pragma once
 
 /* ---------- headers */
@@ -32,7 +33,7 @@ wchar_t *get_place_name(
 	struct game_engine_place place);
 
 struct game_engine_place game_engine_get_place(
-	long player_index,
+	int32_t player_index,
 	enum get_score_type score_type);
 
 #endif // __GAME_ENGINE_PLACE_H

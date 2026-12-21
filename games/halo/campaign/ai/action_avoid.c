@@ -46,7 +46,7 @@ enum
 /* ---------- public code */
 
 boolean action_avoid_setup(
-	long actor_index,
+	int32_t actor_index,
 	struct avoid_state_data *state_data)
 {
 	match_assert("c:\\halo\\SOURCE\\ai\\action_avoid.c", 30, state_data);
@@ -59,23 +59,23 @@ boolean action_avoid_setup(
 
 void
 action_avoid_begin(
-	long actor_index)
+	int32_t actor_index)
 {
 	return;
 }
 
 void
 action_avoid_end(
-	long actor_index)
+	int32_t actor_index)
 {
 	return;
 }
 
 boolean action_avoid_perform(
-	long actor_index)
+	int32_t actor_index)
 {
 	boolean position_flags;
-	long previous_owner_actor_index;
+	int32_t previous_owner_actor_index;
 	short firing_position_index;
 	struct firing_position candidate;
 	struct firing_position_evaluation_context search;
@@ -111,13 +111,13 @@ boolean action_avoid_perform(
 
 void
 action_avoid_update(
-	long actor_index)
+	int32_t actor_index)
 {
 }
 
 void
 action_avoid_control(
-	long actor_index)
+	int32_t actor_index)
 {
 	struct actor_datum *actor = actor_get(actor_index);
 

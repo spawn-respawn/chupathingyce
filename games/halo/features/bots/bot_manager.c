@@ -43,9 +43,9 @@ typedef char bot_manager_ctf_goals_fit[BOT_AMBITIONS_MAXIMUM >= 4 * HALO_BOT_CTF
 
 struct bot_sighting
 {
-	long player_index; /* NONE: no sighting */
-	long time;
-	long last_callout_time;
+	int32_t player_index; /* NONE: no sighting */
+	int32_t time;
+	int32_t last_callout_time;
 	real_point3d position;
 };
 
@@ -115,7 +115,7 @@ struct bot_ambition const *bot_manager_ambition_get(
 
 boolean bot_manager_ambition_allowed(
 	struct bot_ambition const *ambition,
-	long team_index)
+	int32_t team_index)
 {
 	if (!ambition || ambition->kind == _bot_ambition_none)
 		return FALSE;
@@ -127,14 +127,14 @@ boolean bot_manager_ambition_allowed(
 }
 
 void bot_manager_report_sighting(
-	long team_index,
-	long enemy_player_index,
+	int32_t team_index,
+	int32_t enemy_player_index,
 	short reporter_bot_number,
 	real_point3d const *position)
 {
 	struct bot_sighting *sighting;
-	long absolute_index;
-	long now;
+	int32_t absolute_index;
+	int32_t now;
 	boolean callout;
 
 	if (!game_engine_has_teams() || team_index < 0 || team_index >= BOT_MANAGER_TEAMS ||
@@ -155,10 +155,10 @@ void bot_manager_report_sighting(
 	{
 		/* port: zero denotes an implicit human callout, not Bot 0. */
 		if (reporter_bot_number == 0)
-			platform_log("bots: human called out enemy %ld last seen at (%.1f %.1f %.1f)",
+			platform_log("bots: human called out enemy %d last seen at (%.1f %.1f %.1f)",
 				absolute_index, position->x, position->y, position->z);
 		else
-			platform_log("bots: bot %d called out enemy %ld last seen at (%.1f %.1f %.1f)",
+			platform_log("bots: bot %d called out enemy %d last seen at (%.1f %.1f %.1f)",
 				reporter_bot_number, absolute_index, position->x, position->y, position->z);
 		sighting->last_callout_time = now;
 	}
@@ -168,14 +168,14 @@ void bot_manager_report_sighting(
 }
 
 boolean bot_manager_nearest_sighting(
-	long team_index,
+	int32_t team_index,
 	real_point3d const *from,
-	long maximum_age_ticks,
-	long *enemy_player_index,
+	int32_t maximum_age_ticks,
+	int32_t *enemy_player_index,
 	real_point3d *position)
 {
-	long now = game_time_get();
-	long best_index = NONE;
+	int32_t now = game_time_get();
+	int32_t best_index = NONE;
 	real best_distance = 0.f;
 	short absolute_index;
 
@@ -216,7 +216,7 @@ boolean bot_manager_nearest_sighting(
 }
 
 static boolean bot_manager_claim_scope(
-	long team_index,
+	int32_t team_index,
 	uint32_t *claim_scope)
 {
 	assert(claim_scope);
@@ -233,12 +233,12 @@ static boolean bot_manager_claim_scope(
 
 /* Claims are scoped to a team and keyed by the object's salted datum index. */
 boolean bot_manager_claim_item(
-	long team_index,
-	long object_index,
+	int32_t team_index,
+	int32_t object_index,
 	short bot_number,
-	long duration_ticks)
+	int32_t duration_ticks)
 {
-	long now = game_time_get();
+	int32_t now = game_time_get();
 	uint32_t claim_scope;
 
 	if (object_index == NONE || bot_number <= 0 || duration_ticks <= 0 || now < 0 ||
@@ -249,11 +249,11 @@ boolean bot_manager_claim_item(
 }
 
 boolean bot_manager_item_claimed_by_other(
-	long team_index,
-	long object_index,
+	int32_t team_index,
+	int32_t object_index,
 	short bot_number)
 {
-	long now = game_time_get();
+	int32_t now = game_time_get();
 	uint32_t claim_scope;
 
 	if (object_index == NONE || bot_number <= 0 || now < 0 ||
@@ -264,8 +264,8 @@ boolean bot_manager_item_claimed_by_other(
 }
 
 void bot_manager_release_item(
-	long team_index,
-	long object_index,
+	int32_t team_index,
+	int32_t object_index,
 	short bot_number)
 {
 	uint32_t claim_scope;
@@ -277,7 +277,7 @@ void bot_manager_release_item(
 		(uint32_t)object_index, (uint32_t)bot_number);
 }
 
-void bot_manager_release_bot(long team_index, short bot_number)
+void bot_manager_release_bot(int32_t team_index, short bot_number)
 {
 	uint32_t scope;
 	(void)team_index;
@@ -298,7 +298,7 @@ BOT_MANAGER_SEATS). The salt is not in it: a claim outlives its vehicle by at
 most its short duration, and a replacement in the same place is the same
 seat to a teammate. */
 static boolean bot_manager_seat_key(
-	long vehicle_index,
+	int32_t vehicle_index,
 	short seat_index,
 	uint32_t *key)
 {
@@ -310,13 +310,13 @@ static boolean bot_manager_seat_key(
 }
 
 boolean bot_manager_claim_seat(
-	long team_index,
-	long vehicle_index,
+	int32_t team_index,
+	int32_t vehicle_index,
 	short seat_index,
 	short bot_number,
-	long duration_ticks)
+	int32_t duration_ticks)
 {
-	long now = game_time_get();
+	int32_t now = game_time_get();
 	uint32_t claim_scope;
 	uint32_t key;
 
@@ -329,12 +329,12 @@ boolean bot_manager_claim_seat(
 }
 
 boolean bot_manager_seat_claimed_by_other(
-	long team_index,
-	long vehicle_index,
+	int32_t team_index,
+	int32_t vehicle_index,
 	short seat_index,
 	short bot_number)
 {
-	long now = game_time_get();
+	int32_t now = game_time_get();
 	uint32_t claim_scope;
 	uint32_t key;
 
@@ -347,8 +347,8 @@ boolean bot_manager_seat_claimed_by_other(
 }
 
 boolean bot_manager_vehicle_claimed_by_other(
-	long team_index,
-	long vehicle_index,
+	int32_t team_index,
+	int32_t vehicle_index,
 	short bot_number)
 {
 	short seat_index;
@@ -361,8 +361,8 @@ boolean bot_manager_vehicle_claimed_by_other(
 }
 
 void bot_manager_release_seat(
-	long team_index,
-	long vehicle_index,
+	int32_t team_index,
+	int32_t vehicle_index,
 	short seat_index,
 	short bot_number)
 {
@@ -377,8 +377,8 @@ void bot_manager_release_seat(
 
 /* Find one typed goal, without utility-ranking unrelated ambitions. A peek
 does not reserve slots; the behavior selector calls again with claim=TRUE. */
-boolean bot_manager_find_ambition(long team_index, long player_index, short bot_number,
-	enum bot_ambition_kind kind, long unavailable_object_index, real_point3d const *from,
+boolean bot_manager_find_ambition(int32_t team_index, int32_t player_index, short bot_number,
+	enum bot_ambition_kind kind, int32_t unavailable_object_index, real_point3d const *from,
 	boolean claim, struct bot_ambition *goal)
 {
 	struct bot_ambition_actor actor = {0};
@@ -450,7 +450,7 @@ boolean bot_manager_goal_claimed(short bot_number, struct bot_ambition const *go
 typedef char bot_ctf_goal_capacity_check[BOT_AMBITIONS_MAXIMUM >= 4 * HALO_BOT_CTF_TEAMS ? 1 : -1];
 
 static void bot_manager_ctf_add(short kind, short team, struct halo_bot_ctf_flag const *flag,
-	real_point3d const *position, real radius, long carrier)
+	real_point3d const *position, real radius, int32_t carrier)
 {
 	struct bot_ambition *goal;
 	assert(bot_manager_globals.ambition_count < BOT_AMBITIONS_MAXIMUM);
@@ -489,10 +489,10 @@ static void bot_manager_ctf_observe(struct halo_bot_ctf_snapshot const *snapshot
 		if (!bot_manager_globals.ctf_observed || flag->state != previous->state ||
 			flag->object_index != previous->object_index ||
 			flag->carrier_player_index != previous->carrier_player_index)
-			platform_log("bots: CTF flag %d state %d carrier %ld", team, flag->state, flag->carrier_player_index);
+			platform_log("bots: CTF flag %d state %d carrier %d", team, flag->state, flag->carrier_player_index);
 		if (bot_manager_globals.ctf_observed &&
 			snapshot->scores[team] > bot_manager_globals.ctf_previous.scores[team])
-			platform_log("bots: CTF team %d captures %ld", team, snapshot->scores[team]);
+			platform_log("bots: CTF team %d captures %d", team, snapshot->scores[team]);
 		/* Event counters wrap; 255 identifies the engine's automatic return. */
 		if (bot_manager_globals.ctf_observed && snapshot->returners[team] != 255 &&
 			snapshot->return_events[team] != bot_manager_globals.ctf_previous.return_events[team])

@@ -64,11 +64,11 @@ static char const *folder(
 
 /* a saved gametype's name as a file's (printable ASCII, 11 characters) */
 static boolean profile_title(
-	long profile_index,
+	int32_t profile_index,
 	char *title)
 {
 	wchar_t name[MAX_GAMENAME];
-	long index;
+	int32_t index;
 
 	title[0] = 0;
 	if (profile_index == NONE || !playlist_profile_get_display_name(profile_index, name))
@@ -151,31 +151,31 @@ static void gametype_build(
 	struct game_variant *variant,
 	struct game_variant_options *options)
 {
-	long index;
+	int32_t index;
 
 	server_gametype_variant_build(gametype, variant, options);
-	for (index = 0; index < (long)NUMBEROF(variant->human_readable_game_description) - 1 && title[index]; index++)
+	for (index = 0; index < (int32_t)NUMBEROF(variant->human_readable_game_description) - 1 && title[index]; index++)
 		variant->human_readable_game_description[index] = (wchar_t)(unsigned char)title[index];
-	for (; index < (long)NUMBEROF(variant->human_readable_game_description); index++)
+	for (; index < (int32_t)NUMBEROF(variant->human_readable_game_description); index++)
 		variant->human_readable_game_description[index] = 0;
 }
 
 /* a saved gametype made or written from a game type: its index, else NONE */
-static long profile_write(
+static int32_t profile_write(
 	struct server_gametype const *gametype,
 	char const *title)
 {
 	struct game_variant variant;
 	struct game_variant_options options;
 	byte modes[16];
-	long profile_index = gametype_files_profile_find(title);
+	int32_t profile_index = gametype_files_profile_find(title);
 
 	gametype_build(gametype, title, &variant, &options);
 	server_gametype_mode_options(gametype, modes);
 	if (profile_index == NONE)
 	{
 		wchar_t name[SERVER_GAMETYPE_TITLE_SIZE];
-		long index;
+		int32_t index;
 
 		for (index = 0; title[index] && index < SERVER_GAMETYPE_TITLE_SIZE - 1; index++)
 			name[index] = (wchar_t)(unsigned char)title[index];
@@ -199,9 +199,9 @@ static long profile_write(
 void gametype_files_name(
 	char const *title,
 	char *name,
-	long size)
+	int32_t size)
 {
-	long length = 0;
+	int32_t length = 0;
 	boolean separator = FALSE;
 
 	if (size <= 0)
@@ -229,10 +229,10 @@ void gametype_files_name(
 		strcat(name, "_custom");
 }
 
-long gametype_files_profile_find(
+int32_t gametype_files_profile_find(
 	char const *title)
 {
-	long indices[MAXIMUM_GAMETYPES];
+	int32_t indices[MAXIMUM_GAMETYPES];
 	word count = MAXIMUM_GAMETYPES;
 	word index;
 
@@ -243,7 +243,7 @@ long gametype_files_profile_find(
 	{
 		char name[SERVER_GAMETYPE_TITLE_SIZE];
 
-		if (!((unsigned long)indices[index] & READ_ONLY_BIT) && profile_title(indices[index], name) &&
+		if (!((uint32_t)indices[index] & READ_ONLY_BIT) && profile_title(indices[index], name) &&
 			titles_match(name, title))
 		{
 			return indices[index];
@@ -252,14 +252,14 @@ long gametype_files_profile_find(
 	return NONE;
 }
 
-long gametype_files_save(
+int32_t gametype_files_save(
 	struct server_gametype const *gametype,
 	char *name,
-	long name_size)
+	int32_t name_size)
 {
 	char file_name[GAMETYPE_FOLDER_NAME_SIZE];
 	char title[SERVER_GAMETYPE_TITLE_SIZE];
-	long profile_index;
+	int32_t profile_index;
 
 	gametype_files_name(gametype->title, file_name, sizeof(file_name));
 	if (name && name_size > 0)
@@ -272,7 +272,7 @@ long gametype_files_save(
 }
 
 void gametype_files_profile_saved(
-	long profile_index,
+	int32_t profile_index,
 	struct game_variant const *variant,
 	struct game_variant_options const *options)
 {
@@ -281,7 +281,7 @@ void gametype_files_profile_saved(
 	char name[GAMETYPE_FOLDER_NAME_SIZE];
 	byte modes[16];
 
-	if (gametype_files_importing || ((unsigned long)profile_index & READ_ONLY_BIT) ||
+	if (gametype_files_importing || ((uint32_t)profile_index & READ_ONLY_BIT) ||
 		!profile_title(profile_index, title))
 	{
 		return;
@@ -295,7 +295,7 @@ void gametype_files_profile_saved(
 }
 
 void gametype_files_profile_deleted(
-	long profile_index)
+	int32_t profile_index)
 {
 	static char text[GAMETYPE_FOLDER_TEXT_SIZE];
 	struct server_gametype gametype;
@@ -305,7 +305,7 @@ void gametype_files_profile_deleted(
 	char error[SERVER_CONFIG_ERROR_SIZE];
 	int length;
 
-	if (((unsigned long)profile_index & READ_ONLY_BIT) || !profile_title(profile_index, title))
+	if (((uint32_t)profile_index & READ_ONLY_BIT) || !profile_title(profile_index, title))
 		return;
 	gametype_files_name(title, name, sizeof(name));
 	length = gametype_folder_read(folder(), name, text, sizeof(text));
@@ -332,7 +332,7 @@ void gametype_files_import(
 		char error[SERVER_CONFIG_ERROR_SIZE];
 		char title[SERVER_GAMETYPE_TITLE_SIZE];
 		int length = gametype_folder_read(folder(), names[index], text, sizeof(text));
-		long profile_index;
+		int32_t profile_index;
 
 		if (length < 0 || !server_gametype_parse(text, (size_t)length, &gametype, error, sizeof(error)))
 		{

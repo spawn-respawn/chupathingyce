@@ -8,8 +8,8 @@ struct texture_entry
 {
 	struct texture_entry *next;
 	GLuint texture;
-	struct { unsigned long width, height; } description;
-	unsigned long address, generation, last_used_frame;
+	struct { uint32_t width, height; } description;
+	uint32_t address, generation, last_used_frame;
 	GLuint hud_upscale;
 };
 #include "config.inc"
@@ -20,8 +20,8 @@ static Uint64 SDL_GetTicks(void) { return clock_ms; }
 static void glDeleteTextures(int count, const GLuint *texture) { }
 static void xgpu_gl_state_invalidate(void) { }
 /* the high-res HUD's settings never change here */
-static unsigned long hud_hires_settings_changed(void) { return 0; }
-static int hud_hires_bitmap_affected(unsigned long address, long width, long height, unsigned long changed)
+static uint32_t hud_hires_settings_changed(void) { return 0; }
+static int hud_hires_bitmap_affected(uint32_t address, int32_t width, int32_t height, uint32_t changed)
 {
 	return 0;
 }
@@ -57,11 +57,11 @@ the other until seen_until: the seconds it was dropped after it was last
 drawn (-1: kept) */
 static double play(int rate, double seen_until, double seconds)
 {
-	long frame;
+	int32_t frame;
 
 	add(ALWAYS, BUCKET_ALWAYS);
 	add(SOMETIMES, BUCKET_SOMETIMES);
-	for (frame = 0; frame < (long)(seconds * rate); frame++)
+	for (frame = 0; frame < (int32_t)(seconds * rate); frame++)
 	{
 		struct texture_entry *sometimes;
 

@@ -241,12 +241,12 @@ void platform_log(const char *format, ...);
 int halo_linux_mouse_look(short gamepad_index, float *yaw, float *pitch);
 /* port_config.c's */
 int config_boolean(char const *name);
-long config_integer(char const *name);
+int32_t config_integer(char const *name);
 char const *config_string(char const *name);
 /* ui_overlay.c's: the keyboard and mouse used last (else a controller) */
 int ui_overlay_keyboard(void);
-long hud_get_font_index(void);
-unsigned long system_milliseconds(void);
+int32_t hud_get_font_index(void);
+uint32_t system_milliseconds(void);
 /* ui_widget.c's: a menu, or a screen of code over them, takes the input */
 boolean ui_widgets_take_input(void);
 /* game_engine.c's built-in game types */
@@ -620,7 +620,7 @@ struct forge_pad
 /* a tag the Forge menu offers */
 struct forge_palette_entry
 {
-	long tag_index;
+	int32_t tag_index;
 	short category;
 	char name[FORGE_NAME_SIZE];
 };
@@ -651,10 +651,10 @@ struct forge_ai_move_settings
 
 struct forge_placed
 {
-	long object_index;
+	int32_t object_index;
 	/* the palette tag it was spawned from (an actor variant for an AI
 	character: ai) */
-	long tag_index;
+	int32_t tag_index;
 	boolean ai;
 	/* its properties (a layout's record's): team (NONE neutral), respawn
 	time, FORGE_RECORD_* flags; an AI character's AI team
@@ -667,19 +667,19 @@ struct forge_placed
 	vehicle's route */
 	struct forge_ai_move_settings move;
 	/* its own number this session (the undo history names it by this) */
-	long id;
+	int32_t id;
 	/* where the editor put it (its placed spot: saved, and where a new
 	round puts it), followed while it is held and for a moment after it
 	is let go or moved (it falls, it settles: settle_until), never by play
 	(a Warthog driven away) */
 	struct forge_transform home;
 	boolean has_home;
-	unsigned long settle_until;
+	uint32_t settle_until;
 	/* (an item) the game tick it was first seen gone at, plus one; 0 while
 	it is there: its respawn counts from it. (An AI character) the tick it
 	was first seen dead at, plus one: its respawn and its body's clearing
 	count from it */
-	long dead_tick;
+	int32_t dead_tick;
 	/* (an AI character) not placed yet for want of room - FORGE_MAXIMUM_AI
 	alive already -, placed as soon as one alive is fewer; no object
 	meanwhile */
@@ -701,10 +701,10 @@ struct forge_undo
 {
 	short kind;
 	/* the object: a placed one's id, else (NONE) a map object's index */
-	long id;
-	long object_index;
+	int32_t id;
+	int32_t object_index;
 	/* what brings it back: its tag, its properties */
-	long tag_index;
+	int32_t tag_index;
 	signed char team;
 	unsigned char flags;
 	unsigned short respawn_seconds;
@@ -721,7 +721,7 @@ teleporter's end or a game type object. No object: drawn as a marker
 struct forge_spawn
 {
 	/* its own number this session (the placed objects' numbers' series) */
-	long id;
+	int32_t id;
 	/* _forge_spawn_* */
 	short kind;
 	/* NONE any, 0 red, 1 blue */
@@ -748,14 +748,14 @@ struct forge_spawn
 	(seconds; 0 again as soon as it ends) or size (tenths); what it shows
 	now: its effect, when it started, the decal datums it laid, whether it
 	was started this round (the round's count) */
-	long effect_tag_index;
+	int32_t effect_tag_index;
 	unsigned char effect_value;
-	long effect_index;
-	long effect_start_tick;
-	long decal_pieces[4];
+	int32_t effect_index;
+	int32_t effect_start_tick;
+	int32_t decal_pieces[4];
 	short decal_piece_count;
 	boolean effect_started;
-	long effect_round;
+	int32_t effect_round;
 };
 
 /* (the players a round's spawns are kept for: absolute indices) */
@@ -787,11 +787,11 @@ static struct
 	boolean active;
 	short local_player_index;
 	/* the player's unit while it waits, and what it was before */
-	long unit_index;
+	int32_t unit_index;
 	boolean unit_could_take_damage;
 	boolean unit_cast_shadow;
 	/* the object held, how far from the camera, and its facing as held */
-	long held_object_index;
+	int32_t held_object_index;
 	real held_distance;
 	real_vector3d held_forward;
 	real_vector3d held_up;
@@ -840,8 +840,8 @@ static struct
 	boolean rotate_flicked[NUMBER_OF_FORGE_AXES];
 	real rotate_mouse[NUMBER_OF_FORGE_AXES];
 	/* what the monitor did since it started, for the log */
-	long spawned_count;
-	long deleted_count;
+	int32_t spawned_count;
+	int32_t deleted_count;
 	/* the HUD's lines (forge_draw), written by forge_update */
 	char hud_title[FORGE_LINE_SIZE];
 	char hud_budget[FORGE_LINE_SIZE];
@@ -850,7 +850,7 @@ static struct
 	/* (holding an object) its angles and rotate mode's snapping */
 	char hud_rotate[FORGE_LINE_SIZE];
 	char notice[FORGE_LINE_SIZE];
-	unsigned long notice_until;
+	uint32_t notice_until;
 	/* (a menu that pauses the game is over it: no HUD) */
 	boolean hud_hidden;
 	/* the layout the session plays (its title, its file: a save under its
@@ -869,7 +869,7 @@ static struct
 	struct forge_undo undo[FORGE_UNDO_DEPTH];
 	short undo_count;
 	short undo_cursor;
-	long next_id;
+	int32_t next_id;
 	struct forge_transform held_from;
 	boolean held_spawned;
 	/* snapping on */
@@ -885,14 +885,14 @@ static struct
 	boolean round_pending;
 	boolean round_monitor;
 	struct forge_transform round_camera;
-	long round_count;
+	int32_t round_count;
 	/* the session is a layout played (forge play: a game of its game type
 	with the layout's objects), not Forge: no monitor, no editing, the
 	layout placed as the game starts */
 	boolean playing;
 	/* (forge_markers.inc) the marker the monitor holds (its id; 0 none),
 	where it is held, and how many markers the last frame drew */
-	long held_marker_id;
+	int32_t held_marker_id;
 	real_point3d held_marker_position;
 	short markers_drawn;
 	/* (forge_spawns.inc) the layout's markers; the players that spawned
@@ -900,8 +900,8 @@ static struct
 	and since when each waits for a blocked one */
 	struct forge_spawn spawns[FORGE_SPAWN_TABLE];
 	short spawn_count;
-	unsigned long spawns_spawned;
-	long spawn_wait_since[FORGE_SPAWN_PLAYERS];
+	uint32_t spawns_spawned;
+	int32_t spawn_wait_since[FORGE_SPAWN_PLAYERS];
 	/* (the console's forge spawns) the map's own spawns the last frame drew */
 	short map_markers_drawn;
 	/* (forge_precision.inc) L's mode nudges instead of turning; the nudge's
@@ -910,14 +910,14 @@ static struct
 	boolean nudge_mode;
 	short nudge_step;
 	real_vector3d held_nudge;
-	long nudge_object;
+	int32_t nudge_object;
 	boolean nudge_flicked[3];
 	/* (the Forge menu's status line: when menu_status was written) */
-	unsigned long menu_status_time;
+	uint32_t menu_status_time;
 	/* (game.forge_hold_to_delete) the delete button held since (system time, 0
 	not held), done for this hold, how far along (0 to 1, for the HUD's
 	fill); the delete that needs no hold down last frame */
-	unsigned long delete_hold_since;
+	uint32_t delete_hold_since;
 	boolean delete_hold_done;
 	real delete_hold_fraction;
 	boolean delete_press_was_down;
@@ -925,15 +925,15 @@ static struct
 	(its object index, NONE) or marker (its id, 0) the crosshair was on as
 	X opened the menu: the properties are its while the menu is open; and
 	whether the crosshair is on one now (the prompt's PROPERTIES) */
-	long properties_object_index;
-	long properties_marker_id;
+	int32_t properties_object_index;
+	int32_t properties_marker_id;
 	boolean hud_properties;
 	/* (game.forge_held_facing "view") the hold the facing follows the view
 	in (the object held, or the marker's id; NONE and 0 none), whether it
 	still does (not once turned by hand), the camera's yaw it was last
 	turned to and the facing it was given then */
-	long follow_object_index;
-	long follow_marker_id;
+	int32_t follow_object_index;
+	int32_t follow_marker_id;
 	boolean following;
 	real follow_yaw;
 	real_vector3d follow_forward;
@@ -944,11 +944,11 @@ static struct
 /* ---- the markers (forge_markers.inc, forge_spawns.inc, forge_netgame.inc,
 included at the end of this file for these statics) */
 static boolean forge_markers_shown(void);
-static long forge_marker_under_crosshair(real *distance);
-static void forge_marker_grab(long id, real distance);
+static int32_t forge_marker_under_crosshair(real *distance);
+static void forge_marker_grab(int32_t id, real distance);
 static void forge_marker_held_update(void);
 static void forge_marker_drop(void);
-static struct forge_spawn *forge_spawn_of_id(long id);
+static struct forge_spawn *forge_spawn_of_id(int32_t id);
 static short forge_spawns_of_kind(short kind);
 static void forge_spawn_name(struct forge_spawn const *spawn, char *name, int size);
 static void forge_spawns_clear(void);
@@ -957,7 +957,7 @@ static short forge_spawns_capture(struct forge_file_layout *layout);
 static void forge_spawn_property_apply(struct forge_spawn *spawn, short property, short step, boolean held);
 static void forge_spawn_properties_get(struct forge_spawn const *spawn, struct forge_properties *properties);
 static void forge_spawn_choose(short kind);
-static void forge_spawn_delete(long id);
+static void forge_spawn_delete(int32_t id);
 static void forge_spawn_log(char const *what, struct forge_spawn const *spawn);
 /* ---- the volumes (forge_volumes.inc) */
 static boolean forge_spawn_is_volume(struct forge_spawn const *spawn);
@@ -974,7 +974,7 @@ struct forge_marker;
 static real forge_volume_bounding_radius(struct forge_spawn const *spawn);
 static void forge_volume_color(struct forge_spawn const *spawn, struct forge_marker *marker);
 static void forge_volume_draw(struct forge_spawn const *spawn, struct forge_marker const *marker);
-static boolean forge_properties_hovered(long *object_index, long *marker_id);
+static boolean forge_properties_hovered(int32_t *object_index, int32_t *marker_id);
 /* ---- the effects and decals (forge_effects.inc) */
 static boolean forge_spawn_is_effect(struct forge_spawn const *spawn);
 static short forge_effects_count(short kind);
@@ -986,7 +986,7 @@ static boolean forge_effect_choose_named(short category, char const *name);
 static void forge_effect_name(struct forge_spawn const *spawn, char *name, int size);
 static void forge_effect_log(char const *what, struct forge_spawn const *spawn);
 static void forge_effect_release(struct forge_spawn *spawn);
-static void forge_effect_set(struct forge_spawn *spawn, long tag_index, unsigned char value);
+static void forge_effect_set(struct forge_spawn *spawn, int32_t tag_index, unsigned char value);
 static boolean forge_effect_from_record(struct forge_file_layout const *layout, struct forge_file_record const *record);
 static void forge_effects_from_layout_brought_in(struct forge_file_layout const *layout);
 static boolean forge_effect_to_record(struct forge_spawn const *spawn, struct forge_file_layout *layout,
@@ -996,7 +996,7 @@ static void forge_effect_property_apply(struct forge_spawn *spawn, short propert
 static void forge_effect_property_text(struct forge_properties const *properties, short row, char *label,
 	int label_size, char *value, int value_size);
 static void forge_spawn_yaw_step(struct forge_spawn *spawn, short property, short step, boolean held);
-static struct forge_spawn *forge_spawn_add(long id, short kind, signed char team, unsigned short game_types,
+static struct forge_spawn *forge_spawn_add(int32_t id, short kind, signed char team, unsigned short game_types,
 	short channel, struct forge_transform const *home);
 static void forge_netgame_changed(void);
 static boolean forge_spawn_is_teleporter(struct forge_spawn const *spawn);
@@ -1015,20 +1015,20 @@ static short forge_physics_mode(struct forge_placed const *placed);
 static unsigned char forge_physics_flags(short mode);
 static void forge_physics_apply(struct forge_placed *placed);
 static void forge_physics_update(void);
-static void forge_item_unburied(long object_index);
+static void forge_item_unburied(int32_t object_index);
 static char const *const forge_physics_log_names[NUMBER_OF_FORGE_PHYSICS_MODES] = { "normal", "fixed", "phased" };
 static void forge_netgame_log(void);
 static char const *forge_netgame_flags_warning(void);
 static void forge_spawn_remove(struct forge_spawn *spawn);
 /* (forge_map_objects.inc) */
-static boolean forge_map_object_take(long object_index, boolean keep);
+static boolean forge_map_object_take(int32_t object_index, boolean keep);
 static void forge_map_objects_start(struct forge_file_layout const *layout);
 static void forge_map_objects_capture(struct forge_file_layout *layout);
 static void forge_map_made_clear(void);
 static void forge_map_objects_log(char const *category_word);
 static short forge_spawn_points(void);
 static void forge_spawn_grounded(real_point3d *position);
-static void forge_draw_line(long font_index, rectangle2d const *bounds, short justification, real red, real green,
+static void forge_draw_line(int32_t font_index, rectangle2d const *bounds, short justification, real red, real green,
 	real blue, char const *text);
 /* ---- the Forge menu's asks (forge_menu_link.inc) */
 static void forge_menu_asks_run(void);
@@ -1040,7 +1040,7 @@ static void forge_ai_count(void);
 static short forge_ai_alive(void);
 static short forge_ai_dead_only(void);
 static void forge_ai_apply(struct forge_placed const *placed);
-static void forge_ai_attach(long object_index, long actor_variant_index);
+static void forge_ai_attach(int32_t object_index, int32_t actor_variant_index);
 static void forge_ai_hold(void);
 static short forge_ai_clear(boolean all);
 static void forge_ai_life_update(void);
@@ -1048,13 +1048,13 @@ static boolean forge_ai_property_apply(struct forge_placed *placed, short proper
 static void forge_ai_log(void);
 struct forge_ai_move_settings;
 static void forge_ai_move_update(void);
-static void forge_ai_move_capture(struct forge_placed const *placed, unsigned long group_tag, struct forge_file_record *record);
+static void forge_ai_move_capture(struct forge_placed const *placed, uint32_t group_tag, struct forge_file_record *record);
 static void forge_ai_move_from_record(struct forge_placed *placed, struct forge_file_record const *record);
 static void forge_ai_move_properties_get(struct forge_placed const *placed, struct forge_properties *properties);
 static boolean forge_ai_move_property_apply(struct forge_placed *placed, short property, short step);
 static void forge_ai_move_log(void);
 static boolean forge_campaign_map_loaded(void);
-static short forge_campaign_spawn_location(long player_index, struct player_starting_location *location);
+static short forge_campaign_spawn_location(int32_t player_index, struct player_starting_location *location);
 static void forge_category_choose(short category, short item_index);
 static short forge_map_of_level(char const *level_name);
 static void forge_rotate_snap_text(char *text, size_t size);
@@ -1065,7 +1065,7 @@ static short forge_environment_capture(struct forge_file_layout *layout);
 static void forge_environment_step(short row, short step);
 
 static char const *forge_tag_leaf(
-	long tag_index)
+	int32_t tag_index)
 {
 	char const *name = tag_get_name(tag_index);
 	char const *slash = name ? strrchr(name, '\\') : NULL;
@@ -1117,7 +1117,7 @@ static void forge_name_words(
 
 /* a tag's readable name (forge_names, else its last part as words) */
 static void forge_tag_readable_name(
-	long tag_index,
+	int32_t tag_index,
 	char *name,
 	size_t size)
 {
@@ -1155,10 +1155,10 @@ static void forge_tag_readable_name(
 "primary trigger" marker, where the gun points in the holder's hands, not
 where the holder looks: weapons.c weapon_trigger_fire) */
 static boolean forge_weapon_cannot_be_aimed(
-	long tag_index)
+	int32_t tag_index)
 {
 	struct weapon_definition *definition = weapon_definition_get(tag_index);
-	long trigger_index;
+	int32_t trigger_index;
 
 	if (!definition || definition->weapon.triggers.count <= 0)
 		return FALSE;
@@ -1177,17 +1177,17 @@ static boolean forge_weapon_cannot_be_aimed(
 (forge_weapon_cannot_be_aimed): their magazines' ammunition, and no other
 weapon's */
 static boolean forge_equipment_only_unaimed_ammunition(
-	long tag_index)
+	int32_t tag_index)
 {
 	struct tag_iterator iterator;
-	long weapon_tag_index;
+	int32_t weapon_tag_index;
 	boolean found = FALSE;
 
 	tag_iterator_new(&iterator, WEAPON_DEFINITION_TAG);
 	while ((weapon_tag_index = tag_iterator_next(&iterator)) != NONE)
 	{
 		struct weapon_definition *definition;
-		long magazine_index;
+		int32_t magazine_index;
 		boolean feeds = FALSE;
 
 		if (tag_get_group_tag(weapon_tag_index) != WEAPON_DEFINITION_TAG)
@@ -1197,7 +1197,7 @@ static boolean forge_equipment_only_unaimed_ammunition(
 		{
 			struct weapon_magazine_definition *magazine = TAG_BLOCK_GET_ELEMENT(&definition->weapon.magazines,
 				magazine_index, struct weapon_magazine_definition);
-			long object_index;
+			int32_t object_index;
 
 			for (object_index = 0; !feeds && object_index < magazine->ammunition_objects.count; object_index++)
 			{
@@ -1221,9 +1221,9 @@ none of it: a vehicle's gun, the flag and the ball (the game's), anything
 of a cinematic's, a character that names no unit (a vehicle's crew), a
 weapon nobody can aim and its ammunition */
 static short forge_tag_category(
-	long tag_index)
+	int32_t tag_index)
 {
-	unsigned long group_tag = tag_get_group_tag(tag_index);
+	uint32_t group_tag = tag_get_group_tag(tag_index);
 	char const *name = tag_get_name(tag_index);
 
 	if (!name || strstr(name, "cinematic"))
@@ -1309,7 +1309,7 @@ category, each by its readable name (the same name twice numbered) */
 static void forge_palette_build(
 	void)
 {
-	static unsigned long const groups[] =
+	static uint32_t const groups[] =
 	{
 		VEHICLE_DEFINITION_TAG, WEAPON_DEFINITION_TAG, EQUIPMENT_DEFINITION_TAG, FORGE_SCENERY_DEFINITION_TAG,
 		MACHINE_DEFINITION_TAG, CONTROL_DEFINITION_TAG, ACTOR_VARIANT_DEFINITION_TAG, LIGHT_FIXTURE_DEFINITION_TAG,
@@ -1322,7 +1322,7 @@ static void forge_palette_build(
 	for (group_index = 0; group_index < (short)NUMBEROF(groups); group_index++)
 	{
 		struct tag_iterator iterator;
-		long tag_index;
+		int32_t tag_index;
 
 		tag_iterator_new(&iterator, groups[group_index]);
 		while ((tag_index = tag_iterator_next(&iterator)) != NONE &&
@@ -1393,7 +1393,7 @@ static void forge_palette_ready(
 
 /* the palette entry of a tag, NONE if none */
 static short forge_palette_of_tag(
-	long tag_index)
+	int32_t tag_index)
 {
 	short index;
 
@@ -1432,7 +1432,7 @@ static short forge_palette_find(
 
 /* an object's readable name: its palette entry's, else its tag's */
 static void forge_object_name(
-	long object_index,
+	int32_t object_index,
 	char *name,
 	size_t size)
 {
@@ -1515,13 +1515,13 @@ static void forge_warning_hud(
 marks it: it goes at the next update of the objects, which a paused game -
 the Forge menu over it - does not run) */
 static boolean forge_object_alive(
-	long object_index)
+	int32_t object_index)
 {
 	return object_try_and_get(object_index) &&
 		!TEST_FLAG(object_header_get(object_index)->flags, _object_header_being_deleted_bit);
 }
 
-static void forge_transform_get(long object_index, struct forge_transform *transform);
+static void forge_transform_get(int32_t object_index, struct forge_transform *transform);
 
 /* the layout's objects gone in play (equipment picked up, a grenade thrown)
 kept, their object NONE (they come back with the next round). Only the
@@ -1584,7 +1584,7 @@ static void forge_placed_remove(
 
 /* the entry of an object (NULL for NONE, or one not placed) */
 static struct forge_placed *forge_placed_of_object(
-	long object_index)
+	int32_t object_index)
 {
 	short index;
 
@@ -1601,7 +1601,7 @@ static struct forge_placed *forge_placed_of_object(
 /* the editor took an object out of the layout: its entry goes (not kept
 as gone in play) */
 static void forge_placed_forget_object(
-	long object_index)
+	int32_t object_index)
 {
 	struct forge_placed *placed = forge_placed_of_object(object_index);
 
@@ -1610,7 +1610,7 @@ static void forge_placed_forget_object(
 }
 
 static void forge_placed_forget_id(
-	long id)
+	int32_t id)
 {
 	short index;
 
@@ -1627,7 +1627,7 @@ static void forge_placed_forget_id(
 /* an object placed, let go or moved by the editor: its placed spot follows
 it while it comes to rest */
 static void forge_settle(
-	long object_index)
+	int32_t object_index)
 {
 	struct forge_placed *placed = forge_placed_of_object(object_index);
 
@@ -1647,7 +1647,7 @@ seat), not once dead or destroyed */
 static void forge_homes_update(
 	void)
 {
-	unsigned long now = system_milliseconds();
+	uint32_t now = system_milliseconds();
 	short index;
 
 	for (index = 0; index < forge_globals.placed_count && index < FORGE_MAXIMUM_OBJECTS; index++)
@@ -1659,9 +1659,9 @@ static void forge_homes_update(
 			continue;
 		object = object_get(placed->object_index);
 		if (placed->object_index != forge_globals.held_object_index &&
-			(((long)(placed->settle_until - now) <= 0 &&
+			(((int32_t)(placed->settle_until - now) <= 0 &&
 				!((FLAG(object->object.type) & _object_mask_item) && !TEST_FLAG(object->object.flags, _object_at_rest_bit) &&
-					(long)(placed->settle_until + FORGE_ITEM_SETTLE_MILLISECONDS - FORGE_SETTLE_MILLISECONDS - now) > 0)) ||
+					(int32_t)(placed->settle_until + FORGE_ITEM_SETTLE_MILLISECONDS - FORGE_SETTLE_MILLISECONDS - now) > 0)) ||
 				object->object.parent_object_index != NONE || TEST_FLAG(object->object.damage_flags, _object_dead_bit)))
 		{
 			continue;
@@ -1687,8 +1687,8 @@ static void forge_homes_update(
 }
 
 static void forge_placed_add(
-	long object_index,
-	long tag_index)
+	int32_t object_index,
+	int32_t tag_index)
 {
 	struct forge_placed *placed;
 
@@ -1715,7 +1715,7 @@ static void forge_placed_add(
 out of the layout (their ids): gone, the cursor kept on the same step -
 nothing brings those back */
 static void forge_undo_forget(
-	long const *ids,
+	int32_t const *ids,
 	short count)
 {
 	short index;
@@ -1747,10 +1747,10 @@ hand, a rider), or carrying a unit (a vehicle with someone in it). One in use
 is left where it is, and in the layout: it is left for the editor's single
 delete once let go */
 static boolean forge_object_in_use(
-	long object_index)
+	int32_t object_index)
 {
 	struct object_datum *object = object_try_and_get(object_index);
-	long child_index;
+	int32_t child_index;
 
 	if (!object)
 		return FALSE;
@@ -1810,7 +1810,7 @@ static short forge_group_delete(
 	short deleted = 0;
 	short kept = 0;
 	short first = forge_marker_category_first(category);
-	long deleted_ids[FORGE_MAXIMUM_OBJECTS];
+	int32_t deleted_ids[FORGE_MAXIMUM_OBJECTS];
 
 	if (category < 0 || category >= NUMBER_OF_FORGE_CATEGORIES)
 		return 0;
@@ -1871,7 +1871,7 @@ static short forge_group_delete(
 }
 
 static short forge_placed_of_tag(
-	long tag_index)
+	int32_t tag_index)
 {
 	short index;
 	short count = 0;
@@ -1890,7 +1890,7 @@ static void forge_pad_get(
 	struct forge_pad *pad,
 	boolean mouse)
 {
-	long player_index = local_player_get_player_index(forge_globals.local_player_index);
+	int32_t player_index = local_player_get_player_index(forge_globals.local_player_index);
 	short button;
 	short stick;
 
@@ -1929,8 +1929,8 @@ static void forge_pad_get(
 	as the left stick) */
 	if (player_index != NONE && player_get(player_index)->local_player_index == 0)
 	{
-		unsigned long keys = halo_forge_keys();
-		unsigned long actions = halo_keyboard_actions(0);
+		uint32_t keys = halo_forge_keys();
+		uint32_t actions = halo_keyboard_actions(0);
 		boolean holding = object_try_and_get(forge_globals.held_object_index) != NULL;
 
 		pad->down[_forge_button_fly_up] |= TEST_FLAG(keys, HALO_FORGE_KEY_UP) != 0;
@@ -2035,8 +2035,8 @@ static boolean forge_delete_asked(
 	boolean press = (mode == _forge_delete_press && (button || pad->delete_key)) ||
 		(mode == _forge_delete_hold_controller && pad->delete_key);
 	boolean pressed = press && !forge_globals.delete_press_was_down;
-	unsigned long now = system_milliseconds();
-	unsigned long elapsed;
+	uint32_t now = system_milliseconds();
+	uint32_t elapsed;
 
 	forge_globals.delete_press_was_down = press;
 	forge_globals.delete_hold_fraction = 0.f;
@@ -2110,10 +2110,10 @@ static boolean forge_camera_get(
 
 /* whether object_index is the player's unit or carried by it */
 static boolean forge_object_is_players(
-	long object_index)
+	int32_t object_index)
 {
-	long player_index = local_player_get_player_index(forge_globals.local_player_index);
-	long unit_index = player_index != NONE ? player_get(player_index)->unit_index : NONE;
+	int32_t player_index = local_player_get_player_index(forge_globals.local_player_index);
+	int32_t unit_index = player_index != NONE ? player_get(player_index)->unit_index : NONE;
 
 	return (forge_globals.unit_index != NONE && object_get_ultimate_parent(object_index) == forge_globals.unit_index) ||
 		(unit_index != NONE && object_get_ultimate_parent(object_index) == unit_index);
@@ -2163,7 +2163,7 @@ its collision model (a vehicle, a biped, scenery, a machine), or, for a
 weapon or equipment on the ground, which has none a line would meet, by its
 bounding sphere - before the structure; not the player's, nothing attached
 to another, not the one held; NONE if none */
-static long forge_object_under_crosshair_at(
+static int32_t forge_object_under_crosshair_at(
 	real *distance)
 {
 	real_point3d position;
@@ -2172,9 +2172,9 @@ static long forge_object_under_crosshair_at(
 	struct collision_result collision;
 	real range = forge_grab_range();
 	real nearest = range;
-	long nearest_index = NONE;
-	long player_index = local_player_get_player_index(forge_globals.local_player_index);
-	long ignored = forge_globals.unit_index != NONE ? forge_globals.unit_index :
+	int32_t nearest_index = NONE;
+	int32_t player_index = local_player_get_player_index(forge_globals.local_player_index);
+	int32_t ignored = forge_globals.unit_index != NONE ? forge_globals.unit_index :
 		player_index != NONE ? player_get(player_index)->unit_index : NONE;
 	struct object_iterator iterator;
 	struct object_datum *object;
@@ -2203,7 +2203,7 @@ static long forge_object_under_crosshair_at(
 		nearest = collision.t * range;
 		if (collision.type == _collision_result_object && object_try_and_get(collision.object_index))
 		{
-			long hit = object_get_ultimate_parent(collision.object_index);
+			int32_t hit = object_get_ultimate_parent(collision.object_index);
 
 			if (!forge_object_is_players(hit) && hit != forge_globals.held_object_index)
 				nearest_index = hit;
@@ -2243,13 +2243,13 @@ static long forge_object_under_crosshair_at(
 	return nearest_index;
 }
 
-static long forge_object_under_crosshair(
+static int32_t forge_object_under_crosshair(
 	void)
 {
 	return forge_object_under_crosshair_at(NULL);
 }
 
-static void forge_undo_record(short kind, long object_index, struct forge_transform const *from);
+static void forge_undo_record(short kind, int32_t object_index, struct forge_transform const *from);
 static void forge_snapped(real_point3d *position, real_vector3d *forward, real_vector3d *up);
 
 /* game.forge_held_facing: "view" turns what is held with the camera's yaw
@@ -2366,7 +2366,7 @@ static void forge_held_object_place(
 }
 
 static void forge_grab_local(
-	long object_index)
+	int32_t object_index)
 {
 	struct object_datum *object = object_try_and_get(object_index);
 	real_point3d position;
@@ -2400,7 +2400,7 @@ static void forge_grab_local(
 /* the object under the crosshair held (one of the map's own the
 layout's from now on: forge_map_objects.inc) */
 static void forge_grab(
-	long object_index)
+	int32_t object_index)
 {
 	if (!forge_map_object_take(object_index, TRUE))
 		return;
@@ -2445,7 +2445,7 @@ static void forge_drop(
 }
 
 /* the held object, or the one under the crosshair */
-static long forge_target_object(
+static int32_t forge_target_object(
 	void)
 {
 	if (object_try_and_get(forge_globals.held_object_index))
@@ -2455,7 +2455,7 @@ static long forge_target_object(
 
 /* an object's facing set: the one held keeps it as it is held */
 static void forge_set_facing(
-	long object_index,
+	int32_t object_index,
 	real_vector3d const *forward,
 	real_vector3d const *up)
 {
@@ -2485,7 +2485,7 @@ static void forge_set_facing(
 }
 
 static void forge_turn(
-	long object_index,
+	int32_t object_index,
 	real angle)
 {
 	struct object_datum *object = object_try_and_get(object_index);
@@ -2666,7 +2666,7 @@ static void forge_rotate_snap_text(
 
 /* an object upright, facing along the ground as it faces */
 static void forge_straighten(
-	long object_index)
+	int32_t object_index)
 {
 	struct object_datum *object = object_try_and_get(object_index);
 	real_vector3d forward;
@@ -2686,7 +2686,7 @@ static void forge_straighten(
 }
 
 static void forge_delete(
-	long object_index)
+	int32_t object_index)
 {
 	struct object_datum *object = object_try_and_get(object_index);
 	char name[FORGE_NAME_SIZE];
@@ -2724,8 +2724,8 @@ enum
 /* a palette tag placed at position, facing forward with up up, within the
 budget (an actor variant: its unit, given an actor - forge_ai.inc); the
 object, or NONE with why in *refusal (the player told unless quiet) */
-static long forge_place(
-	long tag_index,
+static int32_t forge_place(
+	int32_t tag_index,
 	real_point3d const *position,
 	real_vector3d const *forward,
 	real_vector3d const *up,
@@ -2733,9 +2733,9 @@ static long forge_place(
 	short *refusal)
 {
 	struct object_placement_data placement;
-	long definition_index = tag_index;
-	long actor_variant_index = NONE;
-	long object_index;
+	int32_t definition_index = tag_index;
+	int32_t actor_variant_index = NONE;
+	int32_t object_index;
 	short entry = forge_palette_of_tag(tag_index);
 	char name[FORGE_NAME_SIZE];
 
@@ -2810,14 +2810,14 @@ static long forge_place(
 
 /* a palette tag spawned in front of the camera (before the structure),
 and held, within the budget; the object, or NONE */
-static long forge_spawn(
-	long tag_index)
+static int32_t forge_spawn(
+	int32_t tag_index)
 {
 	real_point3d position;
 	real_vector3d forward;
 	real_point3d point;
 	real_vector3d facing;
-	long object_index;
+	int32_t object_index;
 	real distance;
 	short refusal;
 
@@ -2851,9 +2851,9 @@ facing as it faced (the original left there) */
 static void forge_duplicate(
 	void)
 {
-	long object_index = forge_target_object();
+	int32_t object_index = forge_target_object();
 	struct object_datum *object = object_try_and_get(object_index);
-	long tag_index = NONE;
+	int32_t tag_index = NONE;
 	real_vector3d forward, up;
 	real distance = forge_globals.held_distance;
 	boolean held = object_index == forge_globals.held_object_index;
@@ -2911,11 +2911,11 @@ static void forge_duplicate(
 
 /* the player's unit and what it carries shown or hidden */
 static void forge_unit_set_visible(
-	long unit_index,
+	int32_t unit_index,
 	boolean visible)
 {
 	struct object_datum *unit = object_try_and_get(unit_index);
-	long child_index;
+	int32_t child_index;
 
 	if (!unit)
 		return;
@@ -2938,7 +2938,7 @@ no shadow (hidden with its weapon, it would start one every frame that
 nothing draws into: "empty shadow has been cast"); whatever it was is kept
 for the Spartan */
 static void forge_unit_hide(
-	long unit_index)
+	int32_t unit_index)
 {
 	struct object_datum *unit = object_try_and_get(unit_index);
 
@@ -2973,7 +2973,7 @@ static void forge_hud_title_update(
 static boolean forge_begin(
 	void)
 {
-	long player_index;
+	int32_t player_index;
 	real_point3d position;
 	real_vector3d forward;
 
@@ -3036,14 +3036,14 @@ static void forge_end(
 	forge_menu_game_close();
 	if (unit)
 	{
-		platform_log("forge: player mode at %.2f %.2f %.2f, %s (%ld spawned, %ld deleted)", unit->object.position.x,
+		platform_log("forge: player mode at %.2f %.2f %.2f, %s (%d spawned, %d deleted)", unit->object.position.x,
 			unit->object.position.y, unit->object.position.z,
 			TEST_FLAG(unit->object.damage_flags, _object_cannot_take_damage_bit) ? "unhurt" : "can be hurt",
 			forge_globals.spawned_count, forge_globals.deleted_count);
 	}
 	else
 	{
-		platform_log("forge: player mode, waiting to respawn (%ld spawned, %ld deleted)", forge_globals.spawned_count,
+		platform_log("forge: player mode, waiting to respawn (%d spawned, %d deleted)", forge_globals.spawned_count,
 			forge_globals.deleted_count);
 	}
 	forge_globals.unit_index = NONE;
@@ -3089,7 +3089,7 @@ under the crosshair */
 static void forge_hud_update(
 	void)
 {
-	long object_index;
+	int32_t object_index;
 
 	/* (with AI characters: those alive, and the dead and waiting apart) */
 	if (forge_globals.ai_count > 0 && forge_globals.ai_waiting_count > 0)
@@ -3112,7 +3112,7 @@ static void forge_hud_update(
 	{
 		real object_distance = forge_grab_range();
 		real marker_distance = forge_grab_range();
-		long marker = forge_globals.held_marker_id ? forge_globals.held_marker_id :
+		int32_t marker = forge_globals.held_marker_id ? forge_globals.held_marker_id :
 			forge_globals.hud_label_held ? NONE : forge_marker_under_crosshair(&marker_distance);
 
 		if (marker != NONE && !forge_globals.held_marker_id)
@@ -3130,8 +3130,8 @@ static void forge_hud_update(
 	/* (the layout's object or marker under the crosshair, nothing held: X
 	opens its properties) */
 	{
-		long object_index_hovered;
-		long marker_hovered;
+		int32_t object_index_hovered;
+		int32_t marker_hovered;
 
 		forge_globals.hud_properties = forge_globals.hud_label[0] && !forge_globals.hud_label_held &&
 			forge_properties_hovered(&object_index_hovered, &marker_hovered);
@@ -3175,7 +3175,7 @@ cannot be undone any more (the object destroyed, the budget full) is said
 and skipped, never guessed at */
 
 static void forge_transform_get(
-	long object_index,
+	int32_t object_index,
 	struct forge_transform *transform)
 {
 	struct object_datum *object = object_get(object_index);
@@ -3202,7 +3202,7 @@ static boolean forge_transforms_equal(
 }
 
 /* the object a history step names, NONE if it is gone */
-static long forge_undo_object(
+static int32_t forge_undo_object(
 	struct forge_undo const *entry)
 {
 	short index;
@@ -3221,7 +3221,7 @@ static long forge_undo_object(
 static boolean forge_undo_fill(
 	struct forge_undo *entry,
 	short kind,
-	long object_index)
+	int32_t object_index)
 {
 	struct object_datum *object = object_try_and_get(object_index);
 	struct forge_placed *placed = forge_placed_of_object(object_index);
@@ -3262,7 +3262,7 @@ static void forge_undo_push(
 
 static void forge_undo_record(
 	short kind,
-	long object_index,
+	int32_t object_index,
 	struct forge_transform const *from)
 {
 	struct forge_undo entry;
@@ -3299,7 +3299,7 @@ static boolean forge_undo_bring_back(
 	struct forge_undo *entry,
 	struct forge_transform const *transform)
 {
-	long object_index;
+	int32_t object_index;
 	short refusal;
 	struct forge_placed *placed;
 
@@ -3326,7 +3326,7 @@ static boolean forge_undo_bring_back(
 		else
 		{
 			short index;
-			long old_object_index = entry->object_index;
+			int32_t old_object_index = entry->object_index;
 
 			/* (a map object back as a placed one: every step of it named
 			by its new id) */
@@ -3341,7 +3341,7 @@ static boolean forge_undo_bring_back(
 }
 
 static void forge_undo_set_transform(
-	long object_index,
+	int32_t object_index,
 	struct forge_transform const *transform)
 {
 	struct object_datum *object = object_get(object_index);
@@ -3368,10 +3368,10 @@ it, the step's kind and tag (NONE, NONE with none) */
 static short forge_undo_step_result(
 	boolean redo,
 	short *kind,
-	long *tag_index)
+	int32_t *tag_index)
 {
 	struct forge_undo *entry;
-	long object_index;
+	int32_t object_index;
 	char words[FORGE_LINE_SIZE];
 	boolean done = TRUE;
 
@@ -3433,7 +3433,7 @@ static void forge_undo_step(
 	struct forge_undo entry;
 	char words[FORGE_LINE_SIZE];
 	short kind;
-	long tag_index;
+	int32_t tag_index;
 	short result;
 
 	result = forge_undo_step_result(redo, &kind, &tag_index);
@@ -3467,7 +3467,7 @@ FORGE_SNAP_GRID along the ground, and turned in steps of FORGE_SNAP_ANGLE */
 static real forge_round(
 	real value)
 {
-	return value >= 0.f ? (real)(long)(value + 0.5f) : -(real)(long)(-value + 0.5f);
+	return value >= 0.f ? (real)(int32_t)(value + 0.5f) : -(real)(int32_t)(-value + 0.5f);
 }
 
 /* the place and facing an object held is shown at */
@@ -3531,13 +3531,13 @@ static struct forge_spawn *forge_properties_spawn(
 nearer of the two, as a grab takes): TRUE and which (object_index NONE or
 marker_id 0 for the other); FALSE for none, or one of the map's own */
 static boolean forge_properties_hovered(
-	long *object_index,
-	long *marker_id)
+	int32_t *object_index,
+	int32_t *marker_id)
 {
 	real object_distance = FORGE_PICK_RANGE;
 	real marker_distance = FORGE_PICK_RANGE;
-	long object;
-	long marker;
+	int32_t object;
+	int32_t marker;
 
 	*object_index = NONE;
 	*marker_id = 0;
@@ -3703,7 +3703,7 @@ static void forge_property_apply(
 		mode = (short)((mode + step + NUMBER_OF_FORGE_PHYSICS_MODES) % NUMBER_OF_FORGE_PHYSICS_MODES);
 		placed->flags = (unsigned char)((placed->flags & ~FORGE_RECORD_PHYSICS_MASK) | forge_physics_flags(mode));
 		forge_physics_apply(placed);
-		platform_log("forge: #%ld's physics %s", placed->id, forge_physics_log_names[mode]);
+		platform_log("forge: #%d's physics %s", placed->id, forge_physics_log_names[mode]);
 		break;
 	}
 	}
@@ -3828,7 +3828,7 @@ static boolean forge_variant_capture(
 		struct forge_placed const *placed = &forge_globals.placed[index];
 		struct forge_transform home;
 		struct forge_file_record *record;
-		unsigned long group_tag = tag_get_group_tag(placed->tag_index);
+		uint32_t group_tag = tag_get_group_tag(placed->tag_index);
 		char const *name = tag_get_name(placed->tag_index);
 		short path;
 		short axis;
@@ -3886,7 +3886,7 @@ static boolean forge_variant_capture(
 		}
 		/* (AI movement: version 12, a character's behavior, route and
 		options, a vehicle's route) */
-		forge_ai_move_capture(placed, (unsigned long)group_tag, record);
+		forge_ai_move_capture(placed, (uint32_t)group_tag, record);
 		/* (an object's physics: version 7, never both) */
 		if ((record->flags & FORGE_RECORD_PHYSICS_MASK) == FORGE_RECORD_PHYSICS_MASK)
 			record->flags &= (unsigned char)~FORGE_RECORD_PHYSICS_MASK;
@@ -3990,7 +3990,7 @@ static void forge_variant_apply(
 	struct forge_file_layout const *layout,
 	boolean round)
 {
-	long tags[FORGE_FILE_MAXIMUM_PATHS];
+	int32_t tags[FORGE_FILE_MAXIMUM_PATHS];
 	short placed = 0;
 	short missing = 0;
 	short outside = 0;
@@ -4014,7 +4014,7 @@ static void forge_variant_apply(
 		tags[index] = NONE;
 		for (entry = 0; entry < forge_globals.palette_count; entry++)
 		{
-			long tag_index = forge_globals.palette[entry].tag_index;
+			int32_t tag_index = forge_globals.palette[entry].tag_index;
 			char const *name = tag_get_name(tag_index);
 
 			if ((unsigned int)tag_get_group_tag(tag_index) == layout->paths[index].group_tag && name &&
@@ -4031,7 +4031,7 @@ static void forge_variant_apply(
 			(layout->paths[index].group_tag == (unsigned int)WEAPON_DEFINITION_TAG ||
 			layout->paths[index].group_tag == (unsigned int)EQUIPMENT_DEFINITION_TAG))
 		{
-			long tag_index = tag_loaded((long)layout->paths[index].group_tag, layout->paths[index].path);
+			int32_t tag_index = tag_loaded((int32_t)layout->paths[index].group_tag, layout->paths[index].path);
 
 			if (tag_index != NONE &&
 				(layout->paths[index].group_tag == (unsigned int)WEAPON_DEFINITION_TAG ?
@@ -4054,7 +4054,7 @@ static void forge_variant_apply(
 		real_point3d position;
 		real_vector3d forward;
 		real_vector3d up;
-		long object_index;
+		int32_t object_index;
 		short refusal;
 
 		/* (a player spawn: taken as the map loaded, forge_spawns_from_layout) */
@@ -4160,15 +4160,15 @@ static void forge_variant_apply(
 	skipped = (short)(missing + outside + over_budget + refused + other_kinds);
 	if (round)
 	{
-		platform_log("forge: new round %ld: %d placed again, %d skipped (%d missing tags, %d outside the map, %d past the "
+		platform_log("forge: new round %d: %d placed again, %d skipped (%d missing tags, %d outside the map, %d past the "
 			"budget, %d refused), %d AI waiting for room", forge_globals.round_count, placed, skipped, missing, outside,
 			over_budget, refused, waiting);
 		forge_notice(("New round: %d objects placed"), placed);
 		return;
 	}
 	if (layout->map_hash != (unsigned int)cache_files_get_checksum())
-		platform_log("forge: the layout was made with another copy of this map (%08x, this one %08lx)", layout->map_hash,
-			(unsigned long)cache_files_get_checksum());
+		platform_log("forge: the layout was made with another copy of this map (%08x, this one %08x)", layout->map_hash,
+			(uint32_t)cache_files_get_checksum());
 	platform_log("forge: layout \"%s\" applied: %d placed, %d skipped (%d missing tags, %d outside the map, %d past the "
 		"budget, %d refused, %d not objects), %d AI waiting for room", layout->title, placed, skipped, missing, outside,
 		over_budget, refused, other_kinds, waiting);
@@ -4192,7 +4192,7 @@ placed once its player has spawned; another map's state is gone */
 static void forge_session_update(
 	void)
 {
-	long player_index;
+	int32_t player_index;
 
 	if (!forge_globals.game_active || forge_globals.reload_pending)
 		return;
@@ -4320,13 +4320,13 @@ static short forge_ai_set = FORGE_MAXIMUM_AI;
 static void forge_limits_read(
 	void)
 {
-	long objects = config_integer("game.forge_objects");
-	long ai = config_integer("game.forge_ai");
+	int32_t objects = config_integer("game.forge_objects");
+	int32_t ai = config_integer("game.forge_ai");
 
 	forge_budget_set = (short)PIN(objects, FORGE_MINIMUM_OBJECTS, FORGE_MAXIMUM_OBJECTS);
 	forge_ai_set = (short)PIN(ai, FORGE_MINIMUM_AI, FORGE_MAXIMUM_AI);
 	if (forge_budget_set != objects || forge_ai_set != ai)
-		platform_log("forge: game.forge_objects %ld and game.forge_ai %ld taken as %d and %d (this build: %d to %d, %d to %d)",
+		platform_log("forge: game.forge_objects %d and game.forge_ai %d taken as %d and %d (this build: %d to %d, %d to %d)",
 			objects, ai, forge_budget_set, forge_ai_set, FORGE_MINIMUM_OBJECTS, FORGE_MAXIMUM_OBJECTS, FORGE_MINIMUM_AI,
 			FORGE_MAXIMUM_AI);
 }
@@ -4376,7 +4376,7 @@ short forge_map_of_word(
 {
 	short map_index;
 	char *end = NULL;
-	long number;
+	int32_t number;
 
 	if (!word || !word[0])
 		return NONE;
@@ -4670,7 +4670,7 @@ void forge_map_resetting(
 	/* (the map's objects go: the placements make them again, but for the
 	ones the session takes away) */
 	forge_map_made_clear();
-	platform_log("forge: new round %ld: the layout taken: %d objects", forge_globals.round_count,
+	platform_log("forge: new round %d: the layout taken: %d objects", forge_globals.round_count,
 		forge_round_layout.record_count);
 }
 
@@ -4985,7 +4985,7 @@ static void forge_campaign_seats_tune(
 
 	for (entry = 0; entry < (short)NUMBEROF(forge_campaign_seats); entry++)
 	{
-		long tag_index = tag_loaded(VEHICLE_DEFINITION_TAG, forge_campaign_seats[entry].path);
+		int32_t tag_index = tag_loaded(VEHICLE_DEFINITION_TAG, forge_campaign_seats[entry].path);
 		struct unit_definition *definition;
 		short seat_index;
 
@@ -5098,7 +5098,7 @@ Never what anyone holds */
 static boolean forge_placed_is_item(
 	struct forge_placed const *placed)
 {
-	unsigned long group_tag;
+	uint32_t group_tag;
 
 	if (placed->tag_index == NONE)
 		return FALSE;
@@ -5109,7 +5109,7 @@ static boolean forge_placed_is_item(
 static void forge_item_life_update(
 	void)
 {
-	long now;
+	int32_t now;
 	short index;
 
 	if (!forge_globals.game_active || forge_globals.game_requested || forge_globals.round_pending ||
@@ -5123,7 +5123,7 @@ static void forge_item_life_update(
 	{
 		struct forge_placed *placed = &forge_globals.placed[index];
 		struct forge_placed kept;
-		long object_index;
+		int32_t object_index;
 		short refusal;
 
 		if (!forge_placed_is_item(placed))
@@ -5153,11 +5153,11 @@ static void forge_item_life_update(
 		if (!placed->dead_tick)
 		{
 			placed->dead_tick = now + 1;
-			platform_log("forge: %s (#%ld) gone from its spot: back in %d s", forge_tag_leaf(placed->tag_index), placed->id,
+			platform_log("forge: %s (#%d) gone from its spot: back in %d s", forge_tag_leaf(placed->tag_index), placed->id,
 				(int)placed->respawn_seconds);
 		}
 		if (!placed->has_home || !placed->respawn_seconds ||
-			now + 1 - placed->dead_tick < (long)placed->respawn_seconds * FORGE_TICKS_PER_SECOND)
+			now + 1 - placed->dead_tick < (int32_t)placed->respawn_seconds * FORGE_TICKS_PER_SECOND)
 		{
 			continue;
 		}
@@ -5175,7 +5175,7 @@ static void forge_item_life_update(
 				forge_globals.placed[forge_globals.placed_count++] = kept;
 				forge_placed_update();
 			}
-			platform_log("forge: %s (#%ld) could not respawn (%d)", forge_tag_leaf(kept.tag_index), kept.id, (int)refusal);
+			platform_log("forge: %s (#%d) could not respawn (%d)", forge_tag_leaf(kept.tag_index), kept.id, (int)refusal);
 			index--;
 			continue;
 		}
@@ -5190,7 +5190,7 @@ static void forge_item_life_update(
 			entry->has_home = TRUE;
 			entry->dead_tick = 0;
 		}
-		platform_log("forge: %s (#%ld) respawned after %d s at %.2f %.2f %.2f", forge_tag_leaf(kept.tag_index), kept.id,
+		platform_log("forge: %s (#%d) respawned after %d s at %.2f %.2f %.2f", forge_tag_leaf(kept.tag_index), kept.id,
 			(int)kept.respawn_seconds, kept.home.position.x, kept.home.position.y, kept.home.position.z);
 		/* (the entry moved to the end: this index holds the next one) */
 		index--;
@@ -5205,7 +5205,7 @@ void forge_update(
 	boolean toggle_pressed;
 	short button;
 	real seconds = 1.f / 30.f;
-	long player_index;
+	int32_t player_index;
 
 	if (!forge_globals.game_active && !forge_globals.game_requested)
 		return;
@@ -5414,8 +5414,8 @@ void forge_update(
 				/* (the nearer of an object and a marker) */
 				real object_distance = forge_grab_range();
 				real marker_distance = forge_grab_range();
-				long object_index = forge_object_under_crosshair_at(&object_distance);
-				long marker = forge_marker_under_crosshair(&marker_distance);
+				int32_t object_index = forge_object_under_crosshair_at(&object_distance);
+				int32_t marker = forge_marker_under_crosshair(&marker_distance);
 
 				if (marker != NONE && marker_distance <= object_distance + FORGE_MARKER_PICK_RADIUS)
 					forge_marker_grab(marker, marker_distance);
@@ -5435,7 +5435,7 @@ void forge_update(
 			{
 				real object_distance = forge_grab_range();
 				real marker_distance = forge_grab_range();
-				long marker = NONE;
+				int32_t marker = NONE;
 
 				if (!object_try_and_get(forge_globals.held_object_index))
 				{
@@ -5486,7 +5486,7 @@ void forge_update(
 /* a line of the monitor's HUD in a font, at bounds (justification: 0 left,
 2 centered), in a color */
 static void forge_draw_line(
-	long font_index,
+	int32_t font_index,
 	rectangle2d const *bounds,
 	short justification,
 	real red,
@@ -5529,7 +5529,7 @@ static void forge_draw_line(
 }
 
 static short forge_font_height(
-	long font_index)
+	int32_t font_index)
 {
 	struct font_header *font = font_definition_get(font_index);
 
@@ -5595,7 +5595,7 @@ static void forge_draw_prompts(
 void forge_draw(
 	short local_player_index)
 {
-	long font_index;
+	int32_t font_index;
 	rectangle2d bounds;
 	rectangle2d window;
 	short height;
@@ -5750,12 +5750,12 @@ static short forge_button_from_name(
 
 /* the layout's object (or marker) of an id ("#12"), the held one, or the
 one under the crosshair */
-static long forge_command_target(
+static int32_t forge_command_target(
 	char const *rest)
 {
 	if (rest[0] == '#')
 	{
-		long id = atol(rest + 1);
+		int32_t id = atol(rest + 1);
 		short index;
 
 		for (index = 0; index < forge_globals.placed_count && index < FORGE_MAXIMUM_OBJECTS; index++)
@@ -5953,7 +5953,7 @@ boolean forge_command(
 			char const *state = !object ? "gone" : TEST_FLAG(object->object.damage_flags, _object_dead_bit) ? "destroyed" :
 				"there";
 
-			platform_log("forge: object %d: %s (id %ld) %s at %.2f %.2f %.2f, placed at %.2f %.2f %.2f facing %.3f %.3f %.3f, "
+			platform_log("forge: object %d: %s (id %d) %s at %.2f %.2f %.2f, placed at %.2f %.2f %.2f facing %.3f %.3f %.3f, "
 				"team %d, respawn %d s, physics %s", index, name, placed->id, state, object ? object->object.position.x : 0.f,
 				object ? object->object.position.y : 0.f, object ? object->object.position.z : 0.f, placed->home.position.x,
 				placed->home.position.y, placed->home.position.z, placed->home.forward.i, placed->home.forward.j,
@@ -6004,9 +6004,9 @@ boolean forge_command(
 	seat the Spartan can take - as walking up to it and pressing action) */
 	if (!strcmp(word, "board"))
 	{
-		long vehicle_index = rest[0] == '#' ? forge_command_target(rest) : NONE;
-		long player_index = local_player_get_player_index(forge_globals.local_player_index);
-		long unit_index = player_index != NONE ? player_get(player_index)->unit_index : NONE;
+		int32_t vehicle_index = rest[0] == '#' ? forge_command_target(rest) : NONE;
+		int32_t player_index = local_player_get_player_index(forge_globals.local_player_index);
+		int32_t unit_index = player_index != NONE ? player_get(player_index)->unit_index : NONE;
 		struct object_datum *vehicle = object_try_and_get(vehicle_index);
 		short seat_index;
 
@@ -6032,7 +6032,7 @@ boolean forge_command(
 		}
 		for (seat_index = 0; seat_index < unit_definition_get(vehicle->definition_index)->unit.seats.count; seat_index++)
 		{
-			long occupant = NONE;
+			int32_t occupant = NONE;
 
 			if (unit_can_enter_seat(unit_index, vehicle_index, seat_index, &occupant) && occupant == NONE &&
 				unit_enter_seat(unit_index, vehicle_index, seat_index))
@@ -6049,13 +6049,13 @@ boolean forge_command(
 	and its body's clearing then run as after any death) */
 	if (!strcmp(word, "kill"))
 	{
-		long object_index = rest[0] == '#' ? forge_command_target(rest) : NONE;
+		int32_t object_index = rest[0] == '#' ? forge_command_target(rest) : NONE;
 		struct forge_placed *placed = forge_placed_of_object(object_index);
 
 		if (!placed || !placed->ai)
 			return FALSE;
 		unit_kill(object_index);
-		platform_log("forge: #%ld killed (the tests)", placed->id);
+		platform_log("forge: #%d killed (the tests)", placed->id);
 		return TRUE;
 	}
 	/* (the layout's AI characters in the log: in a layout played too) */
@@ -6073,7 +6073,7 @@ boolean forge_command(
 		real_point3d position;
 		real_vector3d forward;
 		struct object_datum *held = object_try_and_get(forge_globals.held_object_index);
-		long aimed = forge_globals.active ? forge_object_under_crosshair() : NONE;
+		int32_t aimed = forge_globals.active ? forge_object_under_crosshair() : NONE;
 
 		if (!forge_camera_get(&position, &forward))
 		{
@@ -6081,8 +6081,8 @@ boolean forge_command(
 			return FALSE;
 		}
 		{
-			long player_index = local_player_get_player_index(forge_globals.local_player_index);
-			long unit_index = player_index != NONE ? player_get(player_index)->unit_index : NONE;
+			int32_t player_index = local_player_get_player_index(forge_globals.local_player_index);
+			int32_t unit_index = player_index != NONE ? player_get(player_index)->unit_index : NONE;
 			struct unit_datum *unit = unit_index != NONE ? unit_get(unit_index) : NULL;
 
 			if (unit && unit->object.parent_object_index != NONE)
@@ -6092,7 +6092,7 @@ boolean forge_command(
 			}
 		}
 		platform_log("forge: %s; camera at %.2f %.2f %.2f looking %.2f %.2f %.2f; holding %s at %.2f; aiming at %s; "
-			"%ld spawned, %ld deleted; budget %d/%d; snap %s; layout \"%s\"",
+			"%d spawned, %d deleted; budget %d/%d; snap %s; layout \"%s\"",
 			forge_globals.active ? "monitor" : forge_globals.game_active ? "Spartan" : "no Forge game",
 			position.x, position.y, position.z, forward.i, forward.j, forward.k,
 			held ? forge_tag_leaf(held->definition_index) : forge_globals.held_marker_id ? "a marker" : "nothing",
@@ -6209,7 +6209,7 @@ boolean forge_command(
 	}
 	if (!strcmp(word, "grab"))
 	{
-		long object_index;
+		int32_t object_index;
 
 		/* ("#<id>": the layout's marker of that id, or its object) */
 		if (rest[0] == '#' && forge_spawn_of_id(atol(rest + 1)))
@@ -6256,7 +6256,7 @@ boolean forge_command(
 	}
 	if (!strcmp(word, "delete"))
 	{
-		long object_index;
+		int32_t object_index;
 
 		if (forge_globals.held_marker_id)
 		{
@@ -6276,7 +6276,7 @@ boolean forge_command(
 	}
 	if (!strcmp(word, "turn"))
 	{
-		long object_index;
+		int32_t object_index;
 
 		/* (a marker held: its facing, as its YAW row turns it) */
 		if (forge_globals.held_marker_id)

@@ -25,6 +25,7 @@ xbox_mod_maps = importlib.util.module_from_spec(spec)
 spec.loader.exec_module(xbox_mod_maps)
 
 STUB_CSERIES = """
+#include <stdint.h>
 #include <string.h>
 #include <strings.h>
 typedef unsigned char boolean;
@@ -39,8 +40,8 @@ STUB_WINDOWS = r"""
 #define _stricmp strcasecmp
 #define _strnicmp strncasecmp
 typedef void *HANDLE;
-typedef struct { unsigned long dwLowDateTime, dwHighDateTime; } FILETIME;
-typedef struct { unsigned long dwFileAttributes; char cFileName[260]; } WIN32_FIND_DATAA;
+typedef struct { uint32_t dwLowDateTime, dwHighDateTime; } FILETIME;
+typedef struct { uint32_t dwFileAttributes; char cFileName[260]; } WIN32_FIND_DATAA;
 #define INVALID_HANDLE_VALUE ((HANDLE)-1)
 #define INVALID_SET_FILE_POINTER 0xFFFFFFFFUL
 #define INVALID_FILE_SIZE 0xFFFFFFFFUL
@@ -54,10 +55,10 @@ typedef struct { unsigned long dwFileAttributes; char cFileName[260]; } WIN32_FI
 #define FILE_BEGIN 0
 #define FILE_END 2
 HANDLE CreateFileA(char const *name, int access, int share, void *security, int how, int flags, void *template_file);
-int ReadFile(HANDLE file, void *buffer, unsigned long size, unsigned long *count, void *overlapped);
-int WriteFile(HANDLE file, void const *buffer, unsigned long size, unsigned long *count, void *overlapped);
-unsigned long SetFilePointer(HANDLE file, long offset, long *high, int how);
-unsigned long GetFileSize(HANDLE file, unsigned long *high);
+int ReadFile(HANDLE file, void *buffer, uint32_t size, uint32_t *count, void *overlapped);
+int WriteFile(HANDLE file, void const *buffer, uint32_t size, uint32_t *count, void *overlapped);
+uint32_t SetFilePointer(HANDLE file, int32_t offset, int32_t *high, int how);
+uint32_t GetFileSize(HANDLE file, uint32_t *high);
 int GetFileTime(HANDLE file, FILETIME *created, FILETIME *accessed, FILETIME *written);
 HANDLE FindFirstFileA(char const *name, WIN32_FIND_DATAA *data);
 int FindNextFileA(HANDLE find, WIN32_FIND_DATAA *data);
@@ -71,7 +72,7 @@ STUBS = r"""
 /* (SPV3 mode, spv3_mode.c, not in the harness: always off) */
 boolean spv3_mode_active(void) { return FALSE; }
 boolean spv3_mode_pack_present(char const *pack) { (void)pack; return FALSE; }
-boolean spv3_mode_map_path(char const *file, char *path, long size) { (void)file; (void)path; (void)size; return FALSE; }
+boolean spv3_mode_map_path(char const *file, char *path, int32_t size) { (void)file; (void)path; (void)size; return FALSE; }
 void spv3_mode_log(char const *format, ...) { (void)format; }
 /* (SPV3's own ui.yelo open: HARNESS_SPV3_UI) */
 boolean spv3_mode_own_ui_open(char const *map_name) { return getenv("HARNESS_SPV3_UI") && !strcmp(map_name, "ui"); }
@@ -93,7 +94,7 @@ void error(int priority, char const *format, ...) { (void)priority; (void)format
 void opensauce_maps_session_now(struct opensauce_maps_session *session) { memset(session, 0, sizeof(*session)); }
 /* (map_families.c's Custom Edition half's helpers: none of it asked here) */
 void platform_log(const char *format, ...) { (void)format; }
-void platform_translate_path(const char *xbox_path, char *host_path, unsigned long host_path_size)
+void platform_translate_path(const char *xbox_path, char *host_path, uint32_t host_path_size)
 {
 	snprintf(host_path, (size_t)host_path_size, "%s", xbox_path);
 }
@@ -146,31 +147,31 @@ HANDLE CreateFileA(char const *name, int access, int share, void *security, int 
 	file = fopen(path, "rb");
 	return file ? (HANDLE)file : INVALID_HANDLE_VALUE;
 }
-int ReadFile(HANDLE file, void *buffer, unsigned long size, unsigned long *count, void *overlapped)
+int ReadFile(HANDLE file, void *buffer, uint32_t size, uint32_t *count, void *overlapped)
 {
 	(void)overlapped;
-	*count = (unsigned long)fread(buffer, 1, size, (FILE *)file);
+	*count = (uint32_t)fread(buffer, 1, size, (FILE *)file);
 	return 1;
 }
-int WriteFile(HANDLE file, void const *buffer, unsigned long size, unsigned long *count, void *overlapped)
+int WriteFile(HANDLE file, void const *buffer, uint32_t size, uint32_t *count, void *overlapped)
 {
 	(void)file; (void)buffer; (void)size; (void)overlapped;
 	*count = 0;
 	return 0;
 }
-unsigned long SetFilePointer(HANDLE file, long offset, long *high, int how)
+uint32_t SetFilePointer(HANDLE file, int32_t offset, int32_t *high, int how)
 {
 	(void)high;
-	return fseek((FILE *)file, offset, how == FILE_END ? SEEK_END : SEEK_SET) ? INVALID_SET_FILE_POINTER : (unsigned long)offset;
+	return fseek((FILE *)file, offset, how == FILE_END ? SEEK_END : SEEK_SET) ? INVALID_SET_FILE_POINTER : (uint32_t)offset;
 }
-unsigned long GetFileSize(HANDLE file, unsigned long *high)
+uint32_t GetFileSize(HANDLE file, uint32_t *high)
 {
-	long here = ftell((FILE *)file), size;
+	int32_t here = ftell((FILE *)file), size;
 	(void)high;
 	fseek((FILE *)file, 0, SEEK_END);
 	size = ftell((FILE *)file);
 	fseek((FILE *)file, here, SEEK_SET);
-	return (unsigned long)size;
+	return (uint32_t)size;
 }
 int GetFileTime(HANDLE file, FILETIME *created, FILETIME *accessed, FILETIME *written)
 {
@@ -254,10 +255,10 @@ int main(int argc, char **argv)
 	char name[96], title[96], out[96];
 	int index;
 	if (!strcmp(argv[1], "fingerprint"))
-		printf("%08lx\n", map_pack_fingerprint(argv[2], argv[3]));
+		printf("%08x\n", map_pack_fingerprint(argv[2], argv[3]));
 	else if (!strcmp(argv[1], "names"))
 	{
-		unsigned long fingerprint = argc > 4 ? strtoul(argv[4], NULL, 16) : 0;
+		uint32_t fingerprint = argc > 4 ? strtoul(argv[4], NULL, 16) : 0;
 		short source = map_pack_names(argv[2], argv[3], fingerprint, name, sizeof(name), title, sizeof(title));
 		printf("%d %s|%s\n", source, name, title);
 	}

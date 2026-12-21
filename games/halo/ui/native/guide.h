@@ -11,6 +11,7 @@ Android; not on the consoles yet (HALO_CONSOLE_NO_GUIDE).
 
 #ifndef GUIDE_H
 #define GUIDE_H
+#include <stdint.h>
 
 /* (HALO_GUIDE: halo_console_features.h) */
 
@@ -58,7 +59,7 @@ void guide_toast(char const *title, char const *line);
 
 /* the pause menu's DELTA with what waits in it (invites, friend
 requests): "DELTA 2" for the text of its string list; else NULL */
-wchar_t const *guide_pause_label(long string_list_tag);
+wchar_t const *guide_pause_label(int32_t string_list_tag);
 
 #endif
 

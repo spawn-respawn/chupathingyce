@@ -9,11 +9,11 @@
 #include <string.h>
 
 #include "lighting_config.h"
-void render_interpolation_object_point(long object, real_point3d *point);
+void render_interpolation_object_point(int32_t object, real_point3d *point);
 
 static const struct ambient_profile
 {
-	long group;
+	int32_t group;
 	const char *name;
 	int kind;
 	real radius;
@@ -28,7 +28,7 @@ static const struct ambient_profile
 	{'scen', "scenery\\teleporter_shield\\teleporter", EMITTER_WORLD, 2.4f, {0.2f, 1.0f, 0.35f}, NULL, 0, 0, 0.0f},
 	{'vehi', "vehicles\\ghost\\ghost_mp", EMITTER_VEHICLE, 1.8f, {0.15f, 0.35f, 1.0f}, "running lights", 0, 1, 0.0f},
 };
-static long ambient_identities[NUMBEROF(ambient_profiles)], flame_definition;
+static int32_t ambient_identities[NUMBEROF(ambient_profiles)], flame_definition;
 static int ambient_ready;
 
 /* One centroid per live firing owner, not a light per flame projectile.
@@ -36,7 +36,7 @@ static int ambient_ready;
 enum { FLAME_STREAMS = 8 };
 static struct flame_stream
 {
-	long owner;
+	int32_t owner;
 	int count;
 	real_point3d sum;
 } flames[FLAME_STREAMS];
@@ -54,11 +54,11 @@ void ambient_emitter_lighting_forget(void)
 	flame_count = 0;
 }
 
-unsigned long ambient_emitter_lighting_begin(void)
+uint32_t ambient_emitter_lighting_begin(void)
 {
 	struct object_iterator iterator;
 	struct object_datum *object;
-	unsigned long mask = 0;
+	uint32_t mask = 0;
 	int i;
 	flame_count = 0;
 	if (!ambient_emitter_lighting_enabled())
@@ -107,7 +107,7 @@ unsigned long ambient_emitter_lighting_begin(void)
 	return mask;
 }
 
-int ambient_emitter_lighting_sample(long index, int component, struct emitter_sample *sample)
+int ambient_emitter_lighting_sample(int32_t index, int component, struct emitter_sample *sample)
 {
 	struct object_datum *object = object_try_and_get(index);
 	struct object_marker markers[8];

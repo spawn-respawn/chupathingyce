@@ -305,15 +305,15 @@ struct rasterizer_lens_flare_submit_parameters
 {
 	struct lens_flare_definition *definition;
 	real_point3d position;
-	unsigned long compressed_direction;
-	unsigned long compressed_up;
-	unsigned long compressed_light_color;
+	uint32_t compressed_direction;
+	uint32_t compressed_up;
+	uint32_t compressed_light_color;
 	short light_identifier;
 	short light_index;
 	short lens_flare_index;
 	byte compressed_window_index;
 	byte compressed_light_scale;
-	long internal__occlusion_pixels;
+	int32_t internal__occlusion_pixels;
 };
 
 typedef char verify_structure_cluster_size[
@@ -385,7 +385,7 @@ enum
 static struct lens_flare_occlusion_test_results local_lens_flare_occlusion_test_results[MAXIMUM_LIGHTS_PER_MAP] = {0};
 static byte local_lens_flare_occlusion_test_results2[LENS_FLARE_OCCLUSION_RESULT_ROWS][MAXIMUM_WINDOWS];
 static struct rasterizer_lens_flare_submit_parameters local_lens_flare_parameters[MAXIMUM_LENS_FLARES_PER_FRAME] = {0};
-static long local_lens_flare_count = 0;
+static int32_t local_lens_flare_count = 0;
 extern short global_screenshot_count;
 
 #ifndef HALO_CONSOLE_WAITED_VISIBILITY_TESTS
@@ -427,25 +427,25 @@ struct lens_flare_test_slot
 	/* the next slot of its bucket, plus one (0: none) */
 	short next;
 	/* the frame it was last given out in */
-	unsigned long frame;
+	uint32_t frame;
 	/* its flare's first test in it (0: none yet) */
-	unsigned long first_test;
-	unsigned long tests[LENS_FLARE_TEST_HISTORY];
-	long pixels[LENS_FLARE_TEST_HISTORY];
+	uint32_t first_test;
+	uint32_t tests[LENS_FLARE_TEST_HISTORY];
+	int32_t pixels[LENS_FLARE_TEST_HISTORY];
 };
 
 static struct lens_flare_test_slot lens_flare_test_slots[LENS_FLARE_TEST_SLOTS];
 /* each bucket's first slot, plus one (0: none) */
 static short lens_flare_test_buckets[LENS_FLARE_TEST_BUCKETS];
 static short lens_flare_test_cursor = 0;
-static unsigned long lens_flare_test_frame = 0;
+static uint32_t lens_flare_test_frame = 0;
 /* the frame's flares' slots (NONE: none) and their tests' numbers (0: none) */
 static short local_lens_flare_test_slots[MAXIMUM_LENS_FLARES_PER_FRAME];
-static unsigned long local_lens_flare_tests[MAXIMUM_LENS_FLARES_PER_FRAME];
+static uint32_t local_lens_flare_tests[MAXIMUM_LENS_FLARES_PER_FRAME];
 
 /* the number of the last visibility test the device ended (0: none yet;
 never 0 after), port/linux/src/d3d8_gl.c */
-unsigned long d3d8_visibility_test_number(void);
+uint32_t d3d8_visibility_test_number(void);
 #endif
 
 /* ---------- private code */
@@ -496,10 +496,10 @@ static unsigned long long lens_flare_test_key(
 	return (location * MAXIMUM_WINDOWS + window) * 2 + first_person;
 }
 
-static long lens_flare_test_bucket(
+static int32_t lens_flare_test_bucket(
 	unsigned long long key)
 {
-	return (long)((((key ^ (key >> 32)) * 2654435761UL) & 0xffffffffUL) >> 20) & (LENS_FLARE_TEST_BUCKETS - 1);
+	return (int32_t)((((key ^ (key >> 32)) * 2654435761UL) & 0xffffffffUL) >> 20) & (LENS_FLARE_TEST_BUCKETS - 1);
 }
 
 /* port: the flare's slot, given it if it has none: in turn, one not given
@@ -508,9 +508,9 @@ frame (NONE: every slot was given out this frame) */
 static short lens_flare_test_slot_take(
 	unsigned long long key,
 	short identifier,
-	unsigned long frame)
+	uint32_t frame)
 {
-	long bucket = lens_flare_test_bucket(key);
+	int32_t bucket = lens_flare_test_bucket(key);
 	short slot_index = NONE;
 	short index;
 	short pass;
@@ -569,8 +569,8 @@ static short lens_flare_test_slot_take(
 device made none), of so many pixels */
 static void lens_flare_test_slot_tested(
 	short slot_index,
-	unsigned long test,
-	long pixels)
+	uint32_t test,
+	int32_t pixels)
 {
 	struct lens_flare_test_slot *slot = &lens_flare_test_slots[slot_index];
 
@@ -590,12 +590,12 @@ none of its own has come back yet), and the pixels of that test where they
 are kept (occlusion_pixels is left as it is otherwise) */
 static boolean lens_flare_test_slot_count(
 	short slot_index,
-	long *visible_pixels,
-	long *occlusion_pixels)
+	int32_t *visible_pixels,
+	int32_t *occlusion_pixels)
 {
 	struct lens_flare_test_slot *slot = &lens_flare_test_slots[slot_index];
-	unsigned long test;
-	long count = rasterizer_widget_port_occlusion_test_count(slot_index, &test);
+	uint32_t test;
+	int32_t count = rasterizer_widget_port_occlusion_test_count(slot_index, &test);
 
 	/* (the numbers wrap at 2^32: a test at or after the flare's first) */
 	if (!slot->first_test || !test || (((test - slot->first_test) & 0xffffffffUL) & 0x80000000UL))
@@ -636,8 +636,8 @@ static byte *lens_flare_occlusion_test_results_get(
 
 	if (light_index & _lens_flare_dynamic_light_flag)
 	{
-		long window_index= lens_flare_parameters->compressed_window_index & _lens_flare_window_index_mask;
-		long structure_lens_flare_index= ((light_index & _lens_flare_dynamic_light_index_mask)<<16) |
+		int32_t window_index= lens_flare_parameters->compressed_window_index & _lens_flare_window_index_mask;
+		int32_t structure_lens_flare_index= ((light_index & _lens_flare_dynamic_light_index_mask)<<16) |
 			lens_flare_parameters->lens_flare_index;
 
 		match_assert(
@@ -853,7 +853,7 @@ void rasterizer_lens_flare_submit(
 					}
 					else
 					{
-						long structure_lens_flare_index= (parameters->light_index<<16)|parameters->lens_flare_index;
+						int32_t structure_lens_flare_index= (parameters->light_index<<16)|parameters->lens_flare_index;
 
 						match_assert(
 							"c:\\halo\\SOURCE\\rasterizer\\rasterizer_lights.c",
@@ -919,11 +919,11 @@ void rasterizer_lights_begin_for_new_frame(
 			if (lens_flare_parameters->internal__occlusion_pixels>0)
 			{
 #ifdef HALO_CONSOLE_WAITED_VISIBILITY_TESTS
-				long visible_pixels= rasterizer_widget_get_occlusion_test_result(lens_flare_index);
-				long occlusion_pixels= lens_flare_parameters->internal__occlusion_pixels;
+				int32_t visible_pixels= rasterizer_widget_get_occlusion_test_result(lens_flare_index);
+				int32_t occlusion_pixels= lens_flare_parameters->internal__occlusion_pixels;
 #else
-				long visible_pixels= 0;
-				long occlusion_pixels= lens_flare_parameters->internal__occlusion_pixels;
+				int32_t visible_pixels= 0;
+				int32_t occlusion_pixels= lens_flare_parameters->internal__occlusion_pixels;
 				short slot= local_lens_flare_test_slots[lens_flare_index];
 
 				/* port: the count of the flare's own slot, once it is of the
@@ -975,19 +975,19 @@ void rasterizer_lights_begin_for_new_frame(
 
 				if (latest_visibility>previous_visibility)
 				{
-					long difference= latest_visibility - previous_visibility;
+					int32_t difference= latest_visibility - previous_visibility;
 
 					if (difference>=4)
 					{
-						long step= (long)(difference*(1.f - (real)pow(0.75f, frame_ticks)) + 0.5f);
+						int32_t step= (int32_t)(difference*(1.f - (real)pow(0.75f, frame_ticks)) + 0.5f);
 
 						*occlusion_test_result= (byte)(previous_visibility + PIN(step, 1, difference));
 					}
 				}
 				else if (latest_visibility<previous_visibility)
 				{
-					long difference= previous_visibility - latest_visibility;
-					long step= (long)(difference*(1.f - (real)pow(0.5f, frame_ticks)) + 0.5f);
+					int32_t difference= previous_visibility - latest_visibility;
+					int32_t step= (int32_t)(difference*(1.f - (real)pow(0.5f, frame_ticks)) + 0.5f);
 
 					*occlusion_test_result= (byte)(previous_visibility - PIN(step, 1, difference));
 				}
@@ -1024,10 +1024,10 @@ void rasterizer_lights_begin(
 	return;
 }
 
-long rasterizer_light_submit(
+int32_t rasterizer_light_submit(
 	struct rasterizer_light_submit_parameters const *parameters)
 {
-	long light_index= NONE;
+	int32_t light_index= NONE;
 
 	match_assert(
 		"c:\\halo\\SOURCE\\rasterizer\\rasterizer_lights.c",
@@ -1046,10 +1046,10 @@ long rasterizer_light_submit(
 		!valid_real(parameters->up.i) || !valid_real(parameters->up.j) || !valid_real(parameters->up.k) ||
 		!valid_real(parameters->color.red) || !valid_real(parameters->color.green) || !valid_real(parameters->color.blue))
 	{
-		static long refused_lights= 0;
+		static int32_t refused_lights= 0;
 
 		if (refused_lights++ % 1000 == 0)
-			error(_error_silent, "### ERROR a light that is not a number was submitted to the window (%ld refused so far)",
+			error(_error_silent, "### ERROR a light that is not a number was submitted to the window (%d refused so far)",
 				refused_lights);
 		return NONE;
 	}
@@ -1097,19 +1097,19 @@ void rasterizer_lens_flare_submit_for_cluster(
 	{
 		struct structure_bsp *structure_bsp= global_structure_bsp_get();
 		struct structure_cluster *cluster= TAG_BLOCK_GET_ELEMENT(&structure_bsp->clusters, cluster_index, struct structure_cluster);
-		long lens_flare_marker_index;
+		int32_t lens_flare_marker_index;
 		/* port: only markers the BSP has, and no more than the occlusion
 		results hold: a marker's index goes into a short, read back sign
 		extended (rasterizer_lens_flare_submit), with the queued flares'
 		before it (a map's range: past SHORT_MAX+1 rows the index wrapped
 		negative), and a console's fewer rows (LENS_FLARE_OCCLUSION_RESULT_ROWS) */
-		long marker_count= MIN(
+		int32_t marker_count= MIN(
 			structure_bsp->lens_flare_markers.count,
 			LENS_FLARE_OCCLUSION_RESULT_ROWS-MAXIMUM_QUEUED_LENS_FLARES);
 
 		for (lens_flare_marker_index= 0; lens_flare_marker_index<cluster->lens_flare_marker_count; lens_flare_marker_index++)
 		{
-			long structure_lens_flare_marker_index= cluster->first_lens_flare_marker_index+lens_flare_marker_index;
+			int32_t structure_lens_flare_marker_index= cluster->first_lens_flare_marker_index+lens_flare_marker_index;
 			struct structure_lens_flare_marker *marker;
 			struct structure_lens_flare *structure_lens_flare;
 			struct rasterizer_lens_flare_submit_parameters parameters;
@@ -1239,7 +1239,7 @@ void rasterizer_lens_flares_submit_occlusion_tests(
 				{
 					short slot = lens_flare_test_slot_take(lens_flare_test_key(lens_flare_parameters),
 						lens_flare_parameters->light_identifier, lens_flare_test_frame);
-					unsigned long test = d3d8_visibility_test_number();
+					uint32_t test = d3d8_visibility_test_number();
 
 					local_lens_flare_test_slots[lens_flare_index] = slot;
 					local_lens_flare_tests[lens_flare_index] = 0;

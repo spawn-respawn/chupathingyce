@@ -6,6 +6,7 @@ header included in hcex build.
 
 #ifndef __SOUND_MANAGER_H
 #define __SOUND_MANAGER_H
+#include <stdint.h>
 #pragma once
 
 /* ---------- constants */
@@ -48,7 +49,7 @@ void sound_dispose_from_old_map(
 void sound_reconnect_to_structure_bsp(
 	void);
 
-long sound_render_time(
+int32_t sound_render_time(
 	void);
 void sound_render(
 	void);
@@ -56,16 +57,16 @@ void sound_render(
 void sound_stop_all(
 	void);
 void sound_stop_impulse(
-	long sound_index);
+	int32_t sound_index);
 void sound_stop_impulse_by_source_and_definition(
-	long source_identifier,
-	long definition_index);
-long sound_new_impulse(
-	long definition_index,
+	int32_t source_identifier,
+	int32_t definition_index);
+int32_t sound_new_impulse(
+	int32_t definition_index,
 	struct sound_source *source,
-	long source_identifier,
+	int32_t source_identifier,
 	boolean (*track_proc)(
-		long source_identifier,
+		int32_t source_identifier,
 		void const *track_data,
 		struct sound_source *source),
 	void const *track_data,
@@ -77,8 +78,8 @@ void sound_idle(
 void sound_manager_set_sound_environment(
 	struct sound_environment_definition const *environment);
 boolean sound_refresh_looping(
-	long definition_index,
-	long looping_sound_index,
+	int32_t definition_index,
+	int32_t looping_sound_index,
 	struct sound_source *source,
 	short refresh_state,
 	boolean alternate,

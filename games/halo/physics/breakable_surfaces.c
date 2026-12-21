@@ -40,7 +40,7 @@ struct breakable_surface_globals
 /* ---------- prototypes */
 
 /* port: cache_files.c's */
-boolean tag_index_is_group(long tag_index, long group_tag);
+boolean tag_index_is_group(int32_t tag_index, int32_t group_tag);
 
 /* port: a networked break carries no damage effect (the host already dealt
 it). Tag 0 is the scenario, and reading it as a damage effect stops the game */
@@ -66,7 +66,7 @@ static __inline real breakable_surface_plane_distance(
 static void breakable_surface_effect(
 	short breakable_surface_index,
 	const struct damage_data *damage_data,
-	long seed_surface_index);
+	int32_t seed_surface_index);
 
 static boolean breakable_surface_indices_valid(
 	short breakable_surface_index);
@@ -193,14 +193,14 @@ boolean breakable_surface_extant(
 	never broken */
 	result = breakable_surface_index==NONE ||
 		!breakable_surface_indices_valid(breakable_surface_index) ||
-		BIT_VECTOR_TEST_FLAG((long *)breakable_surface_flags_get(), breakable_surface_index);
+		BIT_VECTOR_TEST_FLAG((int32_t *)breakable_surface_flags_get(), breakable_surface_index);
 	return result;
 }
 
 void breakable_surface_damage(
 	short breakable_surface_index,
 	struct damage_data *damage_data,
-	long seed_surface_index)
+	int32_t seed_surface_index)
 {
 	match_assert("c:\\halo\\SOURCE\\physics\\breakable_surfaces.c", 163, globals);
 
@@ -237,7 +237,7 @@ void breakable_surface_damage(
 
 						if (surface->vitality <= 0.0f)
 						{
-							BIT_VECTOR_SET_FLAG((long *)breakable_surface_flags_get(), breakable_surface_index, FALSE);
+							BIT_VECTOR_SET_FLAG((int32_t *)breakable_surface_flags_get(), breakable_surface_index, FALSE);
 
 							breakable_surface_effect(breakable_surface_index, damage_data, seed_surface_index);
 							/* port: and on network co-op's clients */
@@ -291,7 +291,7 @@ void breakable_surface_damage_area_of_effect(
 				if (point_in_sphere(&breakable_surface->centroid, &damage_data->epicenter, radius))
 				{
 					breakable_surface_get(breakable_surface_index)->vitality = 0.0f;
-					BIT_VECTOR_SET_FLAG((long *)breakable_surface_flags_get(), breakable_surface_index, FALSE);
+					BIT_VECTOR_SET_FLAG((int32_t *)breakable_surface_flags_get(), breakable_surface_index, FALSE);
 					breakable_surface_effect(breakable_surface_index, damage_data, breakable_surface->collision_surface_index);
 					/* port: and on network co-op's clients */
 					network_coop_note_surface_broken(breakable_surface_index, &damage_data->epicenter);
@@ -327,7 +327,7 @@ void breakable_surface_port_break(
 	and cluster 0) */
 	scenario_location_from_point(&damage.location, epicenter);
 	breakable_surface_get(breakable_surface_index)->vitality = 0.0f;
-	BIT_VECTOR_SET_FLAG((long *)breakable_surface_flags_get(), breakable_surface_index, FALSE);
+	BIT_VECTOR_SET_FLAG((int32_t *)breakable_surface_flags_get(), breakable_surface_index, FALSE);
 	breakable_surface_effect(breakable_surface_index, &damage, breakable_surface->collision_surface_index);
 }
 
@@ -362,16 +362,16 @@ static boolean breakable_surface_indices_valid(
 static void breakable_surface_effect(
 	short breakable_surface_index,
 	const struct damage_data *damage_data,
-	long seed_surface_index)
+	int32_t seed_surface_index)
 {
 	struct breakable_surface const *breakable_surface;
 	short surface_queue_read_index;
 	short surface_queue_write_index;
 	boolean total_bounds_valid;
 	real_rectangle3d total_bounds;
-	long surface_queue[MAXIMUM_BREAKABLE_SURFACE_QUEUE_SIZE];
+	int32_t surface_queue[MAXIMUM_BREAKABLE_SURFACE_QUEUE_SIZE];
 	struct collision_surface const *collision_surface;
-	long surface_index;
+	int32_t surface_index;
 	real_plane3d s_plane;
 	real_point3d origin;
 	real_plane3d surface_plane;
@@ -388,7 +388,7 @@ static void breakable_surface_effect(
 
 	if (breakable_surface_effect_enabled)
 	{
-		long material_type;
+		int32_t material_type;
 		struct material_definition *material_def;
 		short particle_effect_count;
 
@@ -411,7 +411,7 @@ static void breakable_surface_effect(
 		{
 			if (!warned_about_breakable_surfaces)
 			{
-				error(_error_silent, "breakable surface #%d's material #%d (type %ld) is none of the bsp's and the game's",
+				error(_error_silent, "breakable surface #%d's material #%d (type %d) is none of the bsp's and the game's",
 					breakable_surface_index,
 					collision_surface->material_index,
 					material_type);
@@ -442,7 +442,7 @@ static void breakable_surface_effect(
 			short projection_axis;
 			short particle_index;
 			struct collision_surface const *surface;
-			long edge_index;
+			int32_t edge_index;
 			short surface_vertex_index;
 			short surface_queue_index;
 
@@ -468,7 +468,7 @@ static void breakable_surface_effect(
 				struct collision_edge const *collision_edge = TAG_BLOCK_GET_ELEMENT(&collision_bsp->edges, edge_index, struct collision_edge);
 				boolean reverse = (collision_edge->surface_indices[1] == surface_index);
 				real_point3d const *vertex_point = &TAG_BLOCK_GET_ELEMENT(&collision_bsp->vertices, collision_edge->vertex_indices[!reverse], struct collision_vertex)->point;
-				long adjacent_surface_index = collision_edge->surface_indices[!reverse];
+				int32_t adjacent_surface_index = collision_edge->surface_indices[!reverse];
 
 				if (surface_vertex_index==0)
 				{

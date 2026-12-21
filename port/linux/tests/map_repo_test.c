@@ -256,7 +256,7 @@ static void fetch_path(const char *name, char *path, size_t size)
 			name);
 }
 
-static int test_get_document(void *context, const char *url, const char *name, char *buffer, long maximum, long *size,
+static int test_get_document(void *context, const char *url, const char *name, char *buffer, int32_t maximum, int32_t *size,
 	int *status, char *why, int why_size)
 {
 	struct response response;
@@ -281,7 +281,7 @@ static int test_get_document(void *context, const char *url, const char *name, c
 	if (response.size > (size_t)maximum)
 	{
 		free(response.body);
-		snprintf(why, (size_t)why_size, "it is larger than the %ld bytes allowed", maximum);
+		snprintf(why, (size_t)why_size, "it is larger than the %d bytes allowed", maximum);
 		return 0;
 	}
 	/* (through a file, as the game's: written, then read back) */
@@ -302,7 +302,7 @@ static int test_get_document(void *context, const char *url, const char *name, c
 		return 0;
 	}
 	buffer[count] = 0;
-	*size = (long)count;
+	*size = (int32_t)count;
 	return 1;
 }
 
@@ -317,7 +317,7 @@ static void kept_path(const char *name, char *path, size_t size)
 	snprintf(path, size, "%s/%s", getenv("MAP_REPO_TEST_SAVE"), name);
 }
 
-static long test_load(void *context, const char *name, char *buffer, long size)
+static int32_t test_load(void *context, const char *name, char *buffer, int32_t size)
 {
 	char path[1024];
 	FILE *file;
@@ -330,10 +330,10 @@ static long test_load(void *context, const char *name, char *buffer, long size)
 		return -1;
 	count = fread(buffer, 1, (size_t)size, file);
 	fclose(file);
-	return count ? (long)count : -1;
+	return count ? (int32_t)count : -1;
 }
 
-static void test_save(void *context, const char *name, const char *data, long size)
+static void test_save(void *context, const char *name, const char *data, int32_t size)
 {
 	char path[1024];
 	FILE *file;

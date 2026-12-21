@@ -25,7 +25,7 @@ struct word_sort_order
 
 struct long_sort_order
 {
-	boolean (*compare)(long, long);
+	boolean (*compare)(int32_t, int32_t);
 };
 
 static bool word_after(const void *left, const void *right, void *context)
@@ -37,12 +37,12 @@ static bool word_after(const void *left, const void *right, void *context)
 static bool long_after(const void *left, const void *right, void *context)
 {
 	const struct long_sort_order *order = context;
-	return order->compare(*(const long *)left, *(const long *)right);
+	return order->compare(*(const int32_t *)left, *(const int32_t *)right);
 }
 
 void qsort_2byte(
 	word *elements,
-	unsigned long element_count,
+	uint32_t element_count,
 	boolean (*compare)(word, word))
 {
 	struct word_sort_order order = {compare};
@@ -51,9 +51,9 @@ void qsort_2byte(
 }
 
 void qsort_4byte(
-	long *elements,
-	unsigned long element_count,
-	boolean (*compare)(long, long))
+	int32_t *elements,
+	uint32_t element_count,
+	boolean (*compare)(int32_t, int32_t))
 {
 	struct long_sort_order order = {compare};
 	if (element_count > 1 && compare)

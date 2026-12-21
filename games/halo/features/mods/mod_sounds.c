@@ -65,7 +65,7 @@ builds' Xbox addresses in the tags, and its own PCM and Ogg Vorbis path.
 #include <string.h>
 
 /* the game's (port) */
-char *tag_get_name(long tag_index);
+char *tag_get_name(int32_t tag_index);
 /* a Custom Edition map's Ogg Vorbis sounds' decoder and resampler
 (port/linux/game/content_vorbis.c) */
 int ce_vorbis_decode(const unsigned char *data, int size, int *channels, int *sample_rate, short **samples);
@@ -140,18 +140,18 @@ enum
 struct mod_sound
 {
 	struct mod_sound *next;
-	long tag_index;
+	int32_t tag_index;
 	/* the file, kept to tell whether it changed (its mouth and subtitle
 	data are read from it) */
 	byte *file;
-	unsigned long file_size;
+	uint32_t file_size;
 	/* the definition it makes (its counters unused), its pitch ranges and
 	their permutations, and each permutation's samples */
 	struct sound_definition definition;
 	struct sound_pitch_range *ranges;
 	struct sound_permutation *permutations;
-	long permutation_count;
-	unsigned long kept_bytes;
+	int32_t permutation_count;
+	uint32_t kept_bytes;
 };
 
 /* a sound of the map played from a file: the map's own values, given back
@@ -166,7 +166,7 @@ static struct
 {
 	/* by the map's sound tag, its override (none: the map's own) */
 	struct mod_sound_override *overrides;
-	long override_count;
+	int32_t override_count;
 	/* the sounds made and not yet let go: those of the overrides, and those
 	gone but still in the sound cache */
 	struct mod_sound *sounds;
@@ -177,7 +177,7 @@ static struct
 static void mod_sound_free(
 	struct mod_sound *sound)
 {
-	long permutation_index;
+	int32_t permutation_index;
 
 	for (permutation_index = 0; permutation_index < sound->permutation_count; permutation_index++)
 	{
@@ -300,9 +300,9 @@ static real permutation_length(
 	struct sound_definition const *definition,
 	struct sound_pitch_range const *range,
 	short compression,
-	unsigned long size,
-	unsigned long buffer_size,
-	long rate)
+	uint32_t size,
+	uint32_t buffer_size,
+	int32_t rate)
 {
 	real channel_modifier = definition->encoding == 0 ? 1.f : 0.5f;
 	real samples;
@@ -337,17 +337,17 @@ rate brought to it. A buffer of the game's allocator of *made_bytes, its
 compression in *made_compression; NULL with *reason when they cannot be. */
 static byte *samples_make(
 	byte const *data,
-	unsigned long size,
+	uint32_t size,
 	short compression,
-	long channels,
-	long rate,
-	long encoded_rate,
-	unsigned long *made_bytes,
+	int32_t channels,
+	int32_t rate,
+	int32_t encoded_rate,
+	uint32_t *made_bytes,
 	short *made_compression,
 	char const **reason)
 {
 	short *made;
-	unsigned long frames;
+	uint32_t frames;
 
 	*made_bytes = 0;
 	*made_compression = SOUND_COMPRESSION_NONE;
@@ -373,9 +373,9 @@ static byte *samples_make(
 	}
 	if (compression == SOUND_COMPRESSION_NONE)
 	{
-		unsigned long index;
+		uint32_t index;
 
-		frames = size / (2 * (unsigned long)channels);
+		frames = size / (2 * (uint32_t)channels);
 		if (frames == 0 || size > 0x7fffffff)
 		{
 			*reason = "a permutation's PCM samples are not whole frames";
@@ -408,7 +408,7 @@ static byte *samples_make(
 				*reason = "a permutation's PCM samples are not whole frames";
 				return NULL;
 			}
-			frames = (unsigned long)halved;
+			frames = (uint32_t)halved;
 		}
 	}
 	else
@@ -452,24 +452,24 @@ static byte *samples_make(
 			}
 			decoded_frames = resampled;
 		}
-		frames = (unsigned long)decoded_frames;
-		if (frames > MAXIMUM_SOUND_DATA_SIZE / (2 * (unsigned long)channels))
+		frames = (uint32_t)decoded_frames;
+		if (frames > MAXIMUM_SOUND_DATA_SIZE / (2 * (uint32_t)channels))
 		{
 			ce_vorbis_free(decoded);
 			*reason = "a permutation is longer than a sound cache block takes";
 			return NULL;
 		}
-		made = malloc(frames * 2 * (unsigned long)channels);
+		made = malloc(frames * 2 * (uint32_t)channels);
 		if (!made)
 		{
 			ce_vorbis_free(decoded);
 			*reason = "out of memory";
 			return NULL;
 		}
-		memcpy(made, decoded, frames * 2 * (unsigned long)channels);
+		memcpy(made, decoded, frames * 2 * (uint32_t)channels);
 		ce_vorbis_free(decoded);
 	}
-	*made_bytes = frames * 2 * (unsigned long)channels;
+	*made_bytes = frames * 2 * (uint32_t)channels;
 	*made_compression = SOUND_COMPRESSION_NONE;
 	return (byte *)made;
 }
@@ -477,23 +477,23 @@ static byte *samples_make(
 /* The sound the tag file `file` makes for the map's sound tag
 `tag_index`, or NULL with *reason saying why not. */
 static struct mod_sound *mod_sound_new(
-	long tag_index,
+	int32_t tag_index,
 	byte *file,
-	unsigned long file_size,
+	uint32_t file_size,
 	char const **reason)
 {
 	struct mod_sound *sound;
 	struct sound_definition *definition;
 	byte const *root = file + MOD_TAG_FILE_HEADER_SIZE;
-	unsigned long cursor = MOD_TAG_FILE_HEADER_SIZE + SOUND_SIZE;
-	unsigned long range_count;
-	unsigned long promotion_length;
-	unsigned long range_index;
-	long permutation_total = 0;
+	uint32_t cursor = MOD_TAG_FILE_HEADER_SIZE + SOUND_SIZE;
+	uint32_t range_count;
+	uint32_t promotion_length;
+	uint32_t range_index;
+	int32_t permutation_total = 0;
 	boolean linked;
-	long rate;
-	long encoded_rate;
-	long channels;
+	int32_t rate;
+	int32_t encoded_rate;
+	int32_t channels;
 	real longest = 0.f;
 
 	*reason = "not a sound tag file of this version";
@@ -599,7 +599,7 @@ static struct mod_sound *mod_sound_new(
 	if (promotion_length)
 	{
 		char promotion[256];
-		long promotion_index;
+		int32_t promotion_index;
 
 		*reason = "the promotion sound's name is not in the file";
 		if (promotion_length >= sizeof(promotion) || !mods_in_file(cursor, promotion_length + 1, file_size) ||
@@ -614,7 +614,7 @@ static struct mod_sound *mod_sound_new(
 		{
 			definition->promotion_sound.index = promotion_index;
 			definition->promotion_sound.name = xbox_address(tag_get_name(promotion_index));
-			definition->promotion_sound.name_length = (long)strlen(tag_get_name(promotion_index));
+			definition->promotion_sound.name_length = (int32_t)strlen(tag_get_name(promotion_index));
 		}
 	}
 
@@ -629,7 +629,7 @@ static struct mod_sound *mod_sound_new(
 	for (range_index = 0; range_index < range_count; range_index++)
 	{
 		/* (no more than a range takes: a larger count is refused below) */
-		permutation_total += (long)MIN(mods_read_be32(file + cursor + range_index * PITCH_RANGE_SIZE +
+		permutation_total += (int32_t)MIN(mods_read_be32(file + cursor + range_index * PITCH_RANGE_SIZE +
 			offsetof(struct sound_pitch_range, permutations.count)), MAXIMUM_PERMUTATIONS_PER_PITCH_RANGE);
 	}
 	sound->ranges = malloc(range_count * sizeof(*sound->ranges));
@@ -649,10 +649,10 @@ static struct mod_sound *mod_sound_new(
 		{
 			byte const *range_bytes = ranges + range_index * PITCH_RANGE_SIZE;
 			struct sound_pitch_range *range = &sound->ranges[range_index];
-			unsigned long count = mods_read_be32(range_bytes + offsetof(struct sound_pitch_range, permutations.count));
+			uint32_t count = mods_read_be32(range_bytes + offsetof(struct sound_pitch_range, permutations.count));
 			struct sound_permutation *permutations = sound->permutations + sound->permutation_count;
 			byte const *permutation_bytes = file + cursor;
-			unsigned long permutation_index;
+			uint32_t permutation_index;
 			real *lengths;
 
 			*reason = count < 1 ? "a pitch range has no permutations (an empty sound)" :
@@ -675,7 +675,7 @@ static struct mod_sound *mod_sound_new(
 				!mods_finite_real(range->bend_bounds.upper) ||
 				range->actual_permutation_count < 1 ||
 				range->actual_permutation_count > MAXIMUM_PERMUTATIONS_PER_RANDOM_PITCH_RANGE ||
-				(unsigned long)range->actual_permutation_count > count)
+				(uint32_t)range->actual_permutation_count > count)
 			{
 				goto refused;
 			}
@@ -694,7 +694,7 @@ static struct mod_sound *mod_sound_new(
 			range->played_permutation_mask = 0xFFFFFFFF;
 			range->previous_permutation_index = NONE;
 			range->forced_permutation_index = NONE;
-			range->permutations.count = (long)count;
+			range->permutations.count = (int32_t)count;
 			range->permutations.address = xbox_address(permutations);
 			range->permutations.definition = XBOX_NULL;
 
@@ -709,14 +709,14 @@ static struct mod_sound *mod_sound_new(
 			{
 				byte const *bytes = permutation_bytes + permutation_index * PERMUTATION_SIZE;
 				struct sound_permutation *permutation = &permutations[permutation_index];
-				unsigned long samples_size = mods_read_be32(bytes + offsetof(struct sound_permutation, samples.size));
-				unsigned long mouth_size = mods_read_be32(bytes + offsetof(struct sound_permutation, mouth_data.size));
-				unsigned long subtitle_size = mods_read_be32(bytes + offsetof(struct sound_permutation, subtitle_data.size));
-				unsigned long buffer_size = mods_read_be32(bytes + offsetof(struct sound_permutation, sample_buffer_size));
+				uint32_t samples_size = mods_read_be32(bytes + offsetof(struct sound_permutation, samples.size));
+				uint32_t mouth_size = mods_read_be32(bytes + offsetof(struct sound_permutation, mouth_data.size));
+				uint32_t subtitle_size = mods_read_be32(bytes + offsetof(struct sound_permutation, subtitle_data.size));
+				uint32_t buffer_size = mods_read_be32(bytes + offsetof(struct sound_permutation, sample_buffer_size));
 				short compression = mods_read_short(bytes + offsetof(struct sound_permutation, compression));
 				short next = mods_read_short(bytes + offsetof(struct sound_permutation, next_permutation_index));
 				byte const *samples = file + cursor;
-				unsigned long encoded_bytes = 0;
+				uint32_t encoded_bytes = 0;
 				short made_compression = SOUND_COMPRESSION_NONE;
 
 				sound->permutation_count++;
@@ -739,7 +739,7 @@ static struct mod_sound *mod_sound_new(
 					!mods_finite_real(permutation->skip_fraction) || !mods_finite_real(permutation->gain) ||
 					permutation->skip_fraction < 0.f || permutation->skip_fraction > 1.f ||
 					permutation->gain < 0.f || permutation->gain > MAXIMUM_GAIN ||
-					(linked && next != NONE && (next < 0 || (unsigned long)next >= count)) ||
+					(linked && next != NONE && (next < 0 || (uint32_t)next >= count)) ||
 					(compression == SOUND_COMPRESSION_XBOX_ADPCM && samples_size % (ADPCM_BLOCK_BYTES * channels)) ||
 					(compression == SOUND_COMPRESSION_NONE && samples_size % (2 * channels)))
 				{
@@ -769,34 +769,34 @@ static struct mod_sound *mod_sound_new(
 					}
 					permutation->samples.address = xbox_address(made);
 				}
-				permutation->samples.size = (long)encoded_bytes;
+				permutation->samples.size = (int32_t)encoded_bytes;
 				permutation->samples.file_offset = 0;
 				permutation->compression = made_compression;
 				permutation->sample_buffer_size = 0;
 				sound->kept_bytes += encoded_bytes;
 				cursor += samples_size;
 				/* (the mouth and subtitle data stay in the file kept) */
-				permutation->mouth_data.size = (long)mouth_size;
+				permutation->mouth_data.size = (int32_t)mouth_size;
 				permutation->mouth_data.address = mouth_size ? xbox_address(file + cursor) : XBOX_NULL;
 				cursor += mouth_size;
-				permutation->subtitle_data.size = (long)subtitle_size;
+				permutation->subtitle_data.size = (int32_t)subtitle_size;
 				permutation->subtitle_data.address = subtitle_size ? xbox_address(file + cursor) : XBOX_NULL;
 				cursor += subtitle_size;
 				/* the sound cache's (xbox_sound_cache.c: block, address, tag) */
 				permutation->unknown0 = NONE;
 				permutation->unknown1 = 0;
-				permutation->unknown2 = (unsigned long)tag_index;
-				permutation->unknown3 = (unsigned long)tag_index;
+				permutation->unknown2 = (uint32_t)tag_index;
+				permutation->unknown3 = (uint32_t)tag_index;
 			}
 
 			/* a map's build's gains, and the longest the range plays: a
 			permutation, or a chain of them that must end */
-			for (permutation_index = 0; permutation_index < (unsigned long)range->actual_permutation_count; permutation_index++)
+			for (permutation_index = 0; permutation_index < (uint32_t)range->actual_permutation_count; permutation_index++)
 			{
 				struct sound_permutation *first = &permutations[permutation_index];
 				short link = first->next_permutation_index;
 				real length = lengths[permutation_index];
-				unsigned long steps = 0;
+				uint32_t steps = 0;
 
 				if (first->gain == 0.f)
 					first->gain = 1.f;
@@ -831,12 +831,12 @@ static struct mod_sound *mod_sound_new(
 		goto refused;
 	}
 
-	definition->longest_permutation_length = (long)longest;
+	definition->longest_permutation_length = (int32_t)longest;
 	/* (every permutation's: Xbox ADPCM stays, the rest is PCM now) */
 	definition->compression = definition->compression == SOUND_COMPRESSION_XBOX_ADPCM ?
 		SOUND_COMPRESSION_XBOX_ADPCM : SOUND_COMPRESSION_NONE;
 	definition->sample_rate = encoded_rate == 44100 ? 1 : 0;
-	definition->pitch_ranges.count = (long)range_count;
+	definition->pitch_ranges.count = (int32_t)range_count;
 	definition->pitch_ranges.address = xbox_address(sound->ranges);
 	sound->file = file;
 	sound->file_size = file_size;
@@ -873,7 +873,7 @@ static void sounds_let_go(
 	{
 		struct mod_sound *sound = *reference;
 		boolean in_use = FALSE;
-		long index;
+		int32_t index;
 
 		if (!all)
 		{
@@ -883,7 +883,7 @@ static void sounds_let_go(
 			in_use = override->sound == sound;
 			for (index = 0; !in_use && index < sound->permutation_count; index++)
 			{
-				in_use = (long)sound->permutations[index].unknown0 != NONE;
+				in_use = (int32_t)sound->permutations[index].unknown0 != NONE;
 			}
 		}
 		if (in_use)
@@ -903,9 +903,9 @@ static void sounds_let_go(
 
 /* the override of the sound tag `tag_index` */
 static struct mod_sound_override *override_get(
-	long tag_index)
+	int32_t tag_index)
 {
-	long absolute_index = DATUM_INDEX_TO_ABSOLUTE_INDEX(tag_index);
+	int32_t absolute_index = DATUM_INDEX_TO_ABSOLUTE_INDEX(tag_index);
 
 	return absolute_index >= 0 && absolute_index < mod_sounds_globals.override_count ?
 		&mod_sounds_globals.overrides[absolute_index] : NULL;
@@ -917,8 +917,8 @@ static boolean overrides_new(
 	void)
 {
 	struct tag_iterator iterator;
-	long tag_index;
-	long count = 0;
+	int32_t tag_index;
+	int32_t count = 0;
 
 	if (mod_sounds_globals.overrides)
 	{
@@ -941,17 +941,17 @@ static boolean overrides_new(
 
 /* ---------- public code */
 
-long mod_sounds_update(
+int32_t mod_sounds_update(
 	boolean remove_all,
 	boolean at_load)
 {
 	struct tag_iterator iterator;
-	long tag_index;
+	int32_t tag_index;
 	struct mod_sound *made = NULL;
-	long loaded_count = 0;
-	long removed_count = 0;
-	long refused_count = 0;
-	long played_count = 0;
+	int32_t loaded_count = 0;
+	int32_t removed_count = 0;
+	int32_t refused_count = 0;
+	int32_t played_count = 0;
 	boolean stopped = FALSE;
 
 	if (!mods_map_loaded() || !overrides_new())
@@ -964,9 +964,9 @@ long mod_sounds_update(
 	while ((tag_index = tag_iterator_next(&iterator)) != NONE)
 	{
 		struct mod_sound_override *override = override_get(tag_index);
-		long file_index = remove_all ? NONE : mods_tag_file_find(tag_index, TAG_FILE_EXTENSION);
+		int32_t file_index = remove_all ? NONE : mods_tag_file_find(tag_index, TAG_FILE_EXTENSION);
 		byte *file = NULL;
-		unsigned long file_size = 0;
+		uint32_t file_size = 0;
 		char const *reason = NULL;
 
 		if (!override)
@@ -1071,11 +1071,11 @@ long mod_sounds_update(
 	}
 	if (!at_load || loaded_count || refused_count)
 	{
-		error(_error_silent, "mods: %ld sounds from their files (%ld new), %ld given back, %ld left out",
+		error(_error_silent, "mods: %d sounds from their files (%d new), %d given back, %d left out",
 			played_count, loaded_count, removed_count, refused_count);
 		if (!at_load && mods_say())
 		{
-			console_printf(FALSE, "mods: %ld sounds from their files (%ld new), %ld given back, %ld left out",
+			console_printf(FALSE, "mods: %d sounds from their files (%d new), %d given back, %d left out",
 				played_count, loaded_count, removed_count, refused_count);
 		}
 	}

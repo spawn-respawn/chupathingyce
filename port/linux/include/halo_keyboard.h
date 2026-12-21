@@ -12,6 +12,7 @@ of its own (games/halo/gameplay/player_control.c).
 
 #ifndef HALO_KEYBOARD_H
 #define HALO_KEYBOARD_H
+#include <stdint.h>
 
 enum halo_keyboard_action
 {
@@ -57,12 +58,12 @@ enum halo_keyboard_action
 /* the actions the keyboard and mouse hold for the player on the controller
 (a bit for each halo_keyboard_action): theirs is the first's; none while a
 menu or the console is up */
-unsigned long halo_keyboard_actions(short controller_index);
+uint32_t halo_keyboard_actions(short controller_index);
 
 /* the letter keys (A to Z) down while the menus have the keyboard, bit 0
 for A to bit 25 for Z: none while the console, text chat, the Guide or a
 text box takes it (the main menu's Konami code, menu_functions.c) */
-unsigned long halo_keyboard_menu_letters(void);
+uint32_t halo_keyboard_menu_letters(void);
 
 /* whether an action has a key or button bound to it */
 int halo_keyboard_action_bound(int action);
@@ -72,7 +73,7 @@ controller's buttons (the keyboard or mouse used last, unless
 input.keyboard_prompts is false: platform_prompt_scheme), and the key of an action as the menus name it ("E", "Space", "Mouse
 Left"): 0 for one with none (xinput_sdl.c) */
 int halo_keyboard_prompts(void);
-int halo_keyboard_action_shown(int action, char *shown, unsigned long size);
+int halo_keyboard_action_shown(int action, char *shown, uint32_t size);
 
 /* Forge's monitor's keys (port/linux/game/forge.c): config.toml's
 controls.forge_*, each up to two keys, mouse buttons or wheel turns named as
@@ -102,8 +103,8 @@ enum halo_forge_key
 
 /* the Forge keys held (a bit for each halo_forge_key), and a key's first
 binding as the prompts show it ("Mouse Left", "E"; 0 for none) */
-unsigned long halo_forge_keys(void);
-int halo_forge_key_shown(int key, char *shown, unsigned long size);
+uint32_t halo_forge_keys(void);
+int halo_forge_key_shown(int key, char *shown, uint32_t size);
 
 /* text chat's line is being typed, or its log is open (chat.c): the
 keyboard's keys go to it alone, as with the console (none drives the

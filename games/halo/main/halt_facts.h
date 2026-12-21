@@ -15,6 +15,7 @@ the tests include it.
 
 #ifndef __HALT_FACTS_H
 #define __HALT_FACTS_H
+#include <stdint.h>
 
 enum
 {
@@ -51,7 +52,7 @@ void halt_facts_log_lines(struct halt_facts *facts, char const *text, int length
 /* a source file's place as the screen shows it: from its folder under the
 source tree ("c:\\halo\\SOURCE\\cseries\\errors.c" and line 97 as
 "cseries/errors.c:97"), else its file's name; "" for no file */
-void halt_facts_place(char *out, int size, char const *file, long line);
+void halt_facts_place(char *out, int size, char const *file, int32_t line);
 
 /* a map's name as the screen shows it: the loaded map's file name without
 its family ("bloodgulch@ce" as "bloodgulch") */

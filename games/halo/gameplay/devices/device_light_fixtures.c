@@ -66,7 +66,7 @@ void light_fixtures_dispose_from_old_map(
 }
 
 void light_fixture_place(
-	long object_index,
+	int32_t object_index,
 	struct scenario_light_fixture_datum *scenario_light_fixture)
 {
 	struct light_fixture_datum *light_fixture = light_fixture_get(object_index);
@@ -82,7 +82,7 @@ void light_fixture_place(
 }
 
 boolean light_fixture_new(
-	long object_index)
+	int32_t object_index)
 {
 	struct light_fixture_datum *light_fixture = light_fixture_get(object_index);
 
@@ -91,13 +91,13 @@ boolean light_fixture_new(
 }
 
 void light_fixture_delete(
-	long object_index)
+	int32_t object_index)
 {
 	return;
 }
 
 boolean light_fixture_update(
-	long object_index)
+	int32_t object_index)
 {
 	struct light_fixture_datum *light_fixture = light_fixture_get(object_index);
 

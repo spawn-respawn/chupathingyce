@@ -22,16 +22,16 @@ int config_boolean(char const *name);
 
 static struct human_contact
 {
-    long player_index, unit_index, since, last_tick;
+    int32_t player_index, unit_index, since, last_tick;
 } human_contacts[MAXIMUM_NUMBER_OF_LOCAL_PLAYERS][HALO_PORT_MAXIMUM_NETWORK_PLAYERS];
 static struct human_reporter
 {
-    long player_index, unit_index, team_index;
+    int32_t player_index, unit_index, team_index;
 } human_reporters[MAXIMUM_NUMBER_OF_LOCAL_PLAYERS];
 static struct human_alert
 {
     boolean valid;
-    long player_index, unit_index, team_index, time;
+    int32_t player_index, unit_index, team_index, time;
     real_point3d origin, point;
 } human_alerts[MAXIMUM_NUMBER_OF_LOCAL_PLAYERS];
 
@@ -49,7 +49,7 @@ static boolean human_callouts_enabled(void)
 }
 
 static boolean human_target_visible(struct observer_result const *camera,
-    long observer_unit, long target_unit, real_point3d *point)
+    int32_t observer_unit, int32_t target_unit, real_point3d *point)
 {
     struct unit_datum const *target = unit_try_and_get(target_unit);
     real_vector3d delta;
@@ -80,7 +80,7 @@ static boolean human_target_visible(struct observer_result const *camera,
 void human_callouts_update(void)
 {
     short local_index;
-    long now = game_time_get();
+    int32_t now = game_time_get();
 
     if (!human_callouts_enabled())
     {
@@ -91,7 +91,7 @@ void human_callouts_update(void)
        Invisible, camouflaged and out-of-cone targets never reach the LOS test. */
     for (local_index = 0; local_index < MAXIMUM_NUMBER_OF_LOCAL_PLAYERS; local_index++)
     {
-        long reporter_index = local_player_get_player_index(local_index);
+        int32_t reporter_index = local_player_get_player_index(local_index);
         struct player_datum const *reporter = reporter_index != NONE ? player_try_and_get(reporter_index) : NULL;
         struct unit_datum const *unit = reporter && reporter->unit_index != NONE ? unit_try_and_get(reporter->unit_index) : NULL;
         struct human_reporter *previous = &human_reporters[local_index];
@@ -126,7 +126,7 @@ void human_callouts_update(void)
         while (examined++ < HALO_PORT_MAXIMUM_NETWORK_PLAYERS &&
             (enemy = (struct player_datum *)data_iterator_next(&iterator)) != NULL)
         {
-            long absolute_index = DATUM_INDEX_TO_ABSOLUTE_INDEX(iterator.datum_index);
+            int32_t absolute_index = DATUM_INDEX_TO_ABSOLUTE_INDEX(iterator.datum_index);
             struct human_contact *contact;
             real_point3d point;
             boolean visible;
@@ -155,7 +155,7 @@ void human_callouts_update(void)
     }
 }
 
-void human_callouts_damage(long unit_index, long enemy_player_index, real_vector3d const *incoming)
+void human_callouts_damage(int32_t unit_index, int32_t enemy_player_index, real_vector3d const *incoming)
 {
     struct unit_datum const *unit;
     struct player_datum const *reporter;
@@ -192,9 +192,9 @@ void human_callouts_damage(long unit_index, long enemy_player_index, real_vector
     point_from_line3d(&alert->origin, &bearing, 8.f, &alert->point);
 }
 
-boolean human_callouts_nearest_alert(long team_index, real_point3d const *from, real_point3d *point)
+boolean human_callouts_nearest_alert(int32_t team_index, real_point3d const *from, real_point3d *point)
 {
-    long now = game_time_get();
+    int32_t now = game_time_get();
     short local_index;
     real best_distance = HUMAN_ALERT_RANGE;
     boolean found = FALSE;

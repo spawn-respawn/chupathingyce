@@ -15,13 +15,14 @@ Settings are named "section.key", as in the file: "display.vsync".
 
 #ifndef PORT_CONFIG_H
 #define PORT_CONFIG_H
+#include <stdint.h>
 
 #include <stddef.h>
 
 int config_boolean(const char *name);
 /* whether config.toml has been read (the settings above read it first) */
 int config_loaded_yet(void);
-long config_integer(const char *name);
+int32_t config_integer(const char *name);
 double config_real(const char *name);
 /* never NULL; "" when unset */
 const char *config_string(const char *name);
@@ -83,7 +84,7 @@ void config_metal_ask_answer(int use_opengl);
 #endif
 /* how many times config_write has changed a setting: what keeps one reads
 it again when this moves */
-unsigned long config_changes(void);
+uint32_t config_changes(void);
 /* (the tests') the first setting or environment variable named twice: 1
 and its name, else 0 */
 int config_duplicate_setting(char *name, size_t size);

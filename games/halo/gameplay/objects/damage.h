@@ -6,6 +6,7 @@ header included in hcex build.
 
 #ifndef __DAMAGE_H
 #define __DAMAGE_H
+#include <stdint.h>
 #pragma once
 
 /* ---------- headers */
@@ -46,10 +47,10 @@ enum
 
 struct damage_data
 {
-	long definition_index;
-	unsigned long flags;
-	long owner_player_index;
-	long owner_object_index;
+	int32_t definition_index;
+	uint32_t flags;
+	int32_t owner_player_index;
+	int32_t owner_object_index;
 	short owner_team_index;
 	struct location location;
 	real_point3d origin;
@@ -80,44 +81,44 @@ struct damage_network_state
 /* ---------- prototypes/DAMAGE.C */
 
 void damage_initialize(void);
-void damage_set_network_state(long object_index, struct damage_network_state const *state);
-void damage_get_network_state(long object_index, struct damage_network_state *state);
+void damage_set_network_state(int32_t object_index, struct damage_network_state const *state);
+void damage_get_network_state(int32_t object_index, struct damage_network_state *state);
 void damage_dispose(void);
 void damage_initialize_for_new_map(void);
 void damage_dispose_from_old_map(void);
 void damage_render_debug(void);
 void render_debug_object_damage(
 	void);
-void object_initialize_vitality(long object_index, real *custom_body_vitality, real *custom_shield_vitality);
-void object_can_take_damage(long object_list_index);
-void object_cannot_take_damage(long object_list_index);
-void object_set_ranged_attack_inhibited(long object_index, boolean inhibited);
-void object_set_melee_attack_inhibited(long object_index, boolean inhibited);
-real object_get_actual_body_vitality(long object_index, boolean ignore_difficulty);
-real object_get_actual_shield_vitality(long object_index, boolean ignore_difficulty);
-real object_get_maximum_body_vitality(long object_index, boolean ignore_difficulty);
-real object_get_maximum_shield_vitality(long object_index, boolean ignore_difficulty);
+void object_initialize_vitality(int32_t object_index, real *custom_body_vitality, real *custom_shield_vitality);
+void object_can_take_damage(int32_t object_list_index);
+void object_cannot_take_damage(int32_t object_list_index);
+void object_set_ranged_attack_inhibited(int32_t object_index, boolean inhibited);
+void object_set_melee_attack_inhibited(int32_t object_index, boolean inhibited);
+real object_get_actual_body_vitality(int32_t object_index, boolean ignore_difficulty);
+real object_get_actual_shield_vitality(int32_t object_index, boolean ignore_difficulty);
+real object_get_maximum_body_vitality(int32_t object_index, boolean ignore_difficulty);
+real object_get_maximum_shield_vitality(int32_t object_index, boolean ignore_difficulty);
 
 void object_damage_update(
-	long object_index);
+	int32_t object_index);
 void object_destroy(
-	long object_index);
-void damage_data_new(struct damage_data *damage_data, long definition_index);
-boolean object_restore_body(long object_index);
-boolean object_double_charge_shield(long object_index);
+	int32_t object_index);
+void damage_data_new(struct damage_data *damage_data, int32_t definition_index);
+boolean object_restore_body(int32_t object_index);
+boolean object_double_charge_shield(int32_t object_index);
 
 void object_deplete_shield(
-	long object_index);
+	int32_t object_index);
 
 void object_deplete_body(
-	long object_index);
+	int32_t object_index);
 void area_of_effect_cause_damage(
 	struct damage_data *damage,
-	long unused_object_index);
+	int32_t unused_object_index);
 
 void object_cause_damage(
 	struct damage_data *damage,
-	long object_index,
+	int32_t object_index,
 	short node_index,
 	short region_index,
 	short material_index,

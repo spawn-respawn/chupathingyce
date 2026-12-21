@@ -1,5 +1,5 @@
 #include "harness.h"
-typedef unsigned long DWORD;
+typedef uint32_t DWORD;
 typedef void *LPDIRECTSOUNDSTREAM;
 #define CALLBACK
 struct sound_permutation { int unused; };
@@ -15,7 +15,7 @@ static struct sound_channel *channel_get(short index) { CHECK(index==0,"one chan
 static void dsound_channel_fill(short index) {
  (void)index; if (channel.playing_permutation) { refills++; channel.packet_count++; }
 }
-static void CALLBACK dsound_channel_callback(void *, void *, unsigned long);
+static void CALLBACK dsound_channel_callback(void *, void *, uint32_t);
 /* the SDL backend's flush: an already mixed head completes as SUCCESS, the rest as FLUSHED, synchronously */
 static void DirectSoundStopStream(LPDIRECTSOUNDSTREAM stream) {
  boolean first=TRUE; (void)stream; stops++;

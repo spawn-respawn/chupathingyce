@@ -13,6 +13,7 @@ SPDX-License-Identifier: GPL-3.0-or-later
 
 #ifndef STUBBS_HORDE_H
 #define STUBBS_HORDE_H
+#include <stdint.h>
 
 /* (HALO_CONSOLE_NO_STUBBS: which build has Stubbs mode, read here so
 every unit sees the same side of the switch) */
@@ -28,36 +29,36 @@ void stubbs_horde_update(void);
 
 /* a player's action key (players.c, before Halo's own uses of it): TRUE
 when it ate, or is eating, a human's brains and Halo's action is skipped */
-boolean stubbs_horde_player_action(long player_index);
+boolean stubbs_horde_player_action(int32_t player_index);
 
 /* a unit's lethal damage (units.c's unit_damage_aftermath): a human killed
 by Stubbs or a zombie is marked to rise */
-void stubbs_horde_unit_damaged_to_death(long unit_index, struct damage_data const *damage_data);
+void stubbs_horde_unit_damaged_to_death(int32_t unit_index, struct damage_data const *damage_data);
 
 /* the script function (unit_finishing_move <unit>): the unit eats the
 brains of a human in reach if it can; TRUE when it started */
-boolean stubbs_horde_unit_finishing_move(long unit_index);
+boolean stubbs_horde_unit_finishing_move(int32_t unit_index);
 
 /* the script function (ai_set_resurrection_group <ai>): where new zombies
 go (an encounter, or a squad of one); NONE for the map's own choice */
-void stubbs_horde_set_resurrection_group(long ai_reference);
+void stubbs_horde_set_resurrection_group(int32_t ai_reference);
 
 /* whether a unit is one of Stubbs's zombies (risen here) */
-boolean stubbs_horde_unit_is_zombie(long unit_index);
+boolean stubbs_horde_unit_is_zombie(int32_t unit_index);
 
 /* the map's actor variant for a unit of this kind (the palette entry whose
 variant is of the unit's definition): NONE for none. ai_attach uses it
 for a Stubbs squad that names no variant of its own */
-long stubbs_horde_palette_variant_for_unit(long unit_index);
+int32_t stubbs_horde_palette_variant_for_unit(int32_t unit_index);
 
 #else
 static __inline void stubbs_horde_update(void) { }
-static __inline boolean stubbs_horde_player_action(long player_index) { (void)player_index; return FALSE; }
-static __inline void stubbs_horde_unit_damaged_to_death(long unit_index, struct damage_data const *damage_data) { (void)unit_index; (void)damage_data; }
-static __inline boolean stubbs_horde_unit_finishing_move(long unit_index) { (void)unit_index; return FALSE; }
-static __inline void stubbs_horde_set_resurrection_group(long ai_reference) { (void)ai_reference; }
-static __inline boolean stubbs_horde_unit_is_zombie(long unit_index) { (void)unit_index; return FALSE; }
-static __inline long stubbs_horde_palette_variant_for_unit(long unit_index) { (void)unit_index; return NONE; }
+static __inline boolean stubbs_horde_player_action(int32_t player_index) { (void)player_index; return FALSE; }
+static __inline void stubbs_horde_unit_damaged_to_death(int32_t unit_index, struct damage_data const *damage_data) { (void)unit_index; (void)damage_data; }
+static __inline boolean stubbs_horde_unit_finishing_move(int32_t unit_index) { (void)unit_index; return FALSE; }
+static __inline void stubbs_horde_set_resurrection_group(int32_t ai_reference) { (void)ai_reference; }
+static __inline boolean stubbs_horde_unit_is_zombie(int32_t unit_index) { (void)unit_index; return FALSE; }
+static __inline int32_t stubbs_horde_palette_variant_for_unit(int32_t unit_index) { (void)unit_index; return NONE; }
 #endif
 
 #endif

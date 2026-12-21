@@ -26,36 +26,36 @@ SPDX-License-Identifier: GPL-3.0-or-later
 struct object_datum { struct { short type; } object; };
 enum { OBJECTS = 700, CLUSTERS = 24 };
 static struct object_datum objects[OBJECTS];
-#define OBJECT_INDEX(i) ((long)((((i) * 5 + 3) & 0x7FFF) << 16) | (i))
+#define OBJECT_INDEX(i) ((int32_t)((((i) * 5 + 3) & 0x7FFF) << 16) | (i))
 #define object_get(object_index) (&objects[DATUM_INDEX_TO_ABSOLUTE_INDEX(object_index)])
 
 /* the clusters' lists, and their changes as the cluster partition counts them */
-static long world[CLUSTERS][OBJECTS], world_counts[CLUSTERS];
-static unsigned long world_changes[CLUSTERS];
-static long cluster_get_first_collideable_object(long *reference, short cluster)
+static int32_t world[CLUSTERS][OBJECTS], world_counts[CLUSTERS];
+static uint32_t world_changes[CLUSTERS];
+static int32_t cluster_get_first_collideable_object(int32_t *reference, short cluster)
 {
 	*reference = cluster * OBJECTS;
 	return world_counts[cluster] ? world[cluster][0] : NONE;
 }
-static long cluster_get_next_collideable_object(long *reference)
+static int32_t cluster_get_next_collideable_object(int32_t *reference)
 {
-	long cluster = *reference / OBJECTS, place = *reference % OBJECTS + 1;
+	int32_t cluster = *reference / OBJECTS, place = *reference % OBJECTS + 1;
 
 	*reference = cluster * OBJECTS + place;
 	return place < world_counts[cluster] ? world[cluster][place] : NONE;
 }
-static unsigned long cluster_port_collideable_object_changes(short cluster)
+static uint32_t cluster_port_collideable_object_changes(short cluster)
 {
 	return cluster >= 0 && cluster < CLUSTERS ? world_changes[cluster] : 0;
 }
 
 /* (object_bounds_cache.c's, replaced with the game state) */
-static long object_bounds_epoch = 1;
+static int32_t object_bounds_epoch = 1;
 
 #include "under_test.inc"
 
-static unsigned long seed = 12345;
-static unsigned long next_random(void)
+static uint32_t seed = 12345;
+static uint32_t next_random(void)
 {
 	seed = seed * 1103515245UL + 12345UL;
 	return (seed >> 8) & 0xFFFFFF;
@@ -70,8 +70,8 @@ static short const types[] = { _object_type_biped, _object_type_vehicle, _object
 that changed counts a change, as a reconnect or disconnect does */
 static void place(boolean counted)
 {
-	static long before[CLUSTERS][OBJECTS], before_counts[CLUSTERS];
-	long index;
+	static int32_t before[CLUSTERS][OBJECTS], before_counts[CLUSTERS];
+	int32_t index;
 	int cluster;
 
 	memcpy(before, world, sizeof(before));
@@ -86,22 +86,22 @@ static void place(boolean counted)
 		for (n = 0; n < count; n++)
 		{
 			int at = (first + n) % CLUSTERS;
-			long slot = (long)(next_random() % (unsigned long)(world_counts[at] + 1));
+			int32_t slot = (int32_t)(next_random() % (uint32_t)(world_counts[at] + 1));
 
-			memmove(&world[at][slot + 1], &world[at][slot], (size_t)(world_counts[at] - slot) * sizeof(long));
+			memmove(&world[at][slot + 1], &world[at][slot], (size_t)(world_counts[at] - slot) * sizeof(int32_t));
 			world[at][slot] = OBJECT_INDEX(index);
 			world_counts[at]++;
 		}
 	}
 	for (cluster = 0; counted && cluster < CLUSTERS; cluster++)
 		if (world_counts[cluster] != before_counts[cluster] ||
-			memcmp(world[cluster], before[cluster], (size_t)world_counts[cluster] * sizeof(long)))
+			memcmp(world[cluster], before[cluster], (size_t)world_counts[cluster] * sizeof(int32_t)))
 			world_changes[cluster]++;
 }
 
 static void populate(void)
 {
-	long index;
+	int32_t index;
 
 	for (index = 0; index < OBJECTS; index++)
 		objects[index].object.type = types[next_random() % NUMBEROF_TYPES];
@@ -110,10 +110,10 @@ static void populate(void)
 
 /* each cluster's list against its objects of the types asked for, bipeds not,
 in order: for `sets` sets of types in turn (a cluster keeps two lists) */
-static long listed;
+static int32_t listed;
 static boolean lists_match(int sets)
 {
-	static unsigned long const type_sets[] = {
+	static uint32_t const type_sets[] = {
 		FLAG(_collision_test_objects_scenery_bit) | FLAG(_collision_test_objects_machines_bit),
 		FLAG(_collision_test_objects_vehicles_bit) | FLAG(_collision_test_objects_scenery_bit) |
 			FLAG(_collision_test_objects_machines_bit),
@@ -123,12 +123,12 @@ static boolean lists_match(int sets)
 
 	for (set = 0; set < sets * 2; set++)
 	{
-		unsigned long flags = FLAG(_collision_test_objects_bit) | type_sets[set % sets];
+		uint32_t flags = FLAG(_collision_test_objects_bit) | type_sets[set % sets];
 
 		for (cluster = 0; cluster < CLUSTERS; cluster++)
 		{
-			long count = -1, expected = 0, at;
-			long const *list = object_bounds_cache_cluster_objects((short)cluster, flags, &count);
+			int32_t count = -1, expected = 0, at;
+			int32_t const *list = object_bounds_cache_cluster_objects((short)cluster, flags, &count);
 
 			CHECK(list, "no list for cluster %d", cluster);
 			for (at = 0; at < world_counts[cluster]; at++)
@@ -166,13 +166,13 @@ int main(int argc, char **argv)
 			CHECK(lists_match(round % 2 ? 2 : 3), "round %d: a cluster's list differs from its objects", round);
 			place(TRUE);
 		}
-		CHECK(listed > 3000, "only %ld objects listed: too few to compare", listed);
+		CHECK(listed > 3000, "only %d objects listed: too few to compare", listed);
 		return 0;
 	}
 	/* objects deleted, and their datums reused by objects of another type */
 	CASE("deleted")
 	{
-		long index;
+		int32_t index;
 
 		CHECK(lists_match(2), "before");
 		for (index = 0; index < OBJECTS; index += 7)
@@ -205,7 +205,7 @@ int main(int argc, char **argv)
 	/* no list for a vector that tests for bipeds, nor for a cluster out of range */
 	CASE("refused")
 	{
-		long count = 0;
+		int32_t count = 0;
 
 		CHECK(!object_bounds_cache_cluster_objects(0, FLAG(_collision_test_objects_bipeds_bit) |
 			FLAG(_collision_test_objects_scenery_bit), &count), "a list for a vector that tests for bipeds");

@@ -13,7 +13,7 @@
 
 #include "lighting_config.h"
 
-int needler_lighting_position(long index, real_point3d *position, real_vector3d *direction)
+int needler_lighting_position(int32_t index, real_point3d *position, real_vector3d *direction)
 {
 	struct weapon_datum *weapon;
 	struct unit_datum *unit;
@@ -63,7 +63,7 @@ void needler_lighting_forget(void)
 
 void needler_lighting_material(struct shader *shader, real_rgb_color *color)
 {
-	long index;
+	int32_t index;
 	if (!lighting_config_boolean("display.needler_lighting"))
 		return;
 	if (!needler_material_checked)
@@ -85,8 +85,8 @@ void needler_lighting_material(struct shader *shader, real_rgb_color *color)
    masks, blending and camouflage remain controlled by the stock shader. */
 void needler_lighting_transparent(struct shader *shader, struct pixel_shader_definition *pixel, int stages)
 {
-	long index;
-	unsigned long *output;
+	int32_t index;
+	uint32_t *output;
 	if (!lighting_config_boolean("display.needler_lighting") || stages < 1 || stages > 8)
 		return;
 	if (!needler_crystals_checked)

@@ -315,7 +315,7 @@ void hud_update(
 	void)
 {
 	short local_player_index;
-	long player_index;
+	int32_t player_index;
 
 	hud_update_weapon();
 	hud_update_unit();
@@ -339,8 +339,8 @@ void hud_update(
 	return;
 }
 
-static long get_object_icon_text_index(
-	long object_index)
+static int32_t get_object_icon_text_index(
+	int32_t object_index)
 {
 	if (object_index == NONE)
 		return NONE;
@@ -354,10 +354,10 @@ hud's icon text has that string, else HUD_STATE_TEXT_GENERIC_VEHICLE
 ("vehicle"), not "<missing string>": an MCC map's own vehicle can name one
 past the list (#1376). A retail map's vehicles all have theirs. */
 static short hud_vehicle_name_index(
-	long object_index)
+	int32_t object_index)
 {
-	long list_index = hud_globals->messaging.alternate_icon_text.index;
-	long text_index = get_object_icon_text_index(object_index);
+	int32_t list_index = hud_globals->messaging.alternate_icon_text.index;
+	int32_t text_index = get_object_icon_text_index(object_index);
 	struct string_list const *list;
 
 	if (text_index == NONE || list_index == NONE)
@@ -369,7 +369,7 @@ static short hud_vehicle_name_index(
 }
 
 static void hud_show_action_response(
-	long player_index)
+	int32_t player_index)
 {
 	struct player_datum *player = player_get(player_index);
 	short respawn_failure = players_get_respawn_failure();
@@ -524,7 +524,7 @@ static void hud_show_action_response(
 			struct icon_hud_element_definition const *icon = NULL;
 			struct weapon_definition *weapon_definition = weapon_definition_get(
 				weapon->definition_index);
-			long hud_interface_index =
+			int32_t hud_interface_index =
 				weapon_definition->weapon.interface_definition.hud_interface.index;
 
 			if (hud_interface_index != NONE)
@@ -567,7 +567,7 @@ static void hud_show_action_response(
 			struct icon_hud_element_definition const *icon = NULL;
 			struct weapon_definition *weapon_definition = weapon_definition_get(
 				weapon->definition_index);
-			long hud_interface_index =
+			int32_t hud_interface_index =
 				weapon_definition->weapon.interface_definition.hud_interface.index;
 
 			if (hud_interface_index != NONE)
@@ -656,7 +656,7 @@ static void hud_show_action_response(
 		}
 
 		{
-			long weapon_index = unit_inventory_get_weapon(
+			int32_t weapon_index = unit_inventory_get_weapon(
 				player->unit_index,
 				unit_get(player->unit_index)->unit.current_weapon_index);
 			struct unit_datum *unit = unit_get(player->unit_index);
@@ -687,7 +687,7 @@ static void hud_show_action_response(
 				{
 					short weapon_slot = unit->unit.current_weapon_index;
 					short weapon_count = unit_get_weapon_count(player->unit_index);
-					long candidate_weapon_index;
+					int32_t candidate_weapon_index;
 
 					do
 					{
@@ -721,7 +721,7 @@ static void hud_show_action_response(
 							candidate_weapon_index);
 						if (candidate_weapon != NULL)
 						{
-							long hud_interface_index = weapon_definition_get(
+							int32_t hud_interface_index = weapon_definition_get(
 								candidate_weapon->definition_index)->weapon.interface_definition.hud_interface.index;
 							struct icon_hud_element_definition const *icon = NULL;
 
@@ -765,9 +765,9 @@ static void hud_show_action_response(
 }
 
 wchar_t const *hud_get_item_string(
-	long string_index)
+	int32_t string_index)
 {
-	long string_list_index = hud_globals->messaging.hud_item_messages.index;
+	int32_t string_list_index = hud_globals->messaging.hud_item_messages.index;
 	wchar_t const *string = default_string;
 
 	if (string_list_index != NONE)
@@ -787,7 +787,7 @@ wchar_t const *hud_get_item_string(
 
 void hud_picked_up_grenade(
 	short local_player_index,
-	long grenade_definition_index)
+	int32_t grenade_definition_index)
 {
 	if (local_player_index != NONE)
 	{
@@ -803,7 +803,7 @@ void hud_picked_up_grenade(
 
 void hud_picked_up_ammunition(
 	short local_player_index,
-	long weapon_definition_index,
+	int32_t weapon_definition_index,
 	short ammunition_count)
 {
 	if (local_player_index != NONE)
@@ -820,7 +820,7 @@ void hud_picked_up_ammunition(
 
 void hud_picked_up_weapon(
 	short local_player_index,
-	long weapon_definition_index)
+	int32_t weapon_definition_index)
 {
 #ifdef HALO_GAME_BROWSER
 	/* port: Bomb's bomb is the map's oddball ball: no "odd ball" line */
@@ -841,7 +841,7 @@ void hud_picked_up_weapon(
 
 void hud_picked_up_powerup(
 	short local_player_index,
-	long powerup_definition_index)
+	int32_t powerup_definition_index)
 {
 	if (local_player_index != NONE)
 	{
@@ -861,9 +861,9 @@ static void temporary_hud_draw_reticle(
 {
 	real_point3d points[NUMBER_OF_TEMPORARY_HUD_RETICLE_POINTS];
 	real radius = tangent(angle * 0.5f) * 0.0625f;
-	long point_index;
-	long next_point_index;
-	long line_count;
+	int32_t point_index;
+	int32_t next_point_index;
+	int32_t line_count;
 	real_point3d *point;
 
 	angle = 0.0f;
@@ -952,7 +952,7 @@ void hud_autosave(
 }
 
 static void hud_draw_friendly_indicator(
-	long player_index)
+	int32_t player_index)
 {
 	struct player_datum const *player = player_get(player_index);
 	real_point3d head_position;
@@ -1019,19 +1019,19 @@ static void hud_draw_friendly_indicator(
 static void hud_draw_players(
 	void)
 {
-	long player_index = local_player_get_player_index(render.local_player_index);
-	long team_index = player_get(player_index)->team_index;
+	int32_t player_index = local_player_get_player_index(render.local_player_index);
+	int32_t team_index = player_get(player_index)->team_index;
 
 	if (player_index != NONE)
 	{
 		/* port: a session holds as many players as the build's network
 		tables (the Xbox's 16; more on the consoles' 32-player builds and on
 		the desktop) */
-		long teammate_indices[HALO_PORT_MAXIMUM_NETWORK_PLAYERS];
-		long teammate_count = 0;
+		int32_t teammate_indices[HALO_PORT_MAXIMUM_NETWORK_PLAYERS];
+		int32_t teammate_count = 0;
 		struct data_iterator iterator;
 		struct player_datum *player;
-		long teammate_index;
+		int32_t teammate_index;
 
 		data_iterator_new(&iterator, player_data);
 		while ((player = data_iterator_next(&iterator)) != NULL)
@@ -1042,7 +1042,7 @@ static void hud_draw_players(
 			{
 				/* port: never write past the buffer, whatever the player
 				data holds (the original had no bound, safe at 16 players) */
-				if (teammate_count < (long)NUMBEROF(teammate_indices))
+				if (teammate_count < (int32_t)NUMBEROF(teammate_indices))
 					teammate_indices[teammate_count++] = iterator.datum_index;
 			}
 		}
@@ -1074,7 +1074,7 @@ allies' if it shows only friends (game_engine_draw_object_in_motion_sensor). */
 /* the platform layer's (port/linux/src/port_config.c) */
 const char *config_string(const char *name);
 double config_real(const char *name);
-unsigned long config_changes(void);
+uint32_t config_changes(void);
 /* (port/linux/game/host_rules.c) */
 boolean host_rules_player_names(void);
 
@@ -1090,7 +1090,7 @@ static short hud_player_names_setting(
 	void)
 {
 	static short setting = NONE;
-	static unsigned long read_at = (unsigned long)-1;
+	static uint32_t read_at = (uint32_t)-1;
 
 	/* (read again when Settings changes it) */
 	if (read_at != config_changes())
@@ -1122,7 +1122,7 @@ static real hud_player_name_scale(
 	void)
 {
 	static real scale = 0.0f;
-	static unsigned long read_at = (unsigned long)-1;
+	static uint32_t read_at = (uint32_t)-1;
 
 	if (read_at != config_changes())
 	{
@@ -1136,11 +1136,11 @@ static real hud_player_name_scale(
 /* whether the view sees the unit's head: nothing between them but the unit,
 or what it rides in */
 static boolean hud_player_name_in_sight(
-	long unit_index,
+	int32_t unit_index,
 	real_point3d const *head_position)
 {
-	long player_index = local_player_get_player_index(render.local_player_index);
-	long ignore_index = player_index == NONE ? NONE : player_get(player_index)->unit_index;
+	int32_t player_index = local_player_get_player_index(render.local_player_index);
+	int32_t ignore_index = player_index == NONE ? NONE : player_get(player_index)->unit_index;
 	struct collision_result result;
 	real_vector3d vector;
 	boolean in_sight = TRUE;
@@ -1154,7 +1154,7 @@ static boolean hud_player_name_in_sight(
 	if (collision_test_vector(_collision_test_for_line_of_sight_flags, &render.camera.position, &vector,
 		ignore_index, &result))
 	{
-		long parent_index = unit_get(unit_index)->object.parent_object_index;
+		int32_t parent_index = unit_get(unit_index)->object.parent_object_index;
 
 		/* (an object: 3) */
 		in_sight = result.type == 3 &&
@@ -1177,19 +1177,19 @@ local player's view rather than at every frame drawn: in a 64-player match
 the names' rays and head markers were a tenth of the HUD's time */
 static struct
 {
-	long player_index;
-	long tick;
+	int32_t player_index;
+	int32_t tick;
 	boolean in_sight;
 } hud_player_name_sight[MAXIMUM_LOCAL_PLAYERS][HALO_PORT_MAXIMUM_NETWORK_PLAYERS];
 
 static boolean hud_player_name_in_sight_this_tick(
-	long player_index,
-	long unit_index,
+	int32_t player_index,
+	int32_t unit_index,
 	real_point3d const *head_position)
 {
-	long slot = player_index & 0xFFFF;
+	int32_t slot = player_index & 0xFFFF;
 	short view = render.local_player_index;
-	long tick = game_time_get();
+	int32_t tick = game_time_get();
 
 	if (slot >= HALO_PORT_MAXIMUM_NETWORK_PLAYERS || !VALID_INDEX(view, MAXIMUM_LOCAL_PLAYERS))
 		return hud_player_name_in_sight(unit_index, head_position);
@@ -1204,13 +1204,13 @@ static boolean hud_player_name_in_sight_this_tick(
 }
 
 static void hud_draw_player_name(
-	long player_index,
+	int32_t player_index,
 	boolean ally,
 	boolean indicator,
 	real enemy_range)
 {
 	struct player_datum const *player = player_get(player_index);
-	long font_index = hud_get_font_index();
+	int32_t font_index = hud_get_font_index();
 	real_point3d head_position;
 	real_point3d view_position;
 	real_point2d screen_position;
@@ -1318,11 +1318,11 @@ static void hud_draw_player_names(
 	void)
 {
 	short setting = hud_player_names_setting();
-	long player_index = local_player_get_player_index(render.local_player_index);
+	int32_t player_index = local_player_get_player_index(render.local_player_index);
 	struct data_iterator iterator;
 	struct player_datum *player;
 	boolean indicators;
-	long team_index;
+	int32_t team_index;
 	real enemy_range;
 
 	if (setting == _player_names_none || player_index == NONE)
@@ -1357,11 +1357,11 @@ static void hud_draw_player_names(
 static void temporary_hud_draw(
 	void)
 {
-	long player_index = local_player_get_player_index(render.local_player_index);
+	int32_t player_index = local_player_get_player_index(render.local_player_index);
 	struct player_datum *player;
 	struct unit_datum *unit;
-	long weapon_index;
-	long equipment_index;
+	int32_t weapon_index;
+	int32_t equipment_index;
 
 	if (player_index == NONE)
 		return;
@@ -1500,7 +1500,7 @@ static void temporary_hud_draw(
 void hud_draw_screen(
 	void)
 {
-	long player_index = local_player_get_player_index(render.local_player_index);
+	int32_t player_index = local_player_get_player_index(render.local_player_index);
 	director_perspective perspective = director_get_perspective(render.local_player_index);
 
 	rasterizer_hud_begin();

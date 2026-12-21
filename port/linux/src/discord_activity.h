@@ -12,6 +12,7 @@ build anywhere (port/linux/tests/discord_activity_test.c).
 
 #ifndef DISCORD_ACTIVITY_H
 #define DISCORD_ACTIVITY_H
+#include <stdint.h>
 
 /* discord.presence */
 enum
@@ -112,7 +113,7 @@ other) and "Free at chupathingy.org" as the large picture's hover text;
 otherwise the project's buttons (and that hover text only where there
 would be none). DISCORD_PRESENCE_OFF clears the
 activity. */
-int discord_activity_json(char *json, int size, unsigned long nonce, unsigned long process_id,
+int discord_activity_json(char *json, int size, uint32_t nonce, uint32_t process_id,
 	const struct discord_activity_game *game, const struct discord_activity_options *options, const char *party,
 	const char *join_secret);
 
@@ -129,11 +130,11 @@ int discord_activity_joinable(const char *text);
 
 /* the SUBSCRIBE command for one of Discord's events ("ACTIVITY_JOIN") into
 json: its length, or -1 */
-int discord_activity_subscribe_json(char *json, int size, unsigned long nonce, const char *event);
+int discord_activity_subscribe_json(char *json, int size, uint32_t nonce, const char *event);
 
 /* the SEND_ACTIVITY_JOIN_INVITE command, accepting the Ask to Join of the
 user (digits) into json: its length, or -1 */
-int discord_activity_accept_json(char *json, int size, unsigned long nonce, const char *user_id);
+int discord_activity_accept_json(char *json, int size, uint32_t nonce, const char *user_id);
 
 /* what a frame from Discord (its JSON) tells: DISCORD_EVENT_JOIN with a
 joinable invite, DISCORD_EVENT_JOIN_REQUEST with the user's id, into value

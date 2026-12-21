@@ -31,7 +31,7 @@ NEGATIVE_CONTROLS = {
 
 def generated(fault=None):
     source = read("games/halo/gameplay/player_control.c")
-    code = "static unsigned long player_control_skip_up_reverts;\n"
+    code = "static uint32_t player_control_skip_up_reverts;\n"
     for name in FUNCTIONS:
         text = function(source, name)
         if fault and NEGATIVE_CONTROLS[fault][0] == name:

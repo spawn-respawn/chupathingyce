@@ -16,6 +16,7 @@ read them the same. Times are Unix seconds.
 
 #ifndef IDENTITY_H
 #define IDENTITY_H
+#include <stdint.h>
 
 enum
 {
@@ -114,7 +115,7 @@ enum
 
 struct identity_issuer
 {
-	unsigned long valid_from, valid_until;
+	uint32_t valid_from, valid_until;
 	unsigned char public_key[IDENTITY_KEY_SIZE];
 	unsigned char key_id[IDENTITY_KEY_ID_SIZE];
 };
@@ -122,7 +123,7 @@ struct identity_issuer
 struct identity_device
 {
 	int platform, flags;
-	unsigned long issued, expires, capabilities;
+	uint32_t issued, expires, capabilities;
 	unsigned char serial[8];
 	unsigned char issuer[IDENTITY_KEY_ID_SIZE];
 	unsigned char account[IDENTITY_ID_SIZE];
@@ -135,7 +136,7 @@ struct identity_device
 
 struct identity_revoked
 {
-	unsigned long serial, issued, next_update;
+	uint32_t serial, issued, next_update;
 	unsigned char issuer[IDENTITY_KEY_ID_SIZE];
 	int count;
 	/* (the sorted device IDs, inside the parsed data) */
@@ -162,7 +163,7 @@ int identity_parse_issuer(const unsigned char *data, int size, struct identity_i
 /* signed by one of the root keys (count of them; an all-zero one is none)
 and in date */
 int identity_check_issuer(const unsigned char *data, int size, const unsigned char (*roots)[IDENTITY_KEY_SIZE],
-	int root_count, unsigned long now, struct identity_issuer *issuer);
+	int root_count, uint32_t now, struct identity_issuer *issuer);
 /* whether an issuer certificate is well-formed and signed by that one root
 key (not all zero), whatever its dates: which network it belongs to
 (networks.c) */
@@ -172,7 +173,7 @@ int identity_key_weak(const unsigned char *public_key);
 int identity_parse_device(const unsigned char *data, int size, struct identity_device *device);
 /* signed by that (checked) issuer, issued in its time and in date */
 int identity_check_device(const unsigned char *data, int size, const struct identity_issuer *issuer,
-	unsigned long now, struct identity_device *device);
+	uint32_t now, struct identity_device *device);
 int identity_parse_revoked(const unsigned char *data, int size, struct identity_revoked *revoked);
 int identity_check_revoked(const unsigned char *data, int size, const struct identity_issuer *issuer,
 	struct identity_revoked *revoked);
@@ -189,7 +190,7 @@ well-formed: the keys aren't made yet), the device certificate signed by
 the issuer, naming this device's key, and in date */
 int identity_accept(const unsigned char *certificate, int certificate_size, const unsigned char *issuer_data,
 	int issuer_size, const unsigned char (*roots)[IDENTITY_KEY_SIZE], int root_count,
-	const unsigned char *own_key, unsigned long now, struct identity_device *device);
+	const unsigned char *own_key, uint32_t now, struct identity_device *device);
 
 /* ---------- what a device signs: its label, the audience (a byte of
 length, then the site's host), then the fields. The message's size in out
@@ -252,11 +253,11 @@ int identity_confirm_body(char *out, int size, const char *poll_token, const uns
 int identity_nonce_answer(const char *json, char *nonce_hex, unsigned char *nonce);
 int identity_certificate_answer(const char *json, unsigned char *certificate, int *certificate_size,
 	unsigned char *issuer, int *issuer_size);
-int identity_token_answer(const char *json, char *token, int size, unsigned long *lifetime);
+int identity_token_answer(const char *json, char *token, int size, uint32_t *lifetime);
 /* /v1/identity/device/start's: the code nonce (16 bytes), the poll token,
 how often to poll and how long the code lives (seconds) */
-int identity_start_answer(const char *json, unsigned char *code_nonce, char *poll_token, unsigned long *interval,
-	unsigned long *lifetime);
+int identity_start_answer(const char *json, unsigned char *code_nonce, char *poll_token, uint32_t *interval,
+	uint32_t *lifetime);
 
 /* ---------- when to ask (browser.c's thread keeps the state) */
 
@@ -308,39 +309,39 @@ struct identity_state
 {
 	/* (a certificate, maybe expired: it refreshes, never enrolls again) */
 	int has_certificate;
-	unsigned long issued, expires, refresh_at;
+	uint32_t issued, expires, refresh_at;
 	int off;
 	int must_enroll;
 	/* nothing asked of the identity paths before this */
-	unsigned long wait_until;
+	uint32_t wait_until;
 	int failures, busy_failures, day_tries;
 	/* (a new device key made once this run for another copy's) */
 	int new_key_made;
 	/* (an unknown copy, waiting for a confirmed game or report) */
 	int waiting_for_game;
 	char token[IDENTITY_TOKEN_SIZE];
-	unsigned long token_until;
+	uint32_t token_until;
 	/* tokens not sent before this (a site that wants the key) */
-	unsigned long tokens_off_until;
+	uint32_t tokens_off_until;
 	/* signed out by its player (stage B): nothing goes to the site as the
 	account, the key neither, until it signs in again by code */
 	int signed_out;
 };
 
 /* the step due now (the player key's file there or not) */
-int identity_due(const struct identity_state *state, int has_player_key, unsigned long now);
+int identity_due(const struct identity_state *state, int has_player_key, uint32_t now);
 /* a certificate taken (identity_accept's device; an expired saved one too),
 refreshed refresh_after seconds from now (the site's answer; 0: at half
 its life) */
 void identity_have_certificate(struct identity_state *state, const struct identity_device *device,
-	unsigned long refresh_after, unsigned long now);
+	uint32_t refresh_after, uint32_t now);
 /* how an identity path answered (status 0: none), and the state updated */
-int identity_answered(struct identity_state *state, int status, const char *response, unsigned long now);
+int identity_answered(struct identity_state *state, int status, const char *response, uint32_t now);
 /* a token to send now, copied to token: 1; 0 to send the key */
-int identity_token(const struct identity_state *state, unsigned long now, char *token, int size);
+int identity_token(const struct identity_state *state, uint32_t now, char *token, int size);
 /* whether to ask for a token now (a certificate, and no token in date) */
-int identity_token_due(const struct identity_state *state, unsigned long now);
-void identity_set_token(struct identity_state *state, const char *token, unsigned long lifetime, unsigned long now);
+int identity_token_due(const struct identity_state *state, uint32_t now);
+void identity_set_token(struct identity_state *state, const char *token, uint32_t lifetime, uint32_t now);
 /* what to do after a request sent with the token was answered status */
 enum
 {
@@ -353,7 +354,7 @@ enum
 	be had, the site may not speak identity, and the key goes */
 	IDENTITY_SENT_UNKNOWN_TOKEN,
 };
-int identity_token_sent(struct identity_state *state, int status, const char *response, unsigned long now);
+int identity_token_sent(struct identity_state *state, int status, const char *response, uint32_t now);
 /* more than one account on a copy (docs/delta/link.md, Devices): each Halo
 profile that signs in to its own account has a device key of its own,
 delta_device_<n>.key and .cert (n from 1); delta_accounts.txt in the save
@@ -366,9 +367,9 @@ void identity_slot_files(int slot, char *key_name, char *cert_name, int size);
 
 /* whether a request may go with the player key now (stage C): only with no
 certificate and not signed out, or to a site that doesn't speak identity */
-int identity_key_allowed(const struct identity_state *state, unsigned long now);
+int identity_key_allowed(const struct identity_state *state, uint32_t now);
 /* a game or report of the player's confirmed: an unknown copy asks again soon */
-void identity_confirmed(struct identity_state *state, unsigned long now);
+void identity_confirmed(struct identity_state *state, uint32_t now);
 
 /* ---------- proofs in games (Delta Peer's identity capability; docs/delta/peer.md,
 "Verified names") */
@@ -412,11 +413,11 @@ certificate's serial, the flags (DELTA_WIRE_IDENTITY_BOUND), the time (4,
 little-endian), the name's length and it. Its size, or -1 for a field out
 of its range */
 int identity_proof_message(const unsigned char *nonce, const char *binding, int binding_length, int machine_index,
-	int local_player, const unsigned char *serial, int flags, unsigned long time, const char *tag, int tag_length,
+	int local_player, const unsigned char *serial, int flags, uint32_t time, const char *tag, int tag_length,
 	unsigned char *out);
 /* whether a proof signed at time is fresh at now: no more than age
 seconds old, nor from the future (IDENTITY_GRACE either way) */
-int identity_proof_fresh(unsigned long time, unsigned long now, unsigned long age);
+int identity_proof_fresh(uint32_t time, uint32_t now, uint32_t age);
 /* a name's look-alike key (UTF-8 in, lowercase a-z and digits out, into
 out of IDENTITY_LOOKALIKE_MOST + 1): digits and signs read as the letters
 they look like (0 o, 1 i, 3 e, 4 a, 5 s, 7 t, 8 b, @ a, $ s, ! i, | i;
@@ -452,7 +453,7 @@ on the list (revoked may be NULL: none known), and the message's signature
 the device key's. IDENTITY_OK and the certificate in device, or why not */
 int identity_check_proof(const unsigned char *issuer, int issuer_size, const unsigned char *certificate,
 	int certificate_size, const unsigned char (*roots)[IDENTITY_KEY_SIZE], int root_count,
-	const struct identity_revoked *revoked, unsigned long now, const unsigned char *message, int message_size,
+	const struct identity_revoked *revoked, uint32_t now, const unsigned char *message, int message_size,
 	const unsigned char *signature, struct identity_device *device);
 
 #endif

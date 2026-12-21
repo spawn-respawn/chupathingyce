@@ -73,7 +73,7 @@ SPDX-License-Identifier: GPL-3.0-or-later
 #include <string.h>
 
 void platform_log(char const *format, ...);
-unsigned long system_milliseconds(void);
+uint32_t system_milliseconds(void);
 char const *config_string(char const *name);
 int config_write(char const *name, char const *value);
 boolean main_menu_is_active(void);
@@ -251,12 +251,12 @@ static struct
 static struct
 {
 	short screen;
-	unsigned long opened_time;
+	uint32_t opened_time;
 	/* what was held last frame (all of it as it opens: not pressed in it),
 	and a d-pad held */
 	unsigned int held;
 	unsigned int repeat_held;
-	unsigned long repeat_time;
+	uint32_t repeat_time;
 	/* the tab, the list's row and the first shown, whether the pane has the
 	focus, its row and its first shown */
 	short tab;
@@ -272,7 +272,7 @@ static struct
 	/* the status line */
 	char message[160];
 	boolean message_bad;
-	unsigned long message_time;
+	uint32_t message_time;
 	/* the lobby: its maps (forge_maps' indices), the layouts of all of
 	them, the game type PLAY plays */
 	short maps[MAXIMUM_MAPS];
@@ -284,7 +284,7 @@ static struct
 	/* the game's: the session as it is, the layouts listed as of which
 	status line, OPTIONS' CONTROLS shown */
 	struct forge_menu_view view;
-	unsigned long entries_status_time;
+	uint32_t entries_status_time;
 	boolean controls_shown;
 	/* the pointer's targets, drawn this frame */
 	struct
@@ -437,7 +437,7 @@ static unsigned int presses(void)
 	unsigned int held = platform_guide_held();
 	unsigned int pressed = held & ~forge_menu.held;
 	unsigned int directions = held & (GUIDE_INPUT_UP | GUIDE_INPUT_DOWN | GUIDE_INPUT_LEFT | GUIDE_INPUT_RIGHT);
-	unsigned long now = system_milliseconds();
+	uint32_t now = system_milliseconds();
 
 	if (directions && directions == forge_menu.repeat_held)
 	{

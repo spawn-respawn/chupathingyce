@@ -105,8 +105,8 @@ static struct preview_cache_failure *failure_find(const struct preview_cache *ca
 	return NULL;
 }
 
-void preview_cache_fail(struct preview_cache *cache, const char *id, unsigned long now, int permanent, int status,
-	long retry_after)
+void preview_cache_fail(struct preview_cache *cache, const char *id, uint32_t now, int permanent, int status,
+	int32_t retry_after)
 {
 	struct preview_cache_failure *failure;
 
@@ -131,7 +131,7 @@ int preview_cache_failed(const struct preview_cache *cache, const char *id)
 	return failure_find(cache, id) != NULL;
 }
 
-int preview_cache_ready(const struct preview_cache *cache, const char *id, unsigned long now)
+int preview_cache_ready(const struct preview_cache *cache, const char *id, uint32_t now)
 {
 	const struct preview_cache_failure *failure = failure_find(cache, id);
 
@@ -154,7 +154,7 @@ int preview_cache_download(long long length, long long got, int ended_badly, lon
 	return picture ? PREVIEW_DOWNLOAD_WHOLE : PREVIEW_DOWNLOAD_NOT_PICTURE;
 }
 
-void preview_cache_wait(struct preview_cache *cache, const char *id, unsigned long changes)
+void preview_cache_wait(struct preview_cache *cache, const char *id, uint32_t changes)
 {
 	if (!id_usable(id))
 		return;
@@ -162,7 +162,7 @@ void preview_cache_wait(struct preview_cache *cache, const char *id, unsigned lo
 	cache->waiting_changes = changes;
 }
 
-int preview_cache_waiting(const struct preview_cache *cache, const char *id, unsigned long changes)
+int preview_cache_waiting(const struct preview_cache *cache, const char *id, uint32_t changes)
 {
 	return id_usable(id) && !strcmp(cache->waiting, id) && cache->waiting_changes == changes;
 }

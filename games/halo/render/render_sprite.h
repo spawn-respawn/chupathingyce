@@ -6,6 +6,7 @@ header included in hcex build.
 
 #ifndef __RENDER_SPRITE_H
 #define __RENDER_SPRITE_H
+#include <stdint.h>
 #pragma once
 
 /* ---------- headers */
@@ -51,7 +52,7 @@ struct bitmap_data;
 
 struct build_sprite_group
 {
-	long vertex_buffer_index;
+	int32_t vertex_buffer_index;
 	void *vertices;
 	short sprite_count;
 	word pad0A;
@@ -65,13 +66,13 @@ typedef char build_sprite_group_size_assert[
 #endif
 struct build_sprite_data
 {
-	long bitmap_group_index;
+	int32_t bitmap_group_index;
 	short maximum_sprite_count;
 	short screen_space;
 	struct shader_effect_definition const *shader;
 	short sprite_count;
 	word pad0E;
-	unsigned long flags;
+	uint32_t flags;
 	real_point3d centroid;
 	short group_count;
 	word pad22;
@@ -88,9 +89,9 @@ typedef char build_sprite_data_size_assert[
 void build_sprites_begin(
 	struct build_sprite_data *data,
 	short maximum_sprite_count,
-	long bitmap_group_index,
+	int32_t bitmap_group_index,
 	struct shader_effect_definition const *shader,
-	unsigned long flags);
+	uint32_t flags);
 void build_sprite(
 	struct build_sprite_data *data,
 	short mode,
@@ -102,7 +103,7 @@ void build_sprite(
 	real scale,
 	real_argb_color const *color,
 	real fade,
-	unsigned long flags);
+	uint32_t flags);
 void build_sprites_end(
 	struct build_sprite_data *data);
 void build_sprite_prepare_for_window(
@@ -113,7 +114,7 @@ real build_sprite_compute_vertex_fade(
 	real_vector3d const *viewer_space_normal);
 void build_sprite_rotational(
 	struct build_sprite_data *data,
-	unsigned long flags,
+	uint32_t flags,
 	short first_sequence_index,
 	short sprite_index,
 	real_point3d const *untransformed_origin,

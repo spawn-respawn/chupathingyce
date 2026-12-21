@@ -6,6 +6,7 @@ header included in hcex build.
 
 #ifndef __ERROR_GEOMETRY_H
 #define __ERROR_GEOMETRY_H
+#include <stdint.h>
 #pragma once
 
 /* ---------- headers */
@@ -47,14 +48,14 @@ void error_geometry_polygon(
 	real_argb_color const *color);
 
 void error_geometry_polygon_list(
-	long polygon_count,
+	int32_t polygon_count,
 	short const *point_counts,
 	real_point3d const *points,
 	real_argb_color const *colors);
 
 void error_geometry_polygon_mesh__textured_with_no_import_scale(
-	long width,
-	long height,
+	int32_t width,
+	int32_t height,
 	real_point3d const *points,
 	real_point2d const *texcoords);
 

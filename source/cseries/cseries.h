@@ -4,6 +4,7 @@ CSERIES.H
 
 #ifndef __CSERIES_H
 #define __CSERIES_H
+#include <stdint.h>
 #pragma once
 
 #define _USE_MATH_DEFINES
@@ -188,7 +189,7 @@ never define it. */
 #define SET_FLAG(f, b, v) ((v) ? ((f)|=(unsigned)FLAG(b)) : ((f)&=(unsigned)~FLAG(b)))
 
 #define BIT_VECTOR_SIZE_IN_LONGS(bit_count) (((bit_count) + (LONG_BITS - 1)) >> LONG_BITS_BITS)
-#define BIT_VECTOR_SIZE_IN_BYTES(bit_count) (sizeof(long) * BIT_VECTOR_SIZE_IN_LONGS(bit_count))
+#define BIT_VECTOR_SIZE_IN_BYTES(bit_count) (sizeof(int32_t) * BIT_VECTOR_SIZE_IN_LONGS(bit_count))
 #define BIT_VECTOR_TEST_FLAG(bit_vector, bit) (TEST_FLAG((bit_vector)[(bit) >> LONG_BITS_BITS], ((bit) & (LONG_BITS - 1))))
 #define BIT_VECTOR_SET_FLAG(bit_vector, bit, enable) (SET_FLAG((bit_vector)[(bit) >> LONG_BITS_BITS], ((bit) & (LONG_BITS - 1)), enable))
 
@@ -215,7 +216,7 @@ typedef float real;
 
 typedef byte boolean;
 
-typedef unsigned long tag;
+typedef uint32_t tag;
 
 /* ---------- prototypes/CSERIES.C */
 
@@ -223,35 +224,35 @@ void cseries_initialize(void);
 void cseries_dispose(void);
 tag string_to_tag(const char *s);
 char *tag_to_string(tag t, char *s);
-long strnlen(const char *string, long n);
-char *strnupr(char *string, long n);
-char *strnlwr(char *string, long n);
+int32_t strnlen(const char *string, int32_t n);
+char *strnupr(char *string, int32_t n);
+char *strnlwr(char *string, int32_t n);
 char *strupr(char *string);
 char *strlwr(char *string);
 char *csprintf(char *buffer, char *format, ...);
-void display_assert(char *information, char *file, long line, boolean fatal);
+void display_assert(char *information, char *file, int32_t line, boolean fatal);
 #ifdef HALO_RELEASE
-void release_assert_failed(char const *information, char const *file, long line, boolean fatal);
+void release_assert_failed(char const *information, char const *file, int32_t line, boolean fatal);
 #endif
-long csmemcmp(const void *p1, const void *p2, unsigned long size);
-void *csmemmove(void *destination, const void *source, unsigned long size);
-void *csmemset(void *buffer, long c, unsigned long size);
+int32_t csmemcmp(const void *p1, const void *p2, uint32_t size);
+void *csmemmove(void *destination, const void *source, uint32_t size);
+void *csmemset(void *buffer, int32_t c, uint32_t size);
 char *csstrcat(char *s1, const char *s2);
-long csstrcmp(const char *s1, const char *s2);
-char *csstrncat(char *s1, const char *s2, unsigned long size);
-long csstrncmp(const char *s1, const char *s2, unsigned long size);
-char *csstrncpy(char *s1, const char *s2, unsigned long size);
+int32_t csstrcmp(const char *s1, const char *s2);
+char *csstrncat(char *s1, const char *s2, uint32_t size);
+int32_t csstrncmp(const char *s1, const char *s2, uint32_t size);
+char *csstrncpy(char *s1, const char *s2, uint32_t size);
 char *csstrtok(char *s1, const char *s2);
-unsigned long csstrlen(const char *s1);
+uint32_t csstrlen(const char *s1);
 char *csstrcpy(char *destination, const char *source);
-void *csmemcpy(void *destination, const void *source, unsigned long size);
-long csstrcasecmp(const char *s1, const char *s2);
+void *csmemcpy(void *destination, const void *source, uint32_t size);
+int32_t csstrcasecmp(const char *s1, const char *s2);
 char *stristr(char const *haystack, char const *needle);
-unsigned long string_hash(char const *string);
+uint32_t string_hash(char const *string);
 
 /* ---------- prototypes/CSERIES_WINDOWS.C */
 
-void system_exit(long code);
+void system_exit(int32_t code);
 #ifdef HALO_RELEASE
 /* set by display_assert when a release build skips a fatal assertion (one
 for each thread; the console's one, whose compiler's thread-local storage
@@ -278,7 +279,7 @@ void check_memory_status(
 	const char *location);
 void debug_check_memory(
 	const char *file,
-	long line);
+	int32_t line);
 void debug_dump_memory_for_file(
 	const char *file);
 void debug_dump_memory_by_file(
@@ -287,16 +288,16 @@ void *debug_malloc(
 	unsigned int size,
 	boolean clear,
 	const char *file,
-	long line);
+	int32_t line);
 void debug_free(
 	void *pointer,
 	const char *file,
-	long line);
+	int32_t line);
 void *debug_realloc(
 	void *pointer,
 	unsigned int size,
 	const char *file,
-	long line);
+	int32_t line);
 void debug_dump_memory(
 	void);
 
@@ -371,14 +372,14 @@ extern const union real_rgb_color *global_real_rgb_violet;
 
 /* ---------- public code */
 
-__inline long fast_ftol(
+__inline int32_t fast_ftol(
 	real value)
 {
-	long result;
+	int32_t result;
 
 #ifndef HALO_XBOX_CONSOLE
 	/* FISTP: round to nearest under the default control word */
-	result = (long)__builtin_rint((double)value);
+	result = (int32_t)__builtin_rint((double)value);
 #else
 	__asm
 	{

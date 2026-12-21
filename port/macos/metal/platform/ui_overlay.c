@@ -270,7 +270,7 @@ display.high_res_font_large: text_hires.c), read again when the settings
 change; the glyphs drawn before go */
 static void player_fonts_check(void)
 {
-	static unsigned long read_at = (unsigned long)-1;
+	static uint32_t read_at = (uint32_t)-1;
 	static char used[2][1024];
 	char paths[2][1024];
 	int role;

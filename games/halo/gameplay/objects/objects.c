@@ -62,7 +62,7 @@ OBJECTS.C
 #include "units/units.h"
 #include "halo_perf_log.h" /* port: console.perf_log */
 /* port: object_bounds_cache.c's */
-void object_bounds_cache_update(long object_index, real_point3d const *center, real radius);
+void object_bounds_cache_update(int32_t object_index, real_point3d const *center, real radius);
 
 /* ---------- constants */
 
@@ -91,7 +91,7 @@ ones (the Xbox read both through incoming_function_values, which the
 outgoing ones follow; retail uses up to 8). Anything else is a map's bad
 index, which reads no function: 0 */
 #define OBJECT_INCOMING_FUNCTION_GET_VALUE(object, index)	\
-((unsigned long)((index)-1)>=NUMBER_OF_INCOMING_OBJECT_FUNCTIONS+NUMBER_OF_OUTGOING_OBJECT_FUNCTIONS ? \
+((uint32_t)((index)-1)>=NUMBER_OF_INCOMING_OBJECT_FUNCTIONS+NUMBER_OF_OUTGOING_OBJECT_FUNCTIONS ? \
 0.f :														\
 (index)>=NUMBER_OF_INCOMING_OBJECT_FUNCTIONS+1 ?			\
 (object)->object.outgoing_function_values[(index)-NUMBER_OF_INCOMING_OBJECT_FUNCTIONS-1] : \
@@ -107,14 +107,14 @@ struct object_globals
 	boolean object_marker_initialized;
 	boolean force_garbage_collection;
 	short active_garbage_object_count;
-	long first_garbage_object_index;
-	unsigned long last_active_cluster_bits[16];
-	unsigned long active_cluster_bits[16];
-	long last_garbage_warn_time;
+	int32_t first_garbage_object_index;
+	uint32_t last_active_cluster_bits[16];
+	uint32_t active_cluster_bits[16];
+	int32_t last_garbage_warn_time;
 	short pvs_activation_type;
 	union
 	{
-		long object_index;
+		int32_t object_index;
 		short cluster_index;
 	} pvs_activation;
 };
@@ -122,7 +122,7 @@ struct object_globals
 /* port: when a collection of active garbage may be tried again (NONE: at
 once); not in the game state, so a revert, which takes the clock back, puts
 it right (objects_garbage_active_due) */
-static long garbage_active_retry_time = NONE;
+static int32_t garbage_active_retry_time = NONE;
 
 struct object_memory_release_function
 {
@@ -132,10 +132,10 @@ struct object_memory_release_function
 
 struct dump_datum
 {
-	long definition_index;
+	int32_t definition_index;
 	short object_type;
 	short maximum_size;
-	long total_size;
+	int32_t total_size;
 	short count;
 	short active_count;
 	short garbage_count;
@@ -149,7 +149,7 @@ struct dump_datum
 /* port/linux/game/network_objects.c's: a client of the distributed netcode
 makes the host's objects at the host's datum indices, and deletes them only
 on the host's word */
-long network_objects_new_object_index(void);
+int32_t network_objects_new_object_index(void);
 boolean network_objects_creating_host_object(void);
 #ifndef HALO_CONSOLE_NO_FORGE
 /* (port: Forge's placement, port/linux/game/forge.c: the object chosen, as
@@ -159,33 +159,33 @@ extern int forge_placing_exact;
 each placement made for the editor: port/linux/game/forge_map_objects.inc) */
 extern int forge_map_objects_active;
 boolean forge_map_placement_skipped(struct scenario_object_datum const *placement);
-void forge_map_placement_made(struct scenario_object_datum const *placement, long object_index);
+void forge_map_placement_made(struct scenario_object_datum const *placement, int32_t object_index);
 #endif
-boolean network_objects_may_delete(long object_index);
+boolean network_objects_may_delete(int32_t object_index);
 /* source/networking/network_game_globals.c's */
 boolean network_game_distributed_client(void);
 /* port/linux/game/network_coop.c's: the scripts' attaching, on co-op's clients */
-void network_coop_note_attach(long parent_index, char const *parent_marker_name, long child_index,
+void network_coop_note_attach(int32_t parent_index, char const *parent_marker_name, int32_t child_index,
 	char const *child_marker_name);
-void network_coop_note_detach(long parent_index, long child_index);
+void network_coop_note_detach(int32_t parent_index, int32_t child_index);
 boolean network_coop_active(void);
 
-static void object_connect_lights(long object_index, boolean disconnect, boolean reconnect);
+static void object_connect_lights(int32_t object_index, boolean disconnect, boolean reconnect);
 static void object_name_list_allocate(void);
 static void object_name_list_free(void);
 static void object_name_list_clear(void);
-static void object_name_list_new(long object_index, short name_index);
-static void object_name_list_delete(long object_index);
-static long object_name_list_lookup(short name_index);
-static long recursive_object_adder(
-	long object_index,
-	boolean(*add_object_function)(long, void *),
+static void object_name_list_new(int32_t object_index, short name_index);
+static void object_name_list_delete(int32_t object_index);
+static int32_t object_name_list_lookup(short name_index);
+static int32_t recursive_object_adder(
+	int32_t object_index,
+	boolean(*add_object_function)(int32_t, void *),
 	void *custom_data,
-	long object_count,
-	long maximum_count,
-	long *object_indices);
-static long sort_dumps(struct dump_datum const *dump1, struct dump_datum const *dump2);
-static void object_add_to_dump(long object_index, struct dump_datum *dump);
+	int32_t object_count,
+	int32_t maximum_count,
+	int32_t *object_indices);
+static int32_t sort_dumps(struct dump_datum const *dump1, struct dump_datum const *dump2);
+static void object_add_to_dump(int32_t object_index, struct dump_datum *dump);
 static void object_dump_write(FILE *stream, struct dump_datum *dump);
 static short object_find_region_permutations_available_with_variant(struct model_region *region, short variant_number, short *available_indices);
 
@@ -193,7 +193,7 @@ static short object_find_region_permutations_available_with_variant(struct model
 its own eight, or in Stubbs mode sixteen kept beside it (Stubbs's
 characters have regions past eight: port/linux/game/stubbs_regions.c) */
 byte *object_get_region_permutations(
-	long object_index,
+	int32_t object_index,
 	short *region_count)
 {
 #if defined(HALO_MAP_LIST) && !defined(HALO_XBOX_CONSOLE)
@@ -208,19 +208,19 @@ byte *object_get_region_permutations(
 	*region_count = MAXIMUM_REGIONS_PER_OBJECT;
 	return object_get(object_index)->object.region_permutations;
 }
-static boolean object_select_random_region_permutations_by_variant(long object_index, struct model *model, short variant_number);
-static short object_determine_variant_number(long object_index, struct model *model);
-static void object_choose_random_region_permutations(long object_index);
-static void object_add_to_list(long *first_object_reference, long object_index);
-static void object_remove_from_list(long *first_object_reference, long object_index);
-static void attachments_delete(long object_index);
-static void object_create_attachments(long object_index);
-static void object_delete_attachments(long object_index);
-static void object_delete_recursive(long object_index, boolean delete_siblings);
-static void object_compute_function_values(long object_index);
-static void object_compute_change_colors(long object_index);
-static void object_model_nodes_error(long model_index, struct model const *model);
-static void object_definition_data_error(long definition_index, char const *problem);
+static boolean object_select_random_region_permutations_by_variant(int32_t object_index, struct model *model, short variant_number);
+static short object_determine_variant_number(int32_t object_index, struct model *model);
+static void object_choose_random_region_permutations(int32_t object_index);
+static void object_add_to_list(int32_t *first_object_reference, int32_t object_index);
+static void object_remove_from_list(int32_t *first_object_reference, int32_t object_index);
+static void attachments_delete(int32_t object_index);
+static void object_create_attachments(int32_t object_index);
+static void object_delete_attachments(int32_t object_index);
+static void object_delete_recursive(int32_t object_index, boolean delete_siblings);
+static void object_compute_function_values(int32_t object_index);
+static void object_compute_change_colors(int32_t object_index);
+static void object_model_nodes_error(int32_t model_index, struct model const *model);
+static void object_definition_data_error(int32_t definition_index, char const *problem);
 
 /* ---------- globals */
 
@@ -230,7 +230,7 @@ static const struct object_memory_release_function object_memory_release_procs[3
 	{ ai_find_inactive_encounters, ai_release_inactive_encounters },
 	{ NULL, NULL }
 };
-static long *object_name_list = NULL;
+static int32_t *object_name_list = NULL;
 static struct memory_pool *object_memory_pool = NULL;
 #ifdef CHUPA_SHELL
 #include "object_image.inl"
@@ -240,8 +240,8 @@ static union { double alignment; byte bytes[OBJECT_MEMORY_POOL_SIZE]; } live_sto
 #define OBJECT_ROWS halo_live_rows(&chupa_objects)
 #define OBJECT_END chupa_objects.store.headers.end
 #define OBJECT_COUNT chupa_objects.store.headers.live
-#define OBJECT_FREE ((long)chupa_objects.store.blocks.free_bytes)
-#define OBJECT_TAIL ((long)(chupa_objects.store.blocks.capacity - chupa_objects.store.blocks.end))
+#define OBJECT_FREE ((int32_t)chupa_objects.store.blocks.free_bytes)
+#define OBJECT_TAIL ((int32_t)(chupa_objects.store.blocks.capacity - chupa_objects.store.blocks.end))
 #define OBJECT_COMPACT() halo_live_compact(&chupa_objects)
 #else
 #define OBJECT_ROWS ((struct object_header_datum *)xbox_pointer(object_header_data->data))
@@ -258,7 +258,7 @@ boolean debug_objects_pathfinding_spheres;
 boolean debug_objects_physics;
 boolean debug_objects_root_node;
 
-long global_object_marker;
+int32_t global_object_marker;
 
 struct cluster_partition noncollideable_object_cluster_partition;
 struct cluster_partition collideable_object_cluster_partition;
@@ -271,8 +271,8 @@ boolean debug_objects_position_velocity = FALSE;
 
 /* ---------- public code */
 
-long cluster_get_first_noncollideable_object(
-	long *reference_index,
+int32_t cluster_get_first_noncollideable_object(
+	int32_t *reference_index,
 	short cluster_index)
 {
 	return cluster_partition_get_first_datum(
@@ -281,16 +281,16 @@ long cluster_get_first_noncollideable_object(
 		cluster_index);
 }
 
-long cluster_get_next_noncollideable_object(
-	long *reference_index)
+int32_t cluster_get_next_noncollideable_object(
+	int32_t *reference_index)
 {
 	return cluster_partition_get_next_datum(
 		&noncollideable_object_cluster_partition,
 		reference_index);
 }
 
-long cluster_get_first_collideable_object(
-	long *reference_index,
+int32_t cluster_get_first_collideable_object(
+	int32_t *reference_index,
 	short cluster_index)
 {
 	return cluster_partition_get_first_datum(
@@ -299,8 +299,8 @@ long cluster_get_first_collideable_object(
 		cluster_index);
 }
 
-long cluster_get_next_collideable_object(
-	long *reference_index)
+int32_t cluster_get_next_collideable_object(
+	int32_t *reference_index)
 {
 	return cluster_partition_get_next_datum(
 		&collideable_object_cluster_partition,
@@ -309,7 +309,7 @@ long cluster_get_next_collideable_object(
 
 #ifdef HALO_PORT_CLUSTER_OBJECT_LISTS
 /* port: (object_bounds_cache.c's lists of a cluster's objects) */
-unsigned long cluster_port_collideable_object_changes(
+uint32_t cluster_port_collideable_object_changes(
 	short cluster_index)
 {
 	return cluster_partition_port_cluster_changes(&collideable_object_cluster_partition, cluster_index);
@@ -318,7 +318,7 @@ unsigned long cluster_port_collideable_object_changes(
 
 short object_get_next_cluster(
 	struct object_cluster_iterator *iterator,
-	long object_index)
+	int32_t object_index)
 {
 	match_assert(
 		"c:\\halo\\SOURCE\\objects\\objects.c",
@@ -329,8 +329,8 @@ short object_get_next_cluster(
 }
 
 void *object_try_and_get_and_verify_type(
-	long object_index,
-	unsigned long valid_type_flags)
+	int32_t object_index,
+	uint32_t valid_type_flags)
 {
 	struct object_header_datum* header = object_header_try_and_get(object_index);
 	void *result = NULL;
@@ -349,8 +349,8 @@ void *object_try_and_get_and_verify_type(
 /* (the name in parentheses: on the consoles it is also the inline form's
 macro, objects.h) */
 void *(object_get_and_verify_type)(
-	long object_index,
-	unsigned long valid_type_flags)
+	int32_t object_index,
+	uint32_t valid_type_flags)
 {
 	struct object_datum *result = object_header_get(object_index)->datum;
 
@@ -369,7 +369,7 @@ void *(object_get_and_verify_type)(
 
 void object_iterator_new(
 	struct object_iterator *iterator,
-	unsigned long type_flags,
+	uint32_t type_flags,
 	byte flags)
 {
 	data_verify(object_header_data);
@@ -404,7 +404,7 @@ void *object_iterator_next(
 
 	while (abs_index<OBJECT_END)
 	{
-		long index = DATUM_INDEX_NEW(abs_index++, header->identifier);
+		int32_t index = DATUM_INDEX_NEW(abs_index++, header->identifier);
 		if (header->identifier)
 		{
 			if ((iterator->flags&header->flags)==iterator->flags &&
@@ -422,10 +422,10 @@ void *object_iterator_next(
 	return result;
 }
 
-long object_get_ultimate_parent(
-	long object_index)
+int32_t object_get_ultimate_parent(
+	int32_t object_index)
 {
-	long result = NONE;
+	int32_t result = NONE;
 	struct object_datum *object;
 	for (;object_index!=NONE; object_index = object->object.parent_object_index)
 	{
@@ -437,7 +437,7 @@ long object_get_ultimate_parent(
 }
 
 void object_add_scenario_permutation(
-	long object_index,
+	int32_t object_index,
 	struct scenario_object_permutation *permutation)
 {
 	return;
@@ -445,7 +445,7 @@ void object_add_scenario_permutation(
 
 void object_set_object_index_for_name_index(
 	short name_index,
-	long object_index)
+	int32_t object_index)
 {
 	/* port: expanded MCC names use a separate table. */
 	if (mcc_object_names_active()) { mcc_object_names_set(name_index, object_index); return; }
@@ -461,13 +461,13 @@ void object_set_object_index_for_name_index(
 }
 
 void objects_fix_for_deleted_object(
-	long deleted_object_index)
+	int32_t deleted_object_index)
 {
 	struct object_datum *object;
 
 	struct object_iterator iterator;
 #ifdef HALO_CONSOLE_FEWER_WALKS
-	unsigned long handling_types = object_types_handling_deleted_objects();
+	uint32_t handling_types = object_types_handling_deleted_objects();
 
 #if defined(HALO_RELEASE) || defined(HALO_CONSOLE_NO_DEBUG_ASSERTS)
 	/* port: a release-style build visits only the objects of the types with
@@ -510,13 +510,13 @@ void objects_fix_for_deleted_object(
 }
 
 void object_set_garbage(
-	long object_index,
+	int32_t object_index,
 	boolean garbage)
 {
 	struct object_datum *garbage_object;
 	struct object_datum* object = object_get(object_index);
 	
-	long garbage_object_index;
+	int32_t garbage_object_index;
 	for (garbage_object_index = object_globals->first_garbage_object_index;
 		garbage_object_index!=NONE;
 		garbage_object_index = garbage_object->object.next_garbage_object_index)
@@ -544,7 +544,7 @@ void object_set_garbage(
 	{
 		if (TEST_FLAG(object->object.flags, _object_garbage_bit))
 		{
-			long *garbage_object_index;
+			int32_t *garbage_object_index;
 			for (garbage_object_index = &object_globals->first_garbage_object_index;
 				*garbage_object_index!=object_index;
 				garbage_object_index = &object_get(*garbage_object_index)->object.next_garbage_object_index)
@@ -613,7 +613,7 @@ own scripts */
 static short objects_port_activating_structure_bsp_index = NONE;
 
 void object_pvs_set_object(
-	long object_index)
+	int32_t object_index)
 {
 	if (object_index == NONE)
 	{
@@ -706,7 +706,7 @@ short objects_get_activating_cluster_index(
 		break;
 	case _pvs_activation_object:
 	{
-		long index = object_globals->pvs_activation.object_index;
+		int32_t index = object_globals->pvs_activation.object_index;
 
 		header = object_header_try_and_get(index);
 		if (header && FLAG(header->type) && header->datum)
@@ -740,7 +740,7 @@ short objects_get_activating_cluster_index(
 }
 
 void object_definition_predict(
-	long definition_index)
+	int32_t definition_index)
 {
 	if (definition_index!=NONE)
 	{
@@ -752,7 +752,7 @@ void object_definition_predict(
 }
 
 void object_predict(
-	long object_index)
+	int32_t object_index)
 {
 	while (object_index!=NONE)
 	{
@@ -768,7 +768,7 @@ void object_predict(
 }
 
 void object_beautify(
-	long object_index,
+	int32_t object_index,
 	boolean beautiful)
 {
 	/* port: an object deleted since the script had it is none (#1861) */
@@ -781,7 +781,7 @@ void object_beautify(
 }
 
 void *object_header_block_get(
-	long object_index,
+	int32_t object_index,
 	struct object_header_block_reference *reference)
 {
 	struct object_header_datum *object_header = object_header_get(object_index);
@@ -793,9 +793,9 @@ void *object_header_block_get(
 	return (byte *)object + reference->offset;
 }
 
-static long object_header_new(
+static int32_t object_header_new(
 	struct data_array *data, 
-	long index,
+	int32_t index,
 	short size)
 {
 #ifdef CHUPA_SHELL
@@ -825,7 +825,7 @@ static long object_header_new(
 
 static void object_header_delete(
 	struct data_array *data,
-	long object_index)
+	int32_t object_index)
 {
 #ifdef CHUPA_SHELL
 	(void)data;
@@ -847,7 +847,7 @@ static void object_header_delete(
 }
 
 boolean object_header_block_allocate(
-	long object_index,
+	int32_t object_index,
 	short block_reference_offset,
 	short size)
 {
@@ -889,7 +889,7 @@ boolean object_header_block_allocate(
 }
 
 void object_scripting_set_collideable(
-	long object_index,
+	int32_t object_index,
 	boolean collideable)
 {
 	/* port: an object deleted since the script had it is none (#1861) */
@@ -924,7 +924,7 @@ void object_marker_end(
 }
 
 boolean object_unmarked_function(
-	long object_index)
+	int32_t object_index)
 {
 	struct object_datum *object = object_get(object_index);
 	boolean result;
@@ -937,7 +937,7 @@ boolean object_unmarked_function(
 }
 
 boolean object_mark_function(
-	long object_index)
+	int32_t object_index)
 {
 	boolean result;
 	struct object_datum *object = object_get(object_index);
@@ -967,15 +967,15 @@ void objects_place(
 	return;
 }
 
-long find_objects_from_point_vector(
+int32_t find_objects_from_point_vector(
 	real_point3d const *position,
 	real_vector3d const *direction, 
-	boolean (*add_object_function)(long, void *),
+	boolean (*add_object_function)(int32_t, void *),
 	void *custom_data,
-	long maximum_object_count,
-	long *object_indices)
+	int32_t maximum_object_count,
+	int32_t *object_indices)
 {
-	long state = 0;
+	int32_t state = 0;
 
 	if (scenario_leaf_index_from_point(position)!=NONE)
 	{
@@ -986,7 +986,7 @@ long find_objects_from_point_vector(
 
 		if (cluster_index!=NONE)
 		{
-			unsigned long *cluster_pvs;
+			uint32_t *cluster_pvs;
 			short i;
 			short bit_vector_size;
 
@@ -1007,8 +1007,8 @@ long find_objects_from_point_vector(
 					{
 						if (BIT_VECTOR_TEST_FLAG(cluster_pvs, j))
 						{
-							long reference;
-							long k;
+							int32_t reference;
+							int32_t k;
 							for (k = cluster_get_first_collideable_object(&reference, j);
 								k!=NONE;
 								k = cluster_get_next_collideable_object(&reference))
@@ -1244,7 +1244,7 @@ void objects_dispose_from_old_map(
 		chupa_objects.image_headers = NULL;
 		chupa_objects.image_blocks = NULL;
 #else
-		long i;
+		int32_t i;
 		for (i = data_next_index(object_header_data, NONE);
 			i!=NONE;
 			i = data_next_index(object_header_data, i))
@@ -1303,7 +1303,7 @@ void objects_dispose(
 }
 
 void object_activate(
-	long object_index)
+	int32_t object_index)
 {
 	struct object_header_datum *header = object_header_get(object_index);
 	struct object_datum *object = object_get(object_index);
@@ -1319,7 +1319,7 @@ void object_activate(
 }
 
 void object_deactivate(
-	long object_index)
+	int32_t object_index)
 {
 	struct object_header_datum *header = object_header_get(object_index);
 	struct object_datum *object = object_get(object_index);
@@ -1333,7 +1333,7 @@ void object_deactivate(
 }
 
 void object_reset(
-	long object_index)
+	int32_t object_index)
 {
 	struct object_datum *object = object_get(object_index);
 	object->object.translational_velocity = *global_zero_vector3d;
@@ -1346,10 +1346,10 @@ void object_reset(
 
 void object_placement_data_new(
 	struct object_placement_data *data,
-	long definition_index,
-	long owner_object_index)
+	int32_t definition_index,
+	int32_t owner_object_index)
 {
-	long i;
+	int32_t i;
 	struct object_header_datum *header;
 
 	memset(data, 0, sizeof(*data));
@@ -1388,7 +1388,7 @@ void object_placement_data_new(
 }
 
 void object_disconnect_from_map(
-	long object_index)
+	int32_t object_index)
 {
 	struct object_header_datum *header = object_header_get(object_index);
 	struct object_datum *object = header->datum;
@@ -1424,9 +1424,9 @@ void object_disconnect_from_map(
 
 short object_get_first_cluster(
 	struct object_cluster_iterator *iterator,
-	long object_index)
+	int32_t object_index)
 {
-	long ultimate_parent_index = object_get_ultimate_parent(object_index);
+	int32_t ultimate_parent_index = object_get_ultimate_parent(object_index);
 	
 	iterator->cluster_partition = TEST_FLAG(object_get(ultimate_parent_index)->object.flags, _object_has_collision_model_bit) ?
 		&collideable_object_cluster_partition :
@@ -1439,7 +1439,7 @@ short object_get_first_cluster(
 }
 
 real_matrix4x3 *object_get_node_matrices(
-	long object_index)
+	int32_t object_index)
 {
 #ifndef HALO_CONSOLE_VIEW_INTERPOLATION
 	/* while a frame is drawn, the pose between the last two ticks
@@ -1456,7 +1456,7 @@ real_matrix4x3 *object_get_node_matrices(
 /* port: the object's outgoing functions; while a frame is drawn, between
 the last two ticks (port/linux/game/render_interpolation.c) */
 real *object_get_function_values(
-	long object_index)
+	int32_t object_index)
 {
 #ifndef HALO_CONSOLE_NO_SMOOTH_FUNCTIONS
 	/* (a console draws them as sampled each tick: none between) */
@@ -1471,7 +1471,7 @@ real *object_get_function_values(
 /* port: the object's change colors; while a frame is drawn, between the
 last two ticks (port/linux/game/render_interpolation.c) */
 real_rgb_color *object_get_change_colors(
-	long object_index)
+	int32_t object_index)
 {
 #ifndef HALO_CONSOLE_NO_SMOOTH_FUNCTIONS
 	real_rgb_color *interpolated = render_interpolation_object_change_colors(object_index);
@@ -1483,7 +1483,7 @@ real_rgb_color *object_get_change_colors(
 }
 
 char const *object_get_attachment_marker_name(
-	long object_index,
+	int32_t object_index,
 	short attachment_index)
 {
 	const char *result;
@@ -1507,11 +1507,11 @@ char const *object_get_attachment_marker_name(
 }
 
 boolean object_has_node(
-	long object_index,
+	int32_t object_index,
 	short node_index)
 {
 	struct object_datum *object = object_get(object_index);
-	long model_index = object_definition_get(object->definition_index)->object.model.index;
+	int32_t model_index = object_definition_get(object->definition_index)->object.model.index;
 	boolean result = FALSE;
 
 	if (model_index==NONE)
@@ -1534,7 +1534,7 @@ boolean object_has_node(
 }
 
 void object_set_automatic_deactivation(
-	long object_index,
+	int32_t object_index,
 	boolean automatic_deactivation)
 {
 	struct object_header_datum *header = object_header_get(object_index);
@@ -1561,7 +1561,7 @@ void object_set_automatic_deactivation(
 }
 
 void object_set_visibility(
-	long object_index,
+	int32_t object_index,
 	boolean visible_flag)
 {
 	struct object_datum *object = object_get(object_index);
@@ -1591,7 +1591,7 @@ void object_set_visibility(
 }
 
 void object_get_velocities(
-	long object_index,
+	int32_t object_index,
 	real_vector3d *translational_velocity,
 	real_vector3d *angular_velocity)
 {
@@ -1616,7 +1616,7 @@ void object_get_velocities(
 }
 
 struct location *object_get_location(
-	long object_index,
+	int32_t object_index,
 	struct location *location)
 {
 	*location = object_get(object_get_ultimate_parent(object_index))->object.location;
@@ -1625,7 +1625,7 @@ struct location *object_get_location(
 }
 
 void object_start_interpolation(
-	long object_index,
+	int32_t object_index,
 	short frame_count)
 {
 	struct object_datum *object = object_get(object_index);
@@ -1651,7 +1651,7 @@ void object_start_interpolation(
 }
 
 void object_offset_interpolation(
-	long object_index,
+	int32_t object_index,
 	real_vector3d *offset)
 {
 	struct object_datum *object = object_get(object_index);
@@ -1672,7 +1672,7 @@ void object_offset_interpolation(
 }
 
 void object_permute_region(
-	long object_index,
+	int32_t object_index,
 	char *permutation_name,
 	short desired_region_index,
 	boolean active_flag)
@@ -1724,7 +1724,7 @@ void object_permute_region(
 }
 
 boolean object_get_function_value(
-	long object_index,
+	int32_t object_index,
 	short function_index,
 	real *value_reference)
 {
@@ -1772,11 +1772,11 @@ boolean object_get_function_value(
 }
 
 short objects_in_clusters_by_indices(
-	unsigned long class_flags,
+	uint32_t class_flags,
 	short cluster_count,
 	short const *cluster_indices,
 	short maximum_object_count,
-	long *object_indices)
+	int32_t *object_indices)
 {
 	short cluster_index;
 
@@ -1794,8 +1794,8 @@ short objects_in_clusters_by_indices(
 		short cluster_num = cluster_indices[cluster_index];
 		if (TEST_FLAG(class_flags, 0))
 		{
-			long reference;
-			long object_index;
+			int32_t reference;
+			int32_t object_index;
 
 			for (object_index = cluster_get_first_collideable_object(&reference, cluster_num);
 				object_index!=NONE;
@@ -1815,8 +1815,8 @@ short objects_in_clusters_by_indices(
 
 		if (TEST_FLAG(class_flags, 1))
 		{
-			long reference;
-			long object_index;
+			int32_t reference;
+			int32_t object_index;
 
 			for (object_index = cluster_get_first_noncollideable_object(&reference, cluster_num);
 				object_index!=NONE;
@@ -1840,7 +1840,7 @@ short objects_in_clusters_by_indices(
 	return object_count;
 }
 
-long object_index_from_name_index(
+int32_t object_index_from_name_index(
 	short name_index)
 {
 	/* port: expanded MCC names use a separate table. */
@@ -1873,7 +1873,7 @@ void objects_disconnect_from_structure_bsp(
 }
 
 boolean object_visible_to_any_player(
-	long object_index)
+	int32_t object_index)
 {
 	struct object_header_datum *header = object_header_get(object_index);
 	struct object_datum *object = object_get(object_index);
@@ -1886,7 +1886,7 @@ boolean object_visible_to_any_player(
 		short cluster_index;
 		struct object_cluster_iterator iterator;
 
-		const unsigned long* pvs = players_get_combined_pvs();
+		const uint32_t* pvs = players_get_combined_pvs();
 
 		for (cluster_index = object_get_first_cluster(&iterator, object_index);
 			cluster_index!=NONE && !BIT_VECTOR_TEST_FLAG(pvs, cluster_index);
@@ -1897,7 +1897,7 @@ boolean object_visible_to_any_player(
 
 		if (cluster_index!=NONE)
 		{
-			long player_index;
+			int32_t player_index;
 			const real radius_squared = object->object.bounding_sphere_radius*object->object.bounding_sphere_radius;
 			
 			for (player_index = data_next_index(player_data, NONE);
@@ -1943,7 +1943,7 @@ boolean object_visible_to_any_player(
 }
 
 void object_pvs_activate(
-	long object_index)
+	int32_t object_index)
 {
 	object_pvs_set_object(object_index);
 
@@ -1951,7 +1951,7 @@ void object_pvs_activate(
 }
 
 void objects_scripting_set_scale(
-	long object_index,
+	int32_t object_index,
 	real scale,
 	short interpolation_frame_count)
 {
@@ -1970,7 +1970,7 @@ void objects_scripting_set_scale(
 }
 
 static void object_delete_initial_recursive(
-	long object_index,
+	int32_t object_index,
 	boolean delete_siblings)
 {
 	struct object_header_datum *header = object_header_get(object_index);
@@ -2010,7 +2010,7 @@ static void object_delete_initial_recursive(
 }
 
 void object_delete(
-	long object_index)
+	int32_t object_index)
 {
 	if (!network_objects_may_delete(object_index))
 		return;
@@ -2020,7 +2020,7 @@ void object_delete(
 }
 
 void object_reconnect_to_map(
-	long object_index,
+	int32_t object_index,
 	struct location const *location)
 {
 	struct object_header_datum *header = object_header_get(object_index);
@@ -2104,7 +2104,7 @@ void object_reconnect_to_map(
 }
 
 real_matrix4x3 *object_get_node_matrix(
-	long object_index,
+	int32_t object_index,
 	short node_index)
 {
 	match_assert("c:\\halo\\SOURCE\\objects\\objects.c", 1060, object_has_node(object_index, node_index));
@@ -2122,8 +2122,8 @@ real_matrix4x3 *object_get_node_matrix(
 			if (!logged)
 			{
 				logged = TRUE;
-				error(_error_silent, "object %08lx has no node #%d: its first node is used",
-					(unsigned long)object_index, node_index);
+				error(_error_silent, "object %08x has no node #%d: its first node is used",
+					(uint32_t)object_index, node_index);
 			}
 			node_index = 0;
 		}
@@ -2141,7 +2141,7 @@ real_matrix4x3 *object_get_node_matrix(
 }
 
 short object_get_marker_by_name(
-	long object_index,
+	int32_t object_index,
 	char const *name,
 	struct object_marker *markers,
 	short maximum_marker_count)
@@ -2226,7 +2226,7 @@ void object_align_marker_to_matrix(
 }
 
 void object_detach(
-	long child_object_index)
+	int32_t child_object_index)
 {
 	real_matrix4x3 object_translation_matrix;
 	real_matrix4x3 matrix;
@@ -2262,7 +2262,7 @@ void object_detach(
 }
 
 real_point3d *object_get_origin(
-	long object_index,
+	int32_t object_index,
 	real_point3d *origin)
 {
 	struct object_datum *object = object_get(object_index);
@@ -2281,7 +2281,7 @@ real_point3d *object_get_origin(
 }
 
 void object_get_orientation(
-	long object_index,
+	int32_t object_index,
 	real_vector3d *forward,
 	real_vector3d *up)
 {
@@ -2323,7 +2323,7 @@ void object_get_orientation(
 }
 
 real_matrix4x3 *object_get_world_matrix(
-	long object_index,
+	int32_t object_index,
 	real_matrix4x3 *matrix)
 {
 	struct object_datum *object = object_get(object_index);
@@ -2339,9 +2339,9 @@ real_matrix4x3 *object_get_world_matrix(
 }
 
 void object_inverse_kinematics(
-	long hand_object_index,
+	int32_t hand_object_index,
 	char *hand_marker_name,
-	long grip_object_index,
+	int32_t grip_object_index,
 	char *grip_marker_name,
 	real_matrix4x3 *node_matrices)
 {
@@ -2392,15 +2392,15 @@ __attribute__((noinline))
 __declspec(noinline)
 #endif
 short objects_in_sphere(
-	unsigned long class_flags,
-	unsigned long type_flags,
+	uint32_t class_flags,
+	uint32_t type_flags,
 	struct location const *location,
 	real_point3d const *center,
 	real radius,
-	long *object_indices,
+	int32_t *object_indices,
 	short maximum_count)
 {
-	long temporary_object_indices[MAXIMUM_OBJECTS_PER_MAP];
+	int32_t temporary_object_indices[MAXIMUM_OBJECTS_PER_MAP];
 	short cluster_indices[MAXIMUM_CLUSTERS_PER_STRUCTURE];
 
 	short cluster_count;
@@ -2524,7 +2524,7 @@ void objects_paparazzi(
 }
 
 void object_export_function_values(
-	long object_index)
+	int32_t object_index)
 {
 	short i;
 
@@ -2678,7 +2678,7 @@ checks or their messages. A desktop build checks them as before. */
 #endif
 
 void object_compute_node_matrices(
-	long object_index)
+	int32_t object_index)
 {
 	real_orientation cannot_interpolate_node_orientations_storage[MAXIMUM_NODES_PER_MODEL];
 	short node_stack[MAXIMUM_NODES_PER_MODEL];
@@ -2708,7 +2708,7 @@ void object_compute_node_matrices(
 
 		short node_count;
 		short node_index;
-		long unknown_var;
+		int32_t unknown_var;
 
 		struct object_type_definition *object_type_definition = object_type_definition_get(object->object.type);
 		
@@ -2743,7 +2743,7 @@ void object_compute_node_matrices(
 				if (TEST_FLAG(object->object.flags, _object_animates_automatically_bit) && animation->frame_count>0)
 				{
 
-					frame_index = OBJECT_FRAME_INDEX_GET(object_index) % (unsigned long)animation->frame_count;
+					frame_index = OBJECT_FRAME_INDEX_GET(object_index) % (uint32_t)animation->frame_count;
 
 					match_assert("c:\\halo\\SOURCE\\objects\\objects.c", 2704, frame_index>=0)
 				}
@@ -2819,7 +2819,7 @@ void object_compute_node_matrices(
 					by zero) */
 					else if (overlay->mode==_object_overlay_mode_scale && animation->frame_count>0)
 					{
-						short frame_index = OBJECT_FRAME_INDEX_GET(object_index) % (unsigned long)animation->frame_count;
+						short frame_index = OBJECT_FRAME_INDEX_GET(object_index) % (uint32_t)animation->frame_count;
 
 						overlay_animation_apply_scaled(
 							animation,
@@ -3181,7 +3181,7 @@ void object_compute_node_matrices(
 #undef OCNM_CHECKS_MATRICES
 
 static void object_postprocess_node_matrices(
-	long object_index)
+	int32_t object_index)
 {
 	struct object_datum *object = object_get(object_index);
 	struct object_definition *object_definition = object_definition_get(object->definition_index);
@@ -3199,7 +3199,7 @@ static void object_postprocess_node_matrices(
 }
 
 static void object_choose_random_change_colors(
-	long object_index,
+	int32_t object_index,
 	real_rgb_color *placement_change_colors)
 {
 	short cc_index;
@@ -3258,8 +3258,8 @@ static void object_choose_random_change_colors(
 }
 
 void objects_scripting_detach(
-	long parent_object_index,
-	long child_object_index)
+	int32_t parent_object_index,
+	int32_t child_object_index)
 {
 	/* port: an object deleted since the script had it is none (#1861) */
 	if (parent_object_index!=NONE &&
@@ -3274,7 +3274,7 @@ void objects_scripting_detach(
 }
 
 void object_render_debug(
-	long object_index)
+	int32_t object_index)
 {
 	struct object_datum *object = object_get(object_index);
 	struct object_definition *object_definition = object_definition_get(object->definition_index);
@@ -3495,7 +3495,7 @@ void object_render_debug(
 }
 
 static void attachments_new(
-	long object_index)
+	int32_t object_index)
 {
 	short attachment_num;
 
@@ -3510,7 +3510,7 @@ static void attachments_new(
 	{
 		error(
 			_error_silent,
-			"### ERROR %s has %ld attachments; only the first %d are made",
+			"### ERROR %s has %d attachments; only the first %d are made",
 			tag_get_name(object->definition_index),
 			object_definition->object.attachments.count,
 			MAXIMUM_NUMBER_OF_ATTACHMENTS_PER_OBJECT);
@@ -3523,7 +3523,7 @@ static void attachments_new(
 			attachment_num,
 			struct object_attachment_definition);
 		short attachment_type = NONE;
-		long attachment_index = NONE;
+		int32_t attachment_index = NONE;
 
 		if (attachment->type.index!=NONE)
 		{
@@ -3598,7 +3598,7 @@ static void attachments_new(
 }
 
 void object_set_position(
-	long object_index,
+	int32_t object_index,
 	real_point3d const *position,
 	real_vector3d const *forward,
 	real_vector3d const *up)
@@ -3639,7 +3639,7 @@ void object_set_position(
 }
 
 void object_translate(
-	long object_index,
+	int32_t object_index,
 	real_point3d const *new_position,
 	struct location const *new_location)
 {
@@ -3657,11 +3657,11 @@ void object_translate(
 	return;
 }
 
-long object_new(
+int32_t object_new(
 	struct object_placement_data *data)
 {
-	long object_index = NONE;
-	long definition_index = data->definition_index;
+	int32_t object_index = NONE;
+	int32_t definition_index = data->definition_index;
 
 	match_assert_valid_real_point3d("c:\\halo\\SOURCE\\objects\\objects.c", 618, &data->position)
 	match_assert_valid_real_vector3d_axes2("c:\\halo\\SOURCE\\objects\\objects.c", 619, &data->forward, &data->up);
@@ -3780,7 +3780,7 @@ long object_new(
 			}
 			else
 			{
-				long model_node_count = model_definition_get(object_definition->object.model.index)->nodes.count;
+				int32_t model_node_count = model_definition_get(object_definition->object.model.index)->nodes.count;
 
 				/* port: the root's matrix at least, which the object always has
 				(a map's model with no nodes is placed like no model). And no
@@ -3792,13 +3792,13 @@ long object_new(
 					node_count = 1;
 				}
 				else if (model_node_count<0 ||
-					model_node_count>SHORT_MAX/(long)sizeof(struct real_matrix4x3))
+					model_node_count>SHORT_MAX/(int32_t)sizeof(struct real_matrix4x3))
 				{
 					if (model_data_report_once(model_definition_get(object_definition->object.model.index)))
 					{
 						error(
 							_error_silent,
-							"### ERROR model %s has %ld nodes; %s isn't made",
+							"### ERROR model %s has %d nodes; %s isn't made",
 							tag_get_name(object_definition->object.model.index),
 							model_node_count,
 							tag_get_name(definition_index));
@@ -3930,20 +3930,20 @@ long object_new(
 
 
 void object_attach_to_node(
-	long parent_object_index,
-	long child_object_index,
+	int32_t parent_object_index,
+	int32_t child_object_index,
 	short parent_node_index)
 {
-	long object_index;
+	int32_t object_index;
 	struct object_datum *object;
 	void *(*get_object)(
-		long,
-		unsigned long) = object_get_and_verify_type;
+		int32_t,
+		uint32_t) = object_get_and_verify_type;
 	boolean (*has_node)(
-		long,
+		int32_t,
 		short) = object_has_node;
 	real_matrix4x3 *(*get_node_matrix)(
-		long,
+		int32_t,
 		short) = object_get_node_matrix;
 
 	boolean valid = TRUE;
@@ -4040,16 +4040,16 @@ void object_attach_to_node(
 
 /* port: muzzle shots must exclude their shooter during the safety check. */
 boolean object_force_inside_bsp(
-	long object_index,
+	int32_t object_index,
 	real_point3d const *known_good_point)
 {
 	return object_force_inside_bsp_ignoring(object_index, known_good_point, NONE);
 }
 
 boolean object_force_inside_bsp_ignoring(
-	long object_index,
+	int32_t object_index,
 	real_point3d const *known_good_point,
-	long ignore_object_index)
+	int32_t ignore_object_index)
 {
 	struct collision_result collision;
 
@@ -4104,7 +4104,7 @@ machine's players, other machines' players, or neither (the AI's actors,
 empty bodies: NONE, untimed). Begun here, inside objects bipeds; the caller
 ends the phase returned */
 static int object_update_perf_driver_begin(
-	long object_index,
+	int32_t object_index,
 	short type)
 {
 	struct unit_datum *unit;
@@ -4138,7 +4138,7 @@ static int object_update_perf_driver_begin(
 #endif
 
 static boolean object_update(
-	long object_index)
+	int32_t object_index)
 {
 	struct object_header_datum *header = object_header_get(object_index);
 	struct object_datum *object = object_get(object_index);
@@ -4241,9 +4241,9 @@ static boolean object_update(
 }
 
 void object_compute_node_matrices_recursive(
-	long object_index)
+	int32_t object_index)
 {
-	long child_index;
+	int32_t child_index;
 	struct object_datum *child_object;
 	struct object_datum *object = object_get(object_index);
 	
@@ -4261,13 +4261,13 @@ void object_compute_node_matrices_recursive(
 	return;
 }
 
-long object_new_from_scenario(
+int32_t object_new_from_scenario(
 	struct scenario_object_datum *scenario_object,
 	struct tag_block *palette)
 {
 	struct object_placement_data placement_data;
 	
-	long result = NONE;
+	int32_t result = NONE;
 
 #ifndef HALO_CONSOLE_NO_FORGE
 	/* port: a placement a Forge layout takes away is not made (a Forge
@@ -4286,7 +4286,7 @@ long object_new_from_scenario(
 		if (scenario_object->name_index==NONE ||
 			object_name_list_lookup(scenario_object->name_index)==NONE)
 		{
-			long definition_index = TAG_BLOCK_GET_ELEMENT(
+			int32_t definition_index = TAG_BLOCK_GET_ELEMENT(
 				palette,
 				scenario_object->palette_entry_index,
 				struct scenario_object_palette_entry
@@ -4323,9 +4323,9 @@ long object_new_from_scenario(
 }
 
 void object_attach_to_marker(
-	long parent_object_index,
+	int32_t parent_object_index,
 	char const *parent_marker_name,
-	long child_object_index,
+	int32_t child_object_index,
 	char const *child_marker_name)
 {
 	struct object_marker parent_marker;
@@ -4356,10 +4356,10 @@ void object_attach_to_marker(
 	return;
 }
 
-long object_new_by_name(
+int32_t object_new_by_name(
 	short name_index)
 {
-	long placement_tag_block_element_size;
+	int32_t placement_tag_block_element_size;
 	struct scenario *scenario = global_scenario_get();
 
 
@@ -4405,9 +4405,9 @@ long object_new_by_name(
 }
 
 void objects_scripting_attach(
-	long parent_object_index,
+	int32_t parent_object_index,
 	char const *parent_marker_name,
-	long child_object_index,
+	int32_t child_object_index,
 	char const *child_marker_name)
 {
 	/* port: an object deleted since the script had it is none (#1861) */
@@ -4426,11 +4426,11 @@ void objects_scripting_attach(
 /* port: the objects in use and the object pool's free memory, for the
 console's memory log (port/xbox/src/xbox_memory.c); FALSE with no map */
 int objects_usage(
-	long *count,
-	long *maximum,
-	long *pool_free,
-	long *pool_size,
-	long *pool_contiguous_free)
+	int32_t *count,
+	int32_t *maximum,
+	int32_t *pool_free,
+	int32_t *pool_size,
+	int32_t *pool_contiguous_free)
 {
 	if (!object_header_data || !object_memory_pool || !object_header_data->valid)
 		return FALSE;
@@ -4444,7 +4444,7 @@ int objects_usage(
 #endif
 
 void object_delete_immediately(
-	long object_index)
+	int32_t object_index)
 {
 	if (!network_objects_may_delete(object_index))
 		return;
@@ -4457,8 +4457,8 @@ void object_delete_immediately(
 /* the active garbage limits are per 16 players: a session of up to 128
 keeps proportionally more garbage around, campaign and smaller games the
 Xbox's amount */
-static long active_garbage_limit(
-	long limit_per_16_players)
+static int32_t active_garbage_limit(
+	int32_t limit_per_16_players)
 {
 #ifdef HALO_XBOX_CONSOLE
 	/* port: the console's object pool is the Xbox's 1 MB whatever its
@@ -4467,7 +4467,7 @@ static long active_garbage_limit(
 	got this amount already */
 	return limit_per_16_players;
 #else
-	long player_count = player_data ? player_data->actual_count : 0;
+	int32_t player_count = player_data ? player_data->actual_count : 0;
 
 	return limit_per_16_players * MAX(16, player_count) / 16;
 #endif
@@ -4478,7 +4478,7 @@ static long active_garbage_limit(
 static boolean objects_garbage_active_due(
 	void)
 {
-	long now = game_time_get();
+	int32_t now = game_time_get();
 
 	if (!network_coop_active())
 		return TRUE;
@@ -4523,13 +4523,13 @@ void objects_garbage_collection(
 	
 	if (garbage_collect_mode!=NONE)
 	{
-		long garbage_collect_mode_wide;
+		int32_t garbage_collect_mode_wide;
 		short garbage_object_count = 0;
 		short collected_count = 0;
 		boolean should_collect = FALSE;
 
 		{
-			long garbage_object_indices[MAXIMUM_OBJECTS_PER_MAP];
+			int32_t garbage_object_indices[MAXIMUM_OBJECTS_PER_MAP];
 
 			if (debug_object_garbage_collection)
 			{
@@ -4542,7 +4542,7 @@ void objects_garbage_collection(
 			}
 
 			{
-				long garbage_object_index;
+				int32_t garbage_object_index;
 				struct object_datum *object;
 
 				for (
@@ -4562,7 +4562,7 @@ void objects_garbage_collection(
 
 			while (TRUE)
 			{
-				long object_index;
+				int32_t object_index;
 				struct object_header_datum *header;
 				boolean garbage_collect;
 
@@ -4669,8 +4669,8 @@ void objects_garbage_collection(
 				{
 				case _garbage_collect_for_space:
 				{
-					long free_size = OBJECT_TAIL;
-					long free_objects = MAXIMUM_OBJECTS_PER_MAP-OBJECT_END;
+					int32_t free_size = OBJECT_TAIL;
+					int32_t free_objects = MAXIMUM_OBJECTS_PER_MAP-OBJECT_END;
 					boolean debug_slots_free = FALSE;
 
 					if (free_size<=GARBAGE_LIMIT_FREE_MEMORY_CRITICAL/2)
@@ -4826,8 +4826,8 @@ void objects_update(
 {
 	static struct profile_section section = {"objects_update", NONE, TRUE};
 
-	unsigned long *last_active_cluster_bits;
-	unsigned long *active_cluster_bits;
+	uint32_t *last_active_cluster_bits;
+	uint32_t *active_cluster_bits;
 	short cluster_count;
 	short i;
 	struct object_header_datum *object_header;
@@ -4904,7 +4904,7 @@ void objects_update(
 			if (TEST_FLAG(object_header->flags, _object_header_active_bit) &&
 				!TEST_FLAG(object_header->flags, _object_header_being_created_bit))
 			{
-				long object_index = DATUM_INDEX_NEW(i, object_header->identifier);
+				int32_t object_index = DATUM_INDEX_NEW(i, object_header->identifier);
 				match_assert("c:\\halo\\SOURCE\\objects\\objects.c", 416, object_get(object_index)->object.parent_object_index==NONE);
 				match_assert("c:\\halo\\SOURCE\\objects\\objects.c", 417, object_get(object_index)->object.next_object_index==NONE);
 			
@@ -4966,7 +4966,7 @@ void objects_memory_compact(
 /* ---------- private code */
 
 static void object_connect_lights(
-	long object_index,
+	int32_t object_index,
 	boolean disconnect,
 	boolean reconnect)
 {
@@ -5006,7 +5006,7 @@ static void object_connect_lights(
 static void object_name_list_allocate(
 	void)
 {
-	object_name_list = (long*)game_state_malloc("object name list", NULL, MAXIMUM_OBJECT_NAMES_PER_SCENARIO * sizeof(*object_name_list));
+	object_name_list = (int32_t*)game_state_malloc("object name list", NULL, MAXIMUM_OBJECT_NAMES_PER_SCENARIO * sizeof(*object_name_list));
 	match_assert("c:\\halo\\SOURCE\\objects\\objects.c", 4072, object_name_list);
 
 	return;
@@ -5032,7 +5032,7 @@ static void object_name_list_clear(
 }
 
 static void object_name_list_new(
-	long object_index,
+	int32_t object_index,
 	short name_index)
 {
 	struct object_datum *object = object_get(object_index);
@@ -5081,7 +5081,7 @@ static void object_name_list_new(
 /* the name is free: deleting the vehicle that held it cleared the slot.
 A name something else still holds stays with that object. */
 void object_claim_scenario_name(
-	long object_index,
+	int32_t object_index,
 	short name_index)
 {
 	/* port: expanded MCC names preserve the same first-owner rule. */
@@ -5099,7 +5099,7 @@ void object_claim_scenario_name(
 }
 
 static void object_name_list_delete(
-	long object_index)
+	int32_t object_index)
 {
 	struct object_datum *object = object_get(object_index);
 
@@ -5126,7 +5126,7 @@ static void object_name_list_delete(
 	return;
 }
 
-static long object_name_list_lookup(
+static int32_t object_name_list_lookup(
 	short name_index)
 {
 	/* port: expanded MCC names use a separate table. */
@@ -5135,13 +5135,13 @@ static long object_name_list_lookup(
 	return VALID_INDEX(name_index, MAXIMUM_OBJECT_NAMES_PER_SCENARIO) ? object_name_list[name_index] : NONE;
 }
 
-static long recursive_object_adder(
-	long object_index,
-	boolean(*add_object_function)(long, void *),
+static int32_t recursive_object_adder(
+	int32_t object_index,
+	boolean(*add_object_function)(int32_t, void *),
 	void *custom_data,
-	long object_count,
-	long maximum_count,
-	long *object_indices)
+	int32_t object_count,
+	int32_t maximum_count,
+	int32_t *object_indices)
 {
 	struct object_datum *object = object_get(object_index);
 	
@@ -5178,11 +5178,11 @@ static long recursive_object_adder(
 	return object_count;
 }
 
-static long sort_dumps(
+static int32_t sort_dumps(
 	struct dump_datum const *dump1,
 	struct dump_datum const *dump2)
 {
-	long result;
+	int32_t result;
 	if (dump1->total_size < dump2->total_size)
 	{
 		result = 1;
@@ -5200,10 +5200,10 @@ static long sort_dumps(
 }
 
 static void object_add_to_dump(
-	long object_index,
+	int32_t object_index,
 	struct dump_datum *dump)
 {
-	long parent_index;
+	int32_t parent_index;
 	struct object_datum *parent;
 	struct object_header_datum *header = object_header_get(object_index);
 	struct object_datum *object = object_get(object_index);
@@ -5309,7 +5309,7 @@ static short object_find_region_permutations_available_with_variant(
 }
 
 static boolean object_select_random_region_permutations_by_variant(
-	long object_index,
+	int32_t object_index,
 	struct model *model,
 	short variant_number)
 {
@@ -5348,7 +5348,7 @@ static boolean object_select_random_region_permutations_by_variant(
 }
 
 static short object_determine_variant_number(
-	long object_index,
+	int32_t object_index,
 	struct model *model)
 {
 	short region_index;
@@ -5439,14 +5439,14 @@ static short object_stubbs_variant(
 
 /* FALSE where the model has no variants block (Halo's choice is made) */
 static boolean object_stubbs_choose_region_permutations(
-	long object_index,
+	int32_t object_index,
 	struct model *model)
 {
 	struct object_datum *object = object_get(object_index);
 	short variant = object_stubbs_variant(model, object->object.variant_number);
 	short region_count, region_index;
 	byte *region_permutations;
-	unsigned long bit;
+	uint32_t bit;
 
 	if (variant == NONE)
 		return FALSE;
@@ -5465,7 +5465,7 @@ static boolean object_stubbs_choose_region_permutations(
 		{
 			struct model_region_permutation *permutation = TAG_BLOCK_GET_ELEMENT(&region->permutations,
 				permutation_index, struct model_region_permutation);
-			unsigned long mask;
+			uint32_t mask;
 
 			csmemcpy(&mask, (byte const *)permutation + STUBBS_PERMUTATION_MASK_OFFSET, sizeof(mask));
 			if (!TEST_FLAG(permutation->flags, _model_region_permutation_cannot_be_chosen_randomly_bit) && (mask & bit))
@@ -5487,7 +5487,7 @@ static boolean object_stubbs_choose_region_permutations(
 }
 #endif
 
-static void object_choose_random_region_permutations(long object_index)
+static void object_choose_random_region_permutations(int32_t object_index)
 {
 	struct object_datum *object = object_get(object_index);
 	struct object_definition *object_definition = object_definition_get(object->definition_index);
@@ -5520,8 +5520,8 @@ static void object_choose_random_region_permutations(long object_index)
 }
 
 static void object_add_to_list(
-	long *first_object_reference,
-	long object_index)
+	int32_t *first_object_reference,
+	int32_t object_index)
 {
 	struct object_datum *object = object_get(object_index);
 	object->object.next_object_index = *first_object_reference;
@@ -5531,8 +5531,8 @@ static void object_add_to_list(
 }
 
 static void object_remove_from_list(
-	long *first_object_reference,
-	long object_index)
+	int32_t *first_object_reference,
+	int32_t object_index)
 {
 	while (*first_object_reference!=NONE)
 	{
@@ -5554,7 +5554,7 @@ static void object_remove_from_list(
 }
 
 static void attachments_delete(
-	long object_index)
+	int32_t object_index)
 {
 	short attachment_index;
 	struct object_datum *object = object_get(object_index);
@@ -5596,7 +5596,7 @@ static void attachments_delete(
 /* port: a map's object definition with a bad count, index or type, reported
 once (most of these are read every tick) */
 static void object_definition_data_error(
-	long definition_index,
+	int32_t definition_index,
 	char const *problem)
 {
 	if (model_data_report_once(object_definition_get(definition_index)))
@@ -5614,7 +5614,7 @@ static void object_definition_data_error(
 /* port: a map's model with a bad node list, reported once (the matrices are
 built every tick) */
 static void object_model_nodes_error(
-	long model_index,
+	int32_t model_index,
 	struct model const *model)
 {
 	if (model_data_report_once(model))
@@ -5629,7 +5629,7 @@ static void object_model_nodes_error(
 }
 
 static void object_create_attachments(
-	long object_index)
+	int32_t object_index)
 {
 	struct object_datum *object = object_get(object_index);
 	struct object_definition *object_definition = object_definition_get(object->definition_index);
@@ -5641,7 +5641,7 @@ static void object_create_attachments(
 }
 
 static void object_delete_attachments(
-	long object_index)
+	int32_t object_index)
 {
 	struct object_datum *object = object_get(object_index);
 	struct object_definition *object_definition = object_definition_get(object->definition_index);
@@ -5654,7 +5654,7 @@ static void object_delete_attachments(
 }
 
 static void object_delete_recursive(
-	long object_index,
+	int32_t object_index,
 	boolean delete_siblings)
 {
 	struct object_datum *object = object_get(object_index);
@@ -5691,7 +5691,7 @@ static void object_delete_recursive(
 }
 
 static void object_compute_function_values(
-	long object_index)
+	int32_t object_index)
 {
 	short function_index;
 
@@ -5828,7 +5828,7 @@ static void object_compute_function_values(
 }
 
 static void object_compute_change_colors(
-	long object_index)
+	int32_t object_index)
 {
 	struct object_datum *object = object_get(object_index);
 	struct object_definition *object_definition = object_definition_get(object->definition_index);

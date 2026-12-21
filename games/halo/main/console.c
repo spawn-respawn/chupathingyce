@@ -274,7 +274,7 @@ FILE *platform_host_fopen(const char *path, const char *mode);
 
 static void console_history_path(
 	char *path,
-	unsigned long size)
+	uint32_t size)
 {
 	char const *folder = platform_folder(CONSOLE_HISTORY_FOLDER);
 
@@ -402,7 +402,7 @@ static void console_shell_help(
 		line[0] = 0;
 		for (index = 0; (name = hs_function_name_at(index)) != NULL; index++)
 		{
-			long length = (long)strlen(line);
+			int32_t length = (int32_t)strlen(line);
 
 			snprintf(line + length, sizeof(line) - length, "%-*s", width, name);
 			if (index % per_line == per_line - 1)
@@ -444,7 +444,7 @@ static boolean console_shell_host_command(
 		command++;
 	for (index = 0; index < (short)NUMBEROF(commands); index++)
 	{
-		long length = (long)strlen(commands[index]);
+		int32_t length = (int32_t)strlen(commands[index]);
 
 		if (!strncmp(command, commands[index], length) && (command[length] == ' ' || !command[length]))
 			return TRUE;
@@ -533,11 +533,11 @@ static boolean console_process_command(
 		if (!strncmp(trimmed, "connect", 7) && (trimmed[7] == ' ' || trimmed[7] == '\t' || !trimmed[7]))
 		{
 			char arguments[300];
-			long length;
+			int32_t length;
 
 			csstrncpy(arguments, trimmed + 7, sizeof(arguments) - 1);
 			arguments[sizeof(arguments) - 1] = 0;
-			for (length = (long)strlen(arguments); length > 0 &&
+			for (length = (int32_t)strlen(arguments); length > 0 &&
 				(arguments[length - 1] == ')' || arguments[length - 1] == ' '); length--)
 			{
 				arguments[length - 1] = 0;
@@ -654,8 +654,8 @@ static char *console_player_command_name(
 	for (command = 0; command < (short)NUMBEROF(commands); command++)
 	{
 		char const *word = commands[command];
-		long length = (long)strlen(word);
-		long index;
+		int32_t length = (int32_t)strlen(word);
+		int32_t index;
 
 		for (index = 0; index < length; index++)
 		{
@@ -694,7 +694,7 @@ static void console_complete(
 		if (next)
 		{
 			char *word = token ? token : console_get_text_to_autocomplete();
-			long room = NUMBEROF(console_globals.input_state.result) - 1 - (word - console_globals.input_state.result);
+			int32_t room = NUMBEROF(console_globals.input_state.result) - 1 - (word - console_globals.input_state.result);
 
 			if (room > 0)
 			{
@@ -783,7 +783,7 @@ static void console_complete(
 		have in common; when that adds nothing, they are listed under it,
 		and Tab again goes through them one at a time
 		(terminal_completion_cycle) */
-		if (listed && (long)strlen(token) >= last_similar_character_index + 1)
+		if (listed && (int32_t)strlen(token) >= last_similar_character_index + 1)
 		{
 			terminal_completion_show((char const **)matching_items, count,
 				(short)(token - console_globals.input_state.result));
@@ -806,7 +806,7 @@ static void console_complete(
 a console's unattended test runs in its bring-up */
 static char console_later_commands[4][200];
 static short console_later_count;
-static long console_later_frames;
+static int32_t console_later_frames;
 #endif
 
 void console_startup(

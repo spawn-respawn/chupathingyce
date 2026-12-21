@@ -26,6 +26,7 @@ SPDX-License-Identifier: GPL-3.0-or-later
 
 #ifndef TITLE_TOOL_H
 #define TITLE_TOOL_H
+#include <stdint.h>
 
 /* a title the tool can make: its bitmap (its bitmap group tag's name, its
 index there, the CRC-32 of its first mip level's pixels), how much larger
@@ -49,14 +50,14 @@ struct title_tool;
 
 /* reads the titles' pictures out of the ui.map at path (an Xbox map) and
 rebuilds their letters; NULL if it has none of them (or cannot be read) */
-struct title_tool *title_tool_new(const char *path, const struct title_tool_title *titles, long count);
+struct title_tool *title_tool_new(const char *path, const struct title_tool_title *titles, int32_t count);
 /* whether title index (of those given to title_tool_new) can be made: its
 picture was in the map, with the pixels its letters were measured on */
-int title_tool_has(const struct title_tool *tool, long index);
+int title_tool_has(const struct title_tool *tool, int32_t index);
 /* title index's picture, 8-bit RGBA, rows top first (malloc'd), and its
 size: scale times its bitmap's; NULL if it cannot be made */
-unsigned char *title_tool_render(const struct title_tool *tool, long index, unsigned long *width,
-	unsigned long *height);
+unsigned char *title_tool_render(const struct title_tool *tool, int32_t index, uint32_t *width,
+	uint32_t *height);
 void title_tool_free(struct title_tool *tool);
 
 #endif

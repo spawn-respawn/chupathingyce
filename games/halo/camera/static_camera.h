@@ -22,18 +22,18 @@ header included in hcex build.
 struct static_camera
 {
 	real_point3d position;
-	long location;
+	int32_t location;
 	real_vector3d forward;
 	real_vector3d up;
 	real field_of_view;
-	long timer;
-	long flags;
+	int32_t timer;
+	int32_t flags;
 	boolean initialized;
 };
 
 struct camera_command
 {
-	long flags;
+	int32_t flags;
 	real_point3d position;
 	real_vector3d offset;
 	real depth;
@@ -49,12 +49,12 @@ struct camera_command
 void static_camera_new(
 	struct static_camera *camera,
 	real_point3d const *position,
-	long location,
+	int32_t location,
 	real_vector3d const *forward,
 	real_vector3d const *up,
 	real field_of_view,
-	long timer,
-	long flags);
+	int32_t timer,
+	int32_t flags);
 void static_camera_update(
 	struct static_camera *camera,
 	void const *action,

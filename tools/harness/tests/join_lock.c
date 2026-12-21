@@ -14,12 +14,12 @@ struct network_game_server { struct network_game game; };
 
 static struct network_game_server host_server;
 static struct network_game_server *global_server = &host_server;
-static unsigned long now_milliseconds = 1000;
+static uint32_t now_milliseconds = 1000;
 static int roles_told;
 
 static struct network_game_server *global_network_game_server_get(void) { return global_server; }
 static struct network_game *network_game_server_get_game(struct network_game_server *server) { return &server->game; }
-static unsigned long system_milliseconds(void) { return now_milliseconds; }
+static uint32_t system_milliseconds(void) { return now_milliseconds; }
 static void error(int level, const char *text, ...) { (void)level; (void)text; }
 static void delta_peer_game_moderation_roles_changed(void) { roles_told++; }
 

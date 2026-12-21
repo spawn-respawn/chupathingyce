@@ -21,8 +21,8 @@
 struct mcc_team_respawn {
     boolean active;
     boolean no_statistics;
-    long player_index;
-    long unit_index;
+    int32_t player_index;
+    int32_t unit_index;
 };
 static struct mcc_team_respawn mcc_team_respawns[HALO_PORT_MAXIMUM_NETWORK_PLAYERS];
 
@@ -31,9 +31,9 @@ void mcc_ui_teams_reset(void)
     memset(mcc_team_respawns, 0, sizeof(mcc_team_respawns));
 }
 
-static void mcc_ui_team_respawn_track(long player_index, long unit_index)
+static void mcc_ui_team_respawn_track(int32_t player_index, int32_t unit_index)
 {
-    unsigned long slot = DATUM_INDEX_TO_ABSOLUTE_INDEX(player_index);
+    uint32_t slot = DATUM_INDEX_TO_ABSOLUTE_INDEX(player_index);
     if (slot >= NUMBEROF(mcc_team_respawns) || unit_index == NONE) return;
     mcc_team_respawns[slot].active = TRUE;
     mcc_team_respawns[slot].no_statistics = FALSE;
@@ -41,9 +41,9 @@ static void mcc_ui_team_respawn_track(long player_index, long unit_index)
     mcc_team_respawns[slot].unit_index = unit_index;
 }
 
-void mcc_ui_team_respawn_damage(long player_index, long unit_index, boolean active)
+void mcc_ui_team_respawn_damage(int32_t player_index, int32_t unit_index, boolean active)
 {
-    unsigned long slot = DATUM_INDEX_TO_ABSOLUTE_INDEX(player_index);
+    uint32_t slot = DATUM_INDEX_TO_ABSOLUTE_INDEX(player_index);
     struct mcc_team_respawn *pending;
     if (!mcc_cache_tags_loaded() || slot >= NUMBEROF(mcc_team_respawns)) return;
     pending = &mcc_team_respawns[slot];
@@ -51,9 +51,9 @@ void mcc_ui_team_respawn_damage(long player_index, long unit_index, boolean acti
         pending->no_statistics = active;
 }
 
-void mcc_ui_team_respawn_death(long *killer, long *object, long dead, boolean *friendly)
+void mcc_ui_team_respawn_death(int32_t *killer, int32_t *object, int32_t dead, boolean *friendly)
 {
-    unsigned long slot = DATUM_INDEX_TO_ABSOLUTE_INDEX(dead);
+    uint32_t slot = DATUM_INDEX_TO_ABSOLUTE_INDEX(dead);
     struct mcc_team_respawn pending;
     struct player_datum *player;
     struct unit_datum *unit;
@@ -83,7 +83,7 @@ boolean mcc_ui_team_balance_allows(short machine, short controller, short team)
 {
     struct data_iterator iterator;
     struct player_datum *player;
-    long counts[2] = {0, 0}, old_team = NONE;
+    int32_t counts[2] = {0, 0}, old_team = NONE;
     if (!VALID_INDEX(team, 2)) return FALSE;
     if (!game_variant_options_get()->auto_team_balance) return TRUE;
     data_iterator_new(&iterator, player_data);
@@ -106,7 +106,7 @@ boolean mcc_ui_team_request(struct network_game_server *server,
     struct data_iterator iterator;
     short packet_type = _message_client_player_settings_request;
     short packet_version = HALO_PORT_NETWORK_GAME_MESSAGE_VERSION;
-    long machine_index, slot;
+    int32_t machine_index, slot;
     /* Server state 1 is a running round. No pregame/postgame interception. */
     if (!mcc_cache_tags_loaded() || !server ||
         network_game_server_get_state(server, NULL) != 1) return FALSE;
@@ -151,7 +151,7 @@ boolean mcc_ui_team_request(struct network_game_server *server,
             mcc_ui_team_respawn_track(iterator.datum_index, player->unit_index);
             unit_kill_no_statistics(player->unit_index);
         }
-        network_event("mcc: player %ld requested team %d", slot, (int)request.team_index);
+        network_event("mcc: player %d requested team %d", slot, (int)request.team_index);
         return TRUE;
     }
     return TRUE;

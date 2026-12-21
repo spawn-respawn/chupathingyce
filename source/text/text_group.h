@@ -6,6 +6,7 @@ header included in hcex build.
 
 #ifndef __TEXT_GROUP_H
 #define __TEXT_GROUP_H
+#include <stdint.h>
 #pragma once
 
 /* ---------- headers */
@@ -49,8 +50,8 @@ struct string_list_entry
 
 /* ---------- prototypes/TEXT_GROUP.C */
 
-char *string_list_get_string(long tag_index, short string_index);
-wchar_t *unicode_string_list_get_string(long tag_index, short string_index);
+char *string_list_get_string(int32_t tag_index, short string_index);
+wchar_t *unicode_string_list_get_string(int32_t tag_index, short string_index);
 
 /* ---------- globals */
 

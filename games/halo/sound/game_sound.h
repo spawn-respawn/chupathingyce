@@ -6,6 +6,7 @@ header included in hcex build.
 
 #ifndef __GAME_SOUND_H
 #define __GAME_SOUND_H
+#include <stdint.h>
 #pragma once
 
 /* ---------- headers */
@@ -44,64 +45,64 @@ void game_sound_restore(
 	void);
 void game_sound_update(
 	real dt);
-long game_looping_sound_new(
-	long object_index,
-	long definition_index,
+int32_t game_looping_sound_new(
+	int32_t object_index,
+	int32_t definition_index,
 	char const *marker_name,
 	short function_index);
 void game_looping_sound_delete(
-	long looping_sound_index);
-long object_impulse_sound_new(
-	long object_index,
-	long definition_index,
+	int32_t looping_sound_index);
+int32_t object_impulse_sound_new(
+	int32_t object_index,
+	int32_t definition_index,
 	short node_index,
 	real_point3d const *position,
 	real_vector3d const *forward,
 	real scale);
-long unattached_impulse_sound_new(
-	long definition_index,
+int32_t unattached_impulse_sound_new(
+	int32_t definition_index,
 	struct sound_location const *location,
 	real scale);
-long unspatialized_impulse_sound_new(
-	long definition_index,
+int32_t unspatialized_impulse_sound_new(
+	int32_t definition_index,
 	real scale);
-long unattached_looping_sound_start(
-	long definition_index,
-	long source_object_index,
+int32_t unattached_looping_sound_start(
+	int32_t definition_index,
+	int32_t source_object_index,
 	real scale);
 void unattached_looping_sound_stop(
-	long looping_sound_index);
+	int32_t looping_sound_index);
 void scripted_sound_new(
-	long definition_index,
-	long source_object_index,
+	int32_t definition_index,
+	int32_t source_object_index,
 	real scale);
 void scripted_sound_stop(
-	long sound_index);
-long scripted_sound_time(
-	long sound_index);
+	int32_t sound_index);
+int32_t scripted_sound_time(
+	int32_t sound_index);
 void scripted_foley_predict(
-	long definition_index);
+	int32_t definition_index);
 void scripted_looping_sound_start(
-	long sound_index,
-	long source_object_index,
+	int32_t sound_index,
+	int32_t source_object_index,
 	real gain);
 void scripted_looping_sound_stop(
-	long sound_index);
+	int32_t sound_index);
 void scripted_looping_sound_set_scale(
-	long sound_index,
+	int32_t sound_index,
 	real scale);
 void scripted_looping_sound_set_alternate(
-	long sound_index,
+	int32_t sound_index,
 	boolean alternate);
 void compute_sound_obstruction(
 	short local_player_index,
 	struct sound_source *source,
 	real distance);
 void game_sound_set_mouth_aperture(
-	long object_index,
+	int32_t object_index,
 	real mouth_aperture);
 boolean track_object_impulse_sound(
-	long object_index,
+	int32_t object_index,
 	void const *attachment_data,
 	struct sound_source *source);
 

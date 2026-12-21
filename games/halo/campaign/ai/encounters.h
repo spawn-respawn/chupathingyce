@@ -6,6 +6,7 @@ file has inline function assertions.
 
 #ifndef __ENCOUNTERS_H
 #define __ENCOUNTERS_H
+#include <stdint.h>
 #pragma once
 
 /* ---------- headers */
@@ -43,8 +44,8 @@ struct encounter_datum
 	boolean force_active;
 	boolean active;
 	short remain_active_timer;
-	long last_active_time;
-	long first_actor_index;
+	int32_t last_active_time;
+	int32_t first_actor_index;
 	short original_count;
 	short prebattle_living_count;
 	short unique_leader_count;
@@ -57,7 +58,7 @@ struct encounter_datum
 	short current_in_combat_count;
 	short current_fighting_count;
 	real current_strength_fraction;
-	long first_pursuit_index;
+	int32_t first_pursuit_index;
 	boolean respawn_enabled;
 	short respawn_delay_ticks;
 	boolean blind;
@@ -71,17 +72,17 @@ struct encounter_datum
 	boolean post_combat_delay;
 	short post_combat_delay_timer;
 	short enemies_defeated;
-	long enemy_visible_timer;
-	long enemy_alive_timer;
-	long corpse_ignore_time;
-	long last_grenade_throw_time;
+	int32_t enemy_visible_timer;
+	int32_t enemy_alive_timer;
+	int32_t corpse_ignore_time;
+	int32_t last_grenade_throw_time;
 	boolean playfighting;
 	short follow_target_type;
 	
 	union
 	{
-		long follow_target_unit_index;
-		long follow_target_ai_index;
+		int32_t follow_target_unit_index;
+		int32_t follow_target_ai_index;
 	};
 
 	real follow_target_distance;
@@ -89,8 +90,8 @@ struct encounter_datum
 
 struct squad_datum
 {
-	unsigned long required_locations[1];
-	unsigned long unused_locations[1];
+	uint32_t required_locations[1];
+	uint32_t unused_locations[1];
 	real major_upgrade_error;
 	short respawn_actors_left;
 	short respawn_delay_ticks;
@@ -137,18 +138,18 @@ void encounter_iterator_new(
 struct encounter_datum *encounter_iterator_next(
 	struct encounter_iterator *iterator);
 void encounter_update_status(
-	long encounter_index);
+	int32_t encounter_index);
 void encounter_create(
-	long encounter_index,
+	int32_t encounter_index,
 	short desired_platoon_index,
 	short desired_squad_index);
 short encounter_get_actor_starting_location(
-	long encounter_index,
-	long squad_index,
+	int32_t encounter_index,
+	int32_t squad_index,
 	boolean spawning);
 void encounter_actor_iterator_new(
 	struct encounter_actor_iterator *iterator,
-	long encounter_index);
+	int32_t encounter_index);
 struct actor_datum *encounter_actor_iterator_next(
 	struct encounter_actor_iterator *iterator);
 struct actor_datum *encounter_actor_iterator_prev(
@@ -156,15 +157,15 @@ struct actor_datum *encounter_actor_iterator_prev(
 struct actor_datum *actor_iterator_next(
 	struct actor_iterator *iterator);
 void encounter_compute_activation_cluster_bit_vector(
-	long encounter_index,
+	int32_t encounter_index,
 	boolean update_actor_dormancy,
-	long bit_vector_size,
-	unsigned long const *active_area,
-	unsigned long *bit_vector);
-long encounter_get_by_name(
+	int32_t bit_vector_size,
+	uint32_t const *active_area,
+	uint32_t *bit_vector);
+int32_t encounter_get_by_name(
 	char const *encounter_name);
 void encounter_modify_pursuit_desires(
-	long encounter_index,
+	int32_t encounter_index,
 	short squad_index,
 	boolean *pursue_tenacious,
 	short *group_pursuit_restriction,
@@ -173,8 +174,8 @@ void encounter_modify_pursuit_desires(
 	short *desired_pursuit,
 	short *desired_pursuit_search);
 void encounter_determine_pursuit_availability(
-	long encounter_index,
-	long actor_index,
+	int32_t encounter_index,
+	int32_t actor_index,
 	short group_pursuit_restriction,
 	boolean group_pursuit_controller,
 	boolean *allow_target_uncover,
@@ -186,66 +187,66 @@ void encounter_determine_pursuit_availability(
 	boolean *controlled_by_group_pursuit,
 	boolean *wait_after_pursuit);
 boolean encounter_link_activation(
-	long encounter_index,
+	int32_t encounter_index,
 	short link_encounter_index);
 void encounter_attach_actor(
-	long actor_index,
-	long encounter_index,
+	int32_t actor_index,
+	int32_t encounter_index,
 	short squad_index,
 	boolean has_previous_team);
 void encounter_detach_actor(
-	long actor_index,
+	int32_t actor_index,
 	boolean died);
 void encounterless_attach_actor(
-	long actor_index);
+	int32_t actor_index);
 void encounterless_detach_actor(
-	long actor_index);
+	int32_t actor_index);
 void encounter_attach_unit(
-	long encounter_index,
-	long unit_index);
+	int32_t encounter_index,
+	int32_t unit_index);
 void encounter_force_activate(
-	long encounter_index);
+	int32_t encounter_index);
 void encounter_force_deactivate(
-	long encounter_index);
+	int32_t encounter_index);
 void encounter_squad_timer_expire(
-	long encounter_index,
+	int32_t encounter_index,
 	short squad_index);
 boolean encounter_spawn_actor(
-	long encounter_index,
+	int32_t encounter_index,
 	short squad_index);
 void encounter_stand_down(
-	long encounter_index);
+	int32_t encounter_index);
 void encounters_unit_died(
-	long unit_index);
+	int32_t unit_index);
 
 void encounter_build_firing_position_owner_actor_indices(
-	long encounter_index,
-	long *owner_actor_indices);
+	int32_t encounter_index,
+	int32_t *owner_actor_indices);
 void encounter_verify_firing_position_owner_actor_indices(
-	long encounter_index);
+	int32_t encounter_index);
 boolean encounter_mark_examined_pursuit_position(
-	long encounter_index,
-	long actor_index,
+	int32_t encounter_index,
+	int32_t actor_index,
 	short firing_position_index,
-	long history_start_time);
+	int32_t history_start_time);
 boolean encounter_pursuit_position_already_examined(
-	long encounter_index,
-	long actor_index,
+	int32_t encounter_index,
+	int32_t actor_index,
 	short firing_position_index,
-	long start_time,
+	int32_t start_time,
 	short *examined_count,
-	long *last_examined_time);
+	int32_t *last_examined_time);
 void encounter_set_respawn(
-	long encounter_index,
+	int32_t encounter_index,
 	boolean respawn);
 void encounter_set_deaf(
-	long encounter_index,
+	int32_t encounter_index,
 	boolean deaf);
 void actor_iterator_new(
 	struct actor_iterator *iterator,
 	boolean active_only);
 void encounter_set_blind(
-	long encounter_index,
+	int32_t encounter_index,
 	boolean blind);
 
 /* ---------- globals */

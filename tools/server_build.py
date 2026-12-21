@@ -279,7 +279,7 @@ def generate_server_build(n: Writer, sln: Any) -> None:
         native_sources = SERVER_NATIVE_SOURCES + webui_build(n, rule_name, build_dir / "generated" / "webui_assets.c")
 
         if arch.lp64:
-            lp64 = Lp64Build(n, server_sln, rule_name, cc, extra_roots=[SERVER_PLATFORM_DIR])
+            lp64 = Lp64Build(n, server_sln, rule_name, cc)
             host = Lp64Host(
                 name=rule_name,
                 compressed_maps=True,

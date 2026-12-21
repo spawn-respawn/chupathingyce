@@ -45,7 +45,7 @@ def generated(fault=None):
     config = re.search(r"^#define PLATFORM_GAMEPAD_TRIGGER_PRESSED [^\n]+", platform_header, re.M).group(0)
     config += "\n" + re.search(r"^#define GAMEPAD_PRESSES_COUNT [^\n]+", platform, re.M).group(0) + "\n"
     config += re.search(r"^#define GAMEPAD_TAP_PUMPS [^\n]+", platform, re.M).group(0) + "\n"
-    config += "static unsigned long gamepad_pumps;\n"
+    config += "static uint32_t gamepad_pumps;\n"
     # (SDL3's gamepad buttons and axes, in its order)
     config += "typedef enum {SDL_GAMEPAD_BUTTON_SOUTH, SDL_GAMEPAD_BUTTON_EAST, SDL_GAMEPAD_BUTTON_WEST, " \
               "SDL_GAMEPAD_BUTTON_NORTH, SDL_GAMEPAD_BUTTON_BACK, SDL_GAMEPAD_BUTTON_GUIDE, SDL_GAMEPAD_BUTTON_START, " \

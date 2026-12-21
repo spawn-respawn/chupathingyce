@@ -99,7 +99,7 @@ symbols in this file:
 
 struct collision_bsp_flags_definition
 {
-	long count;
+	int32_t count;
 	char **names;
 };
 
@@ -119,10 +119,10 @@ struct collision_bsp_definition_data
 	struct tag_block_definition bsp2d_reference_block;
 	char *surface_flag_names[4];
 	struct collision_bsp_flags_definition surface_flags;
-	long pad0;
+	int32_t pad0;
 	struct tag_field surface_fields[6];
 	struct tag_block_definition surface_block;
-	long pad1;
+	int32_t pad1;
 	struct tag_field edge_fields[7];
 	struct tag_block_definition edge_block;
 	struct tag_field vertex_fields[3];

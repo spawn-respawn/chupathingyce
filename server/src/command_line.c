@@ -198,11 +198,11 @@ int command_line_parse(
 
 int command_line_integer(
 	const char *text,
-	long minimum,
-	long maximum,
-	long *value)
+	int32_t minimum,
+	int32_t maximum,
+	int32_t *value)
 {
-	long result = 0;
+	int32_t result = 0;
 	int negative = 0;
 	int digits = 0;
 
@@ -231,9 +231,9 @@ int command_line_integer(
 
 int command_line_duration(
 	const char *text,
-	long *seconds)
+	int32_t *seconds)
 {
-	long total = 0;
+	int32_t total = 0;
 	int parts = 0;
 
 	if (!text || !text[0])
@@ -245,8 +245,8 @@ int command_line_duration(
 	}
 	while (*text)
 	{
-		long number = 0;
-		long unit;
+		int32_t number = 0;
+		int32_t unit;
 		int digits = 0;
 
 		while (*text >= '0' && *text <= '9')
@@ -289,13 +289,13 @@ int command_line_duration(
 }
 
 void command_line_duration_text(
-	long seconds,
+	int32_t seconds,
 	char *text,
 	int size)
 {
 	static const struct
 	{
-		long seconds;
+		int32_t seconds;
 		char unit;
 	} units[] = { { 7 * 24 * 60 * 60, 'w' }, { 24 * 60 * 60, 'd' }, { 60 * 60, 'h' }, { 60, 'm' }, { 1, 's' } };
 	int length = 0;
@@ -313,7 +313,7 @@ void command_line_duration_text(
 	/* (the two largest units: 2d 3h, not 2d 3h 4m 5s) */
 	for (index = 0; index < (int)(sizeof(units) / sizeof(units[0])) && shown < 2; index++)
 	{
-		long count = seconds / units[index].seconds;
+		int32_t count = seconds / units[index].seconds;
 
 		if (!count)
 		{
@@ -323,7 +323,7 @@ void command_line_duration_text(
 		}
 		seconds -= count * units[index].seconds;
 		if (length < size)
-			length += snprintf(text + length, (size_t)(size - length), "%s%ld%c", shown ? " " : "", count, units[index].unit);
+			length += snprintf(text + length, (size_t)(size - length), "%s%d%c", shown ? " " : "", count, units[index].unit);
 		shown++;
 	}
 }

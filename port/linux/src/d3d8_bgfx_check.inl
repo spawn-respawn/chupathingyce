@@ -40,15 +40,15 @@ struct vertex_shader_entry
 {
 	void const *declaration;
 	void const *code;
-	unsigned long handle;
-	long instruction_count;
+	uint32_t handle;
+	int32_t instruction_count;
 };
 #define BG_CHECK_VERTEX_PROGRAMS 67
 extern struct vertex_shader_entry vertex_shader_table[BG_CHECK_VERTEX_PROGRAMS];
 
 #ifdef __APPLE__
 /* (port/macos/src/macos_video.c) */
-int macos_metal_library_compile(void *device, const char *source, char *why, unsigned long size);
+int macos_metal_library_compile(void *device, const char *source, char *why, uint32_t size);
 void *macos_metal_default_device(void);
 #endif
 
@@ -57,7 +57,7 @@ static struct
 	char folder[1024];
 	FILE *report;
 	const char *backend;
-	unsigned long compiled, failed;
+	uint32_t compiled, failed;
 #ifdef __APPLE__
 	void *metal_device;
 #endif
@@ -80,7 +80,7 @@ static void bg_check_write(const char *name, const char *extension, const void *
 static BOOL bg_check_shader(const char *glsl, BOOL fragment, int flags, const char *name)
 {
 	char *source, *code = NULL, *error = NULL;
-	unsigned long size = 0;
+	uint32_t size = 0;
 
 	if (!glsl)
 	{
@@ -109,7 +109,7 @@ static BOOL bg_check_shader(const char *glsl, BOOL fragment, int flags, const ch
 #endif
 		if (code && bg_vulkan)
 		{
-			unsigned long count = 0;
+			uint32_t count = 0;
 			char *ignored = NULL;
 			unsigned int *words = bg_spirv(source, fragment, &count, &ignored);
 
@@ -140,9 +140,9 @@ static BOOL bg_check_shader(const char *glsl, BOOL fragment, int flags, const ch
 }
 
 /* the pixel keys of the stock maps' list, each once (malloc'd, *count of them) */
-static struct xgpu_program_key *bg_check_stock_keys(unsigned long *count)
+static struct xgpu_program_key *bg_check_stock_keys(uint32_t *count)
 {
-	unsigned long size = 0, index, kept = 0;
+	uint32_t size = 0, index, kept = 0;
 	const char *text = xgpu_shader_keys_stock(&size), *line;
 	struct xgpu_shader_key_list list = { 0 };
 	struct xgpu_program_key *keys;
@@ -165,7 +165,7 @@ static struct xgpu_program_key *bg_check_stock_keys(unsigned long *count)
 	for (index = 0; index < list.count * 2; index++)
 	{
 		struct xgpu_program_key key = list.keys[index / 2];
-		unsigned long other;
+		uint32_t other;
 
 		/* (as prep_start asks bgfx for it: each vertex lit, without the
 		Light effects or counted samples; and the same without the glow) */
@@ -195,9 +195,9 @@ static struct xgpu_program_key *bg_check_stock_keys(unsigned long *count)
 }
 
 /* everything, on the backend now set (bg_vulkan, bg_d3d11) */
-static void bg_check_backend(const char *backend, const struct xgpu_program_key *keys, unsigned long key_count)
+static void bg_check_backend(const char *backend, const struct xgpu_program_key *keys, uint32_t key_count)
 {
-	unsigned long index, before = bg_check.failed, total_before = bg_check.compiled + bg_check.failed;
+	uint32_t index, before = bg_check.failed, total_before = bg_check.compiled + bg_check.failed;
 	char path[1200], name[64];
 	int pass;
 	double start = stats_seconds();
@@ -229,7 +229,7 @@ static void bg_check_backend(const char *backend, const struct xgpu_program_key 
 		if (!code)
 			continue;
 		glsl = nv2a_vertex_shader_to_glsl(code + 1, code[0] >> 16, 0, NULL, FALSE);
-		snprintf(name, sizeof(name), "vertex_%02lu", index);
+		snprintf(name, sizeof(name), "vertex_%02u", index);
 		bg_check_shader(glsl, FALSE, 0, name);
 		free(glsl);
 	}
@@ -240,14 +240,14 @@ static void bg_check_backend(const char *backend, const struct xgpu_program_key 
 		nv2a_pixel_shader_lod_bias = TRUE;
 		glsl = nv2a_pixel_shader_to_glsl(&keys[index].pixel);
 		nv2a_pixel_shader_lod_bias = FALSE;
-		snprintf(name, sizeof(name), "pixel_%04lu%s", index,
+		snprintf(name, sizeof(name), "pixel_%04u%s", index,
 			keys[index].flags & _xgpu_key_depth_bias_bit ? "_biased" : "");
 		bg_check_shader(glsl, TRUE, keys[index].flags & _xgpu_key_depth_bias_bit ? _bg_shader_depth_bias : 0, name);
 		free(glsl);
 	}
-	fprintf(bg_check.report, "%s: %lu shaders, %lu failed, %.1f s\n", backend,
+	fprintf(bg_check.report, "%s: %u shaders, %u failed, %.1f s\n", backend,
 		bg_check.compiled + bg_check.failed - total_before, bg_check.failed - before, stats_seconds() - start);
-	fprintf(stderr, "bgfx shader check: %s: %lu shaders, %lu failed\n", backend,
+	fprintf(stderr, "bgfx shader check: %s: %u shaders, %u failed\n", backend,
 		bg_check.compiled + bg_check.failed - total_before, bg_check.failed - before);
 	fflush(bg_check.report);
 }
@@ -258,7 +258,7 @@ static void bg_shader_check_if_asked(void)
 {
 	const char *folder = getenv("HALO_BGFX_SHADER_CHECK");
 	struct xgpu_program_key *keys;
-	unsigned long key_count = 0;
+	uint32_t key_count = 0;
 	char path[1200];
 
 	if (!folder || !*folder)
@@ -272,7 +272,7 @@ static void bg_shader_check_if_asked(void)
 		exit(2);
 	}
 	keys = bg_check_stock_keys(&key_count);
-	fprintf(bg_check.report, "pixel keys: %lu (the stock maps' list)\n", key_count);
+	fprintf(bg_check.report, "pixel keys: %u (the stock maps' list)\n", key_count);
 	if (!key_count)
 		fprintf(bg_check.report, "the stock maps' list FAILED: no keys read\n");
 	glslang_initialize_process();

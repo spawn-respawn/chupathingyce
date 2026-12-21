@@ -2842,7 +2842,7 @@ static int config_setting_written(const struct config_setting *setting)
 struct config_value
 {
 	int boolean;
-	long integer;
+	int32_t integer;
 	double real;
 	char *string;
 };
@@ -2899,7 +2899,7 @@ A read-only copy with maps/ and no config.toml (an administrator's
 /opt folder) keeps its maps and its settings now go home, where they can be
 saved; one with config.toml and no maps/ keeps its settings and copies the
 maps home. One with both, or a folder the game can write, is as before. */
-static int linux_home_folder(char *path, unsigned long size, const char *setup)
+static int linux_home_folder(char *path, uint32_t size, const char *setup)
 {
 	const char *appimage = getenv("APPIMAGE");
 	const char *save_root = getenv("HALO_SAVE_ROOT");
@@ -2927,7 +2927,7 @@ static int linux_home_folder(char *path, unsigned long size, const char *setup)
 }
 #endif
 
-int platform_app_folder(char *path, unsigned long size)
+int platform_app_folder(char *path, uint32_t size)
 {
 #if defined(__APPLE__) && !defined(HALO_XBOX_CONSOLE)
 	const char *base = SDL_GetBasePath();
@@ -3069,7 +3069,7 @@ static char *config_read_file(const char *path, size_t *size)
 #if defined(HALO_ANDROID) || defined(CONFIG_CONSOLE_FILES)
 	FILE *file = fopen(path, "rb");
 	char *text = NULL;
-	long length;
+	int32_t length;
 
 #ifdef CONFIG_CONSOLE_FILES
 	/* (a write that stopped part way through putting the new file in place) */
@@ -3735,7 +3735,7 @@ static void config_set_from_file(struct config_value *value, const struct config
 		break;
 	case _config_integer:
 		if (datum.type == TOML_INT64)
-			value->integer = (long)datum.u.int64;
+			value->integer = (int32_t)datum.u.int64;
 		else
 			wrong_type = 1;
 		break;
@@ -3776,7 +3776,7 @@ static void config_set_from_file(struct config_value *value, const struct config
 
 /* how many times a setting has been written (config_write): readers that
 keep a setting watch this, to read it again */
-static volatile unsigned long config_change_count;
+static volatile uint32_t config_change_count;
 
 /* the settings the game asked for last, by where their names are: most reads
 pass the same string literal each time (the scoreboard and the HUD ask each
@@ -3788,7 +3788,7 @@ enum
 {
 	CONFIG_INDEX_GUESSES = 64
 };
-static long config_index_guesses[CONFIG_INDEX_GUESSES];
+static int32_t config_index_guesses[CONFIG_INDEX_GUESSES];
 
 /* the first setting named twice in this build's table, or its environment
 variable twice (a second entry is never read: config_setting_index finds
@@ -3817,21 +3817,21 @@ int config_duplicate_setting(char *name, size_t size)
 	return 0;
 }
 
-static long config_setting_index(const char *name)
+static int32_t config_setting_index(const char *name)
 {
 	size_t index;
-	long *guess = &config_index_guesses[((size_t)name >> 2) % CONFIG_INDEX_GUESSES];
-	long guessed = *guess;
+	int32_t *guess = &config_index_guesses[((size_t)name >> 2) % CONFIG_INDEX_GUESSES];
+	int32_t guessed = *guess;
 
 	/* (the slot holds the index plus one: 0 is no guess) */
-	if (guessed > 0 && guessed <= (long)NUMBER_OF_CONFIG_SETTINGS && !strcmp(config_settings[guessed - 1].name, name))
+	if (guessed > 0 && guessed <= (int32_t)NUMBER_OF_CONFIG_SETTINGS && !strcmp(config_settings[guessed - 1].name, name))
 		return guessed - 1;
 	for (index = 0; index < NUMBER_OF_CONFIG_SETTINGS; index++)
 	{
 		if (!strcmp(config_settings[index].name, name))
 		{
-			*guess = (long)index + 1;
-			return (long)index;
+			*guess = (int32_t)index + 1;
+			return (int32_t)index;
 		}
 	}
 	return -1;
@@ -4220,7 +4220,7 @@ static char *config_update_layout(const char *text, toml_datum_t table)
 		const char *end = line + strcspn(line, "\n");
 		const char *next = *end ? end + 1 : end;
 		char section[64];
-		long setting_index = -1;
+		int32_t setting_index = -1;
 
 		for (index = 0; index < NUMBER_OF_CONFIG_SETTINGS; index++)
 		{
@@ -4229,7 +4229,7 @@ static char *config_update_layout(const char *text, toml_datum_t table)
 			if (lines[index] == line_number &&
 				config_line_key(line, end, strchr(config_settings[index].name, '.') + 1))
 			{
-				setting_index = (long)index;
+				setting_index = (int32_t)index;
 			}
 		}
 		if (version.type != TOML_UNKNOWN && version.lineno == line_number &&
@@ -4493,13 +4493,13 @@ static void config_find_new_defaults(const char *text, toml_datum_t table)
 	toml_datum_t answered = toml_seek(table, "game.defaults_answered");
 	size_t old;
 
-	long answered_generation = answered.type == TOML_INT64 ? (long)answered.u.int64 : 0;
+	int32_t answered_generation = answered.type == TOML_INT64 ? (int32_t)answered.u.int64 : 0;
 
 	if (answered_generation >= CONFIG_DEFAULTS_GENERATION)
 		return;
 	for (old = 0; old < NUMBER_OF_CONFIG_OLD_DEFAULTS; old++)
 	{
-		long index = config_old_defaults[old].change ? config_setting_index(config_old_defaults[old].name) : -1;
+		int32_t index = config_old_defaults[old].change ? config_setting_index(config_old_defaults[old].name) : -1;
 		int generation = config_old_defaults[old].generation ? config_old_defaults[old].generation : 1;
 		const struct config_setting *setting;
 		toml_datum_t datum;
@@ -4582,7 +4582,7 @@ static char *config_follow_old_defaults(const char *text, toml_datum_t table)
 		size_t count = 0, capacity = 0, line_index, found = 0;
 		unsigned char *drop;
 		char section[64], current[64] = "";
-		long index = config_old_defaults[old].follow ? config_setting_index(config_old_defaults[old].name) : -1;
+		int32_t index = config_old_defaults[old].follow ? config_setting_index(config_old_defaults[old].name) : -1;
 
 		if (index < 0)
 			continue;
@@ -4903,7 +4903,7 @@ static char *config_forward_renamed(const char *text, toml_datum_t table)
 		const char *source = result ? result : text;
 		const char *old_name = config_renamed[renamed].old_name;
 		const char *old_dot = strchr(old_name, '.');
-		long index = config_renamed[renamed].name ? config_setting_index(config_renamed[renamed].name) : -1;
+		int32_t index = config_renamed[renamed].name ? config_setting_index(config_renamed[renamed].name) : -1;
 		const struct config_setting *setting = NULL;
 		struct config_text out = { NULL, 0, 0 };
 		struct config_text block = { NULL, 0, 0 };
@@ -5179,7 +5179,7 @@ static void config_check_words(void)
 
 	for (word_index = 0; word_index < NUMBER_OF_CONFIG_WORDS; word_index++)
 	{
-		long index = config_setting_index(config_words[word_index].name);
+		int32_t index = config_setting_index(config_words[word_index].name);
 		const char *const *words = config_words[word_index].words;
 		struct config_value *value;
 		char list[160] = "";
@@ -5308,7 +5308,7 @@ static const struct
 	const char *short_name;
 	unsigned flags;
 	/* a whole number's range */
-	long minimum, maximum;
+	int32_t minimum, maximum;
 	/* the value each preset gives it (retail none): NULL leaves the default */
 	const char *preset[NUMBER_OF_TUNING_PRESETS];
 	/* the original Xbox's, whose own limits are already where the PC's
@@ -5384,15 +5384,15 @@ static const char *config_tuning_knob_preset(size_t knob, int preset)
 }
 
 /* a knob's setting, or -1 for one that is not this build's */
-static long config_tuning_setting(size_t knob)
+static int32_t config_tuning_setting(size_t knob)
 {
-	long index = config_setting_index(config_tuning_knobs[knob].name);
+	int32_t index = config_setting_index(config_tuning_knobs[knob].name);
 
 	return index >= 0 && (config_settings[index].platforms & CONFIG_PLATFORM) ? index : -1;
 }
 
 /* a setting's value as text, as config_text has it (with config_lock held) */
-static void config_value_as_text(long index, char *text, size_t size)
+static void config_value_as_text(int32_t index, char *text, size_t size)
 {
 	const struct config_value *value = &config_values[index];
 
@@ -5402,7 +5402,7 @@ static void config_value_as_text(long index, char *text, size_t size)
 		snprintf(text, size, "%s", value->boolean ? "true" : "false");
 		break;
 	case _config_integer:
-		snprintf(text, size, "%ld", value->integer);
+		snprintf(text, size, "%d", value->integer);
 		break;
 	case _config_real:
 		snprintf(text, size, "%.15g", value->real);
@@ -5414,7 +5414,7 @@ static void config_value_as_text(long index, char *text, size_t size)
 }
 
 /* a setting's default as text, a string's without its quotes */
-static void config_default_as_text(long index, char *text, size_t size)
+static void config_default_as_text(int32_t index, char *text, size_t size)
 {
 	const char *value = config_settings[index].default_value;
 	size_t length = strlen(value);
@@ -5427,7 +5427,7 @@ static void config_default_as_text(long index, char *text, size_t size)
 
 /* a setting set from text, a string only when it differs (the old one is
 kept, not freed: config_set_from_text) */
-static void config_value_set_text(long index, const char *text)
+static void config_value_set_text(int32_t index, const char *text)
 {
 	char now[TUNING_VALUE_SIZE * 2];
 
@@ -5472,7 +5472,7 @@ static size_t config_tuning_text(char *text, size_t size, int changed)
 		length += (size_t)snprintf(text, size, "preset=%s", config_tuning_presets[config_tuning_preset_now]);
 	for (knob = 0; knob < NUMBER_OF_TUNING_KNOBS && length < size; knob++)
 	{
-		long index = config_tuning_setting(knob);
+		int32_t index = config_tuning_setting(knob);
 		char value[TUNING_VALUE_SIZE];
 
 		if (index < 0 || (changed && config_tuning_source[knob] == _tuning_default))
@@ -5503,9 +5503,9 @@ the start (changed -1), and after a setting changed (its index). A knob
 the player did not set takes the preset's value, else its default; a value
 out of range or not one of its words is put right and said once. Then the
 log says what changed, or at the start every knob. */
-static void config_tuning_apply(long changed)
+static void config_tuning_apply(int32_t changed)
 {
-	long preset_setting = config_setting_index("tuning.preset");
+	int32_t preset_setting = config_setting_index("tuning.preset");
 	int preset = _tuning_preset_retail, found = 0, start = changed < 0;
 	size_t knob;
 
@@ -5530,7 +5530,7 @@ static void config_tuning_apply(long changed)
 	config_tuning_preset_now = preset;
 	for (knob = 0; knob < NUMBER_OF_TUNING_KNOBS; knob++)
 	{
-		long index = config_tuning_setting(knob);
+		int32_t index = config_tuning_setting(knob);
 		unsigned flags = config_tuning_knobs[knob].flags;
 		int given, source = _tuning_hand;
 		char value[TUNING_VALUE_SIZE * 2], fallback[TUNING_VALUE_SIZE * 2];
@@ -5551,7 +5551,7 @@ static void config_tuning_apply(long changed)
 
 			if (preset_value && (flags & _tuning_limit))
 			{
-				long build_default = strtol(fallback, NULL, 10);
+				int32_t build_default = strtol(fallback, NULL, 10);
 
 				if (build_default > 0 && build_default <= strtol(preset_value, NULL, 10))
 					preset_value = NULL;
@@ -5569,13 +5569,13 @@ static void config_tuning_apply(long changed)
 		config_value_as_text(index, value, sizeof(value));
 		if (config_settings[index].type == _config_integer && config_tuning_knobs[knob].maximum > 0)
 		{
-			long number = config_values[index].integer;
-			long held = number < config_tuning_knobs[knob].minimum ? config_tuning_knobs[knob].minimum :
+			int32_t number = config_values[index].integer;
+			int32_t held = number < config_tuning_knobs[knob].minimum ? config_tuning_knobs[knob].minimum :
 				number > config_tuning_knobs[knob].maximum ? config_tuning_knobs[knob].maximum : number;
 
 			if (held != number)
 			{
-				platform_log("tuning: %s = %ld is out of %ld to %ld; using %ld", config_tuning_knobs[knob].name, number,
+				platform_log("tuning: %s = %d is out of %d to %d; using %d", config_tuning_knobs[knob].name, number,
 					config_tuning_knobs[knob].minimum, config_tuning_knobs[knob].maximum, held);
 				config_values[index].integer = held;
 				source = _tuning_clamped;
@@ -5591,7 +5591,7 @@ static void config_tuning_apply(long changed)
 		else if (flags & _tuning_megabytes)
 		{
 			char *end;
-			long megabytes = strtol(value, &end, 10);
+			int32_t megabytes = strtol(value, &end, 10);
 
 			if (SDL_strncasecmp(value, "auto", 5) && (end == value || *end || megabytes <= 0))
 			{
@@ -5608,9 +5608,9 @@ static void config_tuning_apply(long changed)
 			{
 				char held[TUNING_VALUE_SIZE];
 
-				snprintf(held, sizeof(held), "%ld", megabytes < config_tuning_knobs[knob].minimum ?
+				snprintf(held, sizeof(held), "%d", megabytes < config_tuning_knobs[knob].minimum ?
 					config_tuning_knobs[knob].minimum : config_tuning_knobs[knob].maximum);
-				platform_log("tuning: %s = \"%s\" is out of %ld to %ld MB; using \"%s\"", config_tuning_knobs[knob].name,
+				platform_log("tuning: %s = \"%s\" is out of %d to %d MB; using \"%s\"", config_tuning_knobs[knob].name,
 					value, config_tuning_knobs[knob].minimum, config_tuning_knobs[knob].maximum, held);
 				config_value_set_text(index, held);
 				source = _tuning_clamped;
@@ -5658,7 +5658,7 @@ static void config_tuning_apply(long changed)
 	config_tuning_said_preset = preset;
 	for (knob = 0; knob < NUMBER_OF_TUNING_KNOBS; knob++)
 	{
-		long index = config_tuning_setting(knob);
+		int32_t index = config_tuning_setting(knob);
 		char value[TUNING_VALUE_SIZE];
 
 		if (index < 0)
@@ -6081,7 +6081,7 @@ static void config_load(void)
 	for (index = 0; index < NUMBER_OF_CONFIG_ENVIRONMENT_ALIASES; index++)
 	{
 		const char *environment = getenv(config_environment_aliases[index].environment);
-		long setting = config_setting_index(config_environment_aliases[index].name);
+		int32_t setting = config_setting_index(config_environment_aliases[index].name);
 
 		if (!environment || !config_environment_set(environment) || setting < 0 ||
 			config_settings[setting].type != _config_boolean)
@@ -6098,7 +6098,7 @@ static void config_load(void)
 	new version to say so is the file's or the environment's choice) */
 	if (platform_packaged())
 	{
-		long update = config_setting_index("update.auto");
+		int32_t update = config_setting_index("update.auto");
 
 		if (update >= 0)
 		{
@@ -6114,8 +6114,8 @@ static void config_load(void)
 	config_tuning_apply(-1);
 #if !defined(HALO_ANDROID) && !defined(HALO_XBOX_CONSOLE)
 	{
-		long mode = config_setting_index("display.mode");
-		long fullscreen = config_setting_index("display.fullscreen");
+		int32_t mode = config_setting_index("display.mode");
+		int32_t fullscreen = config_setting_index("display.fullscreen");
 
 		/* (said once: which of the two the window follows) */
 		const char *value = config_values[mode].string;
@@ -6133,7 +6133,7 @@ static void config_load(void)
 static const struct config_value *config_value(const char *name, enum config_type type)
 {
 	static const struct config_value none = { 0, 0, 0.0, "" };
-	long index;
+	int32_t index;
 
 	pthread_mutex_lock(&config_lock);
 	if (!config_loaded)
@@ -6166,14 +6166,14 @@ static const struct config_value *config_value(const char *name, enum config_typ
 		/* (said once a name: code asking every frame for a setting this build
 		doesn't have once filled the log, and the disk, with the line) */
 		static char said[32][64];
-		static long said_count;
-		long i;
+		static int32_t said_count;
+		int32_t i;
 		int known = 0;
 
 		pthread_mutex_lock(&config_lock);
 		for (i = 0; i < said_count && !known; i++)
 			known = strncmp(said[i], name, sizeof(said[i]) - 1) == 0;
-		if (!known && said_count < (long)(sizeof(said) / sizeof(said[0])))
+		if (!known && said_count < (int32_t)(sizeof(said) / sizeof(said[0])))
 		{
 			strncpy(said[said_count], name, sizeof(said[said_count]) - 1);
 			said_count++;
@@ -6198,7 +6198,7 @@ static const struct config_value *config_value(const char *name, enum config_typ
 		every frame) */
 		static unsigned char reported[1024];
 
-		if (index < (long)sizeof(reported) && !reported[index])
+		if (index < (int32_t)sizeof(reported) && !reported[index])
 		{
 			reported[index] = 1;
 			platform_log("settings: %s is not one of the console's; read as empty", name);
@@ -6214,7 +6214,7 @@ environment variable does: config.toml is not changed (the console's old
 switch files, port/xbox/src/xbox_config.c) */
 int config_set(const char *name, const char *value)
 {
-	long index = config_setting_index(name);
+	int32_t index = config_setting_index(name);
 
 	if (index < 0)
 		return 0;
@@ -6239,7 +6239,7 @@ it), the rest of the file kept as it is */
 int config_write(const char *name, const char *value)
 {
 	const char *dot = strchr(name, '.');
-	long index = config_setting_index(name);
+	int32_t index = config_setting_index(name);
 	char section[64], key[64], number_line[128], path[1024];
 	/* (a string's line is as long as its value, its quotes and backslashes
 	escaped: made to fit it, never a fixed buffer) */
@@ -6252,8 +6252,8 @@ int config_write(const char *name, const char *value)
 		return 0;
 	if (strlen(value) > CONFIG_WRITE_MAXIMUM_VALUE)
 	{
-		platform_log("settings: %s not written: its value is %lu characters, more than %d",
-			name, (unsigned long)strlen(value), CONFIG_WRITE_MAXIMUM_VALUE);
+		platform_log("settings: %s not written: its value is %u characters, more than %d",
+			name, (uint32_t)strlen(value), CONFIG_WRITE_MAXIMUM_VALUE);
 		return 0;
 	}
 	/* (the file read first, as the other settings are) */
@@ -6275,7 +6275,7 @@ int config_write(const char *name, const char *value)
 		snprintf(number_line, sizeof(number_line), "%s = %s\n", key, config_values[index].boolean ? "true" : "false");
 		break;
 	case _config_integer:
-		snprintf(number_line, sizeof(number_line), "%s = %ld\n", key, config_values[index].integer);
+		snprintf(number_line, sizeof(number_line), "%s = %d\n", key, config_values[index].integer);
 		break;
 	case _config_real:
 		/* (with its point: TOML reads 1 as an integer) */
@@ -6417,7 +6417,7 @@ int config_new_defaults_pending(char *text, size_t size)
 	pthread_mutex_lock(&config_lock);
 	for (old = 0; old < NUMBER_OF_CONFIG_OLD_DEFAULTS; old++)
 	{
-		long index = config_old_defaults[old].change ? config_setting_index(config_old_defaults[old].name) : -1;
+		int32_t index = config_old_defaults[old].change ? config_setting_index(config_old_defaults[old].name) : -1;
 		size_t used = strlen(text);
 
 		if (index >= 0 && config_pending[index] && config_pending_old[index] == config_old_defaults[old].default_value)
@@ -6521,7 +6521,7 @@ void config_new_defaults_answer(int use_new)
 
 int config_write_boolean(const char *name, int value)
 {
-	long index = config_setting_index(name);
+	int32_t index = config_setting_index(name);
 
 	return index >= 0 && config_settings[index].type == _config_boolean && config_write(name, value ? "true" : "false");
 }
@@ -6530,7 +6530,7 @@ int config_write_boolean(const char *name, int value)
 such setting */
 int config_text(const char *name, char *text, size_t size)
 {
-	long index = config_setting_index(name);
+	int32_t index = config_setting_index(name);
 	const struct config_value *value;
 
 	if (index < 0)
@@ -6542,7 +6542,7 @@ int config_text(const char *name, char *text, size_t size)
 		snprintf(text, size, "%s", value->boolean ? "true" : "false");
 		break;
 	case _config_integer:
-		snprintf(text, size, "%ld", value->integer);
+		snprintf(text, size, "%d", value->integer);
 		break;
 	case _config_real:
 		snprintf(text, size, "%.15g", value->real);
@@ -6675,7 +6675,7 @@ static void config_follow_file(void)
 		pthread_mutex_lock(&config_lock);
 		for (live = 0; live < sizeof(config_live_settings) / sizeof(config_live_settings[0]); live++)
 		{
-			long index = config_setting_index(config_live_settings[live]);
+			int32_t index = config_setting_index(config_live_settings[live]);
 			const struct config_setting *setting;
 			struct config_value value;
 
@@ -6709,7 +6709,7 @@ static void config_follow_file(void)
 }
 #endif
 
-unsigned long config_changes(void)
+uint32_t config_changes(void)
 {
 	config_follow_file();
 	return config_change_count;
@@ -6717,7 +6717,7 @@ unsigned long config_changes(void)
 
 int config_chosen(const char *name)
 {
-	long index = config_setting_index(name);
+	int32_t index = config_setting_index(name);
 	int chosen;
 
 	if (index < 0)
@@ -6732,7 +6732,7 @@ int config_chosen(const char *name)
 
 int config_default(const char *name, char *text, size_t size)
 {
-	long index = config_setting_index(name);
+	int32_t index = config_setting_index(name);
 	const char *value;
 	size_t length;
 
@@ -6773,7 +6773,7 @@ int config_boolean(const char *name)
 	return config_value(name, _config_boolean)->boolean;
 }
 
-long config_integer(const char *name)
+int32_t config_integer(const char *name)
 {
 	return config_value(name, _config_integer)->integer;
 }
@@ -6801,7 +6801,7 @@ const char *config_setting_name(int index)
 
 int config_setting_kind(const char *name)
 {
-	long index = config_setting_index(name);
+	int32_t index = config_setting_index(name);
 
 	if (index < 0 || !(config_settings[index].platforms & CONFIG_PLATFORM))
 		return -1;
@@ -6840,7 +6840,7 @@ const char *config_setting_word(const char *name, int index)
 int config_reset(const char *name)
 {
 	const char *dot = strchr(name, '.');
-	long index = config_setting_index(name);
+	int32_t index = config_setting_index(name);
 	char value[300], line_text[400], path[1024];
 	size_t size = 0;
 	char *text, *changed = NULL;
@@ -6900,7 +6900,7 @@ void config_tuning_log(const char *where)
 
 const char *config_tuning_knob(int index)
 {
-	long setting;
+	int32_t setting;
 
 	if (index < 0 || (size_t)index >= NUMBER_OF_TUNING_KNOBS)
 		return NULL;

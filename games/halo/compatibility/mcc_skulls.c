@@ -140,16 +140,16 @@ void mcc_skulls_dispose(void)
     mcc_skulls_owned = FALSE;
 }
 
-unsigned long mcc_skulls_snapshot(void)
+uint32_t mcc_skulls_snapshot(void)
 {
-    unsigned long mask = 0;
+    uint32_t mask = 0;
     short i;
     if (!mcc_skulls_owned) return 0;
     for (i = 0; i < MCC_SKULL_COUNT; i++) if (mcc_skull_values[i]) mask |= 1u << i;
     return mask;
 }
 
-void mcc_skulls_restore(unsigned long mask)
+void mcc_skulls_restore(uint32_t mask)
 {
     short i;
     if (!mcc_skulls_owned || (mask & ~MCC_SKULL_MASK)) return;
@@ -234,7 +234,7 @@ boolean mcc_skulls_actor_cloaked(short team_index)
     return mcc_skull_active(MCC_SKULL_ASSASSINS) && mcc_skulls_enemy_team(team_index);
 }
 
-void mcc_skulls_unit_dropping_weapons(long unit_index)
+void mcc_skulls_unit_dropping_weapons(int32_t unit_index)
 {
     /* Famine: "Weapons dropped by AI have half the ammo they normally would". */
     struct unit_datum *unit = unit_try_and_get(unit_index);
@@ -253,7 +253,7 @@ void mcc_skulls_unit_dropping_weapons(long unit_index)
     }
 }
 
-boolean mcc_skulls_shields_recharge(long object_index)
+boolean mcc_skulls_shields_recharge(int32_t object_index)
 {
     /* Black Eye: "Your shields only recharge when you melee enemies". */
     struct unit_datum *unit;
@@ -262,7 +262,7 @@ boolean mcc_skulls_shields_recharge(long object_index)
     return !unit || unit->unit.player_index == NONE;
 }
 
-void mcc_skulls_melee_hit(long attacker_index, long victim_index)
+void mcc_skulls_melee_hit(int32_t attacker_index, int32_t victim_index)
 {
     struct unit_datum *attacker;
     struct object_datum *victim;
@@ -279,7 +279,7 @@ void mcc_skulls_melee_hit(long attacker_index, long victim_index)
     attacker->object.shield_stun_ticks = 0;
 }
 
-short mcc_skulls_rounds_per_shot(long weapon_index, short rounds)
+short mcc_skulls_rounds_per_shot(int32_t weapon_index, short rounds)
 {
     /* Recession: "Every shot is worth twice the ammo". */
     struct weapon_datum *weapon;

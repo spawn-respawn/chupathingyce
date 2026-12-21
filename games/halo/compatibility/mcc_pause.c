@@ -18,7 +18,7 @@
 
 struct mcc_pause_rect { short top, left, bottom, right; };
 struct mcc_pause_event {
-    long flags;
+    int32_t flags;
     short event, function;
     struct tag_reference widget, sound;
     char script[32];
@@ -26,7 +26,7 @@ struct mcc_pause_event {
 struct mcc_pause_child {
     struct tag_reference widget;
     char name[32];
-    long flags;
+    int32_t flags;
     short controller, y, x;
     unsigned char padding[0x50 - 0x3A];
 };
@@ -35,7 +35,7 @@ struct mcc_pause_widget {
     short type, controller;
     char name[32];
     struct mcc_pause_rect bounds;
-    long flags, close_ms, fade_ms;
+    int32_t flags, close_ms, fade_ms;
     struct tag_reference background;
     struct tag_block inputs, events, replacements;
     unsigned char padding06C[0xEC - 0x6C];
@@ -46,7 +46,7 @@ struct mcc_pause_widget {
     unsigned char padding120[0x12E - 0x120];
     short string_index, text_x, text_y;
     unsigned char padding134[0x150 - 0x134];
-    long list_flags;
+    int32_t list_flags;
     struct tag_reference list_header, list_footer;
     struct mcc_pause_rect list_header_bounds, list_footer_bounds;
     unsigned char padding184[0x1A4 - 0x184];
@@ -85,19 +85,19 @@ static char const *const mcc_pause_labels[LABEL_COUNT] = {
 
 static struct {
     unsigned char *arena;
-    unsigned long used;
-    long count, first, strings;
+    uint32_t used;
+    int32_t count, first, strings;
     unsigned short salt;
     boolean failed;
     struct mcc_pause_assets assets;
     struct mcc_pause_tag tags[MCC_PAUSE_MAX_TAGS];
-    long roots[MODE_COUNT][MCC_PAUSE_LAYOUT_COUNT];
-    long confirm[MCC_PAUSE_LAYOUT_COUNT][2][CONFIRM_COUNT];
+    int32_t roots[MODE_COUNT][MCC_PAUSE_LAYOUT_COUNT];
+    int32_t confirm[MCC_PAUSE_LAYOUT_COUNT][2][CONFIRM_COUNT];
 } mcc_pause;
 
-static void *mcc_pause_allocate(unsigned long size)
+static void *mcc_pause_allocate(uint32_t size)
 {
-    unsigned long start = (mcc_pause.used + 7u) & ~7u;
+    uint32_t start = (mcc_pause.used + 7u) & ~7u;
     void *result;
     if (!mcc_pause.arena || start > MCC_PAUSE_ARENA_BYTES || size > MCC_PAUSE_ARENA_BYTES - start) {
         mcc_pause.failed = TRUE;
@@ -109,41 +109,41 @@ static void *mcc_pause_allocate(unsigned long size)
     return result;
 }
 
-static void mcc_pause_reference(struct tag_reference *reference, long group, long handle)
+static void mcc_pause_reference(struct tag_reference *reference, int32_t group, int32_t handle)
 {
     reference->group_tag = group;
     reference->index = handle;
 }
 
-static long mcc_pause_add(long group, char const *stem, void *data)
+static int32_t mcc_pause_add(int32_t group, char const *stem, void *data)
 {
     struct mcc_pause_tag *tag;
     char *name;
-    long ordinal = mcc_pause.count;
+    int32_t ordinal = mcc_pause.count;
     if (!data || ordinal >= MCC_PAUSE_MAX_TAGS || mcc_pause.first + ordinal > 0xFFFFL) {
         mcc_pause.failed = TRUE;
         return NONE;
     }
     name = mcc_pause_allocate(96);
     if (!name) return NONE;
-    snprintf(name, 96, "mcc_pause\\%s_%03ld", stem, ordinal);
+    snprintf(name, 96, "mcc_pause\\%s_%03d", stem, ordinal);
     tag = &mcc_pause.tags[mcc_pause.count++];
     tag->group = group;
-    tag->handle = (long)(((uint32_t)(unsigned short)(mcc_pause.salt + ordinal) << 16) |
+    tag->handle = (int32_t)(((uint32_t)(unsigned short)(mcc_pause.salt + ordinal) << 16) |
         (uint32_t)(mcc_pause.first + ordinal));
     tag->name = name;
     tag->data = data;
     return tag->handle;
 }
 
-static struct mcc_pause_widget *mcc_pause_definition(long handle)
+static struct mcc_pause_widget *mcc_pause_definition(int32_t handle)
 {
-    unsigned long ordinal = ((unsigned long)handle & 0xFFFFu) - (unsigned long)mcc_pause.first;
-    return ordinal < (unsigned long)mcc_pause.count && mcc_pause.tags[ordinal].handle == handle &&
+    uint32_t ordinal = ((uint32_t)handle & 0xFFFFu) - (uint32_t)mcc_pause.first;
+    return ordinal < (uint32_t)mcc_pause.count && mcc_pause.tags[ordinal].handle == handle &&
         mcc_pause.tags[ordinal].group == 'DeLa' ? mcc_pause.tags[ordinal].data : NULL;
 }
 
-static long mcc_pause_widget(char const *name, short type, short width, short height, short layout, short label)
+static int32_t mcc_pause_widget(char const *name, short type, short width, short height, short layout, short label)
 {
     struct mcc_pause_widget *widget = mcc_pause_allocate(sizeof(*widget));
     if (!widget) return NONE;
@@ -166,17 +166,17 @@ static long mcc_pause_widget(char const *name, short type, short width, short he
     return mcc_pause_add('DeLa', name, widget);
 }
 
-static void mcc_pause_background(long handle, short width, short height, enum mcc_pause_art_kind kind)
+static void mcc_pause_background(int32_t handle, short width, short height, enum mcc_pause_art_kind kind)
 {
     struct mcc_pause_widget *widget = mcc_pause_definition(handle);
-    long bitmap;
+    int32_t bitmap;
     if (!widget || mcc_pause.failed) return;
     bitmap = mcc_pause.assets.art(width, height, kind);
     if (bitmap == NONE) { mcc_pause.failed = TRUE; return; }
     mcc_pause_reference(&widget->background, 'bitm', bitmap);
 }
 
-static void mcc_pause_events(long handle, short action, long target, long flags, boolean back)
+static void mcc_pause_events(int32_t handle, short action, int32_t target, int32_t flags, boolean back)
 {
     struct mcc_pause_widget *widget = mcc_pause_definition(handle);
     struct mcc_pause_event *events;
@@ -195,7 +195,7 @@ static void mcc_pause_events(long handle, short action, long target, long flags,
     }
 }
 
-static void mcc_pause_children(long handle, long const *children, short const *x, short const *y, short count)
+static void mcc_pause_children(int32_t handle, int32_t const *children, short const *x, short const *y, short count)
 {
     struct mcc_pause_widget *widget = mcc_pause_definition(handle);
     struct mcc_pause_child *references;
@@ -213,9 +213,9 @@ static void mcc_pause_children(long handle, long const *children, short const *x
     }
 }
 
-static long mcc_pause_button(short layout, short width, short height, short label, short action, long target, long flags)
+static int32_t mcc_pause_button(short layout, short width, short height, short label, short action, int32_t target, int32_t flags)
 {
-    long handle = mcc_pause_widget("button", 1, width, height, layout, label);
+    int32_t handle = mcc_pause_widget("button", 1, width, height, layout, label);
     struct mcc_pause_widget *widget = mcc_pause_definition(handle);
     if (!widget) return NONE;
     widget->justification = 2;
@@ -229,12 +229,12 @@ static long mcc_pause_button(short layout, short width, short height, short labe
 
 /* Borrow only the port's redraws through independent bitmap groups. The
  * stock three-piece layout tiles the middle and overlaps the right cap. */
-static long mcc_pause_panel(short layout, short width, short height, enum mcc_pause_art_kind kind)
+static int32_t mcc_pause_panel(short layout, short width, short height, enum mcc_pause_art_kind kind)
 {
-    long panel = mcc_pause_widget("panel", 0, width, height, layout, NONE);
+    int32_t panel = mcc_pause_widget("panel", 0, width, height, layout, NONE);
     if ((kind == MCC_PAUSE_ART_FOOTER_PANEL || kind == MCC_PAUSE_ART_OBJECTIVES_PANEL) &&
         (height == 194 || height == 229 || height == 195 || height == 225)) {
-        long pieces[3];
+        int32_t pieces[3];
         short x[3] = {0, 16, 0}, y[3] = {0}, i;
         enum mcc_pause_art_kind first = kind == MCC_PAUSE_ART_OBJECTIVES_PANEL ?
             MCC_PAUSE_ART_OBJECTIVES_LEFT : MCC_PAUSE_ART_FOOTER_LEFT;
@@ -249,9 +249,9 @@ static long mcc_pause_panel(short layout, short width, short height, enum mcc_pa
     return panel;
 }
 
-static long mcc_pause_key(short layout, boolean confirm)
+static int32_t mcc_pause_key(short layout, boolean confirm)
 {
-    long key = mcc_pause_widget("button_key", 0, 200, 22, layout, NONE), children[4];
+    int32_t key = mcc_pause_widget("button_key", 0, 200, 22, layout, NONE), children[4];
     short x[4] = {0, 16, 90, 107}, y[4] = {0}, i;
     if (confirm) { x[2] = 88; x[3] = 103; }
     for (i = 0; i < 4; i++) {
@@ -270,7 +270,7 @@ static long mcc_pause_key(short layout, boolean confirm)
 
 /* Only owned button-key children expose these semantics. No map tag names or
  * foreign widget layouts are interpreted by the keyboard menu adapter. */
-short mcc_pause_key_button(long parent, long child)
+short mcc_pause_key_button(int32_t parent, int32_t child)
 {
     struct mcc_pause_widget const *key = mcc_pause_definition(parent);
     struct mcc_pause_child const *children;
@@ -281,7 +281,7 @@ short mcc_pause_key_button(long parent, long child)
     return NONE;
 }
 
-short mcc_pause_key_offset(long parent, long child, short accept_width, short back_width)
+short mcc_pause_key_offset(int32_t parent, int32_t child, short accept_width, short back_width)
 {
     struct mcc_pause_widget const *key = mcc_pause_definition(parent), *accept, *back, *cancel;
     struct mcc_pause_child const *children;
@@ -304,12 +304,12 @@ short mcc_pause_key_offset(long parent, long child, short accept_width, short ba
     return shift;
 }
 
-static long mcc_pause_dialog(short layout, boolean pauses, short kind)
+static int32_t mcc_pause_dialog(short layout, boolean pauses, short kind)
 {
     static short const actions[CONFIRM_COUNT] = {MCC_PAUSE_ACTION_REVERT, MCC_PAUSE_ACTION_RESTART,
         MCC_PAUSE_ACTION_QUIT};
-    long *saved = &mcc_pause.confirm[layout][pauses != FALSE][kind];
-    long root, children[4];
+    int32_t *saved = &mcc_pause.confirm[layout][pauses != FALSE][kind];
+    int32_t root, children[4];
     short width = layout == MCC_PAUSE_QUARTER ? 320 : 640, height = layout == MCC_PAUSE_FULL ? 480 : 240;
     short px = (width - 256) / 2, py = layout == MCC_PAUSE_FULL ? 176 : 40;
     short xs[4] = {0}, ys[4] = {0};
@@ -352,11 +352,11 @@ static long mcc_pause_dialog(short layout, boolean pauses, short kind)
     return root;
 }
 
-static long mcc_pause_screen(short mode, short layout)
+static int32_t mcc_pause_screen(short mode, short layout)
 {
     boolean campaign = mode <= COOP_CLIENT, pauses = mode == SOLO;
     boolean host = mode == COOP_HOST || mode == MP_HOST;
-    long root, list, children[6], buttons[6];
+    int32_t root, list, children[6], buttons[6];
     short width = layout == MCC_PAUSE_QUARTER ? 320 : 640, height = layout == MCC_PAUSE_FULL ? 480 : 240;
     short count = 0, child_count = 0, xs[6] = {0}, ys[6] = {0}, bx[6] = {0}, by[6] = {0};
     short row = campaign ? (layout == MCC_PAUSE_QUARTER ? 24 : 28) : (layout == MCC_PAUSE_FULL ? 35 : 27);
@@ -419,8 +419,8 @@ static long mcc_pause_screen(short mode, short layout)
     mcc_pause_children(list, buttons, bx, by, count);
     children[child_count] = list; xs[child_count] = x; ys[child_count++] = y;
     if (campaign) {
-        long caption = mcc_pause_widget("objective_caption", 1, layout == MCC_PAUSE_QUARTER ? 264 : 270, 22, layout, LABEL_OBJECTIVES);
-        long objective = mcc_pause_widget("objective", 1, layout == MCC_PAUSE_QUARTER ? 264 : 270,
+        int32_t caption = mcc_pause_widget("objective_caption", 1, layout == MCC_PAUSE_QUARTER ? 264 : 270, 22, layout, LABEL_OBJECTIVES);
+        int32_t objective = mcc_pause_widget("objective", 1, layout == MCC_PAUSE_QUARTER ? 264 : 270,
             layout == MCC_PAUSE_QUARTER ? 56 : 94, layout, NONE);
         struct mcc_pause_input *input = mcc_pause_allocate(sizeof(*input));
         widget = mcc_pause_definition(caption);
@@ -438,7 +438,7 @@ static long mcc_pause_screen(short mode, short layout)
         ys[child_count++] = layout == MCC_PAUSE_FULL ? 195 : (layout == MCC_PAUSE_HALF ? 75 : 154);
     }
     {
-        long footer = mcc_pause_key(layout, FALSE);
+        int32_t footer = mcc_pause_key(layout, FALSE);
         children[child_count] = footer;
         xs[child_count] = campaign ? (layout == MCC_PAUSE_QUARTER ? 28 : 87) : x + 17;
         ys[child_count++] = campaign ? (layout == MCC_PAUSE_FULL ? 296 + campaign_growth : layout == MCC_PAUSE_HALF ? 176 : 216) :
@@ -450,7 +450,7 @@ static long mcc_pause_screen(short mode, short layout)
 
 void mcc_pause_friendly_fire(boolean enabled)
 {
-    long i;
+    int32_t i;
     for (i = 0; i < mcc_pause.count; i++) {
         struct mcc_pause_widget *widget = mcc_pause_definition(mcc_pause.tags[i].handle);
         if (widget && (widget->string_index == LABEL_FRIENDLY_ON || widget->string_index == LABEL_FRIENDLY_OFF))
@@ -464,7 +464,7 @@ void mcc_pause_dispose(void)
     memset(&mcc_pause, 0, sizeof(mcc_pause));
 }
 
-boolean mcc_pause_build(long first_index, short first_salt, struct mcc_pause_assets const *assets)
+boolean mcc_pause_build(int32_t first_index, short first_salt, struct mcc_pause_assets const *assets)
 {
     struct string_list *strings;
     struct string_list_entry *entries;
@@ -483,10 +483,10 @@ boolean mcc_pause_build(long first_index, short first_salt, struct mcc_pause_ass
     strings->strings.count = LABEL_COUNT; strings->strings.address = xbox_address(entries);
     for (label = 0; label < LABEL_COUNT; ++label) {
         size_t i, length = strlen(mcc_pause_labels[label]);
-        unsigned short *text = mcc_pause_allocate((unsigned long)(length + 1) * 2);
+        unsigned short *text = mcc_pause_allocate((uint32_t)(length + 1) * 2);
         if (!text) goto failed;
         for (i = 0; i < length; ++i) text[i] = (unsigned char)mcc_pause_labels[label][i];
-        entries[label].string.size = (long)(length + 1) * 2; entries[label].string.address = xbox_address(text);
+        entries[label].string.size = (int32_t)(length + 1) * 2; entries[label].string.address = xbox_address(text);
     }
     mcc_pause.strings = mcc_pause_add('ustr', "strings", strings);
     for (mode = 0; mode < MODE_COUNT && !mcc_pause.failed; ++mode)
@@ -499,17 +499,17 @@ failed:
     return FALSE;
 }
 
-long mcc_pause_tag_count(void) { return mcc_pause.count; }
-struct mcc_pause_tag const *mcc_pause_tag_at(long ordinal)
+int32_t mcc_pause_tag_count(void) { return mcc_pause.count; }
+struct mcc_pause_tag const *mcc_pause_tag_at(int32_t ordinal)
 {
     return ordinal >= 0 && ordinal < mcc_pause.count ? &mcc_pause.tags[ordinal] : NULL;
 }
-boolean mcc_pause_owns(long handle) { return mcc_pause_definition(handle) != NULL; }
-boolean mcc_pause_text_wrap_needed(long handle)
+boolean mcc_pause_owns(int32_t handle) { return mcc_pause_definition(handle) != NULL; }
+boolean mcc_pause_text_wrap_needed(int32_t handle)
 {
     struct mcc_pause_widget const *widget = mcc_pause_definition(handle);
     struct mcc_pause_input const *inputs;
-    long input;
+    int32_t input;
     if (widget) return !strcmp(widget->name, "objective") || !strcmp(widget->name, "confirmation_text");
     /* An MCC map's own campaign pause screen (the Xbox menus' pause is the
      * map's): the text box that shows the objective. MCC wraps it, and an MCC
@@ -524,7 +524,7 @@ boolean mcc_pause_text_wrap_needed(long handle)
         if (inputs[input].function == MCC_PAUSE_OBJECTIVE_INPUT) return TRUE;
     return FALSE;
 }
-long mcc_pause_select(boolean campaign, boolean network, boolean host, boolean teams, short local_count, boolean first_player)
+int32_t mcc_pause_select(boolean campaign, boolean network, boolean host, boolean teams, short local_count, boolean first_player)
 {
     short layout, mode;
     (void)teams; /* The Xbox pause menu does not vary with the team setting. */

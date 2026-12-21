@@ -205,7 +205,7 @@ struct player_effect_datum
 struct screen_fade_definition
 {
 	real_rgb_color color;
-	long start_time;
+	int32_t start_time;
 	short ticks;
 	boolean fading_out;
 	byte pad;
@@ -225,8 +225,8 @@ struct player_effect_globals_definition
 	struct player_effect_datum local_player_effect_data[MAXIMUM_NUMBER_OF_LOCAL_PLAYERS];
 	struct screen_fade_definition screen_fade;
 	struct scripted_player_effect_definition scripted_effect;
-	unsigned long global_flags;
-	long reference_time;
+	uint32_t global_flags;
+	int32_t reference_time;
 };
 
 typedef char player_effect_datum_size_assert[
@@ -303,7 +303,7 @@ static struct player_effect_globals_definition *player_effect_globals;
 /* port: the camera's shake drawn between ticks (get_shake_matrix): the seed
 of the tick before the one drawn, and how far the frame is from that tick
 to the next */
-static unsigned long shake_last_tick_seed;
+static uint32_t shake_last_tick_seed;
 static real shake_tick_fraction = 1.0f;
 /* and what brings a blend of the two back to the size of one tick's shake
 (get_shake_random) */
@@ -311,7 +311,7 @@ static real shake_blend_scale = 1.0f;
 #endif
 /* port: the game time (plus one, so none is zero) of the tick in which each
 local player's camera impulse [0] and shake [1] ran out (camera_effect_drawn) */
-static long camera_effect_end_time[MAXIMUM_NUMBER_OF_LOCAL_PLAYERS][2];
+static int32_t camera_effect_end_time[MAXIMUM_NUMBER_OF_LOCAL_PLAYERS][2];
 
 static short render_screen_flash_type_map[NUMBER_OF_SCREEN_FLASH_TYPES] =
 {
@@ -372,7 +372,7 @@ void player_effect_dispose_from_old_map(
 
 void player_effect_add_continuous_effect(
 	short local_player_index,
-	long effect_index,
+	int32_t effect_index,
 	real distance)
 {
 	struct continuous_damage_effect_definition *definition =
@@ -430,9 +430,9 @@ void scripted_player_effect_set_rumble(
 }
 
 void player_telefrag_effect_stop(
-	long player_index)
+	int32_t player_index)
 {
-	long local_player_index = player_get(player_index)->local_player_index;
+	int32_t local_player_index = player_get(player_index)->local_player_index;
 
 	if (local_player_index != NONE)
 	{
@@ -482,7 +482,7 @@ void player_effect_port_screen_fade_get(
 	real_rgb_color *color,
 	short *ticks,
 	boolean *fading_out,
-	long *start_time)
+	int32_t *start_time)
 {
 	*color = player_effect_globals->screen_fade.color;
 	*ticks = player_effect_globals->screen_fade.ticks;
@@ -496,7 +496,7 @@ void player_effect_port_screen_fade_set(
 	real_rgb_color const *color,
 	short ticks,
 	boolean fading_out,
-	long start_time)
+	int32_t start_time)
 {
 	player_effect_globals->screen_fade.color = *color;
 	player_effect_globals->screen_fade.ticks = ticks;
@@ -659,7 +659,7 @@ void player_effect_update(
 }
 
 void player_effect_continuous_refresh(
-	long definition_index,
+	int32_t definition_index,
 	real_point3d const *position)
 {
 	short local_player_index;
@@ -668,7 +668,7 @@ void player_effect_continuous_refresh(
 	{
 		if (local_player_get_player_index(local_player_index) != NONE)
 		{
-			long unit_index = player_get(local_player_get_player_index(local_player_index))->unit_index;
+			int32_t unit_index = player_get(local_player_get_player_index(local_player_index))->unit_index;
 
 			if (unit_index != NONE)
 			{
@@ -739,13 +739,13 @@ void scripted_player_effect_stop(
 }
 
 void player_effect_screen_flash(
-	long player_index,
+	int32_t player_index,
 	struct screen_flash_definition const *screen_flash,
 	real scale)
 {
 	if (player_index != NONE)
 	{
-		long local_player_index = player_get(player_index)->local_player_index;
+		int32_t local_player_index = player_get(player_index)->local_player_index;
 
 		if (local_player_index != NONE)
 		{
@@ -838,12 +838,12 @@ void player_effect_get_screen_flash(
 }
 
 void player_telefrag_effect_start(
-	long player_index,
+	int32_t player_index,
 	real intensity)
 {
 	struct screen_flash_definition screen_flash = {0};
 	struct camera_shake_definition camera_shake = {0};
-	long local_player_index = player_get(player_index)->local_player_index;
+	int32_t local_player_index = player_get(player_index)->local_player_index;
 
 	if (local_player_index != NONE)
 	{
@@ -883,7 +883,7 @@ ticks, what this frame's ticks leave plus the part of a tick the frame is
 behind them, so the impulse, the shake and a scripted quake follow their
 curves through the frames instead of a step a tick */
 static real camera_effect_ticks_left(
-	long ticks_left)
+	int32_t ticks_left)
 {
 	if (!render_interpolation_drawing())
 		return (real)ticks_left;
@@ -903,7 +903,7 @@ static boolean camera_effect_drawn(
 	real duration,
 	real *frame_ticks_left)
 {
-	long *end_time = &camera_effect_end_time[local_player_index][which];
+	int32_t *end_time = &camera_effect_end_time[local_player_index][which];
 
 	*frame_ticks_left = camera_effect_ticks_left(ticks_left);
 	if (ticks_left > 0 || just_started)
@@ -918,13 +918,13 @@ static boolean camera_effect_drawn(
 
 #ifdef HALO_PORT_FRAMES_BETWEEN_TICKS
 /* port: the seed a tick's shake draws from, for a local player */
-static unsigned long shake_tick_seed(
-	long time,
+static uint32_t shake_tick_seed(
+	int32_t time,
 	short local_player_index)
 {
-	unsigned long tick_seed =
-		(unsigned long)time * 0x9E3779B1UL ^
-		(unsigned long)local_player_index * 0x85EBCA6BUL;
+	uint32_t tick_seed =
+		(uint32_t)time * 0x9E3779B1UL ^
+		(uint32_t)local_player_index * 0x85EBCA6BUL;
 
 	tick_seed ^= tick_seed >> 16;
 	tick_seed *= 0x7FEB352DUL;
@@ -1040,8 +1040,8 @@ void player_effect_get_camera_effect_matrix(
 		Xbox, by drawing from a seed made from the tick. A frame between
 		ticks is drawn between the last tick's shake and this one's
 		(get_shake_random). */
-		unsigned long *local_seed = get_global_local_random_seed_address();
-		unsigned long saved_local_seed = *local_seed;
+		uint32_t *local_seed = get_global_local_random_seed_address();
+		uint32_t saved_local_seed = *local_seed;
 
 		*local_seed = shake_tick_seed(game_time_get(), local_player_index);
 #ifndef HALO_CONSOLE_NO_SMOOTH_SHAKE
@@ -1390,7 +1390,7 @@ static void player_effect_update_camera_impulse(
 }
 
 void player_effect_start(
-	long player_index,
+	int32_t player_index,
 	struct damage_data const *damage,
 	real_vector3d const *direction,
 	real scale,
@@ -1444,7 +1444,7 @@ void player_effect_start(
 			}
 			else
 			{
-				long unit_index;
+				int32_t unit_index;
 				struct unit_datum *unit;
 				struct object_datum *attacker;
 

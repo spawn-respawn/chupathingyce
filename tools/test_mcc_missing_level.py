@@ -60,6 +60,7 @@ def run(binary, *arguments):
 # ---------- game_precache_new_map
 
 PRECACHE_PRELUDE = r"""
+#include <stdint.h>
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
@@ -100,11 +101,11 @@ static void ui_widgets_close_all(void) {}
 static void display_error_damaged_media(void) {}
 static void main_save_current_solo_map(char const *n) { (void)n; }
 static void player_ui_remember_player1_profile(boolean b) { (void)b; }
-static unsigned long game_loading_screen_hold_milliseconds(char const *n) { (void)n; return 0; }
-static unsigned long system_milliseconds(void) { return 0; }
+static uint32_t game_loading_screen_hold_milliseconds(char const *n) { (void)n; return 0; }
+static uint32_t system_milliseconds(void) { return 0; }
 static boolean loading_screen_skip_pressed(void) { return FALSE; }
-static void game_loading_screen_hold_progress(unsigned long a, unsigned long b, boolean c) { (void)a; (void)b; (void)c; }
-static void game_loading_screen_hold(unsigned long a, unsigned long b) { (void)a; (void)b; }
+static void game_loading_screen_hold_progress(uint32_t a, uint32_t b, boolean c) { (void)a; (void)b; (void)c; }
+static void game_loading_screen_hold(uint32_t a, uint32_t b) { (void)a; (void)b; }
 static void main_pregame_render(void) {}
 static void main_rasterizer_throttle(void) {}
 static void main_present_frame(void) {}
@@ -114,11 +115,11 @@ PRECACHE_MAIN = r"""
 int main(int argc, char **argv)
 {
     char name[64];
-    long result;
+    int32_t result;
     snprintf(name, sizeof(name), "%s", argv[1]);
     copy_going = argc > 2;
-    result = (long)game_precache_new_map(name, TRUE);
-    printf("result %ld begins %d status %d ends %d\n", result, begins, status_asks, ends);
+    result = (int32_t)game_precache_new_map(name, TRUE);
+    printf("result %d begins %d status %d ends %d\n", result, begins, status_asks, ends);
     return 0;
 }
 """
@@ -166,6 +167,7 @@ def test_negative_control_waits_for_ever(cc, tmp_path):
 # ---------- cached_map_issue_async_request
 
 ISSUE_PRELUDE = r"""
+#include <stdint.h>
 #include <stdio.h>
 #include <string.h>
 typedef int boolean;
@@ -183,30 +185,30 @@ typedef void *HANDLE;
 #define ERROR_NO_SYSTEM_RESOURCES 1450
 #define WAIT_IO_COMPLETION 0xC0
 enum { _error_silent = 0 };
-typedef struct { unsigned long Internal, InternalHigh, Offset, OffsetHigh; HANDLE hEvent; } OVERLAPPED;
-typedef void (*LPOVERLAPPED_COMPLETION_ROUTINE)(unsigned long, unsigned long, OVERLAPPED *);
+typedef struct { uint32_t Internal, InternalHigh, Offset, OffsetHigh; HANDLE hEvent; } OVERLAPPED;
+typedef void (*LPOVERLAPPED_COMPLETION_ROUTINE)(uint32_t, uint32_t, OVERLAPPED *);
 static char temporary[256];
 static void error(int kind, char const *format, ...) { (void)kind; (void)format; }
 #define match_assert(f, l, c) ((void)(f), (void)(l), (void)(c))
 #define match_vassert(f, l, c, m) ((void)(f), (void)(l), (void)(c), (void)(m))
 static char const *csprintf(char *b, char const *f, ...) { (void)f; return b; }
-static unsigned long last_error, ticks, tries, fail_with;
-static void SetLastError(unsigned long e) { last_error = e; }
-static unsigned long GetLastError(void) { return last_error; }
-static unsigned long GetTickCount(void) { return ticks += 100; }
-static void Sleep(unsigned long m) { (void)m; }
-static unsigned long SleepEx(unsigned long m, BOOL a) { (void)m; (void)a; return 0; }
+static uint32_t last_error, ticks, tries, fail_with;
+static void SetLastError(uint32_t e) { last_error = e; }
+static uint32_t GetLastError(void) { return last_error; }
+static uint32_t GetTickCount(void) { return ticks += 100; }
+static void Sleep(uint32_t m) { (void)m; }
+static uint32_t SleepEx(uint32_t m, BOOL a) { (void)m; (void)a; return 0; }
 /* (a file that can't be read: a closed or bad handle, or one the system is
 short of resources for) */
-static BOOL WINAPI ReadFileEx(HANDLE f, void *b, unsigned long s, OVERLAPPED *o, LPOVERLAPPED_COMPLETION_ROUTINE r)
+static BOOL WINAPI ReadFileEx(HANDLE f, void *b, uint32_t s, OVERLAPPED *o, LPOVERLAPPED_COMPLETION_ROUTINE r)
 {
     (void)f; (void)b; (void)s; (void)o; (void)r;
     tries++;
     SetLastError(fail_with);
     return FALSE;
 }
-static void CALLBACK routine(unsigned long e, unsigned long n, OVERLAPPED *o) { (void)e; (void)n; (void)o; }
-typedef BOOL (WINAPI *cached_map_async_request_proc)(HANDLE, void *, unsigned long, OVERLAPPED *,
+static void CALLBACK routine(uint32_t e, uint32_t n, OVERLAPPED *o) { (void)e; (void)n; (void)o; }
+typedef BOOL (WINAPI *cached_map_async_request_proc)(HANDLE, void *, uint32_t, OVERLAPPED *,
     LPOVERLAPPED_COMPLETION_ROUTINE);
 #define CACHED_MAP_ISSUE_RETRY_MILLISECONDS 5000
 """
@@ -217,12 +219,12 @@ int main(int argc, char **argv)
     OVERLAPPED overlapped;
     volatile boolean flag = FALSE;
     char buffer[16];
-    long issued;
+    int32_t issued;
     (void)argc;
-    sscanf(argv[1], "%lu", &fail_with);
-    issued = (long)cached_map_issue_async_request(ReadFileEx, (HANDLE)1, &overlapped, buffer, sizeof(buffer), 0,
+    sscanf(argv[1], "%u", &fail_with);
+    issued = (int32_t)cached_map_issue_async_request(ReadFileEx, (HANDLE)1, &overlapped, buffer, sizeof(buffer), 0,
         &flag, routine);
-    printf("issued %ld flag %d error %lu\n", issued, (int)flag, overlapped.Internal);
+    printf("issued %d flag %d error %u\n", issued, (int)flag, overlapped.Internal);
     return 0;
 }
 """

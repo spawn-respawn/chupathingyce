@@ -13,7 +13,7 @@ struct network_game_server
 	short state;
 	unsigned flags;
 	struct network_connection *connection;
-	unsigned long time_of_first_client_loading_completion;
+	uint32_t time_of_first_client_loading_completion;
 	boolean sent_start_game_message;
 };
 struct network_game_client { int unused; };
@@ -50,9 +50,9 @@ static void note(char event)
 }
 static void network_event(const char *text, ...) { }
 static void error(int level, const char *text, ...) { errors++; }
-static struct network_message *create_network_game_message(short kind, const void *packet, long size)
+static struct network_message *create_network_game_message(short kind, const void *packet, int32_t size)
 {
-	CHECK(kind == expected_message && size == sizeof(long) && *(const long *)packet == 0,
+	CHECK(kind == expected_message && size == sizeof(int32_t) && *(const int32_t *)packet == 0,
 		"graceful-exit packet changed or contained uninitialized data");
 	messages++; note('M');
 	return message_fails ? NULL : &message;
@@ -89,7 +89,7 @@ static void network_game_server_late_joiners_free(void)
 	CHECK(damage_freed == 1 && !terminated, "late joiners freed out of order");
 	late_joiners_freed++; note('j');
 }
-static void SleepEx(unsigned long milliseconds, boolean alertable)
+static void SleepEx(uint32_t milliseconds, boolean alertable)
 {
 	CHECK(closed == 1 && !terminated && !alertable, "legacy wait moved before connection cleanup");
 	slept += milliseconds; note('S');

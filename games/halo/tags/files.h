@@ -6,6 +6,7 @@ header included in hcex build.
 
 #ifndef __FILES_H
 #define __FILES_H
+#include <stdint.h>
 #pragma once
 
 /* ---------- constants */
@@ -105,7 +106,7 @@ struct datastore
 
 struct file_reference_info
 {
-	unsigned long signature; // 0x0
+	uint32_t signature; // 0x0
 	word flags; // 0x4
 	short location; // 0x6
 	char path[256]; // 0x8
@@ -145,29 +146,29 @@ struct file_last_modification_date
 
 void file_location_set_volume(short location, const char *volume_name);
 struct file_reference *file_reference_create(struct file_reference *reference, short location);
-long find_files(unsigned long flags, const struct file_reference *directory, long maximum_count, struct file_reference *references);
-void *file_read_into_memory(struct file_reference *reference, unsigned long *size);
+int32_t find_files(uint32_t flags, const struct file_reference *directory, int32_t maximum_count, struct file_reference *references);
+void *file_read_into_memory(struct file_reference *reference, uint32_t *size);
 void file_printf(struct file_reference *file, char *format, ...);
 struct file_reference_info *file_reference_get_info(struct file_reference *reference);
 struct file_reference *file_reference_copy(struct file_reference *destination, const struct file_reference *source);
 struct file_reference *file_reference_add_directory(struct file_reference *reference, const char *directory);
 struct file_reference *file_reference_set_name(struct file_reference *reference, const char *name);
 short file_reference_get_location(const struct file_reference *reference);
-char *file_reference_get_name(const struct file_reference *reference, unsigned long flags, char *name);
+char *file_reference_get_name(const struct file_reference *reference, uint32_t flags, char *name);
 boolean file_references_equal(const struct file_reference *reference0, const struct file_reference *reference1);
 struct file_reference *file_reference_create_from_path(struct file_reference *reference, const char *path, boolean is_directory);
 void directory_create_or_delete_contents(const char *directory_name);
-boolean datastore_read(const char *file_name, const char *field_name, long length, void *data);
-boolean datastore_write(const char *file_name, const char *field_name, long length, const void *data);
+boolean datastore_read(const char *file_name, const char *field_name, int32_t length, void *data);
+boolean datastore_write(const char *file_name, const char *field_name, int32_t length, const void *data);
 
 /* ---------- prototypes/FILES_WINDOWS.C */
 
 boolean file_location_is_valid(
 	short location);
-long file_compare_last_modification_dates(
+int32_t file_compare_last_modification_dates(
 	struct file_last_modification_date const *date0,
 	struct file_last_modification_date const *date1);
-void find_files_start(unsigned long flags, const struct file_reference *directory);
+void find_files_start(uint32_t flags, const struct file_reference *directory);
 void file_path_add_name(char *path, const char *name);
 void file_path_add_extension(char *path, const char *extension);
 void file_path_remove_name(char *path);
@@ -178,28 +179,28 @@ boolean file_create(struct file_reference *file);
 boolean file_delete(struct file_reference *file);
 boolean file_exists(const struct file_reference *file);
 // file_rename
-boolean file_open(struct file_reference *file, unsigned long flags);
+boolean file_open(struct file_reference *file, uint32_t flags);
 boolean file_close(struct file_reference *file);
-unsigned long file_get_position(const struct file_reference *file);
-boolean file_set_position(const struct file_reference *file, unsigned long position);
-unsigned long file_get_eof(const struct file_reference *file);
-boolean file_set_eof(const struct file_reference *file, unsigned long position);
-boolean file_read(const struct file_reference *file, unsigned long count, void *buffer);
-boolean file_write(const struct file_reference *file, unsigned long count, const void *buffer);
+uint32_t file_get_position(const struct file_reference *file);
+boolean file_set_position(const struct file_reference *file, uint32_t position);
+uint32_t file_get_eof(const struct file_reference *file);
+boolean file_set_eof(const struct file_reference *file, uint32_t position);
+boolean file_read(const struct file_reference *file, uint32_t count, void *buffer);
+boolean file_write(const struct file_reference *file, uint32_t count, const void *buffer);
 boolean file_read_from_position(
 	struct file_reference const *file,
-	unsigned long position,
-	unsigned long count,
+	uint32_t position,
+	uint32_t count,
 	void *buffer);
 boolean file_write_to_position(
 	struct file_reference const *file,
-	unsigned long position,
-	unsigned long count,
+	uint32_t position,
+	uint32_t count,
 	void const *buffer);
 // file_get_last_modification_date
 boolean file_get_size(
 	struct file_reference const *file,
-	unsigned long *size);
+	uint32_t *size);
 boolean find_files_next(struct file_reference *file, struct file_last_modification_date *date);
 
 /* ---------- globals */

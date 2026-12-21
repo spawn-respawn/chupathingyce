@@ -28,7 +28,7 @@ static unsigned short mcc_syntax_stack[MCC_SYNTAX_CAPACITY];
 static byte mcc_syntax_seen[MCC_SYNTAX_CAPACITY];
 
 static struct hs_syntax_node const *mcc_syntax_node(
-    struct data_array const *syntax, long handle)
+    struct data_array const *syntax, int32_t handle)
 {
     unsigned index = (uint32_t)handle & 0xFFFFu;
     struct hs_syntax_node const *nodes = (struct hs_syntax_node const *)(syntax + 1);
@@ -37,18 +37,18 @@ static struct hs_syntax_node const *mcc_syntax_node(
     return nodes + index;
 }
 
-boolean mcc_syntax_graph_valid(struct data_array const *syntax, long bytes)
+boolean mcc_syntax_graph_valid(struct data_array const *syntax, int32_t bytes)
 {
     struct hs_syntax_node const *nodes;
     unsigned start, depth, live = 0;
-    if (!syntax || bytes < (long)sizeof(*syntax) || ((uintptr_t)syntax & 3u) ||
+    if (!syntax || bytes < (int32_t)sizeof(*syntax) || ((uintptr_t)syntax & 3u) ||
         syntax->signature != 'd@t@' || !syntax->valid ||
         syntax->size != sizeof(*nodes) || syntax->maximum_count <= 0 ||
         syntax->maximum_count > MCC_SYNTAX_CAPACITY || syntax->count < 0 ||
         syntax->count > syntax->maximum_count || syntax->actual_count < 0 ||
         syntax->actual_count > syntax->count || syntax->first_free_absolute_index < 0 ||
         syntax->first_free_absolute_index > syntax->maximum_count ||
-        bytes != (long)(sizeof(*syntax) + (unsigned)syntax->maximum_count * sizeof(*nodes))) return FALSE;
+        bytes != (int32_t)(sizeof(*syntax) + (unsigned)syntax->maximum_count * sizeof(*nodes))) return FALSE;
     nodes = (struct hs_syntax_node const *)(syntax + 1);
     memset(mcc_syntax_colors, 0, sizeof(mcc_syntax_colors));
     for (start = 0; start < (unsigned)syntax->count; ++start) {
@@ -61,7 +61,7 @@ boolean mcc_syntax_graph_valid(struct data_array const *syntax, long bytes)
         mcc_syntax_colors[start] = 1;
         while (depth) {
             unsigned index = mcc_syntax_stack[depth - 1], edge = mcc_syntax_edges[depth - 1]++;
-            long link;
+            int32_t link;
             unsigned child;
             if (edge == 2) {
                 mcc_syntax_colors[index] = 2;
@@ -93,7 +93,7 @@ int mcc_syntax_scenario_valid(struct scenario const *scenario)
     return mcc_syntax_graph_valid(xbox_pointer(scenario->hs_syntax_data.address), scenario->hs_syntax_data.size);
 }
 
-static boolean mcc_syntax_expression_valid(struct data_array const *syntax, long root, short type,
+static boolean mcc_syntax_expression_valid(struct data_array const *syntax, int32_t root, short type,
     short (*node_refusal)(struct hs_syntax_node const *, char const **), char const **name)
 {
     struct hs_syntax_node const *nodes = (struct hs_syntax_node const *)(syntax + 1), *node;
@@ -105,7 +105,7 @@ static boolean mcc_syntax_expression_valid(struct data_array const *syntax, long
     mcc_syntax_seen[(uint32_t)root & 0xFFFFu] = 1;
     mcc_syntax_stack[depth++] = (unsigned short)root;
     while (depth) {
-        long child;
+        int32_t child;
         node = nodes + mcc_syntax_stack[--depth];
         if (node_refusal(node, name)) return FALSE;
         if (node->flags & 1) continue;
@@ -127,9 +127,9 @@ static boolean mcc_syntax_expression_valid(struct data_array const *syntax, long
 
 boolean mcc_syntax_functions_check(struct scenario *scenario, struct data_array *syntax,
     short (*node_refusal)(struct hs_syntax_node const *, char const **),
-    unsigned long *disabled_scripts, unsigned long *disabled_globals)
+    uint32_t *disabled_scripts, uint32_t *disabled_globals)
 {
-    long i, scripts = 0, globals = 0;
+    int32_t i, scripts = 0, globals = 0;
     char const *name, *first_name = NULL, *first_owner = NULL;
     if (!mcc_cache_tags_loaded()) return FALSE;
     for (i = 0; i < scenario->hs_scripts.count; ++i) {
@@ -153,7 +153,7 @@ boolean mcc_syntax_functions_check(struct scenario *scenario, struct data_array 
         }
     }
     if (first_owner) error(_error_silent,
-        "mcc: script validation refused %.32s (%s); %ld scripts won't run, %ld globals start at their defaults",
+        "mcc: script validation refused %.32s (%s); %d scripts won't run, %d globals start at their defaults",
         first_owner, first_name ? first_name : "damaged expression", scripts, globals);
     return TRUE;
 }

@@ -102,8 +102,8 @@ enum
 /* ---------- prototypes */
 
 static boolean action_vehicle_desirable(
-	long actor_index,
-	long vehicle_index,
+	int32_t actor_index,
+	int32_t vehicle_index,
 	boolean scripted_request,
 	real attempt_start_distance,
 	real attempt_continue_distance,
@@ -111,8 +111,8 @@ static boolean action_vehicle_desirable(
 	boolean already_attempting_entry);
 
 static boolean action_vehicle_evaluate_seat(
-	long actor_index,
-	long vehicle_index,
+	int32_t actor_index,
+	int32_t vehicle_index,
 	short seat_index,
 	boolean allow_any_seat,
 	real_point3d *entry_point,
@@ -124,18 +124,18 @@ static boolean action_vehicle_evaluate_seat(
 	boolean *could_potentially_fake_reference);
 
 static boolean action_vehicle_find_destination(
-	long actor_index,
-	long vehicle_index,
+	int32_t actor_index,
+	int32_t vehicle_index,
 	real_point3d const *entry_point,
 	real_vector3d const *entry_facing,
 	real_point3d *hint_point,
 	boolean *ignore_hint_reference,
 	real_point3d *destination_point,
-	long *surface_index_reference);
+	int32_t *surface_index_reference);
 
 static short action_vehicle_find_impromptu_seat(
-	long actor_index,
-	long vehicle_index,
+	int32_t actor_index,
+	int32_t vehicle_index,
 	real_point3d *entry_point,
 	real_vector3d *entry_facing,
 	real_point3d *hint_point);
@@ -145,7 +145,7 @@ static short action_vehicle_find_impromptu_seat(
 /* ---------- public code */
 
 void action_vehicle_begin(
-	long actor_index)
+	int32_t actor_index)
 {
 	struct actor_datum *actor = actor_get(actor_index);
 	struct vehicle_state_data *state_data = &actor->state.action_data.vehicle;
@@ -158,13 +158,13 @@ void action_vehicle_begin(
 }
 
 void action_vehicle_update(
-	long actor_index)
+	int32_t actor_index)
 {
 	return;
 }
 
 void action_vehicle_control(
-	long actor_index)
+	int32_t actor_index)
 {
 	struct actor_datum *actor = actor_get(actor_index);
 	struct vehicle_state_data *state_data = &actor->state.action_data.vehicle;
@@ -197,7 +197,7 @@ void action_vehicle_control(
 }
 
 void action_vehicle_flush_structure_indices(
-	long actor_index)
+	int32_t actor_index)
 {
 	struct actor_datum *actor = actor_get(actor_index);
 
@@ -209,8 +209,8 @@ void action_vehicle_flush_structure_indices(
 /* ---------- private code */
 
 static boolean action_vehicle_desirable(
-	long actor_index,
-	long vehicle_index,
+	int32_t actor_index,
+	int32_t vehicle_index,
 	boolean scripted_request,
 	real attempt_start_distance,
 	real attempt_continue_distance,
@@ -259,8 +259,8 @@ static boolean action_vehicle_desirable(
 }
 
 static boolean action_vehicle_evaluate_seat(
-	long actor_index,
-	long vehicle_index,
+	int32_t actor_index,
+	int32_t vehicle_index,
 	short seat_index,
 	boolean allow_any_seat,
 	real_point3d *entry_point,
@@ -440,14 +440,14 @@ static boolean action_vehicle_evaluate_seat(
 }
 
 static boolean action_vehicle_find_destination(
-	long actor_index,
-	long vehicle_index,
+	int32_t actor_index,
+	int32_t vehicle_index,
 	real_point3d const *entry_point,
 	real_vector3d const *entry_facing,
 	real_point3d *hint_point,
 	boolean *ignore_hint_reference,
 	real_point3d *destination_point,
-	long *surface_index_reference)
+	int32_t *surface_index_reference)
 {
 	struct actor_datum *actor = actor_get(actor_index);
 	struct unit_datum *vehicle = unit_get(vehicle_index);
@@ -641,8 +641,8 @@ static boolean action_vehicle_find_destination(
 }
 
 static short action_vehicle_find_impromptu_seat(
-	long actor_index,
-	long vehicle_index,
+	int32_t actor_index,
+	int32_t vehicle_index,
 	real_point3d *entry_point,
 	real_vector3d *entry_facing,
 	real_point3d *hint_point)
@@ -653,9 +653,9 @@ static short action_vehicle_find_impromptu_seat(
 	real_point3d best_entry_point = { 0 };
 	real_vector3d best_entry_facing = { 0 };
 	real_point3d best_hint_point = { 0 };
-	long best_seat_index = NONE;
+	int32_t best_seat_index = NONE;
 	real best_seat_weight = 0.0f;
-	long seat_index;
+	int32_t seat_index;
 
 	for (seat_index = 0;
 		(short)seat_index < vehicle_definition->unit.seats.count;
@@ -705,8 +705,8 @@ static short action_vehicle_find_impromptu_seat(
 }
 
 boolean action_vehicle_setup_specific(
-	long actor_index,
-	long vehicle_index,
+	int32_t actor_index,
+	int32_t vehicle_index,
 	short seat_index,
 	struct vehicle_state_data *state_data)
 {
@@ -773,7 +773,7 @@ boolean action_vehicle_setup_specific(
 }
 
 boolean action_vehicle_perform(
-	long actor_index)
+	int32_t actor_index)
 {
 	struct actor_datum *actor = actor_get(actor_index);
 	struct vehicle_state_data *state_data = &actor->state.action_data.vehicle;
@@ -808,7 +808,7 @@ boolean action_vehicle_perform(
 		}
 		else
 		{
-			long current_time = game_time_get();
+			int32_t current_time = game_time_get();
 
 			if (current_time >= state_data->stuck_detection_time + 150)
 			{
@@ -940,8 +940,8 @@ boolean action_vehicle_perform(
 }
 
 boolean action_vehicle_setup_impromptu(
-	long actor_index,
-	long vehicle_index,
+	int32_t actor_index,
+	int32_t vehicle_index,
 	real attempt_distance,
 	real continue_distance,
 	struct vehicle_state_data *state_data)

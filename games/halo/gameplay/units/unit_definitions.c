@@ -25,7 +25,7 @@ symbols in this file:
 
 /* ---------- public code */
 
-long unit_definition_get_active_hud_index(
+int32_t unit_definition_get_active_hud_index(
 	struct unit_definition const *definition,
 	boolean multiplayer)
 {
@@ -41,7 +41,7 @@ long unit_definition_get_active_hud_index(
 		struct unit_hud_reference)->hud);
 }
 
-long unit_definition_get_seat_active_hud_index(
+int32_t unit_definition_get_seat_active_hud_index(
 	struct unit_definition const *definition,
 	short seat_index,
 	boolean multiplayer)

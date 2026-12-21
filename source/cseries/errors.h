@@ -4,6 +4,7 @@ ERRORS.H
 
 #ifndef __ERRORS_H
 #define __ERRORS_H
+#include <stdint.h>
 #pragma once
 
 /* ---------- constants */
@@ -74,14 +75,14 @@ carries on: system_exit) */
 void error_halt_place_set(
 	char const *reason,
 	char const *file,
-	long line);
+	int32_t line);
 void error_halt_place_clear(
 	void);
 /* the reason ("" for none); file ("" for none) and line through the
 pointers */
 char const *error_halt_place(
 	char const **file,
-	long *line);
+	int32_t *line);
 
 #ifdef HALO_CONSOLE_LOG_BUFFER
 /* port: the console's debug.txt lines wait in memory (errors.c): written out

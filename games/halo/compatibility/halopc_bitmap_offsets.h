@@ -1,3 +1,4 @@
+#include <stdint.h>
 /*
 HALOPC_BITMAP_OFFSETS.H
 
@@ -10,8 +11,8 @@ not edited by hand.
 
 static struct
 {
-	unsigned long offset;
-	unsigned long path_hash;
+	uint32_t offset;
+	uint32_t path_hash;
 	unsigned short index;
 } const halopc_bitmap_offsets[] =
 {

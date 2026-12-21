@@ -6,6 +6,7 @@ header included in hcex build.
 
 #ifndef __GLOW_H
 #define __GLOW_H
+#include <stdint.h>
 #pragma once
 
 /* ---------- headers */
@@ -28,13 +29,13 @@ void glow_dispose_from_old_map(
 	void);
 void glow_dispose(
 	void);
-long glow_new(
-	long definition_index);
+int32_t glow_new(
+	int32_t definition_index);
 void glow_delete(
-	long glow_index);
+	int32_t glow_index);
 void glow_submit(
-	long object_index,
-	long glow_index,
+	int32_t object_index,
+	int32_t glow_index,
 	struct render_lighting const *lighting,
 	struct render_animation const *animation);
 

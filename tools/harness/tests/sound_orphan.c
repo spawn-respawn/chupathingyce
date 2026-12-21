@@ -10,13 +10,13 @@ static struct data_array *sound_data, *looping_sound_data;
 static struct sound_definition test_definition;
 static struct sound_class_definition sound_class;
 static int tracked;
-static void *datum_try_and_get(struct data_array *data, long index) {
+static void *datum_try_and_get(struct data_array *data, int32_t index) {
  struct datum_header *header;
  if (index==NONE || DATUM_INDEX_TO_ABSOLUTE_INDEX(index)>=data->maximum_count) return NULL;
  header=datum_get(data,index);
  return header->identifier && header->identifier==(short)(index>>16) ? header : NULL;
 }
-static struct sound_datum *checked_sound(long index) {
+static struct sound_datum *checked_sound(int32_t index) {
  struct sound_datum *sound=datum_try_and_get(sound_data,index);
  CHECK(sound,"access to a stopped sound");
  return sound;
@@ -25,42 +25,42 @@ static struct sound_datum *checked_sound(long index) {
 #define channel_get(...) ((struct sound_channel_datum *)NULL)
 #define sound_definition_get(...) (&test_definition)
 #define sound_class_get(...) (&sound_class)
-static boolean counted_track_loop_track_sound(long i,void const *d,struct sound_source *s);
+static boolean counted_track_loop_track_sound(int32_t i,void const *d,struct sound_source *s);
 #include "under_test.inc"
-static boolean counted_track_loop_track_sound(long i,void const *d,struct sound_source *s) {
+static boolean counted_track_loop_track_sound(int32_t i,void const *d,struct sound_source *s) {
  tracked++; return track_loop_track_sound(i,d,s);
 }
-static long loop_new(void) {
- long index=datum_new(looping_sound_data);
+static int32_t loop_new(void) {
+ int32_t index=datum_new(looping_sound_data);
  ((struct looping_sound_datum *)datum_get(looping_sound_data,index))->flip_flop=sound_manager_globals.flip_flop;
  return index;
 }
 /* a looping sound's track, as update_potentially_audible_looping_sound makes one */
-static long track_new(long loop_index) {
- long index=datum_new(sound_data);
+static int32_t track_new(int32_t loop_index) {
+ int32_t index=datum_new(sound_data);
  struct sound_datum *sound=sound_get(index);
  sound->type=_sound_loop_track; sound->source_identifier=loop_index; sound->playing_channel_index=NONE;
  sound->track_proc=counted_track_loop_track_sound; sound->start_time=sound_manager_globals.render_time;
  return index;
 }
-static long impulse_new(long start_time) {
- long index=datum_new(sound_data);
+static int32_t impulse_new(int32_t start_time) {
+ int32_t index=datum_new(sound_data);
  struct sound_datum *sound=sound_get(index);
  sound->type=_sound_impulse; sound->source_identifier=NONE; sound->playing_channel_index=NONE;
  sound->track_proc=counted_track_loop_track_sound; sound->start_time=start_time;
  return index;
 }
-static long next_index(struct data_array *data,long previous) {
- long i;
+static int32_t next_index(struct data_array *data,int32_t previous) {
+ int32_t i;
  for(i=previous==NONE?0:DATUM_INDEX_TO_ABSOLUTE_INDEX(previous)+1;i<data->maximum_count;i++) {
   struct datum_header *header=(void *)(data->data+i*data->size);
-  if(header->identifier) return ((long)(unsigned short)header->identifier<<16)|i;
+  if(header->identifier) return ((int32_t)(unsigned short)header->identifier<<16)|i;
  }
  return NONE;
 }
 /* sound_render at a time (milliseconds) */
-static void render(long time) {
- long i;
+static void render(int32_t time) {
+ int32_t i;
  sound_manager_globals.render_time=time;
  for(i=next_index(looping_sound_data,NONE);i!=NONE;i=next_index(looping_sound_data,i))
   if(((struct looping_sound_datum *)datum_get(looping_sound_data,i))->flip_flop!=sound_manager_globals.flip_flop)
@@ -74,12 +74,12 @@ static void render(long time) {
  }
  sound_manager_globals.flip_flop=!sound_manager_globals.flip_flop;
 }
-static void refresh_loop(long loop_index) {
+static void refresh_loop(int32_t loop_index) {
  ((struct looping_sound_datum *)datum_get(looping_sound_data,loop_index))->flip_flop=sound_manager_globals.flip_flop;
 }
 int main(int argc,char **argv) {
  const char *case_name;
- long loop_index,track_index;
+ int32_t loop_index,track_index;
  CHECK(argc==2,"case name"); case_name=argv[1];
  sound_data=game_state_data_new("sounds",8,sizeof(struct sound_datum));
  looping_sound_data=game_state_data_new("looping sounds",4,sizeof(struct looping_sound_datum));
@@ -112,7 +112,7 @@ int main(int argc,char **argv) {
  /* an impulse sound that starts later (a distant sound's delay) is not
  tracked until it starts, as before */
  CASE("delayed-impulse") {
-  long impulse=impulse_new(1050);
+  int32_t impulse=impulse_new(1050);
   tracked=0; render(1001); render(1002);
   CHECK(datum_try_and_get(sound_data,impulse) && tracked==0,"waits for its start");
   return 0;

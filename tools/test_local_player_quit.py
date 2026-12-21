@@ -35,6 +35,7 @@ def function(source, signature):
 
 
 PRELUDE = r"""
+#include <stdint.h>
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
@@ -52,8 +53,8 @@ typedef unsigned char boolean;
 
 enum { SLOTS = 16 };
 struct player_datum { unsigned short identifier; short local_player_index; };
-struct players_globals { long local_players[MAXIMUM_LOCAL_PLAYERS]; };
-struct player_control { long unit_index; };
+struct players_globals { int32_t local_players[MAXIMUM_LOCAL_PLAYERS]; };
+struct player_control { int32_t unit_index; };
 
 static struct players_globals globals, *players_globals = &globals;
 static struct player_datum players[SLOTS];
@@ -63,32 +64,32 @@ static struct player_control controls[MAXIMUM_LOCAL_PLAYERS];
 
 /* datum_get's check (data.c): a handle whose slot is unused or of another
 identifier halts */
-static struct player_datum *player_get(long player_index)
+static struct player_datum *player_get(int32_t player_index)
 {
 	struct player_datum *player = &players[DATUM_INDEX_TO_ABSOLUTE_INDEX(player_index)];
 
-	if (!player->identifier || player->identifier != (unsigned short)((unsigned long)player_index >> 16))
+	if (!player->identifier || player->identifier != (unsigned short)((uint32_t)player_index >> 16))
 	{
-		fprintf(stderr, "FAIL: players index #%ld (0x%08lx) is unused or changed\n",
-			DATUM_INDEX_TO_ABSOLUTE_INDEX(player_index), (unsigned long)player_index);
+		fprintf(stderr, "FAIL: players index #%d (0x%08x) is unused or changed\n",
+			DATUM_INDEX_TO_ABSOLUTE_INDEX(player_index), (uint32_t)player_index);
 		exit(3);
 	}
 	return player;
 }
-static void datum_delete(void *data, long player_index)
+static void datum_delete(void *data, int32_t player_index)
 {
 	player_get(player_index)->identifier = 0;
 }
-static void player_control_new_unit(short local_player_index, long unit_index)
+static void player_control_new_unit(short local_player_index, int32_t unit_index)
 {
 	controls[local_player_index].unit_index = unit_index;
 }
-static long player_new_at(long slot)
+static int32_t player_new_at(int32_t slot)
 {
 	CHECK(!players[slot].identifier);
 	players[slot].identifier = ++next_identifier;
 	players[slot].local_player_index = NONE;
-	return ((long)players[slot].identifier << 16) | slot;
+	return ((int32_t)players[slot].identifier << 16) | slot;
 }
 """
 
@@ -100,7 +101,7 @@ static void input_update(void)
 
 	for (local_player_index = 0; local_player_index < MAXIMUM_LOCAL_PLAYERS; local_player_index++)
 	{
-		long player_index = local_player_get_player_index(local_player_index);
+		int32_t player_index = local_player_get_player_index(local_player_index);
 
 		if (player_index != NONE)
 			CHECK(player_get(player_index)->local_player_index == local_player_index);
@@ -110,9 +111,9 @@ static void input_update(void)
 int main(void)
 {
 	/* the controllers' players in the slots the host gave them */
-	static long const slots[MAXIMUM_LOCAL_PLAYERS] = { 1, 3, 2, 4 };
-	long handles[MAXIMUM_LOCAL_PLAYERS];
-	long other, again;
+	static int32_t const slots[MAXIMUM_LOCAL_PLAYERS] = { 1, 3, 2, 4 };
+	int32_t handles[MAXIMUM_LOCAL_PLAYERS];
+	int32_t other, again;
 	short local_player_index;
 
 	for (local_player_index = 0; local_player_index < MAXIMUM_LOCAL_PLAYERS; local_player_index++)
@@ -169,7 +170,7 @@ def unit(without_fix=False):
     return "\n".join([
         PRELUDE,
         delete,
-        function(source, "long local_player_get_player_index(\n"),
+        function(source, "int32_t local_player_get_player_index(\n"),
         function(source, "void local_player_set_player_index(\n"),
         MAIN,
     ])

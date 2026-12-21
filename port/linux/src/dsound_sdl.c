@@ -148,7 +148,7 @@ struct voice_packet
 {
 	XMEDIAPACKET packet;
 	short *samples;           /* interleaved, source channel count */
-	unsigned long frames;
+	uint32_t frames;
 	BOOL finished;            /* played out by the mixer, not yet completed */
 };
 
@@ -163,7 +163,7 @@ struct sdl_stream
 
 	/* format */
 	BOOL adpcm;
-	unsigned long channels;
+	uint32_t channels;
 	DWORD sample_rate;
 	DWORD frequency;
 
@@ -201,10 +201,10 @@ struct sdl_stream
 	LONG cone_outside_volume;
 
 	struct voice_packet packets[MAXIMUM_STREAM_PACKETS];
-	unsigned long packet_head;
-	unsigned long packet_count;
+	uint32_t packet_head;
+	uint32_t packet_count;
 	/* the next frame to take from the first packet not finished */
-	unsigned long cursor;
+	uint32_t cursor;
 	/* the resampler's (resampler_reset): the last RESAMPLER_HISTORY frames
 	taken, each channel's apart and each frame twice, RESAMPLER_HISTORY apart,
 	so that the frames a low pass reaches are side by side however the ring
@@ -212,10 +212,10 @@ struct sdl_stream
 	how far past it, and the frames of silence taken since the packets ran
 	out */
 	float history[2][2 * RESAMPLER_HISTORY];
-	unsigned long history_count;
-	unsigned long center;
+	uint32_t history_count;
+	uint32_t center;
 	double phase;
-	unsigned long silence;
+	uint32_t silence;
 	/* the gains, low pass coefficients and Doppler shift where the last mix
 	left them, the ones they ramp to (target_) and the frames of the ramp
 	left (ramp_frames): the mixer ramps between them to avoid clicks
@@ -226,7 +226,7 @@ struct sdl_stream
 	float target_left, target_right, target_room;
 	float target_direct_lowpass, target_room_lowpass;
 	float target_surround[2][MAXIMUM_OUTPUT_CHANNELS];
-	unsigned long ramp_frames;
+	uint32_t ramp_frames;
 	/* the step through the frames (the frequency, Doppler shifted, over
 	the output rate), ramped as the gains are */
 	double current_step, target_step;
@@ -240,7 +240,7 @@ struct sdl_stream
 	low passes' states, and whether any of it is set yet (none while
 	hrtf_valid is FALSE) */
 	struct hrtf_parameters hrtf_current, hrtf_target;
-	unsigned long hrtf_ramp_frames;
+	uint32_t hrtf_ramp_frames;
 	float hrtf_frames[2][HRTF_FRAMES];
 	float hrtf_bands[HRTF_BANDS - 1][2];
 	BOOL hrtf_valid;
@@ -292,7 +292,7 @@ static float limiter_ceiling = LIMITER_CEILING_XBOX;
 /* 2, 6 or 8 (audio.channels: stereo, 5.1, 7.1), chosen when the device
 first opens; the game sets its mix bins by it, so it holds while the game
 runs (another device is given the same channels, which SDL converts) */
-static unsigned long output_channels = 2;
+static uint32_t output_channels = 2;
 
 /* the I3DL2 listener properties (SetI3DL2Listener), which the reverb models:
 DirectSound's defaults until the game sets an environment, their room level
@@ -301,7 +301,7 @@ static DSI3DL2LISTENER environment =
 {
 	DSBVOLUME_MIN, 0, 0.0f, 1.49f, 0.83f, -2602, 0.007f, 200, 0.011f, 100.0f, 100.0f, 5000.0f
 };
-static unsigned long environment_serial;
+static uint32_t environment_serial;
 /* audio.reverb */
 static BOOL reverb_enabled = TRUE;
 /* audio.resampling: the Xbox's low pass ("xbox", the default), the long
@@ -412,8 +412,8 @@ static float lowpass_coefficient(float gain, float cosine)
 
 /* ---------- decoding */
 
-static short *decode_adpcm(const unsigned char *source, unsigned long size, unsigned long channels,
-	unsigned long *frame_count)
+static short *decode_adpcm(const unsigned char *source, uint32_t size, uint32_t channels,
+	uint32_t *frame_count)
 {
 	size_t block_bytes, block_samples, blocks, block;
 	short *samples;
@@ -444,24 +444,24 @@ static short *decode_adpcm(const unsigned char *source, unsigned long size, unsi
 
 #ifdef HALO_CONSOLE_CACHE_SCREEN
 /* (the first start's screens, before there is a mixer: steamlink_cache_screen.c) */
-short *console_decode_adpcm(const unsigned char *source, unsigned long size, unsigned long *frames);
-short *console_decode_adpcm(const unsigned char *source, unsigned long size, unsigned long *frames)
+short *console_decode_adpcm(const unsigned char *source, uint32_t size, uint32_t *frames);
+short *console_decode_adpcm(const unsigned char *source, uint32_t size, uint32_t *frames)
 {
 	return decode_adpcm(source, size, 1, frames);
 }
 #endif
 
-static short *decode_pcm(const unsigned char *source, unsigned long size, unsigned long channels,
-	unsigned long *frame_count)
+static short *decode_pcm(const unsigned char *source, uint32_t size, uint32_t channels,
+	uint32_t *frame_count)
 {
-	unsigned long frames = size / (2 * channels);
+	uint32_t frames = size / (2 * channels);
 	short *samples = malloc((frames ? frames : 1) * channels * sizeof(short));
 
 	if (samples)
 	{
 #ifdef HALO_BIG_ENDIAN
 		/* (the maps' samples are little-endian) */
-		unsigned long index;
+		uint32_t index;
 
 		for (index = 0; index < frames * channels; index++)
 			samples[index] = (short)(source[index * 2] | (source[index * 2 + 1] << 8));
@@ -716,7 +716,7 @@ dsound_initialize_channel), so a sound straight ahead is between the front
 pair. On 7.1 the sides are at 90 degrees and the backs at 150 */
 struct surround_speaker
 {
-	unsigned long channel;
+	uint32_t channel;
 	float angle;
 };
 
@@ -732,7 +732,7 @@ static const struct surround_speaker surround_71[SURROUND_71_SPEAKERS] =
 	{ 0, 5.75958653f },
 };
 
-static const struct surround_speaker *surround_speakers(unsigned long *count)
+static const struct surround_speaker *surround_speakers(uint32_t *count)
 {
 	*count = output_channels == 8 ? SURROUND_71_SPEAKERS : SURROUND_51_SPEAKERS;
 	return output_channels == 8 ? surround_71 : surround_51;
@@ -744,7 +744,7 @@ power) towards all of them equally by spread, 0 to 1. Their power sums to 1,
 as the stereo pan's does */
 static void surround_pan(float side, float ahead, float spread, float *gains)
 {
-	unsigned long count, index, speaker;
+	uint32_t count, index, speaker;
 	const struct surround_speaker *speakers = surround_speakers(&count);
 	float angle = atan2f(side, ahead), from, width, position;
 
@@ -790,7 +790,7 @@ speaker (the direct path's; its room send and low passes are voice_gains'):
 	  the side and back pairs. */
 static void voice_surround_gains(const struct sdl_stream *stream, float gains[2][MAXIMUM_OUTPUT_CHANNELS])
 {
-	unsigned long speaker;
+	uint32_t speaker;
 
 	memset(gains, 0, 2 * sizeof(gains[0]));
 	if (stream->has_3d && stream->mode != DS3DMODE_DISABLE)
@@ -918,7 +918,7 @@ gains are (mix_voice), a ramp going on into the next mix: a voice starting
 is at the target at once, but for its gain, which comes up from silence.
 Recorded by the OpenH1 team, a step of an Xbox's position through its HRTF
 settled within 1 ms */
-static void hrtf_mix(struct sdl_stream *stream, const float *mono, float *output, unsigned long frames,
+static void hrtf_mix(struct sdl_stream *stream, const float *mono, float *output, uint32_t frames,
 	const struct hrtf_parameters *target)
 {
 	if (!hrtf_ready)
@@ -981,7 +981,7 @@ static float resampler_deltas[RESAMPLER_TABLE_STEPS][RESAMPLER_TAPS] MIXER_ALIGN
 
 static void resampler_initialize(void)
 {
-	unsigned long index;
+	uint32_t index;
 
 	for (index = 0; index <= RESAMPLER_ZERO_CROSSINGS * RESAMPLER_TABLE_STEPS; index++)
 	{
@@ -996,7 +996,7 @@ static void resampler_initialize(void)
 RESAMPLER_TABLE_STEPS */
 static float resampler_weight(float distance)
 {
-	unsigned long index = (unsigned long)distance;
+	uint32_t index = (uint32_t)distance;
 	float fraction;
 
 	if (index >= RESAMPLER_ZERO_CROSSINGS * RESAMPLER_TABLE_STEPS)
@@ -1007,13 +1007,13 @@ static float resampler_weight(float distance)
 
 static void resampler_phases_initialize(void)
 {
-	unsigned long phase, tap;
+	uint32_t phase, tap;
 
 	for (phase = 0; phase <= RESAMPLER_TABLE_STEPS; phase++)
 	{
 		for (tap = 0; tap < 2 * RESAMPLER_ZERO_CROSSINGS; tap++)
 		{
-			float distance = fabsf((float)((long)tap + 1 - RESAMPLER_ZERO_CROSSINGS) -
+			float distance = fabsf((float)((int32_t)tap + 1 - RESAMPLER_ZERO_CROSSINGS) -
 				(float)phase / RESAMPLER_TABLE_STEPS);
 
 			resampler_phases[phase][tap] = resampler_weight(distance * RESAMPLER_TABLE_STEPS);
@@ -1023,7 +1023,7 @@ static void resampler_phases_initialize(void)
 
 static void resampler_deltas_initialize(void)
 {
-	unsigned long phase, tap;
+	uint32_t phase, tap;
 
 	for (phase = 0; phase < RESAMPLER_TABLE_STEPS; phase++)
 	{
@@ -1050,13 +1050,13 @@ static float xbox_deltas[RESAMPLER_TABLE_STEPS][XBOX_RESAMPLER_TAPS] MIXER_ALIGN
 
 static void xbox_resampler_initialize(void)
 {
-	unsigned long phase, tap;
+	uint32_t phase, tap;
 
 	for (phase = 0; phase <= RESAMPLER_TABLE_STEPS; phase++)
 	{
 		for (tap = 0; tap < XBOX_RESAMPLER_TAPS; tap++)
 		{
-			double distance = (double)((long)tap + 1 - XBOX_RESAMPLER_ZERO_CROSSINGS) -
+			double distance = (double)((int32_t)tap + 1 - XBOX_RESAMPLER_ZERO_CROSSINGS) -
 				(double)phase / RESAMPLER_TABLE_STEPS;
 			double edge = distance / XBOX_RESAMPLER_ZERO_CROSSINGS;
 
@@ -1181,8 +1181,8 @@ static void resampler_reset(struct sdl_stream *stream)
 	stream->silence = 0;
 }
 
-static float packet_sample(const struct voice_packet *packet, unsigned long frame, unsigned long channel,
-	unsigned long channels)
+static float packet_sample(const struct voice_packet *packet, uint32_t frame, uint32_t channel,
+	uint32_t channels)
 {
 	return packet->samples[frame * channels + channel] * (1.0f / 32768.0f);
 }
@@ -1194,7 +1194,7 @@ static BOOL take_frame(struct sdl_stream *stream, float *frame)
 	for (;;)
 	{
 		struct voice_packet *packet = NULL;
-		unsigned long position;
+		uint32_t position;
 
 		for (position = 0; position < stream->packet_count; position++)
 		{
@@ -1226,7 +1226,7 @@ static BOOL take_frame(struct sdl_stream *stream, float *frame)
 marked finished on the way, as take_frame marks them */
 static BOOL voice_has_frames(struct sdl_stream *stream)
 {
-	unsigned long position;
+	uint32_t position;
 
 	for (position = 0; position < stream->packet_count; position++)
 	{
@@ -1256,20 +1256,20 @@ the mixes have (SDL asks for any number; a mix is at most MIX_CHUNK_FRAMES).
 Ramped over each whole mix, as they were, a change took 5 ms in a mix of 256
 frames and a fraction of a millisecond in the short mix that ends a
 device's request, a click. */
-static void mix_voice(struct sdl_stream *stream, float *output, float *send, unsigned long frames)
+static void mix_voice(struct sdl_stream *stream, float *output, float *send, uint32_t frames)
 {
 	double step, ramp_step, base_step, target_step;
 	float target_left, target_right, target_room, left, right, room, ramp_left, ramp_right, ramp_room, scale;
 	float target_direct_lowpass, target_room_lowpass, direct_lowpass, room_lowpass;
 	float ramp_direct_lowpass, ramp_room_lowpass, ramp_share;
 	float direct_state[2], room_state;
-	long width;
-	unsigned long frame, ramp_frames;
+	int32_t width;
+	uint32_t frame, ramp_frames;
 	/* on surround output, the speakers' gains (voice_surround_gains) */
 	BOOL surround = output_channels > 2;
 	float target_surround[2][MAXIMUM_OUTPUT_CHANNELS], surround_gains[2][MAXIMUM_OUTPUT_CHANNELS];
 	float ramp_surround[2][MAXIMUM_OUTPUT_CHANNELS];
-	unsigned long speaker;
+	uint32_t speaker;
 	/* on stereo output with audio.hrtf, the binaural rendering's share of a
 	3D voice, and its targets (hrtf) */
 	float share, target_hrtf = 0.0f;
@@ -1293,11 +1293,11 @@ static void mix_voice(struct sdl_stream *stream, float *output, float *send, uns
 		scale = fastest > 1.0 ? (float)(1.0 / (fastest < RESAMPLER_MAXIMUM_STRETCH ? fastest :
 			RESAMPLER_MAXIMUM_STRETCH)) : 1.0f;
 	}
-	width = (long)ceilf(RESAMPLER_ZERO_CROSSINGS / scale);
+	width = (int32_t)ceilf(RESAMPLER_ZERO_CROSSINGS / scale);
 	/* a voice that ran dry and stopped (below) starts over once it has
 	frames again: stream_process starts over only a stream with no packets,
 	and the next can come before the finished ones are completed */
-	if (stream->silence > (unsigned long)(2 * width))
+	if (stream->silence > (uint32_t)(2 * width))
 	{
 		if (!voice_has_frames(stream))
 			return;
@@ -1385,13 +1385,13 @@ static void mix_voice(struct sdl_stream *stream, float *output, float *send, uns
 	for (frame = 0; frame < frames; frame++)
 	{
 		float sample_left = 0.0f, sample_right = 0.0f;
-		long tap;
+		int32_t tap;
 
 		/* the frames ahead the low pass reaches; after the last packet,
 		silence, until what was taken has played out */
-		while ((long)(stream->history_count - stream->center) <= width)
+		while ((int32_t)(stream->history_count - stream->center) <= width)
 		{
-			unsigned long slot = stream->history_count % RESAMPLER_HISTORY;
+			uint32_t slot = stream->history_count % RESAMPLER_HISTORY;
 			float taken[2];
 
 			if (take_frame(stream, taken))
@@ -1407,7 +1407,7 @@ static void mix_voice(struct sdl_stream *stream, float *output, float *send, uns
 			stream->history[1][slot] = stream->history[1][slot + RESAMPLER_HISTORY] = taken[1];
 			stream->history_count++;
 		}
-		if (stream->silence > (unsigned long)(2 * width))
+		if (stream->silence > (uint32_t)(2 * width))
 			break;
 
 		if (!left && !right && !room && !ramp_left && !ramp_right && !ramp_room && !binaural)
@@ -1417,7 +1417,7 @@ static void mix_voice(struct sdl_stream *stream, float *output, float *send, uns
 		}
 		else if (resampling_mode == RESAMPLING_LINEAR)
 		{
-			unsigned long a = stream->center % RESAMPLER_HISTORY;
+			uint32_t a = stream->center % RESAMPLER_HISTORY;
 			const float *left_frames = stream->history[0] + a, *right_frames = stream->history[1] + a;
 			float fraction = (float)stream->phase;
 
@@ -1428,9 +1428,9 @@ static void mix_voice(struct sdl_stream *stream, float *output, float *send, uns
 		{
 			/* the Xbox's own low pass (xbox_phases), never narrowed */
 			double position = stream->phase * RESAMPLER_TABLE_STEPS;
-			unsigned long row = (unsigned long)position;
+			uint32_t row = (uint32_t)position;
 			float blend = (float)(position - (double)row);
-			unsigned long first = (stream->center + 1 - XBOX_RESAMPLER_ZERO_CROSSINGS) % RESAMPLER_HISTORY;
+			uint32_t first = (stream->center + 1 - XBOX_RESAMPLER_ZERO_CROSSINGS) % RESAMPLER_HISTORY;
 
 			sample_left = xbox_dot(stream->history[0] + first, xbox_phases[row], xbox_deltas[row], blend);
 			sample_right = stream->channels == 1 ? sample_left :
@@ -1439,9 +1439,9 @@ static void mix_voice(struct sdl_stream *stream, float *output, float *send, uns
 		else if (scale == 1.0f)
 		{
 			double position = stream->phase * RESAMPLER_TABLE_STEPS;
-			unsigned long row = (unsigned long)position;
+			uint32_t row = (uint32_t)position;
 			float blend = (float)(position - (double)row);
-			unsigned long first = (stream->center + 1 - RESAMPLER_ZERO_CROSSINGS) % RESAMPLER_HISTORY;
+			uint32_t first = (stream->center + 1 - RESAMPLER_ZERO_CROSSINGS) % RESAMPLER_HISTORY;
 
 			/* (a mono voice's two channels are the same: take_frame) */
 			if (stream->channels == 1)
@@ -1457,7 +1457,7 @@ static void mix_voice(struct sdl_stream *stream, float *output, float *send, uns
 		}
 		else
 		{
-			unsigned long first = (stream->center + 1 - (unsigned long)width) % RESAMPLER_HISTORY;
+			uint32_t first = (stream->center + 1 - (uint32_t)width) % RESAMPLER_HISTORY;
 			const float *left_frames = stream->history[0] + first, *right_frames = stream->history[1] + first;
 
 			for (tap = 1 - width; tap <= width; tap++)
@@ -1611,9 +1611,9 @@ typedef char subsonic_rate[OUTPUT_RATE == 48000 ? 1 : -1];
 /* each channel's sections' two states (transposed direct form II) */
 static double subsonic_state[MAXIMUM_OUTPUT_CHANNELS][2][2];
 
-static void subsonic(float *output, unsigned long frames)
+static void subsonic(float *output, uint32_t frames)
 {
-	unsigned long frame, channel, section;
+	uint32_t frame, channel, section;
 
 	for (channel = 0; channel < output_channels; channel++)
 	{
@@ -1661,20 +1661,20 @@ static struct
 	float needed[LIMITER_LOOKAHEAD];
 	/* how many of them are under 1: none while nothing is too loud, when the
 	smallest is 1 without looking */
-	unsigned long limiting;
+	uint32_t limiting;
 	/* the gain held down to what the frames ahead need, coming back up */
 	float held;
 	/* its last LIMITER_LOOKAHEAD values, and their sum */
 	float history[LIMITER_LOOKAHEAD];
 	double history_sum;
-	unsigned long position;
+	uint32_t position;
 	BOOL initialized;
 } limiter;
 
-static void limit(float *output, unsigned long frames)
+static void limit(float *output, uint32_t frames)
 {
 	float release = 1.0f - expf(-1.0f / (LIMITER_RELEASE_SECONDS * OUTPUT_RATE));
-	unsigned long frame, index, channel;
+	uint32_t frame, index, channel;
 
 	if (!limiter.initialized)
 	{
@@ -1690,8 +1690,8 @@ static void limit(float *output, unsigned long frames)
 	for (frame = 0; frame < frames; frame++)
 	{
 		float *sample = output + frame * output_channels;
-		unsigned long position = limiter.position;
-		unsigned long oldest = (position + 1) % LIMITER_LOOKAHEAD;
+		uint32_t position = limiter.position;
+		uint32_t oldest = (position + 1) % LIMITER_LOOKAHEAD;
 		float peak = 0.0f, lowest, gain;
 
 		/* the new frame takes the slot of the oldest, which has played */
@@ -1752,23 +1752,23 @@ static struct
 	/* CAPTURE_BUSES rings of CAPTURE_RING_FRAMES frames */
 	float *ring;
 	/* frames put in the rings and taken out, from the start */
-	unsigned long put, taken;
+	uint32_t put, taken;
 	/* frames mixed since the start (put, and any the full rings lost) */
-	unsigned long frames;
-	unsigned long lost;
+	uint32_t frames;
+	uint32_t lost;
 	/* the output's channels when the recording started */
-	unsigned long channels;
+	uint32_t channels;
 	FILE *files[CAPTURE_BUSES];
-	unsigned long file_frames;
+	uint32_t file_frames;
 	/* the mixer's (mix) */
 	float dry[MIX_CHUNK_FRAMES * MAXIMUM_OUTPUT_CHANNELS];
 	float reverb[MIX_CHUNK_FRAMES * MAXIMUM_OUTPUT_CHANNELS];
 } capture;
 
-static void capture_push(const float *output, unsigned long frames)
+static void capture_push(const float *output, uint32_t frames)
 {
 	const float *buses[CAPTURE_BUSES];
-	unsigned long bus, frame, channel;
+	uint32_t bus, frame, channel;
 
 	buses[0] = output;
 	buses[1] = capture.dry;
@@ -1788,7 +1788,7 @@ static void capture_push(const float *output, unsigned long frames)
 	{
 		for (frame = 0; frame < frames; frame++)
 		{
-			unsigned long slot = (capture.put + frame) % CAPTURE_RING_FRAMES;
+			uint32_t slot = (capture.put + frame) % CAPTURE_RING_FRAMES;
 
 			for (bus = 0; bus < CAPTURE_BUSES; bus++)
 			{
@@ -1804,7 +1804,7 @@ static void capture_push(const float *output, unsigned long frames)
 	pthread_mutex_unlock(&capture_lock);
 }
 
-static void capture_write_u32(FILE *file, unsigned long value)
+static void capture_write_u32(FILE *file, uint32_t value)
 {
 	unsigned char bytes[4];
 
@@ -1825,9 +1825,9 @@ static void capture_write_u16(FILE *file, unsigned int value)
 }
 
 /* a WAVE header of 32-bit float frames */
-static void capture_write_header(FILE *file, unsigned long frames)
+static void capture_write_header(FILE *file, uint32_t frames)
 {
-	unsigned long data_bytes = frames * capture.channels * sizeof(float);
+	uint32_t data_bytes = frames * capture.channels * sizeof(float);
 
 	fwrite("RIFF", 1, 4, file);
 	capture_write_u32(file, 4 + 8 + 18 + 8 + data_bytes);
@@ -1846,7 +1846,7 @@ static void capture_write_header(FILE *file, unsigned long frames)
 
 int audio_capture_start(char const *path_prefix)
 {
-	unsigned long bus;
+	uint32_t bus;
 
 	if (capture.on)
 		return 0;
@@ -1885,9 +1885,9 @@ int audio_capture_start(char const *path_prefix)
 	return 1;
 }
 
-unsigned long audio_capture_frames(void)
+uint32_t audio_capture_frames(void)
 {
-	unsigned long frames;
+	uint32_t frames;
 
 	pthread_mutex_lock(&capture_lock);
 	frames = capture.frames;
@@ -1895,7 +1895,7 @@ unsigned long audio_capture_frames(void)
 	return frames;
 }
 
-unsigned long audio_capture_rate(void)
+uint32_t audio_capture_rate(void)
 {
 	return OUTPUT_RATE;
 }
@@ -1907,7 +1907,7 @@ char const *audio_capture_platform(void)
 
 void audio_capture_update(void)
 {
-	unsigned long put, bus;
+	uint32_t put, bus;
 
 	if (!capture.ring)
 		return;
@@ -1917,8 +1917,8 @@ void audio_capture_update(void)
 	/* (the frames between taken and put are the mixer's no longer) */
 	while (capture.taken != put)
 	{
-		unsigned long slot = capture.taken % CAPTURE_RING_FRAMES;
-		unsigned long count = put - capture.taken;
+		uint32_t slot = capture.taken % CAPTURE_RING_FRAMES;
+		uint32_t count = put - capture.taken;
 
 		if (count > CAPTURE_RING_FRAMES - slot)
 			count = CAPTURE_RING_FRAMES - slot;
@@ -1934,7 +1934,7 @@ void audio_capture_update(void)
 
 void audio_capture_stop(void)
 {
-	unsigned long bus;
+	uint32_t bus;
 
 	if (!capture.on)
 		return;
@@ -1950,15 +1950,15 @@ void audio_capture_stop(void)
 		capture.files[bus] = NULL;
 	}
 	if (capture.lost)
-		platform_log("audio probe: the recording lost %lu frames (the game's thread was held up); what follows is "
+		platform_log("audio probe: the recording lost %u frames (the game's thread was held up); what follows is "
 			"that much early", capture.lost);
-	platform_log("audio probe: recorded %lu frames", capture.file_frames);
+	platform_log("audio probe: recorded %u frames", capture.file_frames);
 	free(capture.ring);
 	capture.ring = NULL;
 }
 
 /* hrtf_level moved towards audio.hrtf's (hrtf_update) */
-static void hrtf_fade(unsigned long frames)
+static void hrtf_fade(uint32_t frames)
 {
 	float target = hrtf_wanted && output_channels == 2 ? 1.0f : 0.0f;
 	float step = (float)frames / (HRTF_FADE_SECONDS * OUTPUT_RATE);
@@ -1971,12 +1971,12 @@ static void hrtf_fade(unsigned long frames)
 reverb playing at it too. A change of audio.loudness moves to the new level
 over PARAMETER_RAMP_FRAMES, as a voice's volume does, so that it does not
 click */
-static void output_scale(float *output, float *send, unsigned long frames, float level)
+static void output_scale(float *output, float *send, uint32_t frames, float level)
 {
 	/* (the level the last frame played at; below 0 before the first mix) */
 	static float applied = -1.0f;
 	const float step = (OUTPUT_LEVEL_LOUDER - OUTPUT_LEVEL_XBOX) / (float)PARAMETER_RAMP_FRAMES;
-	unsigned long index, channel;
+	uint32_t index, channel;
 
 	if (applied < 0.0f)
 		applied = level;
@@ -1999,13 +1999,13 @@ static void output_scale(float *output, float *send, unsigned long frames, float
 	}
 }
 
-static void mix(float *output, unsigned long frames)
+static void mix(float *output, uint32_t frames)
 {
 	struct sdl_stream *stream;
 	DSI3DL2LISTENER properties;
 	BOOL enabled = reverb_enabled, changed = FALSE;
 	BOOL capturing = capture.on && frames <= MIX_CHUNK_FRAMES;
-	unsigned long serial = 0, index;
+	uint32_t serial = 0, index;
 	float level;
 
 	memset(output, 0, frames * output_channels * sizeof(float));
@@ -2083,7 +2083,7 @@ static void SDLCALL audio_callback(void *userdata, SDL_AudioStream *stream, int 
 	(void)total_amount;
 	while (additional_amount > 0)
 	{
-		unsigned long frames = (unsigned long)additional_amount / (output_channels * sizeof(float));
+		uint32_t frames = (uint32_t)additional_amount / (output_channels * sizeof(float));
 
 		if (frames > MIX_CHUNK_FRAMES)
 			frames = MIX_CHUNK_FRAMES;
@@ -2236,12 +2236,12 @@ static void audio_device_update(void)
 for audio.hrtf = "auto": SDL does not say what is plugged in, but the
 systems name a headphone output so (macOS "External Headphones", AirPods,
 PipeWire's and Windows' "Headphones", a USB or Bluetooth headset) */
-static BOOL audio_output_is_headphones(char *name, unsigned long name_size)
+static BOOL audio_output_is_headphones(char *name, uint32_t name_size)
 {
 	static const char *const words[] = { "headphone", "headset", "airpods", "earbuds", "earphone", "buds", "beats" };
 	char lowered[256];
 	const char *device_name;
-	unsigned long index;
+	uint32_t index;
 
 	name[0] = '\0';
 	if (!audio_stream)
@@ -2297,7 +2297,7 @@ static void hrtf_update(void)
 has six (or seven) channels, 7.1 when it has eight, else stereo. A device
 of some other count is an interface's outputs more likely than speakers
 around the room, so it plays stereo. Android plays stereo */
-static unsigned long choose_output_channels(SDL_AudioDeviceID device)
+static uint32_t choose_output_channels(SDL_AudioDeviceID device)
 {
 #if defined(HALO_ANDROID) || defined(HALO_ARM64_GUEST)
 	(void)device;
@@ -2331,12 +2331,12 @@ static unsigned long choose_output_channels(SDL_AudioDeviceID device)
 #ifdef HALO_CONSOLE_AUDIO_OUTPUT
 /* the port's: plays channels of float samples at rate from mix, called on
 an output thread of its own for each buffer it fills; FALSE if it cannot */
-int console_audio_start(int rate, int channels, void (*mix)(float *output, unsigned long frames));
+int console_audio_start(int rate, int channels, void (*mix)(float *output, uint32_t frames));
 #endif
 
 static void audio_start(void)
 {
-	long buffer_frames;
+	int32_t buffer_frames;
 	char frames[16];
 
 	if (audio_started)
@@ -2366,7 +2366,7 @@ static void audio_start(void)
 			buffer_frames = 64;
 		if (buffer_frames > 8192)
 			buffer_frames = 8192;
-		snprintf(frames, sizeof(frames), "%ld", buffer_frames);
+		snprintf(frames, sizeof(frames), "%d", buffer_frames);
 		SDL_SetHint(SDL_HINT_AUDIO_DEVICE_SAMPLE_FRAMES, frames);
 		if (audio_stream_open())
 			return;
@@ -2523,7 +2523,7 @@ static HRESULT STDMETHODCALLTYPE stream_process(IDirectSoundStream *object, LPCX
 {
 	struct sdl_stream *stream = stream_from_interface(object);
 	struct voice_packet *entry;
-	unsigned long frames = 0;
+	uint32_t frames = 0;
 	short *samples;
 
 	(void)output;
@@ -2625,7 +2625,7 @@ ULONG WINAPI IDirectSound_Release(LPDIRECTSOUND sound)
 
 VOID WINAPI DirectSoundDoWork(void)
 {
-	static unsigned long volume_read_at = (unsigned long)-1;
+	static uint32_t volume_read_at = (uint32_t)-1;
 
 	/* (audio.volume, audio.loudness, audio.reverb, audio.resampling and
 	audio.device read again when the settings change: on the game's thread,
@@ -2643,8 +2643,8 @@ VOID WINAPI DirectSoundDoWork(void)
 	}
 	else if (hrtf_automatic)
 	{
-		static unsigned long checked_at;
-		unsigned long now = (unsigned long)SDL_GetTicks();
+		static uint32_t checked_at;
+		uint32_t now = (uint32_t)SDL_GetTicks();
 
 		/* (the system's output may have moved to headphones, or off them) */
 		if (now - checked_at > 1000)
@@ -2833,10 +2833,10 @@ void __stdcall DirectSoundStopStream(LPDIRECTSOUNDSTREAM stream)
 	stream_flush(stream);
 }
 
-unsigned long __stdcall DirectSoundGetStreamVoiceStatus(LPDIRECTSOUNDSTREAM stream)
+uint32_t __stdcall DirectSoundGetStreamVoiceStatus(LPDIRECTSOUNDSTREAM stream)
 {
 	struct sdl_stream *record = stream_from_interface(stream);
-	unsigned long active;
+	uint32_t active;
 
 	mixer_lock_take();
 	active = record->packet_count != 0;
@@ -2868,7 +2868,7 @@ right, back left, back right). The crosstalk, reverb and effect sends are not
 speakers. volumes is NULL for 0 dB. */
 static void stream_set_surround_bins(struct sdl_stream *record, DWORD mix_bin_mask, const LONG *volumes, BOOL clear)
 {
-	unsigned long bit, index = 0;
+	uint32_t bit, index = 0;
 
 	if (clear)
 		memset(record->surround_bins, 0, sizeof(record->surround_bins));
@@ -2897,7 +2897,7 @@ HRESULT WINAPI IDirectSoundStream_SetMixBins(LPDIRECTSOUNDSTREAM stream, DWORD m
 HRESULT WINAPI IDirectSoundStream_SetMixBinVolumes(LPDIRECTSOUNDSTREAM stream, DWORD mix_bin_mask, const LONG *volumes)
 {
 	struct sdl_stream *record = stream_from_interface(stream);
-	unsigned long bit, index = 0;
+	uint32_t bit, index = 0;
 
 	mixer_lock_take();
 	for (bit = 0; bit < 32; bit++)
@@ -3097,7 +3097,7 @@ HRESULT WINAPI IDirectSoundBuffer_SetBufferData(LPDIRECTSOUNDBUFFER buffer, LPVO
 {
 	struct sdl_stream *record = buffer_from_interface(buffer);
 	struct voice_packet *entry = &record->packets[0];
-	unsigned long frames = 0;
+	uint32_t frames = 0;
 	short *samples, *old_samples;
 
 	/* decode outside the lock */
@@ -3154,7 +3154,7 @@ HRESULT WINAPI IDirectSoundBuffer_Stop(LPDIRECTSOUNDBUFFER buffer)
 HRESULT WINAPI IDirectSoundBuffer_SetCurrentPosition(LPDIRECTSOUNDBUFFER buffer, DWORD play_cursor)
 {
 	struct sdl_stream *record = buffer_from_interface(buffer);
-	unsigned long frame = record->adpcm ?
+	uint32_t frame = record->adpcm ?
 		play_cursor / (XBOX_ADPCM_BLOCK_BYTES * record->channels) * XBOX_ADPCM_BLOCK_SAMPLES :
 		play_cursor / (2 * record->channels);
 
@@ -3208,8 +3208,8 @@ as the game's streams are. */
 
 void *dsound_voice_open(void);
 void dsound_voice_close(void *voice);
-int dsound_voice_submit(void *voice, const short *samples, unsigned long frames);
-unsigned long dsound_voice_queued(void *voice);
+int dsound_voice_submit(void *voice, const short *samples, uint32_t frames);
+uint32_t dsound_voice_queued(void *voice);
 void dsound_voice_place(void *voice, int mode, const float *position, float minimum_distance, float maximum_distance,
 	float gain);
 
@@ -3245,7 +3245,7 @@ void dsound_voice_close(void *voice)
 		stream_release((IDirectSoundStream *)voice);
 }
 
-int dsound_voice_submit(void *voice, const short *samples, unsigned long frames)
+int dsound_voice_submit(void *voice, const short *samples, uint32_t frames)
 {
 	XMEDIAPACKET packet;
 
@@ -3258,10 +3258,10 @@ int dsound_voice_submit(void *voice, const short *samples, unsigned long frames)
 }
 
 /* the frames waiting to play */
-unsigned long dsound_voice_queued(void *voice)
+uint32_t dsound_voice_queued(void *voice)
 {
 	struct sdl_stream *stream = stream_from_interface(voice);
-	unsigned long position, frames = 0;
+	uint32_t position, frames = 0;
 	BOOL first = TRUE;
 
 	if (!voice)

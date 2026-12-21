@@ -6,6 +6,7 @@ header included in hcex build.
 
 #ifndef __FOG_DEFINITIONS_H
 #define __FOG_DEFINITIONS_H
+#include <stdint.h>
 #pragma once
 
 /* ---------- headers */
@@ -34,7 +35,7 @@ struct fog_definition
 	byte unused78[0x44];
 	struct tag_reference screen_map;
 	byte unusedCC[0x34];
-	long background_sound_index;
+	int32_t background_sound_index;
 	struct tag_reference sound_environment;
 };
 

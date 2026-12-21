@@ -6,6 +6,7 @@ Narrow cross-translation-unit interface owned by HUD_DRAW.C.
 
 #ifndef __HUD_DRAW_H
 #define __HUD_DRAW_H
+#include <stdint.h>
 #pragma once
 
 #include "math/integer_math.h"
@@ -56,26 +57,26 @@ struct weapon_hud_overlay_definition;
 
 /* ---------- prototypes/HUD_DRAW.C */
 
-long get_return_eip(
+int32_t get_return_eip(
 	void);
 real hud_globals_get_scale(
 	boolean in_multiplayer);
 #ifdef HALO_CUSTOM_EDITION
 real hud_bitmap_group_scale(
-	long bitmap_group_index);
+	int32_t bitmap_group_index);
 void hud_set_screen_effect_mask(
 	struct bitmap_data const *mask,
-	long bitmap_group_index);
+	int32_t bitmap_group_index);
 real hud_screen_effect_mask_scale(
 	struct bitmap_data const *mask);
 #endif
 void hud_retrieve_bitmap_and_bounding_rect(
-	long bitmap_group_index,
+	int32_t bitmap_group_index,
 	short sequence_index,
 	short frame_index,
 	struct bitmap_data const **bitmap,
 	real_rectangle2d const **clip);
-long fast_ftol_C(
+int32_t fast_ftol_C(
 	real x);
 pixel32 real_alpha_intensity_to_pixel32(
 	real alpha,
@@ -107,17 +108,17 @@ void hud_zoomed_layout_begin(
 void hud_zoomed_layout_end(
 	rectangle2d const *saved_window_bounds);
 #endif
-long get_flash_duration(
+int32_t get_flash_duration(
 	struct hud_color_definition const *hud_color);
 pixel32 get_flash_color(
 	struct hud_color_definition const *hud_color,
-	long reference_value);
+	int32_t reference_value);
 void hud_draw_weapon_overlays(
 	short local_player_index,
 	struct hud_absolute_placement_definition const *absolute_placement,
 	struct weapon_hud_overlay_definition const *overlays,
-	long type_flags,
-	long reference_time,
+	int32_t type_flags,
+	int32_t reference_time,
 	short draw_flags,
 	boolean in_multiplayer);
 void hud_draw_bitmap(
@@ -145,7 +146,7 @@ void hud_draw_static_element(
 	struct hud_absolute_placement_definition const *placement,
 	struct static_hud_element_definition const *static_element,
 	short draw_flags,
-	long flash_reference_time);
+	int32_t flash_reference_time);
 void hud_draw_bitmap_direct(
 	struct bitmap_data const *bitmap,
 	short placement,
@@ -162,13 +163,13 @@ void hud_draw_numbers(
 	short value,
 	short decimal_value,
 	short draw_flags,
-	long flash_reference_time,
+	int32_t flash_reference_time,
 	real override_scale);
 
 /* ---------- public code */
 
 __inline short check_stack_buffer(
-	long *buffer)
+	int32_t *buffer)
 {
 	short index;
 

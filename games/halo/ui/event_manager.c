@@ -55,15 +55,15 @@ struct event_manager_state
 	boolean initialized;
 	boolean suppressed;
 	short __unknown2;
-	unsigned long time_of_last_event;
+	uint32_t time_of_last_event;
 	struct event_record events[MAXIMUM_GAMEPADS][8];
 };
 
 struct event_manager_globals
 {
 	struct event_manager_state state;
-	unsigned long stick_event_times[NUMBER_OF_GAMEPAD_STICKS][MAXIMUM_GAMEPADS];
-	long previous_stick_axes[NUMBER_OF_GAMEPAD_STICKS][2][MAXIMUM_GAMEPADS];
+	uint32_t stick_event_times[NUMBER_OF_GAMEPAD_STICKS][MAXIMUM_GAMEPADS];
+	int32_t previous_stick_axes[NUMBER_OF_GAMEPAD_STICKS][2][MAXIMUM_GAMEPADS];
 };
 
 typedef char verify_event_manager_state_size[
@@ -139,7 +139,7 @@ boolean get_next_event(
 		}
 		else
 		{
-			long event_index;
+			int32_t event_index;
 
 			for (event_index = 7; event_index >= 0; event_index--)
 			{
@@ -156,7 +156,7 @@ boolean get_next_event(
 	return result;
 }
 
-unsigned long event_manager_time_of_last_event(
+uint32_t event_manager_time_of_last_event(
 	void)
 {
 	return event_manager_globals.state.time_of_last_event;
@@ -188,7 +188,7 @@ static void queue_event(
 	struct event_record *event,
 	short controller_index)
 {
-	unsigned long time;
+	uint32_t time;
 	boolean post = TRUE;
 
 	if (event_manager_globals.state.suppressed)
@@ -198,8 +198,8 @@ static void queue_event(
 
 	if (event->type == _event_type_left_stick)
 	{
-		long x = event->data.stick.x;
-		long y = event->data.stick.y;
+		int32_t x = event->data.stick.x;
+		int32_t y = event->data.stick.y;
 
 		if (ABS(x) < STICK_EVENT_THRESHOLD && ABS(y) < STICK_EVENT_THRESHOLD)
 		{
@@ -249,8 +249,8 @@ static void queue_event(
 	}
 	else if (event->type == _event_type_right_stick)
 	{
-		long x = event->data.stick.x;
-		long y = event->data.stick.y;
+		int32_t x = event->data.stick.x;
+		int32_t y = event->data.stick.y;
 
 		if (ABS(x) < STICK_EVENT_THRESHOLD && ABS(y) < STICK_EVENT_THRESHOLD)
 		{

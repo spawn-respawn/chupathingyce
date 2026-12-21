@@ -69,13 +69,13 @@ struct structure_bsp;
 struct path_destination
 {
 	real_point3d point;
-	long surface_index;
+	int32_t surface_index;
 	real target_radius;
 };
 
 struct path_step
 {
-	long surface_index;
+	int32_t surface_index;
 	real_point3d point;
 };
 
@@ -93,14 +93,14 @@ struct path_input
 {
 	real pathfinding_radius;
 	boolean ignore_broken_surfaces;
-	long ignore_source_object_index;
-	long ignore_target_object_index;
+	int32_t ignore_source_object_index;
+	int32_t ignore_target_object_index;
 	boolean start_valid;
 	real_point3d start_point;
-	long start_surface_index;
+	int32_t start_surface_index;
 	boolean attractor_valid;
 	real_point3d attractor_point;
-	long attractor_object_index;
+	int32_t attractor_object_index;
 	real attractor_radius;
 	real attractor_weight;
 	boolean search_bounded;
@@ -111,8 +111,8 @@ struct path_node
 {
 	short child_node_index;
 	short parent_node_index;
-	long parent_node_surface_index;
-	long surface_index;
+	int32_t parent_node_surface_index;
+	int32_t surface_index;
 	real_point3d entry_point;
 	real linear_distance_to_entry_point;
 	real closest_approach_to_attractor;
@@ -158,7 +158,7 @@ struct obstacle_disc
 {
 	short flags;
 	short obstacle_index;
-	long object_index;
+	int32_t object_index;
 	real_point2d center;
 	real radius;
 	real height;
@@ -175,7 +175,7 @@ struct obstacles
 struct obstacle_path_step
 {
 	real_point2d point;
-	long surface_index;
+	int32_t surface_index;
 	real_vector2d direction;
 	real distance;
 	short obstacle_index;
@@ -195,7 +195,7 @@ struct obstacle_path
 	struct obstacles const *obstacles;
 	struct structure_bsp const *structure;
 	real_point2d goal;
-	long goal_surface_index;
+	int32_t goal_surface_index;
 	short goal_obstacle_index;
 	short goal_step_index;
 	short best_goal_blocked_step_index;
@@ -257,9 +257,9 @@ typedef char obstacles_discs_offset_assert[
 
 struct path_debug_storage
 {
-	long actor_index;
-	long path_time;
-	long last_render_id;
+	int32_t actor_index;
+	int32_t path_time;
+	int32_t last_render_id;
 	boolean valid;
 	boolean failure;
 	short structure_bsp_index;
@@ -309,11 +309,11 @@ void path_input_new(
 	struct path_input *input,
 	real pathfinding_radius,
 	boolean ignore_broken_surfaces,
-	long ignore_source_object_index);
+	int32_t ignore_source_object_index);
 void path_input_set_start(
 	struct path_input *input,
 	real_point3d const *point,
-	long surface_index);
+	int32_t surface_index);
 void path_input_set_search_bounds(
 	struct path_input *input,
 	real maximum_distance);
@@ -321,7 +321,7 @@ void path_input_set_attractor(
 	struct path_input *input,
 	real_point3d const *point,
 	real radius,
-	long object_index,
+	int32_t object_index,
 	real weight);
 
 void path_state_new(
@@ -331,7 +331,7 @@ void path_state_new(
 void path_state_destination(
 	struct path_state *state,
 	real_point3d const *point,
-	long surface_index,
+	int32_t surface_index,
 	real target_radius);
 boolean path_state_find(
 	struct path_state *state);
@@ -351,7 +351,7 @@ struct path_node *path_get_node(
 	short node_index);
 short path_node_from_hash_table(
 	struct path_state *state,
-	long surface_index);
+	int32_t surface_index);
 boolean path_3d_available(
 	struct structure_bsp *structure,
 	real_point3d const *start_point,
@@ -378,7 +378,7 @@ real path_attractor_weight(
 boolean path_state_estimated_distance(
 	struct path_state *state,
 	real_point3d const *end_point,
-	long end_surface_index,
+	int32_t end_surface_index,
 	real *distance_reference,
 	real *closest_approach_to_attractor_reference,
 	real_vector3d *estimated_direction_reference);
@@ -398,7 +398,7 @@ void obstacles_new(
 	struct obstacles *obstacles);
 boolean obstacles_add_disc(
 	struct obstacles *obstacles,
-	long object_index,
+	int32_t object_index,
 	short flags,
 	real_point3d const *center,
 	real radius);
@@ -421,8 +421,8 @@ void obstacles_get_discs_in_sphere(
 	real_point3d const *center,
 	real radius,
 	real_vector3d const *movement_direction,
-	long ignore_source_object_index,
-	long ignore_target_object_index);
+	int32_t ignore_source_object_index,
+	int32_t ignore_target_object_index);
 void obstacles_disc_tangents(
 	struct obstacles const *obstacles,
 	short disc_index,
@@ -463,9 +463,9 @@ void render_debug_obstacle_path(
 extern boolean debug_obstacle_path;
 extern boolean debug_obstacle_path_on_failure;
 extern real_point3d debug_obstacle_path_start_point;
-extern long debug_obstacle_path_start_surface_index;
+extern int32_t debug_obstacle_path_start_surface_index;
 extern real_point3d debug_obstacle_path_goal_point;
-extern long debug_obstacle_path_goal_surface_index;
+extern int32_t debug_obstacle_path_goal_surface_index;
 extern real debug_obstacle_path_radius;
 extern boolean debug_obstacle_path_finishing;
 extern boolean debug_ignore_broken_surfaces;
@@ -492,11 +492,11 @@ __inline struct obstacle_disc const *obstacles_get_disc(
 #ifdef PATH_EXTERNAL_FLEE_ROUTINES
 void path_input_set_target_object(
 	struct path_input *input,
-	long target_object_index);
+	int32_t target_object_index);
 boolean path_state_approach_point(
 	struct path_state *state,
 	real_point2d const *end_point,
-	long end_surface_index,
+	int32_t end_surface_index,
 	boolean *straight_line_reference,
 	real_point3d *approach_point_reference);
 #endif

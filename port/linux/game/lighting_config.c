@@ -13,7 +13,7 @@ or a draw asks for its parts many times a frame. */
 
 int config_boolean(const char *name);
 const char *config_string(const char *name);
-unsigned long config_changes(void);
+uint32_t config_changes(void);
 
 /* the renderer draws in software or on the older drivers' OpenGL 3.3 path
 (d3d8_gl.c): "auto" is off there; on an older Intel HD part it is "low" */
@@ -66,7 +66,7 @@ static int level_read(void)
 
 int lighting_config_level(void)
 {
-	static unsigned long changes;
+	static uint32_t changes;
 	static int ready, level, software;
 
 	if (!ready || changes != config_changes() || software != xgpu_software_renderer * 2 + xgpu_weak_renderer)

@@ -1,3 +1,4 @@
+#include <stdint.h>
 #include "cseries.h"
 #include "game/game_engine.h"
 #include "mcc_objects.h"
@@ -11,8 +12,8 @@ static struct game_variant variant;
 boolean mcc_cache_tags_loaded(void) { return loaded; }
 boolean game_engine_running(void) { return running; }
 struct game_variant *game_engine_get_variant(void) { return &variant; }
-void *csmemcpy(void *to, void const *from, unsigned long size) { return memcpy(to, from, size); }
-void *csmemset(void *to, long value, unsigned long size) { return memset(to, value, size); }
+void *csmemcpy(void *to, void const *from, uint32_t size) { return memcpy(to, from, size); }
+void *csmemset(void *to, int32_t value, uint32_t size) { return memset(to, value, size); }
 
 #define CHECK(value) do { if (!(value)) { fprintf(stderr, "failed at %d\n", __LINE__); return 1; } } while (0)
 int main(void) {
@@ -20,7 +21,7 @@ int main(void) {
     struct scenario_object_datum *placement = (void *)bytes;
     unsigned short flags;
     int engine, enabled;
-    union { unsigned long bits; real value; } invalid;
+    union { uint32_t bits; real value; } invalid;
     CHECK(!mcc_item_small_scale(0.001f));
     loaded = TRUE;
     CHECK(mcc_item_small_scale(0.001f) && mcc_item_small_scale(0.25f));

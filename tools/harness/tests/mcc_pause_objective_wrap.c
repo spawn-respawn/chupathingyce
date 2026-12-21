@@ -2,8 +2,8 @@
 #include <string.h>
 
 /* (the tag fields the code under test reads, as the game's 32-bit build has them) */
-struct tag_reference { long group_tag; long name; long name_length; long index; };
-struct tag_block { long count; long address; long definition; };
+struct tag_reference { int32_t group_tag; int32_t name; int32_t name_length; int32_t index; };
+struct tag_block { int32_t count; int32_t address; int32_t definition; };
 #include "structures.inc"
 
 /* our own MCC pause screen's widgets (mcc_pause_definition) and the map's
@@ -14,11 +14,11 @@ static int mcc_map = 1;
 #define OWNED_OBJECTIVE 0x10001
 #define OWNED_OTHER 0x10002
 #define MAP_WIDGET 0x20003
-static struct mcc_pause_widget *mcc_pause_definition(long handle)
+static struct mcc_pause_widget *mcc_pause_definition(int32_t handle)
 {
     return handle == OWNED_OBJECTIVE ? &owned_objective : handle == OWNED_OTHER ? &owned_other : NULL;
 }
-static void *tag_get(long group, long handle)
+static void *tag_get(int32_t group, int32_t handle)
 {
     CHECK(group == 0x44654c61, "a widget's definition");
     return handle == MAP_WIDGET ? &map_widget : NULL;
@@ -33,7 +33,7 @@ int main(int argc, char **argv)
     strcpy(owned_other.name, "pause_actions");
     map_widget.type = 1;
     map_widget.inputs.count = 1;
-    map_widget.inputs.address = (long)inputs;
+    map_widget.inputs.address = (int32_t)inputs;
     inputs[0].function = MCC_PAUSE_OBJECTIVE_INPUT;
     if (!strcmp(argv[1], "owned")) {
         CHECK(mcc_pause_text_wrap_needed(OWNED_OBJECTIVE), "our own pause screen's objective wraps");

@@ -105,15 +105,15 @@ int conduct_input_active(
 
 int conduct_afk_action(
 	int minutes,
-	unsigned long idle_milliseconds)
+	uint32_t idle_milliseconds)
 {
-	unsigned long limit;
+	uint32_t limit;
 
 	if (minutes <= 0)
 		return _conduct_none;
 	if (minutes > CONDUCT_MAXIMUM_AFK_MINUTES)
 		minutes = CONDUCT_MAXIMUM_AFK_MINUTES;
-	limit = (unsigned long)minutes * 60UL * 1000UL;
+	limit = (uint32_t)minutes * 60UL * 1000UL;
 	if (idle_milliseconds >= limit)
 		return _conduct_kick;
 	if (limit > CONDUCT_AFK_WARNING_MILLISECONDS && idle_milliseconds >= limit - CONDUCT_AFK_WARNING_MILLISECONDS)

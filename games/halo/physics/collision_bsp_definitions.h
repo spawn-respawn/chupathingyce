@@ -6,6 +6,7 @@ header included in hcex build.
 
 #ifndef __COLLISION_BSP_DEFINITIONS_H
 #define __COLLISION_BSP_DEFINITIONS_H
+#include <stdint.h>
 #pragma once
 
 
@@ -34,8 +35,8 @@ enum
 
 struct collision_surface
 {
-	long plane_designator;
-	long first_edge_index;
+	int32_t plane_designator;
+	int32_t first_edge_index;
 	byte flags;
 	byte breakable_surface_index;
 	short material_index;
@@ -43,15 +44,15 @@ struct collision_surface
 
 struct collision_edge
 {
-	long vertex_indices[2];
-	long edge_indices[2];
-	long surface_indices[2];
+	int32_t vertex_indices[2];
+	int32_t edge_indices[2];
+	int32_t surface_indices[2];
 };
 
 struct collision_vertex
 {
 	real_point3d point;
-	long first_edge_index;
+	int32_t first_edge_index;
 };
 
 typedef char collision_surface_size_assert[
@@ -89,7 +90,7 @@ struct collision_node
 	short parent_node_index;
 	short next_sibling_node_index;
 	short first_child_node_index;
-	long unused[2];
+	int32_t unused[2];
 	word pad;
 	short runtime_damage_part;
 	struct tag_block bsps;

@@ -36,7 +36,7 @@ def test_menus_about_version_fits():
     assert fit.index('snprintf(line, (size_t)size, "Chupathingy %s", version);') < fit.index(
         "ui_widget_port_text_box_room(about, &font_index, &width)")
     assert "draw_string_set_draw_mode(font_index, NONE, 0, 0, &color);" in fit
-    assert "if (chupathingy_about_width(line, (long)strlen(line)) <= width)\n\t\treturn;" in fit
+    assert "if (chupathingy_about_width(line, (int32_t)strlen(line)) <= width)\n\t\treturn;" in fit
     # (else the version alone, broken only at its spaces)
     assert 'snprintf(words, sizeof(words), "%s", version);' in fit
     assert "strchr(word, ' ')" in fit and "'\\r'" in fit and "'\\n'" in fit

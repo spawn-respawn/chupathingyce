@@ -44,11 +44,11 @@ static volatile int thread_stop_asked;
 
 /* a CLOCK_REALTIME deadline milliseconds from now (pthread_cond_timedwait's
 clock) */
-static void deadline_after(unsigned long milliseconds, struct timespec *deadline)
+static void deadline_after(uint32_t milliseconds, struct timespec *deadline)
 {
 	clock_gettime(CLOCK_REALTIME, deadline);
 	deadline->tv_sec += (time_t)(milliseconds / 1000);
-	deadline->tv_nsec += (long)(milliseconds % 1000) * 1000000L;
+	deadline->tv_nsec += (int32_t)(milliseconds % 1000) * 1000000L;
 	if (deadline->tv_nsec >= 1000000000L)
 	{
 		deadline->tv_sec++;
@@ -56,14 +56,14 @@ static void deadline_after(unsigned long milliseconds, struct timespec *deadline
 	}
 }
 
-static unsigned long milliseconds_since(const struct timespec *start)
+static uint32_t milliseconds_since(const struct timespec *start)
 {
 	struct timespec now;
 	long long elapsed;
 
 	clock_gettime(CLOCK_REALTIME, &now);
 	elapsed = (long long)(now.tv_sec - start->tv_sec) * 1000 + (now.tv_nsec - start->tv_nsec) / 1000000L;
-	return elapsed > 0 ? (unsigned long)elapsed : 0;
+	return elapsed > 0 ? (uint32_t)elapsed : 0;
 }
 
 int thread_stop_enter(const char *name, int waited)
@@ -139,7 +139,7 @@ int thread_stop_requested(void)
 	return thread_stop_asked;
 }
 
-int thread_stop_sleep(unsigned long milliseconds)
+int thread_stop_sleep(uint32_t milliseconds)
 {
 	struct timespec deadline;
 	int asked;
@@ -156,7 +156,7 @@ int thread_stop_sleep(unsigned long milliseconds)
 	return asked;
 }
 
-void thread_stop_all(unsigned long milliseconds)
+void thread_stop_all(uint32_t milliseconds)
 {
 	struct
 	{
@@ -164,7 +164,7 @@ void thread_stop_all(unsigned long milliseconds)
 		int slot;
 		int waited;
 		int stopped;
-		unsigned long after;
+		uint32_t after;
 	} counted[THREAD_STOP_SLOTS];
 	struct timespec start, deadline;
 	int count = 0, index, slot;
@@ -217,7 +217,7 @@ void thread_stop_all(unsigned long milliseconds)
 		if (counted[index].stopped)
 			platform_log("exit: %s stopped", counted[index].name);
 		else if (counted[index].waited)
-			platform_log("exit: %s still running after %lu ms", counted[index].name, counted[index].after);
+			platform_log("exit: %s still running after %u ms", counted[index].name, counted[index].after);
 		else
 			platform_log("exit: %s still running (the game's own: not asked to stop)", counted[index].name);
 	}

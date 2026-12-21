@@ -450,7 +450,7 @@ static void hrtf_place(float right, float up, float ahead, float distance, float
 it is read; at most HRTF_FRAMES - 2), interpolated (Catmull-Rom) */
 static float hrtf_read(const float *newest, float delay)
 {
-	unsigned long whole = (unsigned long)delay;
+	uint32_t whole = (uint32_t)delay;
 	const float *at = newest - whole;
 	float t = delay - (float)whole;
 	float newer = at[1];
@@ -494,14 +494,14 @@ voice's parameters (stream->hrtf_current) to target, ramped over the
 ramp_frames left (more than frames: on in the next mix); a pass of its own
 over the mix, each ear's line one run of frames (the voice's last and
 these), so that it keeps to registers */
-static void hrtf_process(struct sdl_stream *stream, const float *direct, float *output, unsigned long frames,
-	unsigned long ramp_frames, const struct hrtf_parameters *target, float mix, float ramp_mix, float mix_end)
+static void hrtf_process(struct sdl_stream *stream, const float *direct, float *output, uint32_t frames,
+	uint32_t ramp_frames, const struct hrtf_parameters *target, float mix, float ramp_mix, float mix_end)
 {
 	float line[2][HRTF_FRAMES + MIX_CHUNK_FRAMES];
 	struct hrtf_parameters now = stream->hrtf_current, ramp;
 	float state[HRTF_BANDS - 1][2];
 	float share = ramp_frames ? 1.0f / (float)ramp_frames : 0.0f;
-	unsigned long frame;
+	uint32_t frame;
 	int ear, band;
 
 	for (ear = 0; ear < 2; ear++)

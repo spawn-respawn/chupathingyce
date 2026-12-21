@@ -56,10 +56,10 @@ enum
 
 static struct
 {
-	unsigned long looked_time;
+	uint32_t looked_time;
 	boolean looked;
 	struct discord_activity_game game;
-	long last_tick;
+	int32_t last_tick;
 } discord_game;
 
 /* the game's 16-bit text, as UTF-8 */
@@ -128,14 +128,14 @@ static void team_score(struct discord_activity_game *game)
 	{
 		return;
 	}
-	snprintf(game->score, sizeof(game->score), "Red %ld - %ld Blue", game_engine_get_team_score(0),
+	snprintf(game->score, sizeof(game->score), "Red %d - %d Blue", game_engine_get_team_score(0),
 		game_engine_get_team_score(1));
 }
 
 static void look(struct discord_activity_game *game)
 {
 	struct network_game *network_game = network_game_get_game();
-	long tick;
+	int32_t tick;
 
 	csmemset(game, 0, sizeof(*game));
 	platform_name(game->platform, sizeof(game->platform));
@@ -167,7 +167,7 @@ static void look(struct discord_activity_game *game)
 		multiplayer_map(game, network_game);
 		if (variant)
 		{
-			long engine = variant->game_engine_index;
+			int32_t engine = variant->game_engine_index;
 
 			game->mode = engine >= game_engine_ctf && engine <= game_engine_race ? (int)engine : DISCORD_MODE_NONE;
 			game->teams = variant->universal_variant.teams ? 1 : 0;

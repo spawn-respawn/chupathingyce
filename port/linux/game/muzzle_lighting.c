@@ -15,11 +15,11 @@
 #include <string.h>
 
 #include "lighting_config.h"
-real render_interpolation_game_time_sec(long ticks);
-long light_port_glow_definition_get(void);
-long light_port_glow_new(long object_index, real_point3d const *position);
-boolean light_port_glow_set(long light, long owner, real_rgb_color const *color, real radius);
-boolean light_port_glow_move(long light, real_point3d const *position);
+real render_interpolation_game_time_sec(int32_t ticks);
+int32_t light_port_glow_definition_get(void);
+int32_t light_port_glow_new(int32_t object_index, real_point3d const *position);
+boolean light_port_glow_set(int32_t light, int32_t owner, real_rgb_color const *color, real radius);
+boolean light_port_glow_move(int32_t light, real_point3d const *position);
 
 static const struct muzzle_profile
 {
@@ -54,7 +54,7 @@ enum { MUZZLE_LIGHTS = 8 };
 static struct muzzle_pulse
 {
 	int active, connected, profile, pending;
-	long weapon, owner, light, rasterizer, shot_tick;
+	int32_t weapon, owner, light, rasterizer, shot_tick;
 	short trigger;
 	real start, radius, duration;
 } pulses[MUZZLE_LIGHTS];
@@ -75,7 +75,7 @@ static void muzzle_release(struct muzzle_pulse *pulse)
 	memset(pulse, 0, sizeof(*pulse));
 }
 
-void muzzle_lighting_shot(long weapon_index, short trigger_index)
+void muzzle_lighting_shot(int32_t weapon_index, short trigger_index)
 {
 	struct weapon_datum *weapon;
 	const char *name;
@@ -148,7 +148,7 @@ static int muzzle_position(struct muzzle_pulse *pulse, real_point3d *position)
 		name = profile->marker;
 	if (!first_person_weapon_adjust_light(pulse->weapon, name, position, &forward, &up))
 	{
-		long object = TEST_FLAG(weapon->object.flags, _object_invisible_bit) ? pulse->owner : pulse->weapon;
+		int32_t object = TEST_FLAG(weapon->object.flags, _object_invisible_bit) ? pulse->owner : pulse->weapon;
 		if (object_get(object)->object.node_matrices.size < sizeof(real_matrix4x3) ||
 			!object_get_marker_by_name(object, name, &marker, 1))
 			return FALSE;
@@ -180,7 +180,7 @@ void muzzle_lighting_update(void)
 		real_point3d position;
 		real_rgb_color color;
 		real strength;
-		long definition;
+		int32_t definition;
 		if (!pulse->active)
 			continue;
 		if (!lighting_config_boolean("display.muzzle_lighting") || game_time_get() < pulse->shot_tick ||
@@ -252,7 +252,7 @@ void muzzle_lighting_window_begin(void)
 		pulses[i].rasterizer = NONE;
 }
 
-void muzzle_lighting_submitted(long light_index, long rasterizer_index)
+void muzzle_lighting_submitted(int32_t light_index, int32_t rasterizer_index)
 {
 	int i;
 	for (i = 0; i < MUZZLE_LIGHTS; i++)
@@ -263,7 +263,7 @@ void muzzle_lighting_submitted(long light_index, long rasterizer_index)
 		}
 }
 
-int muzzle_lighting_selected(long rasterizer_index)
+int muzzle_lighting_selected(int32_t rasterizer_index)
 {
 	int i;
 	if (!lighting_config_boolean("display.muzzle_lighting") || rasterizer_index == NONE)
@@ -274,7 +274,7 @@ int muzzle_lighting_selected(long rasterizer_index)
 	return FALSE;
 }
 
-float muzzle_lighting_radius(long light_index, float radius)
+float muzzle_lighting_radius(int32_t light_index, float radius)
 {
 	int i;
 	if (!lighting_config_boolean("display.muzzle_lighting"))
@@ -285,7 +285,7 @@ float muzzle_lighting_radius(long light_index, float radius)
 	return radius;
 }
 
-int muzzle_lighting_vehicle_occlusion(long light)
+int muzzle_lighting_vehicle_occlusion(int32_t light)
 {
 	int i;
 	if (light == NONE || !lighting_config_boolean("display.muzzle_lighting"))

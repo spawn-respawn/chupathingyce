@@ -7,6 +7,7 @@ docs/delta/peer.md, Chat).
 
 #ifndef __CHAT_H
 #define __CHAT_H
+#include <stdint.h>
 
 /* each frame, from the main loop (main.c): the host's routing, the lines
 heard, the keys */
@@ -46,7 +47,7 @@ void chat_note(char const *text);
 first entry (size bytes; NULL or 0 for a malformed message, dropped and
 logged once), from a machine (the host's, NONE on a client), and whether it
 came over the sender's stream (anything else is dropped) */
-void chat_bridge_message(long machine_index, int type, void const *entry, int size, int from_stream);
+void chat_bridge_message(int32_t machine_index, int type, void const *entry, int size, int from_stream);
 
 /* (network_distributed.c, a client) the host's notice for the console
 (_distributed_message_notice), printable ASCII: also a system line of the

@@ -18,7 +18,7 @@ static int queues, property_writes, updates;
 static void channel_update(short i) { (void)i; updates++; }
 static struct sound_platform_definition platform = {.channel_update=channel_update};
 static real sound_pitch_range_fade_time;
-static struct sound_datum *checked_sound(long i) {
+static struct sound_datum *checked_sound(int32_t i) {
  CHECK(i>=0 && i<2 && sounds[i].identifier, "access to a retired voice"); return &sounds[i];
 }
 #define sound_get(i) checked_sound(i)
@@ -40,9 +40,9 @@ static struct sound_datum *checked_sound(long i) {
 #define channel_get_state(...) _sound_channel_playing
 #define channel_set_properties_hardware(...) ((void)property_writes++)
 #define channel_queue_sound(...) ((void)queues++)
-#define update_potentially_audible_looping_sound(...) (abort(), (long)NONE)
+#define update_potentially_audible_looping_sound(...) (abort(), (int32_t)NONE)
 #define sound_start_fade(...) abort()
-static void sound_stop(long i) {
+static void sound_stop(int32_t i) {
  sounds[i].identifier=0; channels[i].sound_index=NONE; sounds[i].playing_channel_index=NONE;
 }
 #include "under_test.inc"

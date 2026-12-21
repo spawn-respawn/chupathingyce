@@ -109,7 +109,7 @@ up (port/xbox/src/xbox_memory.c) */
 void xbox_memory_startup(void);
 void xbox_stack_startup(void);
 void xbox_boot_log(char const *format, ...);
-unsigned long xbox_memory_free(void);
+uint32_t xbox_memory_free(void);
 void xbox_memory_log_point(const char *where);
 #endif
 
@@ -124,7 +124,7 @@ int main(
 	xbox_stack_startup();
 	fuck_code_in_the_eye();
 	preinitialized = rasterizer_preinitialize__fill_you_up_with_the_devils_cock();
-	xbox_boot_log("direct3d: the first device %s, %lu KB free", preinitialized ? "made and let go" : "FAILED",
+	xbox_boot_log("direct3d: the first device %s, %u KB free", preinitialized ? "made and let go" : "FAILED",
 		xbox_memory_free() >> 10);
 	physical_memory_allocate();
 #else
@@ -142,7 +142,7 @@ int main(
 		if (shell_initialize())
 		{
 #ifdef HALO_XBOX_CONSOLE
-			xbox_boot_log("started: %lu KB free at the main loop", xbox_memory_free() >> 10);
+			xbox_boot_log("started: %u KB free at the main loop", xbox_memory_free() >> 10);
 			xbox_memory_log_point("the main loop");
 #endif
 			main_loop();
@@ -154,7 +154,7 @@ int main(
 #ifdef HALO_XBOX_CONSOLE
 		else
 		{
-			xbox_boot_log("shell_initialize FAILED (Direct3D or the sound: the lines above), %lu KB free",
+			xbox_boot_log("shell_initialize FAILED (Direct3D or the sound: the lines above), %u KB free",
 				xbox_memory_free() >> 10);
 		}
 #endif

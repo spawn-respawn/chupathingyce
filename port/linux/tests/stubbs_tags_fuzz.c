@@ -8,10 +8,6 @@ before the tag validator has looked at them, so it must keep to the tag data
 it is given whatever the tags say. The input is the tag data, its tag
 header first, linked at Stubbs's tag cache (0x8038B000), in an allocation of
 exactly its size.
-
-The game unit is compiled as the 64-bit build compiles it (its long 32 bits:
-tools/lp64_rewrite.py), so what it calls here takes int where the source
-says long.
 */
 
 #include <stdarg.h>

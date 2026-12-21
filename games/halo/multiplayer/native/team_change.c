@@ -64,7 +64,7 @@ A player already dead (waiting to respawn) changes at once.
 /* the platform layer's (port/linux/src/port_config.c) */
 int config_boolean(char const *name);
 char const *config_string(char const *name);
-long config_integer(char const *name);
+int32_t config_integer(char const *name);
 void platform_log(char const *format, ...);
 /* (network_server_manager_internal.h's) */
 struct network_game *network_game_server_get_game(struct network_game_server *server);
@@ -91,7 +91,7 @@ struct team_change_player
 	/* ... as a round started: the player respawns at once */
 	boolean round_start;
 	/* the game time of the last change (NONE: none yet) */
-	long last_time;
+	int32_t last_time;
 };
 
 static struct
@@ -148,7 +148,7 @@ int team_change_host_policy(void)
 
 int team_change_host_margin(void)
 {
-	long margin;
+	int32_t margin;
 
 	if (team_change.set)
 		return team_change.margin;
@@ -169,15 +169,15 @@ static boolean team_change_waits_for_respawn(void)
 
 /* ---------- the host's */
 
-static struct team_change_player *change_of(long player_index)
+static struct team_change_player *change_of(int32_t player_index)
 {
-	long absolute = player_index == NONE ? NONE : DATUM_INDEX_TO_ABSOLUTE_INDEX(player_index);
+	int32_t absolute = player_index == NONE ? NONE : DATUM_INDEX_TO_ABSOLUTE_INDEX(player_index);
 
 	return absolute >= 0 && absolute < TEAM_CHANGE_PLAYERS ? &team_change.players[absolute] : NULL;
 }
 
 /* the team a player is on, or is to be on */
-static short effective_team(long player_index, struct player_datum const *player)
+static short effective_team(int32_t player_index, struct player_datum const *player)
 {
 	struct team_change_player const *change = change_of(player_index);
 
@@ -186,31 +186,31 @@ static short effective_team(long player_index, struct player_datum const *player
 
 /* the player on the new team: the player, its network record and the
 host's game record (as auto team balance does) */
-static void team_change_apply(long player_index, short team)
+static void team_change_apply(int32_t player_index, short team)
 {
 	struct player_datum *player = player_get(player_index);
 	struct network_game_server *server = global_network_game_server_get();
 	struct network_game *game = server ? network_game_server_get_game(server) : NULL;
-	long list_index = player->network_player_data.player_list_index;
+	int32_t list_index = player->network_player_data.player_list_index;
 
 	player->team_index = team;
 	player->network_player_data.team_index = (char)team;
 	if (game && VALID_INDEX(list_index, HALO_PORT_MAXIMUM_NETWORK_PLAYERS))
 		game->players[list_index].team_index = (char)team;
-	platform_log("team change: player %ld is on the %s team", (long)DATUM_INDEX_TO_ABSOLUTE_INDEX(player_index),
+	platform_log("team change: player %d is on the %s team", (int32_t)DATUM_INDEX_TO_ABSOLUTE_INDEX(player_index),
 		team ? "blue" : "red");
 }
 
 /* the host's word on a player's change to a team (NONE: the other one);
 forced (an admin's) whatever the rule */
-static int team_change_decide(long player_index, short team, boolean forced, short *team_now, long *seconds)
+static int team_change_decide(int32_t player_index, short team, boolean forced, short *team_now, int32_t *seconds)
 {
 	struct player_datum *player = player_index == NONE ? NULL : player_try_and_get(player_index);
 	struct team_change_player *change = change_of(player_index);
 	struct data_iterator iterator;
 	struct player_datum *other;
 	short current;
-	long count[2] = { 0, 0 };
+	int32_t count[2] = { 0, 0 };
 
 	*seconds = 0;
 	*team_now = player && VALID_INDEX(player->team_index, 2) ? (short)player->team_index : 0;
@@ -273,8 +273,8 @@ static int team_change_decide(long player_index, short team, boolean forced, sho
 		change->waiting = TRUE;
 		change->team = team;
 		change->killing = FALSE;
-		platform_log("team change: player %ld changes to the %s team at their next respawn",
-			(long)DATUM_INDEX_TO_ABSOLUTE_INDEX(player_index), team ? "blue" : "red");
+		platform_log("team change: player %d changes to the %s team at their next respawn",
+			(int32_t)DATUM_INDEX_TO_ABSOLUTE_INDEX(player_index), team ? "blue" : "red");
 		return _delta_team_changes_at_respawn;
 	}
 	if (player->unit_index != NONE)
@@ -292,7 +292,7 @@ static int team_change_decide(long player_index, short team, boolean forced, sho
 	return _delta_team_changed;
 }
 
-boolean team_change_party_move(long player_index, short team)
+boolean team_change_party_move(int32_t player_index, short team)
 {
 	struct player_datum *player = player_index == NONE ? NULL : player_try_and_get(player_index);
 	struct team_change_player *change = change_of(player_index);
@@ -303,19 +303,19 @@ boolean team_change_party_move(long player_index, short team)
 	{
 		return FALSE;
 	}
-	platform_log("party teams: player %ld joins their party's team", (long)DATUM_INDEX_TO_ABSOLUTE_INDEX(player_index));
+	platform_log("party teams: player %d joins their party's team", (int32_t)DATUM_INDEX_TO_ABSOLUTE_INDEX(player_index));
 	team_change_apply(player_index, team);
 	return TRUE;
 }
 
-boolean team_change_death(long dead_player_index)
+boolean team_change_death(int32_t dead_player_index)
 {
 	struct team_change_player *change = change_of(dead_player_index);
 
 	return change && change->waiting && change->killing && global_network_game_server_get() != NULL;
 }
 
-void team_change_player_died(long dead_player_index)
+void team_change_player_died(int32_t dead_player_index)
 {
 	struct team_change_player *change = change_of(dead_player_index);
 	struct player_datum *player = player_try_and_get(dead_player_index);
@@ -331,7 +331,7 @@ void team_change_player_died(long dead_player_index)
 		team_change_apply(dead_player_index, change->team);
 }
 
-boolean team_change_round_started(long player_index)
+boolean team_change_round_started(int32_t player_index)
 {
 	struct team_change_player *change = change_of(player_index);
 	struct player_datum *player = player_try_and_get(player_index);
@@ -345,21 +345,21 @@ boolean team_change_round_started(long player_index)
 	change->killing = TRUE;
 	change->round_start = TRUE;
 	unit_kill_no_statistics(player->unit_index);
-	platform_log("team change: player %ld changes to the %s team as the round starts",
-		(long)DATUM_INDEX_TO_ABSOLUTE_INDEX(player_index), change->team ? "blue" : "red");
+	platform_log("team change: player %d changes to the %s team as the round starts",
+		(int32_t)DATUM_INDEX_TO_ABSOLUTE_INDEX(player_index), change->team ? "blue" : "red");
 	return TRUE;
 }
 
-int team_change_move(long list_index, short team, char *text, int size)
+int team_change_move(int32_t list_index, short team, char *text, int size)
 {
 	struct network_game_server *server = global_network_game_server_get();
 	struct network_game *game = server ? network_game_server_get_game(server) : NULL;
 	struct network_player const *record;
 	struct data_iterator iterator;
 	struct player_datum *player;
-	long player_index = NONE;
+	int32_t player_index = NONE;
 	short team_now;
-	long seconds;
+	int32_t seconds;
 	int result;
 
 	if (!game || !VALID_INDEX(list_index, HALO_PORT_MAXIMUM_NETWORK_PLAYERS) || !player_data)
@@ -400,18 +400,18 @@ pregame screen, before playing (network_game_server_late_joiner_player_settings,
 X#83): taken where the host allows changes, else only if the teams stay
 within the host's margin (at least 1), its team rule "off" too: the player
 has not played, so it is a pick, not a change. 1 if taken */
-long team_change_late_joiner(long list_index, short team)
+int32_t team_change_late_joiner(int32_t list_index, short team)
 {
 	struct network_game_server *server = global_network_game_server_get();
 	struct network_game *game = server ? network_game_server_get_game(server) : NULL;
 	struct network_player const *record;
 	struct data_iterator iterator;
 	struct player_datum *player;
-	long player_index = NONE;
-	long count[2] = { 0, 0 };
+	int32_t player_index = NONE;
+	int32_t count[2] = { 0, 0 };
 	short current = NONE;
 	short team_now;
-	long seconds;
+	int32_t seconds;
 	int margin;
 
 	if (!game || !player_data || !VALID_INDEX(list_index, HALO_PORT_MAXIMUM_NETWORK_PLAYERS) || !VALID_INDEX(team, 2))
@@ -519,9 +519,9 @@ boolean team_change_pause_offered(void)
 
 boolean team_change_ask(short local_player_index)
 {
-	long player_index = local_player_index == NONE ? NONE : local_player_get_player_index(local_player_index);
+	int32_t player_index = local_player_index == NONE ? NONE : local_player_get_player_index(local_player_index);
 	short team_now;
-	long seconds;
+	int32_t seconds;
 	int result;
 
 	if (player_index == NONE || !player_try_and_get(player_index))
@@ -567,9 +567,9 @@ static int team_host_request(void *context, int machine_index, int player, int t
 {
 	struct data_iterator iterator;
 	struct player_datum *datum;
-	long player_index = NONE;
+	int32_t player_index = NONE;
 	short now = 0;
-	long wait = 0;
+	int32_t wait = 0;
 	int result;
 
 	(void)context;
@@ -582,7 +582,7 @@ static int team_host_request(void *context, int machine_index, int player, int t
 			player_index = iterator.datum_index;
 	}
 	/* (only a player of the machine that asks) */
-	if (player_index == NONE || (long)player_get(player_index)->network_player_data.machine_index != machine_index)
+	if (player_index == NONE || (int32_t)player_get(player_index)->network_player_data.machine_index != machine_index)
 		return _delta_team_refused_player;
 	result = team_change_decide(player_index, team == DELTA_WIRE_TEAM_OTHER ? NONE : (short)team, FALSE, &now,
 		&wait);
@@ -609,7 +609,7 @@ void team_change_update(void)
 	/* (a game's changes are its own) */
 	if (in_game != team_change.in_game)
 	{
-		long index;
+		int32_t index;
 
 		team_change.in_game = in_game;
 		for (index = 0; index < TEAM_CHANGE_PLAYERS; index++)

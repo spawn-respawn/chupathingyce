@@ -176,7 +176,7 @@ bool bot_grenade_validate(struct bot_grenade_request const *request, float landi
     return true;
 }
 
-static boolean bot_danger_is_grenade(long definition_index)
+static boolean bot_danger_is_grenade(int32_t definition_index)
 {
     struct game_globals *globals = scenario_get_game_globals();
     short index;
@@ -194,7 +194,7 @@ static boolean bot_danger_is_grenade(long definition_index)
 }
 
 static boolean bot_danger_visible(struct bot_danger_request const *request,
-    real_point3d const *point, long object_index)
+    real_point3d const *point, int32_t object_index)
 {
     real_point3d eye;
     real_vector3d delta;
@@ -229,7 +229,7 @@ static real bot_danger_distance(struct bot_danger_request const *request,
     return x * x + y * y + z * z;
 }
 
-static boolean bot_danger_candidate(struct object_datum const *object, long key, boolean vehicle)
+static boolean bot_danger_candidate(struct object_datum const *object, int32_t key, boolean vehicle)
 {
     struct unit_datum *parent;
     if (TEST_FLAG(object->object.damage_flags, _object_dead_bit))

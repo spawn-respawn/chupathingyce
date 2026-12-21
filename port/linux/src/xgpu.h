@@ -9,6 +9,7 @@ device itself (d3d8_gl.c).
 
 #ifndef __HALO_LINUX_XGPU_H
 #define __HALO_LINUX_XGPU_H
+#include <stdint.h>
 
 #include "platform.h"
 #include "gl.h"
@@ -134,8 +135,8 @@ int xgpu_program_finish(GLuint program, BOOL wait);
 struct xgpu_text
 {
 	char *buffer;
-	unsigned long length;
-	unsigned long capacity;
+	uint32_t length;
+	uint32_t capacity;
 };
 
 void xgpu_text_append(struct xgpu_text *text, const char *format, ...) __attribute__((format(printf, 2, 3)));
@@ -155,14 +156,14 @@ struct nv2a_vertex_lighting
 {
 	/* 1 by the ambient and distant lights, 2 by the point lights too */
 	int lights;
-	unsigned long normal_instruction, normal_register;
+	uint32_t normal_instruction, normal_register;
 	/* (with the point lights only) */
-	unsigned long position_instruction, position_register;
+	uint32_t position_instruction, position_register;
 };
 
 /* finds them in a model lighting program, checking that it lights its
 diffuse color as nv2a_psh.c does for each pixel; FALSE if it does not */
-BOOL nv2a_vertex_shader_lighting(const DWORD *instructions, unsigned long instruction_count,
+BOOL nv2a_vertex_shader_lighting(const DWORD *instructions, uint32_t instruction_count,
 	struct nv2a_vertex_lighting *lighting);
 
 /* GLSL for an NV2A vertex program (the instruction words after the program
@@ -177,8 +178,8 @@ convert D3D's clip space themselves (nv2a_vsh.c) */
 #define HALO_GL_NO_CLIP_CONTROL 1
 #endif
 
-char *nv2a_vertex_shader_to_glsl(const DWORD *instructions, unsigned long instruction_count,
-	unsigned long packed_attribute_mask, const struct nv2a_vertex_lighting *lighting, BOOL plasma_model);
+char *nv2a_vertex_shader_to_glsl(const DWORD *instructions, uint32_t instruction_count,
+	uint32_t packed_attribute_mask, const struct nv2a_vertex_lighting *lighting, BOOL plasma_model);
 
 /* ---------- pixel shaders */
 
@@ -247,14 +248,14 @@ lights and the ambient light) */
 struct xgpu_texture_description
 {
 	DWORD format;       /* D3DFMT_* */
-	unsigned long width, height, depth, levels;
+	uint32_t width, height, depth, levels;
 	BOOL cube_map;
 	BOOL linear;        /* not swizzled; addressed with texel coordinates */
 	BOOL pc_layout;     /* laid out as Halo PC's bitmaps (D3DCOMMON_PORT_PC_LAYOUT) */
 	BOOL pc_meter;      /* a Halo PC HUD meter's channels (D3DCOMMON_PORT_PC_METER) */
 	BOOL pc_multipurpose; /* a Halo PC multipurpose map's channels (D3DCOMMON_PORT_PC_MULTIPURPOSE) */
 	BOOL compressed;
-	unsigned long pitch; /* linear textures */
+	uint32_t pitch; /* linear textures */
 	BOOL hires;         /* a high-res HUD texture drawn in the texture's place (hud_hires.h) */
 	BOOL hires_coverage; /* ... whose green is its coverage (a meter's) */
 	BOOL hires_point_threshold; /* ... whose red holds discrete segment data */
@@ -269,9 +270,9 @@ texels; and as the shaders' source has it (nv2a_psh.c's decode) */
 
 void xgpu_texture_describe(DWORD format_word, DWORD size_word, struct xgpu_texture_description *description);
 /* bytes of one face, mip levels included (cube faces are padded) */
-unsigned long xgpu_texture_face_size(const struct xgpu_texture_description *description);
-unsigned long xgpu_texture_level_offset(const struct xgpu_texture_description *description, unsigned long level);
-unsigned long xgpu_texture_level_pitch(const struct xgpu_texture_description *description, unsigned long level);
+uint32_t xgpu_texture_face_size(const struct xgpu_texture_description *description);
+uint32_t xgpu_texture_level_offset(const struct xgpu_texture_description *description, uint32_t level);
+uint32_t xgpu_texture_level_pitch(const struct xgpu_texture_description *description, uint32_t level);
 
 /* the GL texture for an Xbox texture header, uploading or refreshing it
 from guest memory as needed; *target receives GL_TEXTURE_2D etc. */
@@ -282,19 +283,19 @@ void xgpu_texture_cache_begin_frame(void);
 drops the textures not drawn in the last 'frames' frames (at least one; the
 next draw that needs one uploads it again), between frames, and returns how
 many it dropped */
-unsigned long xgpu_texture_cache_drop_idle(unsigned long frames);
+uint32_t xgpu_texture_cache_drop_idle(uint32_t frames);
 /* has the GL texture 'texture' uploaded again the next time it is drawn (the
 port could not make it, and has freed memory since) */
 void xgpu_texture_cache_reload(GLuint texture);
 /* the same for every texture the port says it is missing (more could not be
 made than it kept a list of); returns how many */
-unsigned long xgpu_texture_cache_reload_missing(int (*missing)(GLuint texture));
+uint32_t xgpu_texture_cache_reload_missing(int (*missing)(GLuint texture));
 /* (not on the consoles: HALO_CONSOLE_NO_GUIDE) a plain 2D texture's first
 level, read for the port's own drawing (the Guide's plasma: ui_overlay.h),
 as RGBA bytes with rows from the top; NULL for one it does not read (a cube,
 a volume, a palette's, larger than 1024 square) or without memory. The
 caller frees it */
-unsigned char *xgpu_texture_rgba(const DWORD *resource, unsigned long *width, unsigned long *height);
+unsigned char *xgpu_texture_rgba(const DWORD *resource, uint32_t *width, uint32_t *height);
 
 /* MCC-owned immutable resources never enter the guest physical texture cache. */
 BOOL xgpu_mcc_texture_get(DWORD const *resource, D3DCOLOR const *palette,
@@ -306,12 +307,12 @@ the shared code calls do nothing, their arguments unevaluated */
 #endif
 BOOL xgpu_mcc_texture_upload(GLuint texture, GLenum target,
 	struct xgpu_texture_description const *description, void const *pixels,
-	unsigned long bytes, D3DCOLOR const *palette);
+	uint32_t bytes, D3DCOLOR const *palette);
 void xgpu_mcc_texture_unbind(DWORD const *resource);
 /* an MCC header's description and immutable pixels, for a renderer that
 uploads its own copies (the bgfx renderer); FALSE if resource is not one */
 BOOL xgpu_mcc_texture_source(DWORD const *resource, struct xgpu_texture_description *description,
-	void const **pixels, unsigned long *bytes, long *hud_asset);
+	void const **pixels, uint32_t *bytes, int32_t *hud_asset);
 /* an MCC texture a renderer could not make, and why: logged (the first few,
 then the count when the map's textures go: mcc_texture_bridge.c) */
 void xgpu_mcc_texture_failed(struct xgpu_texture_description const *description, char const *reason);
@@ -324,14 +325,14 @@ void xgpu_mcc_texture_failed(struct xgpu_texture_description const *description,
 
 struct xgpu_render_target
 {
-	unsigned long data;  /* physical address */
-	unsigned long width, height;
+	uint32_t data;  /* physical address */
+	uint32_t width, height;
 	BOOL depth;
 	GLuint texture;
 	/* pixels per unit of width and height: more than 1 for the screen's
 	targets when the game draws at the display's resolution (d3d8_gl.c) */
 	float scale[2];
-	unsigned long gl_width, gl_height;
+	uint32_t gl_width, gl_height;
 	/* with multisampling, the multisampled renderbuffer draws go to, its
 	samples a pixel (0 when it has none), the samples the GPU gave it (it
 	may give more than were asked for), and whether it has been drawn into
@@ -343,7 +344,7 @@ struct xgpu_render_target
 	BOOL unresolved;
 	/* changes whenever the target is drawn into or cleared (d3d8_gl.c,
 	bind_targets) */
-	unsigned long written;
+	uint32_t written;
 	/* the texture's (and the multisampled renderbuffer's) internal format:
 	GL_RGBA8, GL_DEPTH24_STENCIL8, or GL_RGBA16F for the back buffer with
 	display.hdr (d3d8_gl.c) */
@@ -351,21 +352,21 @@ struct xgpu_render_target
 };
 
 /* the GL texture holding a render target with this physical address, or 0 */
-struct xgpu_render_target *xgpu_render_target_find(unsigned long data);
+struct xgpu_render_target *xgpu_render_target_find(uint32_t data);
 
 #if defined(HALO_BGFX) || defined(HALO_CONSOLE_NATIVE_RENDERER) || defined(HALO_VULKAN)
 /* a level of a texture that is not compressed (or is BC7), as 32-bit ARGB
 words in the processor's order (B, G, R, A in memory on a little-endian
 one); FALSE without the memory for it */
-BOOL xgpu_texture_decode_level(const struct xgpu_texture_description *description, unsigned long level,
-	const unsigned char *source, const D3DCOLOR *palette, unsigned long *destination);
+BOOL xgpu_texture_decode_level(const struct xgpu_texture_description *description, uint32_t level,
+	const unsigned char *source, const D3DCOLOR *palette, uint32_t *destination);
 /* a compressed texture's DXT kind (1, 3 or 5; 0 for any other), and the
 bytes of one of its levels */
 int xgpu_texture_dxt(const struct xgpu_texture_description *description);
 /* whether a compressed texture is BC7 (D3DFMT_PORT_BC7: a Custom Edition
 map's bitmap in MCC's high-quality compression) */
 BOOL xgpu_texture_bc7(const struct xgpu_texture_description *description);
-unsigned long xgpu_texture_level_bytes(const struct xgpu_texture_description *description, unsigned long level);
+uint32_t xgpu_texture_level_bytes(const struct xgpu_texture_description *description, uint32_t level);
 #endif
 
 #ifdef HALO_BGFX
@@ -373,8 +374,8 @@ unsigned long xgpu_texture_level_bytes(const struct xgpu_texture_description *de
 gives the others: for bgfx, which has no channel swizzle of its own, to move
 a Halo PC texture's channels itself (d3d8_bgfx.inl's bg_texture_upload);
 FALSE if it is not DXT */
-BOOL xgpu_texture_dxt_decode_level(const struct xgpu_texture_description *description, unsigned long level,
-	const unsigned char *source, unsigned long *destination);
+BOOL xgpu_texture_dxt_decode_level(const struct xgpu_texture_description *description, uint32_t level,
+	const unsigned char *source, uint32_t *destination);
 #endif
 
 #ifdef HALO_VULKAN
@@ -384,9 +385,9 @@ OpenGL context or calls OpenGL; cleared when it could not start */
 extern BOOL xgpu_vulkan;
 /* the textures the port's own modules make (hud_hires.c, text_hires.c,
 menu_files.c), as xgpu_bgfx_texture_create's: an image's number */
-unsigned int xgpu_vulkan_texture_create(unsigned long width, unsigned long height, const unsigned char *rgba,
+unsigned int xgpu_vulkan_texture_create(uint32_t width, uint32_t height, const unsigned char *rgba,
 	BOOL mipmapped);
-void xgpu_vulkan_texture_rows(unsigned int name, unsigned long top, unsigned long width, unsigned long rows,
+void xgpu_vulkan_texture_rows(unsigned int name, uint32_t top, uint32_t width, uint32_t rows,
 	const unsigned char *rgba);
 void xgpu_vulkan_texture_delete(unsigned int name);
 #endif
@@ -397,9 +398,9 @@ extern BOOL xgpu_bgfx;
 /* the port's own textures under the bgfx backend (the high-res text's atlas,
 HUD sheets, menu art): RGBA texels, made with their smaller levels when
 mipmapped; a name (nonzero) as the OpenGL path's texture names are */
-unsigned int xgpu_bgfx_texture_create(unsigned long width, unsigned long height, const unsigned char *rgba,
+unsigned int xgpu_bgfx_texture_create(uint32_t width, uint32_t height, const unsigned char *rgba,
 	BOOL mipmapped);
-void xgpu_bgfx_texture_rows(unsigned int name, unsigned long top, unsigned long width, unsigned long rows,
+void xgpu_bgfx_texture_rows(unsigned int name, uint32_t top, uint32_t width, uint32_t rows,
 	const unsigned char *rgba);
 void xgpu_bgfx_texture_delete(unsigned int name);
 /* the setup launcher's frame before the game draws (launcher.c): bgfx
@@ -440,8 +441,8 @@ BOOL xgpu_post_prepare(BOOL smaa);
 /* FXAA, or SMAA, on the corners x0, y0 to x1, y1 (from row 0) of a render
 target's framebuffer, width by height, of that internal format (GL_RGBA8, or
 GL_RGBA16F with display.hdr); FALSE if its programs do not build */
-BOOL xgpu_post_anti_alias(BOOL smaa, GLuint framebuffer, GLenum format, unsigned long width,
-	unsigned long height, const GLint corners[4]);
+BOOL xgpu_post_anti_alias(BOOL smaa, GLuint framebuffer, GLenum format, uint32_t width,
+	uint32_t height, const GLint corners[4]);
 
 /* a pass's pixel shader, without its #version line (malloc'd; NULL where
 the build has no SMAA): FXAA (0), or SMAA's edge detection, blending
@@ -457,8 +458,8 @@ char *xgpu_post_anti_alias_source(int pass, const char *smaa_language);
 /* SMAA's area (search FALSE: 160x560, two channels) or search (64x16, one
 channel) lookup texture's texels, rows from the top (malloc'd; NULL where
 the build has no SMAA or it does not inflate) */
-unsigned char *xgpu_post_smaa_lookup(BOOL search, unsigned long *width, unsigned long *height,
-	unsigned long *texel_size);
+unsigned char *xgpu_post_smaa_lookup(BOOL search, uint32_t *width, uint32_t *height,
+	uint32_t *texel_size);
 
 /* ---------- high dynamic range (xgpu_tone_map.h)
 
@@ -521,7 +522,7 @@ BOOL xgpu_post_prepare_hdr(void);
 /* tone maps the corners (as xgpu_post_anti_alias's) of a GL_RGBA16F target:
 reads its pixels from source (its texture's framebuffer), writes the colour
 (not alpha) into destination (the same, or its multisampled renderbuffer's) */
-BOOL xgpu_post_tone_map(GLuint source, GLuint destination, unsigned long width, unsigned long height,
+BOOL xgpu_post_tone_map(GLuint source, GLuint destination, uint32_t width, uint32_t height,
 	const GLint corners[4], const struct xgpu_tone_mapping *tone_mapping);
 
 /* draws a GL_RGBA16F target's texture into the bound draw framebuffer's x,

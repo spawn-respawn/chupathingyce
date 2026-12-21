@@ -26,9 +26,9 @@ struct dead_camera
 	real distance;
 	real field_of_view;
 	real timer;
-	long player_index;
-	long current_player_index;
-	long unit_index;
+	int32_t player_index;
+	int32_t current_player_index;
+	int32_t unit_index;
 	real switch_timer;
 };
 
@@ -43,7 +43,7 @@ struct dead_camera_command;
 void dead_camera_new(
 	struct dead_camera *camera,
 	short local_player_index,
-	long unit_index);
+	int32_t unit_index);
 void dead_camera_update(
 	struct dead_camera *camera,
 	struct camera_control const *controls,

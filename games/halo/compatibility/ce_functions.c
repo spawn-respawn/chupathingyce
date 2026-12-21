@@ -130,8 +130,8 @@ enum
 static struct
 {
 	struct ce_tag_instance const *instance;
-	long periodic, transition;
-	long logged;
+	int32_t periodic, transition;
+	int32_t logged;
 } ce_functions;
 
 /* ---------- private code */
@@ -141,7 +141,7 @@ its bytes name the other way round, or the first */
 static void ce_function_field(
 	byte *field,
 	short count,
-	long *fixed)
+	int32_t *fixed)
 {
 	short value = *(short *)field;
 	short swapped = (short)(((unsigned short)value >> 8) | (((unsigned short)value & 0xff) << 8));
@@ -177,14 +177,14 @@ static void ce_transition_function(
 /* a block's elements (element_size bytes each), or NULL */
 static byte *ce_functions_block(
 	byte const *block,
-	unsigned long element_size,
-	long *count)
+	uint32_t element_size,
+	int32_t *count)
 {
-	*count = *(long const *)block;
+	*count = *(int32_t const *)block;
 	if (*count <= 0 || *count > CE_FUNCTIONS_MAXIMUM_ELEMENTS)
 		return NULL;
-	return ce_loaded_pointer(*(unsigned long const *)(block + TAG_BLOCK_ADDRESS_OFFSET),
-		(unsigned long)*count * element_size);
+	return ce_loaded_pointer(*(uint32_t const *)(block + TAG_BLOCK_ADDRESS_OFFSET),
+		(uint32_t)*count * element_size);
 }
 
 static void ce_texture_animation(
@@ -198,7 +198,7 @@ static void ce_texture_animation(
 static void ce_object_functions(
 	byte *object)
 {
-	long count, index;
+	int32_t count, index;
 	byte *functions = ce_functions_block(object + OBJECT_FUNCTIONS_OFFSET, OBJECT_FUNCTION_SIZE, &count);
 
 	for (index = 0; functions && index < count; index++)
@@ -214,7 +214,7 @@ static void ce_object_functions(
 static void ce_chicago_maps(
 	byte const *block)
 {
-	long count, index;
+	int32_t count, index;
 	byte *maps = ce_functions_block(block, CHICAGO_MAP_SIZE, &count);
 
 	for (index = 0; maps && index < count; index++)
@@ -224,7 +224,7 @@ static void ce_chicago_maps(
 static void ce_lens_flare_reflections(
 	byte *lens_flare)
 {
-	long count, index;
+	int32_t count, index;
 	byte *reflections = ce_functions_block(lens_flare + LENS_FLARE_REFLECTIONS_OFFSET, LENS_FLARE_REFLECTION_SIZE,
 		&count);
 
@@ -241,9 +241,9 @@ and before its extended chicago shaders are made chicago ones (ce_models.c):
 every function field the game evaluates made one there is */
 void ce_functions_tags_loaded(
 	void *tag_instances,
-	long tag_count)
+	int32_t tag_count)
 {
-	long index;
+	int32_t index;
 
 	csmemset(&ce_functions, 0, sizeof(ce_functions));
 	ce_tags_guard_begin_loaded(tag_instances, tag_count);
@@ -251,7 +251,7 @@ void ce_functions_tags_loaded(
 	{
 		struct ce_tag_instance const *instance = (struct ce_tag_instance const *)((byte *)tag_instances +
 			index * CE_TAG_INSTANCE_SIZE);
-		unsigned long group_tag = instance->group_tag;
+		uint32_t group_tag = instance->group_tag;
 		byte *tag;
 
 		ce_functions.instance = instance;
@@ -332,7 +332,7 @@ void ce_functions_tags_loaded(
 		}
 	}
 	ce_tags_guard_end();
-	error(_error_silent, "Custom Edition maps: %ld periodic and %ld transition functions there are none of made valid",
+	error(_error_silent, "Custom Edition maps: %d periodic and %d transition functions there are none of made valid",
 		ce_functions.periodic, ce_functions.transition);
 }
 

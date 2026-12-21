@@ -70,7 +70,7 @@ typedef char verify_contrail_vertex_size[
 /* ---------- prototypes */
 
 static void render_contrails(
-	unsigned long render_mode_flags);
+	uint32_t render_mode_flags);
 static void render_contrail(
 	struct contrail_datum *contrail,
 	struct contrail_definition *definition,
@@ -124,8 +124,8 @@ static void render_contrail(
 	short segment_count;
 	short triangle_count;
 	short vertex_count;
-	long triangle_buffer_index;
-	long vertex_buffer_index;
+	int32_t triangle_buffer_index;
+	int32_t vertex_buffer_index;
 
 	bitmap = bitmap_group_get_bitmap_from_sequence(
 		definition->bitmap.index,
@@ -152,7 +152,7 @@ static void render_contrail(
 			real_point3d average_position;
 			struct contrail_point_datum *previous_point;
 			real texture_u;
-			long point_index;
+			int32_t point_index;
 
 			triangles = rasterizer_dynamic_triangles_lock(triangle_buffer_index);
 			vertices = rasterizer_dynamic_vertices_lock(vertex_buffer_index);
@@ -458,11 +458,11 @@ static void render_contrail(
 }
 
 static void render_contrails(
-	unsigned long render_mode_flags)
+	uint32_t render_mode_flags)
 {
 	if (render_contrails_enabled)
 	{
-		long contrail_index;
+		int32_t contrail_index;
 
 		for (contrail_index = data_next_index(contrail_data, NONE);
 			contrail_index != NONE;

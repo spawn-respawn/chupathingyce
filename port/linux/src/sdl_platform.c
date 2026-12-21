@@ -86,7 +86,7 @@ so a frame pumps up to four times) is let go untaken: a gamepad nobody
 reads (not yet assigned, or a second pad in split menus) never fires a tap
 from long ago once it is read */
 #define GAMEPAD_TAP_PUMPS 8
-static unsigned long gamepad_pumps;
+static uint32_t gamepad_pumps;
 typedef char gamepad_presses_buttons_fit[SDL_GAMEPAD_BUTTON_COUNT <= 32 ? 1 : -1];
 static struct gamepad_presses
 {
@@ -95,7 +95,7 @@ static struct gamepad_presses
 	unsigned int triggers;
 	unsigned int triggers_down;
 	/* (the pump of its last tap: gamepad_pumps) */
-	unsigned long pump;
+	uint32_t pump;
 } gamepad_presses[GAMEPAD_PRESSES_COUNT];
 
 /* a gamepad's presses, given a place first if it has none and add is set */
@@ -235,13 +235,13 @@ it open never says it closed). */
 #define SCOREBOARD_OPEN_MS 250
 static Uint64 scoreboard_open_until_ms;
 static float scoreboard_wheel;
-static long scoreboard_notches;
-static long scoreboard_pages;
+static int32_t scoreboard_notches;
+static int32_t scoreboard_pages;
 
 /* debug keyboard queue */
 #define KEYSTROKE_QUEUE_SIZE 64
 static struct platform_keystroke keystroke_queue[KEYSTROKE_QUEUE_SIZE];
-static unsigned long keystroke_head, keystroke_count;
+static uint32_t keystroke_head, keystroke_count;
 
 #ifndef HALO_ANDROID
 /* updater.c's: the desktop self-updater */
@@ -451,7 +451,7 @@ static void data_check_maps(void)
 		snprintf(message, sizeof(message),
 			"These Halo PC maps are in the maps folder: %s%s.\n\n%s",
 			maps.stray_names, maps.stray_pc_maps > PLATFORM_MAPS_FOLDER_NAMED ? " and more" : "", where);
-		platform_log("maps folder: %ld Halo PC maps in %s/maps (%s)", maps.stray_pc_maps, maps.root,
+		platform_log("maps folder: %d Halo PC maps in %s/maps (%s)", maps.stray_pc_maps, maps.root,
 			maps.stray_names);
 		if (!quiet)
 			SDL_ShowSimpleMessageBox(SDL_MESSAGEBOX_WARNING, "Chupathingy", message, NULL);
@@ -501,13 +501,13 @@ static void data_check_maps(void)
 	rather than a message and a quit) */
 	if (!quiet)
 	{
-		platform_log("maps folder: %s/maps is not the Xbox maps (ui.map version %ld): the launcher opens on Maps",
+		platform_log("maps folder: %s/maps is not the Xbox maps (ui.map version %d): the launcher opens on Maps",
 			maps.root, maps.ui_version);
 		launcher_open_on_maps();
 		return;
 	}
 #endif
-	platform_log("maps folder: %s/maps is not the Xbox maps (ui.map version %ld): quitting", maps.root,
+	platform_log("maps folder: %s/maps is not the Xbox maps (ui.map version %d): quitting", maps.root,
 		maps.ui_version);
 	platform_log("%s", message);
 	if (!quiet)
@@ -596,7 +596,7 @@ log's lock */
 static struct sigaction quit_previous_actions[2];
 static int quit_pipe[2] = { -1, -1 };
 /* (each read of the events counts one; a quit under way stands it down) */
-static volatile unsigned long quit_heartbeat;
+static volatile uint32_t quit_heartbeat;
 static volatile int quit_under_way;
 
 static void quit_watchdog_stand_down(void)
@@ -655,12 +655,12 @@ static void *quit_watchdog(void *unused)
 	/* (stuck: no read of the events for the whole time, and no quit under
 	way; a game that goes on reading them quits by itself) */
 	{
-		unsigned long last = __atomic_load_n(&quit_heartbeat, __ATOMIC_RELAXED);
+		uint32_t last = __atomic_load_n(&quit_heartbeat, __ATOMIC_RELAXED);
 		int still = 0;
 
 		while (still < QUIT_WATCHDOG_SECONDS)
 		{
-			unsigned long now;
+			uint32_t now;
 
 			wait.tv_sec = 1;
 			wait.tv_nsec = 0;
@@ -1235,7 +1235,7 @@ static BOOL data_make_folders(const char *destination)
 	}
 }
 
-BOOL platform_offer_game_data(char *destination, unsigned long size)
+BOOL platform_offer_game_data(char *destination, uint32_t size)
 {
 	enum
 	{
@@ -1358,7 +1358,7 @@ BOOL platform_offer_game_data(char *destination, unsigned long size)
 }
 #elif defined(HALO_LAUNCHER)
 /* the launcher's Welcome (launcher.c), in the game's window */
-BOOL platform_offer_game_data(char *destination, unsigned long size)
+BOOL platform_offer_game_data(char *destination, uint32_t size)
 {
 	/* (the window it opens finds the data root again while it is being
 	found: asked once) */
@@ -1385,7 +1385,7 @@ BOOL platform_offer_game_data(char *destination, unsigned long size)
 int halo_interpolation_enabled(void)
 {
 	static int enabled;
-	static unsigned long read_at = (unsigned long)-1;
+	static uint32_t read_at = (uint32_t)-1;
 
 	if (read_at != config_changes())
 	{
@@ -1427,7 +1427,7 @@ static BOOL platform_fullscreen_setting(void)
 
 /* a size as a setting has it, "<width>x<height>": whether it is one, and
 the Xbox's 640x480 or more */
-static BOOL platform_size_parse(const char *text, long *width, long *height)
+static BOOL platform_size_parse(const char *text, int32_t *width, int32_t *height)
 {
 	char *end;
 
@@ -1438,7 +1438,7 @@ static BOOL platform_size_parse(const char *text, long *width, long *height)
 
 /* display.resolution in pixels, or 0x0 for the display's own ("native"),
 as for one the game cannot draw at */
-static void platform_resolution_setting(long *width, long *height)
+static void platform_resolution_setting(int32_t *width, int32_t *height)
 {
 	if (!platform_size_parse(config_string("display.resolution"), width, height))
 		*width = *height = 0;
@@ -1446,9 +1446,9 @@ static void platform_resolution_setting(long *width, long *height)
 
 /* the window's size (display.window_size), else the Xbox's 640x480 times
 display.window_scale, as older versions set it */
-static void platform_window_size_setting(long *width, long *height)
+static void platform_window_size_setting(int32_t *width, int32_t *height)
 {
-	long scale = config_integer("display.window_scale");
+	int32_t scale = config_integer("display.window_scale");
 
 	if (!platform_size_parse(config_string("display.window_size"), width, height))
 	{
@@ -1458,14 +1458,14 @@ static void platform_window_size_setting(long *width, long *height)
 }
 
 /* a display's own size in pixels (its desktop mode) */
-static BOOL platform_display_size(SDL_DisplayID display, long *width, long *height)
+static BOOL platform_display_size(SDL_DisplayID display, int32_t *width, int32_t *height)
 {
 	const SDL_DisplayMode *mode = display ? SDL_GetDesktopDisplayMode(display) : NULL;
 
 	if (!mode)
 		return FALSE;
-	*width = (long)(mode->w * mode->pixel_density + 0.5f);
-	*height = (long)(mode->h * mode->pixel_density + 0.5f);
+	*width = (int32_t)(mode->w * mode->pixel_density + 0.5f);
+	*height = (int32_t)(mode->h * mode->pixel_density + 0.5f);
 	return TRUE;
 }
 
@@ -1564,10 +1564,10 @@ that size), else at the desktop's. F11 switches to the kind set. */
 static void platform_fullscreen_kind_apply(void)
 {
 	static int applied = -1;
-	static long applied_width, applied_height;
+	static int32_t applied_width, applied_height;
 	static float applied_rate;
 	int exclusive = platform_display_mode() == _display_mode_fullscreen ? 1 : 0;
-	long width = 0, height = 0;
+	int32_t width = 0, height = 0;
 	float rate = 0.0f;
 	SDL_DisplayID display;
 	SDL_DisplayMode closest;
@@ -1675,11 +1675,11 @@ window's, the display's while fullscreen, or display.resolution's while
 fullscreen (either kind) where the display has room for it; before the
 window opens, what it will be. FALSE where display.resolution_scaling is
 "original": the Xbox's 640x480, scaled to the window. */
-BOOL platform_screen_mode(long *width, long *height)
+BOOL platform_screen_mode(int32_t *width, int32_t *height)
 {
 	/* (the size last given, for a window that has none: minimized) */
-	static long last_width, last_height;
-	long resolution_width, resolution_height;
+	static int32_t last_width, last_height;
+	int32_t resolution_width, resolution_height;
 	BOOL fullscreen;
 
 	if (!strcmp(config_string("display.resolution_scaling"), "original"))
@@ -1722,7 +1722,7 @@ BOOL platform_screen_mode(long *width, long *height)
 }
 
 /* the size added to the list unless it has it already; the count */
-static int platform_resolution_add(long *widths, long *heights, int count, int maximum, long width, long height)
+static int platform_resolution_add(int32_t *widths, int32_t *heights, int count, int maximum, int32_t width, int32_t height)
 {
 	int index;
 
@@ -1740,7 +1740,7 @@ static int platform_resolution_add(long *widths, long *heights, int count, int m
 	return count;
 }
 
-int platform_display_native_size(long *width, long *height)
+int platform_display_native_size(int32_t *width, int32_t *height)
 {
 	SDL_DisplayID display;
 
@@ -1753,11 +1753,11 @@ int platform_display_native_size(long *width, long *height)
 	return platform_display_size(display, width, height) ? 1 : 0;
 }
 
-int platform_display_resolutions(long *widths, long *heights, int maximum)
+int platform_display_resolutions(int32_t *widths, int32_t *heights, int maximum)
 {
 	SDL_DisplayID display;
 	SDL_DisplayMode **modes;
-	long display_width, display_height, width, height;
+	int32_t display_width, display_height, width, height;
 	int mode_count = 0, count = 0, index;
 
 	if (maximum < 1 || !platform_sdl_initialize())
@@ -1770,8 +1770,8 @@ int platform_display_resolutions(long *widths, long *heights, int maximum)
 	modes = SDL_GetFullscreenDisplayModes(display, &mode_count);
 	for (index = 0; modes && index < mode_count; index++)
 	{
-		width = (long)(modes[index]->w * modes[index]->pixel_density + 0.5f);
-		height = (long)(modes[index]->h * modes[index]->pixel_density + 0.5f);
+		width = (int32_t)(modes[index]->w * modes[index]->pixel_density + 0.5f);
+		height = (int32_t)(modes[index]->h * modes[index]->pixel_density + 0.5f);
 		if (width >= 640 && height >= 480 && width <= display_width && height <= display_height &&
 			(width != display_width || height != display_height))
 		{
@@ -1813,11 +1813,11 @@ static const short platform_window_sizes_offered[][2] =
 	{ 2560, 1080 }, { 3440, 1440 }, { 3840, 1600 }, { 5120, 2160 },
 };
 
-int platform_window_sizes(long *widths, long *heights, int maximum)
+int platform_window_sizes(int32_t *widths, int32_t *heights, int maximum)
 {
 	SDL_DisplayID display;
 	SDL_Rect usable;
-	long width, height;
+	int32_t width, height;
 	int count = 0, index;
 
 	if (maximum < 1 || !platform_sdl_initialize())
@@ -1843,13 +1843,13 @@ int platform_window_sizes(long *widths, long *heights, int maximum)
 }
 
 #else
-int platform_display_native_size(long *width, long *height)
+int platform_display_native_size(int32_t *width, int32_t *height)
 {
 	*width = *height = 0;
 	return 0;
 }
 
-int platform_display_resolutions(long *widths, long *heights, int maximum)
+int platform_display_resolutions(int32_t *widths, int32_t *heights, int maximum)
 {
 	(void)widths;
 	(void)heights;
@@ -1857,7 +1857,7 @@ int platform_display_resolutions(long *widths, long *heights, int maximum)
 	return 0;
 }
 
-int platform_window_sizes(long *widths, long *heights, int maximum)
+int platform_window_sizes(int32_t *widths, int32_t *heights, int maximum)
 {
 	(void)widths;
 	(void)heights;
@@ -1869,7 +1869,7 @@ int platform_window_sizes(long *widths, long *heights, int maximum)
 #ifndef HALO_ANDROID
 /* the window's size (platform_window_size_setting), as the window was made
 or last resized: platform_display_apply */
-static long platform_window_width = -1, platform_window_height = -1;
+static int32_t platform_window_width = -1, platform_window_height = -1;
 /* the last configured mode; F11 can change the window independently */
 static int platform_window_mode = _display_mode_windowed;
 #endif
@@ -2122,7 +2122,7 @@ on work by goatbutt and the OpenH1 team. */
 static BOOL platform_vrr(void)
 {
 #ifndef HALO_ANDROID
-	static unsigned long read_at = (unsigned long)-1;
+	static uint32_t read_at = (uint32_t)-1;
 	static Uint64 asked_at;
 	static int on = -1, mode = VRR_MODE_OFF;
 	static char reason[160];
@@ -2239,7 +2239,7 @@ static int platform_present_adaptive(void)
 	return platform_present_mode() == PLATFORM_PRESENT_ADAPTIVE;
 }
 
-static int platform_swap_interval(int vsync, long maximum)
+static int platform_swap_interval(int vsync, int32_t maximum)
 {
 #ifdef SWAP_INTERVAL_IN_STEP
 	float refresh;
@@ -2285,7 +2285,7 @@ static int platform_swap_interval(int vsync, long maximum)
 (force: whatever the window had, as when the window is made or Settings
 are applied); one the driver refuses leaves the clock pacing the frames,
 and is not asked for again until what is wanted changes */
-static void platform_swap_interval_apply(BOOL force, int vsync, long maximum)
+static void platform_swap_interval_apply(BOOL force, int vsync, int32_t maximum)
 {
 	int wanted = platform_swap_interval(vsync, maximum);
 	int interval = wanted;
@@ -2314,7 +2314,7 @@ static void platform_swap_interval_apply(BOOL force, int vsync, long maximum)
 	}
 	else if (interval > 0 && !vsync)
 	{
-		platform_log("frame rate: display.max_fps %ld shown in step with the display's %.2f Hz under gamescope, "
+		platform_log("frame rate: display.max_fps %d shown in step with the display's %.2f Hz under gamescope, "
 			"each frame for %d refresh%s", maximum, (double)platform_refresh_rate(), interval,
 			interval == 1 ? "" : "es");
 	}
@@ -2375,7 +2375,7 @@ BOOL platform_video_hdr(float *sdr_white, float *headroom)
 	return enabled;
 }
 
-BOOL platform_video_initialize(unsigned long width, unsigned long height)
+BOOL platform_video_initialize(uint32_t width, uint32_t height)
 {
 #ifndef HALO_MACOS_METAL_EXPERIMENTAL
 	int version;
@@ -2742,7 +2742,7 @@ void platform_display_apply(void)
 {
 #ifndef HALO_ANDROID
 	int mode = platform_display_mode();
-	long width, height;
+	int32_t width, height;
 
 	if (!platform_window)
 		return;
@@ -2838,8 +2838,8 @@ battery; the limit gives either a rest every frame. */
 static Uint64 frame_interval_ns(void)
 {
 	static int vsync;
-	static long maximum;
-	static unsigned long read_at = (unsigned long)-1;
+	static int32_t maximum;
+	static uint32_t read_at = (uint32_t)-1;
 	static int vrr_applied = -1;
 	float rate;
 	int vrr = platform_vrr();
@@ -2925,7 +2925,7 @@ static void frame_delay_ns(Uint64 nanoseconds)
 	struct timespec wait;
 
 	wait.tv_sec = (time_t)(nanoseconds / 1000000000u);
-	wait.tv_nsec = (long)(nanoseconds % 1000000000u);
+	wait.tv_nsec = (int32_t)(nanoseconds % 1000000000u);
 	nanosleep(&wait, NULL);
 }
 #endif
@@ -3661,7 +3661,7 @@ void platform_request_quit(void)
 #endif
 }
 
-void platform_scoreboard_scroll(int open, long *notches, long *pages)
+void platform_scoreboard_scroll(int open, int32_t *notches, int32_t *pages)
 {
 	Uint64 now = SDL_GetTicks();
 

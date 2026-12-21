@@ -24,14 +24,14 @@ typedef unsigned short word;
 #include "under_test_types.inc"
 
 struct network_game_client { int unused; };
-struct ui_widget_definition { short type; long child_count; };
+struct ui_widget_definition { short type; int32_t child_count; };
 
 static struct network_game_client client;
 static struct network_advertised_game games[MAXIMUM_NETWORK_ADVERTISED_GAMES];
 static struct ui_widget_definition list_definition = { _ui_widget_type_column_list, 9 };
 static struct ui_widget_definition description_definition = { 0, 5 };
-static long direct_ip_list = NONE;
-static unsigned long now = 5000;
+static int32_t direct_ip_list = NONE;
+static uint32_t now = 5000;
 
 enum { LIST_TAG = 7, DESCRIPTION_TAG = 8 };
 
@@ -45,20 +45,20 @@ static boolean network_game_client_advertised_game_is_valid(struct network_adver
 {
 	return game->valid;
 }
-static struct ui_widget_definition *ui_widget_definition_get(long tag)
+static struct ui_widget_definition *ui_widget_definition_get(int32_t tag)
 {
 	return tag == LIST_TAG ? &list_definition : &description_definition;
 }
-static long pc_menus_direct_ip_list(void) { return direct_ip_list; }
-static unsigned long system_milliseconds(void) { return now; }
-static void *ui_widget_realloc(void *pointer, long size, char const *file, long line)
+static int32_t pc_menus_direct_ip_list(void) { return direct_ip_list; }
+static uint32_t system_milliseconds(void) { return now; }
+static void *ui_widget_realloc(void *pointer, int32_t size, char const *file, int32_t line)
 {
 	(void)file;
 	(void)line;
 	return realloc(pointer, (size_t)size * sizeof(wchar_t));
 }
-static void ustrncpy(wchar_t *to, wchar_t const *from, long count) { wcsncpy(to, from, (size_t)count); }
-static int usnprintf(wchar_t *buffer, long count, wchar_t const *format, ...)
+static void ustrncpy(wchar_t *to, wchar_t const *from, int32_t count) { wcsncpy(to, from, (size_t)count); }
+static int usnprintf(wchar_t *buffer, int32_t count, wchar_t const *format, ...)
 {
 	va_list arguments;
 	int result;
@@ -68,8 +68,8 @@ static int usnprintf(wchar_t *buffer, long count, wchar_t const *format, ...)
 	va_end(arguments);
 	return result;
 }
-static long tag_loaded(long group, char const *name) { (void)group; (void)name; return NONE; }
-static wchar_t const *unicode_string_list_get_string(long tag, short index) { (void)tag; (void)index; return L"Closed"; }
+static int32_t tag_loaded(int32_t group, char const *name) { (void)group; (void)name; return NONE; }
+static wchar_t const *unicode_string_list_get_string(int32_t tag, short index) { (void)tag; (void)index; return L"Closed"; }
 
 #include "under_test.inc"
 

@@ -65,7 +65,7 @@ enum
 
 static boolean path_smoothing_edge_valid(
 	struct collision_bsp const *bsp,
-	long edge_index);
+	int32_t edge_index);
 
 /* ---------- globals */
 
@@ -82,7 +82,7 @@ static boolean warned_about_collision_edge;
 vertices that are the bsp's (reported once if not; the retail ones all are) */
 static boolean path_smoothing_edge_valid(
 	struct collision_bsp const *bsp,
-	long edge_index)
+	int32_t edge_index)
 {
 	struct collision_edge const *edge;
 
@@ -98,7 +98,7 @@ static boolean path_smoothing_edge_valid(
 
 	if (!warned_about_collision_edge)
 	{
-		error(_error_silent, "collision edge #%ld or its vertices are not the bsp's", edge_index);
+		error(_error_silent, "collision edge #%d or its vertices are not the bsp's", edge_index);
 		warned_about_collision_edge = TRUE;
 	}
 
@@ -107,10 +107,10 @@ static boolean path_smoothing_edge_valid(
 
 static boolean surface_is_walkable(
 	byte const *pathfinding_surfaces,
-	long pathfinding_surface_count,
+	int32_t pathfinding_surface_count,
 	struct collision_bsp const *bsp,
 	byte const *breakable_surface_flags,
-	long surface_index,
+	int32_t surface_index,
 	boolean ignore_broken_surfaces)
 {
 	byte pathfinding_surface_flags;
@@ -138,7 +138,7 @@ static boolean surface_is_walkable(
 	{
 		if (!warned_about_pathfinding_surface_index)
 		{
-			error(_error_silent, "pathfinding surface #%ld is not one of the bsp's %ld",
+			error(_error_silent, "pathfinding surface #%d is not one of the bsp's %d",
 				surface_index,
 				pathfinding_surface_count);
 			warned_about_pathfinding_surface_index = TRUE;
@@ -160,7 +160,7 @@ static boolean surface_is_walkable(
 		match_assert(__FILE__, __LINE__, TEST_FLAG(collision_surface->flags, _collision_surface_breakable_bit));
 		breakable_surface_index = collision_surface->breakable_surface_index;
 		walkable = BIT_VECTOR_TEST_FLAG(
-			(long const *)breakable_surface_flags,
+			(int32_t const *)breakable_surface_flags,
 			breakable_surface_index);
 	}
 
@@ -347,7 +347,7 @@ static boolean find_turning_point(
 	struct structure_bsp const *structure,
 	real_point2d const *point,
 	real radius,
-	long first_edge_index,
+	int32_t first_edge_index,
 	boolean clockwise,
 	boolean ignore_broken_surfaces,
 	real_point2d *result)
@@ -367,18 +367,18 @@ static boolean find_turning_point(
 	real_vector2d vertex_to_negative;
 	boolean side_flag;
 	boolean valid;
-	long side_test;
-	long xor_flag;
+	int32_t side_test;
+	int32_t xor_flag;
 	boolean matches_end;
-	long edge_index;
+	int32_t edge_index;
 	boolean refined_side;
-	long starting_vertex_index;
-	long loop_reference_vertex_index;
-	long next_vertex_index;
-	long chain_start_edge_index;
-	long candidate_surface_index;
-	long boundary_step_count;
-	long fan_step_count;
+	int32_t starting_vertex_index;
+	int32_t loop_reference_vertex_index;
+	int32_t next_vertex_index;
+	int32_t chain_start_edge_index;
+	int32_t candidate_surface_index;
+	int32_t boundary_step_count;
+	int32_t fan_step_count;
 
 	bsp = TAG_BLOCK_GET_ELEMENT(
 		&structure->collision_bsp,
@@ -540,11 +540,11 @@ void path_smooth(
 	boolean *steps_finish_path)
 {
 	real_point2d current_position;
-	long current_surface_index;
+	int32_t current_surface_index;
 	short smoothed_count;
 	short step_index;
 	short collision_step_index;
-	long collision_edge_index;
+	int32_t collision_edge_index;
 	boolean collision_active;
 	boolean found_clockwise;
 	boolean found_counterclockwise;

@@ -128,7 +128,7 @@ enum
 #ifndef HALO_64BIT
 struct transparent_geometry_group
 {
-	unsigned long geometry_flags;
+	uint32_t geometry_flags;
 	byte reserved04[0x8];
 	struct shader *shader;
 	short shader_permutation_index;
@@ -682,7 +682,7 @@ void rasterizer_water_draw(
 	union
 	{
 		real value;
-		unsigned long bits;
+		uint32_t bits;
 	} mipmap_lod_bias;
 
 	match_assert(

@@ -146,7 +146,7 @@ struct unit_placement
 	struct scenario_object_datum object;
 	struct scenario_object_permutation permutation;
 	real body_vitality;
-	unsigned long flags;
+	uint32_t flags;
 	byte unused[0x28];
 };
 
@@ -196,15 +196,15 @@ struct scenario_bsp_switch_trigger_volume
 /* cinematics.c */
 struct scenario_cutscene_title
 {
-	long flags;
+	int32_t flags;
 	char name[TAG_STRING_LENGTH+1];
-	long pad24;
+	int32_t pad24;
 	rectangle2d bounds;
 	short text_index;
 	word style;
 	word justification;
 	word pad36;
-	unsigned long text_flags;
+	uint32_t text_flags;
 	pixel32 foreground_color;
 	pixel32 shadow_color;
 	real fade_in_time;
@@ -225,7 +225,7 @@ struct scenario_conversation_participant
 	byte unknown0C[0x0C];
 	short dialogue_variants[MAXIMUM_DIALOGUE_VARIANTS_PER_CONVERSATION_PARTICIPANT];
 	char ai_index_name[32];
-	long runtime_ai_index;
+	int32_t runtime_ai_index;
 	byte unknown48[0x0C];
 };
 
@@ -242,7 +242,7 @@ struct scenario_conversation_line
 	short participant_index;
 	short address_type;
 	short address_participant_index;
-	long unknown08;
+	int32_t unknown08;
 	real delay_time;
 	byte unknown10[0x0C];
 	struct tag_reference dialogue[MAXIMUM_DIALOGUE_VARIANTS_PER_CONVERSATION_PARTICIPANT];
@@ -324,7 +324,7 @@ window and run them, as hs.c's tables) */
 #else
 #define HS_CHECKED_SYNTAX_NODES MAXIMUM_HS_SYNTAX_NODES_PER_SCENARIO
 #endif
-static unsigned long hs_nodes_reached[(HS_CHECKED_SYNTAX_NODES + 31) / 32];
+static uint32_t hs_nodes_reached[(HS_CHECKED_SYNTAX_NODES + 31) / 32];
 static short hs_nodes_to_walk[HS_CHECKED_SYNTAX_NODES];
 
 /* ---------- private code */
@@ -383,7 +383,7 @@ static boolean predicted_resource_check(
 	{
 		return TRUE;
 	}
-	tag_validate_correct(validation, "is %08lx's resource %d, which it does not have: none",
+	tag_validate_correct(validation, "is %08x's resource %d, which it does not have: none",
 		resource->tag_index, resource->resource_index);
 	resource->tag_index = NONE;
 
@@ -397,7 +397,7 @@ static boolean scenario_check_object_names(
 	void *base)
 {
 	struct scenario *scenario = base;
-	long name_index;
+	int32_t name_index;
 
 	for (name_index = 0; name_index < scenario->object_names.count; name_index++)
 	{
@@ -413,7 +413,7 @@ static boolean scenario_check_object_names(
 		{
 			continue;
 		}
-		tag_validate_correct(validation, "object name %ld is placement %d of type %d, which is not there: none",
+		tag_validate_correct(validation, "object name %d is placement %d of type %d, which is not there: none",
 			name_index, name->runtime_scenario_datum_index, name->runtime_object_type);
 		name->runtime_object_type = NONE;
 		name->runtime_scenario_datum_index = NONE;
@@ -426,7 +426,7 @@ static boolean scenario_check_object_names(
 datum_get) */
 static boolean hs_node_valid(
 	struct data_array const *nodes,
-	long index)
+	int32_t index)
 {
 	short absolute_index = (short)index;
 	short identifier = (short)(index >> 16);
@@ -443,7 +443,7 @@ static boolean hs_node_valid(
 next node): none, or a node no other link reaches */
 static boolean hs_node_link(
 	struct data_array const *nodes,
-	long index,
+	int32_t index,
 	boolean none_allowed)
 {
 	short absolute_index = (short)index;
@@ -474,14 +474,14 @@ static boolean scenario_check_scripts(
 	struct scenario *scenario = base;
 	struct data_array const *nodes = xbox_pointer(scenario->hs_syntax_data.address);
 	struct hs_syntax_node const *node_data;
-	long walk_count;
-	long index;
+	int32_t walk_count;
+	int32_t index;
 	char const *error = NULL;
 
 	/* (hs.c finds a header that is not its own damaged, and runs no
 	scripts) */
-	long syntax_size = HS_SYNTAX_DATA_SIZE;
-	long node_count = MAXIMUM_HS_SYNTAX_NODES_PER_SCENARIO;
+	int32_t syntax_size = HS_SYNTAX_DATA_SIZE;
+	int32_t node_count = MAXIMUM_HS_SYNTAX_NODES_PER_SCENARIO;
 
 #ifdef HS_CHECKED_OPENSAUCE_NODES
 	if (TEST_FLAG(tag_validate_layout_flags(validation), _tag_schema_layout_opensauce_bit))
@@ -537,14 +537,14 @@ static boolean scenario_check_scripts(
 	}
 	for (index = 0; index < scenario->hs_scripts.count && !error; index++)
 	{
-		long root = ((struct hs_script const *)xbox_pointer(scenario->hs_scripts.address))[index].root_expression_index;
+		int32_t root = ((struct hs_script const *)xbox_pointer(scenario->hs_scripts.address))[index].root_expression_index;
 
 		if (root != NONE)
 			hs_nodes_to_walk[walk_count++] = (short)root;
 	}
 	for (index = 0; index < scenario->hs_globals.count && !error; index++)
 	{
-		long root = ((struct hs_global const *)xbox_pointer(scenario->hs_globals.address))[index].initialization_expression_index;
+		int32_t root = ((struct hs_global const *)xbox_pointer(scenario->hs_globals.address))[index].initialization_expression_index;
 
 		if (root != NONE)
 			hs_nodes_to_walk[walk_count++] = (short)root;
@@ -583,7 +583,7 @@ static boolean scenario_check_scripts(
 	if (scenario->hs_string_constants.size > HS_STRING_CONSTANTS_CONSOLE_SIZE)
 	{
 		char *strings = xbox_pointer(scenario->hs_string_constants.address);
-		long end = scenario->hs_string_constants.size - HS_STRING_CONSTANTS_CONSOLE_SIZE - 1;
+		int32_t end = scenario->hs_string_constants.size - HS_STRING_CONSTANTS_CONSOLE_SIZE - 1;
 
 		if (strings[end])
 		{
@@ -597,8 +597,8 @@ static boolean scenario_check_scripts(
 
 /* the bytes an event of a recorded animation of version 4 has after its
 header (recorded_animation_playback.c's apply_funcs) */
-static long recorded_event_size(
-	long event_type)
+static int32_t recorded_event_size(
+	int32_t event_type)
 {
 	if (event_type < 2)
 		return 0;
@@ -616,8 +616,8 @@ static long recorded_event_size(
 
 /* the same, with its header, of versions 1 to 3
 (recorded_animation_playback_v1.c) */
-static long recorded_event_v1_size(
-	long event_type)
+static int32_t recorded_event_v1_size(
+	int32_t event_type)
 {
 	if (event_type < 2 || event_type == 7 || event_type == 8)
 		return 4;
@@ -637,8 +637,8 @@ static char const *recorded_animation_decode(
 	struct recorded_animation_definition const *animation)
 {
 	byte const *stream = xbox_pointer(animation->event_stream.address);
-	long size = animation->event_stream.size;
-	long offset;
+	int32_t size = animation->event_stream.size;
+	int32_t offset;
 	short version_index;
 
 	if (animation->version < 1 || animation->version > RECORDED_ANIMATION_VERSION)
@@ -655,7 +655,7 @@ static char const *recorded_animation_decode(
 
 	for (;;)
 	{
-		long event_type;
+		int32_t event_type;
 
 		if (animation->version == RECORDED_ANIMATION_VERSION)
 		{

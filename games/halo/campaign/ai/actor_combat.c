@@ -239,15 +239,15 @@ enum
 
 struct encounter_actor_iterator
 {
-	long encounter_index;
-	long index;
-	long next_index;
+	int32_t encounter_index;
+	int32_t index;
+	int32_t next_index;
 };
 
 struct actor_combat_vehicle_definition_view
 {
 	byte __unknown0[0x2F0];
-	unsigned long flags;
+	uint32_t flags;
 };
 
 typedef char actor_combat_vehicle_definition_flags_offset_assert[
@@ -256,28 +256,28 @@ typedef char actor_combat_vehicle_definition_flags_offset_assert[
 /* ---------- prototypes */
 
 static boolean actor_combat_enable_special_fire_situation(
-	long actor_index,
+	int32_t actor_index,
 	short special_fire_situation);
 static void actor_combat_get_firing_parameters(
-	long actor_index,
+	int32_t actor_index,
 	struct actor_variant_definition *firing_variant_definition,
 	struct actor_burst_geometry **burst_geometry_reference,
 	struct actor_firing_pattern **firing_pattern_reference);
 static void actor_start_pause(
-	long actor_index);
+	int32_t actor_index);
 static boolean actor_start_first_burst_delay(
-	long actor_index,
+	int32_t actor_index,
 	struct actor_variant_definition *firing_variant_definition);
 static boolean actor_combat_allow_special_fire_situation(
-	long actor_index,
+	int32_t actor_index,
 	short special_fire_situation);
 static void actor_start_burst(
-	long actor_index);
+	int32_t actor_index);
 static void actor_combat_find_nearby_target(
 	real_point3d *target_point,
 	real miss_distance);
 static void actor_get_weapon_vector(
-	long actor_index,
+	int32_t actor_index,
 	real_vector3d *weapon_vector);
 static struct projectile_definition *actor_get_grenade_definition(
 	short grenade_type_index);
@@ -294,10 +294,10 @@ static boolean actor_combat_build_grenade_trajectory(
 	real_vector3d *aim_velocity,
 	real *aim_gravity);
 static boolean actor_combat_reaim_grenade(
-	long actor_index,
+	int32_t actor_index,
 	real_point3d const *grenade_origin);
 static boolean actor_combat_retarget_grenade(
-	long actor_index,
+	int32_t actor_index,
 	real_point3d const *desired_grenade_target);
 
 /* ---------- globals */
@@ -305,7 +305,7 @@ static boolean actor_combat_retarget_grenade(
 /* ---------- public code */
 
 static boolean actor_combat_enable_special_fire_situation(
-	long actor_index,
+	int32_t actor_index,
 	short special_fire_situation)
 {
 	struct actor_datum *actor = actor_get(actor_index);
@@ -339,7 +339,7 @@ static boolean actor_combat_enable_special_fire_situation(
 }
 
 void actor_combat_fire_wildly(
-	long actor_index,
+	int32_t actor_index,
 	short fire_ticks)
 {
 	struct actor_datum *actor = actor_get(actor_index);
@@ -351,8 +351,8 @@ void actor_combat_fire_wildly(
 }
 
 void actor_combat_disable_bursts(
-	long actor_index,
-	long disable_timer)
+	int32_t actor_index,
+	int32_t disable_timer)
 {
 	struct actor_datum *actor = actor_get(actor_index);
 
@@ -363,7 +363,7 @@ void actor_combat_disable_bursts(
 }
 
 boolean actor_firing_blindly(
-	long actor_index)
+	int32_t actor_index)
 {
 	struct actor_datum *actor = actor_get(actor_index);
 
@@ -371,7 +371,7 @@ boolean actor_firing_blindly(
 }
 
 boolean actor_combat_currently_firing_burst(
-	long actor_index)
+	int32_t actor_index)
 {
 	struct actor_datum *actor = actor_get(actor_index);
 	boolean result = FALSE;
@@ -385,10 +385,10 @@ boolean actor_combat_currently_firing_burst(
 }
 
 struct weapon_definition *actor_get_weapon_definition(
-	long actor_index)
+	int32_t actor_index)
 {
 	struct weapon_definition *result = NULL;
-	long weapon_index = actor_get_weapon(actor_index);
+	int32_t weapon_index = actor_get_weapon(actor_index);
 
 	if (weapon_index != NONE)
 	{
@@ -400,11 +400,11 @@ struct weapon_definition *actor_get_weapon_definition(
 }
 
 static void actor_get_weapon_vector(
-	long actor_index,
+	int32_t actor_index,
 	real_vector3d *weapon_vector)
 {
 	struct actor_datum *actor = actor_get(actor_index);
-	long unit_index = actor->meta.unit_index;
+	int32_t unit_index = actor->meta.unit_index;
 	boolean have_vector = FALSE;
 
 	match_assert(
@@ -439,12 +439,12 @@ static void actor_get_weapon_vector(
 }
 
 struct actor_variant_definition *actor_combat_get_firing_variant_definition(
-	long actor_index)
+	int32_t actor_index)
 {
 	struct actor_datum *actor = actor_get(actor_index);
 	struct actor_variant_definition *firing_variant_definition =
 		actor_variant_definition_get(actor->meta.variant_definition_index);
-	long weapon_index = actor_get_weapon(actor_index);
+	int32_t weapon_index = actor_get_weapon(actor_index);
 
 	if (weapon_index != NONE)
 	{
@@ -464,7 +464,7 @@ struct actor_variant_definition *actor_combat_get_firing_variant_definition(
 }
 
 static void actor_combat_get_firing_parameters(
-	long actor_index,
+	int32_t actor_index,
 	struct actor_variant_definition *firing_variant_definition,
 	struct actor_burst_geometry **burst_geometry_reference,
 	struct actor_firing_pattern **firing_pattern_reference)
@@ -588,7 +588,7 @@ static void actor_combat_find_nearby_target(
 }
 
 static void actor_start_pause(
-	long actor_index)
+	int32_t actor_index)
 {
 	struct actor_datum *actor = actor_get(actor_index);
 	struct actor_burst_geometry *burst_geometry;
@@ -624,7 +624,7 @@ static void actor_start_pause(
 }
 
 static boolean actor_start_first_burst_delay(
-	long actor_index,
+	int32_t actor_index,
 	struct actor_variant_definition *firing_variant_definition)
 {
 	struct actor_datum *actor = actor_get(actor_index);
@@ -659,7 +659,7 @@ static boolean actor_start_first_burst_delay(
 }
 
 static boolean actor_combat_reaim_grenade(
-	long actor_index,
+	int32_t actor_index,
 	real_point3d const *grenade_origin)
 {
 	struct actor_datum *actor = actor_get(actor_index);
@@ -810,10 +810,10 @@ static boolean actor_combat_build_grenade_trajectory(
 }
 
 boolean actor_combat_find_grenade_target(
-	long actor_index,
+	int32_t actor_index,
 	real_point3d *grenade_target,
-	long *grenade_target_prop_index,
-	long *grenade_ignore_object_index)
+	int32_t *grenade_target_prop_index,
+	int32_t *grenade_ignore_object_index)
 {
 	struct actor_datum *actor = actor_get(actor_index);
 	struct actor_variant_definition *variant_definition =
@@ -849,7 +849,7 @@ boolean actor_combat_find_grenade_target(
 }
 
 boolean actor_combat_check_collateral_damage(
-	long actor_index,
+	int32_t actor_index,
 	real enemy_radius,
 	real collateral_damage_radius,
 	real_point3d const *test_point,
@@ -859,7 +859,7 @@ boolean actor_combat_check_collateral_damage(
 	boolean result;
 	short threats;
 	short counted_actor_count;
-	long counted_actor_indices[MAXIMUM_COLLATERAL_DAMAGE_ACTORS];
+	int32_t counted_actor_indices[MAXIMUM_COLLATERAL_DAMAGE_ACTORS];
 
 	/* Preserve the original tag validation before iterating combat state. */
 	actor_variant_definition_get(actor->meta.variant_definition_index);
@@ -1004,11 +1004,11 @@ boolean actor_combat_check_collateral_damage(
 }
 
 boolean actor_combat_plan_grenade_trajectory(
-	long actor_index,
+	int32_t actor_index,
 	short trajectory_type,
 	real_point3d const *grenade_target,
-	long grenade_target_prop_index,
-	long grenade_ignore_object_index)
+	int32_t grenade_target_prop_index,
+	int32_t grenade_ignore_object_index)
 {
 	struct actor_datum *actor = actor_get(actor_index);
 	struct actor_variant_definition *variant_definition =
@@ -1056,7 +1056,7 @@ boolean actor_combat_plan_grenade_trajectory(
 }
 
 static boolean actor_combat_allow_special_fire_situation(
-	long actor_index,
+	int32_t actor_index,
 	short special_fire_situation)
 {
 	struct actor_datum *actor = actor_get(actor_index);
@@ -1097,14 +1097,14 @@ static boolean actor_combat_allow_special_fire_situation(
 	return result;
 }
 
-long actor_aim_projectile(
-	long actor_index,
+int32_t actor_aim_projectile(
+	int32_t actor_index,
 	real_point3d const *origin,
 	real_vector3d *vector,
 	real *error_reference)
 {
 	struct actor_datum *actor = actor_get(actor_index);
-	long target_unit_index = NONE;
+	int32_t target_unit_index = NONE;
 
 	if (actor->control.fire_state == _actor_fire_state_bursting)
 	{
@@ -1201,7 +1201,7 @@ long actor_aim_projectile(
 }
 
 static void actor_start_burst(
-	long actor_index)
+	int32_t actor_index)
 {
 	struct actor_datum *actor = actor_get(actor_index);
 	struct actor_variant_definition *firing_variant_definition =
@@ -1305,7 +1305,7 @@ static void actor_start_burst(
 	}
 	else if (firing_variant_definition->ranged_combat.damage_per_second > 0.0f)
 	{
-		long weapon_index = actor_get_weapon(actor_index);
+		int32_t weapon_index = actor_get_weapon(actor_index);
 
 		if (weapon_index != NONE)
 		{
@@ -1480,7 +1480,7 @@ static void actor_start_burst(
 	if (actor->state.combat_status >= _actor_combat_status_visible)
 	{
 		boolean traitor = FALSE;
-		long cause_unit_index = NONE;
+		int32_t cause_unit_index = NONE;
 		short communication_type;
 
 		if (actor->control.current_fire_target_type == _actor_fire_target_prop)
@@ -1524,7 +1524,7 @@ static void actor_start_burst(
 }
 
 static boolean actor_combat_retarget_grenade(
-	long actor_index,
+	int32_t actor_index,
 	real_point3d const *desired_grenade_target)
 {
 	struct actor_datum *actor = actor_get(actor_index);
@@ -1546,13 +1546,13 @@ static boolean actor_combat_retarget_grenade(
 	return result;
 }
 
-long actor_aim_grenade(
-	long actor_index,
+int32_t actor_aim_grenade(
+	int32_t actor_index,
 	real_point3d const *origin,
 	real_vector3d *vector)
 {
 	struct actor_datum *actor = actor_get(actor_index);
-	long target_unit_index = NONE;
+	int32_t target_unit_index = NONE;
 	real_vector3d aim_vector;
 
 	if (actor->control.grenade_current_prop_index != NONE)
@@ -1629,7 +1629,7 @@ long actor_aim_grenade(
 /* ---------- private code */
 
 void actor_combat_update(
-	long actor_index)
+	int32_t actor_index)
 {
 	struct actor_datum *actor = actor_get(actor_index);
 	struct actor_definition *actor_definition =
@@ -1641,7 +1641,7 @@ void actor_combat_update(
 	struct weapon_definition *weapon_definition = actor_get_weapon_definition(actor_index);
 	struct unit_datum *unit = unit_get(actor->meta.unit_index);
 	boolean hold_burst_start = FALSE;
-	long weapon_index = actor_get_weapon(actor_index);
+	int32_t weapon_index = actor_get_weapon(actor_index);
 	struct actor_debug_info *actor_debug_info =
 		ACTOR_DEBUG_INFO_GET(actor_index);
 	short firing_decision = NONE;
@@ -1847,7 +1847,7 @@ void actor_combat_update(
 			if (actor->control.current_fire_target_type == _actor_fire_target_prop)
 			{
 				struct prop_datum *prop = prop_get(actor->control.current_fire_target_prop_index);
-				unsigned long const *combined_pvs;
+				uint32_t const *combined_pvs;
 
 				actor->control.current_fire_target_range = prop->distance;
 				actor->control.current_fire_target_position = prop->center_of_mass;
@@ -2150,10 +2150,10 @@ void actor_combat_update(
 		}
 		else if (actor->control.fire_state == _actor_fire_state_bursting)
 		{
-			long ignore_unit_index = NONE;
+			int32_t ignore_unit_index = NONE;
 			real_point3d origin;
 			real_vector3d fire_vector;
-			long blocking_prop_index;
+			int32_t blocking_prop_index;
 			boolean linear;
 			boolean aiming_success;
 
@@ -2351,7 +2351,7 @@ void actor_combat_update(
 				if (actor->control.blocked_communication_timer >= 45 &&
 					actor->target.target_type >= _actor_target_acknowledged_enemy)
 				{
-					long cause_unit_index = NONE;
+					int32_t cause_unit_index = NONE;
 
 					if (blocking_prop_index != NONE)
 					{

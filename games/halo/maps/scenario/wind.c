@@ -78,14 +78,14 @@ struct structure_weather_palette_entry
 	word pad30;
 	short runtime_particle_system_global_function_index;
 	char particle_system_global_function_name[32];
-	long particle_system_unused[11];
+	int32_t particle_system_unused[11];
 	struct tag_reference wind;
 	real_vector3d wind_direction;
 	real wind_magnitude;
 	word padA0;
 	short wind_global_function_index;
 	char wind_global_function_name[32];
-	long wind_unused[11];
+	int32_t wind_unused[11];
 };
 
 typedef char structure_weather_palette_entry_size_assert[
@@ -122,13 +122,13 @@ struct
 	real_vector3d variance[3][64];
 	short count;
 	struct wind_state wind_states[32];
-	long time;
+	int32_t time;
 } wind_globals;
 
 typedef char wind_globals_size_assert[
 	sizeof(wind_globals) == 0xD0C ? 1 : -1];
 
-long global_environment_index = NONE;
+int32_t global_environment_index = NONE;
 
 /* ---------- public code */
 
@@ -155,8 +155,8 @@ static void wind_variance_get(
 {
 	real const axis_scale[3] = { 0.1f, 0.2f, 0.07f };
 	real magnitude = maximum_magnitude * (1.f / 3.f);
-	long axis_index;
-	long axes_remaining = 3;
+	int32_t axis_index;
+	int32_t axes_remaining = 3;
 
 	*wind = *global_zero_vector3d;
 	axis_index = 0;
@@ -165,9 +165,9 @@ static void wind_variance_get(
 		union
 		{
 			real value;
-			long bits;
+			int32_t bits;
 		} sample_key;
-		long sample_index;
+		int32_t sample_index;
 
 		sample_key.value =
 			((axis_scale[axis_index] * wind_globals.time * local_variation_rate)
@@ -207,7 +207,7 @@ void wind_update(
 	weather_palette_index = 0;
 	weather_palette_block = &structure_bsp->weather_palette;
 	/* port: no more entries than there are wind states (a map's count) */
-	weather_palette_count = (short)MIN(weather_palette_block->count, (long)NUMBEROF(wind_globals.wind_states));
+	weather_palette_count = (short)MIN(weather_palette_block->count, (int32_t)NUMBEROF(wind_globals.wind_states));
 
 	for (;
 		weather_palette_index < weather_palette_count;
@@ -284,7 +284,7 @@ void wind_update(
 void scenario_get_current_from_weather_palette(
 	real_point3d const *position,
 	real_vector3d *current,
-	long flags,
+	int32_t flags,
 	short weather_palette_index)
 {
 	struct wind_state *state;
@@ -480,7 +480,7 @@ static boolean current_clusters_ready(
 		if (TEST_FLAG((word)fog_reference, 15))
 		{
 			struct structure_fog_plane *fog_plane;
-			long fog_index;
+			int32_t fog_index;
 
 			if ((fog_reference & SHORT_MAX) >= structure_bsp->fog_planes.count)
 			{
@@ -523,7 +523,7 @@ boolean scenario_get_current(
 	struct location const *location,
 	real_point3d const *position,
 	real_vector3d *current,
-	long flags)
+	int32_t flags)
 {
 	boolean in_water = FALSE;
 	short weather_palette_index = NONE;
@@ -637,7 +637,7 @@ void scenario_get_wind(
 	struct location const *location,
 	real_point3d const *position,
 	real_vector3d *current,
-	long flags)
+	int32_t flags)
 {
 	scenario_get_current(
 		location,
@@ -652,7 +652,7 @@ void scenario_get_water_current(
 	struct location const *location,
 	real_point3d const *position,
 	real_vector3d *current,
-	long flags)
+	int32_t flags)
 {
 	scenario_get_current(
 		location,

@@ -6,6 +6,7 @@ header included in hcex build.
 
 #ifndef __DRAW_STRING_H
 #define __DRAW_STRING_H
+#include <stdint.h>
 #pragma once
 
 /* ---------- constants */
@@ -55,18 +56,18 @@ void draw_string_set_color(
 void draw_string_get_color(
 	real_argb_color *color);
 void draw_string_set_font(
-	long font_index);
-long draw_string_get_font(
+	int32_t font_index);
+int32_t draw_string_get_font(
 	void);
 void draw_string_set_format(
 	short style,
 	short justification,
-	unsigned long flags);
+	uint32_t flags);
 void draw_string_set_draw_mode(
-	long font_index,
+	int32_t font_index,
 	short style,
 	short justification,
-	unsigned long flags,
+	uint32_t flags,
 	real_argb_color const *color);
 void draw_string_set_highlight(
 	short start,

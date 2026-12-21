@@ -17,8 +17,8 @@ enum { _network_game_server_state_pregame = 0 };
 
 #include "config.inc"
 
-struct network_game_server_client_machine { long machine_index; unsigned long flags; };
-struct network_game_map { char name[NETWORK_GAME_MAP_NAME_LENGTH]; long version; };
+struct network_game_server_client_machine { int32_t machine_index; uint32_t flags; };
+struct network_game_map { char name[NETWORK_GAME_MAP_NAME_LENGTH]; int32_t version; };
 struct network_game { struct network_game_map map; };
 struct network_game_server
 {
@@ -30,7 +30,7 @@ struct network_game_server
 /* the maps this machine has */
 static const char *installed[8];
 static int skips_logged, refusals_logged, sends;
-static unsigned long now_milliseconds = 1000;
+static uint32_t now_milliseconds = 1000;
 static char host_map[128];
 
 static boolean cache_files_map_installed(const char *map_name)
@@ -44,8 +44,8 @@ static boolean cache_files_map_installed(const char *map_name)
 	}
 	return FALSE;
 }
-static unsigned long system_milliseconds(void) { return now_milliseconds; }
-static unsigned long cache_files_map_choose(char *map_name, long size) { (void)map_name; (void)size; return 0; }
+static uint32_t system_milliseconds(void) { return now_milliseconds; }
+static uint32_t cache_files_map_choose(char *map_name, int32_t size) { (void)map_name; (void)size; return 0; }
 static void main_set_multiplayer_map_name(const char *map_name) { snprintf(host_map, sizeof(host_map), "%s", map_name); }
 static void game_engine_override_map_name(const char *map_name) { (void)map_name; }
 static boolean network_game_server_send_game_data_pregame(struct network_game_server *server) { (void)server; sends++; return TRUE; }
@@ -68,13 +68,13 @@ static struct { char map_name[64]; short map_entry; short variant_index; } netwo
 #define DEDICATED_ENTRIES 4
 static struct
 {
-	long entry_count;
+	int32_t entry_count;
 	char maps[DEDICATED_ENTRIES][64];
 	char playlist[64];
 	boolean none_playable;
-	unsigned long none_playable_time;
+	uint32_t none_playable_time;
 } dedicated;
-static boolean map_playable_here(const char *map, char *reason, long size)
+static boolean map_playable_here(const char *map, char *reason, int32_t size)
 {
 	if (cache_files_map_installed(map))
 		return TRUE;

@@ -31,7 +31,7 @@ void mcc_menu_preview_clear(void)
     memset(previews,0,sizeof(previews)); next_preview=0;
 }
 
-short mcc_menu_preview_index(long tag, short frame)
+short mcc_menu_preview_index(int32_t tag, short frame)
 {
     if (frame < MCC_MAPS_FIRST_DISPLAY_INDEX || frame >= MCC_MAPS_FIRST_DISPLAY_INDEX+MCC_MAPS_MAXIMUM || tag == NONE) return NONE;
     return !strcmp(tag_get_name(tag),"ui\\shell\\bitmaps\\mp_map_grafix") ? frame-MCC_MAPS_FIRST_DISPLAY_INDEX : NONE;

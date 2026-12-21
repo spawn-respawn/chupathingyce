@@ -20,6 +20,7 @@ SOURCE = read("games/halo/ui/native/invite_prompt.c")
 STATE = SOURCE[SOURCE.index("static struct\n{"):SOURCE.index("} invite_prompt;") + len("} invite_prompt;")]
 
 HARNESS = r"""
+#include <stdint.h>
 #include <stdio.h>
 #include <string.h>
 typedef int boolean;
@@ -37,11 +38,11 @@ static void invite_code(char const *text, char *code, int size) { snprintf(code,
 static int platform_take_clipboard_invite(char *text, int size) { (void)text; (void)size; return 0; }
 static int p2p_locked_invite_waiting(void) { return 0; }
 static void password_close(void) {}
-static int browser_screen_invite_game(char const *a, char *b, long c, char *d, long e)
+static int browser_screen_invite_game(char const *a, char *b, int32_t c, char *d, int32_t e)
 { (void)a; (void)b; (void)c; (void)d; (void)e; return 0; }
 static boolean invite_declined(char const *text) { (void)text; return FALSE; }
 static void invite_declined_add(char const *text) { (void)text; }
-static unsigned long system_milliseconds(void) { return 0; }
+static uint32_t system_milliseconds(void) { return 0; }
 static void event_manager_flush(void) {}
 struct key_stroke { int key_code; char ascii_code; };
 static int input_get_key(struct key_stroke *key) { (void)key; return 0; }

@@ -1,6 +1,7 @@
 /* MCC session identity is independent of a client's installation folder. */
 #ifndef MCC_IDENTITY_H
 #define MCC_IDENTITY_H
+#include <stdint.h>
 #ifndef HALO_MCC
 #include "halo_port_features.h" /* HALO_MCC */
 #endif
@@ -15,7 +16,7 @@ int mcc_identity_host_ready(char const *map);
 void mcc_identity_host_clear(void);
 /* port: (network_server_message_handler.c) the host's MCC bytes of a 43-layout
 settings record, over a fragment of it */
-void mcc_identity_host_overlay(char const *map, long record_size, long name_offset, long offset, long length,
+void mcc_identity_host_overlay(char const *map, int32_t record_size, int32_t name_offset, int32_t offset, int32_t length,
     unsigned char *data);
 /* port: (network_distributed.c) the host's identity as OpenCE's admission
 hold carries it (196 bytes: the 128-byte map name field with its Workshop
@@ -23,7 +24,7 @@ tail, the content and metadata digests, the checksum left zero): 0 while
 this host has no MCC identity */
 int mcc_identity_host_admission(unsigned char identity[196]);
 /* port: (network_client_message_handler.c) a settings record received whole */
-void mcc_identity_wire_record(unsigned char const *record, long size, int recognized);
+void mcc_identity_wire_record(unsigned char const *record, int32_t size, int recognized);
 int mcc_identity_accept(struct network_game const *game);
 void mcc_identity_disconnect(void);
 char const *mcc_identity_local_name(char const *name);
@@ -33,7 +34,7 @@ int mcc_identity_loaded(char const *name, struct mcc_runtime *runtime);
 this machine's base resource sets in turn: 1 and the sets chosen, 0 for no
 match, -1 if it can't be read (reason says why) */
 int mcc_content_match(char const *name, unsigned char const digest[32], char paths[2][128],
-    char *reason, unsigned long reason_size);
+    char *reason, uint32_t reason_size);
 /* the joined game's chosen base resource sets for name's map: 0 for the
 loader's own choice */
 int mcc_identity_resources(char const *name, char paths[2][128]);

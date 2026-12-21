@@ -6,6 +6,7 @@ header included in hcex build.
 
 #ifndef __RANDOM_NUMBERS_H
 #define __RANDOM_NUMBERS_H
+#include <stdint.h>
 #pragma once
 
 #include "bungie_net/common/64bit_math.h"
@@ -22,7 +23,7 @@ header included in hcex build.
 
 /* ---------- public code */
 
-long randomrange(long min, long max);
+int32_t randomrange(int32_t min, int32_t max);
 void randomrange64(
 	struct qword_value const *min,
 	struct qword_value const *max,

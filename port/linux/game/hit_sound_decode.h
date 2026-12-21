@@ -14,6 +14,7 @@ checked.
 
 #ifndef HIT_SOUND_DECODE_H
 #define HIT_SOUND_DECODE_H
+#include <stdint.h>
 
 #include "../../../engine/audio/ima_adpcm.h"
 
@@ -59,14 +60,14 @@ struct hit_sound_samples
 	int compression;
 	int channels;
 	int rate;
-	unsigned long offset;
-	unsigned long size;
+	uint32_t offset;
+	uint32_t size;
 };
 
-static inline unsigned long hit_sound_u32(const unsigned char *at)
+static inline uint32_t hit_sound_u32(const unsigned char *at)
 {
-	return (unsigned long)at[0] | ((unsigned long)at[1] << 8) | ((unsigned long)at[2] << 16) |
-		((unsigned long)at[3] << 24);
+	return (uint32_t)at[0] | ((uint32_t)at[1] << 8) | ((uint32_t)at[2] << 16) |
+		((uint32_t)at[3] << 24);
 }
 
 static inline int hit_sound_u16(const unsigned char *at)
@@ -93,10 +94,10 @@ static inline int hit_sound_ting_path(const char *path)
 
 /* a Custom Edition sound resource's first permutation's samples (offset:
 in sounds.map): 0 if the resource is not a sound this reads */
-static inline int hit_sound_ce_samples(const unsigned char *resource, unsigned long size,
+static inline int hit_sound_ce_samples(const unsigned char *resource, uint32_t size,
 	struct hit_sound_samples *samples)
 {
-	unsigned long ranges, permutations, first;
+	uint32_t ranges, permutations, first;
 	const unsigned char *permutation;
 
 	memset(samples, 0, sizeof(*samples));
@@ -123,9 +124,9 @@ static inline int hit_sound_ce_samples(const unsigned char *resource, unsigned l
 }
 
 /* a WAV file's 16-bit PCM (one or two channels): 0 if it is not one */
-static inline int hit_sound_wav(const unsigned char *data, unsigned long size, struct hit_sound_samples *samples)
+static inline int hit_sound_wav(const unsigned char *data, uint32_t size, struct hit_sound_samples *samples)
 {
-	unsigned long at = 12;
+	uint32_t at = 12;
 	int have_format = 0;
 
 	memset(samples, 0, sizeof(*samples));
@@ -133,7 +134,7 @@ static inline int hit_sound_wav(const unsigned char *data, unsigned long size, s
 		return 0;
 	while (at + 8 <= size)
 	{
-		unsigned long length = hit_sound_u32(data + at + 4);
+		uint32_t length = hit_sound_u32(data + at + 4);
 		const unsigned char *chunk = data + at + 8;
 
 		/* (the data chunk may run past what was read of a long file: what
@@ -155,7 +156,7 @@ static inline int hit_sound_wav(const unsigned char *data, unsigned long size, s
 		{
 			if (length > size - at - 8)
 				length = size - at - 8;
-			if (!have_format || length < 2u * (unsigned long)samples->channels)
+			if (!have_format || length < 2u * (uint32_t)samples->channels)
 				return 0;
 			samples->compression = HIT_SOUND_COMPRESSION_NONE;
 			samples->offset = at + 8;
@@ -170,21 +171,21 @@ static inline int hit_sound_wav(const unsigned char *data, unsigned long size, s
 
 /* 16-bit PCM (little-endian, interleaved) or Xbox ADPCM made one channel,
 at most maximum frames into out: the frames made */
-static inline long hit_sound_mono(const unsigned char *data, unsigned long size, int compression, int channels,
-	short *out, long maximum)
+static inline int32_t hit_sound_mono(const unsigned char *data, uint32_t size, int compression, int channels,
+	short *out, int32_t maximum)
 {
-	long frames = 0;
+	int32_t frames = 0;
 
 	if (!data || !out || channels < 1 || channels > 2 || maximum <= 0)
 		return 0;
 	if (compression == HIT_SOUND_COMPRESSION_NONE)
 	{
-		unsigned long frame_bytes = 2u * (unsigned long)channels;
+		uint32_t frame_bytes = 2u * (uint32_t)channels;
 
-		for (; frames < maximum && ((unsigned long)frames + 1) * frame_bytes <= size; frames++)
+		for (; frames < maximum && ((uint32_t)frames + 1) * frame_bytes <= size; frames++)
 		{
-			const unsigned char *at = data + (unsigned long)frames * frame_bytes;
-			long sum = (short)hit_sound_u16(at);
+			const unsigned char *at = data + (uint32_t)frames * frame_bytes;
+			int32_t sum = (short)hit_sound_u16(at);
 
 			if (channels == 2)
 				sum = (sum + (short)hit_sound_u16(at + 2)) / 2;
@@ -217,9 +218,9 @@ static inline long hit_sound_mono(const unsigned char *data, unsigned long size,
 
 /* frames of one channel at rate brought to the mixer's (linear: a short
 tone), at most maximum: the frames made */
-static inline long hit_sound_resample(const short *in, long frames, int rate, short *out, long maximum)
+static inline int32_t hit_sound_resample(const short *in, int32_t frames, int rate, short *out, int32_t maximum)
 {
-	long made = 0;
+	int32_t made = 0;
 
 	if (!in || frames <= 0 || rate <= 0)
 		return 0;
@@ -227,9 +228,9 @@ static inline long hit_sound_resample(const short *in, long frames, int rate, sh
 	{
 		/* (where this output frame falls in the input, in 1/65536ths) */
 		unsigned long long position = (unsigned long long)made * (unsigned long long)rate * 65536u / HIT_SOUND_OUTPUT_RATE;
-		long index = (long)(position >> 16);
-		long fraction = (long)(position & 0xffff);
-		long next;
+		int32_t index = (int32_t)(position >> 16);
+		int32_t fraction = (int32_t)(position & 0xffff);
+		int32_t next;
 
 		if (index >= frames)
 			break;
@@ -250,7 +251,7 @@ at most maximum frames (HIT_SOUND_MAXIMUM_SOURCE_FRAMES holds any rate
 taken), its rate in *rate: the frames made, 0 if it is not one this takes.
 Only its start is decoded, so a long stream (or the start of one, as much
 of a file as was read) is as quick as a short one */
-static inline long hit_sound_ogg_mono(const unsigned char *data, unsigned long size, short *out, long maximum,
+static inline int32_t hit_sound_ogg_mono(const unsigned char *data, uint32_t size, short *out, int32_t maximum,
 	int *rate)
 {
 	short *head, *tail;

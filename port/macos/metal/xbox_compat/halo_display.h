@@ -1,13 +1,14 @@
 /* Physical render size, independent of the Xbox's 480-line layout space. */
 #ifndef HALO_DISPLAY_H
 #define HALO_DISPLAY_H
+#include <stdint.h>
 #include <math.h>
 
-struct halo_display_size { long width, height; };
+struct halo_display_size { int32_t width, height; };
 
 static inline struct halo_display_size halo_display_render_size(
-    long display_width, long display_height, long logical_width,
-    long requested_width, long requested_height, long maximum_dimension)
+    int32_t display_width, int32_t display_height, int32_t logical_width,
+    int32_t requested_width, int32_t requested_height, int32_t maximum_dimension)
 {
     struct halo_display_size size;
     double ratio, height;
@@ -25,8 +26,8 @@ static inline struct halo_display_size halo_display_render_size(
     if (requested_height > 0) height = fmin(height, fmax(240.0, (double)requested_height));
     if (maximum_dimension <= 0) maximum_dimension = 8192;
     height = fmin(height, fmin((double)maximum_dimension, maximum_dimension / ratio));
-    size.width = (long)floor(height * ratio + 0.5);
-    size.height = (long)floor(height + 0.5);
+    size.width = (int32_t)floor(height * ratio + 0.5);
+    size.height = (int32_t)floor(height + 0.5);
     if (size.width < 1) size.width = 1;
     if (size.height < 1) size.height = 1;
     return size;

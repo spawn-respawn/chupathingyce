@@ -1,5 +1,6 @@
 #ifndef MCC_PAUSE_H
 #define MCC_PAUSE_H
+#include <stdint.h>
 
 enum mcc_pause_layout {
     MCC_PAUSE_FULL,
@@ -29,33 +30,33 @@ enum mcc_pause_art_kind {
 /* Logical viewport sizes: 640x480, 640x240, 320x240. The art callback owns
  * and deduplicates its resources; highlights have normal/focused frames. */
 struct mcc_pause_assets {
-    long font[MCC_PAUSE_LAYOUT_COUNT];
-    long small_font[MCC_PAUSE_LAYOUT_COUNT];
-    long (*art)(short width, short height, enum mcc_pause_art_kind kind);
+    int32_t font[MCC_PAUSE_LAYOUT_COUNT];
+    int32_t small_font[MCC_PAUSE_LAYOUT_COUNT];
+    int32_t (*art)(short width, short height, enum mcc_pause_art_kind kind);
     boolean settings;
 };
 
 struct mcc_pause_tag {
-    long group;
-    long handle;
+    int32_t group;
+    int32_t handle;
     char const *name;
     void *data;
 };
 
 /* Builds independent, owned definitions. The caller appends these records
  * to a copied live tag table before selecting/opening any of the widgets. */
-boolean mcc_pause_build(long first_index, short first_salt, struct mcc_pause_assets const *assets);
-long mcc_pause_tag_count(void);
-struct mcc_pause_tag const *mcc_pause_tag_at(long ordinal);
-boolean mcc_pause_owns(long handle);
+boolean mcc_pause_build(int32_t first_index, short first_salt, struct mcc_pause_assets const *assets);
+int32_t mcc_pause_tag_count(void);
+struct mcc_pause_tag const *mcc_pause_tag_at(int32_t ordinal);
+boolean mcc_pause_owns(int32_t handle);
 /* Only these owned paragraph widgets need wrapping within their own bounds,
  * and on an MCC map, the objective's text box of the map's own pause screen. */
-boolean mcc_pause_text_wrap_needed(long handle);
-long mcc_pause_select(boolean campaign, boolean network, boolean host, boolean teams,
+boolean mcc_pause_text_wrap_needed(int32_t handle);
+int32_t mcc_pause_select(boolean campaign, boolean network, boolean host, boolean teams,
     short local_count, boolean first_player);
 /* Read-only layout adapters; callers gate the optional PC keyboard mode. */
-short mcc_pause_key_button(long parent, long child);
-short mcc_pause_key_offset(long parent, long child, short accept_width, short back_width);
+short mcc_pause_key_button(int32_t parent, int32_t child);
+short mcc_pause_key_offset(int32_t parent, int32_t child, short accept_width, short back_width);
 void mcc_pause_dispose(void);
 void mcc_pause_friendly_fire(boolean enabled);
 /* whether online co-op friendly fire is on (mcc_ui.c: network.coop_friendly_fire not "off") */

@@ -71,7 +71,7 @@ boolean network_game_server_send_game_settings_to_client_machine(
 	struct network_game_server *server,
 	struct network_game_server_client_machine *machine,
 	void const *game,
-	long game_size);
+	int32_t game_size);
 boolean network_game_server_game_is_valid(
 	struct network_game_server *server);
 boolean network_game_server_client_machine_is_joined_to_game(
@@ -115,7 +115,7 @@ void network_game_server_queue_player_for_addition(
 struct network_machine *network_game_server_get_client_machine(
 	struct network_game_server *server,
 	struct network_game_server_client_machine *client_machine,
-	long *machine_index);
+	int32_t *machine_index);
 struct network_connection *network_game_server_get_connection(
 	struct network_game_server *server);
 struct network_connection *network_game_server_get_client_connection(
@@ -125,10 +125,10 @@ struct network_connection *network_game_server_get_machine_connection(
 	struct network_machine *machine);
 struct network_game_server_client_machine *network_game_server_get_client_machine_at_index(
 	struct network_game_server *server,
-	long index);
+	int32_t index);
 struct network_game_server_client_machine *network_game_server_get_client_machine_at_address(
 	struct network_game_server *server,
-	unsigned long address);
+	uint32_t address);
 void network_game_server_note_datagram_port(
 	struct network_game_server *server,
 	struct network_game_server_client_machine *client_machine,

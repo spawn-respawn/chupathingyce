@@ -1,3 +1,4 @@
+#include <stdint.h>
 #include <stdio.h>
 #include <string.h>
 #define TRUE 1
@@ -12,20 +13,20 @@ enum {_director_perspective_first_person, third_person};
 struct object_marker {float x, y, z;};
 struct tag_block {int count;void *address;};
 struct object_attachment_definition {char marker_name[32];};
-struct weapon_datum {long definition_index;};
+struct weapon_datum {int32_t definition_index;};
 struct object_definition {struct {struct tag_block attachments;} object;};
 static struct weapon_datum weapon = {42};
 static struct object_attachment_definition attachment = {"spawn fire"};
 static struct object_definition definition = {{{1, &attachment}}};
 static int active = 1, exists = 1, local = 0, perspective, reads, queries, marker_exists = 1;
 static int mcc_cache_tags_loaded(void) {return active;}
-static struct weapon_datum *weapon_try_and_get(long index) {
+static struct weapon_datum *weapon_try_and_get(int32_t index) {
     ++reads;return exists && index == 123 ? &weapon : NULL;
 }
-static long first_person_weapon_get_local_index(long index) {(void)index;return local;}
+static int32_t first_person_weapon_get_local_index(int32_t index) {(void)index;return local;}
 static int director_get_perspective(short index) {(void)index;return perspective;}
-static struct object_definition *object_definition_get(long index) {(void)index;return &definition;}
-static short first_person_weapon_get_marker_by_name(long index, char const *name,
+static struct object_definition *object_definition_get(int32_t index) {(void)index;return &definition;}
+static short first_person_weapon_get_marker_by_name(int32_t index, char const *name,
     struct object_marker *markers, short maximum) {
     ++queries;
     if (index != 123 || strcmp(name,"spawn fire") || maximum <= 0 || !marker_exists) return 0;
@@ -35,8 +36,8 @@ static short first_person_weapon_get_marker_by_name(long index, char const *name
 /* IMPLEMENTATION */
 #define CHECK(v) do {if(!(v)){fprintf(stderr,"line %d\n",__LINE__);return 1;}} while(0)
 int main(int argc,char **argv) {
-    unsigned long fp=FLAG(_particle_system_type_nodraw_third_person_bit);
-    unsigned long world=FLAG(_particle_system_type_nodraw_first_person_bit);
+    uint32_t fp=FLAG(_particle_system_type_nodraw_third_person_bit);
+    uint32_t world=FLAG(_particle_system_type_nodraw_first_person_bit);
     struct object_marker markers[2]={{1,2,3},{4,5,6}};
     int viewer, flags;
     if(argc!=2)return 2;
@@ -53,7 +54,7 @@ int main(int argc,char **argv) {
     } else if(!strcmp(argv[1],"views")) {
         local=2;
         for(viewer=-1;viewer<4;viewer++)for(flags=0;flags<4;flags++) {
-            unsigned long mask=(flags&1 ? world:0)|(flags&2 ? fp:0);
+            uint32_t mask=(flags&1 ? world:0)|(flags&2 ? fp:0);
             CHECK(mcc_particle_system_visible(123,mask,(short)viewer)==
                 !(flags & (viewer==2 ? 1:2)));
         }
@@ -88,7 +89,7 @@ int main(int argc,char **argv) {
     } else if(!strcmp(argv[1],"legacy")) {
         active=0; /* Xbox and CE retain all native results without reading objects. */
         for(flags=0;flags<4;flags++) {
-            unsigned long mask=(flags&1 ? world:0)|(flags&2 ? fp:0);
+            uint32_t mask=(flags&1 ? world:0)|(flags&2 ? fp:0);
             CHECK(mcc_particle_system_markers(456,-1,mask,markers,1,2)==2);
             CHECK(mcc_particle_system_visible(456,mask,0));
         }

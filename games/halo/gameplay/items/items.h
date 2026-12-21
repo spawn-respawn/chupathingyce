@@ -6,6 +6,7 @@ header included in hcex build.
 
 #ifndef __ITEMS_H
 #define __ITEMS_H
+#include <stdint.h>
 #pragma once
 
 /* ---------- headers */
@@ -35,14 +36,14 @@ enum
 
 struct _item_datum
 {
-	unsigned long flags;
+	uint32_t flags;
 	short detonation_ticks;
 	short rested_surface_index;
 	short bsp_index;
 	short pad;
-	long ignore_object_index;
-	long last_owned_time;
-	long item_on_rest_object_index;
+	int32_t ignore_object_index;
+	int32_t last_owned_time;
+	int32_t item_on_rest_object_index;
 	real_point3d item_rest_object_offset;
 	real_vector3d rotation_axis;
 	real rotation_sine;
@@ -51,7 +52,7 @@ struct _item_datum
 
 struct item_datum
 {
-	long definition_index;
+	int32_t definition_index;
 	struct _object_datum object;
 	struct _item_datum item;
 };
@@ -67,23 +68,23 @@ void items_dispose_from_old_map(
 void items_dispose(
 	void);
 void item_delete(
-	long item_index);
+	int32_t item_index);
 boolean item_new(
-	long item_index);
+	int32_t item_index);
 boolean item_update(
-	long item_index);
+	int32_t item_index);
 boolean dangerous_items_near_player(
 	void);
 void item_in_unit_inventory(
-	long item_index,
-	long owner_unit_index);
+	int32_t item_index,
+	int32_t owner_unit_index);
 void item_get_position_even_if_in_inventory(
-	long item_index,
+	int32_t item_index,
 	real_point3d *position);
 void item_detonate(
-	long item_index);
+	int32_t item_index);
 void item_accelerate(
-	long item_index,
+	int32_t item_index,
 	real_vector3d const *acceleration,
 	boolean detonates_explosives);
 

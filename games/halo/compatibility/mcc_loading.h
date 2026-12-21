@@ -1,6 +1,7 @@
 /* Loading feedback is local presentation; it never advances game or network state. */
 #ifndef MCC_LOADING_H
 #define MCC_LOADING_H
+#include <stdint.h>
 
 enum mcc_loading_stage {
     MCC_LOADING_RESOURCES,
@@ -17,7 +18,7 @@ enum mcc_loading_stage {
 /* Returns ownership: only the caller that starts feedback may end it. */
 int mcc_loading_begin(char const *name);
 void mcc_loading_stage(enum mcc_loading_stage stage);
-void mcc_loading_update(enum mcc_loading_stage stage, unsigned long done, unsigned long total);
+void mcc_loading_update(enum mcc_loading_stage stage, uint32_t done, uint32_t total);
 void mcc_loading_pulse(void);
 void mcc_loading_end(int success);
 

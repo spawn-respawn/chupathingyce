@@ -5,45 +5,45 @@ typedef unsigned short word;
 enum { _object_dead_bit, _unit_record_damage_driver_seat_type = 0 };
 enum { _game_connection_local, _game_connection_network_server, _game_connection_network_client };
 enum { MAXIMUM_HIT_REPORTS_PER_TICK = 256 };
-struct object_fields { long owner_player_index; short type, owner_team_index; unsigned long damage_flags; };
+struct object_fields { int32_t owner_player_index; short type, owner_team_index; uint32_t damage_flags; };
 struct object_datum { struct object_fields object; };
 struct unit_datum
 {
 	struct object_fields object;
-	struct { long player_index, driver_object_index, gunner_object_index, killing_spree_last_time;
+	struct { int32_t player_index, driver_object_index, gunner_object_index, killing_spree_last_time;
 		short killing_spree_count; struct unit_attacker attackers[MAXIMUM_ATTACKERS_PER_UNIT]; } unit;
 };
-struct player_datum { short identifier, local_player_index; long unit_index; boolean quit_out_of_game;
-	struct { long machine_index; } network_player_data; };
-struct object_iterator { int absolute_index; unsigned long mask; };
+struct player_datum { short identifier, local_player_index; int32_t unit_index; boolean quit_out_of_game;
+	struct { int32_t machine_index; } network_player_data; };
+struct object_iterator { int absolute_index; uint32_t mask; };
 struct distributed_hit_report
 {
-	long object_index, host_time; struct damage_data damage;
+	int32_t object_index, host_time; struct damage_data damage;
 	real_point3d target_position; short node_index, region_index, material_index;
 	real_vector3d object_normal; boolean has_normal;
 };
 static struct data_array *player_data;
 static struct unit_datum objects[12];
-static long old_player, other_player;
+static int32_t old_player, other_player;
 static int ai_calls, ai_unit, connection, damage_report_count, material_calls;
 static boolean damage_dealing_report;
 static struct distributed_hit_report damage_reports[MAXIMUM_HIT_REPORTS_PER_TICK];
 
-static struct player_datum *player_try_and_get(long index)
+static struct player_datum *player_try_and_get(int32_t index)
 {
-	unsigned long slot = DATUM_INDEX_TO_ABSOLUTE_INDEX(index);
+	uint32_t slot = DATUM_INDEX_TO_ABSOLUTE_INDEX(index);
 	struct player_datum *player;
-	if (index == NONE || slot >= (unsigned long)player_data->maximum_count) return NULL;
+	if (index == NONE || slot >= (uint32_t)player_data->maximum_count) return NULL;
 	player = datum_get(player_data, index);
-	return player->identifier && (unsigned short)player->identifier == (unsigned long)index >> 16 ? player : NULL;
+	return player->identifier && (unsigned short)player->identifier == (uint32_t)index >> 16 ? player : NULL;
 }
-static struct player_datum *player_get(long index) { return player_try_and_get(index); }
-static struct unit_datum *unit_get(long index) { CHECK(index >= 0 && index < 12, "bad unit"); return &objects[index]; }
-static struct unit_datum *unit_try_and_get(long index)
+static struct player_datum *player_get(int32_t index) { return player_try_and_get(index); }
+static struct unit_datum *unit_get(int32_t index) { CHECK(index >= 0 && index < 12, "bad unit"); return &objects[index]; }
+static struct unit_datum *unit_try_and_get(int32_t index)
 {
 	return index >= 0 && index < 12 && TEST_FLAG(_object_mask_unit, objects[index].object.type) ? &objects[index] : NULL;
 }
-static void object_iterator_new(struct object_iterator *iterator, unsigned long mask, byte flags)
+static void object_iterator_new(struct object_iterator *iterator, uint32_t mask, byte flags)
 {
 	CHECK(!flags, "retirement must include inactive objects"); iterator->absolute_index = 0; iterator->mask = mask;
 }
@@ -56,32 +56,32 @@ static void *object_iterator_next(struct object_iterator *iterator)
 	}
 	return NULL;
 }
-static long game_time_get(void) { return 100; }
+static int32_t game_time_get(void) { return 100; }
 static boolean game_team_is_enemy(short a, short b) { return a != b; }
-static boolean ai_handle_killing_spree(long index, short count) { ai_calls++; ai_unit = index; return FALSE; }
+static boolean ai_handle_killing_spree(int32_t index, short count) { ai_calls++; ai_unit = index; return FALSE; }
 static int game_connection(void) { return connection; }
-static boolean distributed_player_is_local(long index)
+static boolean distributed_player_is_local(int32_t index)
 {
 	struct player_datum *player = player_try_and_get(index);
 	return player && player->local_player_index != NONE;
 }
-static long distributed_player_machine(short index) { return index == DATUM_INDEX_TO_ABSOLUTE_INDEX(old_player) ? 9 : NONE; }
-static long distributed_living_unit(struct player_datum *player) { return player ? player->unit_index : NONE; }
-static void *object_try_and_get_and_verify_type(long index, unsigned long mask) { return unit_try_and_get(index); }
-static boolean distributed_damage_is_recoil(struct damage_data const *damage, long index) { return FALSE; }
-static void damage_replay_player_effect(long index, struct damage_data *damage, real amount) { }
-static boolean network_objects_client_has(long index) { return TRUE; }
-static boolean static_target(long index) { return FALSE; }
+static int32_t distributed_player_machine(short index) { return index == DATUM_INDEX_TO_ABSOLUTE_INDEX(old_player) ? 9 : NONE; }
+static int32_t distributed_living_unit(struct player_datum *player) { return player ? player->unit_index : NONE; }
+static void *object_try_and_get_and_verify_type(int32_t index, uint32_t mask) { return unit_try_and_get(index); }
+static boolean distributed_damage_is_recoil(struct damage_data const *damage, int32_t index) { return FALSE; }
+static void damage_replay_player_effect(int32_t index, struct damage_data *damage, real amount) { }
+static boolean network_objects_client_has(int32_t index) { return TRUE; }
+static boolean static_target(int32_t index) { return FALSE; }
 static void distributed_damage_from_data(struct damage_data const *damage, struct damage_data *result) { *result = *damage; }
-static void object_get_origin(long index, real_point3d *point) { memset(point, 0, sizeof(*point)); }
-static long distributed_latest_host_time(void) { return 10; }
-static void distributed_damage_material(struct damage_data *damage, long index, short material) { material_calls++; }
-static void *object_try_and_get(long index) { return index >= 0 && index < 12 ? &objects[index] : NULL; }
+static void object_get_origin(int32_t index, real_point3d *point) { memset(point, 0, sizeof(*point)); }
+static int32_t distributed_latest_host_time(void) { return 10; }
+static void distributed_damage_material(struct damage_data *damage, int32_t index, short material) { material_calls++; }
+static void *object_try_and_get(int32_t index) { return index >= 0 && index < 12 ? &objects[index] : NULL; }
 /* (network_rules.h: this build's rules, every version's) */
 enum { NETWORK_RULES_STATIC_SHIELDS_VERSION = 34 };
-static boolean network_rules_of_version(long version) { return TRUE; }
-static boolean network_game_server_port_machine_is_virtual(long machine_index) { return FALSE; }
-static boolean network_game_server_machine_reports_static_damage(long machine_index) { return FALSE; }
+static boolean network_rules_of_version(int32_t version) { return TRUE; }
+static boolean network_game_server_port_machine_is_virtual(int32_t machine_index) { return FALSE; }
+static boolean network_game_server_machine_reports_static_damage(int32_t machine_index) { return FALSE; }
 #define csmemset memset
 #include "under_test.inc"
 
@@ -91,7 +91,7 @@ static void setup(int players)
 	player_data = game_state_data_new("players", 128, sizeof(struct player_datum));
 	for (i = 0; i < players; i++)
 	{
-		long index = datum_new(player_data);
+		int32_t index = datum_new(player_data);
 		struct player_datum *player = player_get(index);
 		player->unit_index = 1; player->local_player_index = NONE;
 		if (i == 1) old_player = index;
@@ -117,7 +117,7 @@ static void setup(int players)
 	connection = _game_connection_local; damage_dealing_report = FALSE;
 }
 static void release_world(void) { free(player_data->data); free(player_data); }
-static struct damage_data payload(long owner)
+static struct damage_data payload(int32_t owner)
 {
 	struct damage_data damage;
 	memset(&damage, 0x5a, sizeof(damage));
@@ -131,7 +131,7 @@ int main(int argc, char **argv)
 	for (players = 2; players <= 128; players++)
 	{
 		struct player_datum *owner; struct damage_data damage, expected;
-		long index; boolean stale = FALSE, notify = TRUE;
+		int32_t index; boolean stale = FALSE, notify = TRUE;
 		setup(players); owner = player_get(old_player);
 		CASE("retire")
 		{

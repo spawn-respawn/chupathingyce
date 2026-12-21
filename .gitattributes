@@ -1,2 +1,4 @@
 # Preserve the pinned upstream decoder byte-for-byte, including its whitespace.
 port/third_party/bcdec/bcdec.h -text -whitespace
+# Keep KCP's upstream CRLF while still checking for trailing spaces.
+port/third_party/kcp/ikcp.[ch] whitespace=cr-at-eol

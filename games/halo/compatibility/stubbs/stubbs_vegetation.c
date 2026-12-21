@@ -45,7 +45,7 @@ SPDX-License-Identifier: GPL-3.0-or-later
 #include "content_bytes.h"
 
 /* (cache_files.c) */
-boolean tag_index_is_group(long tag_index, long group_tag);
+boolean tag_index_is_group(int32_t tag_index, int32_t group_tag);
 
 #define VEGETATION_TAG 'vege'
 
@@ -71,8 +71,8 @@ enum
 
 static struct
 {
-	long scenery;
-	long vegetation;
+	int32_t scenery;
+	int32_t vegetation;
 } vegetated_definitions[MAXIMUM_VEGETATED_SCENERY_DEFINITIONS];
 static short vegetated_definition_count;
 
@@ -85,14 +85,14 @@ struct vegetation_instance
 
 static struct
 {
-	long object_index;
-	long model_index;
-	long first_instance;
-	long instance_count;
+	int32_t object_index;
+	int32_t model_index;
+	int32_t first_instance;
+	int32_t instance_count;
 } patches[MAXIMUM_PATCHES];
 static short patch_count;
 static struct vegetation_instance instances[MAXIMUM_INSTANCES];
-static long instance_count;
+static int32_t instance_count;
 static boolean logged;
 
 void stubbs_vegetation_reset(
@@ -105,8 +105,8 @@ void stubbs_vegetation_reset(
 }
 
 void stubbs_vegetation_note(
-	long scenery_index,
-	long vegetation_index)
+	int32_t scenery_index,
+	int32_t vegetation_index)
 {
 	if (vegetation_index == NONE || vegetated_definition_count >= MAXIMUM_VEGETATED_SCENERY_DEFINITIONS)
 		return;
@@ -115,8 +115,8 @@ void stubbs_vegetation_note(
 	vegetated_definition_count++;
 }
 
-static long vegetation_of_definition(
-	long definition_index)
+static int32_t vegetation_of_definition(
+	int32_t definition_index)
 {
 	short index;
 
@@ -146,16 +146,16 @@ static real vegetation_hash(
 /* the patch around a scenery: its instances placed on a grid over its
 bounding radius, each on the ground below it */
 static short vegetation_patch(
-	long object_index,
-	long vegetation_index)
+	int32_t object_index,
+	int32_t vegetation_index)
 {
 	struct object_datum *object = object_get(object_index);
 	byte const *vegetation;
 	real spacing_x, spacing_y, radius;
-	long model_index;
+	int32_t model_index;
 	short i, j, cells;
 	short ground_material;
-	long elsewhere = 0;
+	int32_t elsewhere = 0;
 	short patch;
 
 	for (patch = 0; patch < patch_count; patch++)
@@ -239,7 +239,7 @@ static short vegetation_patch(
 			patches[patch].instance_count++;
 		}
 	}
-	stubbs_mode_log("vegetation: %ld %s instances around %s (%ld on other ground left out)",
+	stubbs_mode_log("vegetation: %d %s instances around %s (%d on other ground left out)",
 		patches[patch].instance_count, tag_get_name(model_index), tag_get_name(object->definition_index), elsewhere);
 	return patch;
 }
@@ -259,12 +259,12 @@ void stubbs_vegetation_render(
 	object_iterator_new(&iterator, _object_mask_scenery, 0);
 	while ((object = (struct object_datum *)object_iterator_next(&iterator)) != NULL)
 	{
-		long vegetation_index = vegetation_of_definition(object->definition_index);
+		int32_t vegetation_index = vegetation_of_definition(object->definition_index);
 		struct render_lighting lighting;
 		struct render_model_effect model_effect;
 		struct model *model;
 		short patch, node_count, node;
-		long instance;
+		int32_t instance;
 		real model_radius;
 
 		if (vegetation_index == NONE)
@@ -358,7 +358,7 @@ void stubbs_vegetation_render(
 	if (!logged)
 	{
 		logged = TRUE;
-		stubbs_mode_log("vegetation: %d patches, %ld instances", patch_count, instance_count);
+		stubbs_mode_log("vegetation: %d patches, %d instances", patch_count, instance_count);
 	}
 }
 

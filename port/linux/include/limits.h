@@ -3,7 +3,7 @@ LIMITS.H
 
 Host <limits.h> with MSVC's 32-bit long, for the 64-bit build (HALO_64BIT).
 
-The game's long is 32 bits (tools/lp64_rewrite.py spells it int), so
+The game uses 32-bit fields for the original MSVC integers, so
 LONG_MAX and friends must be too: `node_index & LONG_MAX` strips a leaf flag
 only if LONG_MAX is 0x7fffffff. cseries.h defines LONG_MAX, LONG_MIN,
 CHAR_MAX and CHAR_MIN as enumerators, which a macro would break (whichever

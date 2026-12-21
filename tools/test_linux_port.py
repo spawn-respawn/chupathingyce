@@ -112,14 +112,17 @@ def test_xdk_headers_regroups_anonymous_members():
     ulong, int64 = 0x22, 0x13
     union = writer.render(writer.group(
         [member("LowPart", ulong, 0), member("HighPart", ulong, 4), member("QuadPart", int64, 0)], True), "", "u")
-    assert union == ["struct {", "    unsigned long LowPart;", "    unsigned long HighPart;", "};",
+    assert union == ["struct {", "    uint32_t LowPart;", "    uint32_t HighPart;", "};",
                      "__int64 QuadPart;"]
+    halves = xdk_headers.big_endian_halves("\n".join(union))
+    assert "#ifdef HALO_BIG_ENDIAN\n    uint32_t HighPart;\n    uint32_t LowPart;" in halves
+    assert writer.declaration(0x12, "value") == "int32_t value"
     structure = writer.render(writer.group(
         [member("Tag", ulong, 0), member("Low", ulong, 4), member("High", ulong, 8),
          member("Whole", int64, 4), member("After", ulong, 12)], False), "", "s")
-    assert structure == ["unsigned long Tag;", "union {", "    struct {", "        unsigned long Low;",
-                         "        unsigned long High;", "    };", "    __int64 Whole;", "};",
-                         "unsigned long After;"]
+    assert structure == ["uint32_t Tag;", "union {", "    struct {", "        uint32_t Low;",
+                         "        uint32_t High;", "    };", "    __int64 Whole;", "};",
+                         "uint32_t After;"]
 
 
 # ---------- weak reference link check

@@ -17,9 +17,7 @@ Edition maps (HALO_CUSTOM_EDITION).
 (build/server-windows64/chupathingyce-server.exe; server/windows/README.txt):
 the 64-bit units with the server's (tools/server_build.py's) in place of
 SDL's window, input and sound, a console program that links no SDL.
-Windows keeps `long` 32 bits wide on x64 (LLP64), as the Xbox's compiler
-did, so the sources need none of the LP64 builds' `long` rewrite
-(tools/lp64_build.py).
+Game integer widths are explicit on both LLP64 and LP64 hosts.
 """
 
 import hashlib
@@ -261,9 +259,6 @@ WINDOWS64 = WindowsTarget(
         "-Werror=pointer-integer-compare",
         # an undeclared function returns int, truncating a returned pointer
         "-Werror=implicit-function-declaration",
-        # (not -Werror=format, as the LP64 builds have: where they spell
-        # `long` int, a %d given a long is the same size here, and the
-        # sizes that differ between 32 and 64 bits are the same as theirs)
     ],
     platform_flags=[*PLATFORM_FLAGS, "-Werror=incompatible-pointer-types", *POINTER_TRUNCATION_ERRORS],
     win32_flags=[*WIN32_FLAGS, *POINTER_TRUNCATION_ERRORS],

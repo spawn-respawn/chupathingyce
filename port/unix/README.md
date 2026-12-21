@@ -10,7 +10,7 @@ project does not publish (`published` in `tools/unix64_build.py`) is built by
 hand and never updates itself (`configure.py` refuses `HALO_RELEASE_BUILD=1`
 there).
 
-The Xbox address space and the `long` rewrite are the 64-bit Linux build's
+The Xbox address space and fixed-width game types are the 64-bit Linux build's
 (`tools/lp64_build.py`). What differs is the host, and all of it is here and in
 `tools/unix64_build.py`; no file of `port/linux` is edited for it, but three
 hooks that name no host (`memory_watch.c` and `posix_crash.c`: the registers

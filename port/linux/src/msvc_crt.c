@@ -65,7 +65,7 @@ char *_strdup(const char *string)
 	return copy;
 }
 
-static char *unsigned_to_string(unsigned long value, char *string, int radix, int negative)
+static char *unsigned_to_string(uint32_t value, char *string, int radix, int negative)
 {
 	char digits[36];
 	int count = 0;
@@ -78,10 +78,10 @@ static char *unsigned_to_string(unsigned long value, char *string, int radix, in
 	}
 	do
 	{
-		int digit = (int)(value % (unsigned long)radix);
+		int digit = (int)(value % (uint32_t)radix);
 
 		digits[count++] = (char)(digit < 10 ? '0' + digit : 'a' + digit - 10);
-		value /= (unsigned long)radix;
+		value /= (uint32_t)radix;
 	} while (value);
 	if (negative)
 		*cursor++ = '-';
@@ -91,12 +91,12 @@ static char *unsigned_to_string(unsigned long value, char *string, int radix, in
 	return string;
 }
 
-char *_ltoa(long value, char *string, int radix)
+char *_ltoa(int32_t value, char *string, int radix)
 {
 	/* MSVC only treats values as signed in base 10 */
 	if (radix == 10 && value < 0)
-		return unsigned_to_string(0UL - (unsigned long)value, string, radix, 1);
-	return unsigned_to_string((unsigned long)value, string, radix, 0);
+		return unsigned_to_string(0UL - (uint32_t)value, string, radix, 1);
+	return unsigned_to_string((uint32_t)value, string, radix, 0);
 }
 
 char *_itoa(int value, char *string, int radix)
@@ -104,7 +104,7 @@ char *_itoa(int value, char *string, int radix)
 	return _ltoa(value, string, radix);
 }
 
-char *_ultoa(unsigned long value, char *string, int radix)
+char *_ultoa(uint32_t value, char *string, int radix)
 {
 	return unsigned_to_string(value, string, radix, 0);
 }
@@ -514,7 +514,7 @@ static void stat_from_information(const struct posix_file_information *informati
 	if (!(information->flags & _posix_file_is_read_only))
 		buffer->st_mode |= _S_IWRITE;
 	buffer->st_nlink = 1;
-	buffer->st_size = information->size_high ? LONG_MAX : (long)information->size_low;
+	buffer->st_size = information->size_high ? LONG_MAX : (int32_t)information->size_low;
 	buffer->st_atime = (time_t)information->access_seconds;
 	buffer->st_mtime = (time_t)information->modification_seconds;
 	buffer->st_ctime = (time_t)information->creation_seconds;
@@ -583,7 +583,7 @@ int _write(int handle, const void *buffer, unsigned int count)
 	return (int)write(handle, buffer, count);
 }
 
-long _lseek(int handle, long offset, int origin)
+int32_t _lseek(int handle, int32_t offset, int origin)
 {
-	return (long)lseek(handle, offset, origin);
+	return (int32_t)lseek(handle, offset, origin);
 }

@@ -1,12 +1,13 @@
 #ifndef MCC_PLAYER_H
 #define MCC_PLAYER_H
+#include <stdint.h>
 struct player_action;
 struct scenario_starting_profile;
 boolean mcc_player_choice_supported(short choice);
 boolean mcc_player_action_valid(struct player_action const *action);
-void mcc_player_profile_grenades(long unit, struct scenario_starting_profile const *profile, boolean reset);
-void mcc_player_postspawn_grenades(long unit, boolean disabled);
-void mcc_player_add_equipment(long unit_index, short profile_index, boolean reset);
+void mcc_player_profile_grenades(int32_t unit, struct scenario_starting_profile const *profile, boolean reset);
+void mcc_player_postspawn_grenades(int32_t unit, boolean disabled);
+void mcc_player_add_equipment(int32_t unit_index, short profile_index, boolean reset);
 #if defined(HALO_MCC) && !HALO_MCC
 /* no MCC maps in this build (HALO_MCC, halo_port_features.h): the hooks
 the shared code calls do nothing, their arguments unevaluated */

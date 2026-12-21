@@ -33,19 +33,19 @@ first permutation after a revert or a load. Halo mode never comes here
 
 struct stubbs_region_row
 {
-	long object_index;
+	int32_t object_index;
 	byte permutations[STUBBS_MAXIMUM_REGIONS_PER_OBJECT];
 };
 
 static struct stubbs_region_row stubbs_region_rows[HALO_PORT_MAXIMUM_OBJECTS_PER_MAP];
 
 static struct stubbs_region_row *stubbs_regions_row(
-	long object_index,
+	int32_t object_index,
 	struct object_datum **object_out)
 {
 	struct object_datum *object;
 	struct stubbs_region_row *row;
-	unsigned long absolute_index;
+	uint32_t absolute_index;
 
 	if (object_index == NONE || !stubbs_mode_active())
 		return NULL;
@@ -70,7 +70,7 @@ static struct stubbs_region_row *stubbs_regions_row(
 }
 
 byte *stubbs_regions_permutations(
-	long object_index)
+	int32_t object_index)
 {
 	struct stubbs_region_row *row = stubbs_regions_row(object_index, NULL);
 
@@ -78,7 +78,7 @@ byte *stubbs_regions_permutations(
 }
 
 void stubbs_regions_object_new(
-	long object_index)
+	int32_t object_index)
 {
 	struct stubbs_region_row *row = stubbs_regions_row(object_index, NULL);
 
@@ -91,7 +91,7 @@ void stubbs_regions_object_new(
 }
 
 void stubbs_regions_changed(
-	long object_index)
+	int32_t object_index)
 {
 	struct object_datum *object = NULL;
 	struct stubbs_region_row *row = stubbs_regions_row(object_index, &object);
@@ -106,7 +106,7 @@ void stubbs_regions_changed(
 void stubbs_regions_forget(
 	void)
 {
-	long index;
+	int32_t index;
 
 	if (!stubbs_mode_active())
 		return;

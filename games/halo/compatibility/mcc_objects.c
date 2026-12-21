@@ -32,7 +32,7 @@ void mcc_boat_controls_initialize(struct powered_mass_point_datum *state)
 /* Signed object functions can extrapolate an RGB change color. The caller
  * darkens and clamps the final color; the native interpolation helper asserts
  * too early, before that clamp. Keep the same arithmetic for this MCC case. */
-boolean mcc_object_color_extrapolate(union real_rgb_color *result, unsigned long flags,
+boolean mcc_object_color_extrapolate(union real_rgb_color *result, uint32_t flags,
     union real_rgb_color const *lower, union real_rgb_color const *upper, real fraction)
 {
     real inverse;

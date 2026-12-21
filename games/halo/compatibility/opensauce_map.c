@@ -91,13 +91,13 @@ enum
 /* a Custom Edition tag instance (cache_files.c's) */
 struct opensauce_tag_instance
 {
-	unsigned long group_tag;
-	unsigned long parent_group_tags[2];
-	unsigned long tag_index;
-	unsigned long name;
-	unsigned long address;
-	unsigned long indexed;
-	unsigned long pad;
+	uint32_t group_tag;
+	uint32_t parent_group_tags[2];
+	uint32_t tag_index;
+	uint32_t name;
+	uint32_t address;
+	uint32_t indexed;
+	uint32_t pad;
 };
 
 typedef char verify_opensauce_tag_instance_size[sizeof(struct opensauce_tag_instance) == 0x20 ? 1 : -1];
@@ -128,7 +128,7 @@ static struct
 	for the scripted widgets (opensauce_map_scripted_widget): NULL until
 	its tags are checked, and again once it unloads */
 	struct opensauce_tag_instance const *tag_instances;
-	long tag_count;
+	int32_t tag_count;
 	byte const *yelo_root;
 	byte const *gelo_root;
 } opensauce_globals;
@@ -161,15 +161,15 @@ static void opensauce_log(
 is size bytes in the tags */
 static struct opensauce_tag_instance const *opensauce_tag_get(
 	struct opensauce_tag_instance const *instances,
-	long tag_count,
-	unsigned long tag_index,
-	unsigned long group_tag,
-	unsigned long size)
+	int32_t tag_count,
+	uint32_t tag_index,
+	uint32_t group_tag,
+	uint32_t size)
 {
-	unsigned long index = tag_index & 0xFFFF;
+	uint32_t index = tag_index & 0xFFFF;
 	struct opensauce_tag_instance const *instance;
 
-	if (tag_index == 0xFFFFFFFFUL || index >= (unsigned long)tag_count)
+	if (tag_index == 0xFFFFFFFFUL || index >= (uint32_t)tag_count)
 		return NULL;
 	instance = &instances[index];
 	/* (its root all within the loaded map's tags, ce_map_checks.c's
@@ -184,19 +184,19 @@ static struct opensauce_tag_instance const *opensauce_tag_get(
 }
 
 /* a tag reference's handle (struct tag_reference: its index at 0x0C) */
-static unsigned long opensauce_reference_index(
+static uint32_t opensauce_reference_index(
 	byte const *root,
-	long offset)
+	int32_t offset)
 {
 	return content_u32(root + offset + 0x0C);
 }
 
 /* a tag block's count (struct tag_block: its count first) */
-static long opensauce_block_count(
+static int32_t opensauce_block_count(
 	byte const *root,
-	long offset)
+	int32_t offset)
 {
-	return (long)content_u32(root + offset);
+	return (int32_t)content_u32(root + offset);
 }
 
 static void opensauce_gravity_restore(
@@ -221,7 +221,7 @@ boolean opensauce_header_read(
 	byte const *yelo = (byte const *)cache_header + OPENSAUCE_HEADER_OFFSET;
 	unsigned short flags;
 
-	if (content_u32(yelo) != (unsigned long)OPENSAUCE_HEADER_SIGNATURE)
+	if (content_u32(yelo) != (uint32_t)OPENSAUCE_HEADER_SIGNATURE)
 		return FALSE;
 	if (header)
 	{
@@ -284,8 +284,8 @@ struct opensauce_header const *opensauce_map_header(
 
 void opensauce_map_tags_loaded(
 	void *tag_instances,
-	long tag_count,
-	unsigned long scenario_tag_index)
+	int32_t tag_count,
+	uint32_t scenario_tag_index)
 {
 	struct opensauce_tag_instance const *instances = tag_instances;
 	struct opensauce_tag_instance const *scenario, *yelo, *gelo;
@@ -321,11 +321,11 @@ void opensauce_map_tags_loaded(
 	opensauce_globals.yelo_root = yelo_root;
 	memcpy(&gravity_scale, yelo_root + YELO_GRAVITY_SCALE_OFFSET, sizeof(gravity_scale));
 	memcpy(&player_speed_scale, yelo_root + YELO_PLAYER_SPEED_SCALE_OFFSET, sizeof(player_speed_scale));
-	opensauce_log("project_yellow v%d: %ld scripted widgets, gameplay flags 0x%lx, "
+	opensauce_log("project_yellow v%d: %d scripted widgets, gameplay flags 0x%x, "
 		"game globals override %s (built into the map by OpenSauce's tools), player speed scale %.3f%s",
 		(int)*(short const *)(yelo_root + YELO_VERSION_OFFSET),
 		opensauce_block_count(yelo_root, YELO_SCRIPTED_WIDGETS_OFFSET),
-		(unsigned long)content_u32(yelo_root + YELO_GAMEPLAY_FLAGS_OFFSET),
+		(uint32_t)content_u32(yelo_root + YELO_GAMEPLAY_FLAGS_OFFSET),
 		opensauce_reference_index(yelo_root, YELO_GAME_GLOBALS_OFFSET) != 0xFFFFFFFFUL ? "set" : "none",
 		(double)player_speed_scale, player_speed_scale != 1.0f ? " (not honored: OpenSauce reads none at run time)" : "");
 
@@ -345,13 +345,13 @@ void opensauce_map_tags_loaded(
 		GELO_SIZE);
 	if (gelo)
 	{
-		long scripting_count;
+		int32_t scripting_count;
 
 		gelo_root = xbox_pointer(gelo->address);
 		opensauce_globals.gelo_root = gelo_root;
 		scripting_count = opensauce_block_count(gelo_root, GELO_SCRIPTING_OFFSET);
-		opensauce_log("project_yellow_globals: flags 0x%04x (not honored yet), %ld scripted widgets, "
-			"%ld multiplayer player units (not used), %s OpenSauce script definitions (scripts resolve by name)",
+		opensauce_log("project_yellow_globals: flags 0x%04x (not honored yet), %d scripted widgets, "
+			"%d multiplayer player units (not used), %s OpenSauce script definitions (scripts resolve by name)",
 			(unsigned int)*(word const *)(gelo_root + GELO_FLAGS_OFFSET),
 			opensauce_block_count(gelo_root, GELO_SCRIPTED_WIDGETS_OFFSET),
 			opensauce_block_count(gelo_root, GELO_PLAYER_UNITS_OFFSET),
@@ -389,12 +389,12 @@ float opensauce_map_drawn_camouflage(
 
 /* the widget of that name in a scripted widget list (a tag block of them at
 offset in root): its definition's tag index, or NONE */
-static long opensauce_scripted_widget_in(
+static int32_t opensauce_scripted_widget_in(
 	byte const *root,
-	long offset,
+	int32_t offset,
 	char const *name)
 {
-	long count, index;
+	int32_t count, index;
 	byte const *elements;
 
 	if (!root)
@@ -402,13 +402,13 @@ static long opensauce_scripted_widget_in(
 	count = opensauce_block_count(root, offset);
 	/* (the block's elements all within the map's tags, as a tag's root) */
 	elements = count > 0 && count < 0x10000 ?
-		ce_loaded_pointer(content_u32(root + offset + 4), (unsigned long)count * SCRIPTED_WIDGET_SIZE) : NULL;
+		ce_loaded_pointer(content_u32(root + offset + 4), (uint32_t)count * SCRIPTED_WIDGET_SIZE) : NULL;
 	if (!elements)
 		return NONE;
 	for (index = 0; index < count; index++)
 	{
 		byte const *widget = elements + index * SCRIPTED_WIDGET_SIZE;
-		unsigned long tag_index;
+		uint32_t tag_index;
 
 		if (strncmp((char const *)widget, name, SCRIPTED_WIDGET_NAME_SIZE) != 0)
 			continue;
@@ -416,16 +416,16 @@ static long opensauce_scripted_widget_in(
 		if (opensauce_tag_get(opensauce_globals.tag_instances, opensauce_globals.tag_count, tag_index, 'DeLa',
 			UI_WIDGET_DEFINITION_SIZE))
 		{
-			return (long)tag_index;
+			return (int32_t)tag_index;
 		}
 	}
 	return NONE;
 }
 
-long opensauce_map_scripted_widget(
+int32_t opensauce_map_scripted_widget(
 	char const *name)
 {
-	long tag_index;
+	int32_t tag_index;
 
 	if (!opensauce_globals.active || !opensauce_globals.tag_instances || !name || !name[0])
 		return NONE;

@@ -76,6 +76,7 @@ def test_ctf_arrival_requires_correct_floor():
     functions = "\n".join(body(source, name) for name in (
         "bot_nav_abs", "bot_nav_distance", "bot_nav_horizontal_distance", "bot_nav_route_step"))
     fixture = r'''
+#include <stdint.h>
 #include <assert.h>
 #include <math.h>
 #include <stdio.h>
@@ -94,7 +95,7 @@ enum bot_navigation_result { BOT_NAVIGATION_UNAVAILABLE, BOT_NAVIGATION_WAITING,
 static struct sn_point origin;
 static struct sn_resource resource;
 static int available,resets,searches;
-static struct sn_point bot_nav_position(long unit) { assert(unit==100); return origin; }
+static struct sn_point bot_nav_position(int32_t unit) { assert(unit==100); return origin; }
 static void bot_navigation_agent_reset_path(struct bot_navigation_agent *a) {
     assert(a); a->searching=a->following=FALSE; resets++;
 }
@@ -102,11 +103,11 @@ static struct sn_resource const *navigation_world_resource(void) { return availa
 static int bot_nav_refresh(struct bot_navigation_agent *a,struct sn_point p,struct sn_point g) {
     assert(a); (void)p; (void)g; return 0;
 }
-static enum bot_navigation_result bot_nav_search(struct bot_navigation_agent *a,long u,
+static enum bot_navigation_result bot_nav_search(struct bot_navigation_agent *a,int32_t u,
     struct sn_resource const *r,struct sn_point start) {
     assert(a && u==100 && r==&resource); (void)start; searches++; return BOT_NAVIGATION_WAITING;
 }
-static enum bot_navigation_result bot_nav_follow(struct bot_navigation_agent *a,long u,
+static enum bot_navigation_result bot_nav_follow(struct bot_navigation_agent *a,int32_t u,
     struct sn_resource const *r,struct sn_point p,real speed,real arrival_distance,boolean patrol,struct bot_navigation_command *c) {
     assert(a && u==100 && r==&resource && c); (void)p; (void)speed; (void)arrival_distance; (void)patrol; return BOT_NAVIGATION_MOVING;
 }

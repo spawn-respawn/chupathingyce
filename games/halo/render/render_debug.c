@@ -1240,7 +1240,7 @@ static void render_debug_camera(
 		real_point3d collision_point;
 		short material_index;
 		short lightmap_index;
-		long surface_index;
+		int32_t surface_index;
 		real s;
 		real t;
 
@@ -1379,7 +1379,7 @@ static void render_debug_structure(
 	if (debug_structure)
 	{
 		struct collision_bsp *collision_bsp = global_collision_bsp_get();
-		long edge_index;
+		int32_t edge_index;
 
 		for (edge_index = 0; edge_index < collision_bsp->edges.count; edge_index++)
 		{
@@ -1413,11 +1413,11 @@ static void render_debug_bsp(
 	if (debug_bsp)
 	{
 		char text[2048];
-		long plane_designators[MAXIMUM_BSP3D_DEPTH];
+		int32_t plane_designators[MAXIMUM_BSP3D_DEPTH];
 		short plane_count = 0;
 		struct bsp3d *bsp = global_bsp3d_get();
 		char *current = text + sprintf(text, " node plane|n");
-		long node_index = 0;
+		int32_t node_index = 0;
 
 		while (!(node_index & LONG_MIN))
 		{
@@ -1535,7 +1535,7 @@ static void render_debug_structure_decals(
 	if (debug_permanent_decals)
 	{
 		struct structure_bsp *structure_bsp = global_structure_bsp_get();
-		long decal_index;
+		int32_t decal_index;
 
 		for (decal_index = 0; decal_index < structure_bsp->runtime_decals.count; decal_index++)
 		{
@@ -1543,12 +1543,12 @@ static void render_debug_structure_decals(
 				&structure_bsp->runtime_decals,
 				decal_index,
 				struct structure_runtime_decal);
-			long decal_definition_index = TAG_BLOCK_GET_ELEMENT(
+			int32_t decal_definition_index = TAG_BLOCK_GET_ELEMENT(
 				&global_scenario_get()->decal_palette,
 				decal->palette_index,
 				struct scenario_decal_palette_entry)->reference.index;
-			long leaf_index;
-			long cluster_index;
+			int32_t leaf_index;
+			int32_t cluster_index;
 			struct structure_cluster_runtime_decals *cluster;
 			struct collision_result collision;
 			real_vector3d vector;

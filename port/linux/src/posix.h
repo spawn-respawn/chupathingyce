@@ -13,17 +13,13 @@ made only of 32-bit members so both sides agree on the layout.
 
 #ifndef __HALO_LINUX_POSIX_H
 #define __HALO_LINUX_POSIX_H
+#include <stdint.h>
 
 /* 32-bit on both sides of the boundary. The Android port compiles these
 files into its 64-bit host, where long is 64-bit, and calls them from its
 ILP32 guest (port/android/README.md). */
-#ifdef __LP64__
-typedef int posix_long;
-typedef unsigned int posix_ulong;
-#else
-typedef long posix_long;
-typedef unsigned long posix_ulong;
-#endif
+typedef int32_t posix_long;
+typedef uint32_t posix_ulong;
 
 enum
 {

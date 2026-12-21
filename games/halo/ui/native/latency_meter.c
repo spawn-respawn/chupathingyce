@@ -82,18 +82,18 @@ health at the top right */
 /* ---------- prototypes */
 
 int config_boolean(char const *name);
-unsigned long config_changes(void);
-unsigned long system_milliseconds(void);
+uint32_t config_changes(void);
+uint32_t system_milliseconds(void);
 
 /* ---------- private code */
 
 static boolean latency_meter_enabled(
 	void)
 {
-	static unsigned long changes_seen;
+	static uint32_t changes_seen;
 	static boolean enabled;
 	static boolean read;
-	unsigned long changes = config_changes();
+	uint32_t changes = config_changes();
 
 	if (!read || changes != changes_seen)
 	{
@@ -106,7 +106,7 @@ static boolean latency_meter_enabled(
 
 /* the bars a round trip earns, and their color */
 static short latency_bars(
-	long milliseconds,
+	int32_t milliseconds,
 	real_argb_color *color)
 {
 	short bars;
@@ -159,7 +159,7 @@ static boolean latency_meter_shown(
 }
 
 /* (a client) its own player's ping, NONE when it has none */
-static long latency_own_ping(
+static int32_t latency_own_ping(
 	void)
 {
 	short local_player_index;
@@ -169,11 +169,11 @@ static long latency_own_ping(
 		local_player_index != NONE;
 		local_player_index = local_player_get_next(local_player_index))
 	{
-		long player_index = local_player_get_player_index(local_player_index);
+		int32_t player_index = local_player_get_player_index(local_player_index);
 
 		if (player_index != NONE)
 		{
-			long ping = distributed_player_ping((short)DATUM_INDEX_TO_ABSOLUTE_INDEX(player_index));
+			int32_t ping = distributed_player_ping((short)DATUM_INDEX_TO_ABSOLUTE_INDEX(player_index));
 
 			if (ping != NONE)
 				return ping;
@@ -181,7 +181,7 @@ static long latency_own_ping(
 	}
 	round_trip_ticks = distributed_own_round_trip_ticks();
 	if (round_trip_ticks > 0.0f)
-		return (long)(round_trip_ticks * 1000.0f / TICKS_PER_SECOND + 0.5f);
+		return (int32_t)(round_trip_ticks * 1000.0f / TICKS_PER_SECOND + 0.5f);
 	return NONE;
 }
 
@@ -195,19 +195,19 @@ static struct
 {
 	boolean listening;
 	boolean stalled;
-	unsigned long since;
-	unsigned long last_frame;
+	uint32_t since;
+	uint32_t last_frame;
 } latency_listening;
 
 /* (a client) how long the host has been silent: its connection's stream and
 its game messages both quiet, and this machine listening all that time;
 NONE when it isn't playing in a host's game */
-static long latency_host_silent_milliseconds(
+static int32_t latency_host_silent_milliseconds(
 	void)
 {
-	unsigned long now = system_milliseconds();
-	long silent = network_game_client_silent_milliseconds();
-	long messages = distributed_host_silent_milliseconds();
+	uint32_t now = system_milliseconds();
+	int32_t silent = network_game_client_silent_milliseconds();
+	int32_t messages = distributed_host_silent_milliseconds();
 	boolean stalled = latency_listening.listening && now - latency_listening.last_frame > LATENCY_STALL_MILLISECONDS;
 
 	if (!latency_listening.listening || (stalled && !latency_listening.stalled))
@@ -218,21 +218,21 @@ static long latency_host_silent_milliseconds(
 	if (silent != NONE && messages != NONE)
 		silent = MIN(silent, messages);
 	if (silent != NONE)
-		silent = MIN(silent, (long)MIN(now - latency_listening.since, 3600000UL));
+		silent = MIN(silent, (int32_t)MIN(now - latency_listening.since, 3600000UL));
 	return silent;
 }
 
 /* (the host) its slowest client's ping, NONE with no client's known */
-static long latency_slowest_client_ping(
+static int32_t latency_slowest_client_ping(
 	void)
 {
-	long slowest = NONE;
+	int32_t slowest = NONE;
 	short player_index;
 
 	for (player_index = 0; player_index < MAXIMUM_TRACKED_PLAYERS; player_index++)
 	{
 		/* (its own players' are 0, as on the scoreboard: not a client's) */
-		long ping = distributed_player_machine(player_index) != NONE ? distributed_player_ping(player_index) : NONE;
+		int32_t ping = distributed_player_machine(player_index) != NONE ? distributed_player_ping(player_index) : NONE;
 
 		if (ping != NONE && ping > slowest)
 			slowest = ping;
@@ -245,7 +245,7 @@ static long latency_slowest_client_ping(
 void latency_meter_draw(
 	void)
 {
-	long font_index;
+	int32_t font_index;
 	struct font_header *font;
 	short line_height;
 	short bar_height;
@@ -253,8 +253,8 @@ void latency_meter_draw(
 	short right;
 	short bars = 0;
 	short index;
-	long ping;
-	long silent;
+	int32_t ping;
+	int32_t silent;
 	wchar_t text[32];
 	real_argb_color color;
 	rectangle2d bounds;
@@ -280,7 +280,7 @@ void latency_meter_draw(
 		if (ping == NONE)
 			return;
 		bars = latency_bars(ping, &color);
-		usnprintf(text, NUMBEROF(text), L"Max ping %ld ms", MIN(ping, (long)LATENCY_MAXIMUM_MILLISECONDS));
+		usnprintf(text, NUMBEROF(text), L"Max ping %d ms", MIN(ping, (int32_t)LATENCY_MAXIMUM_MILLISECONDS));
 	}
 	else if (silent >= LATENCY_SILENT_MILLISECONDS)
 	{
@@ -303,7 +303,7 @@ void latency_meter_draw(
 		else
 		{
 			bars = latency_bars(ping, &color);
-			usnprintf(text, NUMBEROF(text), L"Ping %ld ms", MIN(ping, (long)LATENCY_MAXIMUM_MILLISECONDS));
+			usnprintf(text, NUMBEROF(text), L"Ping %d ms", MIN(ping, (int32_t)LATENCY_MAXIMUM_MILLISECONDS));
 		}
 	}
 	text[NUMBEROF(text) - 1] = 0;

@@ -86,7 +86,7 @@ enum
 
 /* ---------- combiner inputs */
 
-static const char *register_expression(unsigned long reg, int stage, BOOL unique_c0, BOOL unique_c1)
+static const char *register_expression(uint32_t reg, int stage, BOOL unique_c0, BOOL unique_c1)
 {
 	static char buffer[4][32];
 	static int next = 0;
@@ -120,12 +120,12 @@ static const char *register_expression(unsigned long reg, int stage, BOOL unique
 }
 
 /* one combiner input byte as a vec3 (rgb) or float (alpha) expression */
-static void combiner_input(struct xgpu_text *text, unsigned long input, BOOL alpha_portion, int stage,
+static void combiner_input(struct xgpu_text *text, uint32_t input, BOOL alpha_portion, int stage,
 	BOOL unique_c0, BOOL unique_c1)
 {
-	unsigned long reg = input & 0x0f;
+	uint32_t reg = input & 0x0f;
 	BOOL alpha_channel = (input & 0x10) != 0;
-	unsigned long mapping = input & 0xe0;
+	uint32_t mapping = input & 0xe0;
 	const char *source = register_expression(reg, stage, unique_c0, unique_c1);
 	char value[64];
 
@@ -150,9 +150,9 @@ static void combiner_input(struct xgpu_text *text, unsigned long input, BOOL alp
 }
 
 /* final combiner inputs only have the unsigned identity and invert mappings */
-static void final_input(struct xgpu_text *text, unsigned long input, BOOL alpha_portion)
+static void final_input(struct xgpu_text *text, uint32_t input, BOOL alpha_portion)
 {
-	unsigned long reg = input & 0x0f;
+	uint32_t reg = input & 0x0f;
 	BOOL alpha_channel = (input & 0x10) != 0;
 	const char *source = register_expression(reg, -1, FALSE, FALSE);
 	char value[64];
@@ -169,7 +169,7 @@ static void final_input(struct xgpu_text *text, unsigned long input, BOOL alpha_
 		xgpu_text_append(text, "clamp(%s, 0.0, 1.0)", value);
 }
 
-static const char *destination_name(unsigned long reg)
+static const char *destination_name(uint32_t reg)
 {
 	switch (reg)
 	{
@@ -185,7 +185,7 @@ static const char *destination_name(unsigned long reg)
 	}
 }
 
-static const char *output_mapping(unsigned long flags)
+static const char *output_mapping(uint32_t flags)
 {
 	switch (flags & 0x38)
 	{
@@ -214,7 +214,7 @@ static void combiner_stage(struct xgpu_text *text, const DWORD *state, int stage
 		BOOL alpha = portion == 1;
 		DWORD inputs = alpha ? state[D3DRS_PSALPHAINPUTS0 + stage] : state[D3DRS_PSRGBINPUTS0 + stage];
 		DWORD outputs = alpha ? state[D3DRS_PSALPHAOUTPUTS0 + stage] : state[D3DRS_PSRGBOUTPUTS0 + stage];
-		unsigned long flags = outputs >> 12;
+		uint32_t flags = outputs >> 12;
 		const char *type = alpha ? "float" : "vec3";
 		const char *prefix = alpha ? "a" : "c";
 		const char *mapping = output_mapping(flags);
@@ -269,7 +269,7 @@ static void combiner_stage(struct xgpu_text *text, const DWORD *state, int stage
 	{
 		BOOL alpha = portion == 1;
 		DWORD outputs = alpha ? state[D3DRS_PSALPHAOUTPUTS0 + stage] : state[D3DRS_PSRGBOUTPUTS0 + stage];
-		unsigned long flags = outputs >> 12;
+		uint32_t flags = outputs >> 12;
 		const char *prefix = alpha ? "a" : "c";
 		const char *component = alpha ? "a" : "rgb";
 		const char *ab = destination_name((outputs >> 4) & 0x0f);
@@ -306,7 +306,7 @@ static const char *sampler_declaration(unsigned char type)
 	}
 }
 
-static unsigned long stage_mode(const struct nv2a_pixel_shader_key *key, int stage)
+static uint32_t stage_mode(const struct nv2a_pixel_shader_key *key, int stage)
 {
 	return (key->texture_modes >> (5 * stage)) & 0x1f;
 }
@@ -324,7 +324,7 @@ static int stage_input(const DWORD *state, int stage)
 /* the input texel of a dot product stage, mapped per PSDotMapping */
 static void dot_input(struct xgpu_text *text, const DWORD *state, int stage)
 {
-	unsigned long mapping = (state[D3DRS_PSDOTMAPPING] >> ((stage - 1) * 4)) & 7;
+	uint32_t mapping = (state[D3DRS_PSDOTMAPPING] >> ((stage - 1) * 4)) & 7;
 	int input = stage_input(state, stage);
 
 	switch (mapping)
@@ -371,10 +371,10 @@ static void text_fields_decode(struct xgpu_text *text, const char *coordinates)
 static void texture_stage(struct xgpu_text *text, const struct nv2a_pixel_shader_key *key, int stage)
 {
 	const DWORD *state = key->combiner_state;
-	unsigned long mode = stage_mode(key, stage);
+	uint32_t mode = stage_mode(key, stage);
 	char coordinates[96];
 
-	xgpu_text_append(text, "\t/* texture stage %d, mode %lu */\n", stage, mode);
+	xgpu_text_append(text, "\t/* texture stage %d, mode %u */\n", stage, mode);
 	if (key->sampler_type[stage] == _xgpu_sampler_none &&
 		mode != _mode_passthru && mode != _mode_clipplane && mode != _mode_dot_product && mode != _mode_dot_zw)
 	{
@@ -402,7 +402,7 @@ static void texture_stage(struct xgpu_text *text, const struct nv2a_pixel_shader
 		break;
 	case _mode_clipplane:
 	{
-		unsigned long compare = (state[D3DRS_PSCOMPAREMODE] >> (4 * stage)) & 0xf;
+		uint32_t compare = (state[D3DRS_PSCOMPAREMODE] >> (4 * stage)) & 0xf;
 		static const char components[] = "xyzw";
 		int component;
 
@@ -517,7 +517,7 @@ static void texture_stage(struct xgpu_text *text, const struct nv2a_pixel_shader
 
 /* ---------- the whole shader */
 
-static const char *comparison_operator(unsigned long function)
+static const char *comparison_operator(uint32_t function)
 {
 	switch (function)
 	{
@@ -536,7 +536,7 @@ char *nv2a_vk_pixel_shader_to_glsl(const struct nv2a_pixel_shader_key *key)
 {
 	const DWORD *state = key->combiner_state;
 	struct xgpu_text text = { 0 };
-	unsigned long combiner_count = state[D3DRS_PSCOMBINERCOUNT] & 0xff;
+	uint32_t combiner_count = state[D3DRS_PSCOMBINERCOUNT] & 0xff;
 	DWORD final_abcd = state[D3DRS_PSFINALCOMBINERINPUTSABCD];
 	DWORD final_efg = state[D3DRS_PSFINALCOMBINERINPUTSEFG];
 	int stage;
@@ -637,7 +637,7 @@ char *nv2a_vk_pixel_shader_to_glsl(const struct nv2a_pixel_shader_key *key)
 	}
 	else
 	{
-		unsigned long settings = final_efg & 0xff;
+		uint32_t settings = final_efg & 0xff;
 
 		xgpu_text_append(&text, "\tvec4 ef_product = vec4(");
 		final_input(&text, (final_efg >> 24) & 0xff, FALSE);

@@ -92,15 +92,15 @@ symbols in this file:
 
 #ifdef HALO_SWITCH_CONSOLE
 /* port: port/linux/src/port_config.c's */
-long config_integer(char const *name);
-unsigned long config_changes(void);
+int32_t config_integer(char const *name);
+uint32_t config_changes(void);
 
 /* port: display.big_sprite_limit, read again when a setting changes */
-static long build_sprite_big_limit(
+static int32_t build_sprite_big_limit(
 	void)
 {
-	static unsigned long read_at = (unsigned long)-1;
-	static long limit = 11;
+	static uint32_t read_at = (uint32_t)-1;
+	static int32_t limit = 11;
 
 	if (read_at != config_changes())
 	{
@@ -163,7 +163,7 @@ typedef char build_sprite_vertex_size_assert[
 
 static void build_sprite_transform_origin_and_direction(
 	struct build_sprite_data const *data,
-	unsigned long flags,
+	uint32_t flags,
 	real_point3d const *untransformed_origin,
 	real_vector3d const *untransformed_direction,
 	real_point3d *transformed_origin,
@@ -171,7 +171,7 @@ static void build_sprite_transform_origin_and_direction(
 static void build_sprite_compute_scale(
 	struct build_sprite_data const *data,
 	short mode,
-	unsigned long flags,
+	uint32_t flags,
 	real_point3d const *origin,
 	struct bitmap_data const *bitmap,
 	real *scale);
@@ -181,7 +181,7 @@ static short build_sprite_get_group(
 static void build_sprite_compute_basis(
 	struct build_sprite_data const *data,
 	short mode,
-	unsigned long flags,
+	uint32_t flags,
 	real_point3d const *origin,
 	real_vector3d const *transformed_direction,
 	real_matrix4x3 *basis);
@@ -226,9 +226,9 @@ real const one_over_full_circle = 1.f / (2.f*_pi);
 void build_sprites_begin(
 	struct build_sprite_data *data,
 	short maximum_sprite_count,
-	long bitmap_group_index,
+	int32_t bitmap_group_index,
 	struct shader_effect_definition const *shader,
-	unsigned long flags)
+	uint32_t flags)
 {
 	match_assert("c:\\halo\\SOURCE\\render\\render_sprite.c", 335, shader);
 	match_assert(
@@ -285,7 +285,7 @@ void build_sprites_end(
 			}
 			else
 			{
-				unsigned long geometry_flags = FLAG(_rasterizer_geometry_viewspace_bit);
+				uint32_t geometry_flags = FLAG(_rasterizer_geometry_viewspace_bit);
 
 				SET_FLAG(
 					geometry_flags,
@@ -366,7 +366,7 @@ void build_sprite(
 	real scale,
 	real_argb_color const *color,
 	real fade,
-	unsigned long flags)
+	uint32_t flags)
 {
 	struct bitmap_group *bitmap_group = bitmap_group_get(data->bitmap_group_index);
 
@@ -478,7 +478,7 @@ void build_sprite(
 					{
 						alpha = (real)(pixel>>24)*fade;
 					}
-					pixel = (pixel & 0x00ffffff) | ((unsigned long)(byte)alpha<<24);
+					pixel = (pixel & 0x00ffffff) | ((uint32_t)(byte)alpha<<24);
 
 					for (vertex = 0; vertex<NUMBER_OF_VERTICES_PER_QUADRILATERAL; vertex++)
 					{
@@ -609,7 +609,7 @@ void build_sprite(
 
 void build_sprite_rotational(
 	struct build_sprite_data *data,
-	unsigned long flags,
+	uint32_t flags,
 	short first_sequence_index,
 	short sprite_index,
 	real_point3d const *untransformed_origin,
@@ -662,7 +662,7 @@ void build_sprite_rotational(
 			first_sequence_index+1,
 			struct bitmap_group_sequence);
 		short sprite_count = (short)sequence->sprites.count;
-		unsigned long edge_flags = FLAG(_build_sprite_viewer_space_bit);
+		uint32_t edge_flags = FLAG(_build_sprite_viewer_space_bit);
 		short edge_sprite_index;
 
 		if (TEST_FLAG(flags, _build_sprite_rotational_sideways_rotation_animates_bit))
@@ -729,7 +729,7 @@ void build_sprite_rotational(
 
 static void build_sprite_transform_origin_and_direction(
 	struct build_sprite_data const *data,
-	unsigned long flags,
+	uint32_t flags,
 	real_point3d const *untransformed_origin,
 	real_vector3d const *untransformed_direction,
 	real_point3d *transformed_origin,
@@ -775,7 +775,7 @@ static void build_sprite_transform_origin_and_direction(
 static void build_sprite_compute_scale(
 	struct build_sprite_data const *data,
 	short mode,
-	unsigned long flags,
+	uint32_t flags,
 	real_point3d const *origin,
 	struct bitmap_data const *bitmap,
 	real *scale)
@@ -903,7 +903,7 @@ static short build_sprite_get_group(
 static void build_sprite_compute_basis(
 	struct build_sprite_data const *data,
 	short mode,
-	unsigned long flags,
+	uint32_t flags,
 	real_point3d const *origin,
 	real_vector3d const *transformed_direction,
 	real_matrix4x3 *basis)

@@ -23,6 +23,7 @@ SPDX-License-Identifier: GPL-3.0-or-later
 
 #ifndef OPENSAUCE_MOD_SETS_H
 #define OPENSAUCE_MOD_SETS_H
+#include <stdint.h>
 
 #include "opensauce_maps.h"
 
@@ -52,7 +53,7 @@ enum
 OPENSAUCE_MOD_SET_HEADER_SIZE for all of it) into name
 (OPENSAUCE_MOD_SET_NAME_SIZE bytes, empty unless it is named):
 _opensauce_mod_set_* */
-short opensauce_mod_set_name(unsigned char const *yelo, unsigned long size, char *name);
+short opensauce_mod_set_name(unsigned char const *yelo, uint32_t size, char *name);
 
 /* a Custom Edition map's checks start (ce_map_checks.c): no set, until its
 header names one */
@@ -60,7 +61,7 @@ void opensauce_mod_set_check_started(char const *map_name);
 
 /* the header of the map being checked asks for a mod data set (its flag bit
 1): its OpenSauce header's bytes. FALSE, logged, if its name can't be one */
-boolean opensauce_mod_set_header(unsigned char const *yelo, unsigned long size);
+boolean opensauce_mod_set_header(unsigned char const *yelo, uint32_t size);
 
 /* whether the map being checked asks for a set and its name can be one
 (opensauce_maps_accepts_header: its flag bit 1) */
@@ -79,7 +80,7 @@ char const *opensauce_mod_set_stock(void);
 #else
 
 static __inline void opensauce_mod_set_check_started(char const *map_name) { (void)map_name; }
-static __inline boolean opensauce_mod_set_header(unsigned char const *yelo, unsigned long size)
+static __inline boolean opensauce_mod_set_header(unsigned char const *yelo, uint32_t size)
 {
 	(void)yelo;
 	(void)size;

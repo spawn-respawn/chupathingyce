@@ -63,7 +63,7 @@ earlier than clips.seconds */
 struct clip_frame
 {
 	const unsigned char *pixels;
-	long width, height, pitch;
+	int32_t width, height, pitch;
 	int bgra;
 	double time;
 	volatile int *released;
@@ -99,18 +99,18 @@ static struct
 	/* the renderer's side */
 	double next_time;
 	double frame_seconds;
-	long max_width, max_height;
+	int32_t max_width, max_height;
 	struct clip_frame frames[CLIP_FRAMES];
 	int frame_count;
 
 	/* the mixer's side: stereo frames, written by the audio thread alone
 	and read by the encoder alone */
 	float audio[CLIP_AUDIO_RING * 2];
-	volatile unsigned long audio_put, audio_taken;
+	volatile uint32_t audio_put, audio_taken;
 	/* when the mixer last put sound, and how much it had put then: the
 	sound's place on the picture's clock */
 	volatile double audio_time;
-	volatile unsigned long audio_time_put;
+	volatile uint32_t audio_time_put;
 
 	volatile int save_wanted;
 	char save_name[160];
@@ -126,8 +126,8 @@ static struct
 	int audio_fill;
 	int audio_started;
 	struct clip_packet *first, *last;
-	unsigned long bytes, most_bytes;
-	unsigned long seconds;
+	uint32_t bytes, most_bytes;
+	uint32_t seconds;
 	int fps;
 } clips;
 
@@ -138,8 +138,8 @@ static double now_seconds(void)
 
 /* ---------- the encoders */
 
-static AVCodecContext *video_open(const char *name, long width, long height, int fps, enum AVPixelFormat format,
-	long bit_rate)
+static AVCodecContext *video_open(const char *name, int32_t width, int32_t height, int fps, enum AVPixelFormat format,
+	int32_t bit_rate)
 {
 	const AVCodec *codec = avcodec_find_encoder_by_name(name);
 	AVCodecContext *context;
@@ -242,7 +242,7 @@ static int encoders_open(void)
 
 /* the picture's encoder, for the first frame's size (a frame of another size
 later, a resized window, is scaled to it) */
-static int video_ready(long width, long height)
+static int video_ready(int32_t width, int32_t height)
 {
 	if (clips.video)
 		return 1;
@@ -259,8 +259,8 @@ static int video_ready(long width, long height)
 		{
 			double scale = width * 720 > height * 1280 ? 1280.0 / width : 720.0 / height;
 
-			width = (long)(width * scale) & ~1L;
-			height = (long)(height * scale) & ~1L;
+			width = (int32_t)(width * scale) & ~1L;
+			height = (int32_t)(height * scale) & ~1L;
 		}
 		clips.fps = 30;
 		clips.frame_seconds = 1.0 / 30;
@@ -276,7 +276,7 @@ static int video_ready(long width, long height)
 	clips.picture->height = clips.video->height;
 	if (av_frame_get_buffer(clips.picture, 0) < 0)
 		return 0;
-	platform_log("clips: %s %dx%d at %d a second, %lu seconds kept", clips.video->codec->name, clips.video->width,
+	platform_log("clips: %s %dx%d at %d a second, %u seconds kept", clips.video->codec->name, clips.video->width,
 		clips.video->height, clips.fps, clips.seconds);
 	return 1;
 }
@@ -327,7 +327,7 @@ static void packets_trim(double newest)
 			struct clip_packet *gone = clips.first;
 
 			clips.first = gone->next;
-			clips.bytes -= (unsigned long)gone->packet->size;
+			clips.bytes -= (uint32_t)gone->packet->size;
 			gone->next = NULL;
 			packet_list_free(gone);
 		}
@@ -338,7 +338,7 @@ static void packets_trim(double newest)
 		struct clip_packet *gone = clips.first;
 
 		clips.first = gone->next;
-		clips.bytes -= (unsigned long)gone->packet->size;
+		clips.bytes -= (uint32_t)gone->packet->size;
 		gone->next = NULL;
 		packet_list_free(gone);
 	}
@@ -375,7 +375,7 @@ static void packets_take(AVCodecContext *codec, int stream)
 		else
 			clips.first = kept;
 		clips.last = kept;
-		clips.bytes += (unsigned long)packet->size;
+		clips.bytes += (uint32_t)packet->size;
 		if (clips.bytes > clips.most_bytes)
 			clips.most_bytes = clips.bytes;
 		if (!stream)
@@ -546,7 +546,7 @@ static void convert_picture(const struct clip_frame *frame, AVFrame *picture)
 {
 	int nv12 = picture->format == AV_PIX_FMT_NV12;
 	int red = frame->bgra ? 2 : 0, blue = frame->bgra ? 0 : 2;
-	long x, y;
+	int32_t x, y;
 
 	for (y = 0; y + 1 < frame->height && y + 1 < picture->height; y += 2)
 	{
@@ -646,9 +646,9 @@ static void encode_picture(struct clip_frame *frame)
 
 /* the sound's place on the clip's clock (in samples) of the sample put as
 number `index`: from when the mixer last put sound */
-static int64_t sound_pts(unsigned long index)
+static int64_t sound_pts(uint32_t index)
 {
-	unsigned long put = __atomic_load_n(&clips.audio_time_put, __ATOMIC_ACQUIRE);
+	uint32_t put = __atomic_load_n(&clips.audio_time_put, __ATOMIC_ACQUIRE);
 	double time = clips.audio_time;
 
 	return (int64_t)((time - clips.start) * CLIP_AUDIO_RATE + 0.5) - (int64_t)(put - index);
@@ -656,7 +656,7 @@ static int64_t sound_pts(unsigned long index)
 
 static void encode_sound(void)
 {
-	unsigned long put = __atomic_load_n(&clips.audio_put, __ATOMIC_ACQUIRE);
+	uint32_t put = __atomic_load_n(&clips.audio_put, __ATOMIC_ACQUIRE);
 	int frame_size = clips.sound->nb_samples;
 
 	if (!clips.video)
@@ -667,7 +667,7 @@ static void encode_sound(void)
 	}
 	while (clips.audio_taken != put)
 	{
-		unsigned long index = clips.audio_taken % CLIP_AUDIO_RING;
+		uint32_t index = clips.audio_taken % CLIP_AUDIO_RING;
 		float *left, *right;
 
 		if (clips.audio_fill == 0)
@@ -683,7 +683,7 @@ static void encode_sound(void)
 			{
 				/* (ahead of the clock: this frame's sound is dropped) */
 				__atomic_store_n(&clips.audio_taken, clips.audio_taken +
-					((unsigned long)frame_size < put - clips.audio_taken ? (unsigned long)frame_size :
+					((uint32_t)frame_size < put - clips.audio_taken ? (uint32_t)frame_size :
 					put - clips.audio_taken), __ATOMIC_RELEASE);
 				continue;
 			}
@@ -709,7 +709,7 @@ static void encode_sound(void)
 
 static void *encoder_main(void *unused)
 {
-	unsigned long logged = 0;
+	uint32_t logged = 0;
 
 	(void)unused;
 	if (!encoders_open())
@@ -765,7 +765,7 @@ static void *encoder_main(void *unused)
 		if (clips.most_bytes >> 23 > logged)
 		{
 			logged = clips.most_bytes >> 23;
-			platform_log("clips: up to %lu MB kept", clips.most_bytes >> 20);
+			platform_log("clips: up to %u MB kept", clips.most_bytes >> 20);
 		}
 		pthread_mutex_lock(&clips_lock);
 	}
@@ -778,7 +778,7 @@ game's frame must not wait for) and then says it is on */
 static int clips_on(void)
 {
 	pthread_t thread;
-	long seconds;
+	int32_t seconds;
 
 	if (clips.state)
 		return clips.state == 2;
@@ -788,7 +788,7 @@ static int clips_on(void)
 		return 0;
 	}
 	seconds = config_integer("clips.seconds");
-	clips.seconds = (unsigned long)(seconds < 5 ? 5 : seconds > 120 ? 120 : seconds);
+	clips.seconds = (uint32_t)(seconds < 5 ? 5 : seconds > 120 ? 120 : seconds);
 	clips.last_video_pts = -1;
 	clips.state = 4;
 	if (pthread_create(&thread, NULL, encoder_main, NULL) != 0)
@@ -803,7 +803,7 @@ static int clips_on(void)
 
 /* ---------- public code */
 
-int capture_clip_frame_due(long source_width, long source_height, long *width, long *height, double *time)
+int capture_clip_frame_due(int32_t source_width, int32_t source_height, int32_t *width, int32_t *height, double *time)
 {
 	double now;
 	int room;
@@ -828,8 +828,8 @@ int capture_clip_frame_due(long source_width, long source_height, long *width, l
 		double scale = (double)*width * clips.max_height > (double)*height * clips.max_width ?
 			(double)clips.max_width / *width : (double)clips.max_height / *height;
 
-		*width = (long)(*width * scale);
-		*height = (long)(*height * scale);
+		*width = (int32_t)(*width * scale);
+		*height = (int32_t)(*height * scale);
 	}
 	/* (once the encoder has its size, every frame is made at it) */
 	if (clips.video)
@@ -843,7 +843,7 @@ int capture_clip_frame_due(long source_width, long source_height, long *width, l
 	return 1;
 }
 
-int capture_clip_frame_lend(const unsigned char *pixels, long width, long height, long pitch, int bgra,
+int capture_clip_frame_lend(const unsigned char *pixels, int32_t width, int32_t height, int32_t pitch, int bgra,
 	double time, volatile int *released)
 {
 	int taken = 0;
@@ -870,9 +870,9 @@ int capture_clip_frame_lend(const unsigned char *pixels, long width, long height
 	return taken;
 }
 
-void capture_clip_audio(const float *samples, unsigned long frames, unsigned long channels)
+void capture_clip_audio(const float *samples, uint32_t frames, uint32_t channels)
 {
-	unsigned long put, taken, frame;
+	uint32_t put, taken, frame;
 
 	if (clips.state != 2 || !channels)
 		return;
@@ -946,13 +946,13 @@ void capture_request_clip(void)
 		capture_notice("Clips are off", "This build has no video encoder");
 }
 
-int capture_clip_frame_due(long source_width, long source_height, long *width, long *height, double *time)
+int capture_clip_frame_due(int32_t source_width, int32_t source_height, int32_t *width, int32_t *height, double *time)
 {
 	(void)source_width, (void)source_height, (void)width, (void)height, (void)time;
 	return 0;
 }
 
-int capture_clip_frame_lend(const unsigned char *pixels, long width, long height, long pitch, int bgra,
+int capture_clip_frame_lend(const unsigned char *pixels, int32_t width, int32_t height, int32_t pitch, int bgra,
 	double time, volatile int *released)
 {
 	(void)pixels, (void)width, (void)height, (void)pitch, (void)bgra, (void)time;
@@ -960,7 +960,7 @@ int capture_clip_frame_lend(const unsigned char *pixels, long width, long height
 	return 0;
 }
 
-void capture_clip_audio(const float *samples, unsigned long frames, unsigned long channels)
+void capture_clip_audio(const float *samples, uint32_t frames, uint32_t channels)
 {
 	(void)samples, (void)frames, (void)channels;
 }

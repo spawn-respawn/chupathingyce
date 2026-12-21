@@ -38,8 +38,8 @@ struct recorded_unit_control
 	short version3_field;
 	short unused_field10;
 	real_vector2d vector2d_field12;
-	long long_field20;
-	long version1_field;
+	int32_t long_field20;
+	int32_t version1_field;
 	real_vector3d vector3d_field28;
 	real_vector3d vector3d_field40;
 	real_vector3d vector3d_field52;
@@ -48,8 +48,8 @@ struct recorded_unit_control
 struct recorded_animation_control_field
 {
 	struct byte_swap_definition *definition;
-	long size;
-	long unit_control_offset;
+	int32_t size;
+	int32_t unit_control_offset;
 };
 
 struct recorded_animation_layout_data
@@ -58,7 +58,7 @@ struct recorded_animation_layout_data
 	struct byte_swap_definition real_vector2d_definition;
 	byte_swap_code real_vector3d_codes[3];
 	struct byte_swap_definition real_vector3d_definition;
-	long version_table_alignment;
+	int32_t version_table_alignment;
 	struct recorded_animation_control_field version0_fields[10];
 	struct recorded_animation_control_field version1_fields[2];
 	struct recorded_animation_control_field version2_fields[2];
@@ -97,7 +97,7 @@ static struct recorded_animation_layout_data real_vector2d_bs_codes =
 		{ NULL, NONE, NONE },
 	},
 	{
-		{ &long_bs_definition, sizeof(long), offsetof(struct recorded_unit_control, version1_field) },
+		{ &long_bs_definition, sizeof(int32_t), offsetof(struct recorded_unit_control, version1_field) },
 		{ NULL, NONE, NONE },
 	},
 	{
@@ -120,10 +120,10 @@ static struct recorded_animation_layout_data real_vector2d_bs_codes =
 
 /* port: the bytes a stream's unit control takes, or NONE for a version the
 field tables don't have (the stream can't be read) */
-long recorded_animation_unit_control_size(
+int32_t recorded_animation_unit_control_size(
 	byte unit_control_data_version)
 {
-	long size = 0;
+	int32_t size = 0;
 	short version_index;
 
 	if (MAX(unit_control_data_version, 1) > (short)NUMBEROF(real_vector2d_bs_codes.fields_by_version))

@@ -128,7 +128,7 @@ struct sound_channel
 	real cone_inside_angle;
 	real cone_outside_angle;
 	real reverb_attenuation;
-	long sample_offset;
+	int32_t sample_offset;
 	struct sound_permutation *playing_permutation;
 	struct sound_permutation *queued_permutation;
 	LPDIRECTSOUNDSTREAM stream;
@@ -237,7 +237,7 @@ typedef char sound_platform_definition_direct_path_gain_offset_assert[
 
 void __stdcall DirectSoundStopStream(
 	LPDIRECTSOUNDSTREAM stream);
-unsigned long __stdcall DirectSoundGetStreamVoiceStatus(
+uint32_t __stdcall DirectSoundGetStreamVoiceStatus(
 	LPDIRECTSOUNDSTREAM stream);
 
 static void dsound_error(
@@ -277,7 +277,7 @@ static boolean dsound_initialize_channel(
 static void CALLBACK dsound_channel_callback(
 	void *stream_context,
 	void *packet_context,
-	unsigned long status);
+	uint32_t status);
 static boolean virtual_channel_new(
 	short virtual_channel_index,
 	short type_index);
@@ -293,9 +293,9 @@ static struct sound_virtual_channel *virtual_channel_get(
 	short index);
 static short channel_get_state(
 	short index);
-static long dsound_volume_from_gain(
+static int32_t dsound_volume_from_gain(
 	real gain,
-	long maximum_volume);
+	int32_t maximum_volume);
 static short dsound_virtual_get_state(
 	short virtual_channel_index);
 static void dsound_virtual_stop(
@@ -334,7 +334,7 @@ static void dsound_virtual_queue_sound(
 /* ---------- globals */
 
 extern struct dsound_globals dsound_globals;
-extern unsigned long const sound_sample_rate_samples_per_second[NUMBER_OF_SOUND_SAMPLE_RATES];
+extern uint32_t const sound_sample_rate_samples_per_second[NUMBER_OF_SOUND_SAMPLE_RATES];
 extern HRESULT interrupt_result;
 extern boolean debug_sound_channels;
 static byte const dsound_effects_image[0x3A5C]=
@@ -1308,10 +1308,10 @@ enum
 	XBOX_SOUND_STREAMING_PACKETS = MAXIMUM_SOUND_PACKETS+2,
 };
 
-static long xbox_sound_log_lines;
-static long xbox_sound_started;
-static long xbox_sound_failures;
-static volatile long xbox_channel_packets[MAXIMUM_SOUND_CHANNELS];
+static int32_t xbox_sound_log_lines;
+static int32_t xbox_sound_started;
+static int32_t xbox_sound_failures;
+static volatile int32_t xbox_channel_packets[MAXIMUM_SOUND_CHANNELS];
 static boolean xbox_channel_watched[MAXIMUM_SOUND_CHANNELS];
 /* port: a channel found holding a permutation that is not in the map's tags
 (warthog-xbox #154: 0x06000000 in playing_permutation, a crash in
@@ -1328,17 +1328,17 @@ one that came after the channel was started again), and a completion on a
 channel that is idle and not stopping. Counted in the callback, said from the
 main loop the first time in a map (dsound_begin_scene), and the map's totals
 when it ends (dsound_flush) */
-static volatile long xbox_channel_negative_packets;
-static volatile long xbox_channel_idle_callbacks;
+static volatile int32_t xbox_channel_negative_packets;
+static volatile int32_t xbox_channel_idle_callbacks;
 static boolean xbox_channel_callbacks_logged;
 
 /* (the kernel's, which the SDK's headers leave out) */
 unsigned char __stdcall KeRaiseIrqlToDpcLevel(void);
 void __fastcall KfLowerIrql(unsigned char irql);
 
-unsigned long xbox_memory_free(void);
-long sound_manager_channel_definition_index(short channel_index);
-boolean tag_index_is_group(long tag_index, long group_tag);
+uint32_t xbox_memory_free(void);
+int32_t sound_manager_channel_definition_index(short channel_index);
+boolean tag_index_is_group(int32_t tag_index, int32_t group_tag);
 
 /* port: whether a permutation lies in the loaded map's tag data: the
 Xbox's tag cache, or a Custom Edition map's own (cache_files_tag_cache),
@@ -1346,12 +1346,12 @@ where its sounds' tags and the resources copied in from sounds.map are */
 static boolean xbox_permutation_in_tags(
 	struct sound_permutation const *permutation)
 {
-	unsigned long size;
+	uint32_t size;
 	byte const *base= (byte const *)cache_files_tag_cache(&size);
 	byte const *address= (byte const *)permutation;
 
 	return base && address>=base && size>=sizeof(struct sound_permutation) &&
-		(unsigned long)(address-base)<=size-sizeof(struct sound_permutation);
+		(uint32_t)(address-base)<=size-sizeof(struct sound_permutation);
 }
 
 /* port: a channel whose playing or queued permutation is not in the tags:
@@ -1418,16 +1418,16 @@ static void xbox_channel_bad_log(
 		if (bad && !xbox_channel_bad_logged[index])
 		{
 			short virtual_index= xbox_channel_bad_virtual[index];
-			long definition_index= virtual_index!=NONE ?
+			int32_t definition_index= virtual_index!=NONE ?
 				sound_manager_channel_definition_index(virtual_index) : NONE;
 			char const *name= tag_index_is_group(definition_index, SOUND_DEFINITION_TAG) ?
 				tag_get_name(definition_index) : NULL;
 
 			xbox_channel_bad_logged[index]= TRUE;
-			error(_error_silent, "sound: channel %d's %s permutation 0x%08lX is not in the tags, "
-				"channel skipped: sound %s (definition 0x%08lX, virtual channel %d)",
-				index, xbox_channel_bad_queued[index] ? "queued" : "playing", (unsigned long)bad,
-				name ? name : "?", (unsigned long)definition_index, virtual_index);
+			error(_error_silent, "sound: channel %d's %s permutation 0x%08X is not in the tags, "
+				"channel skipped: sound %s (definition 0x%08X, virtual channel %d)",
+				index, xbox_channel_bad_queued[index] ? "queued" : "playing", (uint32_t)bad,
+				name ? name : "?", (uint32_t)definition_index, virtual_index);
 		}
 	}
 }
@@ -1444,7 +1444,7 @@ static void xbox_sound_failed(
 	xbox_sound_failures++;
 	if (xbox_sound_failures<=8)
 	{
-		error(_error_silent, "sound: could not start %.32s: %s, %lu KB free",
+		error(_error_silent, "sound: could not start %.32s: %s, %u KB free",
 			name ? name : "?", why, xbox_memory_free()/1024);
 	}
 }
@@ -1454,7 +1454,7 @@ static void xbox_sound_failed(
 
 /* ---------- public code */
 
-unsigned long sound_samples_per_second(
+uint32_t sound_samples_per_second(
 	short sample_rate)
 {
 	match_assert(
@@ -1465,11 +1465,11 @@ unsigned long sound_samples_per_second(
 	return sound_sample_rate_samples_per_second[sample_rate];
 }
 
-static long dsound_volume_from_gain(
+static int32_t dsound_volume_from_gain(
 	real gain,
-	long maximum_volume)
+	int32_t maximum_volume)
 {
-	long volume= maximum_volume;
+	int32_t volume= maximum_volume;
 
 	match_assert(
 		"c:\\halo\\source\\sound\\sound_dsound.h",
@@ -1482,7 +1482,7 @@ static long dsound_volume_from_gain(
 	}
 	else
 	{
-		long attenuation= (long)(2000.0*log10(gain) + maximum_volume);
+		int32_t attenuation= (int32_t)(2000.0*log10(gain) + maximum_volume);
 
 		volume= PIN(attenuation, DSBVOLUME_MIN, volume);
 	}
@@ -1490,8 +1490,8 @@ static long dsound_volume_from_gain(
 	return volume;
 }
 
-long dsound_frequency_from_pitch(
-	long samples_per_second,
+int32_t dsound_frequency_from_pitch(
+	int32_t samples_per_second,
 	real pitch)
 {
 	real frequency;
@@ -1512,22 +1512,22 @@ long dsound_frequency_from_pitch(
 		frequency= DSBFREQUENCY_MAX;
 	}
 
-	return (long)frequency;
+	return (int32_t)frequency;
 }
 
-long dsound_angle_from_angle(
+int32_t dsound_angle_from_angle(
 	real angle)
 {
-	return (long)(angle * 57.29578f);
+	return (int32_t)(angle * 57.29578f);
 }
 
-long dsound_occlusion_from_occlusion(
+int32_t dsound_occlusion_from_occlusion(
 	real occlusion)
 {
 	return dsound_volume_from_gain(1.f-occlusion, 0);
 }
 
-long dsound_obstruction_from_obstruction(
+int32_t dsound_obstruction_from_obstruction(
 	real obstruction)
 {
 	return dsound_volume_from_gain(1.f-obstruction, 0);
@@ -1615,7 +1615,7 @@ static void dsound_begin_scene(
 				struct sound_channel *channel= channel_get(index);
 
 				xbox_channel_watched[index]= FALSE;
-				error(_error_silent, "sound: channel %d refilled (%ld packets, gain %.2f)",
+				error(_error_silent, "sound: channel %d refilled (%d packets, gain %.2f)",
 					index, xbox_channel_packets[index], channel->gain);
 			}
 		}
@@ -1623,7 +1623,7 @@ static void dsound_begin_scene(
 	if (!xbox_channel_callbacks_logged && (xbox_channel_negative_packets || xbox_channel_idle_callbacks))
 	{
 		xbox_channel_callbacks_logged= TRUE;
-		error(_error_silent, "sound: this map so far, %ld packet counts below 0 and %ld packets completed on an "
+		error(_error_silent, "sound: this map so far, %d packet counts below 0 and %d packets completed on an "
 			"idle channel (warthog-xbox #154)", xbox_channel_negative_packets, xbox_channel_idle_callbacks);
 	}
 #endif
@@ -1634,7 +1634,7 @@ static void dsound_begin_scene(
 static void dsound_dispose(
 	void)
 {
-	long index;
+	int32_t index;
 
 	for (index= 0; index<dsound_globals.actual_channel_count; index++)
 	{
@@ -1793,7 +1793,7 @@ static void dsound_set_paused(
 			{
 				IDirectSoundStream_Flush(channel->stream);
 
-				channel->sample_offset= (long)(channel->sample_offset-
+				channel->sample_offset= (int32_t)(channel->sample_offset-
 					(TEST_FLAG(channel->type_flags, _sound_channel_44k_bit) ? 2.f : 1.f)*
 					(TEST_FLAG(channel->type_flags, _sound_channel_stereo_bit) ? 2.f : 1.f)*
 					(TEST_FLAG(channel->type_flags, _sound_channel_compressed_bit) ?
@@ -1843,7 +1843,7 @@ static void dsound_flush(
 	the next map are logged again (the 24 lines were all spent at the menu) */
 	if (xbox_sound_started || xbox_sound_failures)
 	{
-		error(_error_silent, "sound: %ld started, %ld could not start this map, %lu KB free",
+		error(_error_silent, "sound: %d started, %d could not start this map, %u KB free",
 			xbox_sound_started, xbox_sound_failures, xbox_memory_free()/1024);
 	}
 	xbox_sound_started= 0;
@@ -1857,7 +1857,7 @@ static void dsound_flush(
 	}
 	if (xbox_channel_negative_packets || xbox_channel_idle_callbacks)
 	{
-		error(_error_silent, "sound: this map, %ld packet counts below 0 and %ld packets completed on an idle channel",
+		error(_error_silent, "sound: this map, %d packet counts below 0 and %d packets completed on an idle channel",
 			xbox_channel_negative_packets, xbox_channel_idle_callbacks);
 	}
 	xbox_channel_negative_packets= 0;
@@ -2335,7 +2335,7 @@ static boolean dsound_initialize_channel(
 {
 	struct sound_channel *channel= channel_get(channel_index);
 	boolean success= FALSE;
-	unsigned long speaker_config;
+	uint32_t speaker_config;
 	XBOXADPCMWAVEFORMAT wave_format;
 	DSSTREAMDESC stream_desc;
 	struct platform_sound_channel_properties properties;
@@ -2419,8 +2419,8 @@ static boolean dsound_initialize_channel(
 		}
 		else
 		{
-			unsigned long mixbins= 0;
-			long mixbin_volumes[MAXIMUM_DSOUND_MIXBINS];
+			uint32_t mixbins= 0;
+			int32_t mixbin_volumes[MAXIMUM_DSOUND_MIXBINS];
 
 			IDirectSound_GetSpeakerConfig(dsound_globals.direct_sound, &speaker_config);
 
@@ -2482,7 +2482,7 @@ static boolean dsound_initialize_channel(
 static void CALLBACK dsound_channel_callback(
 	void *stream_context,
 	void *packet_context,
-	unsigned long status)
+	uint32_t status)
 {
 #ifdef HALO_64BIT
 	short channel_index= (short)(__INTPTR_TYPE__)stream_context;
@@ -2710,7 +2710,7 @@ static void dsound_channel_set_properties(
 	{
 		if (!realcmp_epsilon(properties->pitch, channel->pitch, 0.001f) || !dsound_globals.initialized)
 		{
-			unsigned long samples_per_second= sound_samples_per_second(
+			uint32_t samples_per_second= sound_samples_per_second(
 				TEST_FLAG(channel->type_flags, _sound_channel_44k_bit));
 			HRESULT result= IDirectSoundStream_SetFrequency(
 				channel->stream,
@@ -2824,15 +2824,15 @@ static boolean dsound_channel_queue_packet(
 					(byte *)physical_memory_get_sound_cache_base_address() &&
 				channel->playing_permutation->samples.size>=0 &&
 				channel->playing_permutation->samples.size<=SOUND_CACHE_SIZE &&
-				(unsigned long)((byte *)xbox_pointer(channel->playing_permutation->cache_base_address)-
+				(uint32_t)((byte *)xbox_pointer(channel->playing_permutation->cache_base_address)-
 					(byte *)physical_memory_get_sound_cache_base_address())<=
-					(unsigned long)(SOUND_CACHE_SIZE-channel->playing_permutation->samples.size) &&
+					(uint32_t)(SOUND_CACHE_SIZE-channel->playing_permutation->samples.size) &&
 				channel->sample_offset>=0 &&
 				channel->sample_offset<=channel->playing_permutation->samples.size)
 			{
 				struct sound_permutation *sound= channel->playing_permutation;
 				XMEDIAPACKET packet;
-				long remaining_size= sound->samples.size-channel->sample_offset;
+				int32_t remaining_size= sound->samples.size-channel->sample_offset;
 				HRESULT result;
 
 				channel->packet_count++;
@@ -2863,7 +2863,7 @@ static boolean dsound_channel_queue_packet(
 					}
 					else
 					{
-						long block_size= SOUND_COMPRESSED_BLOCK_SIZE*
+						int32_t block_size= SOUND_COMPRESSED_BLOCK_SIZE*
 							(TEST_FLAG(channel->type_flags, _sound_channel_stereo_bit) ? 2 : 1);
 
 						channel->sample_offset= MAX(remaining_size/block_size/2, 1)*block_size;
@@ -2877,7 +2877,7 @@ static boolean dsound_channel_queue_packet(
 				}
 				else
 				{
-					packet.dwMaxSize= (long)(
+					packet.dwMaxSize= (int32_t)(
 						(TEST_FLAG(channel->type_flags, _sound_channel_44k_bit) ? 2.f : 1.f)*
 						(TEST_FLAG(channel->type_flags, _sound_channel_stereo_bit) ? 2.f : 1.f)*
 						(real)(TEST_FLAG(channel->type_flags, _sound_channel_compressed_bit) ?
@@ -2916,7 +2916,7 @@ static boolean dsound_channel_queue_packet(
 				sprintf(
 					temporary,
 					/* port: %.32s, the name is the map's 32 characters */
-					"trying to queue sound %.32s but it's outside the valid range. (%ld)",
+					"trying to queue sound %.32s but it's outside the valid range. (%d)",
 					channel->playing_permutation->name,
 					channel->playing_permutation->cache_base_address);
 
@@ -2944,7 +2944,7 @@ static void dsound_channel_fill(
 
 	while (channel->packet_count<MAXIMUM_SOUND_PACKETS && channel->playing_permutation)
 	{
-		unsigned long status;
+		uint32_t status;
 		HRESULT result;
 
 #ifdef HALO_XBOX_CONSOLE
@@ -3020,7 +3020,7 @@ static void dsound_channel_queue_sound(
 				xbox_sound_log_lines++;
 				xbox_channel_packets[index]= 0;
 				xbox_channel_watched[index]= TRUE;
-				error(_error_silent, "sound: channel %d (type %d) starts %.32s, %ld bytes, gain %.2f",
+				error(_error_silent, "sound: channel %d (type %d) starts %.32s, %d bytes, gain %.2f",
 					index, channel->type_flags, sound->name, sound->samples.size, channel->gain);
 			}
 #endif

@@ -30,12 +30,12 @@ def generated(control=None):
         structure(source, 'ui_mouse_target'),
         f"#define UI_MOUSE_MAXIMUM_TARGETS {constant(source, 'UI_MOUSE_MAXIMUM_TARGETS')}",
         'static struct ui_mouse_target ui_mouse_targets[UI_MOUSE_MAXIMUM_TARGETS];',
-        'static long ui_mouse_target_count;',
+        'static int32_t ui_mouse_target_count;',
         'static boolean ui_mouse_hover_pending, ui_mouse_click_pending;',
         'static void ui_widget_delete(struct widget_instance *widget);',
         'static void ui_widget_delete_children_recursive(struct widget_instance *widget);',
         'static void ui_mouse_forget_widget(struct widget_instance *widget);',
-        'static struct widget_instance *ui_widget_launch_widget(struct widget_instance *widget, long tag_index)'
+        'static struct widget_instance *ui_widget_launch_widget(struct widget_instance *widget, int32_t tag_index)'
         ' { (void)widget; (void)tag_index; return NULL; }',
         'static void ui_widget_port_deleted_handler_script(struct ui_widget_event_handler_reference const *handler)'
         ' { (void)handler; }',

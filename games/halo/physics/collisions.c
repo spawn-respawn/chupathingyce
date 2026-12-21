@@ -117,19 +117,19 @@ symbols in this file:
 #include "halo_perf_log.h" /* port: console.perf_log */
 
 /* port: object_bounds_cache.c's */
-boolean object_bounds_cache_out_of_reach(long object_index, real_point3d const *point, real radius);
+boolean object_bounds_cache_out_of_reach(int32_t object_index, real_point3d const *point, real radius);
 #ifdef HALO_XBOX_CONSOLE
 /* (the original Xbox build keeps no bounds cache: its out_of_reach is a stub
 that passes nothing over, port/xbox/game/xbox_desktop_stubs.c) */
 #define object_bounds_cache_missed_by_vector(object_index, point, vector) FALSE
 #else
-boolean object_bounds_cache_missed_by_vector(long object_index, real_point3d const *point, real_vector3d const *vector);
+boolean object_bounds_cache_missed_by_vector(int32_t object_index, real_point3d const *point, real_vector3d const *vector);
 #endif
 #ifdef HALO_PORT_CLUSTER_OBJECT_LISTS
-long const *object_bounds_cache_cluster_objects(short cluster_index, unsigned long flags, long *count);
+int32_t const *object_bounds_cache_cluster_objects(short cluster_index, uint32_t flags, int32_t *count);
 #else
 /* (a console walks the cluster's list) */
-#define object_bounds_cache_cluster_objects(cluster_index, flags, count) ((long const *)NULL)
+#define object_bounds_cache_cluster_objects(cluster_index, flags, count) ((int32_t const *)NULL)
 #endif
 
 #undef REAL_MATH_EXTERNAL_POINT_FROM_LINE3D
@@ -164,17 +164,17 @@ struct collision_usage_times
 /* ---------- prototypes */
 
 static boolean object_test_point(
-	long object_index,
-	unsigned long flags,
+	int32_t object_index,
+	uint32_t flags,
 	real_point3d const *point,
-	long ignore_object_index);
+	int32_t ignore_object_index);
 static boolean object_test_vector(
-	long object_index,
-	unsigned long flags,
-	unsigned long bsp_flags,
+	int32_t object_index,
+	uint32_t flags,
+	uint32_t bsp_flags,
 	real_point3d const *point,
 	real_vector3d const *vector,
-	long ignore_object_index,
+	int32_t ignore_object_index,
 	struct collision_result *collision);
 boolean collision_test_vector_exit(
 	struct collision_result const *previous_collision,
@@ -182,31 +182,31 @@ boolean collision_test_vector_exit(
 	real_vector3d const *vector,
 	struct collision_result *exit_collision);
 static void object_get_features_in_sphere(
-	unsigned long flags,
-	long object_index,
+	uint32_t flags,
+	int32_t object_index,
 	real_point3d const *center,
 	real radius,
 	real height,
 	real width,
-	long ignore_object_index,
+	int32_t ignore_object_index,
 	struct collision_feature_list *features);
 static void collision_fix_pill_nudge_collision(
-	unsigned long flags,
+	uint32_t flags,
 	real_point3d const *point,
 	real_vector3d const *vector,
-	long ignore_object_index,
+	int32_t ignore_object_index,
 	struct collision_plane *collision);
 static void collision_material_type_report(
 	short material_index,
-	long material_type);
-static long collision_cluster_index_from_leaf(
-	long leaf_index);
-static long collision_structure_material_type(
+	int32_t material_type);
+static int32_t collision_cluster_index_from_leaf(
+	int32_t leaf_index);
+static int32_t collision_structure_material_type(
 	struct structure_bsp const *structure_bsp,
 	short material_index);
 static boolean collision_cluster_fog_plane(
 	struct structure_bsp const *structure_bsp,
-	long cluster_index,
+	int32_t cluster_index,
 	struct structure_fog_plane const **fog_plane,
 	struct fog_definition const **fog);
 /* ---------- globals */
@@ -221,11 +221,11 @@ static boolean warned_about_collision_fog;
 
 /* ---------- public code */
 
-long collision_model_get_material_type(
+int32_t collision_model_get_material_type(
 	struct collision_model const *model,
 	short material_index)
 {
-	long material_type;
+	int32_t material_type;
 
 	/* port: a material (from the map) that is no material of the model, or
 	whose type is no material type (the retail ones are at most 32), is
@@ -260,11 +260,11 @@ long collision_model_get_material_type(
 is not one, reported once */
 static void collision_material_type_report(
 	short material_index,
-	long material_type)
+	int32_t material_type)
 {
 	if (!warned_about_collision_materials)
 	{
-		error(_error_silent, "collision material #%d (type %ld) is not one of the model's or bsp's",
+		error(_error_silent, "collision material #%d (type %d) is not one of the model's or bsp's",
 			material_index,
 			material_type);
 		warned_about_collision_materials = TRUE;
@@ -276,8 +276,8 @@ static void collision_material_type_report(
 /* port: the cluster of a collision bsp leaf (from the map), NONE if it is
 no leaf of the structure bsp (whose leaves the collision bsp's are: the
 retail ones have as many) */
-static long collision_cluster_index_from_leaf(
-	long leaf_index)
+static int32_t collision_cluster_index_from_leaf(
+	int32_t leaf_index)
 {
 	struct structure_bsp *structure_bsp = global_structure_bsp_get();
 
@@ -289,7 +289,7 @@ static long collision_cluster_index_from_leaf(
 	{
 		if (!warned_about_collision_leaves)
 		{
-			error(_error_silent, "collision leaf #%ld is not one of the structure bsp's %ld",
+			error(_error_silent, "collision leaf #%d is not one of the structure bsp's %d",
 				leaf_index & LONG_MAX,
 				structure_bsp->leaves.count);
 			warned_about_collision_leaves = TRUE;
@@ -306,11 +306,11 @@ static long collision_cluster_index_from_leaf(
 /* port: the material type of a structure bsp's collision material (from
 the map), NONE if it is no material of the bsp or its type is no material
 type (the retail ones are at most 31) */
-static long collision_structure_material_type(
+static int32_t collision_structure_material_type(
 	struct structure_bsp const *structure_bsp,
 	short material_index)
 {
-	long material_type = NONE;
+	int32_t material_type = NONE;
 
 	if (material_index == NONE)
 	{
@@ -342,7 +342,7 @@ plane, region, palette entry, fog) names nothing of the bsp's (the retail
 chains are all whole) */
 static boolean collision_cluster_fog_plane(
 	struct structure_bsp const *structure_bsp,
-	long cluster_index,
+	int32_t cluster_index,
 	struct structure_fog_plane const **fog_plane,
 	struct fog_definition const **fog)
 {
@@ -403,7 +403,7 @@ static boolean collision_cluster_fog_plane(
 malformed:
 	if (!warned_about_collision_fog)
 	{
-		error(_error_silent, "cluster #%ld's fog plane, region, palette entry or fog is not the bsp's",
+		error(_error_silent, "cluster #%d's fog plane, region, palette entry or fog is not the bsp's",
 			cluster_index);
 		warned_about_collision_fog = TRUE;
 	}
@@ -414,7 +414,7 @@ malformed:
 boolean collision_test_sphere(
 	real_point3d const *center,
 	real radius,
-	long ignore_object_index)
+	int32_t ignore_object_index)
 {
 	boolean result;
 	struct collision_bsp_test_sphere_result sphere_result;
@@ -438,12 +438,12 @@ boolean collision_test_sphere(
 }
 
 boolean collision_test_point(
-	unsigned long flags,
+	uint32_t flags,
 	real_point3d const *point,
-	long ignore_object_index)
+	int32_t ignore_object_index)
 {
-	long leaf_index;
-	long reference_index;
+	int32_t leaf_index;
+	int32_t reference_index;
 	boolean test_objects;
 
 	if (!(flags & _collision_test_environment_flags))
@@ -471,7 +471,7 @@ boolean collision_test_point(
 	{
 		/* port: (collision_cluster_index_from_leaf) */
 		short cluster_index = (short)collision_cluster_index_from_leaf(leaf_index);
-		long object_index;
+		int32_t object_index;
 
 		for (object_index = cluster_get_first_collideable_object(&reference_index, cluster_index);
 			object_index != NONE;
@@ -513,32 +513,32 @@ enum
 
 static struct
 {
-	unsigned long generation;
-	unsigned long structure_bsp_generation;
+	uint32_t generation;
+	uint32_t structure_bsp_generation;
 	byte breakable_surface_flags[MAXIMUM_BREAKABLE_SURFACES_PER_MAP / 8];
 	struct
 	{
-		unsigned long generation;
-		unsigned long bsp_flags;
-		unsigned long point_vector[6];
+		uint32_t generation;
+		uint32_t bsp_flags;
+		uint32_t point_vector[6];
 		boolean surface_met;
 		short leaf_count;
-		long leaf_indices[OBSTRUCTION_MEMO_LEAVES];
+		int32_t leaf_indices[OBSTRUCTION_MEMO_LEAVES];
 	} entries[OBSTRUCTION_MEMO_ENTRIES];
 } obstruction_memo = { 1 };
 
 /* the entry for the ray's values (a stale one when none is kept for them),
 and whether it holds their answer */
 static boolean obstruction_memo_find(
-	unsigned long bsp_flags,
+	uint32_t bsp_flags,
 	real_point3d const *point,
 	real_vector3d const *vector,
-	long *entry_index)
+	int32_t *entry_index)
 {
-	unsigned long words[6];
-	unsigned long hash;
+	uint32_t words[6];
+	uint32_t hash;
 	byte const *flags = breakable_surface_flags_get();
-	long index;
+	int32_t index;
 
 	if (obstruction_memo.structure_bsp_generation != scenario_structure_bsp_generation ||
 		csmemcmp(obstruction_memo.breakable_surface_flags, flags, sizeof(obstruction_memo.breakable_surface_flags)))
@@ -554,7 +554,7 @@ static boolean obstruction_memo_find(
 	{
 		hash = (hash ^ words[index]) * 16777619UL;
 	}
-	index = (long)((hash >> 8) % OBSTRUCTION_MEMO_ENTRIES);
+	index = (int32_t)((hash >> 8) % OBSTRUCTION_MEMO_ENTRIES);
 	*entry_index = index;
 
 	return obstruction_memo.entries[index].generation == obstruction_memo.generation &&
@@ -563,8 +563,8 @@ static boolean obstruction_memo_find(
 }
 
 static void obstruction_memo_store(
-	long entry_index,
-	unsigned long bsp_flags,
+	int32_t entry_index,
+	uint32_t bsp_flags,
 	real_point3d const *point,
 	real_vector3d const *vector,
 	boolean surface_met,
@@ -584,7 +584,7 @@ static void obstruction_memo_store(
 	if (!surface_met)
 	{
 		csmemcpy(obstruction_memo.entries[entry_index].leaf_indices, bsp_result->leaf_indices,
-			bsp_result->leaf_count * sizeof(long));
+			bsp_result->leaf_count * sizeof(int32_t));
 	}
 }
 
@@ -603,18 +603,18 @@ hit the objects are tested against the whole vector (t 1) in both, and any
 later test could only find a nearer hit. And their structure test is kept
 (obstruction_memo, above) */
 COLLISION_TEST_VECTOR_INLINE boolean collision_test_vector_internal(
-	unsigned long flags,
+	uint32_t flags,
 	real_point3d const *point,
 	real_vector3d const *vector,
-	long ignore_object_index,
+	int32_t ignore_object_index,
 	struct collision_result *collision,
 	boolean any_hit)
 #else
 boolean collision_test_vector(
-	unsigned long flags,
+	uint32_t flags,
 	real_point3d const *point,
 	real_vector3d const *vector,
-	long ignore_object_index,
+	int32_t ignore_object_index,
 	struct collision_result *collision)
 #endif
 {
@@ -643,7 +643,7 @@ boolean collision_test_vector(
 	{
 		struct structure_bsp *structure_bsp = global_structure_bsp_get();
 		boolean test_objects = TEST_FLAG(flags, _collision_test_objects_bit);
-		unsigned long bsp_flags;
+		uint32_t bsp_flags;
 		struct collision_bsp_test_vector_result bsp_result;
 
 		if (debug_collision_skip_objects)
@@ -670,7 +670,7 @@ boolean collision_test_vector(
 		answer as it was (obstruction_memo; a surface met answers the ray) */
 		if (any_hit && TEST_FLAG(flags, _collision_test_structure_bit))
 		{
-			long entry_index;
+			int32_t entry_index;
 			boolean surface_met;
 
 			if (obstruction_memo_find(bsp_flags, point, vector, &entry_index))
@@ -681,7 +681,7 @@ boolean collision_test_vector(
 					bsp_result.t = REAL_MAX;
 					bsp_result.leaf_count = obstruction_memo.entries[entry_index].leaf_count;
 					csmemcpy(bsp_result.leaf_indices, obstruction_memo.entries[entry_index].leaf_indices,
-						bsp_result.leaf_count * sizeof(long));
+						bsp_result.leaf_count * sizeof(int32_t));
 				}
 			}
 			else
@@ -719,7 +719,7 @@ boolean collision_test_vector(
 			&bsp_result) &&
 			TEST_FLAG(flags, _collision_test_structure_bit))
 		{
-			long material_type;
+			int32_t material_type;
 
 			collision->t = bsp_result.t;
 			collision->type = _collision_result_structure;
@@ -745,8 +745,8 @@ boolean collision_test_vector(
 
 		if (bsp_result.leaf_count > 0)
 		{
-			long leaf_index = bsp_result.leaf_indices[0];
-			long cluster_index;
+			int32_t leaf_index = bsp_result.leaf_indices[0];
+			int32_t cluster_index;
 
 			/* port: (collision_cluster_index_from_leaf) */
 			collision->start_location.leaf_index = leaf_index;
@@ -800,7 +800,7 @@ boolean collision_test_vector(
 						if (t < collision->t)
 						{
 							boolean negate = point_distance < 0.0f;
-							long material_type;
+							int32_t material_type;
 
 							collision->t = t;
 							collision->plane = plane;
@@ -836,7 +836,7 @@ boolean collision_test_vector(
 #endif
 		if (test_objects && bsp_result.leaf_count > 0)
 		{
-			long leaf_index;
+			int32_t leaf_index;
 
 			collision_log_usage(_collision_function_vector_objects);
 			collision_log_start_time(&collision_usage_times.vector_objects);
@@ -849,21 +849,21 @@ boolean collision_test_vector(
 			object_marker_begin();
 			for (leaf_index = 0; leaf_index < bsp_result.leaf_count; leaf_index++)
 			{
-				long leaf = bsp_result.leaf_indices[leaf_index];
+				int32_t leaf = bsp_result.leaf_indices[leaf_index];
 				/* port: (collision_cluster_index_from_leaf) */
-				long cluster_index = collision_cluster_index_from_leaf(leaf);
+				int32_t cluster_index = collision_cluster_index_from_leaf(leaf);
 
 				if (structure_cluster_mark(cluster_index))
 				{
-					long reference_index;
-					long object_index;
+					int32_t reference_index;
+					int32_t object_index;
 					/* port: a vector that tests for no bipeds goes through
 					the cluster's other objects of the types it tests for, in
 					the list's order, from a list of them (object_bounds_cache.c;
 					from GulchCE by chestahh, granted 2026-11-26) */
-					long cached_count = 0;
-					long cached_next = 0;
-					long const *cached = object_bounds_cache_cluster_objects((short)cluster_index, flags, &cached_count);
+					int32_t cached_count = 0;
+					int32_t cached_next = 0;
+					int32_t const *cached = object_bounds_cache_cluster_objects((short)cluster_index, flags, &cached_count);
 
 					for (object_index = cached ?
 							(cached_count > 0 ? cached[0] : NONE) :
@@ -969,20 +969,20 @@ answered:
 
 #ifdef HALO_CONSOLE_COLLISION_CACHES
 boolean collision_test_vector(
-	unsigned long flags,
+	uint32_t flags,
 	real_point3d const *point,
 	real_vector3d const *vector,
-	long ignore_object_index,
+	int32_t ignore_object_index,
 	struct collision_result *collision)
 {
 	return collision_test_vector_internal(flags, point, vector, ignore_object_index, collision, FALSE);
 }
 
 boolean collision_test_vector_obstructed(
-	unsigned long flags,
+	uint32_t flags,
 	real_point3d const *point,
 	real_vector3d const *vector,
-	long ignore_object_index)
+	int32_t ignore_object_index)
 {
 	struct collision_result collision;
 
@@ -991,11 +991,11 @@ boolean collision_test_vector_obstructed(
 #endif
 
 boolean collision_test_pill(
-	unsigned long flags,
+	uint32_t flags,
 	real_point3d const *point,
 	real_vector3d const *vector,
 	real radius,
-	long ignore_object_index,
+	int32_t ignore_object_index,
 	struct collision_result *collision)
 {
 	boolean hit = FALSE;
@@ -1029,8 +1029,8 @@ boolean collision_test_pill(
 
 	if (bsp_result.leaf_count > 0)
 	{
-		long leaf_index = bsp_result.leaf_indices[0];
-		long cluster_index;
+		int32_t leaf_index = bsp_result.leaf_indices[0];
+		int32_t cluster_index;
 
 		/* port: (collision_cluster_index_from_leaf) */
 		collision->start_location.leaf_index = leaf_index;
@@ -1129,15 +1129,15 @@ boolean collision_test_vector_exit(
 }
 
 boolean collision_get_features_in_sphere(
-	unsigned long flags,
+	uint32_t flags,
 	real_point3d const *center,
 	real radius,
 	real height,
 	real width,
-	long ignore_object_index,
+	int32_t ignore_object_index,
 	struct collision_feature_list *features)
 {
-	unsigned long structure_flags;
+	uint32_t structure_flags;
 
 	collision_features_new(features);
 	structure_flags = flags & FLAG(_collision_test_structure_bit);
@@ -1192,14 +1192,14 @@ boolean collision_get_features_in_sphere(
 				leaf_reference_index < result.leaf_count;
 				leaf_reference_index++)
 			{
-				long leaf_index = result.leaf_indices[leaf_reference_index];
+				int32_t leaf_index = result.leaf_indices[leaf_reference_index];
 				/* port: (collision_cluster_index_from_leaf) */
 				short cluster_index = (short)collision_cluster_index_from_leaf(leaf_index);
 
 				if (structure_cluster_mark(cluster_index))
 				{
-					long reference_index;
-					long object_index;
+					int32_t reference_index;
+					int32_t object_index;
 
 					for (object_index = cluster_get_first_collideable_object(
 							&reference_index,
@@ -1242,12 +1242,12 @@ boolean collision_get_features_in_sphere(
 }
 
 boolean collision_fix_pill(
-	unsigned long flags,
+	uint32_t flags,
 	real_point3d const *old_position,
 	real distance,
 	real height,
 	real width,
-	long ignore_object_index,
+	int32_t ignore_object_index,
 	real_point3d *new_position)
 {
 	/* Name, type and function scope: PC demo and HCEX PDBs.
@@ -1395,11 +1395,11 @@ boolean collision_fix_pill(
 }
 
 boolean collision_test_pill_new(
-	unsigned long flags,
+	uint32_t flags,
 	real_point3d const *point,
 	real_vector3d const *vector,
 	real radius,
-	long ignore_object_index,
+	int32_t ignore_object_index,
 	struct collision_result *collision)
 {
 	boolean result = FALSE;
@@ -1447,11 +1447,11 @@ boolean collision_test_pill_new(
 }
 
 short collision_move_sphere(
-	unsigned long flags,
+	uint32_t flags,
 	real_point3d const *position,
 	real_vector3d const *velocity,
 	real radius,
-	long ignore_object_index,
+	int32_t ignore_object_index,
 	real_point3d *clipped_position,
 	real_vector3d *clipped_velocity,
 	short maximum_collision_count,
@@ -1811,12 +1811,12 @@ short collision_move_point(
 }
 
 short collision_move_pill(
-	unsigned long flags,
+	uint32_t flags,
 	real_point3d const *position,
 	real_vector3d const *velocity,
 	real height,
 	real radius,
-	long ignore_object_index,
+	int32_t ignore_object_index,
 	real_point3d *clipped_position,
 	real_vector3d *clipped_velocity,
 	short maximum_collision_count,
@@ -1869,10 +1869,10 @@ short collision_move_pill(
 /* ---------- private code */
 
 static boolean object_test_point(
-	long object_index,
-	unsigned long flags,
+	int32_t object_index,
+	uint32_t flags,
 	real_point3d const *point,
-	long ignore_object_index)
+	int32_t ignore_object_index)
 {
 	do
 	{
@@ -1881,7 +1881,7 @@ static boolean object_test_point(
 		if (object_index != ignore_object_index &&
 			!(object->object.flags & FLAG(_object_invisible_bit)))
 		{
-			long object_type = object->object.type;
+			int32_t object_type = object->object.type;
 
 			if ((flags & FLAG(object_type + _collision_test_objects_first_type_bit)) &&
 				point_in_sphere(point, &object->object.bounding_sphere_center, object->object.bounding_sphere_radius))
@@ -1929,12 +1929,12 @@ static boolean object_test_point(
 }
 
 static boolean object_test_vector(
-	long object_index,
-	unsigned long flags,
-	unsigned long bsp_flags,
+	int32_t object_index,
+	uint32_t flags,
+	uint32_t bsp_flags,
 	real_point3d const *point,
 	real_vector3d const *vector,
-	long ignore_object_index,
+	int32_t ignore_object_index,
 	struct collision_result *collision)
 {
 	boolean hit = FALSE;
@@ -2045,13 +2045,13 @@ static boolean object_test_vector(
 }
 
 static void object_get_features_in_sphere(
-	unsigned long flags,
-	long object_index,
+	uint32_t flags,
+	int32_t object_index,
 	real_point3d const *center,
 	real radius,
 	real height,
 	real width,
-	long ignore_object_index,
+	int32_t ignore_object_index,
 	struct collision_feature_list *features)
 {
 	do
@@ -2175,10 +2175,10 @@ static void object_get_features_in_sphere(
 }
 
 static void collision_fix_pill_nudge_collision(
-	unsigned long flags,
+	uint32_t flags,
 	real_point3d const *point,
 	real_vector3d const *vector,
-	long ignore_object_index,
+	int32_t ignore_object_index,
 	struct collision_plane *collision)
 {
 	if (collision->t > 0.0f)

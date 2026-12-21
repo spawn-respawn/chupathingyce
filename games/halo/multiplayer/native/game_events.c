@@ -71,7 +71,7 @@ Called each frame from game_stats_update (main.c).
 
 /* the platform layer's */
 void platform_log(char const *format, ...);
-long config_integer(char const *name);
+int32_t config_integer(char const *name);
 const char *updater_version(void);
 const char *build_identity_user_agent(void);
 int browser_dedicated(void);
@@ -82,8 +82,8 @@ struct network_game *network_game_server_get_game(struct network_game_server *se
 (port/linux/include/delta.h: 0 unknown, i.e. no ChupathingyCE machine) */
 int delta_peer_player_platform(int player_index);
 /* network_distributed.c's: a player's round trip (milliseconds), NONE */
-long distributed_player_ping(short player_index);
-long game_engine_report_lines(struct browser_report_player *players, long maximum);
+int32_t distributed_player_ping(short player_index);
+int32_t game_engine_report_lines(struct browser_report_player *players, int32_t maximum);
 
 /* ---------- constants */
 
@@ -121,17 +121,17 @@ struct tracked
 	/* the log's slot */
 	int slot;
 	boolean present;
-	long unit_index;
-	long spawn_tick;
-	long next_position_tick;
-	long next_ping_tick;
+	int32_t unit_index;
+	int32_t spawn_tick;
+	int32_t next_position_tick;
+	int32_t next_ping_tick;
 	/* the ride under way: its vehicle, seat (EVENT_LOG_SEAT_*), the
 	vehicle's tag, and when it began */
-	long vehicle_index;
+	int32_t vehicle_index;
 	short seat;
 	short vehicle_tag;
-	long ride_tick;
-	long weapons[MAXIMUM_WEAPONS];
+	int32_t ride_tick;
+	int32_t weapons[MAXIMUM_WEAPONS];
 	char grenades[2];
 	short powerups[NUMBER_OF_PLAYER_POWERUPS];
 	boolean overshield;
@@ -141,9 +141,9 @@ struct tracked
 	short ball_time;
 	short hill_time;
 	short laps;
-	long ball_tick;
+	int32_t ball_tick;
 	boolean holding_ball;
-	long hill_tick;
+	int32_t hill_tick;
 	boolean on_hill;
 };
 
@@ -151,10 +151,10 @@ struct tracked
 struct kill_context
 {
 	boolean set;
-	long tick;
-	long object_index;
-	long definition_index;
-	long owner_object_index;
+	int32_t tick;
+	int32_t object_index;
+	int32_t definition_index;
+	int32_t owner_object_index;
 	short category;
 	boolean area_of_effect;
 	boolean headshot;
@@ -165,18 +165,18 @@ struct kill_context
 static struct
 {
 	boolean recording;
-	long last_tick;
-	long started_tick;
-	unsigned long part_time;
+	int32_t last_tick;
+	int32_t started_tick;
+	uint32_t part_time;
 	int position_ticks;
 	struct tracked players[MAXIMUM_TRACKED];
 	struct kill_context kill;
 	/* the map's facts are in the batch (or can't be: no file to name) */
 	boolean map_info_done;
 	/* the dedicated server's minute */
-	unsigned long health_time;
-	unsigned long frame_time;
-	long frames;
+	uint32_t health_time;
+	uint32_t frame_time;
+	int32_t frames;
 	double frame_sum;
 	double frame_most;
 	/* the sockets' totals at the last health sample (posix_socket_traffic) */
@@ -222,7 +222,7 @@ static void name_utf8(wchar_t const *name, int length, char *text, int size)
 	text[used] = 0;
 }
 
-static int tag_of(long definition_index)
+static int tag_of(int32_t definition_index)
 {
 	char const *name = definition_index != NONE ? tag_get_name(definition_index) : NULL;
 
@@ -230,7 +230,7 @@ static int tag_of(long definition_index)
 }
 
 /* a tag's folder (weapons\pistol\pistol: weapons\pistol), as a tag of the log */
-static int folder_of(long definition_index)
+static int folder_of(int32_t definition_index)
 {
 	char const *name = definition_index != NONE ? tag_get_name(definition_index) : NULL;
 	char folder[EVENT_LOG_TAG_SIZE];
@@ -245,9 +245,9 @@ static int folder_of(long definition_index)
 	return event_log_tag(folder);
 }
 
-static struct tracked *tracked_of(long player_index)
+static struct tracked *tracked_of(int32_t player_index)
 {
-	long absolute_index;
+	int32_t absolute_index;
 
 	if (player_index == NONE)
 		return NULL;
@@ -257,7 +257,7 @@ static struct tracked *tracked_of(long player_index)
 	return &game_events.players[absolute_index];
 }
 
-static int slot_of(long player_index)
+static int slot_of(int32_t player_index)
 {
 	struct tracked *tracked = tracked_of(player_index);
 
@@ -266,7 +266,7 @@ static int slot_of(long player_index)
 
 /* the player whose unit an object is (a vehicle's: its driver's, or its
 gunner's) */
-static long player_of_object(long object_index)
+static int32_t player_of_object(int32_t object_index)
 {
 	struct unit_datum *unit = object_index != NONE ? unit_try_and_get(object_index) : NULL;
 
@@ -291,7 +291,7 @@ static long player_of_object(long object_index)
 	return NONE;
 }
 
-static boolean object_position(long object_index, float *position)
+static boolean object_position(int32_t object_index, float *position)
 {
 	real_point3d origin;
 
@@ -306,10 +306,10 @@ static boolean object_position(long object_index, float *position)
 }
 
 /* the vehicle a unit rides (NONE), and its seat */
-static long unit_vehicle(struct unit_datum *unit, short *seat)
+static int32_t unit_vehicle(struct unit_datum *unit, short *seat)
 {
 	struct unit_datum *vehicle;
-	long vehicle_index = unit->object.parent_object_index;
+	int32_t vehicle_index = unit->object.parent_object_index;
 
 	*seat = EVENT_LOG_SEAT_PASSENGER;
 	vehicle = vehicle_index != NONE ? unit_try_and_get(vehicle_index) : NULL;
@@ -337,7 +337,7 @@ static long unit_vehicle(struct unit_datum *unit, short *seat)
 	return vehicle_index;
 }
 
-static void record_simple(int type, int slot, long tick, int tag, int value0, int value1, float const *position)
+static void record_simple(int type, int slot, int32_t tick, int tag, int value0, int value1, float const *position)
 {
 	struct event_log_record record;
 
@@ -355,7 +355,7 @@ static void record_simple(int type, int slot, long tick, int tag, int value0, in
 	event_log_add(&record);
 }
 
-static void end_ride(struct tracked *tracked, long tick)
+static void end_ride(struct tracked *tracked, int32_t tick)
 {
 	if (tracked->vehicle_index == NONE)
 		return;
@@ -376,7 +376,7 @@ static void map_info_update(void)
 	void const *header = cache_file_loaded_header();
 	struct scenario *scenario = global_scenario_try_and_get();
 	int result;
-	long index;
+	int32_t index;
 
 	if (game_events.map_info_done)
 		return;
@@ -435,7 +435,7 @@ static void map_info_update(void)
 }
 
 /* the game's statistics of a player, as the log's totals */
-static void player_totals(long player_index, struct player_datum const *player, int place, int score, struct event_log_player_totals *totals)
+static void player_totals(int32_t player_index, struct player_datum const *player, int place, int score, struct event_log_player_totals *totals)
 {
 	struct game_statistics const *statistics = &player->statistics;
 
@@ -470,7 +470,7 @@ static void player_totals(long player_index, struct player_datum const *player, 
 		totals->flag_grabs = statistics->multiplayer_statistics.ctf_statistics.flag_grabs;
 		totals->flag_scores = statistics->multiplayer_statistics.ctf_statistics.flag_scores;
 		{
-			long carry_seconds, carrier_kills, kills_as_carrier;
+			int32_t carry_seconds, carrier_kills, kills_as_carrier;
 
 			if (game_engine_bomb_player_statistics(player_index, &carry_seconds, &carrier_kills, &kills_as_carrier))
 			{
@@ -484,7 +484,7 @@ static void player_totals(long player_index, struct player_datum const *player, 
 	}
 }
 
-static void begin_game(long tick)
+static void begin_game(int32_t tick)
 {
 	struct event_log_game game;
 	unsigned char id[16];
@@ -493,7 +493,7 @@ static void begin_game(long tick)
 	struct game_variant *variant = game_engine_get_variant();
 	char const *agent = build_identity_user_agent();
 	char const *open = strchr(agent, '(');
-	long index;
+	int32_t index;
 
 	csmemset(&game, 0, sizeof(game));
 	if (network_game)
@@ -506,10 +506,10 @@ static void begin_game(long tick)
 	if (!game.gametype[0])
 	{
 		static char const *const engines[] = { "", "CTF", "Slayer", "Oddball", "King of the Hill", "Race", "Bomb" };
-		long engine = variant->game_engine_index;
+		int32_t engine = variant->game_engine_index;
 
 		snprintf(game.gametype, sizeof(game.gametype), "%s%s", variant->universal_variant.teams && engine == 2 ? "Team " : "",
-			engine >= 0 && engine < (long)NUMBEROF(engines) ? engines[engine] : "");
+			engine >= 0 && engine < (int32_t)NUMBEROF(engines) ? engines[engine] : "");
 	}
 	game.engine = (int)variant->game_engine_index;
 	game.teams = variant->universal_variant.teams ? 1 : 0;
@@ -573,10 +573,10 @@ static void send_game(boolean final, int reason)
 	char game_id[40];
 	struct data_iterator iterator;
 	struct player_datum *player;
-	long count, index;
+	int32_t count, index;
 	size_t length;
 	char *json;
-	long tick = game_time_get();
+	int32_t tick = game_time_get();
 
 	if (final)
 	{
@@ -599,7 +599,7 @@ static void send_game(boolean final, int reason)
 		data_iterator_new(&iterator, player_data);
 		while ((player = (struct player_datum *)data_iterator_next(&iterator)) != NULL)
 		{
-			long absolute_index = DATUM_INDEX_TO_ABSOLUTE_INDEX(iterator.datum_index);
+			int32_t absolute_index = DATUM_INDEX_TO_ABSOLUTE_INDEX(iterator.datum_index);
 
 			for (index = 0; index < count; index++)
 			{
@@ -616,7 +616,7 @@ static void send_game(boolean final, int reason)
 		while ((player = (struct player_datum *)data_iterator_next(&iterator)) != NULL)
 		{
 			struct tracked *tracked = tracked_of(iterator.datum_index);
-			long absolute_index = DATUM_INDEX_TO_ABSOLUTE_INDEX(iterator.datum_index);
+			int32_t absolute_index = DATUM_INDEX_TO_ABSOLUTE_INDEX(iterator.datum_index);
 			struct event_log_player_totals totals;
 
 			if (!tracked)
@@ -641,7 +641,7 @@ static void send_game(boolean final, int reason)
 	json = event_log_finish(&end, invite, final, &length);
 	if (json)
 	{
-		platform_log("Delta Stats: game %s %s: %u bytes, %ld events (%d dropped)", game_id,
+		platform_log("Delta Stats: game %s %s: %u bytes, %d events (%d dropped)", game_id,
 			final ? "over" : "so far", (unsigned int)length, count, event_log_dropped());
 		event_upload_submit(json, length, game_id);
 	}
@@ -671,11 +671,11 @@ static char const *stats_platform(int platform)
 }
 
 /* a player new to the game (or back in it) */
-static void track_player(struct tracked *tracked, struct player_datum *player, long player_index, long tick)
+static void track_player(struct tracked *tracked, struct player_datum *player, int32_t player_index, int32_t tick)
 {
 	struct event_log_player_identity identity;
 	int platform = delta_peer_player_platform((int)DATUM_INDEX_TO_ABSOLUTE_INDEX(player_index));
-	long index;
+	int32_t index;
 
 	csmemset(tracked, 0, sizeof(*tracked));
 	tracked->used = TRUE;
@@ -709,7 +709,7 @@ static void track_player(struct tracked *tracked, struct player_datum *player, l
 }
 
 /* a statistic moved: an objective's event */
-static void objective(struct tracked *tracked, struct player_datum *player, long tick, int kind, float const *position)
+static void objective(struct tracked *tracked, struct player_datum *player, int32_t tick, int kind, float const *position)
 {
 	struct event_log_record record;
 
@@ -726,7 +726,7 @@ static void objective(struct tracked *tracked, struct player_datum *player, long
 	event_log_add(&record);
 }
 
-static void update_objectives(struct tracked *tracked, struct player_datum *player, long tick, float const *position)
+static void update_objectives(struct tracked *tracked, struct player_datum *player, int32_t tick, float const *position)
 {
 	union multiplayer_statistics const *statistics = &player->statistics.multiplayer_statistics;
 	short value;
@@ -786,7 +786,7 @@ static void update_objectives(struct tracked *tracked, struct player_datum *play
 	/* (Bomb's goals are CTF's statistics; its carrier, the unit's hands) */
 	case game_engine_bomb:
 	{
-		long bomb_index = game_engine_bomb_weapon();
+		int32_t bomb_index = game_engine_bomb_weapon();
 		boolean holding = bomb_index != NONE && player->unit_index != NONE &&
 			unit_has_weapon(player->unit_index, bomb_index);
 
@@ -805,14 +805,14 @@ static void update_objectives(struct tracked *tracked, struct player_datum *play
 
 /* what a player's unit does this frame: spawning, riding, picking up,
 throwing, powering up, where it is */
-static void update_unit(struct tracked *tracked, struct player_datum *player, long player_index, long tick)
+static void update_unit(struct tracked *tracked, struct player_datum *player, int32_t player_index, int32_t tick)
 {
 	struct unit_datum *unit = player->unit_index != NONE ? unit_try_and_get(player->unit_index) : NULL;
 	float position[3];
 	boolean positioned;
-	long vehicle_index;
+	int32_t vehicle_index;
 	short seat;
-	long index;
+	int32_t index;
 
 	if (!unit || TEST_FLAG(unit->object.damage_flags, _object_dead_bit))
 	{
@@ -856,8 +856,8 @@ static void update_unit(struct tracked *tracked, struct player_datum *player, lo
 	/* weapons new in the player's hands */
 	for (index = 0; index < MAXIMUM_WEAPONS; index++)
 	{
-		long weapon_index = unit->unit.weapon_object_indices[index];
-		long known;
+		int32_t weapon_index = unit->unit.weapon_object_indices[index];
+		int32_t known;
 		boolean seen = FALSE;
 
 		for (known = 0; known < MAXIMUM_WEAPONS; known++)
@@ -915,18 +915,18 @@ static void update_unit(struct tracked *tracked, struct player_datum *player, lo
 	(void)player_index;
 }
 
-static void update_players(long tick)
+static void update_players(int32_t tick)
 {
 	boolean seen[MAXIMUM_TRACKED];
 	struct data_iterator iterator;
 	struct player_datum *player;
-	long index;
+	int32_t index;
 
 	csmemset(seen, 0, sizeof(seen));
 	data_iterator_new(&iterator, player_data);
 	while ((player = (struct player_datum *)data_iterator_next(&iterator)) != NULL)
 	{
-		long absolute_index = DATUM_INDEX_TO_ABSOLUTE_INDEX(iterator.datum_index);
+		int32_t absolute_index = DATUM_INDEX_TO_ABSOLUTE_INDEX(iterator.datum_index);
 		struct tracked *tracked;
 
 		if (absolute_index < 0 || absolute_index >= MAXIMUM_TRACKED)
@@ -963,7 +963,7 @@ static void update_players(long tick)
 		update_unit(tracked, player, iterator.datum_index, tick);
 		if (tick >= tracked->next_ping_tick)
 		{
-			long ping = distributed_player_ping((short)absolute_index);
+			int32_t ping = distributed_player_ping((short)absolute_index);
 
 			/* (the host's own players have none) */
 			if (ping > 0)
@@ -986,9 +986,9 @@ static void update_players(long tick)
 }
 
 /* the dedicated server's minute */
-static void update_health(long tick)
+static void update_health(int32_t tick)
 {
-	unsigned long now = system_milliseconds();
+	uint32_t now = system_milliseconds();
 
 	if (!browser_dedicated())
 		return;
@@ -1050,11 +1050,11 @@ static int end_reason(void)
 {
 	static struct browser_report_player ranking[MAXIMUM_LINES];
 	struct game_variant *variant = game_engine_get_variant();
-	long limit = variant->universal_variant.score_to_win;
-	long count, index;
+	int32_t limit = variant->universal_variant.score_to_win;
+	int32_t count, index;
 
 	{
-		long present = 0;
+		int32_t present = 0;
 
 		for (index = 0; index < MAXIMUM_TRACKED; index++)
 			present += game_events.players[index].used && game_events.players[index].present;
@@ -1081,10 +1081,10 @@ static int end_reason(void)
 from whom (damage's owner), of what (its tag, category), and whether it hit
 the head and killed */
 void game_events_damage(
-	long object_index,
-	long definition_index,
-	long owner_player_index,
-	long owner_object_index,
+	int32_t object_index,
+	int32_t definition_index,
+	int32_t owner_player_index,
+	int32_t owner_object_index,
 	short category,
 	boolean area_of_effect,
 	boolean headshot,
@@ -1092,7 +1092,7 @@ void game_events_damage(
 	boolean killing)
 {
 	struct unit_datum *victim_unit;
-	long victim_player_index;
+	int32_t victim_player_index;
 	int dealer, taker;
 
 	if (!game_events.recording)
@@ -1128,8 +1128,8 @@ void game_events_damage(
 /* weapons.c: a trigger made count projectiles of the weapon its owner (a
 unit, or a vehicle's gunner) carries */
 void game_events_shots(
-	long owner_object_index,
-	long weapon_definition_index,
+	int32_t owner_object_index,
+	int32_t weapon_definition_index,
 	short count)
 {
 	int slot;
@@ -1145,8 +1145,8 @@ void game_events_shots(
 killing_player_index (NONE: no player's), a betrayal or not; with the
 blow's damage (game_events_damage), if it came this tick */
 void game_events_player_killed(
-	long killing_player_index,
-	long dead_player_index,
+	int32_t killing_player_index,
+	int32_t dead_player_index,
 	boolean friendly_fire)
 {
 	struct event_log_record record;
@@ -1188,7 +1188,7 @@ void game_events_player_killed(
 	/* where they were: the victim's body as it fell, the killer's unit (or,
 	dead, their body) */
 	{
-		long victim_unit = have_context ? context->object_index : dead->unit_index;
+		int32_t victim_unit = have_context ? context->object_index : dead->unit_index;
 
 		if (victim_unit == NONE)
 			victim_unit = dead->dead_unit_index;
@@ -1204,7 +1204,7 @@ void game_events_player_killed(
 	}
 	if (killer && killing_player_index != dead_player_index)
 	{
-		long killer_unit = killer->unit_index != NONE ? killer->unit_index : killer->dead_unit_index;
+		int32_t killer_unit = killer->unit_index != NONE ? killer->unit_index : killer->dead_unit_index;
 		struct unit_datum *unit = killer->unit_index != NONE ? unit_try_and_get(killer->unit_index) : NULL;
 
 		if (object_position(killer_unit, record.position))
@@ -1215,7 +1215,7 @@ void game_events_player_killed(
 		if (unit)
 		{
 			short seat;
-			long vehicle_index = unit_vehicle(unit, &seat);
+			int32_t vehicle_index = unit_vehicle(unit, &seat);
 			struct unit_datum *vehicle = vehicle_index != NONE ? unit_try_and_get(vehicle_index) : NULL;
 
 			if (vehicle)
@@ -1230,7 +1230,7 @@ void game_events_player_killed(
 void game_events_update(
 	void)
 {
-	long tick;
+	int32_t tick;
 	boolean hosting = game_connection() == _game_connection_network_server;
 	boolean running = game_engine_running() && hosting;
 
@@ -1275,9 +1275,9 @@ void game_events_update(
 	update_health(tick);
 	event_upload_moderation_drain();
 	{
-		long minutes = config_integer("network.events_part_minutes");
+		int32_t minutes = config_integer("network.events_part_minutes");
 
-		if (minutes > 0 && system_milliseconds() - game_events.part_time >= (unsigned long)minutes * 60000)
+		if (minutes > 0 && system_milliseconds() - game_events.part_time >= (uint32_t)minutes * 60000)
 		{
 			send_game(FALSE, EVENT_LOG_END_OTHER);
 			game_events.part_time = system_milliseconds();

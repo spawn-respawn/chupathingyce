@@ -525,7 +525,7 @@ local int unzlocal_GetCurrentFileInfoInternal (file,
 	unz_file_info_internal file_info_internal;
 	int err=UNZ_OK;
 	uLong uMagic;
-	long lSeek=0;
+	int32_t lSeek=0;
 
 	if (file==NULL)
 		return UNZ_PARAMERROR;

@@ -11,6 +11,7 @@ game reached through an invite. See browser.c.
 
 #ifndef __BROWSER_H
 #define __BROWSER_H
+#include <stdint.h>
 
 /* an invite's code: the host's key hash and the token, in hexadecimal
 (p2p_internal.h's P2P_LINK_SIZE, without "halo://join/") */
@@ -110,7 +111,7 @@ struct browser_game
 	its announced capabilities (Delta's registry: the ping bit says it
 	answers pings) */
 	char region[8];
-	unsigned long capabilities;
+	uint32_t capabilities;
 	/* an Xbox map pack's map's name and its pack's, as its host announces
 	them (the list's fields 20 and 21: "Gothra", "Halo CE+"; empty for
 	another map, or a host that doesn't) */
@@ -194,7 +195,7 @@ struct browser_report_player
 	internet player's virtual one), 0 for the host's own: from it the host
 	tags the player's line, so that only their machine may confirm it
 	(browser.c); the address itself is not sent */
-	unsigned long address;
+	uint32_t address;
 	/* what the game's statistics recorder adds to the line
 	(port/linux/game/game_stats.c): JSON members, without braces ("medals":
 	{...}, "weapons": {...}, ...), or NULL */
@@ -621,7 +622,7 @@ struct browser_profile_status
 	/* an answer is kept (profile), how old it is, and a count of the
 	answers kept (a new one: it changed) */
 	int has_profile;
-	unsigned long age_seconds;
+	uint32_t age_seconds;
 	int serial;
 	/* asked for, not answered yet */
 	int loading;

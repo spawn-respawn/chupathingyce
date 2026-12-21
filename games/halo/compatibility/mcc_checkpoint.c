@@ -31,11 +31,11 @@
 #include "content_bytes.h"
 
 /* Reserve below every supported name/inventory slot, aligned for thread data. */
-void *mcc_checkpoint_script_storage(void *image, unsigned long used,
-    unsigned long capacity, unsigned long bytes)
+void *mcc_checkpoint_script_storage(void *image, uint32_t used,
+    uint32_t capacity, uint32_t bytes)
 {
-    unsigned long reserved=MCC_CHECKPOINT_SLOT_BYTES+MCC_OBJECT_NAMES_SNAPSHOT_MAXIMUM+16;
-    unsigned long offset;
+    uint32_t reserved=MCC_CHECKPOINT_SLOT_BYTES+MCC_OBJECT_NAMES_SNAPSHOT_MAXIMUM+16;
+    uint32_t offset;
     if (!image || capacity<reserved || bytes>capacity-reserved) return NULL;
     offset=(capacity-reserved-bytes)&~15u;
     return used<=offset ? (unsigned char *)image+offset : NULL;
@@ -48,7 +48,7 @@ static struct {
 
 static struct {
     unsigned char *original, *address;
-    unsigned long bytes;
+    uint32_t bytes;
 } mcc_checkpoint_names_owner;
 
 static void mcc_checkpoint_put(void *data, uint32_t value)
@@ -69,8 +69,8 @@ static uint32_t mcc_checkpoint_checksum(unsigned char const *data, uint32_t byte
     return ~result;
 }
 
-static unsigned char *mcc_checkpoint_tail(void const *image, unsigned long total,
-    unsigned long used, unsigned long capacity)
+static unsigned char *mcc_checkpoint_tail(void const *image, uint32_t total,
+    uint32_t used, uint32_t capacity)
 {
     if (!image || total < sizeof(struct game_state_header) || capacity > total ||
         used < sizeof(struct game_state_header) || used > capacity ||
@@ -96,7 +96,7 @@ static int mcc_checkpoint_claim(unsigned char *tail)
 /* Saved native pointers still address the fixed live arena. Translate them
  * only after proving the full prospective object/header lies in CPU memory. */
 static void const *mcc_checkpoint_incoming(void const *image, void const *current,
-    unsigned long used, void const *address, unsigned long bytes)
+    uint32_t used, void const *address, uint32_t bytes)
 {
     uintptr_t offset = (uintptr_t)address - (uintptr_t)current;
     if (offset > used || bytes > used - offset) return NULL;
@@ -104,7 +104,7 @@ static void const *mcc_checkpoint_incoming(void const *image, void const *curren
 }
 
 static int mcc_checkpoint_units(void const *image, void const *current,
-    unsigned long used, unsigned char const *payload)
+    uint32_t used, unsigned char const *payload)
 {
     unsigned count = payload[6] | ((unsigned)payload[7] << 8), i;
     struct data_array const *array;
@@ -114,7 +114,7 @@ static int mcc_checkpoint_units(void const *image, void const *current,
     if (!array || !array->valid || array->size != sizeof(*headers) || array->count < 0 ||
         array->count > 8192 || array->count > array->maximum_count) return 0;
     headers = mcc_checkpoint_incoming(image, current, used, xbox_pointer(array->data),
-        (unsigned long)array->count * sizeof(*headers));
+        (uint32_t)array->count * sizeof(*headers));
     if (!headers) return 0;
     for (i = 0; i < count; ++i) {
         unsigned char const *record = payload + 8 + i * 8;
@@ -133,15 +133,15 @@ static int mcc_checkpoint_units(void const *image, void const *current,
 
 /* Extended names occupy a second checked slot immediately before the existing
  * footer/payload. Small MCC maps retain their existing checkpoint format. */
-static unsigned char *mcc_checkpoint_names_tail(void const *image, unsigned long used,
-    unsigned long capacity, unsigned long bytes)
+static unsigned char *mcc_checkpoint_names_tail(void const *image, uint32_t used,
+    uint32_t capacity, uint32_t bytes)
 {
-    unsigned long required = MCC_CHECKPOINT_SLOT_BYTES + bytes + 16;
+    uint32_t required = MCC_CHECKPOINT_SLOT_BYTES + bytes + 16;
     if (used > capacity || required > capacity - used) return NULL;
     return (unsigned char *)image + capacity - required;
 }
 
-static int mcc_checkpoint_names_claim(unsigned char *tail, unsigned long bytes)
+static int mcc_checkpoint_names_claim(unsigned char *tail, uint32_t bytes)
 {
     if (mcc_checkpoint_names_owner.original)
         return mcc_checkpoint_names_owner.address == tail && mcc_checkpoint_names_owner.bytes == bytes;
@@ -153,9 +153,9 @@ static int mcc_checkpoint_names_claim(unsigned char *tail, unsigned long bytes)
     return 1;
 }
 
-static int mcc_checkpoint_names_capture(void *image, unsigned long used, unsigned long capacity)
+static int mcc_checkpoint_names_capture(void *image, uint32_t used, uint32_t capacity)
 {
-    unsigned long bytes = mcc_object_names_snapshot(NULL);
+    uint32_t bytes = mcc_object_names_snapshot(NULL);
     unsigned char *tail;
     if (!bytes) return 1;
     tail = mcc_checkpoint_names_tail(image, used, capacity, bytes);
@@ -170,9 +170,9 @@ static int mcc_checkpoint_names_capture(void *image, unsigned long used, unsigne
 }
 
 static int mcc_checkpoint_names_validate(void const *image, void const *current,
-    unsigned long used, unsigned long capacity)
+    uint32_t used, uint32_t capacity)
 {
-    unsigned long bytes = mcc_object_names_snapshot(NULL), i;
+    uint32_t bytes = mcc_object_names_snapshot(NULL), i;
     unsigned char *tail, *current_tail;
     struct data_array const *array;
     struct object_header_datum const *headers;
@@ -187,7 +187,7 @@ static int mcc_checkpoint_names_validate(void const *image, void const *current,
     if (!array || !array->valid || array->size != sizeof(*headers) || array->count < 0 ||
         array->count > 8192 || array->count > array->maximum_count) return 0;
     headers = mcc_checkpoint_incoming(image, current, used, xbox_pointer(array->data),
-        (unsigned long)array->count * sizeof(*headers));
+        (uint32_t)array->count * sizeof(*headers));
     if (!headers) return 0;
     for (i = 0; i < bytes; i += 4) {
         uint32_t handle = content_u32le(tail + 16 + i), index = handle & 0xFFFFu;
@@ -205,7 +205,7 @@ static int mcc_checkpoint_names_validate(void const *image, void const *current,
 /* The snapshot's bytes past the payload's reservation sit in the footer
  * (mcc_checkpoint_footer.inl). Keep every arena offset unchanged: growing
  * the payload reservation would relocate saved thread pointers. */
-static int mcc_checkpoint_campaign(unsigned char const *payload, unsigned long bytes,
+static int mcc_checkpoint_campaign(unsigned char const *payload, uint32_t bytes,
     unsigned char const *footer, int restore)
 {
     unsigned char state[MCC_CAMPAIGN_SNAPSHOT_BYTES];
@@ -214,8 +214,8 @@ static int mcc_checkpoint_campaign(unsigned char const *payload, unsigned long b
     return restore ? mcc_campaign_restore(state,bytes) : mcc_campaign_validate(state,bytes);
 }
 
-int mcc_checkpoint_capture(void *image, unsigned long total,
-    unsigned long used, unsigned long capacity)
+int mcc_checkpoint_capture(void *image, uint32_t total,
+    uint32_t used, uint32_t capacity)
 {
     struct game_state_header const *header = image;
     unsigned char *tail, *footer;
@@ -250,8 +250,8 @@ failed:
     return 0;
 }
 
-int mcc_checkpoint_validate(void const *image, unsigned long total,
-    unsigned long used, unsigned long capacity, void const *current_image)
+int mcc_checkpoint_validate(void const *image, uint32_t total,
+    uint32_t used, uint32_t capacity, void const *current_image)
 {
     struct game_state_header const *header = image, *current = current_image;
     unsigned char *tail, *current_tail, *footer;
@@ -295,8 +295,8 @@ failed:
     return 0;
 }
 
-int mcc_checkpoint_restore(void const *image, unsigned long total,
-    unsigned long used, unsigned long capacity)
+int mcc_checkpoint_restore(void const *image, uint32_t total,
+    uint32_t used, uint32_t capacity)
 {
     unsigned char *tail, *footer;
     uint32_t bytes, campaign_bytes, version;
@@ -304,7 +304,7 @@ int mcc_checkpoint_restore(void const *image, unsigned long total,
     if (!mcc_checkpoint_validate(image, total, used, capacity, image) ||
         !mcc_script_threads_restore((void *)image,used,capacity)) return 0;
     if (mcc_object_names_active()) {
-        unsigned long names_bytes = mcc_object_names_snapshot(NULL);
+        uint32_t names_bytes = mcc_object_names_snapshot(NULL);
         unsigned char *names = mcc_checkpoint_names_tail(image, used, capacity, names_bytes);
         if (!mcc_object_names_restore(names + 16, names_bytes)) return 0;
     }

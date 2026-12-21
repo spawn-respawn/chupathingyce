@@ -34,7 +34,7 @@ symbols in this file:
 /* ---------- public code */
 
 void equipment_place(
-	long equipment_index,
+	int32_t equipment_index,
 	struct scenario_equipment_datum *scenario_equipment)
 {
 	struct item_datum *equipment = equipment_get(equipment_index);
@@ -80,21 +80,21 @@ boolean equipment_read(int index, struct equipment_values *out)
 }
 #endif
 
-boolean equipment_read_network(long index, struct equipment_values *out)
+boolean equipment_read_network(int32_t index, struct equipment_values *out)
 {
 #ifndef CHUPA_SHELL
-	boolean tag_index_is_group(long tag_index, long group_tag);
+	boolean tag_index_is_group(int32_t tag_index, int32_t group_tag);
 	if (!tag_index_is_group(index, EQUIPMENT_DEFINITION_TAG)) return FALSE;
 #endif
 	return equipment_read(index, out);
 }
 
-void equipment_handle_pickup(long equipment_index)
+void equipment_handle_pickup(int32_t equipment_index)
 {
 	equipment_definition_handle_pickup(equipment_get(equipment_index)->definition_index);
 }
 
-void equipment_definition_handle_pickup(long equipment_definition_index)
+void equipment_definition_handle_pickup(int32_t equipment_definition_index)
 {
 	struct equipment_values values;
 	if (equipment_read(equipment_definition_index, &values) && values.pickup_sound != NONE)

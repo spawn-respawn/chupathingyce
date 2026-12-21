@@ -183,7 +183,7 @@ symbols in this file:
 #include "networking/network_messages.h"
 
 /* cseries_windows.c's */
-unsigned long system_milliseconds(void);
+uint32_t system_milliseconds(void);
 
 /* ---------- constants */
 
@@ -274,7 +274,7 @@ struct network_game_message_packet_definitions
 
 union network_game_message_size
 {
-	long value;
+	int32_t value;
 	short encoded;
 };
 
@@ -636,17 +636,17 @@ void network_event(
 		{
 			NETWORK_EVENTS_PER_SECOND = 64,
 		};
-		static unsigned long second_time = 0;
-		static long second_count = 0;
-		static long left_out_count = 0;
-		unsigned long now = system_milliseconds();
+		static uint32_t second_time = 0;
+		static int32_t second_count = 0;
+		static int32_t left_out_count = 0;
+		uint32_t now = system_milliseconds();
 
 		if (!second_time || now - second_time >= 1000)
 		{
 			second_time = now ? now : 1;
 			second_count = 0;
 			if (left_out_count)
-				error(3, "(%ld more network events not logged)", left_out_count);
+				error(3, "(%d more network events not logged)", left_out_count);
 			left_out_count = 0;
 		}
 		if (++second_count > NETWORK_EVENTS_PER_SECOND)
@@ -672,7 +672,7 @@ static boolean encode_network_game_message(
 	void *encoded_message,
 	short *encoded_message_size,
 	enum network_game_message_type message_type,
-	long message_version)
+	int32_t message_version)
 {
 #line 353 "c:\\halo\\SOURCE\\networking\\network_messages.c"
 	match_assert(__FILE__, __LINE__, message_struct && encoded_message && encoded_message_size && (*encoded_message_size>0));
@@ -723,7 +723,7 @@ void *create_network_game_message_with_tail_bytes(
 	/* port: the encoder reads and writes the short, which a big-endian
 	machine keeps in the long's high half: the long's low half there, as on
 	the Xbox (a size under 64K, so the high half is 0 either way) */
-	encoded_message_size.value = (long)sizeof(encoded_message) << 16;
+	encoded_message_size.value = (int32_t)sizeof(encoded_message) << 16;
 #endif
 
 	switch ((short)message_type)
@@ -882,9 +882,9 @@ void *create_network_game_message_with_tail_bytes(
 		/* (port: the tail, zeros between the fields and the type byte, the
 		encoded message's last) */
 		if (tail_size > 0 && encoded_message_size.value >= 1 &&
-			encoded_message_size.value + tail_size <= (long)sizeof(encoded_message))
+			encoded_message_size.value + tail_size <= (int32_t)sizeof(encoded_message))
 		{
-			long type_at = encoded_message_size.value - 1;
+			int32_t type_at = encoded_message_size.value - 1;
 
 			encoded_message[type_at + tail_size] = encoded_message[type_at];
 			if (tail)
@@ -928,7 +928,7 @@ boolean decode_network_game_message(
 	short *encoded_message_size,
 	short *packet_type,
 	short *packet_version,
-	long expected_packet_class)
+	int32_t expected_packet_class)
 {
 	boolean result;
 

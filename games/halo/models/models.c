@@ -182,7 +182,7 @@ struct model_shader_reference
 	struct tag_reference shader;
 	short permutation_index;
 	word pad;
-	long unused[3];
+	int32_t unused[3];
 };
 
 struct model_geometry
@@ -193,7 +193,7 @@ struct model_geometry
 
 struct model_geometry_part
 {
-	unsigned long flags;
+	uint32_t flags;
 	short shader_index;
 	char previous_part_index;
 	char next_part_index;
@@ -249,10 +249,10 @@ static void render_model_parts(
 	char const *region_permutation_indices,
 	short region_permutation_count,
 	struct render_skinning const *skinning,
-	long object_index,
+	int32_t object_index,
 	short geometry_detail_level_index,
 	short forced_shader_permutation_index,
-	long flags);
+	int32_t flags);
 static void model_geometry_part_build_tangent_matrices(
 	struct model_geometry_part *part);
 static void model_data_error(
@@ -283,10 +283,10 @@ static void render_model_parts(
 	char const *region_permutation_indices,
 	short region_permutation_count,
 	struct render_skinning const *skinning,
-	long object_index,
+	int32_t object_index,
 	short geometry_detail_level_index,
 	short forced_shader_permutation_index,
-	long flags)
+	int32_t flags)
 {
 	boolean immediate = TEST_FLAG(flags, _render_model_immediate_bit);
 	short last_pass = TEST_FLAG(flags, _render_model_shadow_bit) ? _render_model_pass_solid : _render_model_pass_transparent;
@@ -481,7 +481,7 @@ static boolean model_rigid_render_radius(
 {
 	struct model_node const *root;
 	real maximum_squared = 0.0f;
-	long geometry_index, vertex_count = 0;
+	int32_t geometry_index, vertex_count = 0;
 	if (model->nodes.count != 1 || !model->nodes.address ||
 		model->geometries.count <= 0 || model->geometries.count > MAXIMUM_GEOMETRIES_PER_MODEL ||
 		!model->geometries.address) return FALSE;
@@ -491,7 +491,7 @@ static boolean model_rigid_render_radius(
 	for (geometry_index = 0; geometry_index < model->geometries.count; ++geometry_index)
 	{
 		struct model_geometry const *geometry = TAG_BLOCK_GET_ELEMENT(&model->geometries, geometry_index, struct model_geometry);
-		long part_index;
+		int32_t part_index;
 		if (geometry->parts.count < 0 || geometry->parts.count > MAXIMUM_PARTS_PER_MODEL_GEOMETRY ||
 			(geometry->parts.count && !geometry->parts.address)) return FALSE;
 		for (part_index = 0; part_index < geometry->parts.count; ++part_index)
@@ -499,7 +499,7 @@ static boolean model_rigid_render_radius(
 			struct model_geometry_part const *part = TAG_BLOCK_GET_ELEMENT(&geometry->parts, part_index, struct model_geometry_part);
 			struct vertex_buffer const *buffer = &part->vertex_buffer;
 			byte *vertices = NULL;
-			long stride, i;
+			int32_t stride, i;
 			boolean valid = TRUE;
 			if (TEST_FLAG(part->flags, _model_geometry_part_stripped_bit)) continue;
 			if (TEST_FLAG(part->flags, _model_geometry_part_local_nodes_bit) || !buffer->hardware_format || buffer->offset ||
@@ -532,7 +532,7 @@ static boolean model_rigid_render_radius(
 void models_fix_powerup_render_bounds(void)
 {
 	struct tag_iterator iterator;
-	long index;
+	int32_t index;
 	tag_iterator_new(&iterator, EQUIPMENT_DEFINITION_TAG);
 	while ((index = tag_iterator_next(&iterator)) != NONE)
 	{
@@ -614,13 +614,13 @@ static void model_geometry_fix_transparent_part_links(
 void models_fix_transparent_part_links(void)
 {
 	struct tag_iterator iterator;
-	long index;
+	int32_t index;
 
 	tag_iterator_new(&iterator, MODELS_GROUP_TAG);
 	while ((index = tag_iterator_next(&iterator)) != NONE)
 	{
 		struct model *model = model_definition_get(index);
-		long geometry;
+		int32_t geometry;
 		for (geometry = 0; geometry < model->geometries.count; ++geometry)
 		{
 			model_geometry_fix_transparent_part_links(model,
@@ -856,7 +856,7 @@ enum
 };
 static struct
 {
-	long model_index;
+	int32_t model_index;
 	char const *name;
 	short marker_index;
 } model_marker_lookups[MODEL_MARKER_LOOKUPS];
@@ -871,7 +871,7 @@ void model_marker_lookups_forget(
 #endif
 
 short model_find_marker(
-	long model_index,
+	int32_t model_index,
 	char const *name)
 {
 	if (model_index != NONE && name && *name)
@@ -880,8 +880,8 @@ short model_find_marker(
 		short lower_bound = 0;
 		short upper_bound = (short)model->markers.count - 1;
 #ifdef HALO_CONSOLE_MARKER_LOOKUPS
-		unsigned long slot = (((unsigned long)model_index * 2654435761UL) ^
-			((unsigned long)(size_t)name >> 2)) % MODEL_MARKER_LOOKUPS;
+		uint32_t slot = (((uint32_t)model_index * 2654435761UL) ^
+			((uint32_t)(size_t)name >> 2)) % MODEL_MARKER_LOOKUPS;
 
 		if (model_marker_lookups[slot].model_index == model_index && model_marker_lookups[slot].name == name)
 		{
@@ -902,7 +902,7 @@ short model_find_marker(
 				&model->markers,
 				marker_index,
 				struct model_marker);
-			long comparison = _stricmp(name, marker->name);
+			int32_t comparison = _stricmp(name, marker->name);
 
 			if (comparison == 0)
 			{
@@ -937,7 +937,7 @@ real_matrix4x3 *model_get_default_inverse_matrix(
 }
 
 short model_find_node(
-	long model_index,
+	int32_t model_index,
 	char const *name)
 {
 	if (model_index!=NONE)
@@ -960,7 +960,7 @@ short model_find_node(
 }
 
 short model_get_marker_by_name(
-	long model_index,
+	int32_t model_index,
 	char const *name,
 	byte const *region_permutations,
 	short const *node_remapping_table,
@@ -1079,7 +1079,7 @@ static void model_data_error(
 	{
 		error(
 			_error_silent,
-			"### ERROR a model (%ld nodes) has a bad %s index; it is skipped",
+			"### ERROR a model (%d nodes) has a bad %s index; it is skipped",
 			model->nodes.count,
 			problem);
 	}
@@ -1089,7 +1089,7 @@ static void model_data_error(
 
 /* port_config.c's */
 int config_boolean(const char *name);
-unsigned long config_changes(void);
+uint32_t config_changes(void);
 
 #ifdef HALO_CONSOLE_PERFORMANCE_MODE
 /* port: what performance mode multiplies a model's size on the screen by, 1
@@ -1105,7 +1105,7 @@ smaller on the screen. Drawing only: the game's state never reads it. */
 static boolean full_model_detail(
 	void)
 {
-	static unsigned long read_at = (unsigned long)-1;
+	static uint32_t read_at = (uint32_t)-1;
 	static boolean full = FALSE;
 
 	if (read_at != config_changes())
@@ -1118,7 +1118,7 @@ static boolean full_model_detail(
 }
 
 void render_model(
-	long model_index,
+	int32_t model_index,
 	real level_of_detail_pixels,
 	real_matrix4x3 const *node_matrices,
 	char const *region_permutation_indices,
@@ -1128,9 +1128,9 @@ void render_model(
 	real_point3d const *centroid,
 	real radius,
 	struct render_model_effect const *model_effect,
-	long unique_identifier,
+	int32_t unique_identifier,
 	short forced_shader_permutation_index,
-	unsigned long flags)
+	uint32_t flags)
 {
 	struct model *model = model_definition_get(model_index);
 
@@ -1488,27 +1488,27 @@ boolean model_data_report_once(
 	void const *data)
 {
 	static void const *reported_data[32];
-	static long next_reported_index = 0;
+	static int32_t next_reported_index = 0;
 	/* (and no more than this many reports in all: with more bad tags than
 	the list holds, each would push another out and be reported again
 	every frame) */
-	static long report_count = 0;
-	long reported_index;
+	static int32_t report_count = 0;
+	int32_t reported_index;
 
-	for (reported_index = 0; reported_index<(long)NUMBEROF(reported_data); reported_index++)
+	for (reported_index = 0; reported_index<(int32_t)NUMBEROF(reported_data); reported_index++)
 	{
 		if (reported_data[reported_index]==data)
 		{
 			return FALSE;
 		}
 	}
-	if (report_count >= 4 * (long)NUMBEROF(reported_data))
+	if (report_count >= 4 * (int32_t)NUMBEROF(reported_data))
 	{
 		return FALSE;
 	}
 	report_count++;
 	reported_data[next_reported_index] = data;
-	next_reported_index = (next_reported_index+1)%(long)NUMBEROF(reported_data);
+	next_reported_index = (next_reported_index+1)%(int32_t)NUMBEROF(reported_data);
 
 	return TRUE;
 }

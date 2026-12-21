@@ -26,7 +26,7 @@ struct network_game_server { int unused; };
 
 static short connection;
 static boolean host_started;
-static long ticks_run;
+static int32_t ticks_run;
 static struct network_game_client client;
 
 static short game_connection(void) { return connection; }
@@ -34,9 +34,9 @@ static struct network_game_client *global_network_game_client_get(void) { return
 static struct network_game_server *global_network_game_server_get(void) { return NULL; }
 static boolean network_game_client_server_has_started_game(struct network_game_client *c) { (void)c; return host_started; }
 static boolean network_game_distributed_client(void) { return connection == _game_connection_network_client; }
-static void update_client_local_ticks(long ticks) { (void)ticks; }
+static void update_client_local_ticks(int32_t ticks) { (void)ticks; }
 static void network_game_server_update_ticks(struct network_game_server *s, short ticks) { (void)s; (void)ticks; }
-static long update_client_get_maximum_possible_server_time(void) { return 0x7FFFFFFF; }
+static int32_t update_client_get_maximum_possible_server_time(void) { return 0x7FFFFFFF; }
 static void game_tick(void) { ticks_run++; }
 static void render_interpolation_tick(void) {}
 static void network_distributed_tick(void) {}
@@ -99,7 +99,7 @@ int main(int argc, char **argv)
 			CHECK(index < 5 || fraction == 1.0f, "frame %d drawn at %f with the clock held", index, fraction);
 			previous = fraction;
 		}
-		CHECK(ticks_run == 0, "%ld ticks ran with the clock held", ticks_run);
+		CHECK(ticks_run == 0, "%d ticks ran with the clock held", ticks_run);
 		return 0;
 	}
 	CASE("released-blends")

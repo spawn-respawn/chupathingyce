@@ -153,7 +153,7 @@ typedef char network_player_action_collection_size_assert[
 struct player_action_collection_definition
 {
 	char const *name;
-	long flags;
+	int32_t flags;
 	short size;
 	short version;
 	struct data_packet_field *packet_fields;
@@ -168,7 +168,7 @@ struct player_action_collection_definition
 struct player_action_packet_definition_storage
 {
 	struct data_packet_definition definition;
-	long __padding14;
+	int32_t __padding14;
 	struct data_packet_field collection_fields[13];
 	short __padding9a;
 };
@@ -182,7 +182,7 @@ typedef char player_action_packet_definition_storage_size_assert[
 
 struct client_game_update_message
 {
-	long update_number;
+	int32_t update_number;
 	short __unknown4;
 	short local_player_count;
 	byte update[0x80];
@@ -209,7 +209,7 @@ struct network_game_globals
 	boolean quickstart_local;
 	boolean client_started;
 	byte __padding0b;
-	unsigned long last_client_update_time;
+	uint32_t last_client_update_time;
 };
 #ifndef HALO_64BIT
 
@@ -353,7 +353,7 @@ boolean network_game_is_active(
 }
 
 void network_game_set_number_of_games_played(
-	long number_of_games_played)
+	int32_t number_of_games_played)
 {
 	if (bss_004566dc.server)
 	{
@@ -371,7 +371,7 @@ void network_game_set_number_of_games_played(
 }
 
 void network_game_set_random_seed(
-	long random_seed)
+	int32_t random_seed)
 {
 	if (bss_004566dc.server)
 		network_game_server_get_game(bss_004566dc.server)->random_seed = random_seed;
@@ -652,7 +652,7 @@ boolean network_game_client_end_frame(
 {
 	struct player_action_collection update;
 	struct client_game_update_message message;
-	unsigned long now;
+	uint32_t now;
 	message_header *encoded_message;
 	boolean result;
 
@@ -735,7 +735,7 @@ network_game_client_local_player_exists) */
 static struct network_player *network_game_client_local_player(
 	short controller_index)
 {
-	long player_index;
+	int32_t player_index;
 	char *player_machine_index;
 	struct network_game *game;
 	struct network_machine *machine;
@@ -803,7 +803,7 @@ void network_game_client_local_player_quit(
 	return;
 }
 
-long network_game_get_number_of_games_played(
+int32_t network_game_get_number_of_games_played(
 	void)
 {
 	struct network_game *game = network_game_get_game();
@@ -816,7 +816,7 @@ long network_game_get_number_of_games_played(
 	return game->number_of_games_played;
 }
 
-long network_game_get_random_seed(
+int32_t network_game_get_random_seed(
 	void)
 {
 	struct network_game *game = network_game_get_game();

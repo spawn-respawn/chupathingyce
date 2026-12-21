@@ -63,7 +63,7 @@ static void test_command_line(void)
 	struct command_line line;
 	char error[96];
 	char long_line[400];
-	long value;
+	int32_t value;
 
 	CHECK(command_line_parse("sv_kick 3", &line, error, sizeof(error)));
 	CHECK(line.count == 2 && !strcmp(line.words[0], "sv_kick") && !strcmp(line.words[1], "3"));
@@ -265,7 +265,7 @@ static void fuzz_command_line(int rounds)
 		char error[64];
 		int length = (int)(random_next() % (sizeof(text) - 1));
 		int index;
-		long value;
+		int32_t value;
 
 		for (index = 0; index < length; index++)
 		{

@@ -6,6 +6,7 @@ header included in hcex build.
 
 #ifndef __RASTERIZER_GEOMETRY_H
 #define __RASTERIZER_GEOMETRY_H
+#include <stdint.h>
 #pragma once
 
 /* ---------- constants */
@@ -37,8 +38,8 @@ struct vertex_buffer
 {
 	short type;
 	word pad;
-	long count;
-	long offset;
+	int32_t count;
+	int32_t offset;
 #ifdef HALO_64BIT
 	/* tag data: Xbox addresses */
 	XPTR(void) base_address;
@@ -60,7 +61,7 @@ struct triangle_buffer
 {
 	short type;
 	word pad;
-	long count;
+	int32_t count;
 #ifdef HALO_64BIT
 	/* tag data: Xbox addresses */
 	XPTR(void) base_address;
@@ -74,32 +75,32 @@ struct triangle_buffer
 /* ---------- prototypes/RASTERIZER_GEOMETRY.C */
 
 union real_vector3d uncompress_int32_to_real_vector3d(
-	unsigned long compressed);
+	uint32_t compressed);
 
 byte compress_real_to_int8(
 	real value);
 
-unsigned long compress_real_vector3d_to_int32_clamp(
+uint32_t compress_real_vector3d_to_int32_clamp(
 	union real_vector3d const *vector);
 
-long rasterizer_geometry_get_vertex_size(
+int32_t rasterizer_geometry_get_vertex_size(
 	short type);
 
 void rasterizer_geometry_uncompress_vertices(
 	short type,
-	long count,
+	int32_t count,
 	void *uncompressed,
-	long uncompressed_size,
+	int32_t uncompressed_size,
 	void *compressed,
-	long compressed_size);
+	int32_t compressed_size);
 
 void rasterizer_geometry_compress_vertices(
 	short type,
-	long count,
+	int32_t count,
 	void *compressed,
-	long compressed_size,
+	int32_t compressed_size,
 	void *uncompressed,
-	long uncompressed_size);
+	int32_t uncompressed_size);
 
 /* ---------- globals */
 

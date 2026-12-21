@@ -19,13 +19,13 @@ co-op's notes, which only compare the index) are not counted.
 #include <stdarg.h>
 
 typedef unsigned short word;
-typedef unsigned long dword;
+typedef uint32_t dword;
 typedef char tag_string[32];
 #include "config.inc"
 
 #define UNSIGNED_SHORT_MAX 0xFFFF
 #define UNSIGNED_CHAR_MAX 0xFF
-#define NUMBEROF(array) ((long)(sizeof(array) / sizeof((array)[0])))
+#define NUMBEROF(array) ((int32_t)(sizeof(array) / sizeof((array)[0])))
 #define MIN(a, b) ((a) < (b) ? (a) : (b))
 #define MAX(a, b) ((a) > (b) ? (a) : (b))
 #define PIN(value, low, high) ((value) < (low) ? (low) : (value) > (high) ? (high) : (value))
@@ -48,9 +48,9 @@ int strcasecmp(char const *a, char const *b);
 
 typedef struct { real yaw, pitch; } real_euler_angles2d;
 typedef struct { real_vector3d forward, left, up; real_point3d position; real scale; } real_matrix4x3;
-struct tag_block { long count; void *address; long definition; };
-struct tag_reference { long group_tag; char const *name; long name_length; long index; };
-struct tag_data { long size; long flags; long file_offset; void *address; long definition; };
+struct tag_block { int32_t count; void *address; int32_t definition; };
+struct tag_reference { int32_t group_tag; char const *name; int32_t name_length; int32_t index; };
+struct tag_data { int32_t size; int32_t flags; int32_t file_offset; void *address; int32_t definition; };
 
 enum { _object_dead_bit, _object_cannot_take_damage_bit, _object_ranged_attack_inhibited_bit,
 	_object_melee_attack_inhibited_bit, _object_die_act_of_god_bit, _object_die_act_of_god_silent_bit };
@@ -82,41 +82,41 @@ enum { _actor_definition_swarm_actor_bit };
 struct object_fields
 {
 	short type;
-	unsigned long flags, damage_flags;
-	long parent_object_index, next_object_index, first_child_object_index;
+	uint32_t flags, damage_flags;
+	int32_t parent_object_index, next_object_index, first_child_object_index;
 	short parent_node_index;
 	real_point3d position, bounding_sphere_center;
 	real_vector3d forward, up, translational_velocity;
 	real scale, body_vitality, shield_vitality, maximum_body_vitality, maximum_shield_vitality;
-	struct { long animation_graph_index; struct { short index, frame_index; } state; } animation;
+	struct { int32_t animation_graph_index; struct { short index, frame_index; } state; } animation;
 };
 struct unit_fields
 {
-	unsigned long flags;
-	long player_index, actor_index, swarm_actor_index, driver_object_index, gunner_object_index;
+	uint32_t flags;
+	int32_t player_index, actor_index, swarm_actor_index, driver_object_index, gunner_object_index;
 	short parent_seat_index, magic_seat_index, current_weapon_index, override_emotion_animation_index;
 	short fake_encounter_index, fake_squad_index;
-	long weapon_object_indices[MAXIMUM_WEAPONS_PER_UNIT];
+	int32_t weapon_object_indices[MAXIMUM_WEAPONS_PER_UNIT];
 	byte grenade_counts[NUMBER_OF_UNIT_GRENADE_TYPES];
 	real_vector3d desired_facing_vector, desired_aiming_vector, desired_looking_vector;
-	struct { short state, emotion_index; unsigned long flags; } animation;
+	struct { short state, emotion_index; uint32_t flags; } animation;
 };
-struct object_datum { long definition_index; struct object_fields object; };
-struct unit_datum { long definition_index; struct object_fields object; struct unit_fields unit; };
+struct object_datum { int32_t definition_index; struct object_fields object; };
+struct unit_datum { int32_t definition_index; struct object_fields object; struct unit_fields unit; };
 struct vehicle_datum
 {
-	long definition_index; struct object_fields object; struct unit_fields unit;
-	struct { unsigned long flags; real_point3d hover_position; } vehicle;
+	int32_t definition_index; struct object_fields object; struct unit_fields unit;
+	struct { uint32_t flags; real_point3d hover_position; } vehicle;
 };
-struct biped_datum { long definition_index; struct object_fields object; struct unit_fields unit;
-	struct { unsigned long flags; } biped; };
+struct biped_datum { int32_t definition_index; struct object_fields object; struct unit_fields unit;
+	struct { uint32_t flags; } biped; };
 struct device_datum
 {
-	long definition_index; struct object_fields object;
-	struct { unsigned long flags; real position, power; short position_group_index, power_group_index; } device;
+	int32_t definition_index; struct object_fields object;
+	struct { uint32_t flags; real position, power; short position_group_index, power_group_index; } device;
 };
-struct scenery_datum { struct object_datum object; unsigned long flags; };
-struct item_datum { long definition_index; struct object_fields object; struct { unsigned long flags; } item; };
+struct scenery_datum { struct object_datum object; uint32_t flags; };
+struct item_datum { int32_t definition_index; struct object_fields object; struct { uint32_t flags; } item; };
 
 static struct data_array *object_header_data;
 static union { struct vehicle_datum vehicle; struct biped_datum biped; struct device_datum device;
@@ -125,7 +125,7 @@ static union { struct vehicle_datum vehicle; struct biped_datum biped; struct de
 /* what a command did: halting gets of live objects, stubs reached past its check */
 static int get_count, reached_count;
 static char const *reached_name;
-static long sound_source = 12345;
+static int32_t sound_source = 12345;
 
 static void reached(char const *name)
 {
@@ -137,19 +137,19 @@ static void reached(char const *name)
 static void *datum_try_and_get(struct data_array *data, int32_t index);
 
 /* the game's object_get: halts on an index that is unused or changed */
-static void *object_get_and_verify_type(long object_index, unsigned long valid_type_flags)
+static void *object_get_and_verify_type(int32_t object_index, uint32_t valid_type_flags)
 {
 	struct object_header_datum *header =
 		object_index == NONE ? NULL : (struct object_header_datum *)datum_try_and_get(object_header_data, object_index);
 
-	CHECK(header, "halt: object index 0x%lx is unused or changed", (unsigned long)object_index);
-	CHECK(TEST_FLAG(valid_type_flags, header->type), "halt: object 0x%lx of type %d", (unsigned long)object_index,
+	CHECK(header, "halt: object index 0x%x is unused or changed", (uint32_t)object_index);
+	CHECK(TEST_FLAG(valid_type_flags, header->type), "halt: object 0x%x of type %d", (uint32_t)object_index,
 		header->type);
 	get_count++;
 	return header->datum;
 }
 #define object_header_try_and_get(index) ((struct object_header_datum *)datum_try_and_get(object_header_data, (index)))
-static void *object_try_and_get_and_verify_type(long object_index, unsigned long valid_type_flags);
+static void *object_try_and_get_and_verify_type(int32_t object_index, uint32_t valid_type_flags);
 #define object_get(index) ((struct object_datum *)object_get_and_verify_type((index), _object_mask_all))
 #define unit_get(index) ((struct unit_datum *)object_get_and_verify_type((index), _object_mask_unit))
 #define unit_try_and_get(index) ((struct unit_datum *)object_try_and_get_and_verify_type((index), _object_mask_unit))
@@ -161,13 +161,13 @@ static void *object_try_and_get_and_verify_type(long object_index, unsigned long
 static struct item_datum *hs_item_datum_from_object(struct object_datum *object) { return (struct item_datum *)object; }
 
 /* object lists: the one list the command is given, holding the object */
-static long listed_object = NONE;
-static long object_list_get_first(long object_list_index, long *reference_index)
+static int32_t listed_object = NONE;
+static int32_t object_list_get_first(int32_t object_list_index, int32_t *reference_index)
 {
 	*reference_index = 1;
 	return object_list_index == NONE ? NONE : listed_object;
 }
-static long object_list_get_next(long object_list_index, long *reference_index)
+static int32_t object_list_get_next(int32_t object_list_index, int32_t *reference_index)
 {
 	return NONE;
 }
@@ -176,7 +176,7 @@ static long object_list_get_next(long object_list_index, long *reference_index)
 
 static char zeroes[4096];
 #define TAG_BLOCK_GET_ELEMENT(block, index, type) ((type *)tag_block_element((block), (index), sizeof(type)))
-static void *tag_block_element(struct tag_block const *block, long index, long size)
+static void *tag_block_element(struct tag_block const *block, int32_t index, int32_t size)
 {
 	return block->address && VALID_INDEX(index, block->count) ? (char *)block->address + index * size : zeroes;
 }
@@ -185,12 +185,12 @@ static void *tag_block_element(struct tag_block const *block, long index, long s
 struct animation { short type, frame_count, runtime_parent_animation_index, private_key_frame_index; };
 struct animation_graph { struct tag_block animations; };
 struct unit_seat { tag_string label; };
-struct unit_definition { struct { struct tag_block seats; struct { long index; } spawned_actor_variant; } unit; };
+struct unit_definition { struct { struct tag_block seats; struct { int32_t index; } spawned_actor_variant; } unit; };
 struct model_region { tag_string name; };
 struct model { struct tag_block regions; };
-struct object_definition { struct { struct { long index; } model; } object; };
+struct object_definition { struct { struct { int32_t index; } model; } object; };
 struct object_marker { short node_index; real_matrix4x3 matrix, node_matrix; };
-struct object_iterator { long index; };
+struct object_iterator { int32_t index; };
 struct scenario_cutscene_flag { real_point3d position; real_euler_angles2d facing; };
 struct starting_weapon { struct tag_reference weapon; };
 struct scenario_starting_profile
@@ -200,7 +200,7 @@ struct scenario_starting_profile
 	byte grenade_counts[NUMBER_OF_UNIT_GRENADE_TYPES];
 };
 struct squad_definition { tag_string name; short actor_palette_index, platoon_index, initial_state, default_state; };
-struct encounter_definition { tag_string name; unsigned long flags; struct tag_block squads; };
+struct encounter_definition { tag_string name; uint32_t flags; struct tag_block squads; };
 struct scenario
 {
 	struct tag_block recorded_animations, starting_profiles, ai_encounters, ai_actor_palette, cutscene_flags,
@@ -210,40 +210,40 @@ struct recorded_animation_definition
 {
 	tag_string name; short version, unit_control_data_version, length_in_ticks; struct tag_data event_stream;
 };
-struct animation_controller { long unused; };
+struct animation_controller { int32_t unused; };
 struct animation_thread
 {
-	long unit_index; short animation_index, version; long relative_ticks, ticks_left; unsigned long flags;
-	void const *event_stream; long animation_state[4]; struct animation_controller controller;
+	int32_t unit_index; short animation_index, version; int32_t relative_ticks, ticks_left; uint32_t flags;
+	void const *event_stream; int32_t animation_state[4]; struct animation_controller controller;
 };
-struct animation_thread_debug { boolean active; void const *event_stream_start; long stream_length; short animation_index; };
+struct animation_thread_debug { boolean active; void const *event_stream_start; int32_t stream_length; short animation_index; };
 struct animation_playback
 {
-	void (*initialize_event_stream)(long *state, struct animation_controller *controller, void const **stream,
+	void (*initialize_event_stream)(int32_t *state, struct animation_controller *controller, void const **stream,
 		short version, byte const *end);
 };
 struct actor_datum
 {
-	struct { long encounter_index; short squad_index; boolean encounterless, force_active; } meta;
-	struct { long vehicle_index; } input;
+	struct { int32_t encounter_index; short squad_index; boolean encounterless, force_active; } meta;
+	struct { int32_t vehicle_index; } input;
 };
-struct actor_variant_definition { struct { long index; } actor_reference; };
-struct actor_definition { unsigned long flags; };
-struct direction_specification { short type; long object_index; };
-struct encounter_actor_iterator { long index; };
-struct ai_script_actor_reference_iterator { long actor_index; };
-struct sound_definition { long scripting_sound_index, scripting_time, longest_permutation_length; };
-struct looping_sound_definition { unsigned long flags; long runtime_scripting_sound_index; };
-struct game_looping_sound_datum { unsigned long flags; };
-struct player_datum { short local_player_index; long unit_index; };
-struct damage_data { real_point3d origin, epicenter; long location; };
-struct data_iterator { long index; };
+struct actor_variant_definition { struct { int32_t index; } actor_reference; };
+struct actor_definition { uint32_t flags; };
+struct direction_specification { short type; int32_t object_index; };
+struct encounter_actor_iterator { int32_t index; };
+struct ai_script_actor_reference_iterator { int32_t actor_index; };
+struct sound_definition { int32_t scripting_sound_index, scripting_time, longest_permutation_length; };
+struct looping_sound_definition { uint32_t flags; int32_t runtime_scripting_sound_index; };
+struct game_looping_sound_datum { uint32_t flags; };
+struct player_datum { short local_player_index; int32_t unit_index; };
+struct damage_data { real_point3d origin, epicenter; int32_t location; };
+struct data_iterator { int32_t index; };
 
 static struct { boolean print_scripting; } ai_debug;
 static struct { boolean ai_initialized_for_map; } ai_globals_storage = { TRUE }, *ai_globals = &ai_globals_storage;
 static struct data_array *animation_threads;
 static struct animation_playback *playback_codec[RECORDED_ANIMATION_VERSION];
-static unsigned long hs_debug_data[8];
+static uint32_t hs_debug_data[8];
 static real_vector3d const zero_vector3d;
 static real_vector3d const *global_zero_vector3d = &zero_vector3d;
 
@@ -251,14 +251,14 @@ static real_vector3d const *global_zero_vector3d = &zero_vector3d;
 static void error(int priority, char const *format, ...) { }
 static void console_warning(char const *format, ...) { }
 static char const *hs_runtime_get_executing_thread_name(void) { return "test"; }
-static void ai_index_to_string(long ai_reference, struct scenario *scenario, char *name, long size) { name[0] = 0; }
-static void coop_scripts_suspend_followers(long unit_index, boolean suspended) { }
-static boolean network_coop_set_players_vitality(long unit_index, boolean maximum, real body, real shield) { return FALSE; }
-static boolean coop_scripts_any_player_will_do(long object_list_index) { return FALSE; }
-static void coop_scripts_teleport_followers(long unit_index, real_point3d const *destination) { }
-static void network_coop_note_unit_open(long unit_index, boolean open) { }
-static void network_coop_note_object_effect(long effect, long object_index, char const *marker) { }
-static long player_index_from_unit_index(long unit_index) { return NONE; }
+static void ai_index_to_string(int32_t ai_reference, struct scenario *scenario, char *name, int32_t size) { name[0] = 0; }
+static void coop_scripts_suspend_followers(int32_t unit_index, boolean suspended) { }
+static boolean network_coop_set_players_vitality(int32_t unit_index, boolean maximum, real body, real shield) { return FALSE; }
+static boolean coop_scripts_any_player_will_do(int32_t object_list_index) { return FALSE; }
+static void coop_scripts_teleport_followers(int32_t unit_index, real_point3d const *destination) { }
+static void network_coop_note_unit_open(int32_t unit_index, boolean open) { }
+static void network_coop_note_object_effect(int32_t effect, int32_t object_index, char const *marker) { }
+static int32_t player_index_from_unit_index(int32_t unit_index) { return NONE; }
 static boolean stubbs_mode_active(void) { return TRUE; }
 /* the map: a recording, a starting profile, an encounter with a squad that
 names no actor variant (Stubbs mode gives one) */
@@ -273,131 +273,131 @@ static struct scenario scenario =
 	{ 1, &recording }, { 1, &starting_profile }, { 1, &encounter }, { 1, &palette }, { 1, &cutscene_flag }
 };
 static struct scenario *global_scenario_get(void) { return &scenario; }
-static char const *tag_get_name(long tag_index) { return "tag"; }
+static char const *tag_get_name(int32_t tag_index) { return "tag"; }
 static char const *tag_name_strip_path(char const *name) { return name; }
-static long game_time_get(void) { return 0; }
+static int32_t game_time_get(void) { return 0; }
 static struct data_iterator *data_iterator_new(struct data_iterator *iterator, struct data_array *data) { return iterator; }
 static void *data_iterator_next(struct data_iterator *iterator) { return NULL; }
 static struct data_array *player_data;
-static void network_coop_note_sound(short kind, long definition_index, long object_index, real scale)
+static void network_coop_note_sound(short kind, int32_t definition_index, int32_t object_index, real scale)
 {
 	sound_source = object_index;
 }
 
 /* (past it: reached) */
-static void object_start_interpolation(long object_index, short frames) { reached("object_start_interpolation"); }
-static void network_coop_note_attach(long a, char const *b, long c, char const *d) { reached("network_coop_note_attach"); }
-static void object_attach_to_marker(long a, char const *b, long c, char const *d) { reached("object_attach_to_marker"); }
-static void network_coop_note_detach(long parent, long child) { reached("network_coop_note_detach"); }
-static void object_detach(long object_index) { reached("object_detach"); }
-static struct animation_graph *animation_graph_definition_get(long index) { return STUB_POINTER(struct animation_graph, animation_graph_definition_get); }
-static short animation_graph_get_animation_by_name(long graph, char const *name) { reached("animation_graph_get_animation_by_name"); return NONE; }
-static void network_coop_note_scenery_animation(long a, long b, short c, short d) { reached("network_coop_note_scenery_animation"); }
+static void object_start_interpolation(int32_t object_index, short frames) { reached("object_start_interpolation"); }
+static void network_coop_note_attach(int32_t a, char const *b, int32_t c, char const *d) { reached("network_coop_note_attach"); }
+static void object_attach_to_marker(int32_t a, char const *b, int32_t c, char const *d) { reached("object_attach_to_marker"); }
+static void network_coop_note_detach(int32_t parent, int32_t child) { reached("network_coop_note_detach"); }
+static void object_detach(int32_t object_index) { reached("object_detach"); }
+static struct animation_graph *animation_graph_definition_get(int32_t index) { return STUB_POINTER(struct animation_graph, animation_graph_definition_get); }
+static short animation_graph_get_animation_by_name(int32_t graph, char const *name) { reached("animation_graph_get_animation_by_name"); return NONE; }
+static void network_coop_note_scenery_animation(int32_t a, int32_t b, short c, short d) { reached("network_coop_note_scenery_animation"); }
 static boolean scenario_trigger_volume_test_point(short volume, real_point3d const *point) { reached("scenario_trigger_volume_test_point"); return FALSE; }
 static boolean device_group_set_desired_value(short group, real value) { reached("device_group_set_desired_value"); return FALSE; }
 static void device_group_set_actual_value(short group, real value) { reached("device_group_set_actual_value"); }
-static struct animation_thread *get_controlling_thread(long unit_index, long *thread_index) { reached("get_controlling_thread"); return NULL; }
+static struct animation_thread *get_controlling_thread(int32_t unit_index, int32_t *thread_index) { reached("get_controlling_thread"); return NULL; }
 static boolean recorded_animation_playable(struct recorded_animation_definition const *animation) { reached("recorded_animation_playable"); return FALSE; }
-static boolean recorded_animation_controlling_unit(long unit_index) { reached("recorded_animation_controlling_unit"); return FALSE; }
-static void const *tag_data_get_pointer(struct tag_data const *data, long offset, long size) { reached("tag_data_get_pointer"); return NULL; }
-static struct animation_thread_debug *animation_threads_debug_get(long index) { return STUB_POINTER(struct animation_thread_debug, animation_threads_debug_get); }
-static void unit_set_actively_controlled(long unit_index, boolean value) { reached("unit_set_actively_controlled"); }
-static void mcc_recording_control_begin(long unit_index, struct recorded_animation_definition const *animation, struct animation_controller *controller) { reached("mcc_recording_control_begin"); }
-static boolean unit_controllable(long unit_index) { reached("unit_controllable"); return FALSE; }
-static void unit_set_controllable(long unit_index, boolean value) { reached("unit_set_controllable"); }
-static void unit_set_possessed(long unit_index, boolean value) { reached("unit_set_possessed"); }
-static void object_set_automatic_deactivation(long object_index, boolean value) { reached("object_set_automatic_deactivation"); }
-static void object_get_origin(long object_index, real_point3d *origin) { reached("object_get_origin"); }
-static void unit_delete_all_weapons(long unit_index) { reached("unit_delete_all_weapons"); }
-static long create_weapon(struct starting_weapon *weapon, long unit_index) { reached("create_weapon"); return NONE; }
-static boolean unit_add_weapon_to_inventory(long unit_index, long weapon_index, short mode) { reached("unit_add_weapon_to_inventory"); return TRUE; }
-static void object_delete(long object_index) { reached("object_delete"); }
-static void mcc_player_profile_grenades(long unit_index, struct scenario_starting_profile *profile, boolean reset) { reached("mcc_player_profile_grenades"); }
-static long object_list_new(void) { reached("object_list_new"); return NONE; }
-static void object_list_add(long list, long object_index) { reached("object_list_add"); }
-static struct unit_definition *unit_definition_get(long index) { return STUB_POINTER(struct unit_definition, unit_definition_get); }
-static void object_iterator_new(struct object_iterator *iterator, unsigned long mask, byte flags) { reached("object_iterator_new"); }
+static boolean recorded_animation_controlling_unit(int32_t unit_index) { reached("recorded_animation_controlling_unit"); return FALSE; }
+static void const *tag_data_get_pointer(struct tag_data const *data, int32_t offset, int32_t size) { reached("tag_data_get_pointer"); return NULL; }
+static struct animation_thread_debug *animation_threads_debug_get(int32_t index) { return STUB_POINTER(struct animation_thread_debug, animation_threads_debug_get); }
+static void unit_set_actively_controlled(int32_t unit_index, boolean value) { reached("unit_set_actively_controlled"); }
+static void mcc_recording_control_begin(int32_t unit_index, struct recorded_animation_definition const *animation, struct animation_controller *controller) { reached("mcc_recording_control_begin"); }
+static boolean unit_controllable(int32_t unit_index) { reached("unit_controllable"); return FALSE; }
+static void unit_set_controllable(int32_t unit_index, boolean value) { reached("unit_set_controllable"); }
+static void unit_set_possessed(int32_t unit_index, boolean value) { reached("unit_set_possessed"); }
+static void object_set_automatic_deactivation(int32_t object_index, boolean value) { reached("object_set_automatic_deactivation"); }
+static void object_get_origin(int32_t object_index, real_point3d *origin) { reached("object_get_origin"); }
+static void unit_delete_all_weapons(int32_t unit_index) { reached("unit_delete_all_weapons"); }
+static int32_t create_weapon(struct starting_weapon *weapon, int32_t unit_index) { reached("create_weapon"); return NONE; }
+static boolean unit_add_weapon_to_inventory(int32_t unit_index, int32_t weapon_index, short mode) { reached("unit_add_weapon_to_inventory"); return TRUE; }
+static void object_delete(int32_t object_index) { reached("object_delete"); }
+static void mcc_player_profile_grenades(int32_t unit_index, struct scenario_starting_profile *profile, boolean reset) { reached("mcc_player_profile_grenades"); }
+static int32_t object_list_new(void) { reached("object_list_new"); return NONE; }
+static void object_list_add(int32_t list, int32_t object_index) { reached("object_list_add"); }
+static struct unit_definition *unit_definition_get(int32_t index) { return STUB_POINTER(struct unit_definition, unit_definition_get); }
+static void object_iterator_new(struct object_iterator *iterator, uint32_t mask, byte flags) { reached("object_iterator_new"); }
 static void *object_iterator_next(struct object_iterator *iterator) { return NULL; }
 static short seat_label_to_base_seat_index(char const *label) { reached("seat_label_to_base_seat_index"); return NONE; }
-static short animation_choose_random_permutation_internal(boolean a, long graph, short animation) { reached("animation_choose_random_permutation_internal"); return 0; }
-static void unit_set_animation(long unit_index, long graph, short animation) { reached("unit_set_animation"); }
-static void object_compute_node_matrices_recursive(long object_index) { reached("object_compute_node_matrices_recursive"); }
-static void network_coop_note_unit_animation(long a, long b, short c, boolean d) { reached("network_coop_note_unit_animation"); }
-static void network_actors_note_user_animation(long a, long b, short c, boolean d) { reached("network_actors_note_user_animation"); }
-static void network_coop_note_unit_animation_frame(long a, short b) { reached("network_coop_note_unit_animation_frame"); }
-static boolean unit_animation_set_state(long unit_index, short state) { reached("unit_animation_set_state"); return TRUE; }
-static void unit_exit_seat_end(long unit_index) { reached("unit_exit_seat_end"); }
-static boolean unit_seat_filled(long vehicle_index, short seat_index) { reached("unit_seat_filled"); return TRUE; }
-static boolean unit_set_or_test_seat_and_weapon_label(long a, char const *b, void *c, boolean d) { reached("unit_set_or_test_seat_and_weapon_label"); return FALSE; }
-static boolean unit_enter_seat(long unit_index, long vehicle_index, short seat_index) { reached("unit_enter_seat"); return FALSE; }
-static void coop_scripts_board_followers(long unit_index, long vehicle_index, char const *seat) { reached("coop_scripts_board_followers"); }
+static short animation_choose_random_permutation_internal(boolean a, int32_t graph, short animation) { reached("animation_choose_random_permutation_internal"); return 0; }
+static void unit_set_animation(int32_t unit_index, int32_t graph, short animation) { reached("unit_set_animation"); }
+static void object_compute_node_matrices_recursive(int32_t object_index) { reached("object_compute_node_matrices_recursive"); }
+static void network_coop_note_unit_animation(int32_t a, int32_t b, short c, boolean d) { reached("network_coop_note_unit_animation"); }
+static void network_actors_note_user_animation(int32_t a, int32_t b, short c, boolean d) { reached("network_actors_note_user_animation"); }
+static void network_coop_note_unit_animation_frame(int32_t a, short b) { reached("network_coop_note_unit_animation_frame"); }
+static boolean unit_animation_set_state(int32_t unit_index, short state) { reached("unit_animation_set_state"); return TRUE; }
+static void unit_exit_seat_end(int32_t unit_index) { reached("unit_exit_seat_end"); }
+static boolean unit_seat_filled(int32_t vehicle_index, short seat_index) { reached("unit_seat_filled"); return TRUE; }
+static boolean unit_set_or_test_seat_and_weapon_label(int32_t a, char const *b, void *c, boolean d) { reached("unit_set_or_test_seat_and_weapon_label"); return FALSE; }
+static boolean unit_enter_seat(int32_t unit_index, int32_t vehicle_index, short seat_index) { reached("unit_enter_seat"); return FALSE; }
+static void coop_scripts_board_followers(int32_t unit_index, int32_t vehicle_index, char const *seat) { reached("coop_scripts_board_followers"); }
 static char *strlwr(char *string) { return string; }
-static boolean unit_try_and_exit_seat(long unit_index) { reached("unit_try_and_exit_seat"); return FALSE; }
-static void coop_scripts_exit_followers(long unit_index, long vehicle_index) { reached("coop_scripts_exit_followers"); }
-static short vehicle_scripting_find_available_seats(long vehicle, char const *seat, short a, short *seats, short count) { reached("vehicle_scripting_find_available_seats"); return 0; }
-static void coop_enemies_rider_seated(long vehicle_index, long unit_index) { reached("coop_enemies_rider_seated"); }
-static boolean coop_enemies_rider_unseated(long vehicle_index, long unit_index) { reached("coop_enemies_rider_unseated"); return FALSE; }
-static void actor_erase(long actor_index, boolean a) { reached("actor_erase"); }
-static void object_initialize_vitality(long object_index, real *body, real *shield) { reached("object_initialize_vitality"); }
-static void object_deplete_shield(long object_index) { reached("object_deplete_shield"); }
-static void object_deplete_body(long object_index) { reached("object_deplete_body"); }
-static long unit_inventory_get_weapon(long unit_index, short index) { reached("unit_inventory_get_weapon"); return NONE; }
-static void actor_delete(long actor_index, boolean a) { reached("actor_delete"); }
-static void actor_look_secondary_stop(long actor_index) { reached("actor_look_secondary_stop"); }
-static struct actor_datum *actor_get(long actor_index) { return STUB_POINTER(struct actor_datum, actor_get); }
-static void actor_look_secondary(long actor_index, short a, short b, struct direction_specification *direction) { reached("actor_look_secondary"); }
-static void encounter_actor_iterator_new(struct encounter_actor_iterator *iterator, long encounter) { reached("encounter_actor_iterator_new"); }
+static boolean unit_try_and_exit_seat(int32_t unit_index) { reached("unit_try_and_exit_seat"); return FALSE; }
+static void coop_scripts_exit_followers(int32_t unit_index, int32_t vehicle_index) { reached("coop_scripts_exit_followers"); }
+static short vehicle_scripting_find_available_seats(int32_t vehicle, char const *seat, short a, short *seats, short count) { reached("vehicle_scripting_find_available_seats"); return 0; }
+static void coop_enemies_rider_seated(int32_t vehicle_index, int32_t unit_index) { reached("coop_enemies_rider_seated"); }
+static boolean coop_enemies_rider_unseated(int32_t vehicle_index, int32_t unit_index) { reached("coop_enemies_rider_unseated"); return FALSE; }
+static void actor_erase(int32_t actor_index, boolean a) { reached("actor_erase"); }
+static void object_initialize_vitality(int32_t object_index, real *body, real *shield) { reached("object_initialize_vitality"); }
+static void object_deplete_shield(int32_t object_index) { reached("object_deplete_shield"); }
+static void object_deplete_body(int32_t object_index) { reached("object_deplete_body"); }
+static int32_t unit_inventory_get_weapon(int32_t unit_index, short index) { reached("unit_inventory_get_weapon"); return NONE; }
+static void actor_delete(int32_t actor_index, boolean a) { reached("actor_delete"); }
+static void actor_look_secondary_stop(int32_t actor_index) { reached("actor_look_secondary_stop"); }
+static struct actor_datum *actor_get(int32_t actor_index) { return STUB_POINTER(struct actor_datum, actor_get); }
+static void actor_look_secondary(int32_t actor_index, short a, short b, struct direction_specification *direction) { reached("actor_look_secondary"); }
+static void encounter_actor_iterator_new(struct encounter_actor_iterator *iterator, int32_t encounter) { reached("encounter_actor_iterator_new"); }
 static struct actor_datum *encounter_actor_iterator_next(struct encounter_actor_iterator *iterator) { return NULL; }
-static void actor_change_encounter(long actor_index, short encounter, short squad) { reached("actor_change_encounter"); }
-static void ai_index_actor_iterator_new(long ai_reference, struct ai_script_actor_reference_iterator *iterator) { reached("ai_index_actor_iterator_new"); }
+static void actor_change_encounter(int32_t actor_index, short encounter, short squad) { reached("actor_change_encounter"); }
+static void ai_index_actor_iterator_new(int32_t ai_reference, struct ai_script_actor_reference_iterator *iterator) { reached("ai_index_actor_iterator_new"); }
 static struct actor_datum *ai_index_actor_iterator_next(struct ai_script_actor_reference_iterator *iterator) { return NULL; }
-static void encounter_force_activate(long encounter_index) { reached("encounter_force_activate"); }
-static long prop_get_base_by_unit_index(long actor_index, long unit_index, boolean a, boolean b) { reached("prop_get_base_by_unit_index"); return NONE; }
-static void actor_handle_unit_effect(long actor_index, long prop_index, short effect) { reached("actor_handle_unit_effect"); }
-static struct actor_variant_definition *actor_variant_definition_get(long index) { return STUB_POINTER(struct actor_variant_definition, actor_variant_definition_get); }
-static struct actor_definition *actor_definition_get(long index) { return STUB_POINTER(struct actor_definition, actor_definition_get); }
-static long actor_create_for_unit(boolean a, long unit_index, long b, long c, short d, boolean e, long f, boolean g, short h, short i, short j, short k) { reached("actor_create_for_unit"); return NONE; }
+static void encounter_force_activate(int32_t encounter_index) { reached("encounter_force_activate"); }
+static int32_t prop_get_base_by_unit_index(int32_t actor_index, int32_t unit_index, boolean a, boolean b) { reached("prop_get_base_by_unit_index"); return NONE; }
+static void actor_handle_unit_effect(int32_t actor_index, int32_t prop_index, short effect) { reached("actor_handle_unit_effect"); }
+static struct actor_variant_definition *actor_variant_definition_get(int32_t index) { return STUB_POINTER(struct actor_variant_definition, actor_variant_definition_get); }
+static struct actor_definition *actor_definition_get(int32_t index) { return STUB_POINTER(struct actor_definition, actor_definition_get); }
+static int32_t actor_create_for_unit(boolean a, int32_t unit_index, int32_t b, int32_t c, short d, boolean e, int32_t f, boolean g, short h, short i, short j, short k) { reached("actor_create_for_unit"); return NONE; }
 static void encounters_update_dirty_status(void) { reached("encounters_update_dirty_status"); }
-static long stubbs_horde_palette_variant_for_unit(long unit_index) { reached("stubbs_horde_palette_variant_for_unit"); return NONE; }
-static struct sound_definition *sound_definition_get(long index) { return (struct sound_definition *)zeroes; }
-static void sound_stop_impulse(long index) { }
-static short object_get_marker_by_name(long object_index, char const *name, struct object_marker *markers, short count) { reached("object_get_marker_by_name"); return 0; }
-static long object_impulse_sound_new(long object_index, long definition, short node, real_point3d const *position, real_vector3d const *forward, real scale) { reached("object_impulse_sound_new"); return NONE; }
-static void object_type_notify_impulse_sound(long object_index, long definition, long sound) { reached("object_type_notify_impulse_sound"); }
-static long unspatialized_impulse_sound_new(long definition, real scale) { return NONE; }
-static struct looping_sound_definition *looping_sound_definition_get(long index) { return (struct looping_sound_definition *)zeroes; }
-static void scripted_looping_sound_stop(long index) { }
+static int32_t stubbs_horde_palette_variant_for_unit(int32_t unit_index) { reached("stubbs_horde_palette_variant_for_unit"); return NONE; }
+static struct sound_definition *sound_definition_get(int32_t index) { return (struct sound_definition *)zeroes; }
+static void sound_stop_impulse(int32_t index) { }
+static short object_get_marker_by_name(int32_t object_index, char const *name, struct object_marker *markers, short count) { reached("object_get_marker_by_name"); return 0; }
+static int32_t object_impulse_sound_new(int32_t object_index, int32_t definition, short node, real_point3d const *position, real_vector3d const *forward, real scale) { reached("object_impulse_sound_new"); return NONE; }
+static void object_type_notify_impulse_sound(int32_t object_index, int32_t definition, int32_t sound) { reached("object_type_notify_impulse_sound"); }
+static int32_t unspatialized_impulse_sound_new(int32_t definition, real scale) { return NONE; }
+static struct looping_sound_definition *looping_sound_definition_get(int32_t index) { return (struct looping_sound_definition *)zeroes; }
+static void scripted_looping_sound_stop(int32_t index) { }
 static void scripted_music_stop_all(void) { }
-static long unattached_looping_sound_start(long definition, long source_object_index, real gain)
+static int32_t unattached_looping_sound_start(int32_t definition, int32_t source_object_index, real gain)
 {
 	sound_source = source_object_index;
 	return NONE;
 }
-static struct game_looping_sound_datum *game_looping_sound_get(long index) { return (struct game_looping_sound_datum *)zeroes; }
+static struct game_looping_sound_datum *game_looping_sound_get(int32_t index) { return (struct game_looping_sound_datum *)zeroes; }
 static real_point3d const origin3d, *global_origin3d = &origin3d;
 static real_vector3d const forward3d = { 1.f, 0.f, 0.f }, *global_forward3d = &forward3d;
-static boolean hs_unit_can_see_flag(long unit_index, short flag, real degrees) { reached("hs_unit_can_see_flag"); return FALSE; }
-static boolean unit_can_see_point(long unit_index, real_point3d const *point, real angle) { reached("unit_can_see_point"); return FALSE; }
-static void unit_get_head_position(long unit_index, real_point3d *point) { reached("unit_get_head_position"); }
-static boolean object_delete_by_script_allowed(long object_index) { return TRUE; }
-static struct object_definition *object_definition_get(long index) { return STUB_POINTER(struct object_definition, object_definition_get); }
-static struct model *model_definition_get(long index) { return STUB_POINTER(struct model, model_definition_get); }
-static void object_permute_region(long object_index, char const *permutation, short region, boolean a) { reached("object_permute_region"); }
-static void object_predict(long object_index) { reached("object_predict"); }
-static void effect_new_attached_from_markers(long a, long b, long c, short d, short e, char const **f, real_point3d const *g, real_vector3d const *h, real i, real j, void *k, void *l) { reached("effect_new_attached_from_markers"); }
-static void damage_data_new(struct damage_data *damage, long definition) { }
-static void scenario_location_from_point(long *location, real_point3d const *point) { reached("scenario_location_from_point"); }
-static void object_cause_damage(struct damage_data *damage, long object_index, long a, long b, long c, void *d) { reached("object_cause_damage"); }
-static boolean unit_release_item(long object_index) { reached("unit_release_item"); return FALSE; }
+static boolean hs_unit_can_see_flag(int32_t unit_index, short flag, real degrees) { reached("hs_unit_can_see_flag"); return FALSE; }
+static boolean unit_can_see_point(int32_t unit_index, real_point3d const *point, real angle) { reached("unit_can_see_point"); return FALSE; }
+static void unit_get_head_position(int32_t unit_index, real_point3d *point) { reached("unit_get_head_position"); }
+static boolean object_delete_by_script_allowed(int32_t object_index) { return TRUE; }
+static struct object_definition *object_definition_get(int32_t index) { return STUB_POINTER(struct object_definition, object_definition_get); }
+static struct model *model_definition_get(int32_t index) { return STUB_POINTER(struct model, model_definition_get); }
+static void object_permute_region(int32_t object_index, char const *permutation, short region, boolean a) { reached("object_permute_region"); }
+static void object_predict(int32_t object_index) { reached("object_predict"); }
+static void effect_new_attached_from_markers(int32_t a, int32_t b, int32_t c, short d, short e, char const **f, real_point3d const *g, real_vector3d const *h, real i, real j, void *k, void *l) { reached("effect_new_attached_from_markers"); }
+static void damage_data_new(struct damage_data *damage, int32_t definition) { }
+static void scenario_location_from_point(int32_t *location, real_point3d const *point) { reached("scenario_location_from_point"); }
+static void object_cause_damage(struct damage_data *damage, int32_t object_index, int32_t a, int32_t b, int32_t c, void *d) { reached("object_cause_damage"); }
+static boolean unit_release_item(int32_t object_index) { reached("unit_release_item"); return FALSE; }
 static void vector3d_from_euler_angles2d(real_vector3d *vector, real_euler_angles2d const *angles) { memset(vector, 0, sizeof(*vector)); }
-static void object_reset(long object_index) { reached("object_reset"); }
-static real_matrix4x3 *object_get_node_matrix(long object_index, short node) { return STUB_POINTER(real_matrix4x3, object_get_node_matrix); }
+static void object_reset(int32_t object_index) { reached("object_reset"); }
+static real_matrix4x3 *object_get_node_matrix(int32_t object_index, short node) { return STUB_POINTER(real_matrix4x3, object_get_node_matrix); }
 static void matrix4x3_inverse(real_matrix4x3 const *matrix, real_matrix4x3 *inverse) { }
 static void matrix4x3_transform_normal(real_matrix4x3 const *matrix, real_vector3d const *in, real_vector3d *out) { }
-static struct player_datum *player_get(long index) { return STUB_POINTER(struct player_datum, player_get); }
-static void player_teleport(long player_index, long a, real_point3d const *position) { reached("player_teleport"); }
+static struct player_datum *player_get(int32_t index) { return STUB_POINTER(struct player_datum, player_get); }
+static void player_teleport(int32_t player_index, int32_t a, real_point3d const *position) { reached("player_teleport"); }
 static void player_control_set_facing(short local_player_index, real_vector3d const *forward) { reached("player_control_set_facing"); }
-static void object_set_position(long object_index, real_point3d const *position, real_vector3d const *forward, real_vector3d const *up) { reached("object_set_position"); }
+static void object_set_position(int32_t object_index, real_point3d const *position, real_vector3d const *forward, real_vector3d const *up) { reached("object_set_position"); }
 
 /* (the desktop builds' Stubbs mode, on: ai_attach gives a squad with no actor
 variant the unit's own) */
@@ -420,9 +420,9 @@ for a path that can't happen) */
 
 /* ---------- the cases */
 
-static long spawn(short type)
+static int32_t spawn(short type)
 {
-	long index = datum_new(object_header_data);
+	int32_t index = datum_new(object_header_data);
 	struct object_header_datum *header = datum_get(object_header_data, index);
 	struct object_datum *object = (struct object_datum *)&objects[DATUM_INDEX_TO_ABSOLUTE_INDEX(index)];
 
@@ -454,96 +454,96 @@ static long spawn(short type)
 another, live object, so only the missing one's halt is checked) */
 enum { _player = 1, _others = 2 };
 #define COMMAND(name, type, call, ...) { name, type, call, __VA_ARGS__ + 0 }
-static void run_object_destroy(long x) { hs_object_destroy(x); }
-static void run_object_teleport(long x) { hs_object_teleport(x, 0); }
-static void run_object_set_facing(long x) { hs_object_set_facing(x, 0); }
-static void run_object_set_shield(long x) { hs_object_set_shield(x, 1.f); }
-static void run_object_set_permutation(long x) { hs_object_set_permutation(x, "", "damaged"); }
-static void run_objects_predict(long x) { listed_object = x; hs_objects_predict(0); }
-static void run_effect_new_on_object_marker(long x) { hs_effect_new_from_object_marker(0, x, "head"); }
-static void run_damage_object(long x) { hs_damage_object(0, x); }
-static void run_objects_can_see_object(long x)
+static void run_object_destroy(int32_t x) { hs_object_destroy(x); }
+static void run_object_teleport(int32_t x) { hs_object_teleport(x, 0); }
+static void run_object_set_facing(int32_t x) { hs_object_set_facing(x, 0); }
+static void run_object_set_shield(int32_t x) { hs_object_set_shield(x, 1.f); }
+static void run_object_set_permutation(int32_t x) { hs_object_set_permutation(x, "", "damaged"); }
+static void run_objects_predict(int32_t x) { listed_object = x; hs_objects_predict(0); }
+static void run_effect_new_on_object_marker(int32_t x) { hs_effect_new_from_object_marker(0, x, "head"); }
+static void run_damage_object(int32_t x) { hs_damage_object(0, x); }
+static void run_objects_can_see_object(int32_t x)
 {
 	listed_object = spawn(_object_type_biped);
 	hs_objects_can_see_object(0, x, 45.f);
 }
-static void run_volume_test_object(long x) { scenario_trigger_volume_test_object(0, x); }
-static void run_volume_test_objects(long x) { listed_object = x; hs_trigger_volume_test_objects(0, 0, FALSE); }
-static void run_volume_test_objects_all(long x) { listed_object = x; hs_trigger_volume_test_objects(0, 0, TRUE); }
-static void run_object_beautify(long x) { object_beautify(x, TRUE); }
-static void run_object_set_collideable(long x) { object_scripting_set_collideable(x, FALSE); }
-static void run_object_set_scale(long x) { objects_scripting_set_scale(x, 2.f, 0); }
-static void run_objects_attach_parent(long x) { objects_scripting_attach(x, "", spawn(_object_type_scenery), ""); }
-static void run_objects_attach_child(long x) { objects_scripting_attach(spawn(_object_type_scenery), "", x, ""); }
-static void run_objects_detach(long x) { objects_scripting_detach(NONE + 1, x); }
-static void run_object_can_take_damage(long x) { listed_object = x; object_can_take_damage(0); }
-static void run_object_cannot_take_damage(long x) { listed_object = x; object_cannot_take_damage(0); }
-static void run_object_set_ranged_attack_inhibited(long x) { object_set_ranged_attack_inhibited(x, TRUE); }
-static void run_object_set_melee_attack_inhibited(long x) { object_set_melee_attack_inhibited(x, TRUE); }
-static void run_scenery_get_animation_time(long x) { scenery_get_animation_time(x); }
-static void run_scenery_animation_start(long x) { scenery_animation_start(x, 0, "idle"); }
-static void run_scenery_animation_start_at_frame(long x) { scenery_animation_start_at_frame(x, 0, "idle", 2); }
-static void run_device_get_position(long x) { device_get_position(x); }
-static void run_device_get_power(long x) { device_get_power(x); }
-static void run_device_set_position_immediate(long x) { device_set_actual_position(x, 1.f); }
-static void run_device_set_position(long x) { device_set_desired_position(x, 1.f); }
-static void run_device_set_power(long x) { device_set_power(x, 1.f); }
-static void run_recording_play(long x) { recorded_animation_play(x, 0); }
-static void run_recording_play_and_delete(long x) { recorded_animation_play_and_delete(x, 0); }
-static void run_recording_play_and_hover(long x) { recorded_animation_play_and_hover(x, 0); }
-static void run_vehicle_hover(long x) { vehicle_hover(x, TRUE); }
-static void run_player_add_equipment(long x) { player_add_equipment(x, 0, TRUE); }
-static void run_unit_kill(long x) { unit_kill(x); }
-static void run_unit_kill_silent(long x) { unit_kill_silent(x); }
-static void run_unit_set_enterable_by_player(long x) { unit_set_enterable_by_player(x, FALSE); }
-static void run_unit_aim_without_turning(long x) { unit_aim_without_turning(x, TRUE); }
-static void run_unit_can_blink(long x) { unit_scripting_can_blink(x, FALSE); }
-static void run_unit_set_desired_flashlight_state(long x) { unit_set_desired_flashlight_state(x, TRUE); }
-static void run_vehicle_riders(long x) { unit_scripting_unit_riders(x); }
-static void run_vehicle_test_seat_list(long x) { unit_scripting_vehicle_test_seat_list(x, "driver", 0); }
-static void run_vehicle_test_seat_vehicle(long x) { unit_scripting_vehicle_test_seat(x, "driver", spawn(_object_type_biped)); }
-static void run_vehicle_test_seat_unit(long x) { unit_scripting_vehicle_test_seat(spawn(_object_type_vehicle), "driver", x); }
-static void run_unit_set_emotion_animation(long x) { unit_scripting_set_emotion_animation(x, "happy"); }
-static void run_unit_suspended(long x) { unit_scripting_suspended(x, TRUE); }
-static void run_unit_set_seat(long x) { unit_scripting_set_seat(x, "driver"); }
-static void run_unit_get_current_flashlight_state(long x) { unit_get_current_flashlight_state(x); }
-static void run_unit_set_emotion(long x) { unit_set_emotion(x, 1); }
-static void run_unit_is_playing_custom_animation(long x) { unit_is_playing_custom_animation(x); }
-static void run_unit_get_custom_animation_time(long x) { unit_get_custom_animation_time(x); }
-static void run_custom_animation(long x) { unit_start_user_animation(x, 0, "wave", FALSE); }
-static void run_unit_custom_animation_at_frame(long x) { unit_custom_animation_at_frame(x, 0, "wave", FALSE, 2); }
-static void run_unit_stop_custom_animation(long x) { unit_stop_custom_animation(x); }
-static void run_unit_enter_vehicle_unit(long x) { unit_scripting_enter_vehicle(x, spawn(_object_type_vehicle), "driver"); }
-static void run_unit_enter_vehicle_vehicle(long x) { unit_scripting_enter_vehicle(spawn(_object_type_biped), x, "driver"); }
-static void run_vehicle_unload(long x) { vehicle_scripting_unload(x, ""); }
-static void run_unit_exit_vehicle(long x) { unit_scripting_exit_vehicle(x); }
-static void run_vehicle_load_magic_vehicle(long x) { listed_object = spawn(_object_type_biped); vehicle_scripting_load_magic(x, "", 0); }
-static void run_vehicle_load_magic_rider(long x) { listed_object = x; vehicle_scripting_load_magic(spawn(_object_type_vehicle), "", 0); }
-static void run_unit_open(long x) { unit_open(x); }
-static void run_unit_close(long x) { unit_close(x); }
-static void run_unit_set_maximum_vitality(long x) { unit_scripting_set_maximum_vitality(x, 100.f, 100.f); }
-static void run_units_set_maximum_vitality(long x) { listed_object = x; units_scripting_set_maximum_vitality(0, 100.f, 100.f); }
-static void run_unit_set_current_vitality(long x) { unit_scripting_set_current_vitality(x, 1.f, 1.f); }
-static void run_units_set_current_vitality(long x) { listed_object = x; units_scripting_set_current_vitality(0, 1.f, 1.f); }
-static void run_unit_has_weapon(long x) { unit_scripting_has_weapon(x, 0); }
-static void run_unit_has_weapon_readied(long x) { unit_scripting_has_weapon_readied(x, 0); }
-static void run_ai_detach(long x) { ai_scripting_detach_unit(x); }
-static void run_ai_detach_units(long x) { listed_object = x; ai_scripting_detach_units(0); }
-static void run_ai_stop_looking(long x) { ai_scripting_stop_looking(x); }
-static void run_ai_force_active_by_unit(long x) { ai_scripting_force_active_by_unit(x, TRUE); }
-static void run_ai_look_at_object(long x) { ai_scripting_look_at_object(x, spawn(_object_type_scenery)); }
-static void run_ai_vehicle_encounter(long x) { ai_scripting_vehicle_encounter(x, NONE); }
-static void run_ai_magically_see_unit(long x) { ai_scripting_magically_see_unit(0, x); }
-static void run_ai_magically_see_units(long x) { listed_object = x; ai_scripting_magically_see_units(0, 0); }
-static void run_ai_attach(long x) { ai_scripting_attach_unit(x, 0); }
-static void run_sound_impulse_start(long x) { scripted_sound_new(0, x, 1.f); }
-static void run_sound_looping_start(long x) { scripted_looping_sound_start(0, x, 1.f); }
+static void run_volume_test_object(int32_t x) { scenario_trigger_volume_test_object(0, x); }
+static void run_volume_test_objects(int32_t x) { listed_object = x; hs_trigger_volume_test_objects(0, 0, FALSE); }
+static void run_volume_test_objects_all(int32_t x) { listed_object = x; hs_trigger_volume_test_objects(0, 0, TRUE); }
+static void run_object_beautify(int32_t x) { object_beautify(x, TRUE); }
+static void run_object_set_collideable(int32_t x) { object_scripting_set_collideable(x, FALSE); }
+static void run_object_set_scale(int32_t x) { objects_scripting_set_scale(x, 2.f, 0); }
+static void run_objects_attach_parent(int32_t x) { objects_scripting_attach(x, "", spawn(_object_type_scenery), ""); }
+static void run_objects_attach_child(int32_t x) { objects_scripting_attach(spawn(_object_type_scenery), "", x, ""); }
+static void run_objects_detach(int32_t x) { objects_scripting_detach(NONE + 1, x); }
+static void run_object_can_take_damage(int32_t x) { listed_object = x; object_can_take_damage(0); }
+static void run_object_cannot_take_damage(int32_t x) { listed_object = x; object_cannot_take_damage(0); }
+static void run_object_set_ranged_attack_inhibited(int32_t x) { object_set_ranged_attack_inhibited(x, TRUE); }
+static void run_object_set_melee_attack_inhibited(int32_t x) { object_set_melee_attack_inhibited(x, TRUE); }
+static void run_scenery_get_animation_time(int32_t x) { scenery_get_animation_time(x); }
+static void run_scenery_animation_start(int32_t x) { scenery_animation_start(x, 0, "idle"); }
+static void run_scenery_animation_start_at_frame(int32_t x) { scenery_animation_start_at_frame(x, 0, "idle", 2); }
+static void run_device_get_position(int32_t x) { device_get_position(x); }
+static void run_device_get_power(int32_t x) { device_get_power(x); }
+static void run_device_set_position_immediate(int32_t x) { device_set_actual_position(x, 1.f); }
+static void run_device_set_position(int32_t x) { device_set_desired_position(x, 1.f); }
+static void run_device_set_power(int32_t x) { device_set_power(x, 1.f); }
+static void run_recording_play(int32_t x) { recorded_animation_play(x, 0); }
+static void run_recording_play_and_delete(int32_t x) { recorded_animation_play_and_delete(x, 0); }
+static void run_recording_play_and_hover(int32_t x) { recorded_animation_play_and_hover(x, 0); }
+static void run_vehicle_hover(int32_t x) { vehicle_hover(x, TRUE); }
+static void run_player_add_equipment(int32_t x) { player_add_equipment(x, 0, TRUE); }
+static void run_unit_kill(int32_t x) { unit_kill(x); }
+static void run_unit_kill_silent(int32_t x) { unit_kill_silent(x); }
+static void run_unit_set_enterable_by_player(int32_t x) { unit_set_enterable_by_player(x, FALSE); }
+static void run_unit_aim_without_turning(int32_t x) { unit_aim_without_turning(x, TRUE); }
+static void run_unit_can_blink(int32_t x) { unit_scripting_can_blink(x, FALSE); }
+static void run_unit_set_desired_flashlight_state(int32_t x) { unit_set_desired_flashlight_state(x, TRUE); }
+static void run_vehicle_riders(int32_t x) { unit_scripting_unit_riders(x); }
+static void run_vehicle_test_seat_list(int32_t x) { unit_scripting_vehicle_test_seat_list(x, "driver", 0); }
+static void run_vehicle_test_seat_vehicle(int32_t x) { unit_scripting_vehicle_test_seat(x, "driver", spawn(_object_type_biped)); }
+static void run_vehicle_test_seat_unit(int32_t x) { unit_scripting_vehicle_test_seat(spawn(_object_type_vehicle), "driver", x); }
+static void run_unit_set_emotion_animation(int32_t x) { unit_scripting_set_emotion_animation(x, "happy"); }
+static void run_unit_suspended(int32_t x) { unit_scripting_suspended(x, TRUE); }
+static void run_unit_set_seat(int32_t x) { unit_scripting_set_seat(x, "driver"); }
+static void run_unit_get_current_flashlight_state(int32_t x) { unit_get_current_flashlight_state(x); }
+static void run_unit_set_emotion(int32_t x) { unit_set_emotion(x, 1); }
+static void run_unit_is_playing_custom_animation(int32_t x) { unit_is_playing_custom_animation(x); }
+static void run_unit_get_custom_animation_time(int32_t x) { unit_get_custom_animation_time(x); }
+static void run_custom_animation(int32_t x) { unit_start_user_animation(x, 0, "wave", FALSE); }
+static void run_unit_custom_animation_at_frame(int32_t x) { unit_custom_animation_at_frame(x, 0, "wave", FALSE, 2); }
+static void run_unit_stop_custom_animation(int32_t x) { unit_stop_custom_animation(x); }
+static void run_unit_enter_vehicle_unit(int32_t x) { unit_scripting_enter_vehicle(x, spawn(_object_type_vehicle), "driver"); }
+static void run_unit_enter_vehicle_vehicle(int32_t x) { unit_scripting_enter_vehicle(spawn(_object_type_biped), x, "driver"); }
+static void run_vehicle_unload(int32_t x) { vehicle_scripting_unload(x, ""); }
+static void run_unit_exit_vehicle(int32_t x) { unit_scripting_exit_vehicle(x); }
+static void run_vehicle_load_magic_vehicle(int32_t x) { listed_object = spawn(_object_type_biped); vehicle_scripting_load_magic(x, "", 0); }
+static void run_vehicle_load_magic_rider(int32_t x) { listed_object = x; vehicle_scripting_load_magic(spawn(_object_type_vehicle), "", 0); }
+static void run_unit_open(int32_t x) { unit_open(x); }
+static void run_unit_close(int32_t x) { unit_close(x); }
+static void run_unit_set_maximum_vitality(int32_t x) { unit_scripting_set_maximum_vitality(x, 100.f, 100.f); }
+static void run_units_set_maximum_vitality(int32_t x) { listed_object = x; units_scripting_set_maximum_vitality(0, 100.f, 100.f); }
+static void run_unit_set_current_vitality(int32_t x) { unit_scripting_set_current_vitality(x, 1.f, 1.f); }
+static void run_units_set_current_vitality(int32_t x) { listed_object = x; units_scripting_set_current_vitality(0, 1.f, 1.f); }
+static void run_unit_has_weapon(int32_t x) { unit_scripting_has_weapon(x, 0); }
+static void run_unit_has_weapon_readied(int32_t x) { unit_scripting_has_weapon_readied(x, 0); }
+static void run_ai_detach(int32_t x) { ai_scripting_detach_unit(x); }
+static void run_ai_detach_units(int32_t x) { listed_object = x; ai_scripting_detach_units(0); }
+static void run_ai_stop_looking(int32_t x) { ai_scripting_stop_looking(x); }
+static void run_ai_force_active_by_unit(int32_t x) { ai_scripting_force_active_by_unit(x, TRUE); }
+static void run_ai_look_at_object(int32_t x) { ai_scripting_look_at_object(x, spawn(_object_type_scenery)); }
+static void run_ai_vehicle_encounter(int32_t x) { ai_scripting_vehicle_encounter(x, NONE); }
+static void run_ai_magically_see_unit(int32_t x) { ai_scripting_magically_see_unit(0, x); }
+static void run_ai_magically_see_units(int32_t x) { listed_object = x; ai_scripting_magically_see_units(0, 0); }
+static void run_ai_attach(int32_t x) { ai_scripting_attach_unit(x, 0); }
+static void run_sound_impulse_start(int32_t x) { scripted_sound_new(0, x, 1.f); }
+static void run_sound_looping_start(int32_t x) { scripted_looping_sound_start(0, x, 1.f); }
 
 static struct
 {
 	char const *name;
 	short type;
-	void (*run)(long object_index);
+	void (*run)(int32_t object_index);
 	unsigned flags;
 } const commands[] =
 {
@@ -633,7 +633,7 @@ int main(int argc, char **argv)
 {
 	char name[64];
 	char *state;
-	long index, object_index;
+	int32_t index, object_index;
 	boolean sound;
 	static char before[sizeof(objects)];
 
@@ -675,7 +675,7 @@ int main(int argc, char **argv)
 
 	if (!strcmp(state, "live") && sound)
 	{
-		CHECK(sound_source == object_index, "the sound was given object 0x%lx", (unsigned long)sound_source);
+		CHECK(sound_source == object_index, "the sound was given object 0x%x", (uint32_t)sound_source);
 	}
 	else if (!strcmp(state, "live"))
 	{
@@ -686,7 +686,7 @@ int main(int argc, char **argv)
 	else if (sound)
 	{
 		/* (a sound from no object: played as from none) */
-		CHECK(sound_source == NONE, "the sound was given object 0x%lx", (unsigned long)sound_source);
+		CHECK(sound_source == NONE, "the sound was given object 0x%x", (uint32_t)sound_source);
 		CHECK(!reached_count, "reached %s", reached_name);
 	}
 	else if (!TEST_FLAG(commands[index].flags, 1))

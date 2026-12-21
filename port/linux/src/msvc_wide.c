@@ -391,7 +391,7 @@ static size_t wide_to_utf8(const wchar_t *source, size_t source_count, char *des
 
 	for (index = 0; index < source_count && source[index]; index++)
 	{
-		unsigned long code = source[index];
+		uint32_t code = source[index];
 		char encoded[4];
 		size_t length;
 
@@ -447,7 +447,7 @@ static size_t narrow_to_wide(const char *source, size_t source_count, wchar_t *d
 
 	while (cursor < end && *cursor && written + 1 < count)
 	{
-		unsigned long code = *cursor;
+		uint32_t code = *cursor;
 		size_t length = 1;
 
 		if (code >= 0xc2 && code < 0xe0 && cursor + 1 < end && (cursor[1] & 0xc0) == 0x80)
@@ -458,7 +458,7 @@ static size_t narrow_to_wide(const char *source, size_t source_count, wchar_t *d
 		else if (code >= 0xe0 && code < 0xf0 && cursor + 2 < end &&
 			(cursor[1] & 0xc0) == 0x80 && (cursor[2] & 0xc0) == 0x80)
 		{
-			code = ((code & 0x0f) << 12) | ((unsigned long)(cursor[1] & 0x3f) << 6) | (cursor[2] & 0x3f);
+			code = ((code & 0x0f) << 12) | ((uint32_t)(cursor[1] & 0x3f) << 6) | (cursor[2] & 0x3f);
 			length = 3;
 		}
 		destination[written++] = (wchar_t)code;
@@ -481,11 +481,11 @@ static size_t ascii_prefix(const wchar_t *string, char *buffer, size_t size)
 	return index;
 }
 
-long msvc_wcstol(const wchar_t *string, wchar_t **end, int base)
+int32_t msvc_wcstol(const wchar_t *string, wchar_t **end, int base)
 {
 	char buffer[128];
 	char *narrow_end;
-	long result;
+	int32_t result;
 
 	ascii_prefix(string, buffer, sizeof(buffer));
 	result = strtol(buffer, &narrow_end, base);
@@ -494,11 +494,11 @@ long msvc_wcstol(const wchar_t *string, wchar_t **end, int base)
 	return result;
 }
 
-unsigned long msvc_wcstoul(const wchar_t *string, wchar_t **end, int base)
+uint32_t msvc_wcstoul(const wchar_t *string, wchar_t **end, int base)
 {
 	char buffer[128];
 	char *narrow_end;
-	unsigned long result;
+	uint32_t result;
 
 	ascii_prefix(string, buffer, sizeof(buffer));
 	result = strtoul(buffer, &narrow_end, base);
@@ -525,7 +525,7 @@ int msvc_wtoi(const wchar_t *string)
 	return (int)msvc_wcstol(string, NULL, 10);
 }
 
-long msvc_wtol(const wchar_t *string)
+int32_t msvc_wtol(const wchar_t *string)
 {
 	return msvc_wcstol(string, NULL, 10);
 }
@@ -550,16 +550,16 @@ static void output_character(struct wide_output *output, wchar_t character)
 	output->length++;
 }
 
-static void output_padding(struct wide_output *output, long count)
+static void output_padding(struct wide_output *output, int32_t count)
 {
 	while (count-- > 0)
 		output_character(output, ' ');
 }
 
-static void output_wide(struct wide_output *output, const wchar_t *string, long precision, long width, BOOL left)
+static void output_wide(struct wide_output *output, const wchar_t *string, int32_t precision, int32_t width, BOOL left)
 {
-	long length = 0;
-	long index;
+	int32_t length = 0;
+	int32_t index;
 
 	if (!string)
 	{
@@ -577,7 +577,7 @@ static void output_wide(struct wide_output *output, const wchar_t *string, long 
 		output_padding(output, width - length);
 }
 
-static void output_narrow(struct wide_output *output, const char *string, long precision, long width, BOOL left)
+static void output_narrow(struct wide_output *output, const char *string, int32_t precision, int32_t width, BOOL left)
 {
 	wchar_t converted[1024];
 	size_t length;
@@ -597,8 +597,8 @@ static int wide_format(struct wide_output *output, const wchar_t *format, va_lis
 	{
 		char specification[64];
 		size_t specification_length = 0;
-		long width = 0;
-		long precision = -1;
+		int32_t width = 0;
+		int32_t precision = -1;
 		BOOL left = FALSE;
 		int size = 0; /* 'h' = 1, 'l'/'w' = 2, 'll'/'I64' = 3, 'L' = 4 */
 		wchar_t conversion;
@@ -681,10 +681,10 @@ static int wide_format(struct wide_output *output, const wchar_t *format, va_lis
 					precision = WIDE_FORMAT_MAXIMUM_WIDTH;
 			}
 			if (precision >= 0)
-				specification_length = (size_t)snprintf(specification, sizeof(specification), "%%%s%ld.%ld", flags,
+				specification_length = (size_t)snprintf(specification, sizeof(specification), "%%%s%d.%d", flags,
 					width, precision);
 			else
-				specification_length = (size_t)snprintf(specification, sizeof(specification), "%%%s%ld", flags,
+				specification_length = (size_t)snprintf(specification, sizeof(specification), "%%%s%d", flags,
 					width);
 		}
 		/* size */
@@ -759,7 +759,7 @@ static int wide_format(struct wide_output *output, const wchar_t *format, va_lis
 #ifdef HALO_64BIT
 				snprintf(narrow, sizeof(narrow), "%016llX", (unsigned long long)(uintptr_t)va_arg(arguments, void *));
 #else
-				snprintf(narrow, sizeof(narrow), "%08lX", (unsigned long)va_arg(arguments, void *));
+				snprintf(narrow, sizeof(narrow), "%08X", (uint32_t)va_arg(arguments, void *));
 #endif
 			}
 			else if (conversion == 'e' || conversion == 'E' || conversion == 'f' ||
@@ -1010,10 +1010,10 @@ int msvc_wremove(const wchar_t *path)
 wchar_t *msvc_wtmpnam(wchar_t *string)
 {
 	static wchar_t buffer[L_tmpnam];
-	static unsigned long counter = 0;
+	static uint32_t counter = 0;
 	char narrow[L_tmpnam];
 
-	snprintf(narrow, sizeof(narrow), "z:\\tmp%lu", ++counter);
+	snprintf(narrow, sizeof(narrow), "z:\\tmp%u", ++counter);
 	if (!string)
 		string = buffer;
 	narrow_to_wide(narrow, strlen(narrow), string, L_tmpnam);

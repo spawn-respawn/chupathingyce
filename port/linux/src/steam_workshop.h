@@ -14,6 +14,7 @@ The json files are the item makers' text: too large, deep or odd ones refuse the
 
 #ifndef __HALO_LINUX_STEAM_WORKSHOP_H
 #define __HALO_LINUX_STEAM_WORKSHOP_H
+#include <stdint.h>
 
 enum
 {
@@ -106,16 +107,16 @@ int steam_workshop_count(void);
 const struct steam_workshop_map *steam_workshop_map(int index);
 /* the folder holding the .map files of an item (the package folder of mcc_maps\<item id>); 1 and the path, or 0
 if no scanned map belongs to that id */
-int steam_workshop_package_folder(const char *item_id, char *folder, unsigned long size);
+int steam_workshop_package_folder(const char *item_id, char *folder, uint32_t size);
 /* Resolve an MCC-relative package/shared resource in place; zero keeps the existing path.
  * Explicit data-root packages/files and beside-level resources retain precedence. */
-int steam_workshop_resource_path(const char *request, const char *data_root, char *path, unsigned long size);
+int steam_workshop_resource_path(const char *request, const char *data_root, char *path, uint32_t size);
 /* whether a map has needed MCC's own shared files (halo1/maps) and they
 weren't found this run: the Workshop tab then offers them */
 int steam_workshop_shared_missing(void);
 /* the which-th Steam library's MCC install folder (0 first): 1 and its host path, read in place and never
 written (Project Ark's finder, ark_files.c); 0 past the last */
-int steam_workshop_mcc_install(int which, char *path, unsigned long size);
+int steam_workshop_mcc_install(int which, char *path, uint32_t size);
 /* a map of an item (map "": the whole item) that can't be listed: reason is a word or two for the item's
 Workshop page ("Map missing"), detail the log's own words, file names and all. Logged once a scan and kept
 (the scan's own, and mcc_maps.c's for a map file it can't use) */
@@ -126,7 +127,7 @@ void steam_workshop_unlisted(const char *item_id, const char *map, const char *r
 int steam_workshop_item_unlisted(const char *item_id, int which, char *found_item, char *map, char *reason,
 	char *detail);
 /* the item's title; 1 if some scanned map belongs to the id (the title may still be "") */
-int steam_workshop_item_title(const char *item_id, char *title, unsigned long size);
+int steam_workshop_item_title(const char *item_id, char *title, uint32_t size);
 
 #if defined(HALO_MCC) && !HALO_MCC
 /* no MCC maps in this build (HALO_MCC, halo_port_features.h): the hooks

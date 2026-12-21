@@ -340,7 +340,7 @@ static void plain_description(char *out, int size, const char *text, int more)
 }
 
 /* a code point as UTF-8 at out: its length (0: no room) */
-static int code_point_utf8(char *out, int room, unsigned long code)
+static int code_point_utf8(char *out, int room, uint32_t code)
 {
 	if (code < 0x80 && room >= 1)
 	{
@@ -372,9 +372,9 @@ static int code_point_utf8(char *out, int room, unsigned long code)
 }
 
 /* four hex digits at at: their value, or -1 */
-static long hex_four(const char *at, const char *end)
+static int32_t hex_four(const char *at, const char *end)
 {
-	long value = 0;
+	int32_t value = 0;
 	int index;
 
 	if (end - at < 4)
@@ -429,7 +429,7 @@ static int long_string(struct json *json, char *text, int size, int *more)
 			case 'b': case 'f': piece[0] = ' '; break;
 			case 'u':
 			{
-				long code = hex_four(json->at, json->end), low;
+				int32_t code = hex_four(json->at, json->end), low;
 
 				/* (not four hex digits: a space, what follows read as it is) */
 				if (code < 0)
@@ -449,7 +449,7 @@ static int long_string(struct json *json, char *text, int size, int *more)
 				/* (a control character: a space, as a tab is) */
 				if (code < 0x20 && code != '\n' && code != '\r')
 					code = ' ';
-				count = code_point_utf8(piece, 4, (unsigned long)code);
+				count = code_point_utf8(piece, 4, (uint32_t)code);
 				break;
 			}
 			/* (an escape JSON hasn't: a space) */

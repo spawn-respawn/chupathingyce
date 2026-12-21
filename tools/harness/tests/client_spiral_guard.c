@@ -33,7 +33,7 @@ struct network_game_client { int unused; };
 struct network_game_server { int unused; };
 
 static short connection;
-static long ticks_run;
+static int32_t ticks_run;
 static struct network_game_client client;
 
 static short game_connection(void) { return connection; }
@@ -43,9 +43,9 @@ static struct network_game_server *global_network_game_server_get(void) { return
 static boolean started = TRUE;
 static boolean network_game_client_server_has_started_game(struct network_game_client *c) { (void)c; return started; }
 static boolean network_game_distributed_client(void) { return connection == _game_connection_network_client; }
-static void update_client_local_ticks(long ticks) { (void)ticks; }
+static void update_client_local_ticks(int32_t ticks) { (void)ticks; }
 static void network_game_server_update_ticks(struct network_game_server *s, short ticks) { (void)s; (void)ticks; }
-static long update_client_get_maximum_possible_server_time(void) { return 0x7FFFFFFF; }
+static int32_t update_client_get_maximum_possible_server_time(void) { return 0x7FFFFFFF; }
 static void game_tick(void) { ticks_run++; }
 static void render_interpolation_tick(void) {}
 static void network_distributed_tick(void) {}
@@ -66,7 +66,7 @@ static struct structure_bsp *global_structure_bsp_try_and_get(void) { return &bs
 static struct game_time_globals_struct globals;
 
 /* a tick's cost in ms when frame index runs n */
-static double tick_cost(const char *model, int index, long n)
+static double tick_cost(const char *model, int index, int32_t n)
 {
 	/* (a fight the machine can't keep up with for 300 frames, then quiet) */
 	if (!strcmp(model, "burst"))
@@ -93,12 +93,12 @@ static void trace(const char *model, double render, int hitch_every, int frames)
 
 	for (index = 0; index < frames; index++)
 	{
-		long before = ticks_run;
-		long ran;
+		int32_t before = ticks_run;
+		int32_t ran;
 
 		game_time_update((real)(ms / 1000.0));
 		ran = ticks_run - before;
-		printf("%ld ", ran);
+		printf("%d ", ran);
 		ms = ran * tick_cost(model, index, ran) + render;
 		if (hitch_every && index % hitch_every == hitch_every - 1)
 			ms += 1000.0;
@@ -106,7 +106,7 @@ static void trace(const char *model, double render, int hitch_every, int frames)
 		if (ms > 1000.0)
 			ms = 1000.0;
 	}
-	printf("\nlogged %d catch-up %ld\n", lines_logged, game_time_client_catch_up_ticks());
+	printf("\nlogged %d catch-up %d\n", lines_logged, game_time_client_catch_up_ticks());
 }
 
 int main(int argc, char **argv)
@@ -143,9 +143,9 @@ int main(int argc, char **argv)
 		started = FALSE;
 		for (index = 0; index < 10; index++)
 			game_time_update((real)(0.1 * (index + 1)));
-		CHECK(ticks_run == 0, "%ld ticks run while held", ticks_run);
+		CHECK(ticks_run == 0, "%d ticks run while held", ticks_run);
 		CHECK(lines_logged == 0, "%d lines written while held", lines_logged);
-		CHECK(game_time_client_catch_up_ticks() == TICKS_PER_SECOND, "catch-up %ld after a held load",
+		CHECK(game_time_client_catch_up_ticks() == TICKS_PER_SECOND, "catch-up %d after a held load",
 			game_time_client_catch_up_ticks());
 		return 0;
 	}
@@ -155,13 +155,13 @@ int main(int argc, char **argv)
 		on, writes its line once, and takes the host's clock sooner) */
 		int index;
 		double ms = 1000.0 / 30;
-		long most = 0;
+		int32_t most = 0;
 
 		connection = _game_connection_network_client;
 		for (index = 0; index < 600; index++)
 		{
-			long before = ticks_run;
-			long ran;
+			int32_t before = ticks_run;
+			int32_t ran;
 
 			game_time_update((real)(ms / 1000.0));
 			ran = ticks_run - before;
@@ -169,18 +169,18 @@ int main(int argc, char **argv)
 				most = ran;
 			ms = MIN(ran * 36.0 + 16.0, 1000.0);
 		}
-		CHECK(most <= GAME_TIME_CLIENT_GUARD_TICKS, "a frame in the spiral ran %ld ticks", most);
+		CHECK(most <= GAME_TIME_CLIENT_GUARD_TICKS, "a frame in the spiral ran %d ticks", most);
 		CHECK(ms < 300.0, "a frame in the spiral took %.0f ms", ms);
 		CHECK(lines_logged == 1, "%d lines written for one map", lines_logged);
 		CHECK(game_time_client_catch_up_ticks() == GAME_TIME_CLIENT_GUARD_TICKS,
-			"the host's clock taken %ld ticks ahead", game_time_client_catch_up_ticks());
+			"the host's clock taken %d ticks ahead", game_time_client_catch_up_ticks());
 		/* (the host's clock taken: a second again until it falls behind) */
 		game_time_set_distributed(globals.local_time + 40);
 		CHECK(game_time_client_catch_up_ticks() == TICKS_PER_SECOND,
-			"after the host's clock: %ld", game_time_client_catch_up_ticks());
+			"after the host's clock: %d", game_time_client_catch_up_ticks());
 		/* (a new map writes the line again) */
 		game_time_initialize_for_new_map();
-		CHECK(game_time_client_catch_up_ticks() == TICKS_PER_SECOND, "a new map: %ld",
+		CHECK(game_time_client_catch_up_ticks() == TICKS_PER_SECOND, "a new map: %d",
 			game_time_client_catch_up_ticks());
 		return 0;
 	}

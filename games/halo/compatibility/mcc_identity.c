@@ -162,18 +162,18 @@ in data: the map name's Workshop tail (bytes 64 to 127 of the name, at
 name_offset), and the two digests after the local data, its last 64 bytes:
 the content's (chester's fingerprint), then the package metadata's (zero: not
 made here yet). Nothing for another map, record or a host not prepared */
-void mcc_identity_host_overlay(char const *map, long record_size, long name_offset, long offset, long length,
+void mcc_identity_host_overlay(char const *map, int32_t record_size, int32_t name_offset, int32_t offset, int32_t length,
     unsigned char *data)
 {
     char canonical[64], name[128];
-    long index;
+    int32_t index;
     if (record_size != 13200 || !mcc_level_name(map) || !mcc_host_identity.valid ||
         !mcc_package_name(map,canonical) || strcmp(canonical,mcc_host_identity.name)) return;
     memset(name,0,sizeof(name));
     strncpy(name,map,63);
     mcc_workshop_wire_pack(name,&mcc_host_identity.item);
     for (index=0;index<length;index++) {
-        long at=offset+index;
+        int32_t at=offset+index;
         if (at>=name_offset+64 && at<name_offset+128) data[index]=(unsigned char)name[at-name_offset];
         else if (at>=record_size-64 && at<record_size-32) data[index]=mcc_host_identity.digest[at-(record_size-64)];
         else if (at>=record_size-32 && at<record_size) data[index]=mcc_host_identity.metadata[at-(record_size-32)];
@@ -240,7 +240,7 @@ row (network_rules.h, "other projects' hosts": Content Evolved's 13,244 at
 client recognized the row (recognized) */
 static unsigned char mcc_wire_digest[32];
 
-void mcc_identity_wire_record(unsigned char const *record, long size, int recognized)
+void mcc_identity_wire_record(unsigned char const *record, int32_t size, int recognized)
 {
     if (record && (size == 13200 || (recognized && size > 13200))) memcpy(mcc_wire_digest,record+size-64,32);
     else memset(mcc_wire_digest,0,32);

@@ -140,7 +140,7 @@ void obstacles_new(
 
 boolean obstacles_add_disc(
 	struct obstacles *obstacles,
-	long object_index,
+	int32_t object_index,
 	short flags,
 	real_point3d const *center,
 	real radius)
@@ -180,10 +180,10 @@ void obstacles_get_discs_in_sphere(
 	real_point3d const *center,
 	real radius,
 	real_vector3d const *movement_direction,
-	long ignore_source_object_index,
-	long ignore_target_object_index)
+	int32_t ignore_source_object_index,
+	int32_t ignore_target_object_index)
 {
-	long object_indices[256];
+	int32_t object_indices[256];
 	real_matrix4x3 world_matrix;
 	real_point3d transformed_center;
 	short object_count;
@@ -205,7 +205,7 @@ void obstacles_get_discs_in_sphere(
 		NUMBEROF(object_indices));
 	for (object_number = 0; object_number < object_count; object_number++)
 	{
-		long object_index = object_indices[object_number];
+		int32_t object_index = object_indices[object_number];
 		struct object_datum *object = object_get(object_index);
 
 		if (object_index != ignore_source_object_index &&
@@ -423,7 +423,7 @@ void obstacles_disc_neighborhood(
 {
 	short disc_stack[MAXIMUM_DISC_COUNT];
 	short stack_top = 0;
-	unsigned long *disc_flag_words = (unsigned long *)disc_flags;
+	uint32_t *disc_flag_words = (uint32_t *)disc_flags;
 
 	match_assert(
 		"c:\\halo\\SOURCE\\ai\\path_obstacles.c",
@@ -477,7 +477,7 @@ void obstacles_recompute(
 	struct obstacles *obstacles,
 	real radius)
 {
-	unsigned long disc_flags[BIT_VECTOR_SIZE_IN_LONGS(MAXIMUM_DISC_COUNT)];
+	uint32_t disc_flags[BIT_VECTOR_SIZE_IN_LONGS(MAXIMUM_DISC_COUNT)];
 	short disc_index;
 
 	obstacles->obstacle_count = 0;

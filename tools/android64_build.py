@@ -3,7 +3,7 @@
 The game and the platform layer shared with Linux (port/linux), compiled as
 native AArch64 code (LP64) for Android with the NDK's clang and bionic, as
 the other 64-bit builds compile them (tools/lp64_build.py: HALO_64BIT and
-the `long` rewrite), and linked into libmain.so, the library SDL3's
+fixed-width game types), and linked into libmain.so, the library SDL3's
 SDLActivity loads and whose SDL_main it calls. SDL3 and OpenGL ES 3 are
 called directly: there is no guest image, loader or import table, so the
 game's memory is not tied to the low 4 GB of the process, where ART's heap

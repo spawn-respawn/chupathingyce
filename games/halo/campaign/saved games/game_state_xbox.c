@@ -128,7 +128,7 @@ struct xbox_game_state_globals_prefix
 	boolean buffer_allocated;
 	byte reserved001[3];
 	void *buffer;
-	long buffer_size;
+	int32_t buffer_size;
 	boolean file_open;
 	boolean file_valid_for_read;
 	byte reserved00E[2];
@@ -150,7 +150,7 @@ typedef char verify_xbox_game_state_globals_prefix_size[
 
 static void game_state_header_terminate(
 	void *header,
-	long header_size);
+	int32_t header_size);
 static HANDLE game_state_open_persistent_storage(
 	const char *directory);
 
@@ -178,19 +178,19 @@ state). A file that is refused leaves the state unusable: the callers start the
 map over (revert) or have already refused the file by its header and checksum. */
 static boolean game_state_read_in_place(
 	HANDLE file,
-	long size)
+	int32_t size)
 {
 	enum { CHUNK_SIZE = 128*1024 };
 	byte *base = xbox_game_state_globals.buffer;
-	long offset;
+	int32_t offset;
 
 	if (size != xbox_game_state_globals.buffer_size ||
 		SetFilePointer(file, 0, NULL, FILE_BEGIN) == INVALID_SET_FILE_POINTER)
 		return FALSE;
 	for (offset = 0; offset < size; offset += CHUNK_SIZE)
 	{
-		unsigned long bytes_read;
-		long chunk = MIN(CHUNK_SIZE, size - offset);
+		uint32_t bytes_read;
+		int32_t chunk = MIN(CHUNK_SIZE, size - offset);
 
 		if (!ReadFile(file, base + offset, chunk, &bytes_read, NULL) || bytes_read != chunk)
 			return FALSE;
@@ -208,7 +208,7 @@ one, so the most the game holds is no more than before. It is let go when a
 map that is not a campaign's starts, and at the end
 (game_state_image_buffer_release). */
 static void *game_state_image;
-static long game_state_image_size;
+static int32_t game_state_image_size;
 
 #ifdef HALO_CONSOLE_STATE_IN_PLACE
 /* port: a console whose heap has no room for a second game state (the Vita:
@@ -229,7 +229,7 @@ static boolean game_state_image_in_place(
 
 #line 213
 static void *game_state_image_buffer(
-	long size)
+	int32_t size)
 {
 #ifdef HALO_CONSOLE_STATE_IN_PLACE
 	return size == xbox_game_state_globals.buffer_size ? xbox_game_state_globals.buffer : NULL;
@@ -262,9 +262,9 @@ void game_state_image_buffer_release(
 /* ---------- public code */
 
 void *game_state_allocate_buffer(
-	unsigned long address,
-	unsigned long cpu_size,
-	unsigned long gpu_size)
+	uint32_t address,
+	uint32_t cpu_size,
+	uint32_t gpu_size)
 {
 	void *result;
 
@@ -302,12 +302,12 @@ void *game_state_allocate_buffer(
 	match_assert(
 		"c:\\halo\\SOURCE\\saved games\\game_state_xbox.c",
 		59,
-		(unsigned long)xbox_address(result)==address);
+		(uint32_t)xbox_address(result)==address);
 #else
 	match_assert(
 		"c:\\halo\\SOURCE\\saved games\\game_state_xbox.c",
 		59,
-		(unsigned long)result==address);
+		(uint32_t)result==address);
 #endif
 
 	XPhysicalProtect(
@@ -394,7 +394,7 @@ void game_state_close_file(
 boolean game_state_write_to_file(
 	void)
 {
-	unsigned long bytes_written;
+	uint32_t bytes_written;
 	boolean result = FALSE;
 
 	match_assert(
@@ -432,7 +432,7 @@ boolean game_state_read_from_file(
 {
 	boolean result = FALSE;
 #ifndef HALO_XBOX_CONSOLE
-	unsigned long bytes_read;
+	uint32_t bytes_read;
 	void *image;
 #endif
 
@@ -504,11 +504,11 @@ boolean game_state_read_from_file(
 boolean game_state_write_core(
 	const char *name,
 	void *buffer,
-	long buffer_size)
+	int32_t buffer_size)
 {
 	char path[1024];
 	HANDLE file;
-	unsigned long bytes_written;
+	uint32_t bytes_written;
 	boolean result = FALSE;
 
 	CreateDirectoryA("d:\\core", NULL);
@@ -531,11 +531,11 @@ boolean game_state_write_core(
 boolean game_state_read_core_header(
 	const char *name,
 	void *header,
-	long header_size)
+	int32_t header_size)
 {
 	char path[1024];
 	HANDLE file;
-	unsigned long bytes_read;
+	uint32_t bytes_read;
 	boolean result = FALSE;
 
 	sprintf(path, "d:\\core\\%s", name);
@@ -558,7 +558,7 @@ boolean game_state_read_core_header(
 void game_state_read_core(
 	const char *name,
 	void *buffer,
-	long buffer_size)
+	int32_t buffer_size)
 {
 #ifdef HALO_XBOX_CONSOLE
 	HANDLE file;
@@ -580,7 +580,7 @@ void game_state_read_core(
 #else
 	char path[1024];
 	HANDLE file;
-	unsigned long bytes_read;
+	uint32_t bytes_read;
 	void *image = game_state_image_buffer(buffer_size);
 
 	sprintf(path, "d:\\core\\%s", name);
@@ -641,7 +641,7 @@ static HANDLE game_state_open_persistent_storage(
 	byte *zeroes = persistent_storage_buffer;
 #endif
 	HANDLE file;
-	unsigned long bytes_written;
+	uint32_t bytes_written;
 	boolean success = FALSE;
 
 	if (directory || game_state_get_persistent_storage_path(path))
@@ -700,7 +700,7 @@ static HANDLE game_state_open_persistent_storage(
 anyone's) */
 static void game_state_header_terminate(
 	void *header,
-	long header_size)
+	int32_t header_size)
 {
 	if (header_size == sizeof(struct game_state_header))
 	{
@@ -713,9 +713,9 @@ static void game_state_header_terminate(
 
 boolean game_state_read_header_from_persistent_storage(
 	void *header,
-	unsigned long *header_checksum,
-	long header_size,
-	long buffer_size,
+	uint32_t *header_checksum,
+	int32_t header_size,
+	int32_t buffer_size,
 	boolean *corrupted)
 {
 #ifdef HALO_XBOX_CONSOLE
@@ -724,11 +724,11 @@ boolean game_state_read_header_from_persistent_storage(
 	byte *buffer = persistent_storage_buffer;
 #endif
 	HANDLE file;
-	unsigned long checksum;
-	unsigned long stored_checksum;
-	unsigned long bytes_read;
-	long remaining_size;
-	long read_size;
+	uint32_t checksum;
+	uint32_t stored_checksum;
+	uint32_t bytes_read;
+	int32_t remaining_size;
+	int32_t read_size;
 	boolean result;
 
 	file = game_state_open_persistent_storage(NULL);
@@ -793,14 +793,14 @@ boolean game_state_read_header_from_persistent_storage(
 
 void game_state_write_to_persistent_storage(
 	void *buffer,
-	unsigned long *header_checksum,
-	long header_size,
-	long buffer_size)
+	uint32_t *header_checksum,
+	int32_t header_size,
+	int32_t buffer_size)
 {
 	byte saved_header[2048];
 	HANDLE file;
-	unsigned long checksum;
-	unsigned long bytes_written;
+	uint32_t checksum;
+	uint32_t bytes_written;
 
 	file = game_state_open_persistent_storage(NULL);
 	if (file != INVALID_HANDLE_VALUE)
@@ -844,11 +844,11 @@ void game_state_write_to_persistent_storage(
 
 void game_state_read_from_persistent_storage(
 	void *buffer,
-	long buffer_size)
+	int32_t buffer_size)
 {
 	HANDLE file;
 #ifndef HALO_XBOX_CONSOLE
-	unsigned long bytes_read;
+	uint32_t bytes_read;
 #endif
 
 	file = game_state_open_persistent_storage(NULL);
@@ -919,11 +919,11 @@ reading on. FALSE for no file, or one of another size (one never written
 whole, which holds no saved game). */
 boolean game_state_read_persistent_storage_header(
 	void *header,
-	long header_size)
+	int32_t header_size)
 {
 	char path[256];
 	HANDLE file;
-	unsigned long bytes_read;
+	uint32_t bytes_read;
 	boolean result = FALSE;
 
 	if (!game_state_get_persistent_storage_path(path))
@@ -951,16 +951,16 @@ of the whole state with the checksum's own field as zero. Retail read the
 file twice, once for the checksum (game_state_read_header_from_persistent_storage)
 and once to take it. The image, or NULL. */
 void *game_state_read_persistent_storage_image(
-	long checksum_offset,
-	long buffer_size)
+	int32_t checksum_offset,
+	int32_t buffer_size)
 {
 	enum { CHUNK_SIZE = 1024*1024 };
 	char path[256];
 	HANDLE file;
 	byte *image;
-	unsigned long stored_checksum;
-	unsigned long checksum;
-	long offset;
+	uint32_t stored_checksum;
+	uint32_t checksum;
+	int32_t offset;
 	void *result = NULL;
 
 	if (!game_state_get_persistent_storage_path(path))
@@ -978,9 +978,9 @@ void *game_state_read_persistent_storage_image(
 		struct game_state_header header;
 
 		CloseHandle(file);
-		if (checksum_offset < 0 || checksum_offset + (long)sizeof(unsigned long) > (long)sizeof(header) ||
+		if (checksum_offset < 0 || checksum_offset + (int32_t)sizeof(uint32_t) > (int32_t)sizeof(header) ||
 			!game_state_read_header_from_persistent_storage(&header,
-				(unsigned long *)((char *)&header + checksum_offset), sizeof(header), buffer_size, NULL))
+				(uint32_t *)((char *)&header + checksum_offset), sizeof(header), buffer_size, NULL))
 			return NULL;
 		return image;
 	}
@@ -988,8 +988,8 @@ void *game_state_read_persistent_storage_image(
 #line 943
 	for (offset = 0; image && offset < buffer_size; offset += CHUNK_SIZE)
 	{
-		unsigned long bytes_read;
-		long chunk = MIN(CHUNK_SIZE, buffer_size - offset);
+		uint32_t bytes_read;
+		int32_t chunk = MIN(CHUNK_SIZE, buffer_size - offset);
 
 		if (!ReadFile(file, image + offset, chunk, &bytes_read, NULL) || bytes_read != chunk)
 			break;
@@ -1017,7 +1017,7 @@ void *game_state_read_persistent_storage_image(
 is refused is gone, as game_state_read_from_persistent_storage's is */
 void game_state_take_persistent_storage_image(
 	void *image,
-	long buffer_size)
+	int32_t buffer_size)
 {
 #ifdef HALO_CONSOLE_STATE_IN_PLACE
 	if (game_state_image_in_place(image))

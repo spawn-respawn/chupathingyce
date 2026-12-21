@@ -292,30 +292,30 @@ static real projectile_calculate_deceleration_from_distances(
 	real minimum_distance,
 	real maximum_distance);
 static void projectile_adjust_for_angular_velocity_change(
-	long projectile_index);
+	int32_t projectile_index);
 static void projectile_calculate_deceleration(
-	long projectile_index);
+	int32_t projectile_index);
 static void projectile_set_action(
-	long projectile_index,
+	int32_t projectile_index,
 	short action);
 static void projectile_effect_new(
-	long projectile_index,
-	long definition_index,
+	int32_t projectile_index,
+	int32_t definition_index,
 	struct collision_result const *collision,
 	real_point3d const *marker_points,
 	real_vector3d const *marker_forwards,
 	real scale,
 	real material_effect_scale);
 static boolean projectile_collision_test_line(
-	long projectile_index,
+	int32_t projectile_index,
 	real_point3d const *new_position,
 	struct collision_result *collision);
 static void projectile_detonate(
-	long projectile_index,
+	int32_t projectile_index,
 	boolean first_collision,
 	real time_left);
 static void projectile_collision(
-	long projectile_index,
+	int32_t projectile_index,
 	struct collision_result *collision,
 	real_point3d *new_position,
 	real_vector3d *new_velocity,
@@ -363,7 +363,7 @@ void projectiles_dispose(
 }
 
 void projectile_kill_tracer(
-	long projectile_index)
+	int32_t projectile_index)
 {
 	struct projectile_datum *projectile;
 
@@ -388,14 +388,14 @@ void projectiles_delete_all(
 }
 
 void projectile_delete(
-	long projectile_index)
+	int32_t projectile_index)
 {
 	return;
 }
 
 void projectile_set_target_object_index(
-	long projectile_index,
-	long target_object_index)
+	int32_t projectile_index,
+	int32_t target_object_index)
 {
 	struct projectile_datum *projectile;
 
@@ -406,7 +406,7 @@ void projectile_set_target_object_index(
 }
 
 void projectile_make_tracer(
-	long projectile_index)
+	int32_t projectile_index)
 {
 	struct projectile_datum *projectile;
 
@@ -417,8 +417,8 @@ void projectile_make_tracer(
 }
 
 void projectile_handle_deleted_object(
-	long projectile_index,
-	long deleted_object_index)
+	int32_t projectile_index,
+	int32_t deleted_object_index)
 {
 	struct projectile_datum *projectile;
 
@@ -430,7 +430,7 @@ void projectile_handle_deleted_object(
 }
 
 boolean projectile_handle_parent_destroyed(
-	long projectile_index)
+	int32_t projectile_index)
 {
 	struct projectile_datum *projectile;
 
@@ -465,7 +465,7 @@ boolean dangerous_projectiles_near_player(
 }
 
 void projectile_export_function_values(
-	long projectile_index)
+	int32_t projectile_index)
 {
 	struct projectile_datum *projectile;
 	struct projectile_definition const *definition;
@@ -519,7 +519,7 @@ void projectile_export_function_values(
 }
 
 boolean projectile_new(
-	long projectile_index)
+	int32_t projectile_index)
 {
 	struct projectile_datum *projectile;
 	struct projectile_definition const *definition;
@@ -609,7 +609,7 @@ boolean projectile_new(
 }
 
 void projectile_accelerate(
-	long projectile_index,
+	int32_t projectile_index,
 	real_vector3d const *acceleration)
 {
 	struct projectile_datum *projectile;
@@ -663,7 +663,7 @@ void projectile_accelerate(
 }
 
 boolean projectile_update(
-	long projectile_index)
+	int32_t projectile_index)
 {
 	struct projectile_datum *projectile;
 	struct projectile_definition const *definition;
@@ -742,7 +742,7 @@ boolean projectile_update(
 		real final_speed = speed;
 		real average_speed = speed;
 		real_vector3d average_velocity = projectile->object.translational_velocity;
-		long ignore_object_index = projectile->projectile.ignore_object_index;
+		int32_t ignore_object_index = projectile->projectile.ignore_object_index;
 		real distance_fraction;
 
 		match_assert_valid_real_vector3d(
@@ -994,7 +994,7 @@ boolean projectile_update(
 				{
 					if (local_player_get_player_index(local_player_index) != NONE)
 					{
-						long unit_index = player_get(local_player_get_player_index(local_player_index))->unit_index;
+						int32_t unit_index = player_get(local_player_get_player_index(local_player_index))->unit_index;
 
 						if (unit_index != NONE && unit_index != ignore_object_index)
 						{
@@ -1142,7 +1142,7 @@ static real projectile_calculate_deceleration_from_distances(
 }
 
 static void projectile_adjust_for_angular_velocity_change(
-	long projectile_index)
+	int32_t projectile_index)
 {
 	struct projectile_datum *projectile;
 	real angular_velocity_magnitude;
@@ -1177,7 +1177,7 @@ static void projectile_adjust_for_angular_velocity_change(
 }
 
 static void projectile_calculate_deceleration(
-	long projectile_index)
+	int32_t projectile_index)
 {
 	struct projectile_datum *projectile;
 	struct projectile_definition const *definition;
@@ -1230,7 +1230,7 @@ static void projectile_calculate_deceleration(
 }
 
 static void projectile_set_action(
-	long projectile_index,
+	int32_t projectile_index,
 	short action)
 {
 	struct projectile_datum *projectile;
@@ -1243,8 +1243,8 @@ static void projectile_set_action(
 }
 
 static void projectile_effect_new(
-	long projectile_index,
-	long definition_index,
+	int32_t projectile_index,
+	int32_t definition_index,
 	struct collision_result const *collision,
 	real_point3d const *marker_points,
 	real_vector3d const *marker_forwards,
@@ -1288,7 +1288,7 @@ static void projectile_effect_new(
 }
 
 static boolean projectile_collision_test_line(
-	long projectile_index,
+	int32_t projectile_index,
 	real_point3d const *new_position,
 	struct collision_result *collision)
 {
@@ -1351,7 +1351,7 @@ static boolean projectile_collision_test_line(
 }
 
 static void projectile_detonate(
-	long projectile_index,
+	int32_t projectile_index,
 	boolean first_collision,
 	real time_left)
 {
@@ -1361,7 +1361,7 @@ static void projectile_detonate(
 	real_point3d marker_points[2];
 	real_vector3d marker_forwards[2];
 	real_vector3d up;
-	long effect_definition_index;
+	int32_t effect_definition_index;
 
 	projectile = projectile_get(projectile_index);
 	definition = projectile_definition_get(projectile->definition_index);
@@ -1376,7 +1376,7 @@ static void projectile_detonate(
 	{
 		struct object_datum *parent = object_get(projectile->object.parent_object_index);
 		struct object_datum *child;
-		long child_index;
+		int32_t child_index;
 		short combining_projectile_count = 0;
 
 		for (child_index = parent->object.first_child_object_index;
@@ -1515,7 +1515,7 @@ static void projectile_detonate(
 }
 
 static void projectile_collision(
-	long projectile_index,
+	int32_t projectile_index,
 	struct collision_result *collision,
 	real_point3d *new_position,
 	real_vector3d *new_velocity,
@@ -1532,7 +1532,7 @@ static void projectile_collision(
 	real impact_velocity;
 	real impact_angle;
 	real speed_squared;
-	long effect_definition_index;
+	int32_t effect_definition_index;
 	short material_type;
 	short response;
 
@@ -1817,7 +1817,7 @@ static void projectile_collision(
 		if (collision->type == _collision_result_object &&
 			TEST_FLAG(definition->projectile.flags, _projectile_super_combining_explosion_bit))
 		{
-			long child_index = object_get(collision->object_index)->object.first_child_object_index;
+			int32_t child_index = object_get(collision->object_index)->object.first_child_object_index;
 			short combining_projectile_count = 0;
 
 			while (child_index != NONE)

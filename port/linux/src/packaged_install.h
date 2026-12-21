@@ -19,6 +19,7 @@ it on its own (tools/test_packaged_install.py).
 
 #ifndef __HALO_PACKAGED_INSTALL_H
 #define __HALO_PACKAGED_INSTALL_H
+#include <stdint.h>
 
 #include <stdio.h>
 #include <string.h>
@@ -30,7 +31,7 @@ it on its own (tools/test_packaged_install.py).
 static inline int packaged_install_text_is_no(const char *text)
 {
 	static const char *const no[] = { "", "0", "false", "no", "off" };
-	unsigned long index;
+	uint32_t index;
 
 	for (index = 0; index < sizeof(no) / sizeof(no[0]); index++)
 	{

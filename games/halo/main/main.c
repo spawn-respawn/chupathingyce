@@ -534,15 +534,15 @@ struct _main_globals
 
 struct _main_globals
 {
-	unsigned long frame_start_milliseconds;
+	uint32_t frame_start_milliseconds;
 	byte reserved04[4];
 	union
 	{
 		__int64 rasterizer_target_index;
 		struct
 		{
-			unsigned long rasterizer_frame_index;
-			unsigned long rasterizer_vertical_blank_index;
+			uint32_t rasterizer_frame_index;
+			uint32_t rasterizer_vertical_blank_index;
 		};
 	};
 	__int64 rasterizer_initial_index;
@@ -552,9 +552,9 @@ struct _main_globals
 	short connection;
 	unsigned short screenshot_identifier;
 	struct bitmap_data *movie;
-	long recording_start_tick;
-	long recording_stop_tick;
-	long recording_frame_index;
+	int32_t recording_start_tick;
+	int32_t recording_stop_tick;
+	int32_t recording_frame_index;
 	real recording_dt;
 	boolean reset_map;
 	boolean defer_map_change;
@@ -564,9 +564,9 @@ struct _main_globals
 	boolean save_map_safely;
 	boolean save_map_timeout;
 	boolean save_map_completed;
-	long ticks_until_next_save_check;
-	long ticks_unable_to_save;
-	unsigned long map_change_load_timer;
+	int32_t ticks_until_next_save_check;
+	int32_t ticks_unable_to_save;
+	uint32_t map_change_load_timer;
 	short safe_intervals;
 	boolean won_map;
 	boolean lost_map;
@@ -681,10 +681,10 @@ typedef char main_globals_vblank_debug_string_offset_assert[
 #endif
 struct game_options
 {
-	unsigned long flags;
+	uint32_t flags;
 	short code_version;
 	short difficulty;
-	unsigned long random_seed;
+	uint32_t random_seed;
 	char map_name[256];
 };
 
@@ -751,7 +751,7 @@ void voice_game_update(void);
 
 /* ---------- prototypes */
 
-static long sort_desired_local_player_controllers(
+static int32_t sort_desired_local_player_controllers(
 	short const *a,
 	short const *b);
 static void main_setup_connection(
@@ -793,9 +793,9 @@ static char const *scenario_paths[10] =
 
 static struct _main_globals main_globals = { 0 };
 /* Keep the original globals layout; these clocks belong to pending requests. */
-static long main_loss_last_tick;
-static long main_respawn_last_tick;
-static long main_save_last_tick;
+static int32_t main_loss_last_tick;
+static int32_t main_respawn_last_tick;
+static int32_t main_save_last_tick;
 #ifdef HALO_CONSOLE_CHECKPOINT_TRACE
 /* port: a test build's trace of a checkpoint's wait, into the log
 (--console-checkpoint-trace, warthog-xbox #84): when it starts, each change
@@ -804,10 +804,10 @@ the ticks waited and the checks that said no */
 static struct
 {
 	boolean waiting;
-	long ticks;
-	long checks;
-	long unsafe_checks;
-	long lines;
+	int32_t ticks;
+	int32_t checks;
+	int32_t unsafe_checks;
+	int32_t lines;
 	char const *check;
 } main_save_trace;
 
@@ -820,7 +820,7 @@ static void main_save_trace_check(
 	{
 		csmemset(&main_save_trace, 0, sizeof(main_save_trace));
 		main_save_trace.waiting = TRUE;
-		error(_error_silent, "checkpoint: waiting for a safe moment (tick %ld)", (long)game_time_get());
+		error(_error_silent, "checkpoint: waiting for a safe moment (tick %d)", (int32_t)game_time_get());
 	}
 	main_save_trace.checks++;
 	if (!safe)
@@ -830,9 +830,9 @@ static void main_save_trace_check(
 	{
 		main_save_trace.lines++;
 		if (check)
-			error(_error_silent, "checkpoint: not safe: %s (%ld ticks in)", check, main_save_trace.ticks);
+			error(_error_silent, "checkpoint: not safe: %s (%d ticks in)", check, main_save_trace.ticks);
 		else
-			error(_error_silent, "checkpoint: safe again after %s (%ld ticks in)", main_save_trace.check,
+			error(_error_silent, "checkpoint: safe again after %s (%d ticks in)", main_save_trace.check,
 				main_save_trace.ticks);
 	}
 	main_save_trace.check = check;
@@ -843,7 +843,7 @@ static void main_save_trace_end(
 {
 	if (main_save_trace.waiting)
 	{
-		error(_error_silent, "checkpoint: %s after %ld ticks (%ld of %ld checks not safe%s%s)", how,
+		error(_error_silent, "checkpoint: %s after %d ticks (%d of %d checks not safe%s%s)", how,
 			main_save_trace.ticks, main_save_trace.unsafe_checks, main_save_trace.checks,
 			main_save_trace.check ? ", the last: " : "", main_save_trace.check ? main_save_trace.check : "");
 	}
@@ -903,9 +903,9 @@ static void create_local_players(
 	short used_controllers[MAXIMUM_GAMEPADS];
 	short default_controllers[MAXIMUM_GAMEPADS];
 	short desired_controllers[MAXIMUM_GAMEPADS];
-	long i;
-	long j;
-	long player;
+	int32_t i;
+	int32_t j;
+	int32_t player;
 	short gamepad_index;
 
 	if (main_globals.main_menu_scenario_loaded)
@@ -1286,7 +1286,7 @@ static void screenshot_record(
 
 /* port_config.c's */
 double config_real(const char *name);
-unsigned long config_changes(void);
+uint32_t config_changes(void);
 
 /* port: display.field_of_view, the first-person view's width in degrees
 (the Xbox's 70, 50 to 120), as the scale of the tangent of the camera's half
@@ -1296,7 +1296,7 @@ the game's state keep the original angles. */
 static real first_person_field_of_view_scale(
 	void)
 {
-	static unsigned long read_at = (unsigned long)-1;
+	static uint32_t read_at = (uint32_t)-1;
 	static real scale = 1.0f;
 
 	if (read_at != config_changes())
@@ -1326,7 +1326,7 @@ the neutral one) keep the game's, as before. */
 static real vehicle_field_of_view_scale(
 	short perspective)
 {
-	static unsigned long read_at = (unsigned long)-1;
+	static uint32_t read_at = (uint32_t)-1;
 	static real scale = 0.f;
 
 	if (read_at != config_changes())
@@ -1352,7 +1352,7 @@ static real vehicle_field_of_view_scale(
 static boolean local_player_seated(
 	short local_player_index)
 {
-	long player_index = local_player_get_player_index(local_player_index);
+	int32_t player_index = local_player_get_player_index(local_player_index);
 	struct player_datum *player = player_index != NONE ? player_try_and_get(player_index) : NULL;
 	struct unit_datum *unit = player && player->unit_index != NONE ? unit_try_and_get(player->unit_index) : NULL;
 
@@ -1367,7 +1367,7 @@ static real local_view_scales[MAXIMUM_NUMBER_OF_LOCAL_PLAYERS] = { 1.f, 1.f, 1.f
 static real local_view_zoom_weights[MAXIMUM_NUMBER_OF_LOCAL_PLAYERS] = { 1.f, 1.f, 1.f, 1.f };
 /* how far each is into a vehicle's view, 0 on foot to 1 seated, and when */
 static real local_view_vehicle_weights[MAXIMUM_NUMBER_OF_LOCAL_PLAYERS];
-static unsigned long local_view_times[MAXIMUM_NUMBER_OF_LOCAL_PLAYERS];
+static uint32_t local_view_times[MAXIMUM_NUMBER_OF_LOCAL_PLAYERS];
 
 /* the time getting in or out eases the view between the two widths over */
 #define VEHICLE_VIEW_EASE_MILLISECONDS 500
@@ -1384,9 +1384,9 @@ static real local_view_zoom_weight(
 	short local_player_index,
 	real field_of_view)
 {
-	long unit_index = player_control_get_unit_index(local_player_index);
+	int32_t unit_index = player_control_get_unit_index(local_player_index);
 	struct unit_datum *unit;
-	long weapon_index;
+	int32_t weapon_index;
 	real unit_field_of_view;
 	real zoomed;
 
@@ -1416,7 +1416,7 @@ static real local_view_field_of_view_update(
 	real field_of_view)
 {
 	short perspective;
-	unsigned long now = system_milliseconds();
+	uint32_t now = system_milliseconds();
 	real step, weight, on_foot;
 
 	if (local_player_index < 0 || local_player_index >= MAXIMUM_NUMBER_OF_LOCAL_PLAYERS)
@@ -1467,7 +1467,7 @@ to it as before. Only what is drawn changes. */
 real first_person_weapon_projection_scale(
 	void)
 {
-	static unsigned long read_at = (unsigned long)-1;
+	static uint32_t read_at = (uint32_t)-1;
 	static real weapon_scale = 0.0f;
 
 	if (read_at != config_changes())
@@ -1516,7 +1516,7 @@ real first_person_aim_offset(
 {
 #ifndef HALO_XBOX_CONSOLE
 	extern int config_text(const char *name, char *text, size_t size);
-	static unsigned long read_at = (unsigned long)-1;
+	static uint32_t read_at = (uint32_t)-1;
 	static short position = 0;
 	short perspective;
 	real viewport_middle;
@@ -1570,7 +1570,7 @@ real first_person_reticle_scale(
 {
 	extern int config_boolean(char const *name);
 	extern double config_real(char const *name);
-	static unsigned long read_at = (unsigned long)-1;
+	static uint32_t read_at = (uint32_t)-1;
 	static boolean enabled = FALSE;
 	static real size = 1.0f;
 
@@ -1615,7 +1615,7 @@ fog (which can end the view sooner) still applies after this. */
 static real far_clip_distance_floor(
 	void)
 {
-	static unsigned long read_at = (unsigned long)-1;
+	static uint32_t read_at = (uint32_t)-1;
 	static real distance = 1024.0f;
 
 	if (read_at != config_changes())
@@ -1638,7 +1638,7 @@ static void shadow_filtering_apply(
 	void)
 {
 	extern int config_boolean(char const *name);
-	static unsigned long read_at = (unsigned long)-1;
+	static uint32_t read_at = (uint32_t)-1;
 	static int applied = -1;
 
 	if (read_at != config_changes())
@@ -1857,12 +1857,12 @@ void main_run_demos(
 }
 
 static void compute_subframe_counts(
-	long num_players,
-	long *horizontal_count,
-	long *vertical_count)
+	int32_t num_players,
+	int32_t *horizontal_count,
+	int32_t *vertical_count)
 {
-	long horizontal = 1;
-	long vertical = 1;
+	int32_t horizontal = 1;
+	int32_t vertical = 1;
 	boolean split_horizontally = TRUE;
 
 	match_assert(
@@ -1893,17 +1893,17 @@ static void compute_subframe_counts(
 boolean hud_safe_zone_centers_windows(void);
 
 void compute_window_bounds(
-	long player_index,
-	long num_players,
+	int32_t player_index,
+	int32_t num_players,
 	rectangle2d *pixel_bounds,
 	rectangle2d *safe_frame_bounds)
 {
-	long vertical_count;
-	long horizontal_count;
-	long horizontal_index;
-	long vertical_index;
-	long subframe_width;
-	long subframe_height;
+	int32_t vertical_count;
+	int32_t horizontal_count;
+	int32_t horizontal_index;
+	int32_t vertical_index;
+	int32_t subframe_width;
+	int32_t subframe_height;
 	short safe_frame_inset;
 	boolean first_player_spans_two_columns;
 
@@ -2175,7 +2175,7 @@ static void main_change_map_name(
 		}
 		else
 		{
-			unsigned long remaining_milliseconds =
+			uint32_t remaining_milliseconds =
 				main_globals.map_change_load_timer - main_globals.frame_start_milliseconds;
 
 			ui_widgets_set_fade_value(
@@ -2279,7 +2279,7 @@ void main_set_difficulty(
 	return;
 }
 
-static long sort_desired_local_player_controllers(
+static int32_t sort_desired_local_player_controllers(
 	short const *a,
 	short const *b)
 {
@@ -2443,7 +2443,7 @@ void main_print_version(
 }
 
 void main_vertical_blank_interrupt_handler(
-	unsigned long context)
+	uint32_t context)
 {
 	rasterizer_globals.frame_and_vertical_blank_index++;
 	if (!main_globals.d3d_flip_count)
@@ -2503,7 +2503,7 @@ void main_load_last_solo_map(
 
 		if (file)
 		{
-			long character_count;
+			int32_t character_count;
 
 			character_count = fread(map_name, 1, 255, file);
 			fclose(file);
@@ -2583,7 +2583,7 @@ extern void chupa_live_entity(const struct chupa_entity_snapshot *entity, uint32
 
 /* Copy the interpolated world joints, not guest pointers or Xbox structs.
  * glTF local axes are forward, up, -left. The level swaps world X/Y. */
-static void submit_live_entity(long index, const struct object_datum *object)
+static void submit_live_entity(int32_t index, const struct object_datum *object)
 {
 	real_point3d p;
 	real_vector3d forward, up;
@@ -2676,7 +2676,7 @@ on the host alone. */
 static boolean main_coop_host_revert(
 	void)
 {
-	long now = game_time_get();
+	int32_t now = game_time_get();
 
 	if (!game_state_port_saved_game_valid())
 		return FALSE;
@@ -2791,8 +2791,8 @@ static void main_save_map_private(
 			loop ran once a tick (30 a second). This loop runs once a frame, and
 			at 60 frames a second or more a checkpoint gave up in a few seconds,
 			before the fight it waited on was over: few checkpoints came */
-			long current_tick = game_time_get();
-			long ticks = current_tick-main_save_last_tick;
+			int32_t current_tick = game_time_get();
+			int32_t ticks = current_tick-main_save_last_tick;
 
 			if (current_tick < main_save_last_tick)
 				ticks = 0;
@@ -2872,11 +2872,11 @@ static void main_switch_to_structure_bsp_private(
    respawns can retry indefinitely without overflowing the short counter. */
 static boolean main_death_timer_expired(
 	short *timer,
-	long *last_tick,
+	int32_t *last_tick,
 	boolean advance)
 {
-	long current_tick = game_time_get();
-	unsigned long elapsed_ticks = 0;
+	int32_t current_tick = game_time_get();
+	uint32_t elapsed_ticks = 0;
 
 	if (current_tick < *last_tick)
 	{
@@ -2885,14 +2885,14 @@ static boolean main_death_timer_expired(
 	}
 	else
 	{
-		elapsed_ticks = (unsigned long)current_tick - (unsigned long)*last_tick;
+		elapsed_ticks = (uint32_t)current_tick - (uint32_t)*last_tick;
 	}
 	*last_tick = current_tick;
 
 	if (!advance)
 		return FALSE;
 
-	*timer = (short)MIN(92, (unsigned long)*timer + elapsed_ticks);
+	*timer = (short)MIN(92, (uint32_t)*timer + elapsed_ticks);
 	return *timer >= 92;
 }
 
@@ -2999,7 +2999,7 @@ static void main_frame_rate_debug(
 			main_globals.seconds_elapsed > 1.08/TICKS_PER_SECOND);
 
 		sample_index++;
-		sample_index = (char)(sample_index % (long)NUMBEROF(global_screenshot_count.framerate_samples));
+		sample_index = (char)(sample_index % (int32_t)NUMBEROF(global_screenshot_count.framerate_samples));
 		global_screenshot_count.framerate_sample_index = sample_index;
 		global_screenshot_count.framerate_reset = TRUE;
 
@@ -3152,7 +3152,7 @@ void main_set_map_name(
 	/* port: with a map pack's own menus (game.pack_menus), a level only the
 	pack has is the pack's: its menus name cex_museum, which is
 	cex_museum@cex here (port/linux/game/map_packs.c) */
-	void map_pack_menus_map_name(char const *map_name, char *name, long size);
+	void map_pack_menus_map_name(char const *map_name, char *name, int32_t size);
 	char pack_map_name[NUMBEROF(main_globals.soloplayer_map_name)];
 
 	map_pack_menus_map_name(map_name, pack_map_name, sizeof(pack_map_name));
@@ -3311,8 +3311,8 @@ static short main_console_vblank_interval(
 static void main_update_time(
 	void)
 {
-	unsigned long end_milliseconds;
-	long milliseconds_elapsed;
+	uint32_t end_milliseconds;
+	int32_t milliseconds_elapsed;
 	short requested_rate;
 	short requested_interval;
 	short elapsed_game_ticks;
@@ -3420,7 +3420,7 @@ static void main_update_time(
 					{
 						if (!ignore_failure)
 						{
-							long failure_count;
+							int32_t failure_count;
 
 							failure_count = main_globals.vblank_failure_counts[slot];
 							main_globals.vblank_failure_counts[slot] =
@@ -3514,8 +3514,8 @@ static void main_update_time(
 	}
 	else
 	{
-		milliseconds_elapsed = (long)(real)(
-			(long)end_milliseconds - (long)main_globals.frame_start_milliseconds);
+		milliseconds_elapsed = (int32_t)(real)(
+			(int32_t)end_milliseconds - (int32_t)main_globals.frame_start_milliseconds);
 		main_globals.vblank_interval_held = FALSE;
 		if (milliseconds_elapsed < 33)
 		{
@@ -3598,7 +3598,7 @@ void main_rasterizer_throttle(
 	__int64 end_index;
 	__int64 index_delta;
 	__int64 elapsed_index;
-	unsigned long start_milliseconds;
+	uint32_t start_milliseconds;
 	short lapsed_frames;
 	boolean did_throttle;
 	boolean precache_in_progress;
@@ -3792,8 +3792,8 @@ static void screenshot_render(
 	point2d screenshot_page_index;
 	point2d screenshot_index;
 	struct bitmap_data *bitmap;
-	long screenshot_width;
-	long screenshot_height;
+	int32_t screenshot_width;
+	int32_t screenshot_height;
 
 	global_screenshot_size = PIN(global_screenshot_size, 1, 3);
 	screenshot_width =
@@ -3870,7 +3870,7 @@ static void screenshot_render(
 
 /* port: when the main menu's build number box (set_textbox_to_build_number,
 empty) was last drawn: the main menu's screen is up while it is */
-unsigned long main_version_box_shown;
+uint32_t main_version_box_shown;
 
 /* port: this build's version (build_identity_watermark), small and faint
 in the bottom right corner, where the Xbox's build number was, clear of the
@@ -3885,7 +3885,7 @@ static void main_version_watermark_render(
 	extern boolean main_menu_is_active(void);
 	/* (light grey, faint) */
 	real_argb_color color = { 0.4f, 0.8f, 0.8f, 0.8f };
-	long font_tag_index;
+	int32_t font_tag_index;
 	rectangle2d bounds;
 	boolean shown;
 
@@ -3926,14 +3926,14 @@ void main_framerate_render(
 
 	if (display_framerate)
 	{
-		long font_tag_index;
+		int32_t font_tag_index;
 
 		font_tag_index = hud_globals->messaging.single_player_font.index;
 		if (font_tag_index != NONE)
 		{
 			real frame_seconds;
 			real frame_rate_real;
-			long frame_rate;
+			int32_t frame_rate;
 			rectangle2d bounds;
 #ifndef HALO_XBOX_CONSOLE
 			/* room for three digits under C99 snprintf, which (unlike MSVC's
@@ -3950,10 +3950,10 @@ void main_framerate_render(
 			half a second, counting each frame once (split screen draws this
 			once per view), with no 100 cap. */
 			{
-				static unsigned long counted_frame_start = 0;
+				static uint32_t counted_frame_start = 0;
 				static real window_seconds = 0.0f;
-				static long window_frames = 0;
-				static long average_frame_rate = 0;
+				static int32_t window_frames = 0;
+				static int32_t average_frame_rate = 0;
 
 				if (main_globals.frame_start_milliseconds != counted_frame_start)
 				{
@@ -3997,7 +3997,7 @@ void main_framerate_render(
 
 	if (display_vblank_deltas)
 	{
-		long font_tag_index;
+		int32_t font_tag_index;
 
 		font_tag_index = hud_globals->messaging.single_player_font.index;
 		if (font_tag_index != NONE)
@@ -4034,13 +4034,13 @@ void main_framerate_render(
 
 	if (display_precache_progress && cache_files_precache_in_progress())
 	{
-		long font_tag_index;
+		int32_t font_tag_index;
 
 		font_tag_index = hud_globals->messaging.single_player_font.index;
 		if (font_tag_index != NONE)
 		{
 			real progress;
-			long progress_percent;
+			int32_t progress_percent;
 			rectangle2d bounds;
 			char progress_string[4];
 
@@ -4082,7 +4082,7 @@ static void halt_screen_gather(
 	struct halt_facts *facts = &halt_screen_facts;
 	char const *reason;
 	char const *file;
-	long line;
+	int32_t line;
 	FILE *log;
 
 	csmemset(facts, 0, sizeof(*facts));
@@ -4113,15 +4113,15 @@ static void halt_screen_gather(
 	log = fopen(error_log_path(), "rb");
 	if (log)
 	{
-		long size;
-		long length = 0;
+		int32_t size;
+		int32_t length = 0;
 
 		fseek(log, 0, SEEK_END);
 		size = ftell(log);
 		if (size > 0)
 		{
-			fseek(log, size > (long)sizeof(halt_screen_log) ? size - (long)sizeof(halt_screen_log) : 0, SEEK_SET);
-			length = (long)fread(halt_screen_log, 1, sizeof(halt_screen_log), log);
+			fseek(log, size > (int32_t)sizeof(halt_screen_log) ? size - (int32_t)sizeof(halt_screen_log) : 0, SEEK_SET);
+			length = (int32_t)fread(halt_screen_log, 1, sizeof(halt_screen_log), log);
 		}
 		fclose(log);
 		halt_facts_log_lines(facts, halt_screen_log, (int)length);
@@ -4138,14 +4138,14 @@ static void halt_screen_text_build(
 	void)
 {
 	struct halt_facts const *facts = &halt_screen_facts;
-	long length;
-	long index;
+	int32_t length;
+	int32_t index;
 
 	length = snprintf(halt_screen_text, sizeof(halt_screen_text),
 		"The game stopped\r\n\r\n%s\r\n%s%sMap: %s%s%s%s\r\nBuild: %s\r\n\r\n",
 		facts->reason, facts->place, facts->place[0] ? "\r\n" : "", facts->map[0] ? facts->map : "none",
 		facts->map[0] ? " (" : "", facts->map[0] ? facts->mode : "", facts->map[0] ? ")" : "", facts->build);
-	for (index = 0; index < facts->line_count && length > 0 && length < (long)sizeof(halt_screen_text); index++)
+	for (index = 0; index < facts->line_count && length > 0 && length < (int32_t)sizeof(halt_screen_text); index++)
 	{
 		length += snprintf(halt_screen_text + length, sizeof(halt_screen_text) - (size_t)length, "%s\r\n",
 			facts->lines[index]);
@@ -4185,7 +4185,7 @@ void halt_and_catch_fire(
 	void)
 {
 	short gamepad_index;
-	long font_tag_index;
+	int32_t font_tag_index;
 	struct scenario *scenario;
 	struct rasterizer_frame_begin_parameters frame_parameters;
 	struct rasterizer_window_begin_parameters window_parameters;
@@ -4393,11 +4393,11 @@ static boolean main_game_render(
 {
 	boolean presented = FALSE;
 	boolean force_single_screen;
-	long window_index;
+	int32_t window_index;
 	struct render_window *window;
 	struct observer_result const *observer;
-	long player_window_count;
-	long window_count;
+	int32_t player_window_count;
+	int32_t window_count;
 	short last_local_player_index;
 
 	MAIN_STAGE("render: lock_global_random_seed");
@@ -4538,7 +4538,7 @@ void main_loop(
 	void)
 {
 	boolean render_frame;
-	long connection;
+	int32_t connection;
 
 	if (!game_in_editor())
 	{
@@ -4581,7 +4581,7 @@ void main_loop(
 		the game list fetched once at the start, on a thread of its own, and
 		logged when it comes (port/xbox/src/xbox_game_list.c) */
 		{
-			extern volatile unsigned long xbox_main_loops;
+			extern volatile uint32_t xbox_main_loops;
 			extern void xbox_watchdog_start(void);
 			extern void xbox_game_list_request(void);
 			extern void xbox_game_list_update(void);
@@ -4802,15 +4802,15 @@ void main_loop(
 			sent or read meanwhile: why a machine timed out of a game, or
 			another lost it, can then be read */
 			{
-				static unsigned long previous_network_frame_milliseconds;
-				unsigned long now = system_milliseconds();
+				static uint32_t previous_network_frame_milliseconds;
+				uint32_t now = system_milliseconds();
 
 				if ((main_globals.connection==_game_connection_network_client ||
 					main_globals.connection==_game_connection_network_server) && game_in_progress() &&
 					previous_network_frame_milliseconds &&
 					now-previous_network_frame_milliseconds>=LONG_NETWORK_FRAME_MILLISECONDS)
 				{
-					error(_error_silent, "a frame of %lu ms in a network game (nothing sent or read meanwhile)",
+					error(_error_silent, "a frame of %u ms in a network game (nothing sent or read meanwhile)",
 						now-previous_network_frame_milliseconds);
 				}
 				previous_network_frame_milliseconds = now;
@@ -5032,7 +5032,7 @@ void main_loop(
 				static boolean captured;
 				if (!captured && halo_render_regression_enabled() && game_in_progress())
 				{
-					long tick = main_globals.main_menu_scenario_loaded ? 30 : 180;
+					int32_t tick = main_globals.main_menu_scenario_loaded ? 30 : 180;
 					if (game_time_get() == tick &&
 						(!main_globals.main_menu_scenario_loaded || game_time_get_paused()))
 					{
@@ -5042,7 +5042,7 @@ void main_loop(
 #ifdef HALO_MACOS_METAL_EXPERIMENTAL
 						structure_render_native_bsp_report();
 #endif
-						platform_log("renderer regression capture tick %ld", tick);
+						platform_log("renderer regression capture tick %d", tick);
 					}
 				}
 #endif
@@ -5051,7 +5051,7 @@ void main_loop(
 				if (getenv("CHUPA_LIVE_TRACE") && !main_globals.main_menu_scenario_loaded && game_in_progress())
 				{
 					void platform_log(const char *format, ...);
-					platform_log("Chupa fallback: OpenGL presented tick=%ld", (long)game_time_get());
+					platform_log("Chupa fallback: OpenGL presented tick=%d", (int32_t)game_time_get());
 				}
 #endif
 #if defined(__APPLE__) && !defined(HALO_SERVER) && !defined(HALO_CONSOLE)

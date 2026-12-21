@@ -108,13 +108,13 @@ struct shader_transparent_plasma_definition
 	real_vector3d primary_noise_map_animation_direction;
 	real primary_noise_map_scale;
 	byte reservedAC[0xC];
-	long primary_noise_map;
+	int32_t primary_noise_map;
 	byte reservedBC[0x24];
 	real secondary_noise_map_animation_period;
 	real_vector3d secondary_noise_map_animation_direction;
 	real secondary_noise_map_scale;
 	byte reservedF4[0xC];
-	long secondary_noise_map;
+	int32_t secondary_noise_map;
 };
 
 #ifndef HALO_64BIT
@@ -142,7 +142,7 @@ void rasterizer_set_texture(
 	short stage,
 	short bitmap_type,
 	short bitmap_index,
-	long bitmap_definition_index,
+	int32_t bitmap_definition_index,
 	short bitmap_sequence_index);
 
 #ifdef HALO_64BIT
@@ -269,7 +269,7 @@ void rasterizer_plasma_energy_draw(
 		if (offset < 0.0005f)
 			/* Preserve January's immediate integer zero store without adding a
 			 * third __real@00000000 relocation. */
-			*(long *)&offset = 0;
+			*(int32_t *)&offset = 0;
 		primary_time = global_frame_parameters.game_time_sec / plasma->primary_noise_map_animation_period;
 		vertex_constants[0][1] = 0.0f;
 		vertex_constants[0][2] = offset;

@@ -35,7 +35,7 @@ def test_waiting_late_joiner_sees_its_players_and_picks_a_team():
     assert "network_game_server_show_late_joiner_players(server, client_machine);" in source
     assert "boolean network_game_server_late_joiner_player_settings(" in source
     assert "network_game_server_late_joiner_player_settings(server, client_machine, &player)" in handler
-    assert "long team_change_late_joiner(long list_index, short team)" in team_change
+    assert "int32_t team_change_late_joiner(int32_t list_index, short team)" in team_change
 
 
 def test_waiting_late_joiner_picks_are_rate_limited():

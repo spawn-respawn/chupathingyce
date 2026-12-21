@@ -33,11 +33,11 @@ struct first_person_camera_result;
 void first_person_camera_new(
 	struct first_person_camera *camera);
 void first_person_camera_deterministic(
-	long unit_index,
+	int32_t unit_index,
 	real_point3d *position,
 	real_vector3d *forward);
 void first_person_camera_fake(
-	long unit_index,
+	int32_t unit_index,
 	struct camera_command *result);
 void first_person_camera_update(
 	struct first_person_camera *camera,

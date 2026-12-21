@@ -195,14 +195,14 @@ enum
 
 struct weapon_hud_state
 {
-	long last_weapon_flash_time[NUMBER_OF_WEAPON_HUD_FLASH_REFERENCES];
-	long last_weapon_index;
-	long last_grenade_flash_time;
+	int32_t last_weapon_flash_time[NUMBER_OF_WEAPON_HUD_FLASH_REFERENCES];
+	int32_t last_weapon_index;
+	int32_t last_grenade_flash_time;
 };
 
 union crosshair_state_value
 {
-	long reference_data;
+	int32_t reference_data;
 	real frame_index;
 };
 
@@ -214,14 +214,14 @@ struct crosshair_state
 struct crosshair_hud_state
 {
 	struct crosshair_state states[NUMBER_OF_WEAPON_HUD_CROSSHAIR_STATES];
-	unsigned long render_flags;
+	uint32_t render_flags;
 };
 
 struct weapon_hud_globals
 {
 	struct weapon_hud_state hud_states[MAXIMUM_NUMBER_OF_LOCAL_PLAYERS];
 	struct crosshair_hud_state crosshair_states[MAXIMUM_NUMBER_OF_LOCAL_PLAYERS];
-	long script_flags;
+	int32_t script_flags;
 };
 
 struct weapon_interface_magazine_state
@@ -252,7 +252,7 @@ struct number_hud_element_definition
 	byte number_flags;
 	char fractional_digits;
 	byte pad;
-	long unused[3];
+	int32_t unused[3];
 };
 
 struct weapon_hud_overlay_definition
@@ -276,9 +276,9 @@ struct grenade_hud_interface_definition
 	struct grenade_count_panel_definition grenade_count_panel;
 	struct weapon_hud_overlay_definition overlays;
 	struct tag_block warning_sounds;
-	long unused0[17];
+	int32_t unused0[17];
 	struct tag_reference messaging_icon_bitmap;
-	long unused1[12];
+	int32_t unused1[12];
 };
 
 struct weapon_hud_element_header
@@ -287,21 +287,21 @@ struct weapon_hud_element_header
 	short runtime_flags;
 	short use_on_map_type;
 	short pad;
-	long unused[7];
+	int32_t unused[7];
 };
 
 struct weapon_hud_static_element
 {
 	struct weapon_hud_element_header header;
 	struct static_hud_element_definition static_element;
-	long unused[10];
+	int32_t unused[10];
 };
 
 struct weapon_hud_meter_element
 {
 	struct weapon_hud_element_header header;
 	struct meter_hud_element_definition meter_element;
-	long unused[10];
+	int32_t unused[10];
 };
 
 struct weapon_hud_number_element
@@ -310,7 +310,7 @@ struct weapon_hud_number_element
 	struct number_hud_element_definition number_element;
 	word weapon_flags;
 	short pad;
-	long unused[9];
+	int32_t unused[9];
 };
 
 struct weapon_hud_overlays_element
@@ -319,9 +319,9 @@ struct weapon_hud_overlays_element
 	short runtime_flags;
 	short use_on_map_type;
 	short pad;
-	long unused[7];
+	int32_t unused[7];
 	struct weapon_hud_overlay_definition overlays;
-	long unused2[10];
+	int32_t unused2[10];
 };
 
 struct weapon_hud_crosshair_definition
@@ -336,9 +336,9 @@ struct weapon_hud_crosshairs_element
 	short runtime_flags;
 	short use_on_map_type;
 	short pad;
-	long unused[7];
+	int32_t unused[7];
 	struct weapon_hud_crosshair_definition crosshairs;
-	long unused2[10];
+	int32_t unused2[10];
 };
 
 struct weapon_hud_crosshair_item
@@ -347,8 +347,8 @@ struct weapon_hud_crosshair_item
 	struct hud_color_definition colors;
 	short frame_rate;
 	short sequence_index;
-	unsigned long flags;
-	long unused[8];
+	uint32_t flags;
+	int32_t unused[8];
 };
 
 typedef char weapon_hud_state_size_assert[
@@ -386,23 +386,23 @@ static struct crosshair_hud_state *get_crosshair_state(
 	short local_player_index);
 static void play_weapon_hud_sounds(
 	short local_player_index,
-	long hud_index,
+	int32_t hud_index,
 	struct weapon_interface_state *weapon_state);
 static void render_grenade_hud(
 	short local_player_index,
-	long unit_index);
+	int32_t unit_index);
 static void crosshairs_draw(
 	struct player_datum *player,
-	long weapon_index,
-	long hud_index,
+	int32_t weapon_index,
+	int32_t hud_index,
 	struct weapon_interface_state *weapon_state);
 static void hud_update_weapon_local_player(
 	short local_player_index,
-	long weapon_index,
-	long hud_index,
+	int32_t weapon_index,
+	int32_t hud_index,
 	struct weapon_interface_state *weapon_state);
 static void render_weapon_hud(
-	long hud_index,
+	int32_t hud_index,
 	short local_player_index,
 	struct weapon_definition const *weapon_definition,
 	struct weapon_interface_state const *weapon_state,
@@ -501,14 +501,14 @@ void scripted_hud_show_crosshair(
 
 /* port: the scripts' crosshair flag, for network co-op
 (port/linux/game/network_coop.c) */
-long hud_weapon_port_script_flags(
+int32_t hud_weapon_port_script_flags(
 	void)
 {
 	return weapon_hud_globals->script_flags;
 }
 
 void hud_weapon_port_set_script_flags(
-	long flags)
+	int32_t flags)
 {
 	weapon_hud_globals->script_flags = flags;
 }
@@ -547,7 +547,7 @@ static struct crosshair_hud_state *get_crosshair_state(
 
 static void play_weapon_hud_sounds(
 	short local_player_index,
-	long hud_index,
+	int32_t hud_index,
 	struct weapon_interface_state *weapon_state)
 {
 	(void)weapon_state;
@@ -566,23 +566,23 @@ static void play_weapon_hud_sounds(
 
 static void render_grenade_hud(
 	short local_player_index,
-	long unit_index)
+	int32_t unit_index)
 {
 	if (mcc_grenades_active())
 	{
 		mcc_grenades_hud(local_player_index, unit_index);
 		return;
 	}
-	long return_eip = get_return_eip();
-	long stack_buffer[STACK_BUFFER_LENGTH];
+	int32_t return_eip = get_return_eip();
+	int32_t stack_buffer[STACK_BUFFER_LENGTH];
 	struct unit_datum *unit;
-	long weapon_index;
-	long parent_index;
+	int32_t weapon_index;
+	int32_t parent_index;
 	struct unit_datum *parent_unit;
 	short grenade_type;
 	struct game_globals_grenade *grenade;
 	struct weapon_hud_state *hud_state;
-	long hud_index;
+	int32_t hud_index;
 	struct grenade_hud_interface_definition *definition;
 	short draw_flags;
 
@@ -708,14 +708,14 @@ finished:
 
 static void hud_update_weapon_local_player(
 	short local_player_index,
-	long weapon_index,
-	long hud_index,
+	int32_t weapon_index,
+	int32_t hud_index,
 	struct weapon_interface_state *weapon_state)
 {
-	long return_eip = get_return_eip();
-	long stack_buffer[STACK_BUFFER_LENGTH];
+	int32_t return_eip = get_return_eip();
+	int32_t stack_buffer[STACK_BUFFER_LENGTH];
 	struct player_datum *player;
-	long unit_index;
+	int32_t unit_index;
 	struct unit_datum *unit;
 	struct crosshair_hud_state *crosshair;
 	struct weapon_hud_interface_definition *root_definition;
@@ -741,9 +741,9 @@ static void hud_update_weapon_local_player(
 	{
 		struct weapon_hud_interface_definition *weapon_hud_hierarchy[MAXIMUM_WEAPON_HUD_DEFINITION_DEPTH] =
 			{ root_definition };
-		long weapon_hud_indices[MAXIMUM_WEAPON_HUD_DEFINITION_DEPTH] = { hud_index };
-		unsigned long valid_crosshair_types = weapon_hud_hierarchy[0]->valid_crosshair_types_flags;
-		long render_flags = 0;
+		int32_t weapon_hud_indices[MAXIMUM_WEAPON_HUD_DEFINITION_DEPTH] = { hud_index };
+		uint32_t valid_crosshair_types = weapon_hud_hierarchy[0]->valid_crosshair_types_flags;
+		int32_t render_flags = 0;
 		short definition_count = 1;
 		short crosshair_index;
 
@@ -975,12 +975,12 @@ finished:
 
 static void crosshairs_draw(
 	struct player_datum *player,
-	long weapon_index,
-	long hud_index,
+	int32_t weapon_index,
+	int32_t hud_index,
 	struct weapon_interface_state *weapon_state)
 {
-	long return_eip = get_return_eip();
-	long stack_buffer[STACK_BUFFER_LENGTH];
+	int32_t return_eip = get_return_eip();
+	int32_t stack_buffer[STACK_BUFFER_LENGTH];
 	boolean firing_active = FALSE;
 	/* port: display.crosshair_position: the crosshairs drawn as far down as
 	the aim point (render_player_frame moves the view's bounds as much), by
@@ -1000,7 +1000,7 @@ static void crosshairs_draw(
 	if (TEST_FLAG(weapon_hud_globals->script_flags, _hud_crosshair_show_bit) &&
 		hud_index != NONE)
 	{
-		long unit_index = player->unit_index;
+		int32_t unit_index = player->unit_index;
 		struct crosshair_hud_state *crosshair = get_crosshair_state(player->local_player_index);
 		struct weapon_hud_interface_definition *root_definition = weapon_hud_interface_definition_get(hud_index);
 		short map_type_flags = global_scenario_get()->type != _scenario_type_main_menu;
@@ -1014,8 +1014,8 @@ static void crosshairs_draw(
 				NULL :
 				weapon_definition_get(weapon_get(weapon_index)->definition_index);
 			struct weapon_hud_interface_definition *weapon_hud_hierarchy[MAXIMUM_WEAPON_HUD_DEFINITION_DEPTH] = { root_definition };
-			long definition_indices[MAXIMUM_WEAPON_HUD_DEFINITION_DEPTH] = { hud_index };
-			long render_flags = crosshair->render_flags;
+			int32_t definition_indices[MAXIMUM_WEAPON_HUD_DEFINITION_DEPTH] = { hud_index };
+			int32_t render_flags = crosshair->render_flags;
 			short definition_count = 1;
 			short definition_index;
 
@@ -1434,7 +1434,7 @@ static struct hud_absolute_placement_definition const *weapon_hud_element_placem
 }
 
 static void render_weapon_hud(
-	long hud_index,
+	int32_t hud_index,
 	short local_player_index,
 	struct weapon_definition const *weapon_definition,
 	struct weapon_interface_state const *weapon_state,
@@ -1442,8 +1442,8 @@ static void render_weapon_hud(
 	short const *new_overlay_flags,
 	short const *new_numbers)
 {
-	long return_eip = get_return_eip();
-	long stack_buffer[STACK_BUFFER_LENGTH];
+	int32_t return_eip = get_return_eip();
+	int32_t stack_buffer[STACK_BUFFER_LENGTH];
 	struct weapon_hud_interface_definition *definition;
 	struct weapon_hud_state *hud_state;
 	short state_flags[NUMBER_OF_WEAPON_HUD_FLASH_REFERENCES] = { 0 };
@@ -1486,7 +1486,7 @@ static void render_weapon_hud(
 		struct weapon_flash_state_definition const *cutoffs =
 			&definition->flash_cutoffs;
 		short flags = state_flags[0];
-		long age_percentage;
+		int32_t age_percentage;
 
 		SET_FLAG(
 			flags,
@@ -1738,14 +1738,14 @@ static void render_weapon_hud(
 		number_values[5] = weapon_state->magazines[1].rounds_loaded;
 
 		{
-			long target_object_index =
+			int32_t target_object_index =
 				player_control_get_target_object_index(local_player_index);
 
 			if (player_control_get_autoaim_level(local_player_index) == 1.0f &&
 				target_object_index != NONE)
 			{
-				long player_index = local_player_get_player_index(local_player_index);
-				long unit_index = player_index == NONE ?
+				int32_t player_index = local_player_get_player_index(local_player_index);
+				int32_t unit_index = player_index == NONE ?
 					NONE :
 					player_get(local_player_get_player_index(local_player_index))->unit_index;
 				real_point3d position;
@@ -1770,7 +1770,7 @@ static void render_weapon_hud(
 			{
 				union
 				{
-					unsigned long bits;
+					uint32_t bits;
 					real value;
 				} no_target_value;
 
@@ -1916,7 +1916,7 @@ static void render_weapon_hud(
 			{
 				union
 				{
-					unsigned long bits;
+					uint32_t bits;
 					real value;
 				} fraction;
 				real scale;
@@ -2014,8 +2014,8 @@ void hud_fix_weapon_data(
 void hud_update_weapon(
 	void)
 {
-	long return_eip = get_return_eip();
-	long stack_buffer[STACK_BUFFER_LENGTH];
+	int32_t return_eip = get_return_eip();
+	int32_t stack_buffer[STACK_BUFFER_LENGTH];
 	short local_player_index;
 
 	csmemset(
@@ -2027,13 +2027,13 @@ void hud_update_weapon(
 		local_player_index != NONE;
 		local_player_index = local_player_get_next(local_player_index))
 	{
-		long unit_index = local_player_get_player_index(local_player_index) == NONE ?
+		int32_t unit_index = local_player_get_player_index(local_player_index) == NONE ?
 			NONE :
 			player_get(local_player_get_player_index(local_player_index))->unit_index;
 
 		if (unit_index != NONE)
 		{
-			long weapon_index = unit_inventory_get_weapon(
+			int32_t weapon_index = unit_inventory_get_weapon(
 				unit_index,
 				unit_get(unit_index)->unit.current_weapon_index);
 			boolean clear_to_default = FALSE;
@@ -2077,7 +2077,7 @@ void hud_update_weapon(
 					&weapon_state);
 				if (definition->weapon.interface_definition.hud_interface.index != NONE)
 				{
-					long hud_index =
+					int32_t hud_index =
 						definition->weapon.interface_definition.hud_interface.index;
 
 					hud_update_weapon_local_player(
@@ -2090,7 +2090,7 @@ void hud_update_weapon(
 			else if (!clear_to_default && !unit_get_weapon_count(unit_index))
 			{
 				struct weapon_interface_state weapon_state = { 0 };
-				long hud_index = hud_globals->defaults.default_weapon_hud.index;
+				int32_t hud_index = hud_globals->defaults.default_weapon_hud.index;
 
 				hud_update_weapon_local_player(
 					local_player_index,
@@ -2111,7 +2111,7 @@ void hud_update_weapon(
 void hud_render_weapon_interface(
 	struct player_datum *player)
 {
-	long weapon_index = unit_inventory_get_weapon(
+	int32_t weapon_index = unit_inventory_get_weapon(
 		player->unit_index,
 		unit_get(player->unit_index)->unit.current_weapon_index);
 	boolean seat_disallows_hud = FALSE;
@@ -2167,7 +2167,7 @@ void hud_render_weapon_interface(
 		struct weapon_definition *definition = weapon_definition_get(
 			weapon->definition_index);
 		struct weapon_interface_state weapon_state;
-		long hud_index;
+		int32_t hud_index;
 
 		weapon_build_weapon_interface_state(
 			weapon_index,

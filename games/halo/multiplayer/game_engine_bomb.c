@@ -67,7 +67,7 @@ netcode shows them from the host's state (game_engine_bomb_write_network_state).
 /* port_config.c's */
 int config_boolean(char const *name);
 double config_real(char const *name);
-long config_integer(char const *name);
+int32_t config_integer(char const *name);
 char const *config_string(char const *name);
 
 /* ---------- constants */
@@ -189,38 +189,38 @@ static struct
 	/* where the bomb starts and resets */
 	real_point3d spawn;
 	/* the bomb (the host's object, at the same index on every machine) */
-	long weapon_index;
+	int32_t weapon_index;
 	/* its carrier now (NONE: none) */
-	long carrier;
-	long scores[NUMBER_OF_BOMB_TEAMS];
-	long score_to_win;
+	int32_t carrier;
+	int32_t scores[NUMBER_OF_BOMB_TEAMS];
+	int32_t score_to_win;
 	/* the round (from 1), its ticks left (NONE: no limit), when it began */
-	long round;
-	long round_ticks;
-	long round_start_time;
+	int32_t round;
+	int32_t round_ticks;
+	int32_t round_start_time;
 	/* the carrier's ticks in the goal */
-	long arm_ticks;
+	int32_t arm_ticks;
 	/* the host's: the bomb planted in a goal, arming (game.bomb_arm_time):
 	its ticks left (0: none), the goal's team and the planter. A defender
 	who reaches it first saves it; else it scores once */
-	long plant_ticks;
-	long plant_goal_team;
-	long plant_scorer;
+	int32_t plant_ticks;
+	int32_t plant_goal_team;
+	int32_t plant_scorer;
 	/* the map's energy sword players can use (NONE: none: fists alone) */
-	long sword_definition_index;
+	int32_t sword_definition_index;
 	/* ... and where it has none, the globals' pistol, given unseen: the
 	"fists" (its pistol whip, with first person arms; it can't shoot and
 	isn't drawn, dropped or picked up: game_engine_bomb_hides_weapon) */
-	long fist_definition_index;
+	int32_t fist_definition_index;
 	/* the host giving them (no one picks them up otherwise) */
 	boolean giving_fists;
 	/* a court's (bomb_courts): its scripts off, and its weapons players
 	get in place of the sword (NONE: a weapon the map doesn't have) */
 	boolean court;
-	long court_weapons[MAXIMUM_BOMB_COURT_WEAPONS];
+	int32_t court_weapons[MAXIMUM_BOMB_COURT_WEAPONS];
 	/* a court's own ball (NONE: none), which is not placed: the bomb starts
 	where it would be */
-	long court_ball_definition_index;
+	int32_t court_ball_definition_index;
 	/* a court's out of bounds trigger volumes (NONE: none): a player in one
 	is killed, and the bomb lying in one is reset, as its scripts did */
 	short out_of_bounds_volumes[MAXIMUM_BOMB_COURT_OUT_OF_BOUNDS];
@@ -230,25 +230,25 @@ static struct
 	the bomb, carriers killed, kills while carrying (every machine counts
 	them from what it sees: the carrier and the deaths are every
 	machine's) */
-	long carry_ticks[HALO_PORT_MAXIMUM_NETWORK_PLAYERS];
+	int32_t carry_ticks[HALO_PORT_MAXIMUM_NETWORK_PLAYERS];
 	short carrier_kills[HALO_PORT_MAXIMUM_NETWORK_PLAYERS];
 	short kills_as_carrier[HALO_PORT_MAXIMUM_NETWORK_PLAYERS];
 	/* after a goal, the ticks before the next round (the planted bomb's
 	countdown, then the blast's pause; 0: playing): the host's, which a
 	client has from it and counts down too */
-	long hold_ticks;
+	int32_t hold_ticks;
 	/* the countdown's second last shown (0: none) */
-	long countdown_shown;
+	int32_t countdown_shown;
 	/* the goal's: the goal the bomb is planted in (its team's), the scorer
 	and their team, whether a round follows, and whether its blast has gone
 	off (on this machine) */
-	long blast_goal_team;
-	long blast_scorer;
-	long blast_team;
+	int32_t blast_goal_team;
+	int32_t blast_scorer;
+	int32_t blast_team;
 	boolean blast_next_round;
 	boolean blast_done;
 	/* the blast's effects */
-	long blast_effects[MAXIMUM_BOMB_BLAST_EFFECTS];
+	int32_t blast_effects[MAXIMUM_BOMB_BLAST_EFFECTS];
 	/* the host's: the scoring team's players its blast kills, which count
 	nothing (by absolute index) */
 	boolean blast_silent[HALO_PORT_MAXIMUM_NETWORK_PLAYERS];
@@ -283,7 +283,7 @@ where the map places it, and it is not placed), its goals' and its out of
 bounds trigger volumes */
 static struct bomb_court
 {
-	unsigned long version;
+	uint32_t version;
 	char const *weapons[MAXIMUM_BOMB_COURT_WEAPONS];
 	char const *ball;
 	/* each team's goal, red's and blue's (the one it defends) */
@@ -308,18 +308,18 @@ static struct bomb_court
 /* network_game_globals.c's */
 boolean network_game_distributed_client(void);
 /* port/linux/game/network_distributed.c's */
-byte distributed_player_to_byte(long player_index);
-long distributed_player_from_byte(byte player_index);
-boolean network_distributed_death_silent(long dead_player_index);
+byte distributed_player_to_byte(int32_t player_index);
+int32_t distributed_player_from_byte(byte player_index);
+boolean network_distributed_death_silent(int32_t dead_player_index);
 /* port/linux/game/network_damage.c's */
-void network_damage_host_kill_for_player(long object_index, long player_index);
+void network_damage_host_kill_for_player(int32_t object_index, int32_t player_index);
 /* damage.c's */
-void damage_kill_object_no_statistics(long object_index);
+void damage_kill_object_no_statistics(int32_t object_index);
 /* port/linux/game/team_change.c's */
-boolean team_change_round_started(long player_index);
+boolean team_change_round_started(int32_t player_index);
 
-static void bomb_show_score(long player_index, long team_index);
-static void bomb_show_carry(long player_index);
+static void bomb_show_score(int32_t player_index, int32_t team_index);
+static void bomb_show_carry(int32_t player_index);
 static void bomb_show_reset(void);
 static void bomb_show_round(boolean timed_out);
 static void bomb_blast_find_effects(void);
@@ -340,8 +340,8 @@ static void bomb_log(char const *format, ...)
 	va_list arguments;
 	int length;
 
-	length = snprintf(line, sizeof(line), "bomb: %s tick %ld ", network_game_distributed_client() ? "client" : "host",
-		(long)game_time_get());
+	length = snprintf(line, sizeof(line), "bomb: %s tick %d ", network_game_distributed_client() ? "client" : "host",
+		(int32_t)game_time_get());
 	if (length < 0 || length >= (int)sizeof(line))
 		return;
 	va_start(arguments, format);
@@ -351,15 +351,15 @@ static void bomb_log(char const *format, ...)
 }
 
 /* a player's absolute index, team and position, for the log */
-static void bomb_log_player(char const *what, long player_index)
+static void bomb_log_player(char const *what, int32_t player_index)
 {
 	struct player_datum *player = player_index != NONE ? player_get(player_index) : NULL;
 	real_point3d position = *global_origin3d;
 
 	if (player && player->unit_index != NONE)
 		position = object_get(player->unit_index)->object.position;
-	bomb_log("%s player %ld team %ld at (%.2f %.2f %.2f)", what,
-		player_index != NONE ? (long)DATUM_INDEX_TO_ABSOLUTE_INDEX(player_index) : -1L, player ? (long)player->team_index : -1L,
+	bomb_log("%s player %d team %d at (%.2f %.2f %.2f)", what,
+		player_index != NONE ? (int32_t)DATUM_INDEX_TO_ABSOLUTE_INDEX(player_index) : -1L, player ? (int32_t)player->team_index : -1L,
 		position.x, position.y, position.z);
 }
 
@@ -463,7 +463,7 @@ void game_engine_traits_default(
 		game.bomb_open_pitch_speed: a client takes the host's, and refuses
 		the whole of TRAITS past the speed's most), the carrier 200% (on
 		top: 115% of 175%, kept to the speed's most) */
-		long speed = config_integer("game.bomb_open_pitch_speed");
+		int32_t speed = config_integer("game.bomb_open_pitch_speed");
 
 		traits->everyone.health = 10;
 		traits->everyone.damage = 200;
@@ -474,8 +474,8 @@ void game_engine_traits_default(
 		/* (the carrier a little harder to stop, no more: game.bomb_open_pitch_
 		carrier_health, _resistance and _shields on the host) */
 		{
-			long health = config_integer("game.bomb_open_pitch_carrier_health");
-			long resistance = config_integer("game.bomb_open_pitch_carrier_resistance");
+			int32_t health = config_integer("game.bomb_open_pitch_carrier_health");
+			int32_t resistance = config_integer("game.bomb_open_pitch_carrier_resistance");
 			char const *shields = config_string("game.bomb_open_pitch_carrier_shields");
 
 			traits->carrier.health = health > 0 ? (short)health : BOMB_OPEN_PITCH_CARRIER_HEALTH;
@@ -579,7 +579,7 @@ static void bomb_carrier_movement(struct player_traits *traits, struct player_tr
 }
 
 /* a player's traits: everyone's, and the carrier's on top */
-static void bomb_player_traits(long player_index, struct player_traits *traits)
+static void bomb_player_traits(int32_t player_index, struct player_traits *traits)
 {
 	struct game_traits const *game_traits = bomb_traits();
 
@@ -598,8 +598,8 @@ static void bomb_player_traits(long player_index, struct player_traits *traits)
 }
 
 real game_engine_traits_damage_multiplier(
-	long damaging_player_index,
-	long damaged_player_index)
+	int32_t damaging_player_index,
+	int32_t damaged_player_index)
 {
 	struct player_traits traits;
 	real multiplier = 1.0f;
@@ -620,8 +620,8 @@ real game_engine_traits_damage_multiplier(
 	return multiplier;
 }
 
-long game_engine_traits_shields(
-	long player_index)
+int32_t game_engine_traits_shields(
+	int32_t player_index)
 {
 	struct player_traits traits;
 
@@ -642,11 +642,11 @@ long game_engine_traits_shields(
 /* a player's movement traits, if it plays by them: a Bomb game type's, and
 its machine and the host both have them (bomb_movement); else none, as an
 earlier build moves it */
-static boolean bomb_player_movement(long player_index, struct player_traits *traits)
+static boolean bomb_player_movement(int32_t player_index, struct player_traits *traits)
 {
 	/* (each player's, as last logged: 0 not yet, 1 none, 2 by them) */
 	static byte logged[HALO_PORT_MAXIMUM_NETWORK_PLAYERS];
-	long absolute_index = player_index != NONE ? DATUM_INDEX_TO_ABSOLUTE_INDEX(player_index) : NONE;
+	int32_t absolute_index = player_index != NONE ? DATUM_INDEX_TO_ABSOLUTE_INDEX(player_index) : NONE;
 	boolean moves;
 
 	if (!bomb_running() || player_index == NONE)
@@ -658,17 +658,17 @@ static boolean bomb_player_movement(long player_index, struct player_traits *tra
 	{
 		logged[absolute_index] = (byte)(1 + moves);
 		if (moves)
-			bomb_log("player %ld moves by the traits: jump %d gravity %d melee %d", absolute_index, traits->jump,
+			bomb_log("player %d moves by the traits: jump %d gravity %d melee %d", absolute_index, traits->jump,
 				traits->gravity, traits->melee);
 		else
-			bomb_log("player %ld moves as it always did (its machine or the host lacks bomb_movement)",
+			bomb_log("player %d moves as it always did (its machine or the host lacks bomb_movement)",
 				absolute_index);
 	}
 	return moves;
 }
 
 real game_engine_traits_jump_multiplier(
-	long player_index)
+	int32_t player_index)
 {
 	struct player_traits traits;
 
@@ -676,7 +676,7 @@ real game_engine_traits_jump_multiplier(
 }
 
 real game_engine_traits_gravity_multiplier(
-	long player_index)
+	int32_t player_index)
 {
 	struct player_traits traits;
 
@@ -684,7 +684,7 @@ real game_engine_traits_gravity_multiplier(
 }
 
 real game_engine_traits_melee_multiplier(
-	long player_index)
+	int32_t player_index)
 {
 	struct player_traits traits;
 
@@ -746,10 +746,10 @@ void game_engine_bomb_host_traits(
 /* the map's energy sword a player can use: a weapon tag named for a sword,
 with a first person model and animations, that does not vanish when dropped
 (the Elite's does). NONE for none */
-static long bomb_find_sword(void)
+static int32_t bomb_find_sword(void)
 {
 	struct tag_iterator iterator;
-	long tag_index;
+	int32_t tag_index;
 
 	tag_iterator_new(&iterator, WEAPON_DEFINITION_TAG);
 	while ((tag_index = tag_iterator_next(&iterator)) != NONE)
@@ -850,8 +850,8 @@ static boolean bomb_find_court_ball(real_point3d *position)
 trigger volumes found */
 static void bomb_find_court(void)
 {
-	unsigned long version;
-	long court_index;
+	uint32_t version;
+	int32_t court_index;
 	short index;
 
 	bomb_globals.court = FALSE;
@@ -865,7 +865,7 @@ static void bomb_find_court(void)
 	if (!CACHE_FILE_TAGS_ARE_CE() || !cache_file_loaded_map_name())
 		return;
 	version = cache_files_map_version(cache_file_loaded_map_name());
-	for (court_index = 0; court_index < (long)NUMBEROF(bomb_courts); court_index++)
+	for (court_index = 0; court_index < (int32_t)NUMBEROF(bomb_courts); court_index++)
 	{
 		if (bomb_courts[court_index].version != version)
 			continue;
@@ -890,9 +890,9 @@ static void bomb_find_court(void)
 			bomb_globals.out_of_bounds_volumes[index] =
 				bomb_find_trigger_volume(bomb_courts[court_index].out_of_bounds_volumes[index]);
 		}
-		bomb_log("court %s (%08lx): its scripts off, its weapons %lx %lx, its ball %lx, its goals' volumes %d %d, "
-			"out of bounds %d", cache_file_loaded_map_name(), version, (unsigned long)bomb_globals.court_weapons[0],
-			(unsigned long)bomb_globals.court_weapons[1], (unsigned long)bomb_globals.court_ball_definition_index,
+		bomb_log("court %s (%08x): its scripts off, its weapons %x %x, its ball %x, its goals' volumes %d %d, "
+			"out of bounds %d", cache_file_loaded_map_name(), version, (uint32_t)bomb_globals.court_weapons[0],
+			(uint32_t)bomb_globals.court_weapons[1], (uint32_t)bomb_globals.court_ball_definition_index,
 			bomb_globals.goal_volumes[0], bomb_globals.goal_volumes[1], bomb_globals.out_of_bounds_volumes[0]);
 		return;
 	}
@@ -916,7 +916,7 @@ boolean game_engine_bomb_weapon_placement_allowed(
 }
 
 /* a court's out of bounds volume an object is in (FALSE: none) */
-static boolean bomb_out_of_bounds(long object_index)
+static boolean bomb_out_of_bounds(int32_t object_index)
 {
 	short index;
 
@@ -939,12 +939,12 @@ boolean game_engine_bomb_melee_only(
 }
 
 void game_engine_bomb_give_sword(
-	long unit_index)
+	int32_t unit_index)
 {
 	struct object_placement_data placement_data;
-	long weapon_index;
+	int32_t weapon_index;
 
-	long definition_index = bomb_globals.sword_definition_index != NONE ? bomb_globals.sword_definition_index :
+	int32_t definition_index = bomb_globals.sword_definition_index != NONE ? bomb_globals.sword_definition_index :
 		bomb_globals.fist_definition_index;
 
 	/* (a client has the host's: network_objects.c) */
@@ -1001,17 +1001,17 @@ void game_engine_bomb_give_sword(
 rule: none of it is drawn, its HUD is a bare crosshair, it can't shoot,
 zoom or reload, and it is never left lying or picked up) */
 boolean game_engine_bomb_hides_weapon(
-	long definition_index)
+	int32_t definition_index)
 {
 	return definition_index != NONE && bomb_running() && definition_index == bomb_globals.fist_definition_index &&
 		game_engine_bomb_melee_only();
 }
 
-static long bomb_create(void)
+static int32_t bomb_create(void)
 {
-	long definition_index = get_ball_definition_index();
+	int32_t definition_index = get_ball_definition_index();
 	struct object_placement_data placement_data;
-	long weapon_index;
+	int32_t weapon_index;
 
 	if (definition_index == NONE)
 	{
@@ -1036,7 +1036,7 @@ static long bomb_create(void)
 /* the bomb back at its spawn, out of any hands (made again if it is gone) */
 static void bomb_place(real_point3d const *position)
 {
-	long weapon_index = bomb_globals.weapon_index;
+	int32_t weapon_index = bomb_globals.weapon_index;
 	struct weapon_datum *weapon = weapon_index != NONE ?
 		(struct weapon_datum *)object_try_and_get_and_verify_type(weapon_index, _object_mask_weapon) : NULL;
 
@@ -1053,7 +1053,7 @@ static void bomb_place(real_point3d const *position)
 	scored again each tick it stood in the goal) */
 	if (TEST_FLAG(weapon->item.flags, _item_attached_to_unit_bit) || weapon->object.parent_object_index != NONE)
 	{
-		long owner_index = NONE;
+		int32_t owner_index = NONE;
 
 		if (weapon->object.parent_object_index != NONE &&
 			object_try_and_get_and_verify_type(weapon->object.parent_object_index, _object_mask_unit))
@@ -1096,7 +1096,7 @@ one of the team's starting locations nearest its own goal (the count-th of
 them, so that a team spreads out), whole again. A player riding something,
 or with no starting location, is killed instead (no death counted: it
 respawns at its goal) */
-static void bomb_send_home(long player_index, short count)
+static void bomb_send_home(int32_t player_index, short count)
 {
 	struct player_datum *player = player_get(player_index);
 	struct object_datum *unit;
@@ -1165,12 +1165,12 @@ static void bomb_start_round(boolean timed_out)
 {
 	struct data_iterator iterator;
 	struct player_datum *player;
-	long round_time = game_engine_get_variant()->game_engine_variant.bomb.round_time;
+	int32_t round_time = game_engine_get_variant()->game_engine_variant.bomb.round_time;
 	short counts[NUMBER_OF_BOMB_TEAMS] = { 0, 0 };
 
-	bomb_log("round %ld ends (%s); round %ld starts, red %ld blue %ld", (long)bomb_globals.round,
-		timed_out ? "time" : "goal", (long)bomb_globals.round + 1, (long)bomb_globals.scores[0],
-		(long)bomb_globals.scores[1]);
+	bomb_log("round %d ends (%s); round %d starts, red %d blue %d", (int32_t)bomb_globals.round,
+		timed_out ? "time" : "goal", (int32_t)bomb_globals.round + 1, (int32_t)bomb_globals.scores[0],
+		(int32_t)bomb_globals.scores[1]);
 	bomb_globals.round++;
 	bomb_globals.round_ticks = round_time > 0 ? round_time * TICKS_PER_SECOND : NONE;
 	bomb_globals.round_start_time = game_time_get();
@@ -1249,7 +1249,7 @@ static void bomb_find_spawn(void)
 	real_point3d point;
 	boolean has_point;
 	boolean has_height = FALSE;
-	long flag_index = NONE;
+	int32_t flag_index = NONE;
 	short index;
 
 	/* (a court's own ball's spot) */
@@ -1332,7 +1332,7 @@ the other team, and one to defend to their own (not to the carrier) */
 static void bomb_update_goals(void)
 {
 	struct player_datum *carrier = bomb_globals.carrier != NONE ? player_try_and_get(bomb_globals.carrier) : NULL;
-	long team_index;
+	int32_t team_index;
 
 	for (team_index = 0; team_index < NUMBER_OF_BOMB_TEAMS; team_index++)
 	{
@@ -1363,9 +1363,9 @@ static void bomb_update_goals(void)
 arm ticks, which a client has from the host) */
 static void bomb_arming_sounds(void)
 {
-	static long second_heard = 0;
-	long arm_ticks = game_engine_get_variant()->game_engine_variant.bomb.arm_time * TICKS_PER_SECOND;
-	long second;
+	static int32_t second_heard = 0;
+	int32_t arm_ticks = game_engine_get_variant()->game_engine_variant.bomb.arm_time * TICKS_PER_SECOND;
+	int32_t second;
 
 	if (arm_ticks <= 0 || bomb_globals.arm_ticks <= 0 || bomb_globals.carrier == NONE)
 	{
@@ -1380,7 +1380,7 @@ static void bomb_arming_sounds(void)
 
 /* a goal's outline, its points about the ground: a circle of the goal's
 radius about its marker (a goal that is a volume would give its own) */
-static short bomb_goal_outline(long team_index, real_point3d *points, short maximum_count)
+static short bomb_goal_outline(int32_t team_index, real_point3d *points, short maximum_count)
 {
 	short count = (short)MIN(maximum_count, BOMB_GOAL_OUTLINE_SIDES);
 	short index;
@@ -1404,7 +1404,7 @@ static void bomb_engine_post_rasterize(void)
 {
 	struct game_globals *game_globals = scenario_get_game_globals();
 	struct game_globals_multiplayer_information *multiplayer_information;
-	long team_index;
+	int32_t team_index;
 
 	if (!bomb_running() || !game_globals || game_globals->multiplayer_information.count <= 0)
 		return;
@@ -1481,8 +1481,8 @@ static void bomb_engine_nothing(void)
 static boolean bomb_engine_initialize_for_new_map(void)
 {
 	struct scenario *scenario = global_scenario_get();
-	long team_index;
-	long flag_index;
+	int32_t team_index;
+	int32_t flag_index;
 
 	if (!game_engine_get_variant()->universal_variant.teams)
 		error(_error_silent, "bomb started up without teams");
@@ -1529,7 +1529,7 @@ static boolean bomb_engine_initialize_for_new_map(void)
 			bomb_globals.has_goal[team_index] = TRUE;
 		}
 		else
-			error(_error_silent, "bomb: the map has no CTF flag of team %ld for its goal", team_index);
+			error(_error_silent, "bomb: the map has no CTF flag of team %d for its goal", team_index);
 	}
 
 	bomb_find_spawn();
@@ -1549,12 +1549,12 @@ static boolean bomb_engine_initialize_for_new_map(void)
 	return TRUE;
 }
 
-static void bomb_engine_player_added(long player_index)
+static void bomb_engine_player_added(int32_t player_index)
 {
 	(void)player_index;
 }
 
-static void bomb_engine_statistics_append(long statistic)
+static void bomb_engine_statistics_append(int32_t statistic)
 {
 	(void)statistic;
 }
@@ -1566,7 +1566,7 @@ static void bomb_engine_handle_message(void *message)
 
 /* the carrier's color: bright, between gold and white, pulsing; else its
 team's again */
-static void bomb_highlight_unit(long player_index, boolean highlight)
+static void bomb_highlight_unit(int32_t player_index, boolean highlight)
 {
 	struct player_datum *player = player_get(player_index);
 	struct object_datum *object;
@@ -1604,7 +1604,7 @@ static void bomb_highlight_unit(long player_index, boolean highlight)
 
 /* the host's: the carrier's overshield, charged past full again whenever it
 has drained or been shot down and the shields are not stunned */
-static void bomb_overshield_update(long player_index)
+static void bomb_overshield_update(int32_t player_index)
 {
 	struct player_datum *player = player_get(player_index);
 	struct object_datum *object;
@@ -1682,7 +1682,7 @@ static void bomb_blast_effects(real_point3d const *goal)
 	for (index = 0; index < (short)NUMBEROF(places); index++)
 	{
 		/* (the frag's below, the plasma's above, where there are both) */
-		long effect_index = bomb_globals.blast_effects[places[index][2] > 1.0f && bomb_globals.blast_effects[1] != NONE];
+		int32_t effect_index = bomb_globals.blast_effects[places[index][2] > 1.0f && bomb_globals.blast_effects[1] != NONE];
 		char const *marker_names[2] = { "", "gravity" };
 		real_point3d points[2];
 		real_vector3d forwards[2];
@@ -1708,7 +1708,7 @@ static void bomb_blast_effects(real_point3d const *goal)
 The other team's dead are the scorer's kills; the scoring team's own (the
 scorer too) count nothing: no death, no suicide, no betrayal, no penalty.
 Everyone dead respawns at their own end as the next round starts. */
-static void bomb_blast(long scorer_index, long team_index, real_point3d const *goal)
+static void bomb_blast(int32_t scorer_index, int32_t team_index, real_point3d const *goal)
 {
 	struct data_iterator iterator;
 	struct player_datum *player;
@@ -1723,7 +1723,7 @@ static void bomb_blast(long scorer_index, long team_index, real_point3d const *g
 	data_iterator_new(&iterator, player_data);
 	while ((player = (struct player_datum *)data_iterator_next(&iterator)) != NULL)
 	{
-		long absolute_index = DATUM_INDEX_TO_ABSOLUTE_INDEX(iterator.datum_index);
+		int32_t absolute_index = DATUM_INDEX_TO_ABSOLUTE_INDEX(iterator.datum_index);
 		struct object_datum *unit;
 
 		if (player->unit_index == NONE || !VALID_INDEX(absolute_index, HALO_PORT_MAXIMUM_NETWORK_PLAYERS))
@@ -1746,7 +1746,7 @@ static void bomb_blast(long scorer_index, long team_index, real_point3d const *g
 	data_iterator_new(&iterator, player_data);
 	while ((player = (struct player_datum *)data_iterator_next(&iterator)) != NULL)
 	{
-		long absolute_index = DATUM_INDEX_TO_ABSOLUTE_INDEX(iterator.datum_index);
+		int32_t absolute_index = DATUM_INDEX_TO_ABSOLUTE_INDEX(iterator.datum_index);
 		struct object_datum *unit;
 
 		if (player->unit_index == NONE || !VALID_INDEX(absolute_index, HALO_PORT_MAXIMUM_NETWORK_PLAYERS) ||
@@ -1791,10 +1791,10 @@ static void bomb_blast(long scorer_index, long team_index, real_point3d const *g
 	}
 }
 
-static void bomb_award_score(long player_index)
+static void bomb_award_score(int32_t player_index)
 {
 	struct player_datum *player = player_get(player_index);
-	long team_index = player->team_index;
+	int32_t team_index = player->team_index;
 
 	if (!VALID_INDEX(team_index, NUMBER_OF_BOMB_TEAMS))
 		return;
@@ -1804,10 +1804,10 @@ static void bomb_award_score(long player_index)
 	bomb_events.scorer = distributed_player_to_byte(player_index);
 	bomb_events.scorer_team = (byte)team_index;
 	bomb_log_player("score", player_index);
-	bomb_log("score: red %ld blue %ld", (long)bomb_globals.scores[0], (long)bomb_globals.scores[1]);
+	bomb_log("score: red %d blue %d", (int32_t)bomb_globals.scores[0], (int32_t)bomb_globals.scores[1]);
 	bomb_show_score(player_index, team_index);
 	{
-		long goal_team = (team_index + 1) % NUMBER_OF_BOMB_TEAMS;
+		int32_t goal_team = (team_index + 1) % NUMBER_OF_BOMB_TEAMS;
 
 		/* the bomb planted in the goal, out of anyone's hands, to go off
 		after a countdown (bomb_hold_update) */
@@ -1828,13 +1828,13 @@ static void bomb_award_score(long player_index)
 /* the host's: the carrier at the enemy goal plants the bomb there, to
 arm for game.bomb_arm_time (0: it scores at once). Out of everyone's hands
 until it scores or a defender saves it (bomb_plant_update) */
-static void bomb_plant(long player_index)
+static void bomb_plant(int32_t player_index)
 {
 	struct player_datum *player = player_get(player_index);
-	long goal_team = (player->team_index + 1) % NUMBER_OF_BOMB_TEAMS;
+	int32_t goal_team = (player->team_index + 1) % NUMBER_OF_BOMB_TEAMS;
 	double arm_time = config_real("game.bomb_arm_time");
-	long ticks = arm_time > 0.0 ?
-		(long)(MIN(arm_time, BOMB_ARM_TIME_MAXIMUM) * TICKS_PER_SECOND + 0.5) : 0;
+	int32_t ticks = arm_time > 0.0 ?
+		(int32_t)(MIN(arm_time, BOMB_ARM_TIME_MAXIMUM) * TICKS_PER_SECOND + 0.5) : 0;
 
 	if (ticks <= 0 || !bomb_globals.has_goal[goal_team])
 	{
@@ -1906,7 +1906,7 @@ static void bomb_hold_update(void)
 	bomb_globals.hold_ticks--;
 	if (bomb_globals.hold_ticks > BOMB_BLAST_PAUSE_TICKS)
 	{
-		long seconds = (bomb_globals.hold_ticks - BOMB_BLAST_PAUSE_TICKS + TICKS_PER_SECOND - 1) / TICKS_PER_SECOND;
+		int32_t seconds = (bomb_globals.hold_ticks - BOMB_BLAST_PAUSE_TICKS + TICKS_PER_SECOND - 1) / TICKS_PER_SECOND;
 
 		if (bomb_globals.countdown_shown == 0 || seconds < bomb_globals.countdown_shown)
 		{
@@ -1918,7 +1918,7 @@ static void bomb_hold_update(void)
 	bomb_globals.countdown_shown = 0;
 	if (!bomb_globals.blast_done)
 	{
-		long goal_team = bomb_globals.blast_goal_team;
+		int32_t goal_team = bomb_globals.blast_goal_team;
 
 		bomb_globals.blast_done = TRUE;
 		game_engine_play_multiplayer_sound(_bomb_sound_countdown_end);
@@ -1949,10 +1949,10 @@ static void bomb_hold_update(void)
 	}
 }
 
-static void bomb_engine_player_update(long player_index)
+static void bomb_engine_player_update(int32_t player_index)
 {
 	struct player_datum *player = player_get(player_index);
-	long absolute_index = DATUM_INDEX_TO_ABSOLUTE_INDEX(player_index);
+	int32_t absolute_index = DATUM_INDEX_TO_ABSOLUTE_INDEX(player_index);
 	struct player_traits traits;
 	boolean carrying = player->unit_index != NONE && bomb_globals.weapon_index != NONE &&
 		unit_has_weapon(player->unit_index, bomb_globals.weapon_index);
@@ -2013,7 +2013,7 @@ static void bomb_engine_player_update(long player_index)
 	if (carrying && game_engine_can_score() && bomb_globals.hold_ticks <= 0 && bomb_globals.plant_ticks <= 0 &&
 		VALID_INDEX(player->team_index, NUMBER_OF_BOMB_TEAMS))
 	{
-		long goal_team = (player->team_index + 1) % NUMBER_OF_BOMB_TEAMS;
+		int32_t goal_team = (player->team_index + 1) % NUMBER_OF_BOMB_TEAMS;
 		struct object_datum *unit = object_get(player->unit_index);
 		boolean in_goal = bomb_globals.goal_volumes[goal_team] != NONE ?
 			scenario_trigger_volume_test_object(bomb_globals.goal_volumes[goal_team], player->unit_index) :
@@ -2037,10 +2037,10 @@ static void bomb_engine_player_update(long player_index)
 		bomb_globals.arm_ticks = 0;
 }
 
-static void bomb_engine_weapon_update(long weapon_index, struct weapon_datum *weapon)
+static void bomb_engine_weapon_update(int32_t weapon_index, struct weapon_datum *weapon)
 {
 	real_point3d position;
-	long reset_time = game_engine_get_variant()->game_engine_variant.bomb.reset_time;
+	int32_t reset_time = game_engine_get_variant()->game_engine_variant.bomb.reset_time;
 
 	/* (a client may not have the host's state yet: the bomb is its only
 	ball) */
@@ -2071,7 +2071,7 @@ are bomb_update_goals') */
 		return;
 	}
 	if (!network_game_distributed_client() && reset_time > 0 &&
-		(unsigned long)(game_time_get() - weapon->item.last_owned_time) > (unsigned long)(reset_time * TICKS_PER_SECOND) &&
+		(uint32_t)(game_time_get() - weapon->item.last_owned_time) > (uint32_t)(reset_time * TICKS_PER_SECOND) &&
 		TEST_FLAG(weapon->object.flags, _object_connected_to_map_bit) && weapon->object.parent_object_index == NONE)
 	{
 		bomb_log("reset: untouched at (%.2f %.2f %.2f)", weapon->object.position.x, weapon->object.position.y,
@@ -2082,7 +2082,7 @@ are bomb_update_goals') */
 	}
 }
 
-static boolean bomb_engine_picking_up(long weapon_index, long player_index)
+static boolean bomb_engine_picking_up(int32_t weapon_index, int32_t player_index)
 {
 	if (weapon_index != bomb_globals.weapon_index || player_index == NONE)
 		return TRUE;
@@ -2096,14 +2096,14 @@ static boolean bomb_engine_picking_up(long weapon_index, long player_index)
 	return TRUE;
 }
 
-static void bomb_engine_weapon_dropped(long weapon_index)
+static void bomb_engine_weapon_dropped(int32_t weapon_index)
 {
 	(void)weapon_index;
 }
 
 static void bomb_engine_update(void)
 {
-	long team_index;
+	int32_t team_index;
 	boolean game_over = FALSE;
 
 	bomb_update_goals();
@@ -2171,7 +2171,7 @@ static void bomb_engine_update(void)
 		game_engine_end_game();
 }
 
-static long bomb_get_score(long player_index, enum get_score_type score_type)
+static int32_t bomb_get_score(int32_t player_index, enum get_score_type score_type)
 {
 	struct player_datum *player = player_get(player_index);
 
@@ -2180,7 +2180,7 @@ static long bomb_get_score(long player_index, enum get_score_type score_type)
 	return VALID_INDEX(player->team_index, NUMBER_OF_BOMB_TEAMS) ? bomb_globals.scores[player->team_index] : 0;
 }
 
-static wchar_t *bomb_format_player_score(long player_index, wchar_t *buffer)
+static wchar_t *bomb_format_player_score(int32_t player_index, wchar_t *buffer)
 {
 	usprintf(buffer, L"%d", player_get(player_index)->statistics.multiplayer_statistics.ctf_statistics.flag_scores);
 	return buffer;
@@ -2193,13 +2193,13 @@ static wchar_t *bomb_format_score_name(wchar_t *buffer)
 	return buffer;
 }
 
-static wchar_t *bomb_format_team_name(long team_index, wchar_t *buffer)
+static wchar_t *bomb_format_team_name(int32_t team_index, wchar_t *buffer)
 {
 	usprintf(buffer, L"%d", VALID_INDEX(team_index, NUMBER_OF_BOMB_TEAMS) ? (int)bomb_globals.scores[team_index] : 0);
 	return buffer;
 }
 
-static boolean bomb_engine_allow_pick_up(long unit_index, long weapon_index)
+static boolean bomb_engine_allow_pick_up(int32_t unit_index, int32_t weapon_index)
 {
 	(void)unit_index;
 	/* (not the fists lying about: one left is gone at the host's next tick;
@@ -2220,17 +2220,17 @@ static boolean bomb_engine_allow_pick_up(long unit_index, long weapon_index)
 		(bomb_globals.hold_ticks <= 0 && bomb_globals.plant_ticks <= 0);
 }
 
-static void bomb_engine_player_damaged_player(long damaging_player_index, long dead_player_index, boolean damage_type)
+static void bomb_engine_player_damaged_player(int32_t damaging_player_index, int32_t dead_player_index, boolean damage_type)
 {
 	(void)damaging_player_index;
 	(void)dead_player_index;
 	(void)damage_type;
 }
 
-static void bomb_engine_player_killed_player(long killing_player_index, long killing_object_index,
-	long dead_player_index, boolean friendly_fire)
+static void bomb_engine_player_killed_player(int32_t killing_player_index, int32_t killing_object_index,
+	int32_t dead_player_index, boolean friendly_fire)
 {
-	long killer = killing_player_index != NONE ? DATUM_INDEX_TO_ABSOLUTE_INDEX(killing_player_index) : NONE;
+	int32_t killer = killing_player_index != NONE ? DATUM_INDEX_TO_ABSOLUTE_INDEX(killing_player_index) : NONE;
 
 	(void)killing_object_index;
 	if (VALID_INDEX(killer, HALO_PORT_MAXIMUM_NETWORK_PLAYERS) && killing_player_index != dead_player_index &&
@@ -2248,14 +2248,14 @@ static void bomb_engine_player_killed_player(long killing_player_index, long kil
 	}
 }
 
-static boolean bomb_engine_format_message(long player_index, long message, long message_data, wchar_t *buffer,
-	long buffer_size)
+static boolean bomb_engine_format_message(int32_t player_index, int32_t message, int32_t message_data, wchar_t *buffer,
+	int32_t buffer_size)
 {
 	/* port: (the name the scoreboard shows: game_engine_player_shown_name) */
 	wchar_t shown_name[GAME_ENGINE_SHOWN_NAME_LENGTH];
 	struct player_datum *player = player_get(player_index);
-	long team_index = VALID_INDEX(player->team_index, NUMBER_OF_BOMB_TEAMS) ? player->team_index : 0;
-	long other_team_index = (team_index + 1) % NUMBER_OF_BOMB_TEAMS;
+	int32_t team_index = VALID_INDEX(player->team_index, NUMBER_OF_BOMB_TEAMS) ? player->team_index : 0;
+	int32_t other_team_index = (team_index + 1) % NUMBER_OF_BOMB_TEAMS;
 
 	switch (message)
 	{
@@ -2315,7 +2315,7 @@ static boolean bomb_engine_format_message(long player_index, long message, long 
 }
 
 /* a team's starting locations nearest its own goal first */
-static real bomb_engine_starting_location_rating(long player_index,
+static real bomb_engine_starting_location_rating(int32_t player_index,
 	struct player_starting_location const *starting_location)
 {
 	struct player_datum *player = player_get(player_index);
@@ -2328,12 +2328,12 @@ static real bomb_engine_starting_location_rating(long player_index,
 	return 1.0f / distance_squared;
 }
 
-static void bomb_engine_prespawn_player_update(long player_index)
+static void bomb_engine_prespawn_player_update(int32_t player_index)
 {
 	(void)player_index;
 }
 
-static boolean bomb_engine_test_flag(long flag)
+static boolean bomb_engine_test_flag(int32_t flag)
 {
 	/* (0: team starting locations, as CTF's) */
 	return flag == 0;
@@ -2342,7 +2342,7 @@ static boolean bomb_engine_test_flag(long flag)
 /* ---------- what the host's events show every machine's players (the
 host's from the event, a client's from the host's state) */
 
-static void bomb_show_score(long player_index, long team_index)
+static void bomb_show_score(int32_t player_index, int32_t team_index)
 {
 	game_engine_play_multiplayer_sound(team_index == _team_red ? _bomb_sound_red_team_score :
 		_bomb_sound_blue_team_score);
@@ -2353,7 +2353,7 @@ static void bomb_show_score(long player_index, long team_index)
 	}
 }
 
-static void bomb_show_carry(long player_index)
+static void bomb_show_carry(int32_t player_index)
 {
 	/* the grab's tone (the "ting", where the map's globals have it), and
 	who has it in the game's messages, as Oddball's ball */
@@ -2384,13 +2384,13 @@ clock, and each team's rounds beside it in its arrows' colors; the planted
 bomb's countdown, large; and the carrier's arming on the shield meter's
 likeness. All from the state every machine has from the host */
 void game_engine_bomb_rasterize(
-	long player_index)
+	int32_t player_index)
 {
 	struct player_datum *player;
-	unsigned long red_color = 0xFFFF4040;
-	unsigned long blue_color = 0xFF4080FF;
-	long arm_time;
-	long seconds;
+	uint32_t red_color = 0xFFFF4040;
+	uint32_t blue_color = 0xFF4080FF;
+	int32_t arm_time;
+	int32_t seconds;
 
 	if (!bomb_running() || player_index == NONE || !game_engine_can_score())
 		return;
@@ -2457,11 +2457,11 @@ struct game_engine bomb_engine =
 
 struct bomb_network_state
 {
-	long weapon_index;
-	long scores[NUMBER_OF_BOMB_TEAMS];
-	long round;
-	long round_ticks;
-	long arm_ticks;
+	int32_t weapon_index;
+	int32_t scores[NUMBER_OF_BOMB_TEAMS];
+	int32_t round;
+	int32_t round_ticks;
+	int32_t arm_ticks;
 	/* the host's events (bomb_events) */
 	byte score_count;
 	byte scorer;
@@ -2482,13 +2482,13 @@ struct bomb_network_state
 
 typedef char verify_bomb_network_state_size[sizeof(struct bomb_network_state) == 0x24 ? 1 : -1];
 
-long game_engine_bomb_write_network_state(
+int32_t game_engine_bomb_write_network_state(
 	byte *buffer,
-	long size)
+	int32_t size)
 {
 	struct bomb_network_state state;
 
-	if (size < (long)sizeof(state))
+	if (size < (int32_t)sizeof(state))
 		return 0;
 	csmemset(&state, 0, sizeof(state));
 	state.weapon_index = bomb_globals.weapon_index;
@@ -2513,20 +2513,20 @@ long game_engine_bomb_write_network_state(
 
 boolean game_engine_bomb_read_network_state(
 	byte const *buffer,
-	long size,
+	int32_t size,
 	boolean first)
 {
 	struct bomb_network_state state;
 
-	if (size != (long)sizeof(state))
+	if (size != (int32_t)sizeof(state))
 		return FALSE;
 	csmemcpy(&state, buffer, sizeof(state));
 	/* the playtest's checks: what this client had against the host's (its
 	carrier from the units' hands, its round clock counted down itself) */
 	if (!first)
 	{
-		static long carrier_disagreements = 0;
-		long host_carrier = distributed_player_from_byte(state.carrier_now);
+		static int32_t carrier_disagreements = 0;
+		int32_t host_carrier = distributed_player_from_byte(state.carrier_now);
 
 		if (host_carrier != bomb_globals.carrier)
 		{
@@ -2534,36 +2534,36 @@ boolean game_engine_bomb_read_network_state(
 			running is) */
 			if (++carrier_disagreements == 2)
 			{
-				bomb_log("DISAGREE carrier: host %ld, client %ld",
-					host_carrier != NONE ? (long)DATUM_INDEX_TO_ABSOLUTE_INDEX(host_carrier) : -1L,
-					bomb_globals.carrier != NONE ? (long)DATUM_INDEX_TO_ABSOLUTE_INDEX(bomb_globals.carrier) : -1L);
+				bomb_log("DISAGREE carrier: host %d, client %d",
+					host_carrier != NONE ? (int32_t)DATUM_INDEX_TO_ABSOLUTE_INDEX(host_carrier) : -1L,
+					bomb_globals.carrier != NONE ? (int32_t)DATUM_INDEX_TO_ABSOLUTE_INDEX(bomb_globals.carrier) : -1L);
 			}
 		}
 		else
 			carrier_disagreements = 0;
 		if (state.scores[0] < bomb_globals.scores[0] || state.scores[1] < bomb_globals.scores[1])
 		{
-			bomb_log("DISAGREE score: host red %ld blue %ld, client red %ld blue %ld (the host's went down)",
-				(long)state.scores[0], (long)state.scores[1], (long)bomb_globals.scores[0], (long)bomb_globals.scores[1]);
+			bomb_log("DISAGREE score: host red %d blue %d, client red %d blue %d (the host's went down)",
+				(int32_t)state.scores[0], (int32_t)state.scores[1], (int32_t)bomb_globals.scores[0], (int32_t)bomb_globals.scores[1]);
 		}
 		if (state.round < bomb_globals.round)
-			bomb_log("DISAGREE round: host %ld, client %ld", (long)state.round, (long)bomb_globals.round);
+			bomb_log("DISAGREE round: host %d, client %d", (int32_t)state.round, (int32_t)bomb_globals.round);
 		if (state.round == bomb_globals.round && state.round_ticks != NONE && bomb_globals.round_ticks != NONE &&
 			(state.round_ticks - bomb_globals.round_ticks > 2 * TICKS_PER_SECOND ||
 				bomb_globals.round_ticks - state.round_ticks > 2 * TICKS_PER_SECOND))
 		{
-			bomb_log("DISAGREE round time: host %ld ticks left, client %ld", (long)state.round_ticks,
-				(long)bomb_globals.round_ticks);
+			bomb_log("DISAGREE round time: host %d ticks left, client %d", (int32_t)state.round_ticks,
+				(int32_t)bomb_globals.round_ticks);
 		}
 		if (state.score_count != bomb_events.scores)
 		{
-			bomb_log("score (the host's): player %d team %d, red %ld blue %ld", (int)state.scorer, (int)state.scorer_team,
-				(long)state.scores[0], (long)state.scores[1]);
+			bomb_log("score (the host's): player %d team %d, red %d blue %d", (int)state.scorer, (int)state.scorer_team,
+				(int32_t)state.scores[0], (int32_t)state.scores[1]);
 		}
 		if (state.reset_count != bomb_events.resets)
 			bomb_log("reset (the host's)");
 		if (state.round_count != bomb_events.rounds)
-			bomb_log("round %ld starts (the host's; %s)", (long)state.round,
+			bomb_log("round %d starts (the host's; %s)", (int32_t)state.round,
 				state.round_over_count != bomb_events.round_overs ? "time" : "goal");
 	}
 	/* (the bomb: a weapon of the host's, else none yet) */
@@ -2582,14 +2582,14 @@ boolean game_engine_bomb_read_network_state(
 	{
 		if (state.carry_count != bomb_events.carries)
 		{
-			long player_index = distributed_player_from_byte(state.carrier);
+			int32_t player_index = distributed_player_from_byte(state.carrier);
 
 			if (player_index != NONE)
 				bomb_show_carry(player_index);
 		}
 		if (state.score_count != bomb_events.scores)
 		{
-			long goal_team = (state.scorer_team + 1) % NUMBER_OF_BOMB_TEAMS;
+			int32_t goal_team = (state.scorer_team + 1) % NUMBER_OF_BOMB_TEAMS;
 
 			bomb_show_score(distributed_player_from_byte(state.scorer), state.scorer_team);
 			/* (the planted bomb's countdown and blast, drawn here as the
@@ -2618,7 +2618,7 @@ boolean game_engine_bomb_read_network_state(
 /* the stock "Picked up the odd ball" line, which a Bomb game does not show
 (hud.c): the game's own message says who has the bomb */
 boolean game_engine_bomb_hides_pickup(
-	long weapon_definition_index)
+	int32_t weapon_definition_index)
 {
 	return bomb_running() && weapon_definition_index != NONE &&
 		weapon_definition_index == get_ball_definition_index();
@@ -2639,13 +2639,13 @@ static char const *bomb_preset_name(void)
 
 /* a player's line's members: their goals, carries, seconds with the bomb,
 carriers killed and kills as the carrier (none in another game type) */
-long game_engine_bomb_report_player(
-	long player_index,
+int32_t game_engine_bomb_report_player(
+	int32_t player_index,
 	char *text,
-	long size)
+	int32_t size)
 {
 	struct player_datum *player;
-	long index;
+	int32_t index;
 	int written;
 
 	if (size > 0)
@@ -2656,11 +2656,11 @@ long game_engine_bomb_report_player(
 	index = DATUM_INDEX_TO_ABSOLUTE_INDEX(player_index);
 	if (!VALID_INDEX(index, HALO_PORT_MAXIMUM_NETWORK_PLAYERS))
 		return 0;
-	written = snprintf(text, (size_t)size, "\"bomb_goals\": %d, \"bomb_carries\": %d, \"bomb_carry_time\": %ld, "
+	written = snprintf(text, (size_t)size, "\"bomb_goals\": %d, \"bomb_carries\": %d, \"bomb_carry_time\": %d, "
 		"\"bomb_carrier_kills\": %d, \"bomb_kills_as_carrier\": %d",
 		(int)player->statistics.multiplayer_statistics.ctf_statistics.flag_scores,
 		(int)player->statistics.multiplayer_statistics.ctf_statistics.flag_grabs,
-		(long)(bomb_globals.carry_ticks[index] / TICKS_PER_SECOND), (int)bomb_globals.carrier_kills[index],
+		(int32_t)(bomb_globals.carry_ticks[index] / TICKS_PER_SECOND), (int)bomb_globals.carrier_kills[index],
 		(int)bomb_globals.kills_as_carrier[index]);
 	if (written < 0 || written >= size)
 	{
@@ -2674,12 +2674,12 @@ long game_engine_bomb_report_player(
 carrying the bomb, carriers killed and kills while carrying; FALSE when no
 Bomb game is running */
 boolean game_engine_bomb_player_statistics(
-	long player_index,
-	long *carry_seconds,
-	long *carrier_kills,
-	long *kills_as_carrier)
+	int32_t player_index,
+	int32_t *carry_seconds,
+	int32_t *carrier_kills,
+	int32_t *kills_as_carrier)
 {
-	long index;
+	int32_t index;
 
 	*carry_seconds = *carrier_kills = *kills_as_carrier = 0;
 	if (!bomb_running() || player_index == NONE)
@@ -2695,9 +2695,9 @@ boolean game_engine_bomb_player_statistics(
 
 /* the game's members: Bomb's own object (its preset, the rounds played and
 won by each team, its round and arm times) */
-long game_engine_bomb_report_game(
+int32_t game_engine_bomb_report_game(
 	char *text,
-	long size)
+	int32_t size)
 {
 	struct bomb_variant const *bomb;
 	int written;
@@ -2707,9 +2707,9 @@ long game_engine_bomb_report_game(
 	if (!bomb_running() || size <= 0)
 		return 0;
 	bomb = &game_engine_get_variant()->game_engine_variant.bomb;
-	written = snprintf(text, (size_t)size, "\"bomb\": {\"preset\": \"%s\", \"rounds\": %ld, \"team_rounds\": [%ld, %ld], "
-		"\"round_time\": %ld, \"arm_time\": %ld}", bomb_preset_name(), (long)bomb_globals.round,
-		(long)bomb_globals.scores[0], (long)bomb_globals.scores[1], (long)bomb->round_time, (long)bomb->arm_time);
+	written = snprintf(text, (size_t)size, "\"bomb\": {\"preset\": \"%s\", \"rounds\": %d, \"team_rounds\": [%d, %d], "
+		"\"round_time\": %d, \"arm_time\": %d}", bomb_preset_name(), (int32_t)bomb_globals.round,
+		(int32_t)bomb_globals.scores[0], (int32_t)bomb_globals.scores[1], (int32_t)bomb->round_time, (int32_t)bomb->arm_time);
 	if (written < 0 || written >= size)
 	{
 		text[0] = 0;
@@ -2724,11 +2724,11 @@ long game_engine_bomb_report_game(
 which counts nothing (the host's, as its blast marked it; a client's, as the
 host's word on the death says: network_distributed_death_silent) */
 boolean game_engine_bomb_silent_death(
-	long killing_player_index,
-	long dead_player_index,
+	int32_t killing_player_index,
+	int32_t dead_player_index,
 	boolean friendly_fire)
 {
-	long absolute_index = DATUM_INDEX_TO_ABSOLUTE_INDEX(dead_player_index);
+	int32_t absolute_index = DATUM_INDEX_TO_ABSOLUTE_INDEX(dead_player_index);
 
 	if (!bomb_running() || !VALID_INDEX(absolute_index, HALO_PORT_MAXIMUM_NETWORK_PLAYERS))
 		return FALSE;
@@ -2739,14 +2739,14 @@ boolean game_engine_bomb_silent_death(
 }
 
 /* the respawn of a death that counts nothing: with the next round */
-long game_engine_bomb_silent_respawn_ticks(
+int32_t game_engine_bomb_silent_respawn_ticks(
 	void)
 {
 	return bomb_running() && bomb_globals.hold_ticks > 0 ? bomb_globals.hold_ticks : BOMB_BLAST_PAUSE_TICKS;
 }
 
 /* the planted bomb's countdown's second now (0: none) */
-long game_engine_bomb_countdown(
+int32_t game_engine_bomb_countdown(
 	void)
 {
 	if (!bomb_running() || bomb_globals.hold_ticks <= BOMB_BLAST_PAUSE_TICKS)
@@ -2772,9 +2772,9 @@ loose (Open Pitch, game.bomb_open_pitch_fumble): it falls at the carrier's
 feet, thrown a little ahead as a drop is, and the carrier can't take it
 back at once (unit_drop_item) */
 void game_engine_bomb_unit_struck(
-	long unit_index)
+	int32_t unit_index)
 {
-	long weapon_index = bomb_globals.weapon_index;
+	int32_t weapon_index = bomb_globals.weapon_index;
 
 	if (!bomb_running() || network_game_distributed_client() || weapon_index == NONE ||
 		game_engine_get_variant()->game_engine_variant.bomb.traits != _bomb_traits_open_pitch ||
@@ -2785,7 +2785,7 @@ void game_engine_bomb_unit_struck(
 	}
 	if (unit_drop_weapon(unit_index, weapon_index))
 	{
-		long player_index = unit_get(unit_index)->unit.player_index;
+		int32_t player_index = unit_get(unit_index)->unit.player_index;
 
 		if (player_index != NONE)
 			bomb_log_player("fumble", player_index);
@@ -2803,20 +2803,20 @@ boolean game_engine_bomb_landing_damage(
 
 /* ---------- the network test's (port/linux/game/network_test.c) */
 
-long game_engine_bomb_weapon(
+int32_t game_engine_bomb_weapon(
 	void)
 {
 	return bomb_running() ? bomb_globals.weapon_index : NONE;
 }
 
-long game_engine_bomb_planted_goal(
+int32_t game_engine_bomb_planted_goal(
 	void)
 {
 	return bomb_running() && bomb_globals.plant_ticks > 0 ? bomb_globals.plant_goal_team : NONE;
 }
 
 boolean game_engine_bomb_goal(
-	long team_index,
+	int32_t team_index,
 	real_point3d *position)
 {
 	if (!bomb_running() || !VALID_INDEX(team_index, NUMBER_OF_BOMB_TEAMS) || !bomb_globals.has_goal[team_index])
@@ -2825,13 +2825,13 @@ boolean game_engine_bomb_goal(
 	return TRUE;
 }
 
-long game_engine_bomb_team_score(
-	long team_index)
+int32_t game_engine_bomb_team_score(
+	int32_t team_index)
 {
 	return bomb_running() && VALID_INDEX(team_index, NUMBER_OF_BOMB_TEAMS) ? bomb_globals.scores[team_index] : 0;
 }
 
-long game_engine_bomb_round(
+int32_t game_engine_bomb_round(
 	void)
 {
 	return bomb_running() ? bomb_globals.round : 0;
@@ -2843,12 +2843,12 @@ long game_engine_bomb_round(
 /* port: (game_engine.h) the state in the wire's byte order, either way */
 void game_engine_bomb_network_state_byte_swap(
 	byte *buffer,
-	long size)
+	int32_t size)
 {
 	struct bomb_network_state *state = (struct bomb_network_state *)buffer;
 
-	if (size != (long)sizeof(*state))
+	if (size != (int32_t)sizeof(*state))
 		return;
-	GAME_ENGINE_NETWORK_STATE_SWAP(state, weapon_index, arm_ticks, sizeof(long));
+	GAME_ENGINE_NETWORK_STATE_SWAP(state, weapon_index, arm_ticks, sizeof(int32_t));
 }
 #endif

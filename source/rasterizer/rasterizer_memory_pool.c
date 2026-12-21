@@ -14,7 +14,7 @@ RASTERIZER_MEMORY_POOL.C
 
 /* swapped? */
 static void *global_memory_pool;
-static long global_memory_index;
+static int32_t global_memory_index;
 /* port: whether the pool ran out, logged once (a frame that runs out
 usually means every frame does) */
 static boolean pool_exceeded_logged;
@@ -46,7 +46,7 @@ void rasterizer_memory_pool_begin(
 
 void *rasterizer_memory_alloc(
 	const void *src,
-	unsigned long size)
+	uint32_t size)
 {
 	void *pointer = NULL;
 
@@ -71,7 +71,7 @@ void *rasterizer_memory_alloc(
 
 const void *rasterizer_memory_alloc_const(
 	const void *src,
-	unsigned long size)
+	uint32_t size)
 {
 	match_assert("c:\\halo\\SOURCE\\rasterizer\\rasterizer_memory_pool.c", 66, src);
 	return rasterizer_memory_alloc(src, size);

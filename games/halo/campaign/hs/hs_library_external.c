@@ -130,7 +130,7 @@ struct hs_sound_definition
 
 struct hs_looping_sound_track
 {
-	long unknown0;
+	int32_t unknown0;
 	real gain;
 	byte unused08[0x98];
 };
@@ -145,22 +145,22 @@ struct hs_looping_sound_definition
 
 boolean hs_trigger_volume_test_objects(
 	short trigger_volume_index,
-	long object_list_index,
+	int32_t object_list_index,
 	boolean all);
 void hs_object_create(
 	short object_name_index);
 void hs_object_create_anew(
 	short object_name_index);
 void hs_object_destroy(
-	long object_index);
+	int32_t object_index);
 boolean hs_unit_can_see_flag(
-	long unit_index,
+	int32_t unit_index,
 	short cutscene_flag_index,
 	real degrees);
 
 /* ---------- globals */
 
-extern unsigned long hs_debug_data[];
+extern uint32_t hs_debug_data[];
 
 /* ---------- public code */
 
@@ -182,11 +182,11 @@ void hs_print(
 	return;
 }
 
-long hs_players(
+int32_t hs_players(
 	void)
 {
-	long object_list_index;
-	long player_index;
+	int32_t object_list_index;
+	int32_t player_index;
 
 	object_list_index = object_list_new();
 	for (player_index = data_next_index(player_data, NONE);
@@ -205,12 +205,12 @@ long hs_players(
 
 boolean hs_trigger_volume_test_objects(
 	short trigger_volume_index,
-	long object_list_index,
+	int32_t object_list_index,
 	boolean all)
 {
 	static boolean reported = FALSE;
-	long reference_index;
-	long object_index;
+	int32_t reference_index;
+	int32_t object_index;
 	boolean result;
 
 	result = all;
@@ -254,8 +254,8 @@ boolean hs_trigger_volume_test_objects(
 }
 
 boolean hs_unit_can_see_object(
-	long unit_index,
-	long object_index,
+	int32_t unit_index,
+	int32_t object_index,
 	real degrees)
 {
 	boolean result;
@@ -285,7 +285,7 @@ passes for any player, as volume_test_objects_all does (coop_scripts.c), so
 the a10 tutorial's panels light for whoever looks at them: whether any
 player's unit sees the object, or with object_index NONE the cutscene flag */
 static boolean hs_any_player_can_see(
-	long object_index,
+	int32_t object_index,
 	short cutscene_flag_index,
 	real degrees)
 {
@@ -307,12 +307,12 @@ static boolean hs_any_player_can_see(
 }
 
 boolean hs_objects_can_see_object(
-	long object_list_index,
-	long object_index,
+	int32_t object_list_index,
+	int32_t object_index,
 	real degrees)
 {
-	long reference_index;
-	long unit_index;
+	int32_t reference_index;
+	int32_t unit_index;
 	boolean result;
 
 	if (object_index != NONE && coop_scripts_any_player_will_do(object_list_index))
@@ -337,7 +337,7 @@ boolean hs_objects_can_see_object(
 }
 
 boolean hs_unit_can_see_flag(
-	long unit_index,
+	int32_t unit_index,
 	short cutscene_flag_index,
 	real degrees)
 {
@@ -359,12 +359,12 @@ boolean hs_unit_can_see_flag(
 }
 
 boolean hs_objects_can_see_flag(
-	long object_list_index,
+	int32_t object_list_index,
 	short cutscene_flag_index,
 	real degrees)
 {
-	long reference_index;
-	long unit_index;
+	int32_t reference_index;
+	int32_t unit_index;
 
 	if (coop_scripts_any_player_will_do(object_list_index))
 		return hs_any_player_can_see(NONE, cutscene_flag_index, degrees);
@@ -386,7 +386,7 @@ boolean hs_objects_can_see_flag(
 }
 
 static boolean object_is_or_contains_player(
-	long object_index)
+	int32_t object_index)
 {
 	struct object_datum *object;
 	boolean result;
@@ -395,7 +395,7 @@ static boolean object_is_or_contains_player(
 	result = player_index_from_unit_index(object_index) != NONE;
 	if (!result)
 	{
-		long child_object_index;
+		int32_t child_object_index;
 
 		child_object_index = object->object.first_child_object_index;
 		while (child_object_index != NONE)
@@ -415,7 +415,7 @@ static boolean object_is_or_contains_player(
 
 	if (!result)
 	{
-		long parent_object_index;
+		int32_t parent_object_index;
 
 		parent_object_index = object->object.parent_object_index;
 		while (parent_object_index != NONE)
@@ -450,7 +450,7 @@ void hs_object_create(
 {
 	if (object_name_index != NONE)
 	{
-		long object_index;
+		int32_t object_index;
 
 		object_index = object_index_from_name_index(object_name_index);
 		if (object_index != NONE)
@@ -476,7 +476,7 @@ void hs_object_create(
 }
 
 void hs_object_destroy(
-	long object_index)
+	int32_t object_index)
 {
 	/* port: an object deleted since the script had it is none (#1861) */
 	if (object_try_and_get(object_index))
@@ -500,7 +500,7 @@ void hs_object_destroy_by_name(
 {
 	if (object_name_index != NONE)
 	{
-		long object_index;
+		int32_t object_index;
 
 		object_index = object_index_from_name_index(object_name_index);
 		if (object_index != NONE)
@@ -598,12 +598,12 @@ void hs_object_destroy_containing(
 	return;
 }
 
-long hs_object_list_get_element(
-	long object_list_index,
+int32_t hs_object_list_get_element(
+	int32_t object_list_index,
 	short element_index)
 {
-	long reference_index;
-	long object_index;
+	int32_t reference_index;
+	int32_t object_index;
 
 	object_index = object_list_get_first(object_list_index, &reference_index);
 	while (element_index > 0 && object_index != NONE)
@@ -616,7 +616,7 @@ long hs_object_list_get_element(
 }
 
 void hs_object_set_shield(
-	long object_index,
+	int32_t object_index,
 	real shield_vitality)
 {
 	/* port: an object deleted since the script had it is none (#1861) */
@@ -637,7 +637,7 @@ void hs_object_set_shield(
 }
 
 void hs_object_set_permutation(
-	long object_index,
+	int32_t object_index,
 	char const *region_name,
 	char const *permutation_name)
 {
@@ -689,10 +689,10 @@ void hs_object_set_permutation(
 }
 
 void hs_objects_predict(
-	long object_list_index)
+	int32_t object_list_index)
 {
-	long reference_index;
-	long object_index;
+	int32_t reference_index;
+	int32_t object_index;
 
 	object_index = object_list_get_first(object_list_index, &reference_index);
 	while (object_index != NONE)
@@ -707,7 +707,7 @@ void hs_objects_predict(
 }
 
 void hs_objects_delete_by_definition(
-	long definition_index)
+	int32_t definition_index)
 {
 	struct object_iterator iterator;
 	struct object_datum *object;
@@ -724,7 +724,7 @@ void hs_objects_delete_by_definition(
 }
 
 void hs_effect_new(
-	long effect_definition_index,
+	int32_t effect_definition_index,
 	short cutscene_flag_index)
 {
 	struct scenario_cutscene_flag *cutscene_flag;
@@ -755,8 +755,8 @@ void hs_effect_new(
 }
 
 void hs_effect_new_from_object_marker(
-	long effect_definition_index,
-	long object_index,
+	int32_t effect_definition_index,
+	int32_t object_index,
 	char const *marker_name)
 {
 	if (effect_definition_index != NONE)
@@ -796,7 +796,7 @@ void hs_effect_new_from_object_marker(
 }
 
 void hs_damage_new(
-	long damage_effect_index,
+	int32_t damage_effect_index,
 	short cutscene_flag_index)
 {
 	struct scenario_cutscene_flag *cutscene_flag;
@@ -815,8 +815,8 @@ void hs_damage_new(
 }
 
 void hs_damage_object(
-	long damage_effect_index,
-	long object_index)
+	int32_t damage_effect_index,
+	int32_t object_index)
 {
 	/* port: an object deleted since the script had it is none (#1861) */
 	if (object_try_and_get(object_index))
@@ -842,7 +842,7 @@ void hs_damage_object(
 static real *hs_sound_get_gain_reference(
 	char const *tag_name)
 {
-	long sound_index;
+	int32_t sound_index;
 	struct hs_sound_definition *sound;
 	struct hs_looping_sound_definition *looping_sound;
 	struct hs_looping_sound_track *track;
@@ -899,7 +899,7 @@ void hs_sound_set_gain(
 
 boolean hs_trigger_volume_test_objects_all(
 	short trigger_volume_index,
-	long object_list_index)
+	int32_t object_list_index)
 {
 	boolean inside;
 
@@ -916,7 +916,7 @@ boolean hs_trigger_volume_test_objects_all(
 
 boolean hs_trigger_volume_test_objects_any(
 	short trigger_volume_index,
-	long object_list_index)
+	int32_t object_list_index)
 {
 	return hs_trigger_volume_test_objects(
 		trigger_volume_index,
@@ -929,7 +929,7 @@ void hs_object_create_anew(
 {
 	if (object_name_index != NONE)
 	{
-		long object_index;
+		int32_t object_index;
 
 		object_index = object_index_from_name_index(object_name_index);
 		if (object_index != NONE)
@@ -950,7 +950,7 @@ void hs_object_create_anew_containing(
 }
 
 static void hs_object_orient(
-	long object_index,
+	int32_t object_index,
 	short cutscene_flag_index,
 	boolean set_position,
 	boolean set_facing)
@@ -999,7 +999,7 @@ static void hs_object_orient(
 		unit = unit_try_and_get(object_index);
 		if (unit)
 		{
-			long player_index;
+			int32_t player_index;
 			real_vector3d unit_forward;
 
 			player_index = player_index_from_unit_index(object_index);
@@ -1051,7 +1051,7 @@ static void hs_object_orient(
 }
 
 void hs_object_teleport(
-	long object_index,
+	int32_t object_index,
 	short cutscene_flag_index)
 {
 	/* port: followers go to the flag, not to wherever player0 was left when
@@ -1071,7 +1071,7 @@ void hs_object_teleport(
 }
 
 void hs_object_set_facing(
-	long object_index,
+	int32_t object_index,
 	short cutscene_flag_index)
 {
 	hs_object_orient(object_index, cutscene_flag_index, FALSE, TRUE);
@@ -1083,10 +1083,10 @@ void hs_teleport_players_not_in_trigger_volume(
 	short trigger_volume_index,
 	short cutscene_flag_index)
 {
-	long player_index;
+	int32_t player_index;
 	/* port: in network co-op the host spreads players around the flag.
 	A client does not move them; the host's copies arrive with the units. */
-	long arrived[HALO_PORT_MAXIMUM_NETWORK_PLAYERS];
+	int32_t arrived[HALO_PORT_MAXIMUM_NETWORK_PLAYERS];
 	short arrived_count = 0;
 	boolean coop = network_coop_active();
 	struct scenario_cutscene_flag *flag = NULL;

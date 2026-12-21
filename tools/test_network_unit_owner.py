@@ -32,6 +32,7 @@ def function(source, signature):
 
 
 PRELUDE = r"""
+#include <stdint.h>
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
@@ -41,26 +42,26 @@ typedef int boolean;
 #define NONE (-1L)
 #define csmemset memset
 enum { _object_mask_unit = 3, _player_action_result_reload = 1 };
-struct object_data { short owner_team_index; long owner_player_index; };
-struct unit_part { long player_index; };
+struct object_data { short owner_team_index; int32_t owner_player_index; };
+struct unit_part { int32_t player_index; };
 struct unit_datum { struct object_data object; struct unit_part unit; int exists; };
-struct player_datum { long unit_index; long team_index; short local_player_index; short powerup_durations[4];
-	short action_result; long action_object_index; };
-struct data_iterator { int next; long datum_index; };
+struct player_datum { int32_t unit_index; int32_t team_index; short local_player_index; short powerup_durations[4];
+	short action_result; int32_t action_object_index; };
+struct data_iterator { int next; int32_t datum_index; };
 static struct player_datum players[3];
 static struct unit_datum units[4];
 static void *player_data = players;
-static struct player_datum *player_get(long index) { return &players[index]; }
-static struct unit_datum *unit_get(long index)
+static struct player_datum *player_get(int32_t index) { return &players[index]; }
+static struct unit_datum *unit_get(int32_t index)
 {
 	if (index < 0 || index >= 4 || !units[index].exists)
 	{
-		printf("unit #%ld read after it was gone\n", index);
+		printf("unit #%d read after it was gone\n", index);
 		exit(1);
 	}
 	return &units[index];
 }
-static void *object_try_and_get_and_verify_type(long index, int mask)
+static void *object_try_and_get_and_verify_type(int32_t index, int mask)
 {
 	(void)mask;
 	return index >= 0 && index < 4 && units[index].exists ? &units[index] : NULL;
@@ -74,16 +75,16 @@ static void *data_iterator_next(struct data_iterator *iterator)
 	return &players[iterator->next++];
 }
 static boolean game_engine_has_teams(void) { return FALSE; }
-static void unit_set_actively_controlled(long unit, boolean on) { (void)unit; (void)on; }
-static void player_control_new_unit(short local, long unit) { (void)local; (void)unit; }
+static void unit_set_actively_controlled(int32_t unit, boolean on) { (void)unit; (void)on; }
+static void player_control_new_unit(short local, int32_t unit) { (void)local; (void)unit; }
 static void observer_obsolete_position(short local) { (void)local; }
-static void network_player_detach_unit(long player_index);
+static void network_player_detach_unit(int32_t player_index);
 """
 
 MAIN = r"""
 int main(void)
 {
-	long index;
+	int32_t index;
 
 	for (index = 0; index < 3; index++)
 	{

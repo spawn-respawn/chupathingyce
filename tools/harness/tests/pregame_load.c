@@ -20,7 +20,7 @@
 #define HALO_PORT_MAXIMUM_NETWORK_MACHINES 8
 #define HALO_PORT_MAXIMUM_NETWORK_PLAYERS 16
 #define HALO_PORT_MAXIMUM_NETWORK_MESSAGE_SIZE 0x1000
-#define NUMBEROF(array) ((long)(sizeof(array) / sizeof((array)[0])))
+#define NUMBEROF(array) ((int32_t)(sizeof(array) / sizeof((array)[0])))
 #define MAX(a, b) ((a) > (b) ? (a) : (b))
 #define SET_FLAG(flags, bit, value) ((value) ? ((flags) |= FLAG(bit)) : ((flags) &= ~FLAG(bit)))
 #define csmemset memset
@@ -47,22 +47,22 @@ struct network_game
 	struct network_player players[HALO_PORT_MAXIMUM_NETWORK_PLAYERS];
 	struct network_machine machines[HALO_PORT_MAXIMUM_NETWORK_MACHINES];
 	struct game_variant variant;
-	long number_of_games_played;
+	int32_t number_of_games_played;
 };
-struct countdown_timer { long time_remaining; unsigned long last_update_time; };
+struct countdown_timer { int32_t time_remaining; uint32_t last_update_time; };
 struct countdown_state
 {
 	boolean active, paused, adjusted_time_this_tick;
 	struct countdown_timer timer;
-	long last_countdown_message_time;
+	int32_t last_countdown_message_time;
 };
 struct network_game_server_client_machine
 {
 	short machine_index;
-	unsigned long flags;
+	uint32_t flags;
 	struct network_connection *connection;
-	unsigned long last_heard_time;
-	long last_received_update_sequence_number;
+	uint32_t last_heard_time;
+	int32_t last_received_update_sequence_number;
 };
 struct network_game_server
 {
@@ -70,8 +70,8 @@ struct network_game_server
 	struct network_game game;
 	struct network_game_server_client_machine client_machines[HALO_PORT_MAXIMUM_NETWORK_MACHINES];
 	struct countdown_state countdown_state;
-	long next_update_number;
-	unsigned long time_of_first_client_loading_completion;
+	int32_t next_update_number;
+	uint32_t time_of_first_client_loading_completion;
 	boolean sent_start_game_message, queued_player_valid;
 	short waiting_player_count;
 };
@@ -81,9 +81,9 @@ struct network_message { word header; short type; };
 
 /* ---------- the fake world */
 
-static unsigned long now_milliseconds = 5000;
-static long timeout_setting = 90;
-static unsigned long settings_changes = 1;
+static uint32_t now_milliseconds = 5000;
+static int32_t timeout_setting = 90;
+static uint32_t settings_changes = 1;
 static char server_map[64] = "putput";
 static struct network_message last_message;
 static int budget_resets[HALO_PORT_MAXIMUM_NETWORK_MACHINES];
@@ -91,8 +91,8 @@ static int dropped[HALO_PORT_MAXIMUM_NETWORK_MACHINES];
 static char drop_line[256];
 static short local_machine_index = 0;
 
-static unsigned long system_milliseconds(void) { return now_milliseconds; }
-static long config_integer(const char *name)
+static uint32_t system_milliseconds(void) { return now_milliseconds; }
+static int32_t config_integer(const char *name)
 {
 	if (!strcmp(name, "network.pregame_load_timeout"))
 		return timeout_setting;
@@ -101,8 +101,8 @@ static long config_integer(const char *name)
 	CHECK(0, "an unknown setting was read: %s", name);
 	return 0;
 }
-static unsigned long config_changes(void) { return settings_changes; }
-static long game_time_get(void) { return 19900; }
+static uint32_t config_changes(void) { return settings_changes; }
+static int32_t game_time_get(void) { return 19900; }
 static char *main_get_multiplayer_map_name(void) { return server_map; }
 static boolean network_player_is_valid(struct network_player *player) { return player->valid; }
 static void network_event(const char *format, ...)
@@ -119,13 +119,13 @@ static void network_event(const char *format, ...)
 static void error(int level, const char *format, ...) { (void)level; (void)format; }
 /* the host's late joiners' table is allocated with the game (network_game_server_create) */
 static int allocations;
-static void *system_malloc(unsigned long size)
+static void *system_malloc(uint32_t size)
 {
 	allocations++;
 	return malloc(size);
 }
 static void system_free(void *pointer) { free(pointer); }
-static void *create_network_game_message(short type, void *data, long size)
+static void *create_network_game_message(short type, void *data, int32_t size)
 {
 	(void)data;
 	(void)size;
@@ -157,7 +157,7 @@ static boolean network_game_server_send_message_to_all_machines(struct network_g
 	return TRUE;
 }
 static boolean network_game_server_send_game_settings_to_client_machine(struct network_game_server *server,
-	struct network_game_server_client_machine *machine, void const *game, long size)
+	struct network_game_server_client_machine *machine, void const *game, int32_t size)
 {
 	(void)server;
 	(void)machine;
@@ -166,7 +166,7 @@ static boolean network_game_server_send_game_settings_to_client_machine(struct n
 	return TRUE;
 }
 static boolean network_game_server_send_game_settings_to_all_machines(struct network_game_server *server,
-	void const *game, long size)
+	void const *game, int32_t size)
 {
 	(void)server;
 	(void)game;
@@ -193,7 +193,7 @@ static boolean network_game_server_client_machine_is_virtual(struct network_game
 	return FALSE;
 }
 static boolean network_game_server_player_among(struct network_player const *player, struct network_player *players,
-	long count)
+	int32_t count)
 {
 	(void)player;
 	(void)players;
@@ -201,7 +201,7 @@ static boolean network_game_server_player_among(struct network_player const *pla
 	return TRUE;
 }
 static void network_game_server_tell_late_joiner_of_quitters(struct network_game_server *server,
-	struct network_game_server_client_machine *machine, struct network_player *started, long count)
+	struct network_game_server_client_machine *machine, struct network_player *started, int32_t count)
 {
 	(void)server;
 	(void)machine;
@@ -224,7 +224,7 @@ static boolean network_game_server_handle_client_machines(struct network_game_se
 	(void)server;
 	return TRUE;
 }
-static void network_distributed_lobby_budget_reset(long machine_index)
+static void network_distributed_lobby_budget_reset(int32_t machine_index)
 {
 	if (machine_index >= 0 && machine_index < HALO_PORT_MAXIMUM_NETWORK_MACHINES)
 		budget_resets[machine_index]++;
@@ -234,7 +234,7 @@ static void network_distributed_lobby_budget_reset(long machine_index)
 static boolean network_game_server_drop_client_machine(struct network_game_server *server,
 	struct network_game_server_client_machine *machine)
 {
-	long index;
+	int32_t index;
 
 	CHECK(machine->machine_index >= 0, "a machine with no index was dropped");
 	dropped[machine->machine_index]++;
@@ -352,7 +352,7 @@ int main(int argc, char **argv)
 		/* the late joiner's state is the others' */
 		for (int index = 1; index <= 3; index++)
 		{
-			unsigned long flags = server.client_machines[index].flags;
+			uint32_t flags = server.client_machines[index].flags;
 
 			CHECK(!TEST_FLAG(flags, _network_client_machine_level_loaded_bit), "machine #%d still loaded", index);
 			CHECK(!TEST_FLAG(flags, _network_client_machine_started_late_bit), "machine #%d still started late", index);

@@ -360,7 +360,7 @@ int utolower(
 void *umemchr(
 	void const *buffer,
 	int value,
-	unsigned long count)
+	uint32_t count)
 {
 	match_assert(
 		"c:\\halo\\SOURCE\\text\\unicode.c",
@@ -374,10 +374,10 @@ void *umemchr(
 	return memchr(buffer, value, count);
 }
 
-long umemcmp(
+int32_t umemcmp(
 	void const *buffer1,
 	void const *buffer2,
-	unsigned long count)
+	uint32_t count)
 {
 	match_assert(
 		"c:\\halo\\SOURCE\\text\\unicode.c",
@@ -394,7 +394,7 @@ long umemcmp(
 void *umemmove(
 	void *dest,
 	void const *src,
-	unsigned long count)
+	uint32_t count)
 {
 	match_assert(
 		"c:\\halo\\SOURCE\\text\\unicode.c",
@@ -482,10 +482,10 @@ wchar_t *utmpnam(
 	return _wtmpnam(string);
 }
 
-unsigned long ustrlen(
+uint32_t ustrlen(
 	wchar_t const *string)
 {
-	unsigned long size;
+	uint32_t size;
 
 	match_assert(
 		"c:\\halo\\SOURCE\\text\\unicode.c",
@@ -608,7 +608,7 @@ int uremove(
 	return _wremove(path);
 }
 
-long ustrtol(
+int32_t ustrtol(
 	wchar_t const *nptr,
 	wchar_t **endptr,
 	int base)
@@ -643,7 +643,7 @@ int uatoi(
 void *umemset(
 	void *buffer,
 	int value,
-	unsigned long count)
+	uint32_t count)
 {
 	match_assert(
 		"c:\\halo\\SOURCE\\text\\unicode.c",
@@ -657,10 +657,10 @@ void *umemset(
 	return csmemset(buffer, value, count);
 }
 
-long ustrncmp(
+int32_t ustrncmp(
 	wchar_t const *string1,
 	wchar_t const *string2,
-	unsigned long count)
+	uint32_t count)
 {
 	match_assert(
 		"c:\\halo\\SOURCE\\text\\unicode.c",
@@ -677,7 +677,7 @@ long ustrncmp(
 wchar_t *ustrncpy(
 	wchar_t *dest,
 	wchar_t const *src,
-	unsigned long count)
+	uint32_t count)
 {
 	match_assert(
 		"c:\\halo\\SOURCE\\text\\unicode.c",
@@ -763,7 +763,7 @@ void uperror(
 	return;
 }
 
-unsigned long ustrtoul(
+uint32_t ustrtoul(
 	wchar_t const *nptr,
 	wchar_t **endptr,
 	int base)
@@ -796,11 +796,11 @@ double ustrtod(
 	return wcstod(nptr, endptr);
 }
 
-unsigned long ustrnlen(
+uint32_t ustrnlen(
 	wchar_t const *string,
-	unsigned long maximum_length)
+	uint32_t maximum_length)
 {
-	unsigned long size;
+	uint32_t size;
 
 	size = 0;
 	match_assert(
@@ -823,7 +823,7 @@ wchar_t *ustrcpy(
 	wchar_t *dest,
 	wchar_t const *src)
 {
-	unsigned long source_size;
+	uint32_t source_size;
 
 	source_size = wcslen(src);
 	match_assert(
@@ -858,7 +858,7 @@ int uvfprintf(
 void *umemcpy(
 	void *dest,
 	void const *src,
-	unsigned long count)
+	uint32_t count)
 {
 	match_assert(
 		"c:\\halo\\SOURCE\\text\\unicode.c",
@@ -879,7 +879,7 @@ void *umemcpy(
 wchar_t *ustrncat(
 	wchar_t *dest,
 	wchar_t const *src,
-	unsigned long count)
+	uint32_t count)
 {
 	match_assert(
 		"c:\\halo\\SOURCE\\text\\unicode.c",
@@ -1029,10 +1029,10 @@ FILE *upopen(
 wchar_t *ascii_to_wide(
 	char const *ascii,
 	wchar_t *unicode,
-	unsigned long size)
+	uint32_t size)
 {
-	unsigned long length;
-	long i;
+	uint32_t length;
+	int32_t i;
 
 	match_assert(
 		"c:\\halo\\SOURCE\\text\\unicode.c",
@@ -1077,7 +1077,7 @@ wchar_t *ustrcat(
 	return wcscat(dest, src);
 }
 
-long ustrcmp(
+int32_t ustrcmp(
 	wchar_t const *string1,
 	wchar_t const *string2)
 {
@@ -1097,7 +1097,7 @@ long ustrcmp(
 	return wcscmp(string1, string2);
 }
 
-long ustrcoll(
+int32_t ustrcoll(
 	wchar_t const *string1,
 	wchar_t const *string2)
 {
@@ -1117,7 +1117,7 @@ long ustrcoll(
 	return wcscoll(string1, string2);
 }
 
-unsigned long ustrcspn(
+uint32_t ustrcspn(
 	wchar_t const *string,
 	wchar_t const *character_set)
 {
@@ -1157,7 +1157,7 @@ wchar_t *ustrpbrk(
 	return wcspbrk(string, character_set);
 }
 
-unsigned long ustrspn(
+uint32_t ustrspn(
 	wchar_t const *string,
 	wchar_t const *character_set)
 {
@@ -1199,7 +1199,7 @@ wchar_t *ustrstr(
 
 wchar_t *ustrnlwr(
 	wchar_t *string,
-	unsigned long count)
+	uint32_t count)
 {
 	wchar_t *position;
 
@@ -1224,7 +1224,7 @@ wchar_t *ustrnlwr(
 
 wchar_t *ustrnupr(
 	wchar_t *string,
-	unsigned long count)
+	uint32_t count)
 {
 	wchar_t *position;
 
@@ -1247,10 +1247,10 @@ wchar_t *ustrnupr(
 	return string;
 }
 
-unsigned long ustrxfrm(
+uint32_t ustrxfrm(
 	wchar_t *dest,
 	wchar_t const *src,
-	unsigned long count)
+	uint32_t count)
 {
 	match_assert(
 		"c:\\halo\\SOURCE\\text\\unicode.c",
@@ -1272,7 +1272,7 @@ unsigned long ustrxfrm(
 	return wcsxfrm(dest, src, count);
 }
 
-long ustrcasecmp(
+int32_t ustrcasecmp(
 	wchar_t const *string1,
 	wchar_t const *string2)
 {
@@ -1292,10 +1292,10 @@ long ustrcasecmp(
 	return _wcsicmp(string1, string2);
 }
 
-long ustrncasecmp(
+int32_t ustrncasecmp(
 	wchar_t const *string1,
 	wchar_t const *string2,
-	unsigned long count)
+	uint32_t count)
 {
 	match_assert(
 		"c:\\halo\\SOURCE\\text\\unicode.c",
@@ -1315,7 +1315,7 @@ long ustrncasecmp(
 
 int usnprintf(
 	wchar_t *string,
-	unsigned long size,
+	uint32_t size,
 	wchar_t const *format,
 	...)
 {
@@ -1435,7 +1435,7 @@ wchar_t const *ustring_format_checked(
 wchar_t *ustrncpy_terminated(
 	wchar_t *dest,
 	wchar_t const *src,
-	unsigned long size)
+	uint32_t size)
 {
 	if (size > 0)
 	{
@@ -1477,7 +1477,7 @@ int usprintf(
 
 int uvsnprintf(
 	wchar_t *string,
-	unsigned long size,
+	uint32_t size,
 	wchar_t const *format,
 	va_list arglist)
 {
@@ -1542,10 +1542,10 @@ FILE *ufreopen(
 char *wide_to_ascii(
 	wchar_t const *unicode,
 	char *ascii,
-	unsigned long size)
+	uint32_t size)
 {
-	unsigned long length;
-	unsigned long i;
+	uint32_t length;
+	uint32_t i;
 
 	match_assert(
 		"c:\\halo\\SOURCE\\text\\unicode.c",

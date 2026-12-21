@@ -31,6 +31,7 @@ build it on their own. platform_folder (platform.h) is the game's.
 
 #ifndef __HALO_PORT_FOLDERS_H
 #define __HALO_PORT_FOLDERS_H
+#include <stdint.h>
 
 enum port_folder
 {
@@ -58,13 +59,13 @@ int port_folder_in_save_root(enum port_folder folder);
 others' is ignored), else its root's path with its name. 0 when there is no
 root, or the path does not fit. */
 int port_folder_path(enum port_folder folder, const char *override, const char *data_root, const char *save_root,
-	char *path, unsigned long size);
+	char *path, uint32_t size);
 
 /* the logs folder's override: logs (paths.logs) as it is when set, else
 saves (paths.saves, a named save root; "" where the logs never follow it:
 Android, the consoles, the dedicated server) with logs/ in it. 0, path empty, when neither is set,
 or the path does not fit: logs/ beside maps/, as before. */
-int port_folder_logs_override(const char *logs, const char *saves, char *path, unsigned long size);
+int port_folder_logs_override(const char *logs, const char *saves, char *path, uint32_t size);
 
 /* whether path is absolute: /..., \..., or a drive's (C:\..., C:/...) */
 int port_folder_absolute(const char *path);
@@ -72,11 +73,11 @@ int port_folder_absolute(const char *path);
 /* path whole: an absolute one as it is, a relative one (./logs, ., logs)
 in working (the working folder), without its leading ./ parts. 0, path
 empty, when working is not set or the path does not fit. */
-int port_folder_whole(const char *working, const char *value, char *path, unsigned long size);
+int port_folder_whole(const char *working, const char *value, char *path, uint32_t size);
 
 /* a file a setting names (display.high_res_font): an absolute path as it
 is, a relative one in folder. A relative one that would leave folder (a ..
 part) is refused. 0 when refused, empty, or too long. */
-int port_folder_file(const char *folder, const char *value, char *path, unsigned long size);
+int port_folder_file(const char *folder, const char *value, char *path, uint32_t size);
 
 #endif

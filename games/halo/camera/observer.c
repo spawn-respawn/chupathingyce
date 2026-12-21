@@ -146,7 +146,7 @@ enum
 			valid_real((command)->timer) && (command)->timer>=0.f && (command)->timer<=3600.f)), \
 		csprintf( \
 			temporary, \
-			"Invalid camera command.\nF: (%f, %f, %f) U: (%f, %f, %f)\nP: (%f, %f, %f) O: (%f, %f, %f)\nD: %f V: (%f, %f, %f), FOV: %f, T: %f, FL: %ld", \
+			"Invalid camera command.\nF: (%f, %f, %f) U: (%f, %f, %f)\nP: (%f, %f, %f) O: (%f, %f, %f)\nD: %f V: (%f, %f, %f), FOV: %f, T: %f, FL: %d", \
 			(command)->forward.i, \
 			(command)->forward.j, \
 			(command)->forward.k, \
@@ -182,7 +182,7 @@ struct observer_derivative
 
 struct observer
 {
-	long header_signature;
+	int32_t header_signature;
 	struct observer_command *pending_command;
 	struct observer_command last_command;
 	boolean updated_for_frame;
@@ -211,7 +211,7 @@ struct observer
 	real e[NUMBER_OF_OBSERVER_VELOCITIES];
 	real f[NUMBER_OF_OBSERVER_VELOCITIES];
 	struct observer_derivative displacements;
-	long trailer_signature;
+	int32_t trailer_signature;
 };
 
 struct observer_globals
@@ -253,7 +253,7 @@ its own, smooth from frame to frame, and keeps it. */
 struct observer_tick_velocity
 {
 	boolean valid;
-	long tick;
+	int32_t tick;
 	real_vector3d moved;
 	real_vector3d velocity;
 };
@@ -264,7 +264,7 @@ static struct observer_tick_velocity observer_tick_velocities[MAXIMUM_NUMBER_OF_
 the camera's own (gliding) or its move over the frame */
 static void observer_tick_velocity_add(
 	struct observer_tick_velocity *average,
-	long tick,
+	int32_t tick,
 	real dtime,
 	boolean gliding,
 	real_vector3d const *velocity)
@@ -765,7 +765,7 @@ static boolean observer_collision_test_with_t(
 	real *t,
 	boolean ignore_media)
 {
-	unsigned long flags =
+	uint32_t flags =
 		FLAG(_collision_test_front_facing_surfaces_bit) |
 		FLAG(_collision_test_structure_bit) |
 		FLAG(_collision_test_media_bit) |

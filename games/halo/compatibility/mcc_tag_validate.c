@@ -60,20 +60,20 @@ struct mcc_validation_frame {
 };
 struct mcc_validation_context {
     byte *region;
-    unsigned long length;
+    uint32_t length;
     struct mcc_validation_frame stack[MCC_VALIDATION_DEPTH];
     int depth;
     byte *structure;
-    long handle;
+    int32_t handle;
     char const *field;
     boolean rejected;
     boolean geometry_access;
-    unsigned long visits;
+    uint32_t visits;
 };
 struct mcc_allocation {
     struct mcc_allocation *next;
     void const *address;
-    unsigned long size;
+    uint32_t size;
     struct tag_schema_definition const *schema;
 };
 static struct {
@@ -82,8 +82,8 @@ static struct {
     byte *claims;
     byte *aliases;
     struct mcc_allocation *allocations[1024];
-    unsigned long claim_bytes;
-    long corrections;
+    uint32_t claim_bytes;
+    int32_t corrections;
     struct mcc_validation_context *active;
     /* port: the empty name as a reference holds it: in the tags, where a
      * 32-bit address names it (cseries/xbox_address.h) */
@@ -134,18 +134,18 @@ static struct tag_schema_definition const mcc_device_schema =
     TAG_SCHEMA_DEFINITION(mcc_device_defaults, struct mcc_device_defaults, mcc_device_fields);
 static struct tag_schema_group const mcc_device_group = {'devc', {NONE, NONE}, &mcc_device_schema};
 
-static int mcc_range(void const *base, unsigned long length, void const *address, unsigned long bytes)
+static int mcc_range(void const *base, uint32_t length, void const *address, uint32_t bytes)
 {
     uintptr_t origin = (uintptr_t)base, point = (uintptr_t)address;
-    return point >= origin && point - origin <= length && bytes <= length - (unsigned long)(point - origin);
+    return point >= origin && point - origin <= length && bytes <= length - (uint32_t)(point - origin);
 }
 
-static int mcc_claim(void const *address, unsigned long size)
+static int mcc_claim(void const *address, uint32_t size)
 {
-    unsigned long first, bit;
+    uint32_t first, bit;
     if (!size) return 1;
     if (!mcc_range(mcc_validation.runtime->tags, mcc_validation.runtime->capacity, address, size)) return 0;
-    first = (unsigned long)((uintptr_t)address - (uintptr_t)mcc_validation.runtime->tags);
+    first = (uint32_t)((uintptr_t)address - (uintptr_t)mcc_validation.runtime->tags);
     for (bit = first; bit < first + size; ++bit) {
         byte mask = (byte)(1U << (bit & 7));
         if (mcc_validation.claims[bit >> 3] & mask) return 0;
@@ -157,7 +157,7 @@ static int mcc_claim(void const *address, unsigned long size)
 /* BioHalo shares whole blocks and same-schema prefixes. Each use is walked
  * and checked against its own parent bounds; cycles and cross-schema aliases
  * remain invalid. Raw data must retain its exact extent. */
-static int mcc_claim_allocation(void const *address,unsigned long size,struct tag_schema_definition const *schema)
+static int mcc_claim_allocation(void const *address,uint32_t size,struct tag_schema_definition const *schema)
 {
     unsigned bucket=((uintptr_t)address>>2)%1024;
     struct mcc_allocation *entry;
@@ -190,9 +190,9 @@ static void mcc_allocations_dispose(void)
     }
 }
 
-static int mcc_zero_block(void const *address, unsigned long bytes)
+static int mcc_zero_block(void const *address, uint32_t bytes)
 {
-    unsigned long i;
+    uint32_t i;
     for (i=0;i<bytes;i++) if (((byte const *)address)[i]) return 0;
     return 1;
 }
@@ -222,18 +222,18 @@ static void mcc_problem(struct mcc_validation_context *context, int rejected, ch
     char text[512];
     if (rejected && mcc_validation.runtime && !mcc_validation.runtime->failure[0])
         snprintf(mcc_validation.runtime->failure,sizeof(mcc_validation.runtime->failure),
-            "Invalid data: tag %08lx, %.24s. See debug.txt.",
+            "Invalid data: tag %08x, %.24s. See debug.txt.",
             context->handle,context->field ? context->field : "root");
     if (rejected) context->rejected = TRUE;
     else ++mcc_validation.corrections;
     if (rejected || mcc_validation.corrections <= 64) {
-        snprintf(text, sizeof(text), "MCC tag %08lx (%s): %s: %s", context->handle,
+        snprintf(text, sizeof(text), "MCC tag %08x (%s): %s: %s", context->handle,
             context->field ? context->field : "root", rejected ? "rejected" : "corrected", message);
         tag_validate_report(text);
     }
 }
 
-static struct tag_schema_group const *mcc_group(unsigned long group)
+static struct tag_schema_group const *mcc_group(uint32_t group)
 {
     struct tag_schema_group const *const *list;
     if (group == 'tagc') return &mcc_collection_group;
@@ -246,14 +246,14 @@ static struct tag_schema_group const *mcc_group(unsigned long group)
     return NULL;
 }
 
-static struct mcc_validation_instance *mcc_instance(long handle)
+static struct mcc_validation_instance *mcc_instance(int32_t handle)
 {
-    unsigned long slot = (unsigned long)handle & 0xffffUL;
-    if (handle == NONE || !mcc_validation.header || slot >= (unsigned long)mcc_validation.header->count) return NULL;
+    uint32_t slot = (uint32_t)handle & 0xffffUL;
+    if (handle == NONE || !mcc_validation.header || slot >= (uint32_t)mcc_validation.header->count) return NULL;
     return MCC_INSTANCES(mcc_validation.header)[slot].handle == handle ? &MCC_INSTANCES(mcc_validation.header)[slot] : NULL;
 }
 
-static int mcc_is_group(struct mcc_validation_instance const *instance, unsigned long const *groups)
+static int mcc_is_group(struct mcc_validation_instance const *instance, uint32_t const *groups)
 {
     if (!groups) return 1;
     for (; *groups; ++groups)
@@ -263,23 +263,23 @@ static int mcc_is_group(struct mcc_validation_instance const *instance, unsigned
 
 static int mcc_name_valid(struct mcc_validation_context *context, char const *name)
 {
-    unsigned long remaining;
+    uint32_t remaining;
     if (name == mcc_validation_empty_name) return 1;
     if (mcc_range(context->region, context->length, name, 1))
-        remaining = context->length - (unsigned long)((uintptr_t)name - (uintptr_t)context->region);
+        remaining = context->length - (uint32_t)((uintptr_t)name - (uintptr_t)context->region);
     else if (mcc_range(mcc_validation.runtime->tags, mcc_validation.runtime->used, name, 1))
-        remaining = mcc_validation.runtime->used - (unsigned long)((uintptr_t)name - (uintptr_t)mcc_validation.runtime->tags);
+        remaining = mcc_validation.runtime->used - (uint32_t)((uintptr_t)name - (uintptr_t)mcc_validation.runtime->tags);
     else return 0;
     return memchr(name, 0, remaining < 256 ? remaining : 256) != NULL;
 }
 
-static long mcc_integer(byte const *address, short size, int unsign)
+static int32_t mcc_integer(byte const *address, short size, int unsign)
 {
-    if (size == 1) return unsign ? (long)*address : (long)*(signed char const *)address;
-    if (size == 2) { short value; memcpy(&value, address, 2); return unsign ? (long)(unsigned short)value : value; }
-    { long value; memcpy(&value, address, 4); return value; }
+    if (size == 1) return unsign ? (int32_t)*address : (int32_t)*(signed char const *)address;
+    if (size == 2) { short value; memcpy(&value, address, 2); return unsign ? (int32_t)(unsigned short)value : value; }
+    { int32_t value; memcpy(&value, address, 4); return value; }
 }
-static void mcc_set_integer(byte *address, short size, long value)
+static void mcc_set_integer(byte *address, short size, int32_t value)
 {
     if (size == 1) *address = (byte)value;
     else if (size == 2) { short small = (short)value; memcpy(address, &small, 2); }
@@ -310,7 +310,7 @@ static int mcc_particle_type_constants(struct mcc_validation_context *context,
     struct tag_schema_definition const *states;
     struct tag_block *constants,*block;
     int jet,required;
-    long i;
+    int32_t i;
     real *copy;
     if (!cf || !pf || !sf || !sf->definition) return 0;
     constants=(struct tag_block *)(address+cf->offset);
@@ -320,7 +320,7 @@ static int mcc_particle_type_constants(struct mcc_validation_context *context,
     jet=mcc_integer(address+pf->offset,pf->size,0)==2;
     required=mcc_integer(address+pf->offset,pf->size,0)!=0;
     for (i=0;i<block->count;i++) {
-        long value=mcc_integer((byte *)xbox_pointer(block->address)+i*states->size+mode->offset,mode->size,0);
+        int32_t value=mcc_integer((byte *)xbox_pointer(block->address)+i*states->size+mode->offset,mode->size,0);
         if (value==2) jet=1;
         if (value) required=1;
     }
@@ -346,7 +346,7 @@ static int mcc_collision_surface_edges(struct mcc_validation_context *context,
 {
     struct tag_schema_field const *sf=mcc_field(schema,"surfaces"),*ef=mcc_field(schema,"edges");
     struct tag_block *surfaces,*edges;
-    long *first,*counts,i,j;
+    int32_t *first,*counts,i,j;
     int result=0;
     if (!sf || !ef || !sf->definition || !ef->definition ||
         ((struct tag_schema_definition const *)sf->definition)->size!=12 ||
@@ -357,7 +357,7 @@ static int mcc_collision_surface_edges(struct mcc_validation_context *context,
     if (surfaces->count<0 || surfaces->count>131072 || edges->count<0 || edges->count>262144) return 0;
     /* Valid BSPs need no ownership table or allocation. */
     for (i=0;i<surfaces->count;i++) {
-        long start=mcc_integer((byte *)xbox_pointer(surfaces->address)+i*12+4,4,0);
+        int32_t start=mcc_integer((byte *)xbox_pointer(surfaces->address)+i*12+4,4,0);
         byte const *edge;
         if (start<0 || start>=edges->count) break;
         edge=(byte *)xbox_pointer(edges->address)+start*24;
@@ -371,7 +371,7 @@ static int mcc_collision_surface_edges(struct mcc_validation_context *context,
     for (i=0;i<edges->count;i++) {
         byte const *edge=(byte *)xbox_pointer(edges->address)+i*24;
         for (j=0;j<2;j++) {
-            long surface=mcc_integer(edge+16+j*4,4,0);
+            int32_t surface=mcc_integer(edge+16+j*4,4,0);
             if (surface==NONE) continue;
             if (surface<0 || surface>=surfaces->count) goto done;
             if (first[surface]==NONE) first[surface]=i;
@@ -380,7 +380,7 @@ static int mcc_collision_surface_edges(struct mcc_validation_context *context,
     }
     for (i=0;i<surfaces->count;i++) {
         byte *surface=(byte *)xbox_pointer(surfaces->address)+i*12;
-        long start=mcc_integer(surface+4,4,0),cursor,steps=0;
+        int32_t start=mcc_integer(surface+4,4,0),cursor,steps=0;
         if (start>=0 && start<edges->count) {
             byte const *edge=(byte *)xbox_pointer(edges->address)+start*24;
             if (mcc_integer(edge+16,4,0)==i || mcc_integer(edge+20,4,0)==i) continue;
@@ -389,7 +389,7 @@ static int mcc_collision_surface_edges(struct mcc_validation_context *context,
         if (start==NONE || counts[i]<3 || counts[i]>8) goto done;
         do {
             byte const *edge;
-            long side;
+            int32_t side;
             if (cursor<0 || cursor>=edges->count || steps++>=counts[i]) goto done;
             edge=(byte *)xbox_pointer(edges->address)+cursor*24;
             side=mcc_integer(edge+20,4,0)==i;
@@ -417,7 +417,7 @@ static int mcc_animation_model_tree(struct mcc_validation_context *context,
     struct mcc_validation_header *header=mcc_validation.header;
     short links[64][3];
     char names[64][32];
-    long i,j;
+    int32_t i,j;
     int pruned,incomplete=0;
     int found=0,parents_omitted=1,links_omitted=1,holes=0,partial=1,missing=0;
     if (!schema->name || schema->size!=64 || nodes->count<2 || nodes->count>64) return 0;
@@ -444,7 +444,7 @@ static int mcc_animation_model_tree(struct mcc_validation_context *context,
         memset(referenced,0,sizeof(referenced));referenced[0]=1;
         for (j=0;j<nodes->count;j++) {
             byte const *node=(byte *)xbox_pointer(nodes->address)+j*64;
-            long sibling=mcc_integer(node+32,2,0),child=mcc_integer(node+34,2,0);
+            int32_t sibling=mcc_integer(node+32,2,0),child=mcc_integer(node+34,2,0);
             if (j && sibling>0 && sibling<nodes->count) referenced[sibling]=1;
             if (child>0 && child<nodes->count) referenced[child]=1;
         }
@@ -456,7 +456,7 @@ static int mcc_animation_model_tree(struct mcc_validation_context *context,
     for (i=0;i<header->count;i++) {
         struct mcc_validation_instance *object=MCC_INSTANCES(header)+i,*model;
         struct tag_block const *model_nodes;
-        long model_handle,graph_handle;
+        int32_t model_handle,graph_handle;
         if (object->parents[0]!='obje' && object->parents[1]!='obje') continue;
         if (!mcc_range(context->region,context->length,MCC_ROOT(object),72)) return 0;
         memcpy(&graph_handle,(byte *)MCC_ROOT(object)+68,4);
@@ -483,9 +483,9 @@ static int mcc_animation_model_tree(struct mcc_validation_context *context,
      * every retained edge must match the associated model exactly. */
     for (j=0;j<nodes->count;j++) {
         byte const *node=(byte *)xbox_pointer(nodes->address)+j*64;
-        long k;
+        int32_t k;
         for (k=0;k<3;k++) {
-            long link=mcc_integer(node+32+k*2,2,0);
+            int32_t link=mcc_integer(node+32+k*2,2,0);
             if (k==2 && (!j || parents_omitted)) continue;
             if (link==NONE && links[j][k]!=NONE) missing=1;
             else if (link!=links[j][k]) partial=0;
@@ -504,7 +504,7 @@ static int mcc_animation_model_tree(struct mcc_validation_context *context,
          * the model. No animation or vertex node indices are remapped. */
         for (j=0;j<nodes->count;j++) {
             byte const *node=(byte *)xbox_pointer(nodes->address)+j*64;
-            long sibling,child,parent,step,cursor;
+            int32_t sibling,child,parent,step,cursor;
             if (!node[0]) continue;
             sibling=mcc_integer(node+32,2,0);child=mcc_integer(node+34,2,0);
             parent=mcc_integer(node+36,2,0);
@@ -540,7 +540,7 @@ static int mcc_animation_graph_check(struct mcc_validation_context *context,
     struct tag_block const *nodes, *animations;
     byte reached[64], *states;
     short queue[64];
-    long head, tail, first;
+    int32_t head, tail, first;
     int recovered,parents_recovered=0;
     if (!nodes_field || !animations_field || !nodes_field->definition || !animations_field->definition) return 0;
     nodes_schema = nodes_field->definition; animations_schema = animations_field->definition;
@@ -556,16 +556,16 @@ static int mcc_animation_graph_check(struct mcc_validation_context *context,
     memset(reached, 0, sizeof(reached)); head = tail = 0;
     if (nodes->count) {
         byte const *root = xbox_pointer(nodes->address);
-        long root_sibling=mcc_integer(root + sibling->offset, 2, 0);
+        int32_t root_sibling=mcc_integer(root + sibling->offset, 2, 0);
         /* Validate the complete child tree before normalizing the unused
          * root sibling. Some MCC graphs point it back into that tree. */
         if (root_sibling!=NONE && (root_sibling<0 || root_sibling>=nodes->count)) return 0;
         queue[tail++] = 0; reached[0] = 1;
     }
     while (head < tail) {
-        long index = queue[head++];
+        int32_t index = queue[head++];
         byte const *node = (byte const *)xbox_pointer(nodes->address) + index * nodes_schema->size;
-        long child_index = mcc_integer(node + child->offset, 2, 0);
+        int32_t child_index = mcc_integer(node + child->offset, 2, 0);
         while (child_index != NONE) {
             byte *descendant;
             if (child_index < 0 || child_index >= nodes->count || reached[child_index] || tail >= 64) return 0;
@@ -594,7 +594,7 @@ static int mcc_animation_graph_check(struct mcc_validation_context *context,
     if (!states) return 0;
     memset(states, 0, animations->count);
     for (first = 0; first < animations->count; ++first) {
-        long index = first;
+        int32_t index = first;
         while (index != NONE && !states[index]) {
             byte const *animation = (byte const *)xbox_pointer(animations->address) + index * animations_schema->size;
             states[index] = 1;
@@ -620,7 +620,7 @@ static void mcc_fields(struct mcc_validation_context *context, byte *address,
     struct tag_schema_field const *field;
     byte *previous_structure = context->structure;
     if (!schema || schema->size <= 0 || nesting >= MCC_VALIDATION_DEPTH ||
-        !mcc_range(context->region, context->length, address, (unsigned long)schema->size)) {
+        !mcc_range(context->region, context->length, address, (uint32_t)schema->size)) {
         mcc_problem(context, 1, "schema structure is outside loaded data or excessively nested"); return;
     }
     context->structure = address;
@@ -632,11 +632,11 @@ static void mcc_fields(struct mcc_validation_context *context, byte *address,
          * fields; size is still the array stride, not the bytes visited. */
         if (field->type == _tag_schema_struct && field->definition && field->count > 0) {
             struct tag_schema_definition const *inner = field->definition;
-            extent = (uint64_t)(unsigned short)field->size * (field->count - 1) + (unsigned long)inner->size;
+            extent = (uint64_t)(unsigned short)field->size * (field->count - 1) + (uint32_t)inner->size;
             if (inner->size <= 0 || inner->size > field->size) extent = UINT64_MAX;
         }
         if (field->count <= 0 || field->size < 0 || field->offset < 0 || field->offset > schema->size ||
-            extent > (unsigned long)(schema->size - field->offset)) {
+            extent > (uint32_t)(schema->size - field->offset)) {
             mcc_problem(context, 1, "schema field leaves its structure"); break;
         }
         for (index = 0; index < field->count && !context->rejected; ++index) {
@@ -647,8 +647,8 @@ static void mcc_fields(struct mcc_validation_context *context, byte *address,
                 struct tag_block *block = (struct tag_block *)member;
                 struct tag_schema_definition const *element = field->definition;
                 if (stage == 0) {
-                    unsigned long bytes;
-                    long maximum = field->maximum;
+                    uint32_t bytes;
+                    int32_t maximum = field->maximum;
                     block->definition = XBOX_NULL;
                     /* The MCC table owns extended names; never truncate indices
                      * embedded in scripts, placements and saved objects. */
@@ -672,10 +672,10 @@ static void mcc_fields(struct mcc_validation_context *context, byte *address,
                         }
                     }
                     if (!element || element->size <= 0 || block->count < 0 ||
-                        (unsigned long)block->count > context->length / (unsigned long)element->size) {
+                        (uint32_t)block->count > context->length / (uint32_t)element->size) {
                         mcc_problem(context, 1, "invalid block count"); break;
                     }
-                    bytes = (unsigned long)block->count * (unsigned long)element->size;
+                    bytes = (uint32_t)block->count * (uint32_t)element->size;
                     /* BioHalo interns scalar records in other allocations.
                      * Isolate overlapping values before correcting them. A
                      * pointer-bearing block is eligible only when entirely
@@ -695,8 +695,8 @@ static void mcc_fields(struct mcc_validation_context *context, byte *address,
                     if (bytes && (!mcc_range(context->region, context->length, xbox_pointer(block->address), bytes) ||
                         !mcc_claim_allocation(xbox_pointer(block->address), bytes, element))) {
                         char message[192];
-                        snprintf(message,sizeof(message),"block %s at +%08lx (%lu bytes) leaves loaded data or overlaps another allocation",
-                            element->name,(unsigned long)((uintptr_t)block->address-(uintptr_t)context->region),bytes);
+                        snprintf(message,sizeof(message),"block %s at +%08x (%u bytes) leaves loaded data or overlaps another allocation",
+                            element->name,(uint32_t)((uintptr_t)block->address-(uintptr_t)context->region),bytes);
                         mcc_problem(context, 1, message); break;
                     }
                     if (schema->name && !strcmp(schema->name, "game_globals") && !strcmp(field->name, "grenades")) {
@@ -716,14 +716,14 @@ static void mcc_fields(struct mcc_validation_context *context, byte *address,
                     }
                     if (!block->count) block->address = XBOX_NULL;
                 } else {
-                    long item;
+                    int32_t item;
                     for (item = 0; item < block->count && !context->rejected; ++item)
                         mcc_walk(context, (byte *)xbox_pointer(block->address) + item * element->size, element, stage == 2);
                 }
             } else if (field->type == _tag_schema_data || field->type == _tag_schema_file_data) {
                 if (stage == 0) {
                     struct tag_data *data = (struct tag_data *)member;
-                    long maximum = field->maximum;
+                    int32_t maximum = field->maximum;
                     /* The shared scenario schema describes Xbox/CE's 19001
                      * slots. MCC's separately validated syntax arena keeps
                      * its own complete span through this later schema pass. */
@@ -752,7 +752,7 @@ static void mcc_fields(struct mcc_validation_context *context, byte *address,
                                 memcpy(copy,xbox_pointer(data->address),data->size);data->address=xbox_address(copy);
                                 context->length=mcc_validation.runtime->used;
                             }
-                            if (!mcc_claim_allocation(xbox_pointer(data->address), (unsigned long)data->size, NULL))
+                            if (!mcc_claim_allocation(xbox_pointer(data->address), (uint32_t)data->size, NULL))
                                 mcc_problem(context, 1, "data overlaps another allocation");
                         } else if (!mcc_geometry_contains(mcc_validation.runtime, xbox_pointer(data->address), data->size)) {
                             mcc_problem(context, 1, "data leaves loaded bytes and owned geometry");
@@ -794,7 +794,7 @@ static void mcc_fields(struct mcc_validation_context *context, byte *address,
                 int optional = (field->flags & FLAG(_tag_schema_none_bit)) != 0;
                 if (field->type == _tag_schema_reference || field->type == _tag_schema_tag_index) {
                     struct tag_reference *reference = (struct tag_reference *)member;
-                    long *handle = field->type == _tag_schema_reference ? &reference->index : (long *)member;
+                    int32_t *handle = field->type == _tag_schema_reference ? &reference->index : (int32_t *)member;
                     struct mcc_validation_instance *instance = mcc_instance(*handle);
                     if (*handle != NONE && (!instance || !mcc_is_group(instance, field->definition))) {
                         *handle = NONE; mcc_problem(context, 0, "invalid tag reference removed");
@@ -803,7 +803,7 @@ static void mcc_fields(struct mcc_validation_context *context, byte *address,
                         if (*handle != NONE && instance) {
                             reference->group_tag = instance->group;
                             reference->name = instance->name;
-                            reference->name_length = (long)strlen(MCC_NAME(instance));
+                            reference->name_length = (int32_t)strlen(MCC_NAME(instance));
                         } else {
                             reference->name = xbox_address(mcc_validation.empty_name ?
                                 mcc_validation.empty_name : mcc_validation_empty_name);
@@ -811,9 +811,9 @@ static void mcc_fields(struct mcc_validation_context *context, byte *address,
                         }
                     }
                 } else if (field->type == _tag_schema_enum || field->type == _tag_schema_block_index) {
-                    long value = mcc_integer(member, field->size, unsign);
-                    long absent = unsign && field->size == 1 ? 255 : unsign && field->size == 2 ? 65535 : NONE;
-                    long maximum = field->maximum;
+                    int32_t value = mcc_integer(member, field->size, unsign);
+                    int32_t absent = unsign && field->size == 1 ? 255 : unsign && field->size == 2 ? 65535 : NONE;
+                    int32_t maximum = field->maximum;
                     if (field->type == _tag_schema_enum && schema->name &&
                         (!strcmp(schema->name, "unit") || !strcmp(schema->name, "equipment")) &&
                         !strcmp(field->name, "grenade_type")) maximum = 4;
@@ -838,7 +838,7 @@ static void mcc_fields(struct mcc_validation_context *context, byte *address,
                         mcc_problem(context, 0, "index or enumeration corrected");
                     }
                 } else if (field->type == _tag_schema_string && field->size) {
-                    long width = field->size;
+                    int32_t width = field->size;
                     /* MCC flag names occupy 32 bytes. The native declaration
                      * calls the last byte padding; it can hold the terminator. */
                     if (schema->name && !strcmp(schema->name, "cutscene_flag") &&
@@ -860,7 +860,7 @@ static void mcc_fields(struct mcc_validation_context *context, byte *address,
 static void mcc_walk(struct mcc_validation_context *context, byte *address,
     struct tag_schema_definition const *schema, int checks)
 {
-    unsigned long alignment;
+    uint32_t alignment;
     int ancestor;
     if (!schema || schema->size <= 0) { mcc_problem(context, 1, "invalid schema size"); return; }
     if (++context->visits>4000000UL) {mcc_problem(context,1,"tag traversal exceeds validation budget");return;}
@@ -891,7 +891,7 @@ int mcc_tags_validate(struct mcc_runtime *runtime)
 {
     struct mcc_validation_context context;
     struct mcc_validation_header *header;
-    long i;
+    int32_t i;
     struct mcc_validation_instance **roots;
     int pass;
     if (!runtime || !runtime->tags || ((uintptr_t)runtime->tags & 3) ||
@@ -913,7 +913,7 @@ int mcc_tags_validate(struct mcc_runtime *runtime)
     context.handle = NONE;
     if (header->signature != 'tags' || header->count <= 0 || header->count > 65535 ||
         ((uintptr_t)MCC_INSTANCES(header) & 3) /* (as its address: 4 GB aligned base) */ ||
-        !mcc_range(runtime->tags, runtime->used, MCC_INSTANCES(header), (unsigned long)header->count * sizeof(*MCC_INSTANCES(header))) ||
+        !mcc_range(runtime->tags, runtime->used, MCC_INSTANCES(header), (uint32_t)header->count * sizeof(*MCC_INSTANCES(header))) ||
         !mcc_claim(header, sizeof(*header)) || !mcc_claim(MCC_INSTANCES(header), header->count * sizeof(*MCC_INSTANCES(header)))) {
         mcc_problem(&context, 1, "invalid tag header or instance table"); return 0;
     }
@@ -925,7 +925,7 @@ int mcc_tags_validate(struct mcc_runtime *runtime)
         struct mcc_validation_instance *instance = &MCC_INSTANCES(header)[i];
         struct tag_schema_group const *group = mcc_group(instance->group);
         context.handle = instance->handle;
-        if (((unsigned long)instance->handle & 65535UL) != (unsigned long)i || !group) {
+        if (((uint32_t)instance->handle & 65535UL) != (uint32_t)i || !group) {
             mcc_problem(&context, 1, "invalid tag handle or unsupported tag group"); break;
         }
         instance->parents[0] = group->parent_group_tags[0]; instance->parents[1] = group->parent_group_tags[1];
@@ -960,7 +960,7 @@ int mcc_tags_validate(struct mcc_runtime *runtime)
             struct tag_schema_group const *group = mcc_group(instance->group);
             context.handle = instance->handle;
             mcc_loading_update(MCC_LOADING_VALIDATION,
-                (unsigned long)pass * header->count + i, (unsigned long)header->count * 2);
+                (uint32_t)pass * header->count + i, (uint32_t)header->count * 2);
             if (MCC_ROOT(instance) && group && group->definition && !mcc_validation.aliases[i])
                 mcc_walk(&context, MCC_ROOT(instance), group->definition, pass);
         }
@@ -969,17 +969,17 @@ int mcc_tags_validate(struct mcc_runtime *runtime)
     return !context.rejected;
 }
 
-int mcc_bsp_validate(struct mcc_runtime *runtime, long handle, void *address, long size)
+int mcc_bsp_validate(struct mcc_runtime *runtime, int32_t handle, void *address, int32_t size)
 {
     struct mcc_validation_context context;
     struct mcc_validation_bsp_header *header = address;
     struct mcc_validation_instance *instance;
     struct tag_schema_group const *schema = mcc_group('sbsp');
-    unsigned long first, bit;
+    uint32_t first, bit;
     if (mcc_validation.runtime != runtime || !mcc_validation.claims || ((uintptr_t)address & 3) ||
-        size < (long)sizeof(*header) ||
-        !mcc_range(runtime->tags, runtime->capacity, address, (unsigned long)size)) return 0;
-    first = (unsigned long)((uintptr_t)address - (uintptr_t)runtime->tags);
+        size < (int32_t)sizeof(*header) ||
+        !mcc_range(runtime->tags, runtime->capacity, address, (uint32_t)size)) return 0;
+    first = (uint32_t)((uintptr_t)address - (uintptr_t)runtime->tags);
     if (first < runtime->used) return 0;
     instance = mcc_instance(handle);
     if (!instance || instance->group != 'sbsp' || !schema || !schema->definition) return 0;
@@ -1013,13 +1013,13 @@ void mcc_validation_message(struct tag_validation *validation, boolean refuse, c
     char text[384]; vsnprintf(text, sizeof(text), format, arguments);
     mcc_problem((struct mcc_validation_context *)validation, refuse, text);
 }
-boolean mcc_validation_file_contains(struct tag_validation *validation, long offset, long size)
+boolean mcc_validation_file_contains(struct tag_validation *validation, int32_t offset, int32_t size)
 {
     struct mcc_runtime *runtime = mcc_validation.runtime;
     struct mcc_validation_context *context=(struct mcc_validation_context *)validation;
     if (!context || offset < 0 || size < 0 || !runtime) return FALSE;
-    return ((unsigned long)offset <= runtime->source.size &&
-        (unsigned long)size <= runtime->source.size - (unsigned long)offset) ||
+    return ((uint32_t)offset <= runtime->source.size &&
+        (uint32_t)size <= runtime->source.size - (uint32_t)offset) ||
         mcc_audio_contains(runtime, context->handle, (uint32_t)offset, (uint32_t)size) ||
         mcc_bitmaps_contains(runtime, (uint32_t)offset, (uint32_t)size);
 }
@@ -1028,22 +1028,22 @@ void *mcc_validation_root(struct tag_validation *validation)
     struct mcc_validation_context *context = (struct mcc_validation_context *)validation;
     return context->depth ? context->stack[0].address : NULL;
 }
-boolean mcc_validation_contains(struct tag_validation *validation, void const *address, unsigned long size)
+boolean mcc_validation_contains(struct tag_validation *validation, void const *address, uint32_t size)
 {
     struct mcc_validation_context *context = (struct mcc_validation_context *)validation;
     return mcc_range(context->region, context->length, address, size) ||
         (context->geometry_access && mcc_geometry_contains(mcc_validation.runtime, address, size));
 }
-void *mcc_validation_tag_get(struct tag_validation *validation, long handle, unsigned long group)
+void *mcc_validation_tag_get(struct tag_validation *validation, int32_t handle, uint32_t group)
 {
     struct mcc_validation_instance *instance = mcc_instance(handle);
-    unsigned long groups[2]; (void)validation; groups[0] = group; groups[1] = 0;
+    uint32_t groups[2]; (void)validation; groups[0] = group; groups[1] = 0;
     return instance && mcc_is_group(instance, groups) ? MCC_ROOT(instance) : NULL;
 }
 void *mcc_validation_buffer_data(struct tag_validation *validation, void const *buffer, boolean indices)
 {
     struct mcc_validation_context *context = (struct mcc_validation_context *)validation;
-    unsigned long bytes;
+    uint32_t bytes;
     /* The BSP header's second table contains lightmap vertex buffers; only
      * the model tag header's second table contains index buffers. */
     int index_buffer = context->region == mcc_validation.runtime->tags && indices;
@@ -1051,13 +1051,13 @@ void *mcc_validation_buffer_data(struct tag_validation *validation, void const *
     if (data) context->geometry_access = TRUE;
     return data;
 }
-boolean mcc_validation_any_claimed(void const *address, unsigned long size)
+boolean mcc_validation_any_claimed(void const *address, uint32_t size)
 {
-    unsigned long first, bit;
+    uint32_t first, bit;
     if (!mcc_validation.runtime) return TRUE;
     if (mcc_geometry_contains(mcc_validation.runtime, address, size)) return FALSE;
     if (!mcc_range(mcc_validation.runtime->tags, mcc_validation.runtime->capacity, address, size)) return TRUE;
-    first = (unsigned long)((uintptr_t)address - (uintptr_t)mcc_validation.runtime->tags);
+    first = (uint32_t)((uintptr_t)address - (uintptr_t)mcc_validation.runtime->tags);
     for (bit = first; bit < first + size; ++bit)
         if (mcc_validation.claims[bit >> 3] & (1U << (bit & 7))) return TRUE;
     return FALSE;

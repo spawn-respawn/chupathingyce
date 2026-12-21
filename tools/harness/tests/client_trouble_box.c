@@ -11,8 +11,8 @@
 
 struct network_connection
 {
-	unsigned long last_heard; /* when it last read anything from its host */
-	unsigned long last_read; /* when it last looked */
+	uint32_t last_heard; /* when it last read anything from its host */
+	uint32_t last_read; /* when it last looked */
 	boolean stale;
 };
 struct network_game_client
@@ -22,13 +22,13 @@ struct network_game_client
 };
 struct network_game_server { int unused; };
 
-static unsigned long now = 100000;
+static uint32_t now = 100000;
 /* the host sends every tick but while it is silent, from silent_from to silent_until */
-static unsigned long silent_from = UNSIGNED_LONG_MAX, silent_until = UNSIGNED_LONG_MAX;
+static uint32_t silent_from = UNSIGNED_LONG_MAX, silent_until = UNSIGNED_LONG_MAX;
 static int boxes;
-static unsigned long first_box;
+static uint32_t first_box;
 
-static unsigned long system_milliseconds(void) { return now; }
+static uint32_t system_milliseconds(void) { return now; }
 static struct network_game_server *global_network_game_server_get(void) { return NULL; }
 static boolean network_game_client_server_has_started_game(struct network_game_client *client) { return TRUE; }
 static boolean network_connection_active(struct network_connection *connection) { return TRUE; }
@@ -46,8 +46,8 @@ static void display_error_when_main_menu_loaded(short error) { }
 static void network_event(const char *text, ...) { }
 static void error(int level, const char *text, ...) { }
 static boolean network_game_client_process_incoming_messages(struct network_game_client *client) { return TRUE; }
-static long network_game_client_connection_timeout(long timeout) { return timeout; }
-static boolean network_connection_idle(struct network_connection *connection, long timeout, void *new_connection)
+static int32_t network_game_client_connection_timeout(int32_t timeout) { return timeout; }
+static boolean network_connection_idle(struct network_connection *connection, int32_t timeout, void *new_connection)
 {
 	/* (the flag from the silence so far, then what came since the last look
 	read: anything the host sent after it) */
@@ -64,7 +64,7 @@ static struct network_connection connection;
 static struct network_game_client client = { &connection, FALSE };
 
 /* frames of this many milliseconds until the clock reaches end */
-static void frames(unsigned long length, unsigned long end)
+static void frames(uint32_t length, uint32_t end)
 {
 	while (now < end)
 	{
@@ -76,7 +76,7 @@ static void frames(unsigned long length, unsigned long end)
 int main(int argc, char **argv)
 {
 	const char *case_name = argc > 1 ? argv[1] : "";
-	unsigned long start = now;
+	uint32_t start = now;
 
 	connection.last_heard = connection.last_read = now;
 	CASE("listening")
@@ -106,20 +106,20 @@ int main(int argc, char **argv)
 	}
 	CASE("host-gone")
 	{
-		unsigned long gone;
+		uint32_t gone;
 
 		frames(33, start + 10000);
 		gone = silent_from = now;
 		frames(33, start + 30000);
 		CHECK(boxes == 1, "a host gone quiet showed %d boxes", boxes);
-		CHECK(first_box - gone > 5000 && first_box - gone < 6000, "the box came %lu ms after the host went quiet",
+		CHECK(first_box - gone > 5000 && first_box - gone < 6000, "the box came %u ms after the host went quiet",
 			first_box - gone);
 	}
 	CASE("host-gone-in-own-frame")
 	{
 		/* the host goes quiet as this machine's 3 s frame starts: the box
 		once this machine has listened 5 s */
-		unsigned long back;
+		uint32_t back;
 
 		frames(33, start + 10000);
 		silent_from = now;
@@ -127,7 +127,7 @@ int main(int argc, char **argv)
 		back = now;
 		frames(33, start + 40000);
 		CHECK(boxes == 1, "a host gone quiet showed %d boxes", boxes);
-		CHECK(first_box - back > 5000 && first_box - back < 6000, "the box came %lu ms after this machine listened again",
+		CHECK(first_box - back > 5000 && first_box - back < 6000, "the box came %u ms after this machine listened again",
 			first_box - back);
 	}
 	CASE("slow-machine-host-gone")

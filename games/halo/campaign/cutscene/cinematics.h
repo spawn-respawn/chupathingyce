@@ -6,6 +6,7 @@ header included in hcex build.
 
 #ifndef __CINEMATICS_H
 #define __CINEMATICS_H
+#include <stdint.h>
 #pragma once
 
 /* ---------- headers */
@@ -27,7 +28,7 @@ struct cinematic_title
 struct cinematic_global_data
 {
 	real letterbox_amount;
-	long letterbox_last_game_time;
+	int32_t letterbox_last_game_time;
 	boolean show_letterbox;
 	boolean in_progress;
 	boolean can_be_skipped;

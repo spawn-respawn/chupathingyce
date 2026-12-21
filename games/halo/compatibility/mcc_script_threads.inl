@@ -29,9 +29,9 @@ static byte *mcc_hs_stack_end(struct hs_thread_datum *thread)
     return thread->stack_data+HS_THREAD_STACK_SIZE;
 }
 
-static unsigned long mcc_threads_checksum(byte const *bytes, unsigned long count)
+static uint32_t mcc_threads_checksum(byte const *bytes, uint32_t count)
 {
-    unsigned long crc=0xFFFFFFFFu,i,bit;
+    uint32_t crc=0xFFFFFFFFu,i,bit;
     for (i=0;i<count;i++) {
         crc^=bytes[i];
         for (bit=0;bit<8;bit++) crc=(crc>>1)^(0xEDB88320u&(0u-(crc&1u)));
@@ -41,7 +41,7 @@ static unsigned long mcc_threads_checksum(byte const *bytes, unsigned long count
 
 int mcc_script_threads_prepare(void)
 {
-    unsigned long used,capacity;
+    uint32_t used,capacity;
     void *image=game_state_port_cpu_region(&used,&capacity);
     byte *storage=mcc_checkpoint_script_storage((void *)image,used,capacity,MCC_SCRIPT_THREAD_STORAGE);
     if (mcc_threads.storage || !storage || !hs_thread_data ||
@@ -84,11 +84,11 @@ void mcc_script_threads_dispose(void)
 /* Saved frame pointers refer to the fixed live CPU arena. Check against that
  * thread's own stack, not against the whole image or another thread's buffer. */
 static int mcc_threads_thread_valid(struct hs_thread_datum const *thread,
-    struct hs_thread_datum const *live, unsigned long stack_bytes)
+    struct hs_thread_datum const *live, uint32_t stack_bytes)
 {
     uintptr_t first=(uintptr_t)live->stack_data, end=first+stack_bytes;
     uintptr_t cursor=(uintptr_t)thread->stack;
-    unsigned long steps=0;
+    uint32_t steps=0;
     if (thread->type>=NUMBER_OF_HS_THREAD_TYPES || (thread->flags & ~7u) ||
         thread->sleep_until<NONE-1) return 0;
     for (;;) {
@@ -96,22 +96,22 @@ static int mcc_threads_thread_valid(struct hs_thread_datum const *thread,
         uintptr_t previous,result;
         if (cursor<first || cursor>end-sizeof(*frame) || ++steps>stack_bytes/sizeof(*frame)) return 0;
         frame=(struct hs_stack_frame const *)(thread->stack_data+(cursor-first));
-        if (frame->size<0 || (unsigned long)frame->size>end-cursor-offsetof(struct hs_stack_frame,data)) return 0;
+        if (frame->size<0 || (uint32_t)frame->size>end-cursor-offsetof(struct hs_stack_frame,data)) return 0;
         if (cursor==first) return frame->previous==NULL;
         previous=(uintptr_t)frame->previous;
         if (previous<first || previous>cursor-sizeof(*frame)) return 0;
         frame=(struct hs_stack_frame const *)(thread->stack_data+(previous-first));
-        if (frame->size<0 || previous+sizeof(*frame)+(unsigned long)frame->size!=cursor) return 0;
+        if (frame->size<0 || previous+sizeof(*frame)+(uint32_t)frame->size!=cursor) return 0;
         result=(uintptr_t)frame->result;
         if (result!=(uintptr_t)&live->result &&
-            (frame->size<sizeof(long) || result<previous+offsetof(struct hs_stack_frame,data) ||
-             result>previous+offsetof(struct hs_stack_frame,data)+frame->size-sizeof(long))) return 0;
+            (frame->size<sizeof(int32_t) || result<previous+offsetof(struct hs_stack_frame,data) ||
+             result>previous+offsetof(struct hs_stack_frame,data)+frame->size-sizeof(int32_t))) return 0;
         cursor=previous;
     }
 }
 
 static int mcc_threads_array_valid(struct data_array const *array,
-    struct data_array const *live, unsigned long stride)
+    struct data_array const *live, uint32_t stride)
 {
     short i,actual=0;
     if (array->signature!='d@t@' || array->maximum_count!=MCC_SCRIPT_THREAD_COUNT ||
@@ -133,7 +133,7 @@ static int mcc_threads_array_valid(struct data_array const *array,
 
 static void mcc_threads_stamp(byte *storage)
 {
-    unsigned long *header=(unsigned long *)storage;
+    uint32_t *header=(uint32_t *)storage;
     header[0]=0x5453434Du; /* MCST */
     header[1]=1;
     header[2]=MCC_SCRIPT_THREAD_STORAGE;
@@ -149,10 +149,10 @@ int mcc_script_threads_capture(void)
 }
 
 int mcc_script_threads_validate(void const *image, void const *current,
-    unsigned long used, unsigned long capacity)
+    uint32_t used, uint32_t capacity)
 {
     byte *storage=mcc_checkpoint_script_storage((void *)image,used,capacity,MCC_SCRIPT_THREAD_STORAGE);
-    unsigned long const *header=(unsigned long const *)storage;
+    uint32_t const *header=(uint32_t const *)storage;
     struct data_array *array;
     uintptr_t native_offset;
     if (!storage || !mcc_threads.array ||
@@ -173,7 +173,7 @@ int mcc_script_threads_validate(void const *image, void const *current,
     }
 }
 
-int mcc_script_threads_restore(void *image, unsigned long used, unsigned long capacity)
+int mcc_script_threads_restore(void *image, uint32_t used, uint32_t capacity)
 {
     byte *storage=mcc_checkpoint_script_storage(image,used,capacity,MCC_SCRIPT_THREAD_STORAGE);
     struct data_array *array;
@@ -181,7 +181,7 @@ int mcc_script_threads_restore(void *image, unsigned long used, unsigned long ca
     short i;
     if (!mcc_script_threads_validate(image,image,used,capacity)) return 0;
     array=(void *)(storage+16);
-    if (*(unsigned long *)storage==0x5453434Du) return 1;
+    if (*(uint32_t *)storage==0x5453434Du) return 1;
     {
         memset(storage,0,MCC_SCRIPT_THREAD_STORAGE);
         memcpy(array,native,sizeof(*array));

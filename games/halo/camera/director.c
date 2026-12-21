@@ -190,7 +190,7 @@ enum camera_control_flags
 
 static void director_process_variables(
 	short local_player_index,
-	unsigned long control_flags,
+	uint32_t control_flags,
 	real speed_delta);
 static boolean director_update_controls(
 	short local_player_index,
@@ -426,7 +426,7 @@ director_perspective director_get_perspective(
 }
 
 short director_desired_perspective(
-	long unit_index,
+	int32_t unit_index,
 	director_perspective *perspective)
 {
 	short following = FALSE;
@@ -634,7 +634,7 @@ static void director_initialize_variables(
 
 static void director_process_variables(
 	short local_player_index,
-	unsigned long control_flags,
+	uint32_t control_flags,
 	real speed_delta)
 {
 	short variable_index;
@@ -765,7 +765,7 @@ static void director_choose_game_perspective(
 {
 	director_perspective perspective;
 	short following;
-	long unit_index;
+	int32_t unit_index;
 	struct director *director = director_get(local_player_index);
 
 	unit_index = player_control_get_unit_index(local_player_index);
@@ -846,7 +846,7 @@ static void director_choose_camera_game(
 	}
 	else
 	{
-		long player_index = local_player_get_player_index(local_player_index);
+		int32_t player_index = local_player_get_player_index(local_player_index);
 		struct player_datum *player = player_get(player_index);
 		/* port: and a network co-op player who hasn't spawned yet, waiting for
 		the level's first checkpoint, watches too */
@@ -869,7 +869,7 @@ static void director_choose_camera_game(
 				alive; in multiplayer, one with a long wait to respawn follows a
 				living player once the death camera is done
 				(port/linux/game/follow_camera.c) */
-				long watched_unit_index = coop_spectating() ? coop_spectate_unit(local_player_index) :
+				int32_t watched_unit_index = coop_spectating() ? coop_spectate_unit(local_player_index) :
 					follow_camera_unit(local_player_index);
 
 				if (director->camera_proc != (director_camera_update_proc)dead_camera_update ||
@@ -950,7 +950,7 @@ static boolean director_update_controls(
 	struct camera_control *controls)
 {
 	boolean switch_camera = FALSE;
-	long player_index;
+	int32_t player_index;
 	struct director *director = director_get(local_player_index);
 
 	csmemset(controls, 0, sizeof(*controls));
@@ -1025,7 +1025,7 @@ static boolean director_update_controls(
 				director->debug_controls = !director->debug_controls;
 			if (keys.middle || director->debug_controls)
 			{
-				unsigned long control_flags = 0;
+				uint32_t control_flags = 0;
 				real_vector2d throttle;
 				real_euler_angles2d facing_delta;
 
@@ -1251,7 +1251,7 @@ void director_initialize_for_saved_game(
 }
 
 short director_camera_deterministic(
-	long unit_index,
+	int32_t unit_index,
 	real_point3d *position,
 	real_vector3d *forward)
 {

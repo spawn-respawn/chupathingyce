@@ -132,7 +132,7 @@ extern boolean player_magnetism_flag;
 boolean game_time_reset_speed(void);
 /* network_game_globals.c's, port_config.c's, delta_peer_game.c's */
 struct network_game_server *global_network_game_server_get(void);
-long config_integer(const char *name);
+int32_t config_integer(const char *name);
 #ifdef HALO_GAME_BROWSER
 int delta_peer_game_hosting_xbox(void);
 #endif
@@ -151,7 +151,7 @@ enum
 	CONSOLE_OBJECTS_XBOX_INDEX_LIMIT = 1024
 };
 
-static long cheats_console_objects_made = 0;
+static int32_t cheats_console_objects_made = 0;
 static boolean cheats_console_objects_refusal_logged = FALSE;
 
 /* whether the quota counts this object: the host of a network game, a
@@ -178,7 +178,7 @@ static void cheats_console_objects_refused(
 {
 	if (!cheats_console_objects_refusal_logged)
 	{
-		error(_error_log, "the host's console: objects refused (%s; %ld made this game)", why,
+		error(_error_log, "the host's console: objects refused (%s; %d made this game)", why,
 			cheats_console_objects_made);
 		cheats_console_objects_refusal_logged = TRUE;
 	}
@@ -188,7 +188,7 @@ static void cheats_console_objects_refused(
 boolean cheats_console_object_allowed(
 	void)
 {
-	long limit;
+	int32_t limit;
 
 	if (!cheats_console_objects_counted())
 		return TRUE;
@@ -206,7 +206,7 @@ boolean cheats_console_object_allowed(
 }
 
 boolean cheats_console_object_made(
-	long object_index)
+	int32_t object_index)
 {
 	if (object_index == NONE || !cheats_console_objects_counted())
 		return TRUE;
@@ -396,7 +396,7 @@ void cheat_active_camouflage_local_player(
 {
 	if (local_player_index>=0 && local_player_index<MAXIMUM_LOCAL_PLAYERS)
 	{
-		long player_index = local_player_get_player_index(local_player_index);
+		int32_t player_index = local_player_get_player_index(local_player_index);
 
 		if (player_index!=NONE)
 		{
@@ -413,12 +413,12 @@ void cheat_active_camouflage_local_player(
 	return;
 }
 
-static long cheat_player_index(
+static int32_t cheat_player_index(
 	void)
 {
 	struct data_iterator iterator;
 	struct player_datum *player;
-	long player_index = NONE;
+	int32_t player_index = NONE;
 
 	data_iterator_new(&iterator, player_data);
 	while ((player = (struct player_datum *)data_iterator_next(&iterator))!=NULL)
@@ -449,7 +449,7 @@ void cheats_initialize_for_new_map(
 void cheat_teleport_to_camera(
 	void)
 {
-	long player_index = cheat_player_index();
+	int32_t player_index = cheat_player_index();
 
 	if (player_index!=NONE)
 	{
@@ -463,7 +463,7 @@ void cheat_teleport_to_camera(
 
 			if (result->location.cluster_index!=NONE)
 			{
-				long object_index = unit_get(player->unit_index)->object.parent_object_index;
+				int32_t object_index = unit_get(player->unit_index)->object.parent_object_index;
 
 				if (object_index==NONE)
 					object_index = player->unit_index;
@@ -483,7 +483,7 @@ void cheat_teleport_to_camera(
 void cheat_active_camouflage(
 	void)
 {
-	long player_index = cheat_player_index();
+	int32_t player_index = cheat_player_index();
 
 	if (player_index!=NONE)
 	{
@@ -503,7 +503,7 @@ static void cheat_objects(
 	struct tag_reference *references,
 	short reference_count)
 {
-	long player_index = cheat_player_index();
+	int32_t player_index = cheat_player_index();
 
 	if (player_index!=NONE)
 	{
@@ -577,7 +577,7 @@ up as it is made, with an explosion 900 units across that kills the player and
 throws the body out of the world. It is handed out as on Halo PC (the dead
 camera copes: dead_camera.c); SPV3 mode says so in the log, once a use. */
 static boolean cheat_weapon_is_spv3_trap(
-	long tag_index)
+	int32_t tag_index)
 {
 	struct item_definition const *definition;
 	char const *effect_name;
@@ -605,7 +605,7 @@ void cheat_all_weapons(
 	{
 		struct tag_reference references[MAXIMUM_CHEATS];
 		struct tag_iterator iterator;
-		long tag_index;
+		int32_t tag_index;
 		short reference_count = 0;
 
 		tag_iterator_new(&iterator, WEAPON_DEFINITION_TAG);

@@ -65,8 +65,8 @@ static unsigned int page_generation[WATCH_PAGE_COUNT_MAXIMUM];
 static volatile unsigned int current_generation = 1;
 #else
 static unsigned char page_protected[WATCH_PAGE_COUNT_MAXIMUM];
-static unsigned long page_generation[WATCH_PAGE_COUNT_MAXIMUM];
-static volatile unsigned long current_generation = 1;
+static uint32_t page_generation[WATCH_PAGE_COUNT_MAXIMUM];
+static volatile uint32_t current_generation = 1;
 #endif
 static struct sigaction previous_segv_action;
 #ifdef HALO_64BIT
@@ -81,7 +81,7 @@ static unsigned int watch_page_count = WATCH_PAGE_COUNT_MAXIMUM;
 #ifdef HALO_64BIT
 static BOOL xbox_address_is_contiguous(unsigned int address)
 #else
-static unsigned long page_index(unsigned long address)
+static uint32_t page_index(uint32_t address)
 #endif
 {
 #ifdef HALO_64BIT
@@ -104,7 +104,7 @@ static void *page_pointer(unsigned int page)
 
 static void mark_written(unsigned int page)
 #else
-static void mark_written(unsigned long page)
+static void mark_written(uint32_t page)
 #endif
 {
 	page_generation[page] = __sync_add_and_fetch(&current_generation, 1);
@@ -147,7 +147,7 @@ static void segv_handler(int signal_number, siginfo_t *information, void *contex
 	int count, length;
 	unsigned long long pc = 0, frame = 0, stack = 0;
 #else
-	unsigned long address = (unsigned long)information->si_addr;
+	uint32_t address = (uint32_t)information->si_addr;
 #endif
 
 #ifdef HALO_64BIT
@@ -219,7 +219,7 @@ static void fault_handler(int signal_number, siginfo_t *information, void *conte
 	{
 		unsigned int page = page_index((unsigned int)offset);
 #else
-		unsigned long page = page_index(address);
+		uint32_t page = page_index(address);
 #endif
 
 		if (page_protected[page] == 1)
@@ -334,13 +334,13 @@ void memory_watch_initialize(void)
 /* the watched pages [first, last] a range touches; FALSE if none */
 static BOOL page_range(unsigned int address, unsigned int size, unsigned int *first, unsigned int *last)
 #else
-void memory_watch_protect(unsigned long address, unsigned long size)
+void memory_watch_protect(uint32_t address, uint32_t size)
 #endif
 {
 #ifdef HALO_64BIT
 	unsigned int end;
 #else
-	unsigned long first, last, page;
+	uint32_t first, last, page;
 #endif
 
 #ifdef HALO_64BIT
@@ -383,9 +383,9 @@ void memory_watch_protect(unsigned int address, unsigned int size)
 	}
 }
 
-unsigned long memory_watch_generation(unsigned long address, unsigned long size)
+uint32_t memory_watch_generation(uint32_t address, uint32_t size)
 {
-	unsigned long first, last, page, newest = 0;
+	uint32_t first, last, page, newest = 0;
 
 #ifdef HALO_64BIT
 	if (!page_range(address, size, &first, &last))
@@ -407,7 +407,7 @@ unsigned long memory_watch_generation(unsigned long address, unsigned long size)
 	return newest;
 }
 
-unsigned long memory_watch_serial(void)
+uint32_t memory_watch_serial(void)
 {
 	return current_generation;
 }
@@ -433,13 +433,13 @@ static BOOL clip_to_window(void *address, unsigned int size, unsigned int *start
 }
 #endif
 
-void memory_watch_prepare_write(void *address, unsigned long size)
+void memory_watch_prepare_write(void *address, uint32_t size)
 {
 #ifdef HALO_64BIT
 	unsigned int start, clipped_size, first, last, page;
 #else
-	unsigned long start = (unsigned long)address;
-	unsigned long first, last, page;
+	uint32_t start = (uint32_t)address;
+	uint32_t first, last, page;
 #endif
 
 #ifdef HALO_64BIT
@@ -458,7 +458,7 @@ void memory_watch_prepare_write(void *address, unsigned long size)
 	if (start < PLATFORM_CONTIGUOUS_BASE)
 		start = PLATFORM_CONTIGUOUS_BASE;
 	first = page_index(start);
-	last = page_index((unsigned long)address + size - 1);
+	last = page_index((uint32_t)address + size - 1);
 	if (last >= WATCH_PAGE_COUNT)
 		last = WATCH_PAGE_COUNT - 1;
 #endif
@@ -469,13 +469,13 @@ void memory_watch_prepare_write(void *address, unsigned long size)
 	}
 }
 
-void memory_watch_forget(void *address, unsigned long size)
+void memory_watch_forget(void *address, uint32_t size)
 {
 #ifdef HALO_64BIT
 	unsigned int start, clipped_size, first, last, page;
 #else
-	unsigned long start = (unsigned long)address;
-	unsigned long first, last, page;
+	uint32_t start = (uint32_t)address;
+	uint32_t first, last, page;
 #endif
 
 #ifdef HALO_64BIT

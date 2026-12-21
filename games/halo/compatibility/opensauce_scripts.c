@@ -106,14 +106,14 @@ struct opensauce_script_global
 {
 	char const *name;
 	short type;
-	long initial;
+	int32_t initial;
 };
 
 /* ---------- prototypes */
 
-boolean hs_macro_function_parse(short function_index, long expression_index);
-extern long const hs_function_table_count;
-static void opensauce_script_evaluate(short function_index, long thread_index, boolean initialize);
+boolean hs_macro_function_parse(short function_index, int32_t expression_index);
+extern int32_t const hs_function_table_count;
+static void opensauce_script_evaluate(short function_index, int32_t thread_index, boolean initialize);
 
 /* ---------- globals */
 
@@ -236,7 +236,7 @@ static void opensauce_script_log_once(
 }
 
 static real opensauce_real_argument(
-	long argument)
+	int32_t argument)
 {
 	real value;
 
@@ -244,19 +244,19 @@ static real opensauce_real_argument(
 	return value;
 }
 
-static long opensauce_real_result(
+static int32_t opensauce_real_result(
 	real value)
 {
-	long bits;
+	int32_t bits;
 
 	memcpy(&bits, &value, sizeof(bits));
 	return bits;
 }
 
 static char const *opensauce_string_argument(
-	long argument)
+	int32_t argument)
 {
-	char const *string = argument ? (char const *)xbox_pointer((unsigned long)argument) : NULL;
+	char const *string = argument ? (char const *)xbox_pointer((uint32_t)argument) : NULL;
 
 	return string ? string : "";
 }
@@ -264,7 +264,7 @@ static char const *opensauce_string_argument(
 /* whether a real a script sets is a number (not NaN or infinite: no field
 takes one) */
 static boolean opensauce_real_settable(
-	long argument)
+	int32_t argument)
 {
 	real value = opensauce_real_argument(argument);
 
@@ -305,7 +305,7 @@ static short opensauce_vector_element(
 NULL if it has none of that name. Networked: whether a network game may set
 it */
 static real *opensauce_object_real(
-	long object_index,
+	int32_t object_index,
 	char const *name,
 	char const *subname,
 	boolean *networked,
@@ -412,7 +412,7 @@ static boolean opensauce_unit_integer(
 	struct opensauce_script_function *function,
 	struct unit_datum *unit,
 	char const *name,
-	long *value,
+	int32_t *value,
 	boolean set)
 {
 	char *byte_field = NULL;
@@ -474,7 +474,7 @@ static boolean opensauce_unit_integer(
 		return TRUE;
 	}
 	/* (bytes read unsigned, as OpenSauce reads them) */
-	*value = byte_field ? (long)(unsigned char)*byte_field : (long)*short_field;
+	*value = byte_field ? (int32_t)(unsigned char)*byte_field : (int32_t)*short_field;
 	return TRUE;
 }
 
@@ -547,8 +547,8 @@ static void opensauce_play_bink_movie(
 /* the functions made real: TRUE once the call's value is returned */
 static boolean opensauce_script_data(
 	struct opensauce_script_function *function,
-	long *arguments,
-	long *value)
+	int32_t *arguments,
+	int32_t *value)
 {
 	char const *name = function->definition.name;
 
@@ -559,7 +559,7 @@ static boolean opensauce_script_data(
 		if (arguments[1] != NONE && object_try_and_get(arguments[1]))
 		{
 			real_point3d destination, origin;
-			long reference, object_index;
+			int32_t reference, object_index;
 
 			object_get_origin(arguments[1], &destination);
 			for (object_index = object_list_get_first(arguments[0], &reference); object_index != NONE;
@@ -661,7 +661,7 @@ static boolean opensauce_script_data(
 		}
 		else if (!strcmp(name, "unit_data_get_integer") || !strcmp(name, "unit_data_set_integer"))
 		{
-			long integer = name[10] == 's' ? arguments[2] : 0;
+			int32_t integer = name[10] == 's' ? arguments[2] : 0;
 
 			if (!unit || !opensauce_unit_integer(function, unit, data_name, &integer, name[10] == 's'))
 				integer = NONE;
@@ -714,7 +714,7 @@ static boolean opensauce_script_data(
 		/* the widget the map lists under that name opened, as OpenSauce
 		opens it: on its own, over whatever was open (TRUE if it was) */
 		char const *widget_name = opensauce_string_argument(arguments[0]);
-		long tag_index = opensauce_map_scripted_widget(widget_name);
+		int32_t tag_index = opensauce_map_scripted_widget(widget_name);
 
 		*value = FALSE;
 		if (tag_index != NONE)
@@ -781,8 +781,8 @@ static boolean opensauce_script_data(
 show, said once each */
 static void opensauce_script_missing(
 	struct opensauce_script_function *function,
-	long *arguments,
-	long *value)
+	int32_t *arguments,
+	int32_t *value)
 {
 	char const *name = function->definition.name;
 
@@ -854,13 +854,13 @@ static void opensauce_script_missing(
 
 static void opensauce_script_evaluate(
 	short function_index,
-	long thread_index,
+	int32_t thread_index,
 	boolean initialize)
 {
 	struct opensauce_script_function *function;
-	long index = function_index - hs_function_table_count - stubbs_function_count();
-	long *arguments;
-	long value = 0;
+	int32_t index = function_index - hs_function_table_count - stubbs_function_count();
+	int32_t *arguments;
+	int32_t value = 0;
 
 	if (index < 0 || index >= opensauce_script_function_count())
 	{
@@ -899,14 +899,14 @@ static void opensauce_script_functions_prepare(
 
 /* ---------- public code */
 
-long opensauce_script_function_count(
+int32_t opensauce_script_function_count(
 	void)
 {
-	return opensauce_map_active() ? (long)NUMBEROF(opensauce_script_functions) : 0;
+	return opensauce_map_active() ? (int32_t)NUMBEROF(opensauce_script_functions) : 0;
 }
 
 struct hs_function_definition *opensauce_script_function_get(
-	long index)
+	int32_t index)
 {
 	if (index < 0 || index >= opensauce_script_function_count())
 		return NULL;
@@ -914,10 +914,10 @@ struct hs_function_definition *opensauce_script_function_get(
 	return &opensauce_script_functions[index].definition;
 }
 
-long opensauce_script_function_find(
+int32_t opensauce_script_function_find(
 	char const *name)
 {
-	long index;
+	int32_t index;
 
 	for (index = 0; name && index < opensauce_script_function_count(); index++)
 	{
@@ -959,7 +959,7 @@ char const *opensauce_script_global_name(
 	return index >= 0 && index < opensauce_script_global_count() ? opensauce_script_globals[index].name : "";
 }
 
-long opensauce_script_global_initial(
+int32_t opensauce_script_global_initial(
 	short index)
 {
 	return index >= 0 && index < opensauce_script_global_count() ? opensauce_script_globals[index].initial : 0;

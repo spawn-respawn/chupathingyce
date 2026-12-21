@@ -120,9 +120,9 @@ struct environment_vertex_uncompressed
 struct environment_vertex_compressed
 {
 	real_point3d position;
-	unsigned long normal;
-	unsigned long binormal;
-	unsigned long tangent;
+	uint32_t normal;
+	uint32_t binormal;
+	uint32_t tangent;
 	real_point2d texcoord;
 };
 
@@ -134,7 +134,7 @@ struct environment_lightmap_vertex_uncompressed
 
 struct environment_lightmap_vertex_compressed
 {
-	unsigned long incident_radiosity;
+	uint32_t incident_radiosity;
 	short lightmap_u;
 	short lightmap_v;
 };
@@ -172,7 +172,7 @@ real uncompress_int16_to_real(
 	return ((real)value * 2.0f + 1.0f) * (1.0f / 65535.0f);
 }
 
-long rasterizer_geometry_get_vertex_size(
+int32_t rasterizer_geometry_get_vertex_size(
 	short type)
 {
 	match_assert("c:\\halo\\SOURCE\\rasterizer\\rasterizer_geometry.c", 170, type>=0 && type<NUMBER_OF_RASTERIZER_VERTEX_TYPES);
@@ -182,20 +182,20 @@ long rasterizer_geometry_get_vertex_size(
 
 void rasterizer_geometry_byte_swap_vertices(
 	short type,
-	long count,
+	int32_t count,
 	void *vertices,
-	long buffer_size)
+	int32_t buffer_size)
 {
 	return;
 }
 
 void rasterizer_geometry_uncompress_vertices(
 	short type,
-	long count,
+	int32_t count,
 	void *uncompressed,
-	long uncompressed_size,
+	int32_t uncompressed_size,
 	void *compressed,
-	long compressed_size)
+	int32_t compressed_size)
 {
 	match_assert("c:\\halo\\SOURCE\\rasterizer\\rasterizer_geometry.c", 280, uncompressed);
 	match_assert("c:\\halo\\SOURCE\\rasterizer\\rasterizer_geometry.c", 281, compressed);
@@ -206,7 +206,7 @@ void rasterizer_geometry_uncompress_vertices(
 		{
 			struct environment_vertex_uncompressed *dst= (struct environment_vertex_uncompressed *)uncompressed;
 			struct environment_vertex_compressed const *src= (struct environment_vertex_compressed const *)compressed;
-			long index;
+			int32_t index;
 
 			match_assert("c:\\halo\\SOURCE\\rasterizer\\rasterizer_geometry.c", 287, count*sizeof(struct environment_vertex_uncompressed)==uncompressed_size);
 			match_assert("c:\\halo\\SOURCE\\rasterizer\\rasterizer_geometry.c", 288, count*sizeof(struct environment_vertex_compressed)==compressed_size);
@@ -227,7 +227,7 @@ void rasterizer_geometry_uncompress_vertices(
 		{
 			struct environment_lightmap_vertex_uncompressed *dst= (struct environment_lightmap_vertex_uncompressed *)uncompressed;
 			struct environment_lightmap_vertex_compressed const *src= (struct environment_lightmap_vertex_compressed const *)compressed;
-			long index;
+			int32_t index;
 
 			match_assert("c:\\halo\\SOURCE\\rasterizer\\rasterizer_geometry.c", 307, count*sizeof(struct environment_lightmap_vertex_uncompressed)==uncompressed_size);
 			match_assert("c:\\halo\\SOURCE\\rasterizer\\rasterizer_geometry.c", 308, count*sizeof(struct environment_lightmap_vertex_compressed)==compressed_size);
@@ -246,7 +246,7 @@ void rasterizer_geometry_uncompress_vertices(
 		{
 			struct model_vertex_uncompressed *dst= (struct model_vertex_uncompressed *)uncompressed;
 			struct model_vertex_compressed const *src= (struct model_vertex_compressed const *)compressed;
-			long index;
+			int32_t index;
 
 			match_assert("c:\\halo\\SOURCE\\rasterizer\\rasterizer_geometry.c", 325, count*sizeof(struct model_vertex_uncompressed)==uncompressed_size);
 			match_assert("c:\\halo\\SOURCE\\rasterizer\\rasterizer_geometry.c", 326, count*sizeof(struct model_vertex_compressed)==compressed_size);
@@ -392,14 +392,14 @@ short compress_real_to_int16_clamp(
 	return (short)fast_ftol(z);
 }
 
-unsigned long compress_real_vector3d_to_int32(
+uint32_t compress_real_vector3d_to_int32(
 	real_vector3d const *v)
 {
-	long i, j, k;
+	int32_t i, j, k;
 	real_vector3d v2;
 
 	match_assert("c:\\halo\\SOURCE\\rasterizer\\rasterizer_geometry.c", 69, v);
-	match_vassert("c:\\halo\\SOURCE\\rasterizer\\rasterizer_geometry.c", 78, v->i>=-1.0f && v->i<=1.0f && v->j>=-1.0f && v->j<=1.0f && v->k>=-1.0f && v->k<=1.0f, csprintf(temporary, "invalid vector= [%f %f %f] 0x%x%x%x", v->i, v->j, v->k, *((long *)&v->i), *((long *)&v->j), *((long *)&v->k)));
+	match_vassert("c:\\halo\\SOURCE\\rasterizer\\rasterizer_geometry.c", 78, v->i>=-1.0f && v->i<=1.0f && v->j>=-1.0f && v->j<=1.0f && v->k>=-1.0f && v->k<=1.0f, csprintf(temporary, "invalid vector= [%f %f %f] 0x%x%x%x", v->i, v->j, v->k, *((int32_t *)&v->i), *((int32_t *)&v->j), *((int32_t *)&v->k)));
 
 	i = fast_ftol((real)floor(v->i * 1023.5f)) & 0x7ff;
 	j = fast_ftol((real)floor(v->j * 1023.5f)) & 0x7ff;
@@ -414,10 +414,10 @@ unsigned long compress_real_vector3d_to_int32(
 	return ((k << 11) | j) << 11 | i;
 }
 
-unsigned long compress_real_vector3d_to_int32_clamp(
+uint32_t compress_real_vector3d_to_int32_clamp(
 	real_vector3d const *v)
 {
-	long i, j, k;
+	int32_t i, j, k;
 	real_vector3d v2;
 
 	match_assert("c:\\halo\\SOURCE\\rasterizer\\rasterizer_geometry.c", 104, v);
@@ -437,11 +437,11 @@ unsigned long compress_real_vector3d_to_int32_clamp(
 
 void rasterizer_geometry_compress_vertices(
 	short type,
-	long count,
+	int32_t count,
 	void *compressed,
-	long compressed_size,
+	int32_t compressed_size,
 	void *uncompressed,
-	long uncompressed_size)
+	int32_t uncompressed_size)
 {
 	match_assert("c:\\halo\\SOURCE\\rasterizer\\rasterizer_geometry.c", 194, uncompressed);
 	match_assert("c:\\halo\\SOURCE\\rasterizer\\rasterizer_geometry.c", 195, compressed);
@@ -452,7 +452,7 @@ void rasterizer_geometry_compress_vertices(
 		{
 			struct environment_vertex_compressed *dst= (struct environment_vertex_compressed *)compressed;
 			struct environment_vertex_uncompressed const *src= (struct environment_vertex_uncompressed const *)uncompressed;
-			long index;
+			int32_t index;
 
 			match_assert("c:\\halo\\SOURCE\\rasterizer\\rasterizer_geometry.c", 201, count*sizeof(struct environment_vertex_uncompressed)==uncompressed_size);
 			match_assert("c:\\halo\\SOURCE\\rasterizer\\rasterizer_geometry.c", 202, count*sizeof(struct environment_vertex_compressed)==compressed_size);
@@ -473,7 +473,7 @@ void rasterizer_geometry_compress_vertices(
 		{
 			struct environment_lightmap_vertex_compressed *dst= (struct environment_lightmap_vertex_compressed *)compressed;
 			struct environment_lightmap_vertex_uncompressed const *src= (struct environment_lightmap_vertex_uncompressed const *)uncompressed;
-			long index;
+			int32_t index;
 
 			match_assert("c:\\halo\\SOURCE\\rasterizer\\rasterizer_geometry.c", 221, count*sizeof(struct environment_lightmap_vertex_uncompressed)==uncompressed_size);
 			match_assert("c:\\halo\\SOURCE\\rasterizer\\rasterizer_geometry.c", 222, count*sizeof(struct environment_lightmap_vertex_compressed)==compressed_size);
@@ -492,7 +492,7 @@ void rasterizer_geometry_compress_vertices(
 		{
 			struct model_vertex_compressed *dst= (struct model_vertex_compressed *)compressed;
 			struct model_vertex_uncompressed const *src= (struct model_vertex_uncompressed const *)uncompressed;
-			long index;
+			int32_t index;
 
 			match_assert("c:\\halo\\SOURCE\\rasterizer\\rasterizer_geometry.c", 239, count*sizeof(struct model_vertex_uncompressed)==uncompressed_size);
 			match_assert("c:\\halo\\SOURCE\\rasterizer\\rasterizer_geometry.c", 240, count*sizeof(struct model_vertex_compressed)==compressed_size);
@@ -524,17 +524,17 @@ void rasterizer_geometry_compress_vertices(
 /* ---------- private code */
 
 real_vector3d uncompress_int32_to_real_vector3d(
-	unsigned long compressed)
+	uint32_t compressed)
 {
 	real_vector3d v;
-	real value = (real)(long)(compressed<<21);
+	real value = (real)(int32_t)(compressed<<21);
 
 	v.i = (value * (1.0f/1048576.0f) + 1.0f) * (1.0f/2047.0f);
 	compressed >>= 11;
-	value = (real)(long)(compressed<<21);
+	value = (real)(int32_t)(compressed<<21);
 	v.j = (value * (1.0f/1048576.0f) + 1.0f) * (1.0f/2047.0f);
 	compressed >>= 11;
-	value = (real)(long)(compressed<<22);
+	value = (real)(int32_t)(compressed<<22);
 	v.k = (value * (1.0f/2097152.0f) + 1.0f) * (1.0f/1023.0f);
 
 	return v;

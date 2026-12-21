@@ -28,14 +28,14 @@ STUBS = r'''
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
-typedef unsigned long DWORD;
+typedef uint32_t DWORD;
 typedef int BOOL;
 typedef DWORD D3DCOLOR;
 #define TRUE 1
 #define FALSE 0
 typedef struct { unsigned short idx; } bgfx_texture_handle_t;
 struct xgpu_texture_description {
-    DWORD format; unsigned long width, height, depth, levels;
+    DWORD format; uint32_t width, height, depth, levels;
     BOOL compressed, linear, cube_map, hires, hires_coverage, hires_point_threshold;
 };
 static struct { BOOL ready; } bg = { TRUE };
@@ -44,16 +44,16 @@ static BOOL refuse_upload;
 static unsigned short next_handle = 1;
 static DWORD mcc_headers[3][5];
 static unsigned char pixels[64];
-static unsigned long bg_palette_hash(const D3DCOLOR *palette) { return palette ? (unsigned long)palette[0] | 1 : 0; }
+static uint32_t bg_palette_hash(const D3DCOLOR *palette) { return palette ? (uint32_t)palette[0] | 1 : 0; }
 static int config_boolean(const char *name) { (void)name; return high_res_hud; }
-static unsigned int hud_hires_override_texture(long asset, unsigned long *levels) {
+static unsigned int hud_hires_override_texture(int32_t asset, uint32_t *levels) {
     *levels = 1; return asset == 7 ? (hud_textures++, 99u) : 0u;
 }
 static void xgpu_mcc_texture_failed(struct xgpu_texture_description const *d, char const *reason) {
     (void)d; (void)reason; failures++;
 }
 static BOOL xgpu_mcc_texture_source(const DWORD *resource, struct xgpu_texture_description *d,
-    const void **out, unsigned long *bytes, long *hud_asset) {
+    const void **out, uint32_t *bytes, int32_t *hud_asset) {
     int index;
     for (index = 0; index < 3; index++) {
         if (resource != mcc_headers[index]) continue;
@@ -83,7 +83,7 @@ int main(void)
     struct xgpu_texture_description d;
     bgfx_texture_handle_t handle, first;
     BOOL mipmapped;
-    long override;
+    int32_t override;
     DWORD stock[5] = {0};
     D3DCOLOR red[256] = {0xff0000}, blue[256] = {0x0000ff};
 
@@ -172,7 +172,7 @@ def test_bgfx_binds_mcc_textures_before_the_xbox_path():
 
 def test_bridge_logs_textures_not_drawn_and_skips_gl_warmup_under_bgfx():
     bridge = read(BRIDGE)
-    assert "mcc textures: %lu textures of this map were not drawn" in function(bridge, "mcc_texture_bridge_dispose")
+    assert "mcc textures: %u textures of this map were not drawn" in function(bridge, "mcc_texture_bridge_dispose")
     assert "xgpu_mcc_texture_failed(" in function(bridge, "xgpu_mcc_texture_get")
     assert "if (xgpu_bgfx) return 0;" in function(bridge, "mcc_texture_bridge_prepare")
     assert '"display.mcc_texture_prepare_mb"' in read("port/linux/src/port_config.c")

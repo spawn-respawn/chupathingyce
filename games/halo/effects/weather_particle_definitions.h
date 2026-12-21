@@ -28,8 +28,8 @@ enum
 
 struct weather_particle_system_definition
 {
-	unsigned long flags;
-	long unused[8];
+	uint32_t flags;
+	int32_t unused[8];
 	struct tag_block particle_types;
 };
 

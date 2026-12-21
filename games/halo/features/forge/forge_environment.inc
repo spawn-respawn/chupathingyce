@@ -53,7 +53,7 @@ static unsigned short const forge_fog_ends[] = { 20, 40, 60, 100, 160, 250, 400,
 density percent, start and end in world units) */
 static struct
 {
-	long sky_tag_index;
+	int32_t sky_tag_index;
 	boolean fog;
 	unsigned char color[3];
 	unsigned char density;
@@ -68,10 +68,10 @@ static struct
 /* the map's skies: the scenario's first, then the other sky tags loaded;
 how many (at most FORGE_ENVIRONMENT_MOST_SKIES) */
 static short forge_environment_skies(
-	long *skies)
+	int32_t *skies)
 {
 	struct tag_iterator iterator;
-	long tag_index;
+	int32_t tag_index;
 	short count = 0;
 	short index;
 
@@ -89,7 +89,7 @@ static short forge_environment_skies(
 	{
 		if (skies[index] == scenario_get_sky_definition_index(0))
 		{
-			long first = skies[0];
+			int32_t first = skies[0];
 
 			skies[0] = skies[index];
 			skies[index] = first;
@@ -169,7 +169,7 @@ static void forge_environment_from_layout(
 			continue;
 		if ((params[FORGE_FILE_ENVIRONMENT_PARAM_SETS] & FORGE_FILE_ENVIRONMENT_SKY) && record->path_index < layout->path_count)
 		{
-			long tag_index = tag_loaded(SKY_DEFINITION_TAG, layout->paths[record->path_index].path);
+			int32_t tag_index = tag_loaded(SKY_DEFINITION_TAG, layout->paths[record->path_index].path);
 
 			forge_environment.sky_tag_index = tag_index != NONE && tag_get_group_tag(tag_index) == SKY_DEFINITION_TAG ?
 				tag_index : NONE;
@@ -261,7 +261,7 @@ static short forge_environment_capture(
 value */
 static short forge_environment_choice(
 	short count,
-	long value,
+	int32_t value,
 	unsigned char const *bytes,
 	unsigned short const *shorts)
 {
@@ -269,7 +269,7 @@ static short forge_environment_choice(
 
 	for (index = 0; index < count - 1; index++)
 	{
-		if ((bytes ? (long)bytes[index] : (long)shorts[index]) >= value)
+		if ((bytes ? (int32_t)bytes[index] : (int32_t)shorts[index]) >= value)
 			break;
 	}
 	return index;
@@ -288,7 +288,7 @@ static void forge_environment_step(
 	{
 	case _forge_environment_sky:
 	{
-		long skies[FORGE_ENVIRONMENT_MOST_SKIES];
+		int32_t skies[FORGE_ENVIRONMENT_MOST_SKIES];
 		short sky_count = forge_environment_skies(skies);
 
 		/* (the map's own, then each other sky) */
@@ -365,8 +365,8 @@ static boolean forge_environment_active(
 	return forge_globals.game_active && !forge_globals.round_resetting;
 }
 
-long forge_sky_definition_index(
-	long definition_index)
+int32_t forge_sky_definition_index(
+	int32_t definition_index)
 {
 	if (definition_index == NONE || forge_environment.sky_tag_index == NONE || !forge_environment_active())
 		return definition_index;

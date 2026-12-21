@@ -150,6 +150,7 @@ def test_consoles_leave_the_mouse_out():
 
 
 PRELUDE = """
+#include <stdint.h>
 #include <ctype.h>
 #include <stdio.h>
 #include <string.h>
@@ -167,7 +168,7 @@ int main(void)
 		{ "d:\\debug.txt", "" },
 		{ "d:\\camera.txt.bak", "" },
 	};
-	unsigned long index;
+	uint32_t index;
 
 	for (index = 0; index < sizeof(cases) / sizeof(*cases); index++)
 	{

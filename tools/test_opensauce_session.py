@@ -2,7 +2,7 @@
 the real wiring: games/halo/compatibility/opensauce_session.c (the session, from the
 network game's server or client), games/halo/compatibility/opensauce_maps.c (the
 refusal) and games/halo/multiplayer/native/network_rules.c (which hosts are on the LAN),
-compiled together through the 64-bit builds' rewrite of long. What stands in
+compiled together directly. What stands in
 is what the menus and internet play hold: the game's server and client, the
 hosted game's p2p_set_hosting_allowed (as System Link's Create Game, Online
 Games' and online co-op's set it), the joined host's address as the game's
@@ -35,7 +35,7 @@ from pathlib import Path
 
 import pytest
 
-from test_ce_resource_maps import STUB_CSERIES, STUB_WINDOWS, rewrite
+from test_ce_resource_maps import STUB_CSERIES, STUB_WINDOWS, copy_source
 from test_opensauce_maps import STUB_ERRORS, STUB_PACKS, UPGRADES
 
 ROOT = Path(__file__).resolve().parent.parent
@@ -82,7 +82,7 @@ HARNESS = r"""#include <arpa/inet.h>
 
 static int server, client;
 /* (the host joined, in the network's byte order, as a socket holds it) */
-static unsigned long joined_host;
+static uint32_t joined_host;
 
 struct network_game_server *global_network_game_server_get(void)
 {
@@ -108,7 +108,7 @@ void network_game_client_get_remote_server_address(struct network_game_client *g
 /* ---------- internet play (p2p.c's, in the network's byte order) */
 
 static int hosting_lan_only;
-static unsigned long peer_virtual, peer_public;
+static uint32_t peer_virtual, peer_public;
 
 void p2p_set_hosting_allowed(int allowed)
 {
@@ -120,7 +120,7 @@ int p2p_hosting_internet(void)
 	return !hosting_lan_only;
 }
 
-unsigned long p2p_peer_public_address(unsigned long game_address)
+uint32_t p2p_peer_public_address(uint32_t game_address)
 {
 	/* (100.64.0.0/10, a peer's virtual address) */
 	if ((ntohl((uint32_t)game_address) & 0xFFC00000u) != 0x64400000u)
@@ -151,16 +151,16 @@ OpenSauce flags and scenario type (none: no file) */
 static int file_present;
 static unsigned char file_header[0x800];
 
-short map_family_parse(char const *map, char *file, long size)
+short map_family_parse(char const *map, char *file, int32_t size)
 {
 	char const *at = strchr(map, '@');
 
 	if (file && size > 0)
-		snprintf(file, (size_t)size, "%.*s", (int)(at ? at - map : (long)strlen(map)), map);
+		snprintf(file, (size_t)size, "%.*s", (int)(at ? at - map : (int32_t)strlen(map)), map);
 	return at && !_stricmp(at, "@ce") ? _map_family_custom_edition : at ? _map_family_pack : _map_family_xbox;
 }
 
-boolean map_family_find(short family, char const *file, char *path, long size)
+boolean map_family_find(short family, char const *file, char *path, int32_t size)
 {
 	if (family != _map_family_custom_edition || !file_present)
 		return FALSE;
@@ -183,12 +183,12 @@ static void file_set(unsigned short flags, int type)
 
 /* ---------- the rest opensauce_maps.c and opensauce_session.c call */
 
-HANDLE CreateFileA(char const *path, unsigned long access, unsigned long share, void *security, unsigned long how,
-	unsigned long flags, void *template_file)
+HANDLE CreateFileA(char const *path, uint32_t access, uint32_t share, void *security, uint32_t how,
+	uint32_t flags, void *template_file)
 {
 	return file_present && strstr(path, "maps_os") ? (HANDLE)file_header : INVALID_HANDLE_VALUE;
 }
-int ReadFile(HANDLE file, void *buffer, unsigned long size, unsigned long *count, void *overlapped)
+int ReadFile(HANDLE file, void *buffer, uint32_t size, uint32_t *count, void *overlapped)
 {
 	(void)overlapped;
 	if (file != (HANDLE)file_header || size > sizeof(file_header))
@@ -224,7 +224,7 @@ void opensauce_survey_log(char const *format, ...)
 	va_end(arguments);
 }
 
-static unsigned long address_of(char const *text)
+static uint32_t address_of(char const *text)
 {
 	struct in_addr address;
 
@@ -379,19 +379,19 @@ def session(tmp_path_factory):
     for name, text in written.items():
         (stubs / name).parent.mkdir(parents=True, exist_ok=True)
         (stubs / name).write_text(text)
-        rewrite(stubs / name, work / name)
+        copy_source(stubs / name, work / name)
     for header in ("opensauce.h", "opensauce_maps.h", "opensauce_mod_sets.h", "opensauce_survey.h", "spv3_mode.h"):
-        rewrite(ROOT / "port/linux/include" / header, work / header)
-    rewrite(ROOT / "games/halo/multiplayer/bungie_net/network/transport.h", work / "bungie_net/network/transport.h")
-    rewrite(ROOT / "source/memory/byte_swapping.h", work / "memory/byte_swapping.h")
-    rewrite(ROOT / "games/halo/multiplayer/native/network_rules.h", work / "network_rules.h")
-    rewrite(ROOT / "port/linux/include/halo_map_families.h", work / "halo_map_families.h")
+        copy_source(ROOT / "port/linux/include" / header, work / header)
+    copy_source(ROOT / "games/halo/multiplayer/bungie_net/network/transport.h", work / "bungie_net/network/transport.h")
+    copy_source(ROOT / "source/memory/byte_swapping.h", work / "memory/byte_swapping.h")
+    copy_source(ROOT / "games/halo/multiplayer/native/network_rules.h", work / "network_rules.h")
+    copy_source(ROOT / "port/linux/include/halo_map_families.h", work / "halo_map_families.h")
     session_source = Path("games/halo/compatibility/opensauce_session.c")
     for path in ("port/linux/src/p2p.h", "src/p2p.h"):
-        rewrite(ROOT / "port/linux/src/p2p.h", work / path)
-    rewrite(ROOT / session_source, work / session_source)
-    rewrite(ROOT / "games/halo/compatibility/opensauce_maps.c", work / "opensauce_maps.c")
-    rewrite(ROOT / "games/halo/compatibility/opensauce_mod_sets.c", work / "opensauce_mod_sets.c")
+        copy_source(ROOT / "port/linux/src/p2p.h", work / path)
+    copy_source(ROOT / session_source, work / session_source)
+    copy_source(ROOT / "games/halo/compatibility/opensauce_maps.c", work / "opensauce_maps.c")
+    copy_source(ROOT / "games/halo/compatibility/opensauce_mod_sets.c", work / "opensauce_mod_sets.c")
     binary = work / "session"
     command = [cc, "-std=gnu99", "-Wall", "-Werror", "-Wno-unused-function", "-Wno-format",
                "-Wno-unused-parameter", "-DHALO_CUSTOM_EDITION", "-DHALO_MAP_LIST", "-DHALO_64BIT",

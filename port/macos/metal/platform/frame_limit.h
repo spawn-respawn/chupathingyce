@@ -10,7 +10,7 @@
 #include <stdint.h>
 
 /* the time between frames, in nanoseconds, or 0 for no limit */
-static inline uint64_t metal_frame_interval_ns(int vsync, long max_fps, float refresh_hz)
+static inline uint64_t metal_frame_interval_ns(int vsync, int32_t max_fps, float refresh_hz)
 {
     float rate;
 

@@ -74,25 +74,25 @@ game_statistics_stop(
 }
 
 void game_statistics_record_damage(
-	long object_index,
+	int32_t object_index,
 	real damage,
-	long owner_player_index,
-	long owner_object_index,
+	int32_t owner_player_index,
+	int32_t owner_object_index,
 	short owner_team_index)
 {
 	return;
 }
 
 void game_statistics_record_kill(
-	long dead_unit_index,
-	long killing_player_index,
-	long killing_object_index,
+	int32_t dead_unit_index,
+	int32_t killing_player_index,
+	int32_t killing_object_index,
 	short killing_team_index)
 {
 	if (game_statistics_active)
 	{
-		long dead_player_index = player_index_from_unit_index(dead_unit_index);
-		long statistic_index;
+		int32_t dead_player_index = player_index_from_unit_index(dead_unit_index);
+		int32_t statistic_index;
 
 		/* port: a unit keeps its attackers' player indices, and a player who
 		has left the game since has no player (a NULL from player_get) */
@@ -109,10 +109,10 @@ void game_statistics_record_kill(
 		if (statistic_index != NONE)
 		{
 			struct player_datum *dead_player = player_get(dead_player_index);
-			long dead_team_index = dead_player->team_index;
+			int32_t dead_team_index = dead_player->team_index;
 			boolean friendly_fire;
-			long assist_time;
-			long recent_kill_time;
+			int32_t assist_time;
+			int32_t recent_kill_time;
 			struct unit_datum *dead_unit;
 			struct unit_attacker *attackers;
 			struct unit_attacker *attacker;
@@ -120,7 +120,7 @@ void game_statistics_record_kill(
 			short best_attacker_index;
 			real best_damage;
 			short attacker_index;
-			long credited_player_index;
+			int32_t credited_player_index;
 			real assist_damage;
 			boolean credited_friendly_fire;
 
@@ -153,7 +153,7 @@ void game_statistics_record_kill(
 
 				if ((killer_attacker_index == attacker_index ||
 					(friendly_fire && game_team_is_enemy(dead_team_index, (short)attacker->player_index))) &&
-					attacker->game_time_stamp > (unsigned long)recent_kill_time &&
+					attacker->game_time_stamp > (uint32_t)recent_kill_time &&
 					attacker->damage_inflicted > best_damage)
 				{
 					best_attacker_index = attacker_index;

@@ -32,9 +32,9 @@ struct model_vertex_uncompressed
 struct model_vertex_compressed
 {
 	real_point3d position;
-	unsigned long normal;
-	unsigned long binormal;
-	unsigned long tangent;
+	uint32_t normal;
+	uint32_t binormal;
+	uint32_t tangent;
 	point2d texcoord;
 	byte nodes[2];
 	short node_weight;
@@ -50,7 +50,7 @@ struct render_model_effect
 #endif
 	real intensity;
 	real parameter;
-	long source_object_index;
+	int32_t source_object_index;
 #ifdef HALO_64BIT
 	/* (the names the units that kept their own copy used) */
 	union { real_point3d source_object_centroid; real_point3d centroid; };
@@ -69,8 +69,8 @@ struct render_model_effect
 
 struct rasterizer_model_begin_parameters
 {
-	unsigned long geometry_flags;
-	long unique_identifier;
+	uint32_t geometry_flags;
+	int32_t unique_identifier;
 	struct render_skinning skinning;
 	struct render_lighting lighting;
 	struct render_animation animation;

@@ -155,8 +155,7 @@ def test_bsp_vertices_repaired_for_the_engine_compressor(tmp_path):
         pytest.skip("clang on a POSIX host required")
     geometry = GEOMETRY.read_text()
     rasterizer = RASTERIZER.read_text()
-    # the compressor's shifts are for the 32-bit long it was written for
-    units = [re.sub(r"\blong\b", "int32_t", function(rasterizer, name)).replace("unsigned int32_t", "uint32_t")
+    units = [function(rasterizer, name)
              for name in ("uncompress_int32_to_real_vector3d", "compress_real_vector3d_to_int32_clamp")]
     units += [function(geometry, name) for name in ("mg_direction", "mg_perpendicular", "mg_bsp_vertices")]
     source = tmp_path / "test.c"
@@ -176,7 +175,7 @@ def test_bsp_material_repairs_before_compressing():
     # the old all-or-nothing range check no longer guards BSP vertices
     assert "mg_float_vertices" not in body
     # the refusal names its reason in debug.txt
-    assert re.search(r'error\(_error_silent,"MCC geometry: BSP vertex %lu', body)
+    assert re.search(r'error\(_error_silent,"MCC geometry: BSP vertex %u', body)
 
 
 def test_failed_mcc_load_returns_to_the_menus():

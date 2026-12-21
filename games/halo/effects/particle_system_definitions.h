@@ -129,9 +129,9 @@ struct particle_system_type_state
 	real duration_upper_bound;
 	real transition_time_lower_bound;
 	real transition_time_upper_bound;
-	unsigned long flags;
+	uint32_t flags;
 	struct particle_system_type_state_interpolated_variables variables;
-	long unused5C[21];
+	int32_t unused5C[21];
 	short particle_creation_physics;
 	short particle_update_physics;
 	struct tag_block physics_constants;
@@ -147,7 +147,7 @@ struct particle_system_type_particle_state
 	struct tag_reference bitmaps;
 	short sequence_index;
 	word pad42;
-	long unused44;
+	int32_t unused44;
 	real scale_lower_bound;
 	real scale_upper_bound;
 	real animation_rate_lower_bound;
@@ -173,7 +173,7 @@ struct old_particle_system_type
 struct particle_system_type
 {
 	char name[32];
-	unsigned long flags;
+	uint32_t flags;
 	short initial_particle_count;
 	word pad26;
 	short complex_sprite_render_mode;
@@ -182,7 +182,7 @@ struct particle_system_type
 	byte reserved30[0x24];
 	short initial_particle_creation_physics;
 	word pad56;
-	unsigned long physics_flags;
+	uint32_t physics_flags;
 	struct tag_block physics_constants;
 	struct tag_block type_states;
 	struct tag_block particle_states;
@@ -194,7 +194,7 @@ struct particle_system_definition
 	struct tag_reference system_update_point_physics;
 	short system_update_physics;
 	word pad4A;
-	unsigned long physics_flags;
+	uint32_t physics_flags;
 	struct tag_block physics_constants;
 	struct tag_block types;
 };

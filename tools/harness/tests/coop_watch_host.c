@@ -26,7 +26,7 @@ static boolean distributed_axes_make_valid(real_vector3d *f,real_vector3d *u){(v
 static void observer_up_from_forward(real_vector3d const *f,real_vector3d *u){(void)f;(void)u;}
 static boolean valid_real_vector3d_axes2(real_vector3d const *f,real_vector3d const *u){(void)f;(void)u;return TRUE;}
 /* a wall across the line at wall_t of the way from the host's eyes (none past 1) */
-static boolean collision_test_vector(unsigned long flags,real_point3d const *p,real_vector3d const *v,long ignore,struct collision_result *c)
+static boolean collision_test_vector(uint32_t flags,real_point3d const *p,real_vector3d const *v,int32_t ignore,struct collision_result *c)
 {
 	(void)p;(void)v;(void)ignore;
 	CHECK(TEST_FLAG(flags,_collision_test_structure_bit),"the camera must stop at the level's walls");

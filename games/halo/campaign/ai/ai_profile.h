@@ -59,7 +59,7 @@ struct ai_meter
 	short accumulator;
 	short current_value;
 	real average;
-	long history_sum;
+	int32_t history_sum;
 	short history_next_index;
 	short history_count;
 	short history[AI_METER_HISTORY_TICKS];

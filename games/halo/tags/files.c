@@ -43,13 +43,13 @@ struct file_reference *file_reference_create(
 	return reference;
 }
 
-long find_files(
-	unsigned long flags,
+int32_t find_files(
+	uint32_t flags,
 	const struct file_reference *directory,
-	long maximum_count,
+	int32_t maximum_count,
 	struct file_reference *references)
 {
-	long file_count = 0;
+	int32_t file_count = 0;
 
 	match_assert("c:\\halo\\SOURCE\\tag_files\\files.c", 257, maximum_count>0);
 	match_assert("c:\\halo\\SOURCE\\tag_files\\files.c", 258, references);
@@ -69,13 +69,13 @@ long find_files(
 
 void *file_read_into_memory(
 	struct file_reference *reference,
-	unsigned long *size)
+	uint32_t *size)
 {
 	void *buffer = NULL;
 
 	if (file_open(reference, FLAG(_permission_read_bit)))
 	{
-		unsigned long eof = file_get_eof(reference);
+		uint32_t eof = file_get_eof(reference);
 		*size = eof;
 		buffer = match_malloc("c:\\halo\\SOURCE\\tag_files\\files.c", 280, eof);
 
@@ -177,7 +177,7 @@ short file_reference_get_location(
 
 char *file_reference_get_name(
 	const struct file_reference *reference,
-	unsigned long flags,
+	uint32_t flags,
 	char *name)
 {
 	struct file_reference_info *info = file_reference_get_info((struct file_reference *)reference);
@@ -294,12 +294,12 @@ void directory_create_or_delete_contents(
 boolean datastore_read(
 	const char *file_name,
 	const char *field_name,
-	long length,
+	int32_t length,
 	void *data)
 {
 	struct file_reference file_ref;
 	boolean success = FALSE;
-	unsigned long datastore_size = 0;
+	uint32_t datastore_size = 0;
 	struct datastore *datastore;
 
 	struct file_reference_info *info = (struct file_reference_info *)&file_ref;
@@ -319,7 +319,7 @@ boolean datastore_read(
 
 	if (file_exists(&file_ref))
 	{
-		long entry_index;
+		int32_t entry_index;
 
 		datastore = file_read_into_memory(&file_ref, &datastore_size);
 
@@ -362,12 +362,12 @@ boolean datastore_read(
 boolean datastore_write(
 	const char *file_name,
 	const char *field_name,
-	long length,
+	int32_t length,
 	const void *data)
 {
 	struct file_reference file_ref;
 	boolean success = FALSE;
-	unsigned long datastore_size = 0;
+	uint32_t datastore_size = 0;
 	struct datastore *datastore;
 	struct file_reference_info *info = (struct file_reference_info *)&file_ref;
 
@@ -417,7 +417,7 @@ boolean datastore_write(
 
 	if (datastore)
 	{
-		long entry_index;
+		int32_t entry_index;
 
 		for (entry_index = 0; entry_index < NUMBER_OF_DATASTORE_ENTRIES; entry_index++)
 		{

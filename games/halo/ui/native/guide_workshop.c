@@ -76,7 +76,7 @@ boolean main_menu_is_active(void);
 boolean game_map_loaded(void);
 void *global_network_game_server_get(void);
 void platform_text_field(int typing);
-unsigned long system_milliseconds(void);
+uint32_t system_milliseconds(void);
 int platform_clipboard_get(char *text, int size);
 int config_write_boolean(char const *name, int value);
 void platform_log(char const *format, ...);
@@ -219,13 +219,13 @@ static struct
 	code was shown (a failure after it: expired, made again), how often,
 	and the item whose GET asked for it (fetched once linked) */
 	boolean link_modal;
-	unsigned long link_done_time;
+	uint32_t link_done_time;
 	boolean link_shown_code, link_scanned, link_refreshing;
 	short link_refreshes;
 	char get_after_link[WORKSHOP_BROWSER_ID_SIZE];
 	/* PLAY couldn't open its screen: the item and when */
 	char play_failed_id[WORKSHOP_BROWSER_ID_SIZE];
-	unsigned long play_failed_time;
+	uint32_t play_failed_time;
 	/* the chosen item's description as plain text, whose it is, and
 	whether it is the whole of it (workshop_browser_description's) */
 	char plain_id[WORKSHOP_BROWSER_ID_SIZE];
@@ -234,7 +234,7 @@ static struct
 	/* SEARCH's text box: typing into it (enter keeps, escape drops) */
 	boolean searching;
 	char search[64];
-	unsigned long debug_search_time;
+	uint32_t debug_search_time;
 	/* a controller's search: the game's on-screen keyboard (as the map
 	choosers' Search has it), the Guide closed under it and opened again
 	on WORKSHOP once it is done */
@@ -250,7 +250,7 @@ static struct
 	/* a line too long for its box, focused: read left to right from when
 	it took the focus (guide_layout_marquee) */
 	int marquee_key;
-	unsigned long marquee_time, marquee_drawn;
+	uint32_t marquee_time, marquee_drawn;
 	/* the list's and the description's scroll bars, as last drawn, for the
 	mouse (guide_layout_scroll_bar_pointer) */
 	struct guide_scroll_bar list_bar, description_bar;
@@ -714,7 +714,7 @@ times), the item asked for once linked, the window closed a moment after */
 static void link_follow(void)
 {
 	int link = steam_link_poll(NULL, 0, NULL, 0);
-	unsigned long now = system_milliseconds();
+	uint32_t now = system_milliseconds();
 
 	workshop_browser_link_follow();
 	if (link == STEAM_LINK_WAITING)
@@ -930,7 +930,7 @@ fit (the same marquee for every focused line: key tells them apart) */
 static void text_line_focused(int kind, float x, float y, float width, int align, char const *text, int key)
 {
 	char shown[GUIDE_LAYOUT_LINE_SIZE];
-	unsigned long now = system_milliseconds();
+	uint32_t now = system_milliseconds();
 
 	if (key != workshop_view.marquee_key || now - workshop_view.marquee_drawn > MARQUEE_GAP)
 	{
@@ -1128,11 +1128,11 @@ static boolean play(struct workshop_browser_item const *item)
 after the main menu or a game is up, for tests */
 static void debug_play(void)
 {
-	static unsigned long since;
+	static uint32_t since;
 	static boolean done, opened;
 	char const *setting = config_string("debug.workshop_play");
 	char id[WORKSHOP_BROWSER_ID_SIZE];
-	unsigned long wait = 4000;
+	uint32_t wait = 4000;
 	char const *colon;
 	int index;
 
@@ -1154,7 +1154,7 @@ static void debug_play(void)
 	if (colon)
 	{
 		id[colon - setting < (int)sizeof(id) ? colon - setting : (int)sizeof(id) - 1] = 0;
-		wait = (unsigned long)(atof(colon + 1) * 1000);
+		wait = (uint32_t)(atof(colon + 1) * 1000);
 	}
 	if (system_milliseconds() - since < wait)
 		return;
@@ -1941,14 +1941,14 @@ static void description_render(struct workshop_browser_item const *item, struct 
 	static char wrapped[DESCRIPTION_MAXIMUM_LINES][GUIDE_LAYOUT_LINE_SIZE];
 	/* (wrapped again only when the words, the width or the font's measure
 	change: a whole description is thousands of measures) */
-	static unsigned long wrapped_hash;
+	static uint32_t wrapped_hash;
 	static float wrapped_width = -1.0f, wrapped_probe = -1.0f;
 	static int wrapped_count;
 	struct guide_rect track, thumb;
 	int count, index;
 	float y = box.y, width = box.width - DESCRIPTION_BAR_ROOM;
 	char const *text;
-	unsigned long hash = 5381;
+	uint32_t hash = 5381;
 	float probe = measure_font((void *)(intptr_t)UI_FONT_MENU, DESCRIPTION_SIZE, "Halo");
 
 	if (strcmp(workshop_view.description_id, item->id))

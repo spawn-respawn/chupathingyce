@@ -6,6 +6,7 @@ header included in hcex build.
 
 #ifndef __SOUND_IMPORT_H
 #define __SOUND_IMPORT_H
+#include <stdint.h>
 #pragma once
 
 /* ---------- constants */
@@ -17,7 +18,7 @@ header included in hcex build.
 struct file_reference;
 struct sound_file_info
 {
-	long samples_per_second;
+	int32_t samples_per_second;
 	short channel_count;
 	short block_alignment;
 	short significant_bits_per_sample;
@@ -33,7 +34,7 @@ boolean sound_file_info_get(struct sound_file_info *info, struct file_reference 
 boolean sound_raw_sample_data_get(
 	struct file_reference const *file,
 	struct sound_file_info const *info,
-	long *size,
+	int32_t *size,
 	void *data);
 
 #endif // __SOUND_IMPORT_H

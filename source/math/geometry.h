@@ -6,6 +6,7 @@ header included in hcex build.
 
 #ifndef __GEOMETRY_H
 #define __GEOMETRY_H
+#include <stdint.h>
 #pragma once
 
 /* ---------- constants */
@@ -30,25 +31,25 @@ struct vertex3d
 {
 	boolean extant;
 	short point_index;
-	long edge_index;
-	long user_data;
+	int32_t edge_index;
+	int32_t user_data;
 };
 
 struct edge3d
 {
 	boolean extant;
-	long vertex_indices[2];
-	long edge_indices[2];
-	long surface_indices[2];
-	long user_data;
+	int32_t vertex_indices[2];
+	int32_t edge_indices[2];
+	int32_t surface_indices[2];
+	int32_t user_data;
 };
 
 struct surface3d
 {
 	boolean extant;
 	real_plane3d plane;
-	long edge_index;
-	long user_data;
+	int32_t edge_index;
+	int32_t user_data;
 };
 
 /* ---------- prototypes/GEOMETRY.C */
@@ -117,7 +118,7 @@ short convex_polygon2d_clip_to_plane(
 	real_plane2d const *plane,
 	short maximum_count,
 	real_point2d *result,
-	unsigned long *clip_flags,
+	uint32_t *clip_flags,
 	boolean *clipped,
 	real epsilon);
 short convex_polygon3d_clip_to_plane(

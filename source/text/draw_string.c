@@ -159,9 +159,9 @@ enum
 
 struct font_drawing_globals
 {
-	long string_list_index;
-	long current_font_index;
-	unsigned long current_flags;
+	int32_t string_list_index;
+	int32_t current_font_index;
+	uint32_t current_flags;
 	short current_style;
 	short current_justification;
 	real_argb_color current_color;
@@ -184,12 +184,12 @@ struct font_character
 	short bitmap_origin_y;
 	short hardware_character_index;
 	word pad;
-	long pixels_offset;
+	int32_t pixels_offset;
 };
 
 struct parse_string_state
 {
-	long base_font_index;
+	int32_t base_font_index;
 	struct font_header *font_header;
 	byte *string;
 	short string_index;
@@ -204,12 +204,12 @@ struct parse_string_state
 /* ---------- prototypes */
 
 static struct font_header *styled_font_get(
-	long font_index,
+	int32_t font_index,
 	short style);
 static void parse_string_new(
 	struct parse_string_state *state,
 	char const *string,
-	long font_index,
+	int32_t font_index,
 	short style,
 	short justification,
 	real_argb_color const *color);
@@ -272,7 +272,7 @@ void draw_string_initialize(
 void draw_string_initialize_for_new_map(
 	void)
 {
-	long localization_string_list_index = interface_get_tag_index(_interface_string_list_localization);
+	int32_t localization_string_list_index = interface_get_tag_index(_interface_string_list_localization);
 	font_drawing_globals.string_list_index = localization_string_list_index;
 
 	if (localization_string_list_index != NONE)
@@ -444,7 +444,7 @@ void draw_string_get_color(
 }
 
 void draw_string_set_font(
-	long font_index)
+	int32_t font_index)
 {
 	font_definition_get(font_index);
 	font_drawing_globals.current_font_index = font_index;
@@ -454,7 +454,7 @@ void draw_string_set_font(
 
 /* port: the font the next string is drawn with (rasterizer_text.c's
 high-res text) */
-long draw_string_get_font(
+int32_t draw_string_get_font(
 	void)
 {
 	return font_drawing_globals.current_font_index;
@@ -463,7 +463,7 @@ long draw_string_get_font(
 void draw_string_set_format(
 	short style,
 	short justification,
-	unsigned long flags)
+	uint32_t flags)
 {
 	match_assert("c:\\halo\\SOURCE\\text\\draw_string.c", 410, VALID_FLAGS(flags, NUMBER_OF_TEXT_FLAGS));
 	match_assert("c:\\halo\\SOURCE\\text\\draw_string.c", 411, style==_text_style_plain || (style>=0 && style<NUMBER_OF_TEXT_STYLES));
@@ -477,10 +477,10 @@ void draw_string_set_format(
 }
 
 void draw_string_set_draw_mode(
-	long font_index,
+	int32_t font_index,
 	short style,
 	short justification,
-	unsigned long flags,
+	uint32_t flags,
 	real_argb_color const *color)
 {
 	draw_string_set_font(font_index);
@@ -532,7 +532,7 @@ static void bitmap_draw_character(
 
 	for (row = dy; row > 0; row--, y++, y0++)
 	{
-		long row_pitch = bitmap_format_get_bits_per_pixel(
+		int32_t row_pitch = bitmap_format_get_bits_per_pixel(
 			draw_character_software_globals.bitmap->format) *
 			draw_character_software_globals.bitmap->width / 8;
 		byte *destination_pixel = (byte *)xbox_pointer(draw_character_software_globals.bitmap->base_address) +
@@ -621,10 +621,10 @@ static void bitmap_draw_character(
 }
 
 static struct font_header *styled_font_get(
-	long font_index,
+	int32_t font_index,
 	short style)
 {
-	long styled_font_index;
+	int32_t styled_font_index;
 
 	match_assert("c:\\halo\\SOURCE\\text\\draw_string.c", 1039, style==_text_style_plain || (style>=0 && style<NUMBER_OF_TEXT_STYLES));
 
@@ -638,7 +638,7 @@ static struct font_header *styled_font_get(
 static void parse_string_new(
 	struct parse_string_state *state,
 	char const *string,
-	long font_index,
+	int32_t font_index,
 	short style,
 	short justification,
 	real_argb_color const *color)
@@ -660,10 +660,10 @@ static void parse_string_new(
 	state->string_index = 0;
 	state->style = style;
 
-	packed_color = (long)(color->alpha * 255.f);
-	packed_color = (packed_color << 8) | (long)(color->red * 255.f);
-	packed_color = (packed_color << 8) | (long)(color->green * 255.f);
-	packed_color = (packed_color << 8) | (long)(color->blue * 255.f);
+	packed_color = (int32_t)(color->alpha * 255.f);
+	packed_color = (packed_color << 8) | (int32_t)(color->red * 255.f);
+	packed_color = (packed_color << 8) | (int32_t)(color->green * 255.f);
+	packed_color = (packed_color << 8) | (int32_t)(color->blue * 255.f);
 	state->color = packed_color;
 	state->font_header = styled_font_get(font_index, style);
 
@@ -716,7 +716,7 @@ static short parse_string(
 			default:
 				{
 					short next_string_index = *string_index;
-					long next_character = get_next_character(state->string, &next_string_index);
+					int32_t next_character = get_next_character(state->string, &next_string_index);
 					char *can_end_words = string_list_get_string(font_drawing_globals.string_list_index, _string_index_can_end_words);
 					char *cannot_end_words = string_list_get_string(font_drawing_globals.string_list_index, _string_index_cannot_end_words);
 					char *cannot_begin_words = string_list_get_string(font_drawing_globals.string_list_index, _string_index_cannot_begin_words);

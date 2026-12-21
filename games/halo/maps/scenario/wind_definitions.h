@@ -6,6 +6,7 @@ header included in hcex build.
 
 #ifndef __WIND_DEFINITIONS_H
 #define __WIND_DEFINITIONS_H
+#include <stdint.h>
 #pragma once
 
 /* ---------- headers */
@@ -33,7 +34,7 @@ struct wind_definition
 	real local_variation_weight;
 	real local_variation_rate;
 	real damping;
-	long unused[9];
+	int32_t unused[9];
 };
 
 typedef char wind_definition_size_assert[

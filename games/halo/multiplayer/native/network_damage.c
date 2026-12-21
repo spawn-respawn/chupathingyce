@@ -70,12 +70,12 @@ being hit looks and feels like on the clients).
 #include <math.h>
 
 /* damage.c's */
-void damage_replay_player_effect(long player_index, struct damage_data *damage, real total_damage);
-void damage_replay_aftermath(long object_index, struct damage_data *damage, unsigned long being_damaged_flags,
+void damage_replay_player_effect(int32_t player_index, struct damage_data *damage, real total_damage);
+void damage_replay_aftermath(int32_t object_index, struct damage_data *damage, uint32_t being_damaged_flags,
 	real shield_damage, real body_damage, real body_damage_multiplier, short body_part);
-void damage_replay_static(long object_index, struct damage_data *damage, short node_index, short region_index,
+void damage_replay_static(int32_t object_index, struct damage_data *damage, short node_index, short region_index,
 	short material_index);
-void damage_replay_kill(long object_index, struct damage_data *damage, short node_index, short region_index,
+void damage_replay_kill(int32_t object_index, struct damage_data *damage, short node_index, short region_index,
 	short material_index);
 /* network_distributed.c's */
 void distributed_set_death(short dead_player_index, byte killing_player_index, boolean friendly_fire,
@@ -83,12 +83,12 @@ void distributed_set_death(short dead_player_index, byte killing_player_index, b
 boolean distributed_get_death(short dead_player_index, byte *killing_player_index, boolean *friendly_fire,
 	boolean *killed_by_vehicle);
 /* cache_files.c's */
-boolean tag_index_is_group(long tag_index, long group_tag);
+boolean tag_index_is_group(int32_t tag_index, int32_t group_tag);
 /* (the host) whether a machine's players report a static target's own
 damage (network_server_message_handler.c) */
-boolean network_game_server_machine_reports_static_damage(long machine_index);
+boolean network_game_server_machine_reports_static_damage(int32_t machine_index);
 /* game_engine.c's */
-long game_engine_network_player_score(long player_index);
+int32_t game_engine_network_player_score(int32_t player_index);
 /* physics.c's (world units a tick, each tick) */
 extern real global_gravity;
 /* port_config.c's */
@@ -278,12 +278,12 @@ given (neither the host's instant kills nor its passengers' passthrough) */
 /* the host's struct damage_data, as the other machines have it */
 struct distributed_damage
 {
-	long definition_index;
-	unsigned long flags;
+	int32_t definition_index;
+	uint32_t flags;
 	byte owner_player_index;
 	byte pad;
 	short owner_team_index;
-	long owner_object_index;
+	int32_t owner_object_index;
 	real_point3d origin;
 	real_point3d epicenter;
 	real_vector3d direction;
@@ -304,9 +304,9 @@ struct distributed_damage_event
 	byte player_index;
 	byte kill_flags;
 	byte pad;
-	long object_index;
+	int32_t object_index;
 	struct distributed_damage damage;
-	unsigned long being_damaged_flags;
+	uint32_t being_damaged_flags;
 	real shield_damage;
 	real body_damage;
 	real body_damage_multiplier;
@@ -317,7 +317,7 @@ struct distributed_damage_event
 	short material_index;
 	/* the killing blow's killer's score after it (as the host's game type
 	has it: its message shows it before the game type's state comes) */
-	long killer_score;
+	int32_t killer_score;
 };
 
 typedef char distributed_damage_event_size_assert[sizeof(struct distributed_damage_event) == 0x6C ? 1 : -1];
@@ -326,7 +326,7 @@ typedef char distributed_damage_event_damage_offset_assert[
 
 struct distributed_hit_report
 {
-	long object_index;
+	int32_t object_index;
 	struct distributed_damage damage;
 	/* where the shooter had the target */
 	real_point3d target_position;
@@ -338,7 +338,7 @@ struct distributed_hit_report
 	byte pad;
 	/* the host's latest tick the client had heard of when it made the report
 	(the host looks back as far as that) */
-	long host_time;
+	int32_t host_time;
 };
 
 typedef char distributed_hit_report_size_assert[sizeof(struct distributed_hit_report) == 0x6C ? 1 : -1];
@@ -375,7 +375,7 @@ struct damage_reach
 	effect fires, a detonation on what it stuck to: no line from them) */
 	real fall;
 	real turn_radius;
-	unsigned long passable_materials[2];
+	uint32_t passable_materials[2];
 	boolean indirect;
 };
 
@@ -402,30 +402,30 @@ static boolean damage_dealing_report;
 damage_host, below) */
 struct damage_player
 {
-	long definition_indices[MAXIMUM_RECENT_WEAPONS];
-	long times[MAXIMUM_RECENT_WEAPONS];
+	int32_t definition_indices[MAXIMUM_RECENT_WEAPONS];
+	int32_t times[MAXIMUM_RECENT_WEAPONS];
 	/* (the grenades thrown, not yet gone off: NONE for none) */
-	long throw_times[MAXIMUM_GRENADE_THROWS];
+	int32_t throw_times[MAXIMUM_GRENADE_THROWS];
 	short throw_types[MAXIMUM_GRENADE_THROWS];
-	long driven_time;
+	int32_t driven_time;
 	/* (the blow of the player's unit with no weapon: units.c's
 	unit_unarmed_melee_damage) */
-	long unarmed_melee_damage_index;
-	long unarmed_time;
+	int32_t unarmed_melee_damage_index;
+	int32_t unarmed_time;
 	real hit_seconds;
-	long hit_seconds_time;
+	int32_t hit_seconds_time;
 };
 /* ... the explosions whose hits came this tick, each paid for once, and
 the objects each hit (each once), each player's (in the host's tables too) */
 struct damage_player_explosions
 {
-	long time;
+	int32_t time;
 	short count;
 	struct
 	{
-		long definition_index;
+		int32_t definition_index;
 		real_point3d epicenter;
-		long object_index;
+		int32_t object_index;
 	} explosions[MAXIMUM_EXPLOSIONS_PER_TICK];
 };
 /* where a player could see and fire from (MAXIMUM_SIGHT_POINTS) */
@@ -438,10 +438,10 @@ struct damage_sight
 (and whether they drove it), and where they could see from */
 struct damage_history_tick
 {
-	long time;
+	int32_t time;
 	struct
 	{
-		long object_index;
+		int32_t object_index;
 		real_point3d position;
 		real speed;
 		boolean driving;
@@ -453,7 +453,7 @@ for no time: none), how fast it or its vehicle went, and the size of the
 vehicle it rode */
 struct damage_trail_point
 {
-	long time;
+	int32_t time;
 	real_point3d position;
 	real speed;
 	real radius;
@@ -464,8 +464,8 @@ is long): the hits a second of a damage effect from it, how it deals it
 (the _damage_source flags), and how far from its firer */
 struct damage_rate_cache_entry
 {
-	long source_index;
-	long damage_index;
+	int32_t source_index;
+	int32_t damage_index;
 	real rate;
 	byte kinds;
 	struct damage_reach reach;
@@ -497,21 +497,21 @@ static struct
 {
 	short player_count;
 	short player_indices[MAXIMUM_EVENT_PLAYERS];
-	long owner_machine_index;
+	int32_t owner_machine_index;
 } damage_event_destinations[MAXIMUM_DAMAGE_EVENTS_PER_TICK];
 /* for the automated tests' reports (network_test.c) */
-static long damage_rejected_reports;
+static int32_t damage_rejected_reports;
 /* hit reports refused as malformed (a stamp no tick of the game has), among
 the rejected */
-static long damage_malformed_reports;
+static int32_t damage_malformed_reports;
 /* ... of which for want of a line of sight (network.hit_line_of_sight) */
-static long damage_line_of_sight_reports;
+static int32_t damage_line_of_sight_reports;
 static boolean damage_report_refused_line_of_sight;
 /* ... whether the host refuses a hit with none, this tick's reports (off,
 the default: it deals it and logs it, network.hit_line_of_sight) */
 static boolean damage_line_of_sight_enforced = FALSE;
 /* hits dealt that had no line of sight, logged (the check not enforced) */
-static long damage_line_of_sight_logged;
+static int32_t damage_line_of_sight_logged;
 /* How often the host logs how many client hits it accepted, refused and
 logged only (when it refused or logged some). Tells "my shots don't
 register" apart from "I missed". The lines for each hit with no line of
@@ -519,9 +519,9 @@ sight are as many as LINE_OF_SIGHT_LOG_LINES_PER_WINDOW in each of these
 windows; the rest are counted in the summary. */
 #define REPORT_LOG_TICKS (30 * TICKS_PER_SECOND)
 static struct line_of_sight_log_limit damage_line_of_sight_log_limit = { -1, 0, 0 };
-static long damage_dealt_reports;
-static long damage_sent_reports;
-static long damage_replayed_events;
+static int32_t damage_dealt_reports;
+static int32_t damage_sent_reports;
+static int32_t damage_replayed_events;
 
 /* a client: its players' hits this tick */
 static struct distributed_hit_report damage_reports[MAXIMUM_HIT_REPORTS_PER_TICK];
@@ -529,8 +529,8 @@ static short damage_report_count;
 /* ... replaying the host's killing blow (its player effect came before),
 and its killer and their score after it (NONE: none) */
 static boolean damage_replaying_kill;
-static long damage_replaying_killer;
-static long damage_replaying_killer_score;
+static int32_t damage_replaying_killer;
+static int32_t damage_replaying_killer_score;
 
 /* ---------- common */
 
@@ -606,7 +606,7 @@ from network version 34 (network_rules_of_version), one that is a shield
 alone (Rat Race's energy shields, the tripmines of Bigass): every machine of
 a game takes the same ones */
 static boolean static_target(
-	long object_index)
+	int32_t object_index)
 {
 	struct object_datum *object = (struct object_datum *)object_try_and_get_and_verify_type(object_index,
 		STATIC_TARGET_TYPES);
@@ -623,7 +623,7 @@ static boolean static_target(
 recharge: a static target's, from network version 34, as the host sends no
 shield of one (else a broken one stays broken on the client's screen) */
 boolean network_damage_client_runs_shields(
-	long object_index)
+	int32_t object_index)
 {
 	return network_rules_of_version(NETWORK_RULES_STATIC_SHIELDS_VERSION) && static_target(object_index);
 }
@@ -632,13 +632,13 @@ boolean network_damage_client_runs_shields(
 sphere and the reach: the copy of one a host's event names by the host's
 own index, made during play (a tripmine), which each machine makes at an
 index of its own. NONE for none; the first found of two as near. */
-static long static_target_nearest(
+static int32_t static_target_nearest(
 	real_point3d const *point,
 	real reach)
 {
 	struct object_iterator iterator;
 	struct object_datum *object;
-	long nearest = NONE;
+	int32_t nearest = NONE;
 	real nearest_distance = 0.0f;
 
 	object_iterator_new(&iterator, STATIC_TARGET_TYPES, 0);
@@ -668,7 +668,7 @@ static long static_target_nearest(
 no one's, from the weapon, at a point, the unit's centre) */
 static boolean distributed_damage_is_recoil(
 	struct damage_data const *damage,
-	long unit_index)
+	int32_t unit_index)
 {
 	struct object_datum *unit = unit_index != NONE ?
 		(struct object_datum *)object_try_and_get_and_verify_type(unit_index, _object_mask_unit) : NULL;
@@ -688,11 +688,11 @@ first of the object and what it rides that takes it (a projectile responds
 to it, projectiles.c; a client has the host's shields and health). */
 static void distributed_damage_material(
 	struct damage_data *damage,
-	long object_index,
+	int32_t object_index,
 	short material_index)
 {
 	struct damage_effect_definition *definition = damage_effect_definition_get(damage->definition_index);
-	long objects[16];
+	int32_t objects[16];
 	short count = 0;
 	short index;
 	boolean parent_takes_body_damage = TRUE;
@@ -711,7 +711,7 @@ static void distributed_damage_material(
 	if (!count)
 		return;
 	{
-		long collision_model_index = object_definition_get(object_get(objects[0])->definition_index)->
+		int32_t collision_model_index = object_definition_get(object_get(objects[0])->definition_index)->
 			object.collision_model.index;
 
 		if (collision_model_index != NONE)
@@ -723,7 +723,7 @@ static void distributed_damage_material(
 	for (index = count - 1; index >= 0; index--)
 	{
 		struct object_datum *object = object_get(objects[index]);
-		long collision_model_index = object_definition_get(object->definition_index)->object.collision_model.index;
+		int32_t collision_model_index = object_definition_get(object->definition_index)->object.collision_model.index;
 		struct collision_model *collision_model;
 		struct damage_resistance_material *material = NULL;
 		boolean shield;
@@ -782,7 +782,7 @@ does not, what the damage would show is filled in (the damage is
 object_cause_damage's own). */
 boolean network_damage_deals(
 	struct damage_data const *damage,
-	long object_index,
+	int32_t object_index,
 	short node_index,
 	short region_index,
 	short material_index,
@@ -843,7 +843,7 @@ version 34 the host deals itself, whoever placed it) */
 	{
 		struct player_datum *owner = player_try_and_get(damage->owner_player_index);
 
-		long owner_machine = distributed_player_machine((short)DATUM_INDEX_TO_ABSOLUTE_INDEX(damage->owner_player_index));
+		int32_t owner_machine = distributed_player_machine((short)DATUM_INDEX_TO_ABSOLUTE_INDEX(damage->owner_player_index));
 
 		/* (from network version 34, a static target's own damage, a
 		tripmine's going off, dealt here whoever placed it, unless the
@@ -851,7 +851,7 @@ version 34 the host deals itself, whoever placed it) */
 		/* (port: nor a virtual machine's player, a dedicated server's Custom
 		Edition client's: no report comes from it, the host deals its hits as
 		its own players', network_server_manager.c) */
-		boolean network_game_server_port_machine_is_virtual(long machine_index);
+		boolean network_game_server_port_machine_is_virtual(int32_t machine_index);
 
 		if (owner && !owner->quit_out_of_game && owner_machine != NONE &&
 			!network_game_server_port_machine_is_virtual(owner->network_player_data.machine_index) &&
@@ -870,10 +870,10 @@ version 34 the host deals itself, whoever placed it) */
 be another machine's: a kill the host makes for them (Bomb's goal blast,
 game_engine_bomb.c), which no report of theirs brings */
 void network_damage_host_kill_for_player(
-	long object_index,
-	long player_index)
+	int32_t object_index,
+	int32_t player_index)
 {
-	void damage_kill_object_for_player(long object_index, long player_index);
+	void damage_kill_object_for_player(int32_t object_index, int32_t player_index);
 
 	damage_dealing_report = TRUE;
 	damage_kill_object_for_player(object_index, player_index);
@@ -891,8 +891,8 @@ boolean network_damage_replaying_kill(
 /* (game_engine.c) a client replaying the host's killing blow: its
 killer's score after it, as the host's game type had it */
 boolean network_damage_killer_score(
-	long player_index,
-	long *score)
+	int32_t player_index,
+	int32_t *score)
 {
 	if (!damage_replaying_kill || damage_replaying_killer == NONE || player_index != damage_replaying_killer)
 		return FALSE;
@@ -902,7 +902,7 @@ boolean network_damage_killer_score(
 
 /* the host: a player's screen shaken and flashed by damage */
 void network_damage_player_effect(
-	long player_index,
+	int32_t player_index,
 	struct damage_data const *damage,
 	real total_damage)
 {
@@ -932,7 +932,7 @@ done, so that a kill's killer is known) */
 spent (the last RESERVED_KILL_EVENTS are kept for killing blows) */
 static struct distributed_damage_event *damage_event_new(
 	byte kind,
-	long object_index,
+	int32_t object_index,
 	struct damage_data const *damage,
 	short node_index,
 	short region_index,
@@ -956,9 +956,9 @@ static struct distributed_damage_event *damage_event_new(
 }
 
 void network_damage_aftermath(
-	long object_index,
+	int32_t object_index,
 	struct damage_data const *damage,
-	unsigned long being_damaged_flags,
+	uint32_t being_damaged_flags,
 	real shield_damage,
 	real body_damage,
 	real body_damage_multiplier,
@@ -966,7 +966,7 @@ void network_damage_aftermath(
 	short node_index,
 	short region_index,
 	short material_index,
-	long victim_player_index)
+	int32_t victim_player_index)
 {
 	struct distributed_damage_event *event;
 	struct unit_datum *unit;
@@ -1024,7 +1024,7 @@ void network_damage_aftermath(
 			victim_player_index != NONE && player_get(victim_player_index)->telefrag_timeout >= 90);
 		if (event->player_index != NO_PLAYER)
 		{
-			long killer = distributed_player_from_byte(event->player_index);
+			int32_t killer = distributed_player_from_byte(event->player_index);
 
 			if (killer != NONE)
 				event->killer_score = game_engine_network_player_score(killer);
@@ -1161,14 +1161,14 @@ static void distributed_projectile_path(
 /* how a projectile's impacts and detonations deal the damage (the
 _damage_source flags, none for not at all), and how far from its firer
 (combined into reach) */
-static byte distributed_projectile_deals(long projectile_index, long damage_index, short depth,
+static byte distributed_projectile_deals(int32_t projectile_index, int32_t damage_index, short depth,
 	struct damage_reach *reach);
 
 /* ... and an effect's: its own damage as an area's (effects.c), where it
 goes off, its projectiles' as theirs, from there */
 static byte distributed_effect_deals(
-	long effect_index,
-	long damage_index,
+	int32_t effect_index,
+	int32_t damage_index,
 	short depth,
 	struct damage_reach *reach)
 {
@@ -1204,8 +1204,8 @@ static byte distributed_effect_deals(
 }
 
 static byte distributed_projectile_deals(
-	long projectile_index,
-	long damage_index,
+	int32_t projectile_index,
+	int32_t damage_index,
 	short depth,
 	struct damage_reach *reach)
 {
@@ -1269,8 +1269,8 @@ deals it (the _damage_source flags); and how far from its firer its
 projectiles do (combined into reach; a weapon's own detonation goes off
 where the weapon is, unbounded) */
 static real distributed_weapon_deals(
-	long weapon_definition_index,
-	long damage_index,
+	int32_t weapon_definition_index,
+	int32_t damage_index,
 	byte *kinds,
 	struct damage_reach *reach)
 {
@@ -1328,8 +1328,8 @@ static real distributed_weapon_deals(
 damage, how it deals it (the _damage_source flags), and how far from its
 firer, from its tags */
 static real distributed_source_deals_uncached(
-	long source_index,
-	long damage_index,
+	int32_t source_index,
+	int32_t damage_index,
 	boolean grenade,
 	byte *kinds,
 	struct damage_reach *reach)
@@ -1349,13 +1349,13 @@ static real distributed_source_deals_uncached(
 
 /* ... walking its tags once a game */
 static real distributed_source_deals(
-	long source_index,
-	long damage_index,
+	int32_t source_index,
+	int32_t damage_index,
 	boolean grenade,
 	byte *kinds,
 	struct damage_reach *reach)
 {
-	unsigned long hash = ((unsigned long)source_index * 2654435761u) ^ ((unsigned long)damage_index * 40503u);
+	uint32_t hash = ((uint32_t)source_index * 2654435761u) ^ ((uint32_t)damage_index * 40503u);
 	short probe;
 
 	if (!damage_host)
@@ -1397,7 +1397,7 @@ static short distributed_grenade_throw(
 
 	for (index = 0; index < MAXIMUM_GRENADE_THROWS; index++)
 	{
-		long time = damage_players[player_index].throw_times[index];
+		int32_t time = damage_players[player_index].throw_times[index];
 
 		if (time != NONE && damage_players[player_index].throw_types[index] == grenade_type &&
 			game_time_get() - time <= RECENT_WEAPON_TICKS &&
@@ -1458,7 +1458,7 @@ theirs deals it, else NONE */
 
 static real distributed_player_deals(
 	short player_index,
-	long damage_index,
+	int32_t damage_index,
 	byte *kinds,
 	struct damage_reach *reach,
 	short *grenade_type)
@@ -1568,7 +1568,7 @@ static boolean distributed_point_near(
 seat's when it rides), its head, and the gun of the vehicle seat it drives
 or guns (the vehicle's weapon); a point not near the unit is left out */
 static void distributed_note_sight(
-	long unit_index,
+	int32_t unit_index,
 	struct damage_sight *sight)
 {
 	struct unit_datum *unit;
@@ -1599,7 +1599,7 @@ static void distributed_note_sight(
 		if (vehicle && (vehicle->unit.driver_object_index == unit_index ||
 			vehicle->unit.gunner_object_index == unit_index))
 		{
-			long weapon_index = NONE;
+			int32_t weapon_index = NONE;
 			short weapon_slot;
 
 			if (vehicle->unit.current_weapon_index >= 0 && vehicle->unit.current_weapon_index < MAXIMUM_WEAPONS_PER_UNIT)
@@ -1630,7 +1630,7 @@ static void distributed_note_targets(
 	tick->time = game_time_get();
 	for (player_index = 0; player_index < MAXIMUM_TRACKED_PLAYERS; player_index++)
 	{
-		long unit_index = distributed_living_unit(distributed_player(player_index));
+		int32_t unit_index = distributed_living_unit(distributed_player(player_index));
 		short slot;
 
 		tick->objects[player_index][0].object_index = unit_index;
@@ -1641,7 +1641,7 @@ static void distributed_note_targets(
 		distributed_note_sight(unit_index, &tick->sight[player_index]);
 		for (slot = 0; slot < 2; slot++)
 		{
-			long object_index = tick->objects[player_index][slot].object_index;
+			int32_t object_index = tick->objects[player_index][slot].object_index;
 			real_vector3d velocity;
 
 			if (object_index == NONE)
@@ -1700,18 +1700,18 @@ object now (not a player's: where it is now is what counts). Each tick is
 looked through only where the tick after had it (a player's unit, or their
 vehicle), unless it is not there. */
 static short distributed_target_seen(
-	long object_index,
+	int32_t object_index,
 	real_point3d const *position,
-	long ticks)
+	int32_t ticks)
 {
 	boolean latest = FALSE;
 	short column_player_index = NONE;
 	short column_slot = 0;
-	long back;
+	int32_t back;
 
 	for (back = 0; back <= ticks && back < TARGET_HISTORY_TICKS; back++)
 	{
-		long time = game_time_get() - back;
+		int32_t time = game_time_get() - back;
 		struct damage_history_tick const *tick = &damage_history[time & (TARGET_HISTORY_TICKS - 1)];
 
 		if (tick->time != time)
@@ -1757,13 +1757,13 @@ tick in the last ticks */
 static boolean distributed_player_was_near(
 	short player_index,
 	real_point3d const *position,
-	long ticks)
+	int32_t ticks)
 {
-	long back;
+	int32_t back;
 
 	for (back = 0; back <= ticks && back < TARGET_HISTORY_TICKS; back++)
 	{
-		long time = game_time_get() - back;
+		int32_t time = game_time_get() - back;
 		struct damage_history_tick const *tick = &damage_history[time & (TARGET_HISTORY_TICKS - 1)];
 
 		if (tick->time != time)
@@ -1788,13 +1788,13 @@ static boolean distributed_player_drove_into(
 	real_point3d const *epicenter,
 	real_point3d const *target_position,
 	real target_radius,
-	long ticks)
+	int32_t ticks)
 {
-	long back;
+	int32_t back;
 
 	for (back = 0; back <= ticks && back < TARGET_HISTORY_TICKS; back++)
 	{
-		long time = game_time_get() - back;
+		int32_t time = game_time_get() - back;
 		struct damage_history_tick const *tick = &damage_history[time & (TARGET_HISTORY_TICKS - 1)];
 		struct object_datum *vehicle;
 		real reach;
@@ -1825,15 +1825,15 @@ little more (the whole trail for more); with how far they go in the ticks
 between two of the trail's and a few more (the report may come before the
 host has the player where they fired from) */
 static boolean distributed_player_could_fire(
-	long machine_index,
+	int32_t machine_index,
 	short player_index,
 	real_point3d const *point,
 	struct damage_reach const *reach,
-	long host_time)
+	int32_t host_time)
 {
 	real ticks = reach->ticks;
-	long earliest;
-	long latest_made = game_time_get() - (long)distributed_machine_round_trip_ticks(machine_index) -
+	int32_t earliest;
+	int32_t latest_made = game_time_get() - (int32_t)distributed_machine_round_trip_ticks(machine_index) -
 		PLAYER_TRAIL_REPORT_SLACK_TICKS;
 	short index;
 
@@ -1841,7 +1841,7 @@ static boolean distributed_player_could_fire(
 		host_time = latest_made;
 	if (!(ticks <= (real)PLAYER_TRAIL_TICKS))
 		ticks = (real)PLAYER_TRAIL_TICKS;
-	earliest = host_time - (long)ticks - TARGET_HISTORY_SLACK_TICKS - PLAYER_TRAIL_INTERVAL_TICKS;
+	earliest = host_time - (int32_t)ticks - TARGET_HISTORY_SLACK_TICKS - PLAYER_TRAIL_INTERVAL_TICKS;
 	for (index = 0; index < PLAYER_TRAIL_POINTS; index++)
 	{
 		struct damage_trail_point const *trail_point = &damage_trails[player_index][index];
@@ -1872,8 +1872,8 @@ static void distributed_note_weapons(
 	while ((player = (struct player_datum *)data_iterator_next(&iterator)) != NULL)
 	{
 		short player_index = (short)DATUM_INDEX_TO_ABSOLUTE_INDEX(iterator.datum_index);
-		long unit_index = distributed_living_unit(player);
-		long units[2];
+		int32_t unit_index = distributed_living_unit(player);
+		int32_t units[2];
 		short unit_number;
 
 		if (player_index >= MAXIMUM_TRACKED_PLAYERS || unit_index == NONE)
@@ -1907,8 +1907,8 @@ static void distributed_note_weapons(
 			}
 			for (weapon_slot = 0; weapon_slot < MAXIMUM_WEAPONS_PER_UNIT; weapon_slot++)
 			{
-				long weapon_index = unit->unit.weapon_object_indices[weapon_slot];
-				long definition_index;
+				int32_t weapon_index = unit->unit.weapon_object_indices[weapon_slot];
+				int32_t definition_index;
 				short index;
 				short oldest = 0;
 
@@ -1935,13 +1935,13 @@ static void distributed_note_weapons(
 
 /* whether the node, region and material are the object's (or NONE) */
 static boolean distributed_damage_indices_valid(
-	long object_index,
+	int32_t object_index,
 	short node_index,
 	short region_index,
 	short material_index)
 {
 	struct object_datum *object = object_get(object_index);
-	long collision_model_index = object_definition_get(object->definition_index)->object.collision_model.index;
+	int32_t collision_model_index = object_definition_get(object->definition_index)->object.collision_model.index;
 	struct collision_model *collision_model = collision_model_index != NONE ?
 		collision_model_definition_get(collision_model_index) : NULL;
 
@@ -1975,8 +1975,8 @@ static boolean distributed_damage_numbers_valid(
 vehicle it rides, or a unit of theirs (a grenade outlives its thrower) */
 static boolean distributed_object_is_players(
 	short player_index,
-	long unit_index,
-	long object_index)
+	int32_t unit_index,
+	int32_t object_index)
 {
 	if (object_index == NONE)
 		return FALSE;
@@ -2007,7 +2007,7 @@ static boolean distributed_report_paid(
 	boolean reach)
 {
 	real *hit_seconds = &damage_players[player_index].hit_seconds;
-	long elapsed = game_time_get() - damage_players[player_index].hit_seconds_time;
+	int32_t elapsed = game_time_get() - damage_players[player_index].hit_seconds_time;
 	boolean paid = FALSE;
 	short index;
 
@@ -2059,10 +2059,10 @@ static boolean distributed_report_paid(
 /* what the line of sight's collision test tests (line_of_sight.h) */
 struct distributed_sight_context
 {
-	unsigned long flags;
-	long ignore_object_index;
+	uint32_t flags;
+	int32_t ignore_object_index;
 	/* (NULL: nothing passable) */
-	unsigned long const *passable_materials;
+	uint32_t const *passable_materials;
 };
 
 /* the collision tests: a shot's against what a projectile hits that every
@@ -2119,11 +2119,11 @@ static real distributed_sight_distance(
 the trail's nearest point at or before it (NULL for none) */
 static struct damage_sight const *distributed_sight_at(
 	short player_index,
-	long time)
+	int32_t time)
 {
 	struct damage_history_tick const *tick = &damage_history[time & (TARGET_HISTORY_TICKS - 1)];
 	struct damage_trail_point const *point;
-	long trail_time;
+	int32_t trail_time;
 
 	if (time > game_time_get())
 		return NULL;
@@ -2143,13 +2143,13 @@ then before it, as long as what they fired flies; each spread evenly, a
 point each no closer than a hundredth of the last's */
 static short distributed_shot_starts(
 	short player_index,
-	long host_time,
+	int32_t host_time,
 	real flight_ticks,
 	struct line_of_sight_point starts[MAXIMUM_SHOT_STARTS])
 {
-	long now = game_time_get();
-	long earliest_since = MAX(host_time - TARGET_HISTORY_SLACK_TICKS, now - (TARGET_HISTORY_TICKS - 1));
-	long flight = flight_ticks > 0.0f && flight_ticks < (real)PLAYER_TRAIL_TICKS ? (long)flight_ticks :
+	int32_t now = game_time_get();
+	int32_t earliest_since = MAX(host_time - TARGET_HISTORY_SLACK_TICKS, now - (TARGET_HISTORY_TICKS - 1));
+	int32_t flight = flight_ticks > 0.0f && flight_ticks < (real)PLAYER_TRAIL_TICKS ? (int32_t)flight_ticks :
 		(flight_ticks > 0.0f ? PLAYER_TRAIL_TICKS : 0);
 	short count = 0;
 	short pass;
@@ -2159,8 +2159,8 @@ static short distributed_shot_starts(
 	for (pass = 0; pass < 2; pass++)
 	{
 		/* (0: from the report's tick to now; 1: the flight before it) */
-		long first = pass == 0 ? earliest_since : earliest_since - flight - PLAYER_TRAIL_INTERVAL_TICKS;
-		long last = pass == 0 ? now : earliest_since - 1;
+		int32_t first = pass == 0 ? earliest_since : earliest_since - flight - PLAYER_TRAIL_INTERVAL_TICKS;
+		int32_t last = pass == 0 ? now : earliest_since - 1;
 		short samples = pass == 0 ? SHOT_SAMPLES_SINCE_REPORT : SHOT_SAMPLES_IN_FLIGHT;
 		short sample;
 
@@ -2170,7 +2170,7 @@ static short distributed_shot_starts(
 			samples = (short)(last - first + 1);
 		for (sample = 0; sample < samples; sample++)
 		{
-			long time = samples > 1 ? first + (last - first) * sample / (samples - 1) : first;
+			int32_t time = samples > 1 ? first + (last - first) * sample / (samples - 1) : first;
 			struct damage_sight const *sight = distributed_sight_at(player_index, time);
 			short index;
 
@@ -2284,7 +2284,7 @@ static int distributed_report_in_sight(
 }
 
 /* the player slot a target is, for the log (-1: no player's) */
-static long distributed_target_player_slot(
+static int32_t distributed_target_player_slot(
 	struct object_datum const *target)
 {
 	struct unit_datum const *unit;
@@ -2292,7 +2292,7 @@ static long distributed_target_player_slot(
 	if (!TEST_FLAG(_object_mask_unit, target->object.type))
 		return -1;
 	unit = (struct unit_datum const *)target;
-	return unit->unit.player_index != NONE ? (long)DATUM_INDEX_TO_ABSOLUTE_INDEX(unit->unit.player_index) : -1;
+	return unit->unit.player_index != NONE ? (int32_t)DATUM_INDEX_TO_ABSOLUTE_INDEX(unit->unit.player_index) : -1;
 }
 
 /* whether the host takes the report, which it makes the damage as the
@@ -2309,17 +2309,17 @@ the host had the player since it was fired; and area damage or not as the
 game deals it, an explosion's direction and scale from the epicenter to the
 target. */
 static boolean distributed_report_valid(
-	long machine_index,
+	int32_t machine_index,
 	struct distributed_hit_report const *report,
 	struct damage_data *damage)
 {
 	short player_index = report->damage.owner_player_index;
-	long now = game_time_get();
+	int32_t now = game_time_get();
 	struct player_datum *player;
 	struct object_datum *target;
 	struct damage_effect_definition *definition;
-	long ticks;
-	long unit_index;
+	int32_t ticks;
+	int32_t unit_index;
 	byte kinds;
 	boolean melee = FALSE;
 	boolean collision = FALSE;
@@ -2500,7 +2500,7 @@ static boolean distributed_report_valid(
 		if (verdict != _line_of_sight_take &&
 			line_of_sight_log_allowed(&damage_line_of_sight_log_limit, now, REPORT_LOG_TICKS))
 		{
-			error(_error_silent, "damage: no line of sight: shooter %d target %ld %s %.1f %s",
+			error(_error_silent, "damage: no line of sight: shooter %d target %d %s %.1f %s",
 				(int)player_index, distributed_target_player_slot(target), area ? "explosion" : "shot",
 				(double)sight_distance, verdict == _line_of_sight_refuse ? "refused" : "logged");
 		}
@@ -2560,7 +2560,7 @@ static boolean distributed_report_valid(
 }
 
 void network_damage_handle_reports(
-	long machine_index,
+	int32_t machine_index,
 	void const *entries,
 	short count)
 {
@@ -2596,7 +2596,7 @@ void network_damage_handle_reports(
 				_object_mask_biped | _object_mask_vehicle | _object_mask_weapon | _object_mask_equipment) &&
 			!static_target(report->object_index))
 		{
-			long nearest = static_target_nearest(&report->target_position, NETWORK_RULES_STATIC_REPORT_REACH);
+			int32_t nearest = static_target_nearest(&report->target_position, NETWORK_RULES_STATIC_REPORT_REACH);
 
 			if (nearest != NONE)
 			{
@@ -2665,7 +2665,7 @@ static void distributed_note_event_destinations(
 		unit = (struct unit_datum *)object_try_and_get_and_verify_type(event->object_index, _object_mask_unit);
 		if (unit)
 		{
-			long unit_player_index = unit->unit.player_index;
+			int32_t unit_player_index = unit->unit.player_index;
 
 			/* (a body's player is no longer its unit's, but has it as their
 			dead one, player_died) */
@@ -2715,7 +2715,7 @@ static void distributed_note_event_destinations(
 /* whether the damage event goes to the machine */
 static boolean distributed_event_goes_to(
 	short event_index,
-	long machine_index)
+	int32_t machine_index)
 {
 	short count = damage_event_destinations[event_index].player_count;
 	short index;
@@ -2739,18 +2739,18 @@ static boolean distributed_event_goes_to(
 static void distributed_log_reports(
 	void)
 {
-	static long logged_dealt;
-	static long logged_rejected;
-	static long logged_line_of_sight;
-	static long logged_line_of_sight_only;
+	static int32_t logged_dealt;
+	static int32_t logged_rejected;
+	static int32_t logged_line_of_sight;
+	static int32_t logged_line_of_sight_only;
 
 	if (!line_of_sight_summary_due(game_time_get(), REPORT_LOG_TICKS, damage_rejected_reports - logged_rejected,
 		damage_line_of_sight_logged - logged_line_of_sight_only))
 	{
 		return;
 	}
-	error(_error_silent, "damage: clients' hits in the last %d seconds: %ld dealt, %ld refused (%ld with no line of sight), "
-		"%ld with no line of sight logged only, %ld lines held back",
+	error(_error_silent, "damage: clients' hits in the last %d seconds: %d dealt, %d refused (%d with no line of sight), "
+		"%d with no line of sight logged only, %d lines held back",
 		REPORT_LOG_TICKS / TICKS_PER_SECOND, damage_dealt_reports - logged_dealt,
 		damage_rejected_reports - logged_rejected, damage_line_of_sight_reports - logged_line_of_sight,
 		damage_line_of_sight_logged - logged_line_of_sight_only, damage_line_of_sight_log_limit.held);
@@ -2798,7 +2798,7 @@ void network_damage_host_tick(
 {
 	struct distributed_damage_event_message message;
 	short limit = MIN(MAXIMUM_ENTRIES_PER_MESSAGE, RELIABLE_ENTRIES(struct distributed_damage_event));
-	long machine_indices[HALO_PORT_MAXIMUM_NETWORK_MACHINES];
+	int32_t machine_indices[HALO_PORT_MAXIMUM_NETWORK_MACHINES];
 	short machine_count = damage_event_count ?
 		distributed_client_machines(machine_indices, HALO_PORT_MAXIMUM_NETWORK_MACHINES) : 0;
 	short machine_number;
@@ -2810,7 +2810,7 @@ void network_damage_host_tick(
 	distributed_note_event_destinations();
 	for (machine_number = 0; machine_number < machine_count; machine_number++)
 	{
-		long machine_index = machine_indices[machine_number];
+		int32_t machine_index = machine_indices[machine_number];
 		short index;
 		short count = 0;
 
@@ -2861,7 +2861,7 @@ void network_damage_handle_events(
 		{
 		case _damage_event_player_effect:
 		{
-			long player_index = distributed_player_from_byte(event->player_index);
+			int32_t player_index = distributed_player_from_byte(event->player_index);
 
 			if (distributed_player_is_local(player_index))
 				damage_replay_player_effect(player_index, &damage, event->total_damage);
@@ -2890,7 +2890,7 @@ void network_damage_handle_events(
 			{
 				struct unit_datum *unit = unit_get(event->object_index);
 				/* (the blow's aftermath takes the unit's player from it) */
-				long victim_player_index = unit->unit.player_index;
+				int32_t victim_player_index = unit->unit.player_index;
 
 				if (unit->unit.player_index != NONE)
 				{
@@ -2918,7 +2918,7 @@ void network_damage_handle_events(
 			break;
 		case _damage_event_static:
 		{
-			long object_index = event->object_index;
+			int32_t object_index = event->object_index;
 
 			/* (from network version 34, an index that names no object here,
 			the host's own copy of one made during play: the nearest static
@@ -2977,10 +2977,10 @@ void network_damage_client_tick(
 }
 
 void network_damage_statistics(
-	long *sent_reports,
-	long *dealt_reports,
-	long *rejected_reports,
-	long *replayed_events)
+	int32_t *sent_reports,
+	int32_t *dealt_reports,
+	int32_t *rejected_reports,
+	int32_t *replayed_events)
 {
 	*sent_reports = damage_sent_reports;
 	*dealt_reports = damage_dealt_reports;
@@ -2991,7 +2991,7 @@ void network_damage_statistics(
 /* the reports refused for want of a line of sight (network.hit_line_of_sight),
 of the rejected; with the check not enforced, the ones it would have
 refused, which were dealt and logged */
-long network_damage_line_of_sight_refusals(
+int32_t network_damage_line_of_sight_refusals(
 	void)
 {
 	return damage_line_of_sight_reports + damage_line_of_sight_logged;
@@ -3001,11 +3001,11 @@ long network_damage_line_of_sight_refusals(
 game threw it, which that player's machine reports the damage of
 (distributed_report_valid) */
 void network_damage_note_grenade(
-	long unit_index,
+	int32_t unit_index,
 	short grenade_type)
 {
 	struct unit_datum *unit = unit_get(unit_index);
-	long player_index;
+	int32_t player_index;
 	short index;
 	short slot = 0;
 
@@ -3082,8 +3082,8 @@ boolean network_damage_host_tables_allocate(
 		if (!damage_host_missing_logged)
 		{
 			damage_host_missing_logged = TRUE;
-			error(_error_silent, "network damage: no memory for the host's tables (%lu KB)",
-				(unsigned long)(sizeof(struct damage_host_tables) / 1024));
+			error(_error_silent, "network damage: no memory for the host's tables (%u KB)",
+				(uint32_t)(sizeof(struct damage_host_tables) / 1024));
 		}
 		return FALSE;
 	}
@@ -3115,9 +3115,9 @@ void network_damage_new_game(
 static void distributed_damage_wire(
 	struct distributed_damage *damage)
 {
-	WIRE_SWAP_FIELDS(damage, struct distributed_damage, definition_index, flags, sizeof(long));
+	WIRE_SWAP_FIELDS(damage, struct distributed_damage, definition_index, flags, sizeof(int32_t));
 	WIRE_SWAP_FIELD(damage, struct distributed_damage, owner_team_index, sizeof(short));
-	WIRE_SWAP_FIELD(damage, struct distributed_damage, owner_object_index, sizeof(long));
+	WIRE_SWAP_FIELD(damage, struct distributed_damage, owner_object_index, sizeof(int32_t));
 	/* (the origin, epicenter and direction, then the scales) */
 	WIRE_SWAP_FIELDS(damage, struct distributed_damage, origin, material_effect_scale, sizeof(real));
 	WIRE_SWAP_FIELD(damage, struct distributed_damage, material_type, sizeof(short));
@@ -3127,7 +3127,7 @@ boolean network_damage_wire_entries(
 	byte type,
 	byte *entries,
 	short count,
-	long size)
+	int32_t size)
 {
 	short index;
 
@@ -3137,16 +3137,16 @@ boolean network_damage_wire_entries(
 	{
 		struct distributed_damage_event *events = (struct distributed_damage_event *)entries;
 
-		for (index = 0; index < count && (index + 1) * (long)sizeof(*events) <= size; index++)
+		for (index = 0; index < count && (index + 1) * (int32_t)sizeof(*events) <= size; index++)
 		{
-			WIRE_SWAP_FIELD(&events[index], struct distributed_damage_event, object_index, sizeof(long));
+			WIRE_SWAP_FIELD(&events[index], struct distributed_damage_event, object_index, sizeof(int32_t));
 			distributed_damage_wire(&events[index].damage);
-			WIRE_SWAP_FIELD(&events[index], struct distributed_damage_event, being_damaged_flags, sizeof(long));
+			WIRE_SWAP_FIELD(&events[index], struct distributed_damage_event, being_damaged_flags, sizeof(int32_t));
 			WIRE_SWAP_FIELDS(&events[index], struct distributed_damage_event, shield_damage, total_damage,
 				sizeof(real));
 			WIRE_SWAP_FIELDS(&events[index], struct distributed_damage_event, body_part, material_index,
 				sizeof(short));
-			WIRE_SWAP_FIELD(&events[index], struct distributed_damage_event, killer_score, sizeof(long));
+			WIRE_SWAP_FIELD(&events[index], struct distributed_damage_event, killer_score, sizeof(int32_t));
 		}
 		return TRUE;
 	}
@@ -3154,15 +3154,15 @@ boolean network_damage_wire_entries(
 	{
 		struct distributed_hit_report *reports = (struct distributed_hit_report *)entries;
 
-		for (index = 0; index < count && (index + 1) * (long)sizeof(*reports) <= size; index++)
+		for (index = 0; index < count && (index + 1) * (int32_t)sizeof(*reports) <= size; index++)
 		{
-			WIRE_SWAP_FIELD(&reports[index], struct distributed_hit_report, object_index, sizeof(long));
+			WIRE_SWAP_FIELD(&reports[index], struct distributed_hit_report, object_index, sizeof(int32_t));
 			distributed_damage_wire(&reports[index].damage);
 			WIRE_SWAP_FIELDS(&reports[index], struct distributed_hit_report, target_position, object_normal,
 				sizeof(real));
 			WIRE_SWAP_FIELDS(&reports[index], struct distributed_hit_report, node_index, material_index,
 				sizeof(short));
-			WIRE_SWAP_FIELD(&reports[index], struct distributed_hit_report, host_time, sizeof(long));
+			WIRE_SWAP_FIELD(&reports[index], struct distributed_hit_report, host_time, sizeof(int32_t));
 		}
 		return TRUE;
 	}

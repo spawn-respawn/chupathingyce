@@ -13,20 +13,20 @@
 #include <string.h>
 
 #include "lighting_config.h"
-long light_port_glow_definition_get(void);
-long light_port_glow_new(long object_index, real_point3d const *position);
-boolean light_port_glow_set(long light_index, long object_index, real_rgb_color const *color, real radius);
+int32_t light_port_glow_definition_get(void);
+int32_t light_port_glow_new(int32_t object_index, real_point3d const *position);
+boolean light_port_glow_set(int32_t light_index, int32_t object_index, real_rgb_color const *color, real radius);
 
 enum { ROCKET_LIGHTS = 8 };
 static struct rocket_light
 {
 	int active, connected;
-	long object_index, light_index, rasterizer_index;
+	int32_t object_index, light_index, rasterizer_index;
 } rocket_lights[ROCKET_LIGHTS];
 static const real_rgb_color rocket_color = {1.0f, 0.45f, 0.12f};
 static const real_rgb_color rocket_black = {0.0f, 0.0f, 0.0f};
 
-static int rocket_visible(long object_index)
+static int rocket_visible(int32_t object_index)
 {
 	struct object_datum *object = object_try_and_get(object_index);
 	struct object_definition *definition;
@@ -80,7 +80,7 @@ void rocket_lighting_update(void)
 	while (object_iterator_next(&iterator))
 	{
 		struct rocket_light *light;
-		long definition;
+		int32_t definition;
 		if (!rocket_visible(iterator.index))
 			continue;
 		slot = NONE;
@@ -150,7 +150,7 @@ void rocket_lighting_window_begin(void)
 		rocket_lights[i].rasterizer_index = NONE;
 }
 
-void rocket_lighting_submitted(long light_index, long rasterizer_index)
+void rocket_lighting_submitted(int32_t light_index, int32_t rasterizer_index)
 {
 	int i;
 	for (i = 0; i < ROCKET_LIGHTS; i++)
@@ -162,7 +162,7 @@ void rocket_lighting_submitted(long light_index, long rasterizer_index)
 		}
 }
 
-int rocket_lighting_selected(long rasterizer_index)
+int rocket_lighting_selected(int32_t rasterizer_index)
 {
 	int i;
 	if (rasterizer_index == NONE || !lighting_config_boolean("display.plasma_lighting"))
@@ -175,7 +175,7 @@ int rocket_lighting_selected(long rasterizer_index)
 
 /* Visibility bounds must cover the owned flight glow, even when the map's
    borrowed template describes a smaller muzzle flash. */
-float rocket_lighting_radius(long light_index, long object_index, float radius)
+float rocket_lighting_radius(int32_t light_index, int32_t object_index, float radius)
 {
 	int i;
 	if (!lighting_config_boolean("display.plasma_lighting"))

@@ -434,33 +434,33 @@ struct pursuit_datum
 {
 	short identifier;
 	short firing_position_index;
-	long last_examined_time;
+	int32_t last_examined_time;
 	short actor_count;
 	short next_actor_index_index;
-	long actor_indices[NUMBER_OF_ACTOR_INDICES_PER_EXAMINED_PURSUIT_POSITION];
-	long next_pursuit_index;
+	int32_t actor_indices[NUMBER_OF_ACTOR_INDICES_PER_EXAMINED_PURSUIT_POSITION];
+	int32_t next_pursuit_index;
 };
 
 struct post_combat_possibility
 {
-	long actor_index;
+	int32_t actor_index;
 	real weight;
-	long prop_index;
-	long unit_index;
+	int32_t prop_index;
+	int32_t unit_index;
 };
 
 struct encounter_iterator
 {
 	struct data_iterator data;
-	long index;
+	int32_t index;
 	boolean active_only;
 };
 
 struct encounter_actor_iterator
 {
-	long encounter_index;
-	long index;
-	long next_index;
+	int32_t encounter_index;
+	int32_t index;
+	int32_t next_index;
 };
 
 struct actor_iterator
@@ -469,8 +469,8 @@ struct actor_iterator
 	boolean iterated_encounterless_list;
 	boolean active_only;
 	byte pad[2];
-	long index;
-	long next_index;
+	int32_t index;
+	int32_t next_index;
 };
 
 #ifndef HALO_64BIT
@@ -521,43 +521,43 @@ typedef char pursuit_datum_size_assert[
 /* ---------- prototypes */
 
 static void encounter_update_squads(
-	long encounter_index);
+	int32_t encounter_index);
 static void encounter_update_respawn(
-	long encounter_index);
+	int32_t encounter_index);
 static void encounter_update_platoons(
-	long encounter_index);
+	int32_t encounter_index);
 static boolean encounter_test_rule(
-	long encounter_index,
+	int32_t encounter_index,
 	struct platoon_rule *rule);
 static short encounter_post_combat_select_random_behavior(
 	struct post_combat_possibility possibilities[NUMBER_OF_POST_COMBAT_BEHAVIOR_TYPES][NUMBER_OF_POST_COMBAT_POSSIBILITIES],
 	struct post_combat_possibility *selected_possibility);
 static void encounter_post_combat(
-	long encounter_index);
+	int32_t encounter_index);
 static void encounter_update_follow(
-	long encounter_index);
+	int32_t encounter_index);
 static void encounter_control_actors(
-	long encounter_index);
+	int32_t encounter_index);
 
 static void encounter_clear_pursuit(
-	long encounter_index);
+	int32_t encounter_index);
 static boolean encounter_place_actor(
-	long encounter_index,
+	int32_t encounter_index,
 	short squad_index,
 	short initial_variant,
 	boolean spawning,
 	short extra_number);
 static void encounterless_deactivate(
-	long actor_index);
+	int32_t actor_index);
 static void encounters_test_activation(
 	void);
-static long encounter_find_pursuit(
-	long encounter_index,
+static int32_t encounter_find_pursuit(
+	int32_t encounter_index,
 	short firing_position_index,
-	long history_start_time,
+	int32_t history_start_time,
 	boolean force_create);
 static void squad_reset_starting_locations(
-	long encounter_index,
+	int32_t encounter_index,
 	short squad_index);
 static void encounter_new(
 	struct encounter_definition *encounter_definition,
@@ -568,16 +568,16 @@ static void encounter_definition_fit(
 	short squad_base,
 	short platoon_base);
 static boolean encounter_activate(
-	long encounter_index);
+	int32_t encounter_index);
 static void encounter_deactivate(
-	long encounter_index);
+	int32_t encounter_index);
 static void encounter_update_timers(
-	long encounter_index);
+	int32_t encounter_index);
 static short squad_get_actor_type(
 	struct squad_definition *squad_definition);
 static boolean encounter_definition_cluster_index_valid(
 	short cluster_index,
-	long bit_vector_size);
+	int32_t bit_vector_size);
 
 /* ---------- globals */
 
@@ -637,11 +637,11 @@ void encounters_dispose_from_old_map(
 }
 
 void encounter_compute_activation_cluster_bit_vector(
-	long encounter_index,
+	int32_t encounter_index,
 	boolean update_actor_dormancy,
-	long bit_vector_size,
-	unsigned long const *active_area,
-	unsigned long *bit_vector)
+	int32_t bit_vector_size,
+	uint32_t const *active_area,
+	uint32_t *bit_vector)
 {
 	struct structure_bsp *structure_bsp = global_structure_bsp_get();
 	struct encounter_datum *encounter = encounter_get(encounter_index);
@@ -649,9 +649,9 @@ void encounter_compute_activation_cluster_bit_vector(
 		&global_scenario_get()->ai_encounters,
 		DATUM_INDEX_TO_ABSOLUTE_INDEX(encounter_index),
 		struct encounter_definition);
-	unsigned long active_squad_mask = 0;
-	unsigned long firing_position_group_mask = 0;
-	long actor_index;
+	uint32_t active_squad_mask = 0;
+	uint32_t firing_position_group_mask = 0;
+	int32_t actor_index;
 
 	match_assert(
 		"c:\\halo\\SOURCE\\ai\\encounters.c",
@@ -671,11 +671,11 @@ void encounter_compute_activation_cluster_bit_vector(
 
 		if (actor->meta.swarm)
 		{
-			long unit_index = actor->meta.swarm_unit_index;
+			int32_t unit_index = actor->meta.swarm_unit_index;
 
 			while (unit_index != NONE)
 			{
-				long ultimate_parent_index;
+				int32_t ultimate_parent_index;
 				struct object_datum *parent_object;
 				short cluster_index;
 
@@ -700,7 +700,7 @@ void encounter_compute_activation_cluster_bit_vector(
 		}
 		else
 		{
-			long ultimate_parent_index;
+			int32_t ultimate_parent_index;
 			struct object_datum *parent_object;
 			short cluster_index;
 
@@ -888,7 +888,7 @@ struct encounter_datum *encounter_iterator_next(
 
 void encounter_actor_iterator_new(
 	struct encounter_actor_iterator *iterator,
-	long encounter_index)
+	int32_t encounter_index)
 {
 	if (!ai_globals->ai_initialized_for_map)
 		return;
@@ -910,7 +910,7 @@ struct actor_datum *encounter_actor_iterator_next(
 
 	if (ai_globals->ai_initialized_for_map)
 	{
-		long next_index = iterator->next_index;
+		int32_t next_index = iterator->next_index;
 
 		iterator->index = next_index;
 		if (next_index != NONE)
@@ -924,7 +924,7 @@ struct actor_datum *encounter_actor_iterator_next(
 }
 
 void encounter_update_status(
-	long encounter_index)
+	int32_t encounter_index)
 {
 	struct encounter_datum *encounter = encounter_get(encounter_index);
 	struct encounter_actor_iterator iterator;
@@ -1099,7 +1099,7 @@ void encounter_update_status(
 }
 
 void encounter_set_blind(
-	long encounter_index,
+	int32_t encounter_index,
 	boolean blind)
 {
 	if (ai_globals->ai_initialized_for_map)
@@ -1109,7 +1109,7 @@ void encounter_set_blind(
 }
 
 void encounter_set_deaf(
-	long encounter_index,
+	int32_t encounter_index,
 	boolean deaf)
 {
 	if (ai_globals->ai_initialized_for_map)
@@ -1135,7 +1135,7 @@ void actor_iterator_new(
 }
 
 void encounterless_activate(
-	long actor_index)
+	int32_t actor_index)
 {
 	struct actor_datum *actor = actor_get(actor_index);
 
@@ -1165,15 +1165,15 @@ void encounters_update_dirty_status(
 	return;
 }
 
-long encounter_get_by_name(
+int32_t encounter_get_by_name(
 	char const *encounter_name)
 {
-	long encounter_index = NONE;
+	int32_t encounter_index = NONE;
 	struct scenario *scenario = global_scenario_get();
 
 	if (scenario)
 	{
-		long i;
+		int32_t i;
 
 		for (i = 0; i < scenario->ai_encounters.count; ++i)
 		{
@@ -1198,8 +1198,8 @@ struct actor_datum *encounter_actor_iterator_prev(
 
 	if (ai_globals->ai_initialized_for_map)
 	{
-		long actor_index = encounter_get(iterator->encounter_index)->first_actor_index;
-		long previous_index = NONE;
+		int32_t actor_index = encounter_get(iterator->encounter_index)->first_actor_index;
+		int32_t previous_index = NONE;
 
 		while (actor_index != iterator->index && actor_index != NONE)
 		{
@@ -1247,7 +1247,7 @@ struct actor_datum *actor_iterator_next(
 
 		do
 		{
-			long next_index = iterator->next_index;
+			int32_t next_index = iterator->next_index;
 
 			iterator->index = next_index;
 			if (next_index == NONE)
@@ -1264,7 +1264,7 @@ struct actor_datum *actor_iterator_next(
 }
 
 void encounter_modify_pursuit_desires(
-	long encounter_index,
+	int32_t encounter_index,
 	short squad_index,
 	boolean *pursue_tenacious,
 	short *group_pursuit_restriction,
@@ -1303,8 +1303,8 @@ void encounter_modify_pursuit_desires(
 }
 
 void encounter_determine_pursuit_availability(
-	long encounter_index,
-	long actor_index,
+	int32_t encounter_index,
+	int32_t actor_index,
 	short group_pursuit_restriction,
 	boolean group_pursuit_controller,
 	boolean *allow_target_uncover,
@@ -1420,7 +1420,7 @@ void encounter_determine_pursuit_availability(
 }
 
 boolean encounter_link_activation(
-	long encounter_index,
+	int32_t encounter_index,
 	short link_encounter_index)
 {
 	struct encounter_datum *encounter = encounter_get(encounter_index);
@@ -1449,7 +1449,7 @@ boolean encounter_link_activation(
 }
 
 void encounterless_attach_actor(
-	long actor_index)
+	int32_t actor_index)
 {
 	if (ai_globals->ai_initialized_for_map)
 	{
@@ -1469,13 +1469,13 @@ void encounterless_attach_actor(
 }
 
 boolean encounter_mark_examined_pursuit_position(
-	long encounter_index,
-	long actor_index,
+	int32_t encounter_index,
+	int32_t actor_index,
 	short firing_position_index,
-	long history_start_time)
+	int32_t history_start_time)
 {
 	boolean marked = FALSE;
-	long pursuit_index = encounter_find_pursuit(encounter_index, firing_position_index, history_start_time, TRUE);
+	int32_t pursuit_index = encounter_find_pursuit(encounter_index, firing_position_index, history_start_time, TRUE);
 
 	if (pursuit_index != NONE)
 	{
@@ -1506,15 +1506,15 @@ boolean encounter_mark_examined_pursuit_position(
 }
 
 boolean encounter_pursuit_position_already_examined(
-	long encounter_index,
-	long actor_index,
+	int32_t encounter_index,
+	int32_t actor_index,
 	short firing_position_index,
-	long start_time,
+	int32_t start_time,
 	short *examined_count,
-	long *last_examined_time_out)
+	int32_t *last_examined_time_out)
 {
-	long pursuit_index = encounter_find_pursuit(encounter_index, firing_position_index, start_time, FALSE);
-	long last_examined_time = NONE;
+	int32_t pursuit_index = encounter_find_pursuit(encounter_index, firing_position_index, start_time, FALSE);
+	int32_t last_examined_time = NONE;
 	boolean already_examined = FALSE;
 	short actor_count = 0;
 
@@ -1554,8 +1554,8 @@ boolean encounter_pursuit_position_already_examined(
 }
 
 short encounter_get_actor_starting_location(
-	long encounter_index,
-	long squad_index,
+	int32_t encounter_index,
+	int32_t squad_index,
 	boolean spawning)
 {
 	struct encounter_datum *encounter = encounter_get(encounter_index);
@@ -1564,7 +1564,7 @@ short encounter_get_actor_starting_location(
 	struct squad_datum *squad = encounter_get_squad(encounter, squad_index);
 	struct squad_definition *squad_definition = TAG_BLOCK_GET_ELEMENT(
 		&encounter_definition->squads, squad_index, struct squad_definition);
-	unsigned long assigned_locations[BIT_VECTOR_SIZE_IN_LONGS(MAXIMUM_STARTING_LOCATIONS_PER_SQUAD)];
+	uint32_t assigned_locations[BIT_VECTOR_SIZE_IN_LONGS(MAXIMUM_STARTING_LOCATIONS_PER_SQUAD)];
 	short found_index = NONE;
 	short index;
 
@@ -1674,7 +1674,7 @@ short encounter_get_actor_starting_location(
 }
 
 void encounter_force_activate(
-	long encounter_index)
+	int32_t encounter_index)
 {
 	encounter_get(encounter_index)->remain_active_timer = ENCOUNTER_REMAIN_ACTIVE_TIME;
 	encounter_activate(encounter_index);
@@ -1683,7 +1683,7 @@ void encounter_force_activate(
 }
 
 void encounter_force_deactivate(
-	long encounter_index)
+	int32_t encounter_index)
 {
 	encounter_get(encounter_index)->remain_active_timer = 0;
 	encounter_deactivate(encounter_index);
@@ -1692,7 +1692,7 @@ void encounter_force_deactivate(
 }
 
 void encounter_set_respawn(
-	long encounter_index,
+	int32_t encounter_index,
 	boolean respawn)
 {
 	if (ai_globals->ai_initialized_for_map)
@@ -1705,7 +1705,7 @@ void encounter_set_respawn(
 }
 
 void encounter_squad_timer_expire(
-	long encounter_index,
+	int32_t encounter_index,
 	short squad_index)
 {
 	struct encounter_datum *encounter = encounter_get(encounter_index);
@@ -1804,7 +1804,7 @@ void encounters_initialize_for_new_map(
 }
 
 void encounters_unit_died(
-	long unit_index)
+	int32_t unit_index)
 {
 	struct unit_datum *unit = unit_get(unit_index);
 
@@ -1828,8 +1828,8 @@ void encounters_unit_died(
 }
 
 void encounter_attach_unit(
-	long encounter_index,
-	long unit_index)
+	int32_t encounter_index,
+	int32_t unit_index)
 {
 	struct encounter_datum *encounter = encounter_get(encounter_index);
 	struct unit_datum *unit = unit_get(unit_index);
@@ -1859,7 +1859,7 @@ void encounter_attach_unit(
 }
 
 boolean encounter_spawn_actor(
-	long encounter_index,
+	int32_t encounter_index,
 	short squad_index)
 {
 	if (ai_globals->ai_initialized_for_map)
@@ -1889,20 +1889,20 @@ boolean encounter_spawn_actor(
 }
 
 void encounter_verify_firing_position_owner_actor_indices(
-	long encounter_index)
+	int32_t encounter_index)
 {
 	struct encounter_definition *encounter_definition = TAG_BLOCK_GET_ELEMENT(
 		&global_scenario_get()->ai_encounters, DATUM_INDEX_TO_ABSOLUTE_INDEX(encounter_index), struct encounter_definition);
-	long owner_actor_indices[MAXIMUM_FIRING_POSITIONS_PER_ENCOUNTER];
+	int32_t owner_actor_indices[MAXIMUM_FIRING_POSITIONS_PER_ENCOUNTER];
 	struct encounter_actor_iterator iterator;
 	struct actor_datum *actor;
 	/* port: no more firing positions than the array holds (the map's count) */
-	long firing_position_count = PIN(
+	int32_t firing_position_count = PIN(
 		encounter_definition->firing_positions.count,
 		0,
 		MAXIMUM_FIRING_POSITIONS_PER_ENCOUNTER);
 
-	csmemset(owner_actor_indices, NONE, firing_position_count*sizeof(long));
+	csmemset(owner_actor_indices, NONE, firing_position_count*sizeof(int32_t));
 
 	encounter_actor_iterator_new(&iterator, encounter_index);
 	while ((actor = encounter_actor_iterator_next(&iterator)) != NULL)
@@ -1921,8 +1921,8 @@ void encounter_verify_firing_position_owner_actor_indices(
 }
 
 void encounter_build_firing_position_owner_actor_indices(
-	long encounter_index,
-	long *firing_position_owner_actor_indices)
+	int32_t encounter_index,
+	int32_t *firing_position_owner_actor_indices)
 {
 	struct encounter_definition *encounter_definition = TAG_BLOCK_GET_ELEMENT(
 		&global_scenario_get()->ai_encounters, DATUM_INDEX_TO_ABSOLUTE_INDEX(encounter_index), struct encounter_definition);
@@ -1930,12 +1930,12 @@ void encounter_build_firing_position_owner_actor_indices(
 	struct actor_datum *actor;
 	/* port: no more firing positions than the callers' arrays hold
 	(MAXIMUM_FIRING_POSITIONS_PER_ENCOUNTER entries; the map's count) */
-	long firing_position_count = PIN(
+	int32_t firing_position_count = PIN(
 		encounter_definition->firing_positions.count,
 		0,
 		MAXIMUM_FIRING_POSITIONS_PER_ENCOUNTER);
 
-	csmemset(firing_position_owner_actor_indices, NONE, firing_position_count*sizeof(long));
+	csmemset(firing_position_owner_actor_indices, NONE, firing_position_count*sizeof(int32_t));
 
 	encounter_actor_iterator_new(&iterator, encounter_index);
 	while ((actor = encounter_actor_iterator_next(&iterator)) != NULL)
@@ -1954,12 +1954,12 @@ void encounter_build_firing_position_owner_actor_indices(
 }
 
 void encounterless_detach_actor(
-	long actor_index)
+	int32_t actor_index)
 {
 	if (ai_globals->ai_initialized_for_map)
 	{
 		struct actor_datum *actor = actor_get(actor_index);
-		long *actor_index_reference;
+		int32_t *actor_index_reference;
 
 		match_assert("c:\\halo\\SOURCE\\ai\\encounters.c", 782, actor->meta.encounterless);
 		match_assert("c:\\halo\\SOURCE\\ai\\encounters.c", 783, actor->meta.encounter_index == NONE);
@@ -1983,7 +1983,7 @@ void encounterless_detach_actor(
 }
 
 void encounter_detach_actor(
-	long actor_index,
+	int32_t actor_index,
 	boolean died)
 {
 	if (ai_globals->ai_initialized_for_map)
@@ -1993,7 +1993,7 @@ void encounter_detach_actor(
 		if (actor->meta.encounter_index != NONE)
 		{
 			struct encounter_datum *encounter = encounter_get(actor->meta.encounter_index);
-			long *actor_index_reference;
+			int32_t *actor_index_reference;
 
 			for (actor_index_reference = &encounter->first_actor_index;
 				*actor_index_reference != actor_index;
@@ -2040,7 +2040,7 @@ void encounter_detach_actor(
 }
 
 void encounter_stand_down(
-	long encounter_index)
+	int32_t encounter_index)
 {
 	struct encounter_datum *encounter = encounter_get(encounter_index);
 	struct encounter_actor_iterator iterator;
@@ -2081,8 +2081,8 @@ void encounter_stand_down(
 }
 
 void encounter_attach_actor(
-	long actor_index,
-	long encounter_index,
+	int32_t actor_index,
+	int32_t encounter_index,
 	short squad_index,
 	boolean has_previous_team)
 {
@@ -2171,7 +2171,7 @@ void encounter_attach_actor(
 }
 
 void encounter_create(
-	long encounter_index,
+	int32_t encounter_index,
 	short desired_platoon_index,
 	short desired_squad_index)
 {
@@ -2308,7 +2308,7 @@ void encounter_create(
 void encounters_update(
 	void)
 {
-	long time = game_time_get();
+	int32_t time = game_time_get();
 	short phase;
 	struct encounter_iterator iterator;
 	struct encounter_datum *encounter;
@@ -2347,7 +2347,7 @@ void encounters_update(
 activation bit vector holds; one that isn't is skipped, said once */
 static boolean encounter_definition_cluster_index_valid(
 	short cluster_index,
-	long bit_vector_size)
+	int32_t bit_vector_size)
 {
 	static boolean reported = FALSE;
 
@@ -2356,7 +2356,7 @@ static boolean encounter_definition_cluster_index_valid(
 
 	if (!reported)
 	{
-		error(_error_silent, "an encounter position is in cluster #%d (there is room for %ld)",
+		error(_error_silent, "an encounter position is in cluster #%d (there is room for %d)",
 			cluster_index,
 			bit_vector_size);
 		reported = TRUE;
@@ -2366,10 +2366,10 @@ static boolean encounter_definition_cluster_index_valid(
 }
 
 static void encounter_clear_pursuit(
-	long encounter_index)
+	int32_t encounter_index)
 {
 	struct encounter_datum *encounter = encounter_get(encounter_index);
-	long pursuit_index;
+	int32_t pursuit_index;
 
 	for (pursuit_index = encounter->first_pursuit_index; pursuit_index != NONE; pursuit_index = encounter->first_pursuit_index)
 	{
@@ -2380,14 +2380,14 @@ static void encounter_clear_pursuit(
 	return;
 }
 
-static long encounter_find_pursuit(
-	long encounter_index,
+static int32_t encounter_find_pursuit(
+	int32_t encounter_index,
 	short firing_position_index,
-	long history_start_time,
+	int32_t history_start_time,
 	boolean force_create)
 {
 	struct encounter_datum *encounter = encounter_get(encounter_index);
-	long pursuit_index = encounter->first_pursuit_index;
+	int32_t pursuit_index = encounter->first_pursuit_index;
 	boolean reset = FALSE;
 
 	while (pursuit_index != NONE)
@@ -2442,7 +2442,7 @@ static long encounter_find_pursuit(
 }
 
 static void squad_reset_starting_locations(
-	long encounter_index,
+	int32_t encounter_index,
 	short squad_index)
 {
 	struct encounter_datum *encounter = encounter_get(encounter_index);
@@ -2496,14 +2496,14 @@ static void encounter_definition_fit(
 	short squad_base,
 	short platoon_base)
 {
-	long maximum_squad_count = MIN(
+	int32_t maximum_squad_count = MIN(
 		MAXIMUM_SQUADS_PER_ENCOUNTER,
 		MAXIMUM_SQUADS_PER_MAP - squad_base);
-	long maximum_platoon_count = MIN(
+	int32_t maximum_platoon_count = MIN(
 		MAXIMUM_PLATOONS_PER_ENCOUNTER,
 		MAXIMUM_PLATOONS_PER_MAP - platoon_base);
-	long maximum_starting_location_count =
-		(long)NUMBEROF(squad_array->required_locations) * LONG_BITS;
+	int32_t maximum_starting_location_count =
+		(int32_t)NUMBEROF(squad_array->required_locations) * LONG_BITS;
 	short squad_index;
 
 	if (encounter_definition->squads.count > maximum_squad_count ||
@@ -2519,7 +2519,7 @@ static void encounter_definition_fit(
 			encounter_definition->firing_positions.count,
 			MIN(encounter_definition->squads.count, maximum_squad_count),
 			MIN(encounter_definition->platoons.count, maximum_platoon_count),
-			MIN(encounter_definition->firing_positions.count, (long)MAXIMUM_FIRING_POSITIONS_PER_ENCOUNTER));
+			MIN(encounter_definition->firing_positions.count, (int32_t)MAXIMUM_FIRING_POSITIONS_PER_ENCOUNTER));
 		encounter_definition->squads.count = MIN(
 			encounter_definition->squads.count,
 			maximum_squad_count);
@@ -2528,7 +2528,7 @@ static void encounter_definition_fit(
 			maximum_platoon_count);
 		encounter_definition->firing_positions.count = MIN(
 			encounter_definition->firing_positions.count,
-			(long)MAXIMUM_FIRING_POSITIONS_PER_ENCOUNTER);
+			(int32_t)MAXIMUM_FIRING_POSITIONS_PER_ENCOUNTER);
 	}
 
 	for (squad_index = 0;
@@ -2561,7 +2561,7 @@ static void encounter_new(
 	short *squad_base,
 	short *platoon_base)
 {
-	long encounter_index = datum_new(encounter_data);
+	int32_t encounter_index = datum_new(encounter_data);
 
 	if (encounter_index != NONE)
 	{
@@ -2694,7 +2694,7 @@ static void encounter_new(
 }
 
 static boolean encounter_activate(
-	long encounter_index)
+	int32_t encounter_index)
 {
 	struct encounter_datum *encounter = encounter_get(encounter_index);
 	struct encounter_definition *encounter_definition = TAG_BLOCK_GET_ELEMENT(
@@ -2720,7 +2720,7 @@ static boolean encounter_activate(
 }
 
 static void encounter_deactivate(
-	long encounter_index)
+	int32_t encounter_index)
 {
 	struct encounter_actor_iterator iterator;
 	struct actor_datum *actor;
@@ -2748,12 +2748,12 @@ static short squad_get_actor_type(
 
 	if (actor_palette_index >= 0 && actor_palette_index < scenario->ai_actor_palette.count)
 	{
-		long actor_variant_definition_index = TAG_BLOCK_GET_ELEMENT(
+		int32_t actor_variant_definition_index = TAG_BLOCK_GET_ELEMENT(
 			&scenario->ai_actor_palette, actor_palette_index, struct tag_reference)->index;
 
 		if (actor_variant_definition_index != NONE)
 		{
-			long actor_definition_index = actor_variant_definition_get(actor_variant_definition_index)->actor_reference.index;
+			int32_t actor_definition_index = actor_variant_definition_get(actor_variant_definition_index)->actor_reference.index;
 
 			if (actor_definition_index != NONE)
 				actor_type = actor_definition_get(actor_definition_index)->type;
@@ -2765,10 +2765,10 @@ static short squad_get_actor_type(
 
 static boolean encounter_post_combat_add_possibility(
 	struct post_combat_possibility *possibility_array,
-	long actor_index,
+	int32_t actor_index,
 	real weight,
-	long prop_index,
-	long unit_index)
+	int32_t prop_index,
+	int32_t unit_index)
 {
 	boolean added = FALSE;
 	short i, j;
@@ -2849,7 +2849,7 @@ static short encounter_post_combat_select_random_behavior(
 }
 
 static void encounter_post_combat(
-	long encounter_index)
+	int32_t encounter_index)
 {
 	struct encounter_datum *encounter = encounter_get(encounter_index);
 	short primary_postcombat_behaviors[NUMBER_OF_POST_COMBAT_POSSIBILITIES];
@@ -2858,9 +2858,9 @@ static void encounter_post_combat(
 	struct encounter_actor_iterator iterator;
 	struct actor_datum *actor;
 	short postcombat_behavior;
-	long behavior_actor_index;
-	long secondary_reply_actor_index;
-	long secondary_reply_target_prop_index;
+	int32_t behavior_actor_index;
+	int32_t secondary_reply_actor_index;
+	int32_t secondary_reply_target_prop_index;
 	boolean found_possibility;
 	short behavior_index;
 	short possibility_index;
@@ -3002,7 +3002,7 @@ static void encounter_post_combat(
 	if (encounter->team_index != _game_team_human || encounter->enemies_defeated >= 4)
 	{
 		struct encounter_actor_iterator reply_iterator;
-		long best_actor_index = NONE;
+		int32_t best_actor_index = NONE;
 		real best_actor_rating = 0.0f;
 
 		encounter_actor_iterator_new(&reply_iterator, encounter_index);
@@ -3059,8 +3059,8 @@ static void encounter_post_combat(
 			if (find_secondary_reply)
 			{
 				struct encounter_actor_iterator search_iterator;
-				long closest_actor_index = NONE;
-				long closest_prop_index = NONE;
+				int32_t closest_actor_index = NONE;
+				int32_t closest_prop_index = NONE;
 				real closest_distance_squared = REAL_MAX;
 
 				encounter_actor_iterator_new(&search_iterator, encounter_index);
@@ -3075,7 +3075,7 @@ static void encounter_post_combat(
 						if (closest_distance_squared == REAL_MAX ||
 							distance_squared < closest_distance_squared * closest_distance_squared)
 						{
-							long active_prop_index = prop_get_active_by_unit_index(
+							int32_t active_prop_index = prop_get_active_by_unit_index(
 								search_iterator.index,
 								behavior_actor->meta.unit_index);
 
@@ -3142,7 +3142,7 @@ static void encounter_post_combat(
 enemies (coop_enemies.c), spread around the squad's starting locations in
 turn; 0 places the squad's own actor, as on the Xbox */
 static boolean encounter_place_actor(
-	long encounter_index,
+	int32_t encounter_index,
 	short squad_index,
 	short initial_variant,
 	boolean spawning,
@@ -3175,11 +3175,11 @@ static boolean encounter_place_actor(
 			every taken place again, and every place of a full location) */
 			static struct
 			{
-				long encounter_index;
-				long time;
+				int32_t encounter_index;
+				int32_t time;
 				short squad_index;
-				unsigned long full;
-				long taken[32][BIT_VECTOR_SIZE_IN_LONGS(COOP_ENEMIES_SPREAD_SPOTS)];
+				uint32_t full;
+				int32_t taken[32][BIT_VECTOR_SIZE_IN_LONGS(COOP_ENEMIES_SPREAD_SPOTS)];
 			} full_locations = { NONE, NONE, NONE, 0 };
 			short count = squad_definition->starting_locations.count;
 			short tried;
@@ -3268,7 +3268,7 @@ static boolean encounter_place_actor(
 }
 
 static void encounter_update_timers(
-	long encounter_index)
+	int32_t encounter_index)
 {
 	struct encounter_datum *encounter = encounter_get(encounter_index);
 
@@ -3294,7 +3294,7 @@ static void encounter_update_timers(
 }
 
 static boolean encounter_test_rule(
-	long encounter_index,
+	int32_t encounter_index,
 	struct platoon_rule *rule)
 {
 	struct encounter_datum *encounter = encounter_get(encounter_index);
@@ -3400,11 +3400,11 @@ static boolean encounter_test_rule(
 }
 
 static void encounter_update_respawn(
-	long encounter_index)
+	int32_t encounter_index)
 {
 	struct encounter_datum *encounter = encounter_get(encounter_index);
 	struct encounter_definition *encounter_definition;
-	unsigned long respawn_squads[BIT_VECTOR_SIZE_IN_LONGS(MAXIMUM_SQUADS_PER_ENCOUNTER)];
+	uint32_t respawn_squads[BIT_VECTOR_SIZE_IN_LONGS(MAXIMUM_SQUADS_PER_ENCOUNTER)];
 	short respawn_squad_count;
 	short squad_index;
 
@@ -3540,7 +3540,7 @@ static void encounter_update_respawn(
 }
 
 static void encounter_update_platoons(
-	long encounter_index)
+	int32_t encounter_index)
 {
 	struct encounter_datum *encounter = encounter_get(encounter_index);
 	struct encounter_definition *encounter_definition = TAG_BLOCK_GET_ELEMENT(
@@ -3620,15 +3620,15 @@ enum
 };
 
 static void encounter_update_follow(
-	long encounter_index)
+	int32_t encounter_index)
 {
 	struct encounter_datum *encounter = encounter_get(encounter_index);
 	struct encounter_definition *encounter_definition = TAG_BLOCK_GET_ELEMENT(
 		&global_scenario_get()->ai_encounters,
 		DATUM_INDEX_TO_ABSOLUTE_INDEX(encounter_index),
 		struct encounter_definition);
-	long target_unit_indices[MAXIMUM_FOLLOW_TARGET_UNITS];
-	long follow_unit_index = NONE;
+	int32_t target_unit_indices[MAXIMUM_FOLLOW_TARGET_UNITS];
+	int32_t follow_unit_index = NONE;
 	short target_count = 0;
 	real_point3d follow_position;
 
@@ -3678,11 +3678,11 @@ static void encounter_update_follow(
 
 	if (target_count > 0)
 	{
-		unsigned long present_squads[BIT_VECTOR_SIZE_IN_LONGS(MAXIMUM_SQUADS_PER_ENCOUNTER)];
-		unsigned long migrating_squads[BIT_VECTOR_SIZE_IN_LONGS(MAXIMUM_SQUADS_PER_ENCOUNTER)];
-		unsigned long living_squads[BIT_VECTOR_SIZE_IN_LONGS(MAXIMUM_SQUADS_PER_ENCOUNTER)];
-		unsigned long squad_firing_position_groups[MAXIMUM_SQUADS_PER_ENCOUNTER];
-		unsigned long firing_position_groups = 0;
+		uint32_t present_squads[BIT_VECTOR_SIZE_IN_LONGS(MAXIMUM_SQUADS_PER_ENCOUNTER)];
+		uint32_t migrating_squads[BIT_VECTOR_SIZE_IN_LONGS(MAXIMUM_SQUADS_PER_ENCOUNTER)];
+		uint32_t living_squads[BIT_VECTOR_SIZE_IN_LONGS(MAXIMUM_SQUADS_PER_ENCOUNTER)];
+		uint32_t squad_firing_position_groups[MAXIMUM_SQUADS_PER_ENCOUNTER];
+		uint32_t firing_position_groups = 0;
 		short living_count = 0;
 		short squad_index;
 
@@ -3706,7 +3706,7 @@ static void encounter_update_follow(
 				if (squad->automatic_migration_target)
 				{
 					short platoon_index;
-					unsigned long groups = 0;
+					uint32_t groups = 0;
 					boolean defending = FALSE;
 					short group_index;
 
@@ -3925,7 +3925,7 @@ static void encounter_update_follow(
 }
 
 static void encounter_control_actors(
-	long encounter_index)
+	int32_t encounter_index)
 {
 	struct encounter_datum *encounter = encounter_get(encounter_index);
 	struct encounter_definition *encounter_definition = TAG_BLOCK_GET_ELEMENT(
@@ -3981,7 +3981,7 @@ static void encounter_control_actors(
 }
 
 static void encounter_update_squads(
-	long encounter_index)
+	int32_t encounter_index)
 {
 	struct encounter_datum *encounter = encounter_get(encounter_index);
 	struct encounter_definition *encounter_definition = TAG_BLOCK_GET_ELEMENT(
@@ -4020,7 +4020,7 @@ static void encounter_update_squads(
 }
 
 static void encounterless_deactivate(
-	long actor_index)
+	int32_t actor_index)
 {
 	struct actor_datum *actor = actor_get(actor_index);
 
@@ -4035,12 +4035,12 @@ static void encounters_test_activation(
 	void)
 {
 	struct structure_bsp *structure_bsp = global_structure_bsp_get();
-	unsigned long const *combined_pvs = players_get_combined_pvs();
-	unsigned long activation_cluster_bit_vector[BIT_VECTOR_SIZE_IN_LONGS(MAXIMUM_CLUSTERS_PER_STRUCTURE)];
+	uint32_t const *combined_pvs = players_get_combined_pvs();
+	uint32_t activation_cluster_bit_vector[BIT_VECTOR_SIZE_IN_LONGS(MAXIMUM_CLUSTERS_PER_STRUCTURE)];
 	struct data_iterator iterator;
 	struct encounter_datum *encounter;
 	struct actor_datum *actor;
-	long actor_index;
+	int32_t actor_index;
 	boolean active;
 
 	for (actor_index = ai_globals->first_encounterless_actor_index; actor_index != NONE; actor_index = actor->meta.next_actor_index)
@@ -4054,12 +4054,12 @@ static void encounters_test_activation(
 
 			if (actor->meta.swarm_cache_index == NONE)
 			{
-				long unit_index = actor->meta.swarm_unit_index;
+				int32_t unit_index = actor->meta.swarm_unit_index;
 
 				while (unit_index != NONE)
 				{
 					struct unit_datum *unit = unit_get(unit_index);
-					long ultimate_parent_index = object_get_ultimate_parent(unit_index);
+					int32_t ultimate_parent_index = object_get_ultimate_parent(unit_index);
 					struct object_datum *parent_object = object_get(ultimate_parent_index);
 					short cluster_index = parent_object->object.location.cluster_index;
 
@@ -4079,7 +4079,7 @@ static void encounters_test_activation(
 
 				for (i = 0; i < swarm->unit_count; ++i)
 				{
-					long ultimate_parent_index = object_get_ultimate_parent(swarm->unit_indices[i]);
+					int32_t ultimate_parent_index = object_get_ultimate_parent(swarm->unit_indices[i]);
 					struct object_datum *parent_object = object_get(ultimate_parent_index);
 					short cluster_index = parent_object->object.location.cluster_index;
 
@@ -4093,7 +4093,7 @@ static void encounters_test_activation(
 		}
 		else
 		{
-			long ultimate_parent_index = object_get_ultimate_parent(actor->meta.unit_index);
+			int32_t ultimate_parent_index = object_get_ultimate_parent(actor->meta.unit_index);
 			struct object_datum *parent_object = object_get(ultimate_parent_index);
 			short cluster_index = parent_object->object.location.cluster_index;
 

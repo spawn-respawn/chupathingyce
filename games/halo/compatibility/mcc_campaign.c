@@ -38,7 +38,7 @@
 enum { MCC_NAV_POSITION=1, MCC_NAV_FLAG, MCC_NAV_OBJECT, MCC_NAV_LIMIT=8 };
 struct mcc_campaign_nav {
     short kind, team, arrow, reserved;
-    long reference;
+    int32_t reference;
     char name[64];
     real_point3d position;
     real offset;
@@ -90,9 +90,9 @@ boolean mcc_campaign_global_settable(short index)
 }
 
 static int mcc_campaign_real(real value) { return value>=-1000000.0f && value<=1000000.0f; }
-static real mcc_campaign_argument(long value)
+static real mcc_campaign_argument(int32_t value)
 {
-    union { long bits; real number; } result;
+    union { int32_t bits; real number; } result;
     result.bits=value; return result.number;
 }
 
@@ -183,7 +183,7 @@ void mcc_campaign_snapshot(void *out)
     memcpy(out,&mcc_campaign,sizeof(mcc_campaign));
 }
 
-int mcc_campaign_validate(void const *in, unsigned long bytes)
+int mcc_campaign_validate(void const *in, uint32_t bytes)
 {
     struct mcc_campaign_state state;
     int i,j;
@@ -227,7 +227,7 @@ int mcc_campaign_validate(void const *in, unsigned long bytes)
     return 1;
 }
 
-int mcc_campaign_restore(void const *in, unsigned long bytes)
+int mcc_campaign_restore(void const *in, uint32_t bytes)
 {
     if (!mcc_cache_tags_loaded() || !mcc_campaign_owned || !mcc_campaign_validate(in,bytes)) return 0;
     mcc_campaign.effects_gain=1.0f;
@@ -262,21 +262,21 @@ boolean mcc_campaign_fade_active(void)
     real_rgb_color color;
     short ticks;
     boolean fading_out;
-    long start;
+    int32_t start;
     if (!mcc_cache_tags_loaded() || !mcc_campaign_owned) return FALSE;
     player_effect_port_screen_fade_get(&color,&ticks,&fading_out,&start);
     return ticks>=0 && (fading_out || game_time_get()-start<=ticks);
 }
 
-static void mcc_cooperative_evaluate(short function, long thread, boolean initialize)
+static void mcc_cooperative_evaluate(short function, int32_t thread, boolean initialize)
 {
     (void)function;(void)initialize;
     hs_return(thread,game_is_cooperative() || network_coop_active());
 }
 
-static void mcc_flashlight_evaluate(short function, long thread, boolean initialize)
+static void mcc_flashlight_evaluate(short function, int32_t thread, boolean initialize)
 {
-    long *args=hs_macro_function_evaluate(function,thread,initialize);
+    int32_t *args=hs_macro_function_evaluate(function,thread,initialize);
     struct unit_datum *unit;
     if (!args) return;
     /* A race can destroy its vehicles while another script still holds
@@ -306,9 +306,9 @@ real mcc_campaign_mix_gain(boolean music)
     return (mcc_campaign.flags&8u) ? 0.0f : music ? mcc_campaign.music_gain : mcc_campaign.effects_gain;
 }
 
-static void mcc_sound_enable_evaluate(short function, long thread, boolean initialize)
+static void mcc_sound_enable_evaluate(short function, int32_t thread, boolean initialize)
 {
-    long *args=hs_macro_function_evaluate(function,thread,initialize);
+    int32_t *args=hs_macro_function_evaluate(function,thread,initialize);
     if (!args) return;
     if (mcc_cache_tags_loaded() && mcc_campaign_owned && game_connection()!=_game_connection_network_client) {
         if ((boolean)args[0]) mcc_campaign.flags&=~8u;
@@ -317,7 +317,7 @@ static void mcc_sound_enable_evaluate(short function, long thread, boolean initi
     hs_return(thread,0);
 }
 
-static void mcc_map_reset_evaluate(short function, long thread, boolean initialize)
+static void mcc_map_reset_evaluate(short function, int32_t thread, boolean initialize)
 {
     (void)function;(void)initialize;
     hs_return(thread,0);
@@ -327,16 +327,16 @@ static void mcc_map_reset_evaluate(short function, long thread, boolean initiali
     } else main_reset_map();
 }
 
-static void mcc_effects_gain_get_evaluate(short function, long thread, boolean initialize)
+static void mcc_effects_gain_get_evaluate(short function, int32_t thread, boolean initialize)
 {
-    union { real number; long bits; } result;
+    union { real number; int32_t bits; } result;
     (void)function;(void)initialize;
     result.number=mcc_campaign_effects_gain();hs_return(thread,result.bits);
 }
 
-static void mcc_effects_gain_set_evaluate(short function, long thread, boolean initialize)
+static void mcc_effects_gain_set_evaluate(short function, int32_t thread, boolean initialize)
 {
-    long *args=hs_macro_function_evaluate(function,thread,initialize);
+    int32_t *args=hs_macro_function_evaluate(function,thread,initialize);
     real gain;
     if (!args) return;
     gain=mcc_campaign_argument(args[0]);
@@ -346,9 +346,9 @@ static void mcc_effects_gain_set_evaluate(short function, long thread, boolean i
 }
 
 /* The map's music multiplier does not overwrite the player's volume setting. */
-static void mcc_music_gain_set_evaluate(short function, long thread, boolean initialize)
+static void mcc_music_gain_set_evaluate(short function, int32_t thread, boolean initialize)
 {
-    long *args=hs_macro_function_evaluate(function,thread,initialize);
+    int32_t *args=hs_macro_function_evaluate(function,thread,initialize);
     real gain;
     if (!args) return;
     gain=mcc_campaign_argument(args[0]);
@@ -360,10 +360,10 @@ static void mcc_music_gain_set_evaluate(short function, long thread, boolean ini
 
 /* MCC's MP team query returns living units, including remote players.
  * Team numbers are player teams, not the unit's campaign allegiance. */
-static void mcc_team_players_evaluate(short function, long thread, boolean initialize)
+static void mcc_team_players_evaluate(short function, int32_t thread, boolean initialize)
 {
-    long *args=hs_macro_function_evaluate(function,thread,initialize);
-    long list,index;
+    int32_t *args=hs_macro_function_evaluate(function,thread,initialize);
+    int32_t list,index;
     short team;
     if (!args) return;
     team=(short)args[0];
@@ -379,7 +379,7 @@ static void mcc_team_players_evaluate(short function, long thread, boolean initi
     hs_return(thread,list);
 }
 
-static void mcc_campaign_nav_change(short kind, short team, short arrow, long reference,
+static void mcc_campaign_nav_change(short kind, short team, short arrow, int32_t reference,
     char const *name, real_point3d const *position, real offset)
 {
     int i,slot=-1;
@@ -408,7 +408,7 @@ static void mcc_campaign_nav_change(short kind, short team, short arrow, long re
 void mcc_campaign_render(short local_player)
 {
     struct player_datum *player;
-    long player_index;
+    int32_t player_index;
     real_point3d head;
     int i;
     if (!mcc_cache_tags_loaded() || !mcc_campaign_owned || local_player<0 ||
@@ -421,7 +421,7 @@ void mcc_campaign_render(short local_player)
     for (i=0;i<MCC_NAV_LIMIT;i++) {
         struct mcc_campaign_nav const *nav=&mcc_campaign.nav[i];
         real_point3d position=nav->position;
-        long reference=NONE;
+        int32_t reference=NONE;
         short screen;
         if (!nav->kind || nav->team!=player->team_index || nav->arrow>=hud_globals->waypoint.arrows.count) continue;
         if (nav->kind==MCC_NAV_FLAG) {
@@ -441,13 +441,13 @@ void mcc_campaign_render(short local_player)
     }
 }
 
-static void mcc_local_players_evaluate(short function, long thread, boolean initialize)
+static void mcc_local_players_evaluate(short function, int32_t thread, boolean initialize)
 {
-    long list=object_list_new();
+    int32_t list=object_list_new();
     short local;
     (void)function;(void)initialize;
     if (list!=NONE) for (local=0;local<MAXIMUM_NUMBER_OF_LOCAL_PLAYERS;local++) {
-        long index=local_player_get_player_index(local);
+        int32_t index=local_player_get_player_index(local);
         struct player_datum *player=index==NONE ? NULL : player_try_and_get(index);
         struct unit_datum *unit=player ? unit_try_and_get(player->unit_index) : NULL;
         if (unit && !TEST_FLAG(unit->object.damage_flags,_object_dead_bit)) object_list_add(list,player->unit_index);
@@ -455,16 +455,16 @@ static void mcc_local_players_evaluate(short function, long thread, boolean init
     hs_return(thread,list);
 }
 
-static void mcc_authority_evaluate(short function, long thread, boolean initialize)
+static void mcc_authority_evaluate(short function, int32_t thread, boolean initialize)
 {
     short connection=game_connection();
     (void)function;(void)initialize;
     hs_return(thread,connection==_game_connection_local || connection==_game_connection_network_server);
 }
 
-static void mcc_alive_count_evaluate(short function, long thread, boolean initialize)
+static void mcc_alive_count_evaluate(short function, int32_t thread, boolean initialize)
 {
-    long *args=hs_macro_function_evaluate(function,thread,initialize),index,cursor;
+    int32_t *args=hs_macro_function_evaluate(function,thread,initialize),index,cursor;
     short count=0;
     if (!args) return;
     if (args[0]!=NONE && datum_try_and_get(object_list_header_data,args[0]))
@@ -475,18 +475,18 @@ static void mcc_alive_count_evaluate(short function, long thread, boolean initia
     hs_return(thread,count);
 }
 
-static void mcc_authoritative_time_evaluate(short function, long thread, boolean initialize)
+static void mcc_authoritative_time_evaluate(short function, int32_t thread, boolean initialize)
 {
     (void)function;(void)initialize;
     hs_return(thread,game_connection()==_game_connection_network_client ?
         distributed_latest_host_time() : game_time_get());
 }
 
-static void mcc_position_distance_evaluate(short function, long thread, boolean initialize)
+static void mcc_position_distance_evaluate(short function, int32_t thread, boolean initialize)
 {
-    long *args=hs_macro_function_evaluate(function,thread,initialize),object,cursor;
+    int32_t *args=hs_macro_function_evaluate(function,thread,initialize),object,cursor;
     real_point3d target,origin;
-    union { real number; long bits; } result;
+    union { real number; int32_t bits; } result;
     if (!args) return;
     result.number=-1.0f;
     if (function==MCC_HS_CAMPAIGN_FIRST+21) {
@@ -510,9 +510,9 @@ static void mcc_position_distance_evaluate(short function, long thread, boolean 
     hs_return(thread,result.bits);
 }
 
-static void mcc_gravity_evaluate(short function, long thread, boolean initialize)
+static void mcc_gravity_evaluate(short function, int32_t thread, boolean initialize)
 {
-    long *args=hs_macro_function_evaluate(function,thread,initialize);
+    int32_t *args=hs_macro_function_evaluate(function,thread,initialize);
     if (args) {
         real scale=mcc_campaign_argument(args[0]);
         if (scale>=-1000.0f && scale<=1000.0f && mcc_campaign_owned && game_connection()!=_game_connection_network_client) {
@@ -522,7 +522,7 @@ static void mcc_gravity_evaluate(short function, long thread, boolean initialize
     }
 }
 
-static void mcc_physics_reset_evaluate(short function, long thread, boolean initialize)
+static void mcc_physics_reset_evaluate(short function, int32_t thread, boolean initialize)
 {
     (void)function;(void)initialize;
     if (mcc_campaign_owned && game_connection()!=_game_connection_network_client) {
@@ -531,7 +531,7 @@ static void mcc_physics_reset_evaluate(short function, long thread, boolean init
     hs_return(thread,0);
 }
 
-static void mcc_breadcrumbs_active_evaluate(short function, long thread, boolean initialize)
+static void mcc_breadcrumbs_active_evaluate(short function, int32_t thread, boolean initialize)
 {
     (void)function;(void)initialize;
     /* This is feature availability, not whether a marker currently exists. */
@@ -542,9 +542,9 @@ static void mcc_breadcrumbs_active_evaluate(short function, long thread, boolean
  * shift. Use unsigned operations so high bits and overflow are defined on
  * both native x86 and the Android guest. Nonnegative counts wrap at 32;
  * negative counts produce an empty mask/result. */
-static void mcc_bits_evaluate(short function, long thread, boolean initialize)
+static void mcc_bits_evaluate(short function, int32_t thread, boolean initialize)
 {
-    long *args=hs_macro_function_evaluate(function,thread,initialize);
+    int32_t *args=hs_macro_function_evaluate(function,thread,initialize);
     uint32_t value,mask,result;
     short shift;
     if (!args) return;
@@ -559,17 +559,17 @@ static void mcc_bits_evaluate(short function, long thread, boolean initialize)
     case 18: result=(boolean)args[2] ? value|mask : value&~mask;break;
     default: result=0;break;
     }
-    hs_return(thread,(long)result);
+    hs_return(thread,(int32_t)result);
 }
 
-static void mcc_abs_real_evaluate(short function, long thread, boolean initialize)
+static void mcc_abs_real_evaluate(short function, int32_t thread, boolean initialize)
 {
-    long *args=hs_macro_function_evaluate(function,thread,initialize);
+    int32_t *args=hs_macro_function_evaluate(function,thread,initialize);
     /* HS real values are IEEE-754 words; clearing the sign also handles -0. */
-    if (args) hs_return(thread,(long)((uint32_t)args[0]&UINT32_C(0x7fffffff)));
+    if (args) hs_return(thread,(int32_t)((uint32_t)args[0]&UINT32_C(0x7fffffff)));
 }
 
-static void mcc_cinematic_abort_evaluate(short function, long thread, boolean initialize)
+static void mcc_cinematic_abort_evaluate(short function, int32_t thread, boolean initialize)
 {
     (void)function;(void)initialize;
     /* Schedule the native skip/revert after script evaluation. Its existing
@@ -579,7 +579,7 @@ static void mcc_cinematic_abort_evaluate(short function, long thread, boolean in
     hs_return(thread,0);
 }
 
-static void mcc_spawn_vehicles_evaluate(short function, long thread, boolean initialize)
+static void mcc_spawn_vehicles_evaluate(short function, int32_t thread, boolean initialize)
 {
     (void)function;(void)initialize;
     /* The existing engine service places the loaded globals' vehicle list.
@@ -589,7 +589,7 @@ static void mcc_spawn_vehicles_evaluate(short function, long thread, boolean ini
     hs_return(thread,0);
 }
 
-static void mcc_spawn_weapons_evaluate(short function, long thread, boolean initialize)
+static void mcc_spawn_weapons_evaluate(short function, int32_t thread, boolean initialize)
 {
     (void)function;(void)initialize;
     /* Use the loaded map's weapon list and existing host object replication. */
@@ -598,11 +598,11 @@ static void mcc_spawn_weapons_evaluate(short function, long thread, boolean init
     hs_return(thread,0);
 }
 
-static void mcc_object_type_predict_evaluate(short function, long thread, boolean initialize)
+static void mcc_object_type_predict_evaluate(short function, int32_t thread, boolean initialize)
 {
-    long *args=hs_macro_function_evaluate(function,thread,initialize);
-    long tag;
-    boolean tag_index_is_group(long index,long group);
+    int32_t *args=hs_macro_function_evaluate(function,thread,initialize);
+    int32_t tag;
+    boolean tag_index_is_group(int32_t index,int32_t group);
     if (!args) return;
     tag=args[0];
     /* Cursed Halo A10's intro names an actor variant in object_type_predict.
@@ -611,14 +611,14 @@ static void mcc_object_type_predict_evaluate(short function, long thread, boolea
         if (tag_index_is_group(tag,ACTOR_VARIANT_DEFINITION_TAG))
             tag=actor_variant_definition_get(tag)->unit_reference.index;
         if (tag!=NONE && tag_index_is_group(tag,OBJECT_DEFINITION_TAG)) object_definition_predict(tag);
-        else if (tag!=NONE) error(_error_silent,"mcc: object_type_predict cannot preload non-object tag %08lx",tag);
+        else if (tag!=NONE) error(_error_silent,"mcc: object_type_predict cannot preload non-object tag %08x",tag);
     }
     hs_return(thread,0);
 }
 
-static void mcc_unit_kill(short function, long thread, boolean initialize, void (*kill)(long))
+static void mcc_unit_kill(short function, int32_t thread, boolean initialize, void (*kill)(int32_t))
 {
-    long *args=hs_macro_function_evaluate(function,thread,initialize);
+    int32_t *args=hs_macro_function_evaluate(function,thread,initialize);
     if (!args) return;
     /* Tiny Halo's startup and Mercury2's credits can name absent units.
      * Validate the handle and unit type before entering the native routines;
@@ -628,30 +628,30 @@ static void mcc_unit_kill(short function, long thread, boolean initialize, void 
     hs_return(thread,0);
 }
 
-static void mcc_unit_kill_evaluate(short function, long thread, boolean initialize)
+static void mcc_unit_kill_evaluate(short function, int32_t thread, boolean initialize)
 {
     mcc_unit_kill(function,thread,initialize,unit_kill);
 }
 
-static void mcc_unit_kill_silent_evaluate(short function, long thread, boolean initialize)
+static void mcc_unit_kill_silent_evaluate(short function, int32_t thread, boolean initialize)
 {
     mcc_unit_kill(function,thread,initialize,unit_kill_silent);
 }
 
-static void mcc_print_if_evaluate(short function, long thread, boolean initialize)
+static void mcc_print_if_evaluate(short function, int32_t thread, boolean initialize)
 {
-    long *args=hs_macro_function_evaluate(function,thread,initialize);
+    int32_t *args=hs_macro_function_evaluate(function,thread,initialize);
     void hs_print(char const *message);
     if (!args) return;
     if ((boolean)args[0] && args[1]) hs_print((char const *)xbox_pointer((unsigned int)args[1]));
     hs_return(thread,0);
 }
 
-static void mcc_impulse_predict_evaluate(short function, long thread, boolean initialize)
+static void mcc_impulse_predict_evaluate(short function, int32_t thread, boolean initialize)
 {
-    long *args=hs_macro_function_evaluate(function,thread,initialize);
+    int32_t *args=hs_macro_function_evaluate(function,thread,initialize);
     struct sound_definition *sound;
-    long range,permutation;
+    int32_t range,permutation;
     if (!args) return;
     /* Preload without creating a playing sound, acquiring references or
      * choosing a random permutation. The boolean requests a blocking load. */
@@ -667,8 +667,8 @@ static void mcc_impulse_predict_evaluate(short function, long thread, boolean in
     hs_return(thread,0);
 }
 
-static void mcc_nav_evaluate(short function, long thread, boolean initialize);
-static boolean mcc_sleep_parse(short function, long expression)
+static void mcc_nav_evaluate(short function, int32_t thread, boolean initialize);
+static boolean mcc_sleep_parse(short function, int32_t expression)
 {
     extern struct data_array *hs_syntax_data;
     struct hs_syntax_node *call=datum_try_and_get(hs_syntax_data,expression),*predicate,*argument;
@@ -679,7 +679,7 @@ static boolean mcc_sleep_parse(short function, long expression)
     return argument && argument->next_node_index==NONE && hs_parse(predicate->next_node_index,_hs_type_script);
 }
 
-boolean hs_macro_function_parse(short function,long expression);
+boolean hs_macro_function_parse(short function,int32_t expression);
 struct mcc_campaign_definition { struct hs_function_definition function;short rest[6]; };
 static struct mcc_campaign_definition mcc_campaign_functions[]={
     {{_hs_type_object_list,0,"local_players",hs_macro_function_parse,mcc_local_players_evaluate,NULL,NULL,0,{0}},{0}},
@@ -737,9 +737,9 @@ short mcc_campaign_find(char const *name)
     return NONE;
 }
 
-static void mcc_nav_evaluate(short function, long thread, boolean initialize)
+static void mcc_nav_evaluate(short function, int32_t thread, boolean initialize)
 {
-    long *args=hs_macro_function_evaluate(function,thread,initialize);
+    int32_t *args=hs_macro_function_evaluate(function,thread,initialize);
     if (!args) return;
     if (mcc_campaign_owned && game_connection()!=_game_connection_network_client) switch (function-MCC_HS_CAMPAIGN_FIRST) {
     case 7: {

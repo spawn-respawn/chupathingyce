@@ -44,7 +44,7 @@ line of the HUD's messages instead (game_stats.c).
 #include "../../../../port/linux/src/ui_overlay.h"
 #include "medal_hud.h"
 
-unsigned long system_milliseconds(void);
+uint32_t system_milliseconds(void);
 int config_boolean(char const *name);
 char const *config_string(char const *name);
 /* the screens drawn over the game (ui_widget.c's) */
@@ -79,7 +79,7 @@ lines printed that take none (a player quitting's) */
 static boolean medal_hud_leftovers_printing;
 static boolean medal_hud_holding;
 
-static unsigned long medal_hud_test_time;
+static uint32_t medal_hud_test_time;
 
 /* ---------- private code */
 
@@ -137,7 +137,7 @@ static void test_medals(
 	short local_player_index)
 {
 	char const *value = config_string("debug.medal_test");
-	unsigned long now = system_milliseconds();
+	uint32_t now = system_milliseconds();
 	char key[48];
 	wchar_t text[63];
 	int length;
@@ -157,7 +157,7 @@ static void test_medals(
 			;
 		if (length > 0 && length < (int)sizeof(key))
 		{
-			csmemcpy(key, value, (unsigned long)length);
+			csmemcpy(key, value, (uint32_t)length);
 			key[length] = 0;
 			medal_hud_earned(local_player_index, key);
 		}
@@ -180,7 +180,7 @@ void medal_hud_earned(
 	char const *key)
 {
 	int icon = medal_icon_find(key);
-	long now = game_time_get();
+	int32_t now = game_time_get();
 
 	if (local_player_index < 0 || local_player_index >= MAXIMUM_PLAYERS || icon < 0 || !medal_hud_on())
 		return;
@@ -193,7 +193,7 @@ void medal_hud_earned(
 
 void medal_hud_printed(
 	short local_player_index,
-	long time,
+	int32_t time,
 	short number)
 {
 	if (local_player_index < 0 || local_player_index >= MAXIMUM_PLAYERS || medal_hud_holding)
@@ -220,7 +220,7 @@ void medal_hud_flush(
 
 short medal_hud_line_count(
 	short local_player_index,
-	long time,
+	int32_t time,
 	short number)
 {
 	int slot;
@@ -233,7 +233,7 @@ short medal_hud_line_count(
 
 void medal_hud_draw_line(
 	short local_player_index,
-	long time,
+	int32_t time,
 	short number,
 	real x,
 	real top,

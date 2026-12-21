@@ -72,13 +72,13 @@ static struct
 {
 	char folder[FOLDER_LENGTH];
 	char file[MAP_PACK_FILE_LENGTH];
-	unsigned long size;
-	unsigned long time_low;
-	unsigned long time_high;
-	unsigned long fingerprint;
+	uint32_t size;
+	uint32_t time_low;
+	uint32_t time_high;
+	uint32_t fingerprint;
 } map_pack_fingerprints[FINGERPRINTS_KEPT];
-static long map_pack_fingerprint_count;
-static long map_pack_fingerprint_next;
+static int32_t map_pack_fingerprint_count;
+static int32_t map_pack_fingerprint_next;
 
 /* where a pack's maps were last found (folder_of), by the pack and file */
 static struct
@@ -87,8 +87,8 @@ static struct
 	char file[MAP_PACK_FILE_LENGTH];
 	char folder[FOLDER_LENGTH];
 } map_pack_folders[FOLDERS_KEPT];
-static long map_pack_folder_count;
-static long map_pack_folder_next;
+static int32_t map_pack_folder_count;
+static int32_t map_pack_folder_next;
 
 /* a pack's maplist.txt, the last one asked for, kept until a list of the
 maps reads them anew */
@@ -101,12 +101,12 @@ static struct
 
 /* ---------- private code */
 
-static unsigned long fnv1a(
-	unsigned long value,
+static uint32_t fnv1a(
+	uint32_t value,
 	unsigned char const *bytes,
-	unsigned long count)
+	uint32_t count)
 {
-	unsigned long index;
+	uint32_t index;
 
 	for (index = 0; index < count; index++)
 		value = ((value ^ bytes[index]) * 16777619UL) & 0xFFFFFFFFUL;
@@ -116,7 +116,7 @@ static unsigned long fnv1a(
 static boolean pack_valid(
 	char const *pack)
 {
-	return pack && map_pack_id_valid(pack, (long)strlen(pack));
+	return pack && map_pack_id_valid(pack, (int32_t)strlen(pack));
 }
 
 /* a file's name a pack's map can have: no folder, no family's suffix, short
@@ -135,7 +135,7 @@ static boolean folder_file_path(
 	char const *folder,
 	char const *file,
 	char *path,
-	long size)
+	int32_t size)
 {
 	int length = snprintf(path, (size_t)size, "d:\\maps_%s\\%s.map", folder, file);
 
@@ -155,28 +155,28 @@ static boolean file_exists(
 
 static int handle_read(
 	void *context,
-	unsigned long offset,
+	uint32_t offset,
 	void *buffer,
-	unsigned long size)
+	uint32_t size)
 {
 	HANDLE file = *(HANDLE *)context;
-	unsigned long bytes_read = 0;
+	uint32_t bytes_read = 0;
 
-	if (SetFilePointer(file, (long)offset, NULL, FILE_BEGIN) == INVALID_SET_FILE_POINTER)
+	if (SetFilePointer(file, (int32_t)offset, NULL, FILE_BEGIN) == INVALID_SET_FILE_POINTER)
 		return 0;
 	return ReadFile(file, buffer, size, &bytes_read, NULL) && bytes_read == size;
 }
 
 /* the fingerprint of <file>.map in the folder maps_<folder> (kept for the
 run, by the file's size and time), or 0 if there is none */
-static unsigned long folder_fingerprint(
+static uint32_t folder_fingerprint(
 	char const *folder,
 	char const *file)
 {
 	char path[256];
 	FILETIME written;
-	unsigned long size, fingerprint;
-	long index;
+	uint32_t size, fingerprint;
+	int32_t index;
 	HANDLE handle;
 
 	if (strlen(folder) >= FOLDER_LENGTH || strlen(file) >= MAP_PACK_FILE_LENGTH || strpbrk(file, "\\/:@") ||
@@ -194,8 +194,8 @@ static unsigned long folder_fingerprint(
 	{
 		if (!_stricmp(map_pack_fingerprints[index].folder, folder) &&
 			!_stricmp(map_pack_fingerprints[index].file, file) && map_pack_fingerprints[index].size == size &&
-			map_pack_fingerprints[index].time_low == (unsigned long)written.dwLowDateTime &&
-			map_pack_fingerprints[index].time_high == (unsigned long)written.dwHighDateTime)
+			map_pack_fingerprints[index].time_low == (uint32_t)written.dwLowDateTime &&
+			map_pack_fingerprints[index].time_high == (uint32_t)written.dwHighDateTime)
 		{
 			CloseHandle(handle);
 			return map_pack_fingerprints[index].fingerprint;
@@ -215,8 +215,8 @@ static unsigned long folder_fingerprint(
 	snprintf(map_pack_fingerprints[index].folder, sizeof(map_pack_fingerprints[index].folder), "%s", folder);
 	snprintf(map_pack_fingerprints[index].file, sizeof(map_pack_fingerprints[index].file), "%s", file);
 	map_pack_fingerprints[index].size = size;
-	map_pack_fingerprints[index].time_low = (unsigned long)written.dwLowDateTime;
-	map_pack_fingerprints[index].time_high = (unsigned long)written.dwHighDateTime;
+	map_pack_fingerprints[index].time_low = (uint32_t)written.dwLowDateTime;
+	map_pack_fingerprints[index].time_high = (uint32_t)written.dwHighDateTime;
 	map_pack_fingerprints[index].fingerprint = fingerprint;
 	return fingerprint;
 }
@@ -226,9 +226,9 @@ the aliases its library entry names (xbox_mod_pack.aliases, a comma-separated
 list); FALSE past the last */
 static boolean pack_folder_candidate(
 	char const *pack,
-	long index,
+	int32_t index,
 	char *folder,
-	long size)
+	int32_t size)
 {
 	struct xbox_mod_pack const *known;
 	char const *alias;
@@ -262,11 +262,11 @@ is, else the folder's own name in lowercase (a pack's id) */
 static void folder_pack(
 	char const *folder,
 	char *pack,
-	long size)
+	int32_t size)
 {
-	long index, candidate;
+	int32_t index, candidate;
 
-	for (index = 0; index < (long)NUMBEROF(xbox_mod_packs); index++)
+	for (index = 0; index < (int32_t)NUMBEROF(xbox_mod_packs); index++)
 	{
 		char name[FOLDER_LENGTH];
 
@@ -293,11 +293,11 @@ static boolean file_folder(
 	char const *pack,
 	char const *file,
 	char *folder,
-	long size)
+	int32_t size)
 {
 	char names[MAXIMUM_FOLDERS][FOLDER_LENGTH];
 	char path[256], name[FOLDER_LENGTH];
-	long count = 0, index;
+	int32_t count = 0, index;
 	WIN32_FIND_DATAA data;
 	HANDLE find;
 
@@ -379,7 +379,7 @@ static boolean file_path(
 	char const *pack,
 	char const *file,
 	char *path,
-	long size)
+	int32_t size)
 {
 	char folder[FOLDER_LENGTH];
 
@@ -397,8 +397,8 @@ static char const *maplist_text(
 	{
 		char path[64], name[FOLDER_LENGTH];
 		HANDLE file = INVALID_HANDLE_VALUE;
-		unsigned long bytes_read = 0;
-		long index;
+		uint32_t bytes_read = 0;
+		int32_t index;
 
 		map_pack_maplist.read = TRUE;
 		snprintf(map_pack_maplist.pack, sizeof(map_pack_maplist.pack), "%s", pack);
@@ -424,9 +424,9 @@ static char const *maplist_text(
 static void tidy_name(
 	char const *file,
 	char *name,
-	long size)
+	int32_t size)
 {
-	long length = 0;
+	int32_t length = 0;
 	boolean space = FALSE;
 
 	for (; *file && length < size - 1; file++)
@@ -458,7 +458,7 @@ static boolean xbox_cache_file_of_type(
 	short type)
 {
 	unsigned char header[CACHE_HEADER_READ];
-	unsigned long bytes_read = 0;
+	uint32_t bytes_read = 0;
 	boolean result = FALSE;
 	HANDLE handle = CreateFileA(path, GENERIC_READ, FILE_SHARE_READ, NULL, OPEN_EXISTING, FILE_ATTRIBUTE_NORMAL, NULL);
 
@@ -520,14 +520,14 @@ static void list_pack(
 
 /* ---------- public code */
 
-unsigned long map_pack_fingerprint_read(
-	unsigned long size,
+uint32_t map_pack_fingerprint_read(
+	uint32_t size,
 	map_pack_read_proc read,
 	void *context)
 {
 	unsigned char bytes[FINGERPRINT_CHUNK];
-	unsigned long value = 2166136261UL;
-	long sample;
+	uint32_t value = 2166136261UL;
+	int32_t sample;
 
 	bytes[0] = (unsigned char)(size & 0xFF);
 	bytes[1] = (unsigned char)((size >> 8) & 0xFF);
@@ -536,12 +536,12 @@ unsigned long map_pack_fingerprint_read(
 	value = fnv1a(value, bytes, 4);
 	for (sample = 0; sample < FINGERPRINT_SAMPLES; sample++)
 	{
-		unsigned long offset = size / FINGERPRINT_SAMPLES * (unsigned long)sample;
-		unsigned long left = size - offset < FINGERPRINT_SAMPLE_SIZE ? size - offset : FINGERPRINT_SAMPLE_SIZE;
+		uint32_t offset = size / FINGERPRINT_SAMPLES * (uint32_t)sample;
+		uint32_t left = size - offset < FINGERPRINT_SAMPLE_SIZE ? size - offset : FINGERPRINT_SAMPLE_SIZE;
 
 		while (left)
 		{
-			unsigned long count = left < FINGERPRINT_CHUNK ? left : FINGERPRINT_CHUNK;
+			uint32_t count = left < FINGERPRINT_CHUNK ? left : FINGERPRINT_CHUNK;
 
 			if (!read(context, offset, bytes, count))
 				return 0;
@@ -553,7 +553,7 @@ unsigned long map_pack_fingerprint_read(
 	return value ? value : 1;
 }
 
-unsigned long map_pack_fingerprint(
+uint32_t map_pack_fingerprint(
 	char const *pack,
 	char const *file)
 {
@@ -578,7 +578,7 @@ boolean map_pack_map_name(
 	char const *pack,
 	char const *file,
 	char *map,
-	long size)
+	int32_t size)
 {
 	int length;
 
@@ -598,9 +598,9 @@ boolean map_pack_map_name(
 struct xbox_mod_pack const *map_pack_library_pack(
 	char const *pack)
 {
-	long index;
+	int32_t index;
 
-	for (index = 0; pack && index < (long)NUMBEROF(xbox_mod_packs); index++)
+	for (index = 0; pack && index < (int32_t)NUMBEROF(xbox_mod_packs); index++)
 	{
 		if (!_stricmp(xbox_mod_packs[index].id, pack))
 			return &xbox_mod_packs[index];
@@ -612,7 +612,7 @@ boolean map_pack_file_path(
 	char const *pack,
 	char const *file,
 	char *path,
-	long size)
+	int32_t size)
 {
 	if (size > 0)
 		path[0] = 0;
@@ -622,7 +622,7 @@ boolean map_pack_file_path(
 void map_pack_title(
 	char const *pack,
 	char *title,
-	long size)
+	int32_t size)
 {
 	struct xbox_mod_pack const *known = map_pack_library_pack(pack);
 
@@ -635,10 +635,10 @@ void map_pack_title(
 void map_pack_tag(
 	char const *pack,
 	char *tag,
-	long size)
+	int32_t size)
 {
 	struct xbox_mod_pack const *known = map_pack_library_pack(pack);
-	long index;
+	int32_t index;
 
 	if (known)
 	{
@@ -652,11 +652,11 @@ void map_pack_tag(
 }
 
 struct xbox_mod_map const *map_pack_library_find(
-	unsigned long fingerprint)
+	uint32_t fingerprint)
 {
-	long index;
+	int32_t index;
 
-	for (index = 0; fingerprint && index < (long)NUMBEROF(xbox_mod_maps); index++)
+	for (index = 0; fingerprint && index < (int32_t)NUMBEROF(xbox_mod_maps); index++)
 	{
 		if (xbox_mod_maps[index].fingerprint == fingerprint)
 			return &xbox_mod_maps[index];
@@ -668,7 +668,7 @@ boolean map_pack_maplist_find(
 	char const *text,
 	char const *file,
 	char *name,
-	long size)
+	int32_t size)
 {
 	size_t file_length = strlen(file);
 
@@ -710,11 +710,11 @@ boolean map_pack_maplist_find(
 short map_pack_names(
 	char const *pack,
 	char const *file,
-	unsigned long fingerprint,
+	uint32_t fingerprint,
 	char *name,
-	long name_size,
+	int32_t name_size,
 	char *pack_name,
-	long pack_size)
+	int32_t pack_size)
 {
 	struct xbox_mod_map const *known;
 
@@ -743,7 +743,7 @@ static void list_packs(
 	void *context)
 {
 	char folders[MAXIMUM_PACKS][FOLDER_LENGTH];
-	long folder_count = 0, index;
+	int32_t folder_count = 0, index;
 	WIN32_FIND_DATAA data;
 	HANDLE find;
 
@@ -756,7 +756,7 @@ static void list_packs(
 		do
 		{
 			char const *name = data.cFileName + 5;
-			long length = (long)strlen(data.cFileName) - 5;
+			int32_t length = (int32_t)strlen(data.cFileName) - 5;
 			char pack[FOLDER_LENGTH];
 
 			if (!(data.dwFileAttributes & FILE_ATTRIBUTE_DIRECTORY) || _strnicmp(data.cFileName, "maps_", 5) ||
@@ -766,7 +766,7 @@ static void list_packs(
 			}
 			/* (a pack's id, or the alias of a pack in the library: ce+) */
 			folder_pack(name, pack, sizeof(pack));
-			if (!map_pack_id_valid(pack, (long)strlen(pack)) || (!map_pack_id_valid(name, length) && !map_pack_library_pack(pack)))
+			if (!map_pack_id_valid(pack, (int32_t)strlen(pack)) || (!map_pack_id_valid(name, length) && !map_pack_library_pack(pack)))
 				continue;
 			for (index = 0; index < length; index++)
 			{
@@ -815,16 +815,16 @@ void map_pack_list_campaign(
 		{
 			char file[MAP_PACK_FILE_LENGTH], path[384];
 			size_t length = strlen(data.cFileName);
-			long level;
+			int32_t level;
 
 			if (length <= 4 || length - 4 >= sizeof(file) || _stricmp(data.cFileName + length - 4, ".map"))
 				continue;
 			snprintf(file, sizeof(file), "%.*s", (int)(length - 4), data.cFileName);
 			if (!_stricmp(file, "ui") || strpbrk(file, "\\/:@") || map_family_parse(file, NULL, 0) != _map_family_xbox)
 				continue;
-			for (level = 0; level < (long)NUMBEROF(xbox_campaign_levels) && _stricmp(file, xbox_campaign_levels[level]); level++)
+			for (level = 0; level < (int32_t)NUMBEROF(xbox_campaign_levels) && _stricmp(file, xbox_campaign_levels[level]); level++)
 				;
-			if (level < (long)NUMBEROF(xbox_campaign_levels))
+			if (level < (int32_t)NUMBEROF(xbox_campaign_levels))
 				continue;
 			snprintf(path, sizeof(path), "%s%s", folder, data.cFileName);
 			if (xbox_cache_file_of_type(path, CACHE_TYPE_CAMPAIGN))
@@ -901,7 +901,7 @@ short opensauce_maps_menus_level_rule(
 boolean map_pack_menus_movie_path(
 	char const *movie,
 	char *path,
-	long size)
+	int32_t size)
 {
 	static char const *const languages[] = { "_de", "_fr", "_es", "_it" };
 	char const *pack = map_pack_menus();
@@ -909,7 +909,7 @@ boolean map_pack_menus_movie_path(
 	char const *cursor;
 	char folder[256], candidate[256], stem[64];
 	char *ui;
-	long index;
+	int32_t index;
 	size_t length;
 
 	if (!pack || !movie || size <= 0)
@@ -932,7 +932,7 @@ boolean map_pack_menus_movie_path(
 		return FALSE;
 	ui[1] = 0;
 	snprintf(stem, sizeof(stem), "%s", file);
-	for (index = -1; index < (long)NUMBEROF(languages); index++)
+	for (index = -1; index < (int32_t)NUMBEROF(languages); index++)
 	{
 		/* (the movie as asked for, then without its language) */
 		if (index >= 0)
@@ -958,7 +958,7 @@ boolean map_pack_menus_movie_path(
 void map_pack_menus_map_name(
 	char const *map_name,
 	char *name,
-	long size)
+	int32_t size)
 {
 	char path[256];
 	char const *pack = map_pack_menus();

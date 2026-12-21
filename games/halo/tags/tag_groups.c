@@ -11,16 +11,16 @@ TAG_GROUPS.C
 #include "tag_groups.h"
 
 #ifdef HALO_CUSTOM_EDITION
-void *ce_tags_pointer(unsigned long address, long size);
+void *ce_tags_pointer(uint32_t address, int32_t size);
 boolean cache_file_tags_are_ce(void);
-boolean tag_index_is_group(long tag_index, long group_tag);
+boolean tag_index_is_group(int32_t tag_index, int32_t group_tag);
 /* (whether the map being loaded, or loaded, is a Custom Edition map:
 cache_files.c) */
 extern boolean cache_file_is_ce;
 #endif
 /* port: (cache_files.c) */
-long tag_index_holding_address(void const *address, unsigned long *offset);
-unsigned long tag_get_group_tag(long tag_index);
+int32_t tag_index_holding_address(void const *address, uint32_t *offset);
+uint32_t tag_get_group_tag(int32_t tag_index);
 
 /* ---------- constants */
 
@@ -36,9 +36,9 @@ enum
 /* port: (tag_empty_data; in the Xbox address space on the 64-bit builds,
 where a tag's pointers to it are Xbox addresses: xbox_address.h) */
 #ifdef HALO_64BIT
-static unsigned long *tag_empty_data_bytes;
+static uint32_t *tag_empty_data_bytes;
 #else
-static unsigned long tag_empty_data_bytes[TAG_EMPTY_DATA_SIZE / sizeof(unsigned long)];
+static uint32_t tag_empty_data_bytes[TAG_EMPTY_DATA_SIZE / sizeof(uint32_t)];
 #endif
 
 /* ---------- private code */
@@ -46,15 +46,15 @@ static unsigned long tag_empty_data_bytes[TAG_EMPTY_DATA_SIZE / sizeof(unsigned 
 /* port: an index past what it indexes, logged once */
 static void tag_index_error(
 	char const *what,
-	long index,
-	long count)
+	int32_t index,
+	int32_t count)
 {
 	static boolean logged = FALSE;
 
 	if (!logged)
 	{
 		logged = TRUE;
-		error(_error_silent, "#%ld is not a %s index in [#0,#%ld): an empty one is used", index, what, count);
+		error(_error_silent, "#%d is not a %s index in [#0,#%d): an empty one is used", index, what, count);
 	}
 
 	return;
@@ -85,10 +85,10 @@ void *tag_empty_data(
 	return tag_empty_data_bytes;
 }
 
-long verify_tag_reference(
+int32_t verify_tag_reference(
 	const struct tag_reference *reference)
 {
-	long index;
+	int32_t index;
 
 	match_assert("c:\\halo\\SOURCE\\tag_files\\tag_groups.c", 3055, reference);
 #ifdef HALO_CUSTOM_EDITION
@@ -109,7 +109,7 @@ long verify_tag_reference(
 	match_vassert(
 		"c:\\halo\\SOURCE\\tag_files\\tag_groups.c", 3061, reference->index==index,
 		csprintf(temporary,
-			"tag reference \"%s\" and actual index do not match: is %08lX but should be %08lX",
+			"tag reference \"%s\" and actual index do not match: is %08X but should be %08X",
 #ifdef HALO_ADDRESS_TRANSLATED
 			TAG_REFERENCE_NAME(reference),
 #else
@@ -123,8 +123,8 @@ long verify_tag_reference(
 
 void* tag_data_get_pointer(
 	const struct tag_data *data,
-	long offset, 
-	long size) 
+	int32_t offset,
+	int32_t size)
 {
 	match_assert("c:\\halo\\SOURCE\\tag_files\\tag_groups.c", 3073, size>=0);
 	match_assert("c:\\halo\\SOURCE\\tag_files\\tag_groups.c", 3074, offset>=0 && offset+size<=data->size);
@@ -140,7 +140,7 @@ void* tag_data_get_pointer(
 	/* port: (a Custom Edition map's, only in its tag cache: ce_map_checks.c;
 	the other maps' as below, without the call) */
 	if (cache_file_is_ce)
-		return ce_tags_pointer((unsigned long)data->address + offset, size);
+		return ce_tags_pointer((uint32_t)data->address + offset, size);
 #endif
 #ifdef HALO_ADDRESS_TRANSLATED
 	return (void *)((byte *)TAG_DATA_ADDRESS(data) + offset);
@@ -151,8 +151,8 @@ void* tag_data_get_pointer(
 
 void *tag_block_get_element_with_size(
 	const struct tag_block *block,
-	long index, 
-	long element_size) 
+	int32_t index,
+	int32_t element_size)
 {
 	match_assert("c:\\halo\\SOURCE\\tag_files\\tag_groups.c", 3084, block);
 	match_assert("c:\\halo\\SOURCE\\tag_files\\tag_groups.c", 3085, block->count>=0);
@@ -191,11 +191,11 @@ void *tag_block_get_element_with_size(
 			/* (said once a block, naming the tag it is in and where: its
 			definition is not this executable's in a Custom Edition map, nor
 			on the 64-bit builds) */
-			unsigned long offset = 0;
-			long tag_index = tag_index_holding_address(block, &offset);
-			unsigned long group_tag = tag_index != NONE ? tag_get_group_tag(tag_index) : 0;
+			uint32_t offset = 0;
+			int32_t tag_index = tag_index_holding_address(block, &offset);
+			uint32_t group_tag = tag_index != NONE ? tag_get_group_tag(tag_index) : 0;
 
-			error(_error_silent, "tag block in %c%c%c%c %s (+0x%lx): %ld elements without an address, read as none",
+			error(_error_silent, "tag block in %c%c%c%c %s (+0x%x): %d elements without an address, read as none",
 				tag_index != NONE ? (char)(group_tag >> 24) : '?', tag_index != NONE ? (char)(group_tag >> 16) : '?',
 				tag_index != NONE ? (char)(group_tag >> 8) : '?', tag_index != NONE ? (char)group_tag : '?',
 				tag_index != NONE ? tag_get_name(tag_index) : "<no tag>", offset, block->count);
@@ -208,7 +208,7 @@ void *tag_block_get_element_with_size(
 	/* port: (a Custom Edition map's, only in its tag cache: ce_map_checks.c;
 	the other maps' as below, without the call) */
 	if (cache_file_is_ce)
-		return ce_tags_pointer((unsigned long)block->address + index * element_size, element_size);
+		return ce_tags_pointer((uint32_t)block->address + index * element_size, element_size);
 #endif
 #ifdef HALO_ADDRESS_TRANSLATED
 	return (void *)((byte *)TAG_BLOCK_ADDRESS(block) + (index * element_size));

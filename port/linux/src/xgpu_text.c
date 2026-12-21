@@ -21,12 +21,12 @@ void xgpu_text_append(struct xgpu_text *text, const char *format, ...)
 		needed = vsnprintf(text->buffer ? text->buffer + text->length : NULL,
 			text->buffer ? text->capacity - text->length : 0, format, arguments);
 		va_end(arguments);
-		if (text->buffer && text->length + (unsigned long)needed < text->capacity)
+		if (text->buffer && text->length + (uint32_t)needed < text->capacity)
 		{
-			text->length += (unsigned long)needed;
+			text->length += (uint32_t)needed;
 			return;
 		}
-		text->capacity = (text->capacity + (unsigned long)needed + 1) * 2;
+		text->capacity = (text->capacity + (uint32_t)needed + 1) * 2;
 		text->buffer = realloc(text->buffer, text->capacity);
 	}
 }

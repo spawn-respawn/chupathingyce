@@ -13,6 +13,7 @@ has a header and a file of its own, so work on one never touches another's:
 
 #ifndef STUBBS_MODE_H
 #define STUBBS_MODE_H
+#include <stdint.h>
 
 /* the pack id: maps_stubbs, game.pack_menus = "stubbs" */
 #define STUBBS_MODE_PACK_ID "stubbs"
@@ -24,25 +25,25 @@ has a header and a file of its own, so work on one never touches another's:
 boolean stubbs_mode_active(void);
 
 /* the tag cache's address: Stubbs's in Stubbs mode, else halo_base */
-unsigned long stubbs_mode_tag_cache_base(unsigned long halo_base);
+uint32_t stubbs_mode_tag_cache_base(uint32_t halo_base);
 
 /* a line in debug.txt, in Stubbs mode only */
 void stubbs_mode_log(char const *format, ...);
 
 /* Stubbs's tags just read (Xbox maps) rewritten where Halo's differ, before
 the schema check: nothing outside Stubbs mode */
-void stubbs_mode_convert_tags(void *tag_cache, unsigned long tag_data_size);
+void stubbs_mode_convert_tags(void *tag_cache, uint32_t tag_data_size);
 
 /* how stubbs_mode_convert_tags reads the open map's file (cache_files.c):
 TRUE once size bytes at offset are in buffer */
-void stubbs_mode_set_file_reader(boolean (*read)(long offset, long size, void *buffer));
+void stubbs_mode_set_file_reader(boolean (*read)(int32_t offset, int32_t size, void *buffer));
 
 /* whether size bytes at address are in the animation frame data Stubbs mode
 read from the map file (tag_validate.c) */
-boolean stubbs_mode_owns_data(void const *address, long size);
+boolean stubbs_mode_owns_data(void const *address, int32_t size);
 
 /* a Stubbs structure BSP just read (its header at bsp_base, size bytes)
 rewritten where Halo's differs, before its schema check */
-void stubbs_mode_convert_structure_bsp(void *bsp_base, unsigned long size);
+void stubbs_mode_convert_structure_bsp(void *bsp_base, uint32_t size);
 
 #endif

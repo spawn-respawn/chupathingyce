@@ -139,7 +139,7 @@ enum
 	SOUND_CACHE_SOUNDS = HALO_PORT_XBOX_SOUND_CACHE_SOUNDS,
 };
 
-#define SOUND_CACHE_PAGE_COUNT ((long)(SOUND_CACHE_SIZE >> SOUND_CACHE_PAGE_SIZE_BITS))
+#define SOUND_CACHE_PAGE_COUNT ((int32_t)(SOUND_CACHE_SIZE >> SOUND_CACHE_PAGE_SIZE_BITS))
 #define SOUND_CACHE_SOUND_COUNT (SOUND_CACHE_PAGE_COUNT > (HALO_PORT_XBOX_SOUND_CACHE_SIZE >> SOUND_CACHE_PAGE_SIZE_BITS) ? \
 	2 * SOUND_CACHE_SOUNDS : SOUND_CACHE_SOUNDS)
 #endif
@@ -170,7 +170,7 @@ struct xbox_sound_cache_globals
 	struct data_array *cache_sounds;
 	byte *base_address;
 	struct lruv_cache *cache;
-	unsigned long last_allocation_failure_time;
+	uint32_t last_allocation_failure_time;
 };
 
 typedef char verify_xbox_cache_sound_loaded_offset[
@@ -221,10 +221,10 @@ typedef char verify_xbox_sound_cache_globals_size[
 #endif
 /* ---------- prototypes */
 
-static long sound_cache_locked_block_proc(
-	long block_index);
+static int32_t sound_cache_locked_block_proc(
+	int32_t block_index);
 static void sound_cache_delete_block_proc(
-	long block_index);
+	int32_t block_index);
 static struct xbox_cache_sound_datum *sound_cache_sound_get_cache_sound(
 	struct sound_permutation *sound);
 
@@ -269,7 +269,7 @@ void sound_cache_idle(
 }
 
 void sound_cache_sound_new(
-	long cache_tag_index,
+	int32_t cache_tag_index,
 	struct sound_permutation *sound)
 {
 	match_vassert(
@@ -523,8 +523,8 @@ static struct xbox_cache_sound_datum *sound_cache_sound_get_cache_sound(
 	return cache_sound;
 }
 
-static long sound_cache_locked_block_proc(
-	long block_index)
+static int32_t sound_cache_locked_block_proc(
+	int32_t block_index)
 {
 	struct xbox_cache_sound_datum *cache_sound;
 
@@ -540,7 +540,7 @@ static long sound_cache_locked_block_proc(
 }
 
 static void sound_cache_delete_block_proc(
-	long block_index)
+	int32_t block_index)
 {
 	struct xbox_cache_sound_datum *cache_sound;
 
@@ -567,7 +567,7 @@ static void sound_cache_delete_block_proc(
 }
 
 static const char *cache_block_get_sound_permutation_name(
-	long block_index)
+	int32_t block_index)
 {
 	struct xbox_cache_sound_datum *cache_sound;
 
@@ -588,15 +588,15 @@ static const char *cache_block_get_sound_permutation_name(
 used this frame, so not let go), the largest run of free pages, and the
 sounds held against the most it holds */
 static void sound_cache_report_blown(
-	long size)
+	int32_t size)
 {
 	struct lruv_cache *cache = xbox_sound_cache_globals.cache;
-	long block_index;
-	long page_index = 0;
-	long used_pages = 0;
-	long locked_pages = 0;
-	long largest_hole = 0;
-	long blocks = 0;
+	int32_t block_index;
+	int32_t page_index = 0;
+	int32_t used_pages = 0;
+	int32_t locked_pages = 0;
+	int32_t largest_hole = 0;
+	int32_t blocks = 0;
 
 	for (block_index = cache->first_block_index; block_index != NONE;)
 	{
@@ -604,7 +604,7 @@ static void sound_cache_report_blown(
 
 		largest_hole = MAX(largest_hole, block->first_page_index - page_index);
 		used_pages += block->page_count;
-		if ((unsigned long)block->last_used_tick == (unsigned long)cache->tick ||
+		if ((uint32_t)block->last_used_tick == (uint32_t)cache->tick ||
 			(cache->locked_block_proc && cache->locked_block_proc(block_index)))
 		{
 			locked_pages += block->page_count;
@@ -616,8 +616,8 @@ static void sound_cache_report_blown(
 	largest_hole = MAX(largest_hole, cache->page_count - page_index);
 	error(
 		_error_silent,
-		"sound cache: %ld bytes (%ld pages) asked; %ld of %ld pages used, %ld of them playing; "
-		"largest free run %ld pages; %ld of %ld sounds held",
+		"sound cache: %d bytes (%d pages) asked; %d of %d pages used, %d of them playing; "
+		"largest free run %d pages; %d of %d sounds held",
 		size,
 		(size + (1 << SOUND_CACHE_PAGE_SIZE_BITS) - 1) >> SOUND_CACHE_PAGE_SIZE_BITS,
 		used_pages,
@@ -625,7 +625,7 @@ static void sound_cache_report_blown(
 		locked_pages,
 		largest_hole,
 		blocks,
-		(long)SOUND_CACHE_SOUND_COUNT);
+		(int32_t)SOUND_CACHE_SOUND_COUNT);
 
 	return;
 }
@@ -633,7 +633,7 @@ static void sound_cache_report_blown(
 static void sound_cache_start_loading_sound(
 	struct sound_permutation *sound)
 {
-	long cache_block_index;
+	int32_t cache_block_index;
 
 	/* port: the size is the map's (retail: 288 bytes to 377064): none, or
 	more than the cache holds (its 4k pages), is not loaded, said once
@@ -662,14 +662,14 @@ static void sound_cache_start_loading_sound(
 	if (cache_block_index != NONE)
 	{
 		byte *cache_address;
-		long new_cache_sound_index;
+		int32_t new_cache_sound_index;
 		struct xbox_cache_sound_datum *cache_sound;
 
 		cache_address = xbox_sound_cache_globals.base_address +
 #ifdef HALO_64BIT
 			lruv_block_get_address(
 #else
-			(unsigned long)lruv_block_get_address(
+			(uint32_t)lruv_block_get_address(
 #endif
 				xbox_sound_cache_globals.cache,
 				cache_block_index);
@@ -687,7 +687,7 @@ static void sound_cache_start_loading_sound(
 #ifdef HALO_64BIT
 		sound->cache_base_address = xbox_address(cache_address);
 #else
-		sound->cache_base_address = (unsigned long)cache_address;
+		sound->cache_base_address = (uint32_t)cache_address;
 #endif
 		cache_sound->sound = sound;
 #ifdef HALO_MODS
@@ -883,7 +883,7 @@ void sound_cache_debug_render(
 		/* (port: the larger cache's pages too, the first 1024 drawn) */
 		short rows = 1024 / 640;
 		byte page_usage[SOUND_CACHE_MAXIMUM_PAGE_COUNT];
-		long x;
+		int32_t x;
 		real_argb_color const *colors[4];
 
 		colors[0] = global_real_argb_red;
@@ -895,7 +895,7 @@ void sound_cache_debug_render(
 		for (x = 0; x < 640; x++)
 		{
 			short page_index = rows * x;
-			long bit;
+			int32_t bit;
 
 			for (bit = 0; bit < 4; bit++)
 			{
@@ -903,7 +903,7 @@ void sound_cache_debug_render(
 				{
 					real_point3d extent[2];
 					real_point2d line_pt[2];
-					long i;
+					int32_t i;
 					real_vector3d vec;
 
 					line_pt[0].x = (real)(x % 640);

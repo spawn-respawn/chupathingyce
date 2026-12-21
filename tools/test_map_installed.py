@@ -19,7 +19,7 @@ ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(ROOT / "tools"))
 from harness import function, read  # noqa: E402
 from test_ce_resource_maps import (CUSTOM_EDITION, HARNESS, STUB_CSERIES, STUB_WINDOWS,  # noqa: E402
-                                   rewrite)
+                                   copy_source)
 
 # (the stand-ins' harness, but its own main: each map named is asked about)
 STAND_INS = HARNESS[:HARNESS.index("int main(")]
@@ -29,25 +29,25 @@ MAIN = r"""
 /* (SPV3 mode, spv3_mode.c, not in the harness: always off) */
 boolean spv3_mode_active(void) { return FALSE; }
 boolean spv3_mode_pack_present(char const *pack) { (void)pack; return FALSE; }
-boolean spv3_mode_map_path(char const *file, char *path, long size) { (void)file; (void)path; (void)size; return FALSE; }
+boolean spv3_mode_map_path(char const *file, char *path, int32_t size) { (void)file; (void)path; (void)size; return FALSE; }
 void spv3_mode_log(char const *format, ...) { (void)format; }
 #include "opensauce_maps.h"
 /* (OpenSauce's maps, opensauce_maps.c, not in the harness: none) */
-boolean opensauce_maps_pack_map_path(char const *file, char *path, long size)
+boolean opensauce_maps_pack_map_path(char const *file, char *path, int32_t size)
 {
 	(void)file;
 	(void)path;
 	(void)size;
 	return FALSE;
 }
-boolean opensauce_maps_folder_map_path(char const *file, char *path, long size)
+boolean opensauce_maps_folder_map_path(char const *file, char *path, int32_t size)
 {
 	(void)file;
 	(void)path;
 	(void)size;
 	return FALSE;
 }
-boolean opensauce_maps_pack_resource(char const *name, char *path, long size)
+boolean opensauce_maps_pack_resource(char const *name, char *path, int32_t size)
 {
 	(void)name;
 	(void)path;
@@ -60,7 +60,7 @@ boolean opensauce_maps_header_local_only(void const *cache_header)
 	return FALSE;
 }
 /* (the packs' folders: maps_<pack>, as a pack named for its folder has it) */
-boolean map_pack_file_path(char const *pack, char const *file, char *path, long size)
+boolean map_pack_file_path(char const *pack, char const *file, char *path, int32_t size)
 {
 	return snprintf(path, (size_t)size, "d:\\maps_%s\\%s.map", pack, file) < size;
 }
@@ -115,17 +115,17 @@ def binaries(tmp_path_factory):
         (stubs / "harness.c").write_text(STAND_INS + MAIN)
         (stubs / "installed.inc").write_text(installed)
         for file in ("cseries.h", "cseries/cseries_windows.h", "harness.c", "installed.inc"):
-            rewrite(stubs / file, work / file)
+            copy_source(stubs / file, work / file)
         for file in ("halo_map_families.h", "halo_join_reasons.h", "halo_map_packs.h", "spv3_mode.h",
                      "opensauce_maps.h"):
-            rewrite(ROOT / "port/linux/include" / file, work / file)
+            copy_source(ROOT / "port/linux/include" / file, work / file)
         compat = work / "games/halo/compatibility"
-        rewrite(ROOT / "games/halo/compatibility/map_families.c", compat / "map_families.c")
+        copy_source(ROOT / "games/halo/compatibility/map_families.c", compat / "map_families.c")
         for file in ("map_stock_pairs.h", "content_resource_map.h"):
-            rewrite(ROOT / "port/linux/game" / file, compat / file)
-        rewrite(ROOT / "engine/assets/content_bytes.h", compat / "content_bytes.h")
+            copy_source(ROOT / "port/linux/game" / file, compat / file)
+        copy_source(ROOT / "engine/assets/content_bytes.h", compat / "content_bytes.h")
         for file in ("map_archive.h", "map_file_hash.h"):
-            rewrite(ROOT / "port/linux/src" / file, work / "port/linux/src" / file)
+            copy_source(ROOT / "port/linux/src" / file, work / "port/linux/src" / file)
         binary = work / "installed"
         subprocess.run([cc, "-std=gnu99", "-Wall", "-Werror", "-Wno-unused-variable", "-Wno-unused-function",
                         "-Wno-format", "-DHALO_CUSTOM_EDITION", "-DHALO_MAP_LIST", *defines, "-I", str(work),

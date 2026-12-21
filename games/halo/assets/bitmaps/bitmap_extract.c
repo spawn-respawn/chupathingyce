@@ -347,7 +347,7 @@ struct bitmap_extract_data
 	boolean single_sequence;
 	struct bitmap_group *group;
 	struct bitmap_data *plate;
-	long build_debug_plate;
+	int32_t build_debug_plate;
 	struct bitmap_group_sequence *sequence;
 	short sequence_index;
 	short bitmap_index;
@@ -360,7 +360,7 @@ struct bitmap_extract_entry
 	short sprite_index;
 	short page_index;
 	word unused;
-	long page_entry_index;
+	int32_t page_entry_index;
 };
 
 struct bitmap_extract_cube_map_face
@@ -440,9 +440,9 @@ static struct bitmap_extract_data extract_data;
 
 boolean bitmaps_extract(
 	struct bitmap_group *group,
-	long build_debug_plate)
+	int32_t build_debug_plate)
 {
-	unsigned long decompressed_plate_size;
+	uint32_t decompressed_plate_size;
 	boolean should_extract_sequences;
 	boolean result = TRUE;
 
@@ -566,9 +566,9 @@ boolean bitmaps_extract(
 boolean bitmaps_extract_from_plate(
 	struct bitmap_data *plate,
 	struct bitmap_group *group,
-	long build_debug_plate)
+	int32_t build_debug_plate)
 {
-	long compressed_color_plate_size;
+	int32_t compressed_color_plate_size;
 	void *compressed_color_plate;
 
 	match_assert("c:\\halo\\SOURCE\\bitmaps\\bitmap_extract.c", 0x83, bitmap_verify(plate, TRUE));
@@ -946,8 +946,8 @@ static short extract_get_bitmap_format(
 	boolean channels_differ = FALSE;
 	pixel32 *pixels;
 	pixel32 first_pixel;
-	long pixel_count;
-	long pixel_index;
+	int32_t pixel_count;
+	int32_t pixel_index;
 
 	match_assert(
 		"c:\\halo\\SOURCE\\bitmaps\\bitmap_extract.c",
@@ -1068,8 +1068,8 @@ static void extract_pixels_to_mipmap(
 {
 	pixel32 *source_pixels;
 	void *destination_pixels;
-	long pixel_count;
-	long pixel_index;
+	int32_t pixel_count;
+	int32_t pixel_index;
 
 	match_assert(
 		"c:\\halo\\SOURCE\\bitmaps\\bitmap_extract.c",
@@ -1185,8 +1185,8 @@ static void extract_pixels_from_mipmap(
 {
 	void *source_pixels;
 	pixel32 *destination_pixels;
-	long pixel_count;
-	long pixel_index;
+	int32_t pixel_count;
+	int32_t pixel_index;
 
 	match_assert(
 		"c:\\halo\\SOURCE\\bitmaps\\bitmap_extract.c",
@@ -1291,7 +1291,7 @@ static void extract_build_texture_pages_by_sequence(
 
 				if (entry->sequence_index == sequence_index)
 				{
-					long page_entry_index;
+					int32_t page_entry_index;
 
 					if (!texture_page)
 					{
@@ -1497,8 +1497,8 @@ struct bitmap_data *extract_build_debug_plate(
 		{
 			short destination_y = border ? 4 : 0;
 			pixel32 *pixels = bitmap_mipmap_address(debug_bitmap, 0);
-			long pixel_count = bitmap_get_pixel_count(debug_bitmap);
-			long pixel_index;
+			int32_t pixel_count = bitmap_get_pixel_count(debug_bitmap);
+			int32_t pixel_index;
 
 			for (pixel_index = 0; pixel_index < pixel_count; pixel_index++)
 			{
@@ -2308,13 +2308,13 @@ static boolean extract_sprites(
 	void)
 {
 	boolean result = TRUE;
-	long total_page_pixel_count = 0;
+	int32_t total_page_pixel_count = 0;
 	short sprite_page_count = extract_data.group->sprite_budget_count;
 	short spacing = extract_data.group->mipmap_count == 1 ? 1 : 4;
-	long page_size = 32 << (sprite_page_count
+	int32_t page_size = 32 << (sprite_page_count
 		? extract_data.group->sprite_budget_size
 		: _bitmap_group_sprite_budget_512);
-	long budget_pixel_count = sprite_page_count * page_size * page_size;
+	int32_t budget_pixel_count = sprite_page_count * page_size * page_size;
 	pixel32 background_colors[3] =
 	{
 		0x00000000,
@@ -2750,7 +2750,7 @@ has none of this module; what the rest of the game calls answers with nothing */
 
 boolean bitmaps_extract(
 	struct bitmap_group *group,
-	long build_debug_plate)
+	int32_t build_debug_plate)
 {
 	return 0;
 }
@@ -2758,7 +2758,7 @@ boolean bitmaps_extract(
 boolean bitmaps_extract_from_plate(
 	struct bitmap_data *plate,
 	struct bitmap_group *group,
-	long build_debug_plate)
+	int32_t build_debug_plate)
 {
 	return 0;
 }

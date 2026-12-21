@@ -110,7 +110,7 @@ its addresses and home folder taken out; NULL when there is none */
 static char *redacted_file(const char *path, size_t maximum, size_t *length)
 {
 	FILE *file = fopen(path, "rb");
-	long size, start;
+	int32_t size, start;
 	char *data, *redacted;
 	size_t read, out_size;
 	const char *from;
@@ -119,7 +119,7 @@ static char *redacted_file(const char *path, size_t maximum, size_t *length)
 		return NULL;
 	fseek(file, 0, SEEK_END);
 	size = ftell(file);
-	start = size > (long)maximum ? size - (long)maximum : 0;
+	start = size > (int32_t)maximum ? size - (int32_t)maximum : 0;
 	fseek(file, start, SEEK_SET);
 	data = size > 0 ? malloc((size_t)(size - start) + 1) : NULL;
 	if (!data)

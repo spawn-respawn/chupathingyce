@@ -211,7 +211,7 @@ struct peer
 	unsigned long long send_counter;
 	unsigned long long receive_highest;
 	unsigned long long receive_window;
-	unsigned long virtual_address;
+	uint32_t virtual_address;
 	int is_host;
 	int connected;
 	struct p2p_candidate candidates[P2P_MAXIMUM_CANDIDATES];
@@ -220,11 +220,11 @@ struct peer
 	/* its UDP stand-ins (indices in p2p.proxies) */
 	short proxies[MAXIMUM_PEER_PROXIES];
 	int proxy_count;
-	unsigned long offered_time;
-	unsigned long heard_time;
-	unsigned long endpoint_heard_time;
-	unsigned long sent_time;
-	unsigned long round_trip;
+	uint32_t offered_time;
+	uint32_t heard_time;
+	uint32_t endpoint_heard_time;
+	uint32_t sent_time;
+	uint32_t round_trip;
 	/* the port the game's client sends this peer's game from when it is not
 	GAME_CLIENT_PORT (network byte order; 0: that port): a host of before
 	OpenCE's network version 31 answers a client at GAME_CLIENT_PORT
@@ -239,7 +239,7 @@ struct proxy
 	int peer;
 	unsigned short remote_port;
 	unsigned short local_port;
-	unsigned long used_time;
+	uint32_t used_time;
 	/* the game's socket connected to it, or -1: while there is one, it
 	stays */
 	int pinned_socket;
@@ -261,14 +261,14 @@ struct closed_port
 	unsigned short local_port;
 	unsigned short remote_port;
 	int stream;
-	unsigned long virtual_address;
-	unsigned long time;
+	uint32_t virtual_address;
+	uint32_t time;
 };
 
 struct retired_session
 {
 	unsigned char secret[P2P_SHA256_SIZE];
-	unsigned long virtual_address;
+	uint32_t virtual_address;
 };
 
 /* a TCP stand-in for one port of a peer: takes the game's connections */
@@ -295,8 +295,8 @@ struct stream
 	unsigned short remote_port;
 	int local_closed;
 	int remote_closed;
-	unsigned long created_time;
-	unsigned long closed_time;
+	uint32_t created_time;
+	uint32_t closed_time;
 	/* (KCP has messages from this pass that its tick has not sent yet) */
 	int written;
 	unsigned char pending[STREAM_BUFFER_SIZE];
@@ -307,10 +307,10 @@ struct stun_server
 {
 	char host[128];
 	unsigned short port;
-	unsigned long address;
+	uint32_t address;
 	unsigned char transaction[12];
 	int attempts;
-	unsigned long sent_time;
+	uint32_t sent_time;
 	int has_mapped;
 	struct p2p_candidate mapped;
 };
@@ -320,7 +320,7 @@ pthread_mutex_t p2p_lock = PTHREAD_MUTEX_INITIALIZER;
 static struct
 {
 	int running;
-	unsigned long local_address;
+	uint32_t local_address;
 	int tunnel_socket;
 	unsigned short tunnel_port;
 	int handoff_socket;
@@ -361,8 +361,8 @@ static struct
 	int public_logged;
 	char public_host[128];
 	unsigned short public_port;
-	unsigned long public_address;
-	unsigned long public_time;
+	uint32_t public_address;
+	uint32_t public_time;
 
 	/* hosting: while the game listens on hosting_socket, and its game may be
 	joined from the internet (p2p_set_hosting_allowed) */
@@ -396,7 +396,7 @@ static struct
 	unsigned char join_host[P2P_IDENTIFIER_SIZE];
 	unsigned char join_host_hash[P2P_KEY_HASH_SIZE];
 	unsigned char join_token[P2P_TOKEN_SIZE];
-	unsigned long join_time;
+	uint32_t join_time;
 	/* how the join went (p2p_join_failure): the host answered it (its
 	addresses came), and the tunnel then could not reach it */
 	int join_host_answered;
@@ -427,7 +427,7 @@ static struct
 	int upnp_release_registered;
 	int upnp_released;
 	struct p2p_candidate upnp_candidate;
-	unsigned long upnp_time;
+	uint32_t upnp_time;
 
 	/* the tunnel's port for hosting (p2p_host_port.h): wanted from Server
 	Setup or the first hosted game, until it is tried (update_host_port);
@@ -493,7 +493,7 @@ static int has_identifier;
 
 /* ---------- helpers */
 
-unsigned long p2p_now(void)
+uint32_t p2p_now(void)
 {
 	return GetTickCount();
 }
@@ -502,7 +502,7 @@ unsigned long p2p_now(void)
 is long ago (a machine up more than 24.8 days has a clock past 2^31
 milliseconds, where the signed difference from 0 is negative and nothing
 that starts from 0 would ever happen) */
-static int elapsed(unsigned long since, unsigned long time)
+static int elapsed(uint32_t since, uint32_t time)
 {
 	/* (unsigned, as the clock wraps: a signed difference is negative for
 	half of it, which had nothing lapse from a time of 0 from 24.8 days of
@@ -510,9 +510,9 @@ static int elapsed(unsigned long since, unsigned long time)
 	return !since || (unsigned int)(p2p_now() - since) >= (unsigned int)time;
 }
 
-unsigned long p2p_resolve(const char *host)
+uint32_t p2p_resolve(const char *host)
 {
-	unsigned long address;
+	uint32_t address;
 
 	/* DNS can take seconds, which the game's threads must not wait for */
 	pthread_mutex_unlock(&p2p_lock);
@@ -560,7 +560,7 @@ void p2p_hex(const unsigned char *bytes, int size, char *text)
 }
 
 /* (host and network byte order: the same on a big-endian machine) */
-static unsigned long network_long(unsigned long value)
+static uint32_t network_long(uint32_t value)
 {
 #ifdef HALO_BIG_ENDIAN
 	return value;
@@ -592,7 +592,7 @@ static unsigned short get_short(const unsigned char *bytes)
 	return value;
 }
 
-static void make_address(struct sockaddr_in *address, unsigned long ip, unsigned short port)
+static void make_address(struct sockaddr_in *address, uint32_t ip, unsigned short port)
 {
 	memset(address, 0, sizeof(*address));
 	address->sin_family = AF_INET;
@@ -602,7 +602,7 @@ static void make_address(struct sockaddr_in *address, unsigned long ip, unsigned
 
 /* a UDP or TCP socket bound to ip:port (0 for any), not blocking; its port
 through bound_port; -1 on failure */
-static int open_socket(int type, unsigned long ip, unsigned short port, unsigned short *bound_port)
+static int open_socket(int type, uint32_t ip, unsigned short port, unsigned short *bound_port)
 {
 	struct sockaddr_in address;
 	int length = sizeof(address);
@@ -721,7 +721,7 @@ static struct peer *find_peer(const unsigned char *peer_identifier)
 	return NULL;
 }
 
-static struct peer *find_peer_by_address(unsigned long address)
+static struct peer *find_peer_by_address(uint32_t address)
 {
 	int index;
 
@@ -839,10 +839,10 @@ void p2p_discord_identity(char *id, int id_size, char *name, int name_size)
 	pthread_mutex_unlock(&p2p_lock);
 }
 
-unsigned long p2p_peer_endpoint_address(unsigned long virtual_address)
+uint32_t p2p_peer_endpoint_address(uint32_t virtual_address)
 {
 	struct peer *peer;
-	unsigned long address = 0;
+	uint32_t address = 0;
 
 	if (!p2p.running)
 		return 0;
@@ -855,23 +855,23 @@ unsigned long p2p_peer_endpoint_address(unsigned long virtual_address)
 	return address;
 }
 
-static int is_virtual_address(unsigned long address)
+static int is_virtual_address(uint32_t address)
 {
 	/* 100.64.0.0/10 */
 	return (network_long(address) & 0xFFC00000) == 0x64400000;
 }
 
 /* an address in 100.64.0.0/10 from the identifier, not one another peer has */
-static unsigned long virtual_address_for(const unsigned char *peer_identifier)
+static uint32_t virtual_address_for(const unsigned char *peer_identifier)
 {
 	unsigned char digest[P2P_SHA256_SIZE];
-	unsigned long value;
+	uint32_t value;
 
 	p2p_sha256(peer_identifier, P2P_IDENTIFIER_SIZE, digest);
-	value = (unsigned long)digest[0] << 16 | (unsigned long)digest[1] << 8 | digest[2];
+	value = (uint32_t)digest[0] << 16 | (uint32_t)digest[1] << 8 | digest[2];
 	for (;;)
 	{
-		unsigned long address = 0x64400000 | (value & 0x3FFFFF);
+		uint32_t address = 0x64400000 | (value & 0x3FFFFF);
 
 		/* no .0 or .255, which look like network and broadcast addresses */
 		if ((address & 255) != 0 && (address & 255) != 255 && !find_peer_by_address(network_long(address)))
@@ -980,7 +980,7 @@ static int session_retired(const unsigned char *secret)
 }
 
 /* whether address was a peer's, recently */
-static int address_retired(unsigned long address)
+static int address_retired(uint32_t address)
 {
 	int index;
 
@@ -1026,7 +1026,7 @@ multicast, reserved or broadcast (224.0.0.0 up), nor port 0. Loopback and
 LAN addresses stay: two copies on one machine or network use them */
 static int candidate_usable(const struct p2p_candidate *candidate)
 {
-	unsigned long first = network_long(candidate->address) >> 24;
+	uint32_t first = network_long(candidate->address) >> 24;
 
 	return first != 0 && first < 224 && candidate->port != 0;
 }
@@ -1082,7 +1082,7 @@ static int opening_peer_count(void)
 
 int p2p_peer_turned_away(const unsigned char *peer_identifier, int is_host)
 {
-	static unsigned long logged_time;
+	static uint32_t logged_time;
 	const char *reason = NULL;
 
 	/* (another session with the machine waits until the one that lives
@@ -1186,9 +1186,9 @@ static void packet_received(struct peer *peer, unsigned long long counter)
 
 /* newest: the packet is the highest numbered yet (a replayed or delayed one
 does not move the peer's endpoint) */
-static void peer_heard(struct peer *peer, unsigned long address, unsigned short port, int newest)
+static void peer_heard(struct peer *peer, uint32_t address, unsigned short port, int newest)
 {
-	unsigned long now = p2p_now();
+	uint32_t now = p2p_now();
 	int same = peer->endpoint.address == address && peer->endpoint.port == port;
 
 	peer->heard_time = now;
@@ -1348,7 +1348,7 @@ static unsigned short public_port(void)
 
 static void public_update(void)
 {
-	unsigned long address;
+	uint32_t address;
 
 	if (!public_active() || !p2p.stun_started)
 		return;
@@ -1505,7 +1505,7 @@ static void stun_received(const unsigned char *packet, int size, const struct so
 
 int p2p_local_candidates(struct p2p_candidate *candidates, int maximum_count)
 {
-	unsigned long lan = posix_local_ipv4_address();
+	uint32_t lan = posix_local_ipv4_address();
 	int count = 0;
 	int index;
 
@@ -1574,7 +1574,7 @@ The NAT's mapping of the tunnel may have lapsed, so this machine's public
 address is asked again before an offer names it, and the brokers'
 connections, which the network may have dropped, are made anew rather than
 at their silence timeout (OpenCE #272, bmanturner) */
-static void network_resumed(unsigned long stopped)
+static void network_resumed(uint32_t stopped)
 {
 	int index;
 
@@ -1586,7 +1586,7 @@ static void network_resumed(unsigned long stopped)
 	}
 	p2p.public_time = 0;
 	p2p_signal_reconnect();
-	platform_log("Internet play: the game was stopped for %lu seconds; its public address is asked again and "
+	platform_log("Internet play: the game was stopped for %u seconds; its public address is asked again and "
 		"the brokers reconnected", stopped / 1000);
 }
 
@@ -1613,7 +1613,7 @@ static void remember_closed(int stream, unsigned short local_port, int peer_inde
 }
 
 /* the peer's address and port for a stand-in closed lately; 0 if none */
-static int find_closed(int stream, unsigned long *address, unsigned short *port)
+static int find_closed(int stream, uint32_t *address, unsigned short *port)
 {
 	int index;
 
@@ -1692,7 +1692,7 @@ static struct proxy *find_proxy(int peer_index, unsigned short remote_port, int 
 			proxy->used_time = p2p_now();
 			return proxy;
 		}
-		if (proxy->pinned_socket < 0 && (!oldest || (long)(proxy->used_time - oldest->used_time) < 0))
+		if (proxy->pinned_socket < 0 && (!oldest || (int32_t)(proxy->used_time - oldest->used_time) < 0))
 			oldest = proxy;
 	}
 	if (!create)
@@ -1773,7 +1773,7 @@ static struct listener *find_listener(int peer_index, unsigned short remote_port
 	return free_listener;
 }
 
-int p2p_outgoing(int stream, int socket, unsigned long *address, unsigned short *port)
+int p2p_outgoing(int stream, int socket, uint32_t *address, unsigned short *port)
 {
 	struct peer *peer;
 	int result = 0;
@@ -1819,7 +1819,7 @@ int p2p_outgoing(int stream, int socket, unsigned long *address, unsigned short 
 	return result;
 }
 
-int p2p_incoming(int stream, unsigned long *address, unsigned short *port)
+int p2p_incoming(int stream, uint32_t *address, unsigned short *port)
 {
 	int result = 0;
 	int index;
@@ -1869,7 +1869,7 @@ int p2p_incoming(int stream, unsigned long *address, unsigned short *port)
 	return result;
 }
 
-int p2p_spoofed_source(unsigned long address)
+int p2p_spoofed_source(uint32_t address)
 {
 	int result;
 
@@ -1882,7 +1882,7 @@ int p2p_spoofed_source(unsigned long address)
 	pthread_mutex_unlock(&p2p_lock);
 	if (result)
 	{
-		static unsigned long logged_time;
+		static uint32_t logged_time;
 
 		/* (once in 10 seconds at most: they can come as fast as anyone sends
 		them) */
@@ -1895,7 +1895,7 @@ int p2p_spoofed_source(unsigned long address)
 	return result;
 }
 
-int p2p_broadcast_targets(unsigned short port, unsigned long *addresses, unsigned short *ports, int maximum_count)
+int p2p_broadcast_targets(unsigned short port, uint32_t *addresses, unsigned short *ports, int maximum_count)
 {
 	int count = 0;
 	int index;
@@ -1925,7 +1925,7 @@ static void datagram_send(struct peer *peer, unsigned short source_port, unsigne
 static void game_datagram_send(struct peer *peer, unsigned short source_port, unsigned short port,
 	const void *data, int size);
 
-int p2p_send_datagram(unsigned short source_port, unsigned long address, unsigned short port, const void *data,
+int p2p_send_datagram(unsigned short source_port, uint32_t address, unsigned short port, const void *data,
 	int size)
 {
 	struct peer *peer;
@@ -1968,7 +1968,7 @@ int p2p_broadcast_datagram(unsigned short source_port, unsigned short port, cons
 	return count;
 }
 
-int p2p_peer_address(const unsigned char *peer_identifier, unsigned long *address)
+int p2p_peer_address(const unsigned char *peer_identifier, uint32_t *address)
 {
 	struct peer *peer;
 	int result = 0;
@@ -2765,10 +2765,10 @@ int p2p_join_failure(void)
 /* the game list's confirmed players (browser.c): the public address a peer
 is heard from, for the game's address of it (its virtual address), 0 if
 it is not a peer's; this machine's own, as the STUN servers see it */
-unsigned long p2p_peer_public_address(unsigned long game_address)
+uint32_t p2p_peer_public_address(uint32_t game_address)
 {
 	struct peer *peer;
-	unsigned long result = 0;
+	uint32_t result = 0;
 
 	pthread_mutex_lock(&p2p_lock);
 	peer = is_virtual_address(game_address) ? find_peer_by_address(game_address) : NULL;
@@ -2778,9 +2778,9 @@ unsigned long p2p_peer_public_address(unsigned long game_address)
 	return result;
 }
 
-unsigned long p2p_public_address(void)
+uint32_t p2p_public_address(void)
 {
-	unsigned long result = 0;
+	uint32_t result = 0;
 	int index;
 
 	pthread_mutex_lock(&p2p_lock);
@@ -3386,7 +3386,7 @@ under way, which may forward one, if it ends soon) */
 static void upnp_release(void)
 {
 	unsigned short external_port = 0;
-	unsigned long start = p2p_now();
+	uint32_t start = p2p_now();
 
 	pthread_mutex_lock(&p2p_lock);
 	p2p.upnp_released = 1;
@@ -3782,7 +3782,7 @@ fails and fills the log) */
 /* the app's activity writes a link it was opened with here */
 static void poll_invite_file(void)
 {
-	static unsigned long checked_time;
+	static uint32_t checked_time;
 	char path[512];
 	char taken[512];
 	char text[256];
@@ -3973,7 +3973,7 @@ static void update_probes(void)
 {
 	unsigned char packets[2 * P2P_PROBE_MAXIMUM_ADDRESSES][P2P_PROBE_PACKET_SIZE];
 	struct p2p_probe_address to[2 * P2P_PROBE_MAXIMUM_ADDRESSES];
-	unsigned long now = p2p_now();
+	uint32_t now = p2p_now();
 	int count, index, passes;
 
 	if (!probe_allowed())
@@ -4115,7 +4115,7 @@ static void update_host_port(void)
 {
 	unsigned short ports[P2P_HOST_PORT_TRIES];
 	unsigned short bound = network_short(p2p.tunnel_port);
-	long configured;
+	int32_t configured;
 	int chosen, count, index, socket = -1, busy = 0;
 
 	if (!p2p.host_port_wanted)
@@ -4243,7 +4243,7 @@ static void *p2p_thread(void *unused)
 		streams; otherwise the thread can sleep longer */
 		int wait = LOOP_INTERVAL * 5;
 		int index, asked;
-		unsigned long waited;
+		uint32_t waited;
 
 		/* what to wait for */
 		read_owners[read_count] = _owner_tunnel;
@@ -4318,7 +4318,7 @@ static void *p2p_thread(void *unused)
 		pthread_mutex_lock(&p2p_lock);
 		/* the wait lasted far longer than asked (the process was suspended
 		or the machine slept): what the sockets report is stale */
-		if (elapsed(waited, (unsigned long)wait + PEER_TIMEOUT))
+		if (elapsed(waited, (uint32_t)wait + PEER_TIMEOUT))
 		{
 			network_resumed(p2p_now() - waited);
 			read_count = write_count = 0;
@@ -4445,10 +4445,10 @@ static void *p2p_thread(void *unused)
 	return NULL;
 }
 
-void p2p_initialize(unsigned long local_address)
+void p2p_initialize(uint32_t local_address)
 {
 	char invite[256];
-	long tunnel_port = config_integer("network.tunnel_port");
+	int32_t tunnel_port = config_integer("network.tunnel_port");
 	int chosen = config_chosen("network.tunnel_port");
 	int index;
 
@@ -4463,7 +4463,7 @@ void p2p_initialize(unsigned long local_address)
 		return;
 	if (tunnel_port < 0 || tunnel_port > 65535)
 	{
-		platform_log("Internet play: network.tunnel_port %ld is not a port (0 to 65535); the game selects one",
+		platform_log("Internet play: network.tunnel_port %d is not a port (0 to 65535); the game selects one",
 			tunnel_port);
 		tunnel_port = 0;
 	}
@@ -4481,7 +4481,7 @@ void p2p_initialize(unsigned long local_address)
 	p2p.tunnel_socket = open_socket(SOCK_DGRAM, 0, network_short((unsigned short)tunnel_port), &p2p.tunnel_port);
 	if (p2p.tunnel_socket < 0)
 	{
-		platform_log("Internet play: cannot open its socket (network.tunnel_port %ld in use?); it is off",
+		platform_log("Internet play: cannot open its socket (network.tunnel_port %d in use?); it is off",
 			tunnel_port);
 		return;
 	}

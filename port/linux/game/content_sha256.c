@@ -195,7 +195,7 @@ vector to ask) */
 /* (the C library's, declared here: the game's units see the system's
 headers through the port's own, which sys/auxv.h does not go with) */
 #if defined(__linux__)
-unsigned long getauxval(unsigned long type);
+uint32_t getauxval(uint32_t type);
 #define CONTENT_SHA256_AT_HWCAP 16
 #elif defined(__FreeBSD__)
 int elf_aux_info(int type, void *buffer, int size);
@@ -256,7 +256,7 @@ static int content_sha256_arm_available(void)
 #elif defined(__linux__)
 	return (getauxval(CONTENT_SHA256_AT_HWCAP) & CONTENT_SHA256_HWCAP_SHA2) != 0;
 #else
-	unsigned long capabilities = 0;
+	uint32_t capabilities = 0;
 
 	return elf_aux_info(CONTENT_SHA256_AT_HWCAP, &capabilities, (int)sizeof(capabilities)) == 0 &&
 		(capabilities & CONTENT_SHA256_HWCAP_SHA2) != 0;

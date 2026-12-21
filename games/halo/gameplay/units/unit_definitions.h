@@ -4,6 +4,7 @@ UNIT_DEFINITIONS.H
 
 #ifndef __UNIT_DEFINITIONS_H
 #define __UNIT_DEFINITIONS_H
+#include <stdint.h>
 #pragma once
 
 /* ---------- headers */
@@ -69,7 +70,7 @@ struct unit_dialogue_variant
 	short variant_number;
 	short pad;
 	char __unknown04[16];
-	long dialogue_index;
+	int32_t dialogue_index;
 };
 
 #define unit_definition_get(index) ((struct unit_definition *)tag_get(UNIT_DEFINITION_TAG, index))
@@ -89,28 +90,28 @@ struct unit_camera
 struct unit_hud_reference
 {
 	struct tag_reference hud;
-	long unused[8];
+	int32_t unused[8];
 };
 
 struct unit_seat
 {
-	unsigned long flags;
+	uint32_t flags;
 	char label[TAG_STRING_LENGTH+1];
 	char marker_name[TAG_STRING_LENGTH+1];
-	long unused[8];
+	int32_t unused[8];
 	real_vector3d acceleration_scale;
-	long unused2[3];
+	int32_t unused2[3];
 	real yaw_rate;
 	real pitch_rate;
 	struct unit_camera camera;
 	struct tag_block seat_huds;
-	long pad0;
+	int32_t pad0;
 	short icon_text_index;
 	short pad;
 	real yaw_minimum;
 	real yaw_maximum;
 	struct tag_reference built_in_actor_reference;
-	long unused3[5];
+	int32_t unused3[5];
 };
 
 /* port: (Halo 2's boarding, a made Halo 2 level's vehicles) a boarding seat:
@@ -140,15 +141,15 @@ splatter on a Halo 2 level */
 
 struct powered_seat_definition
 {
-	long pad;
+	int32_t pad;
 	real powerup_time;
 	real powerdown_time;
-	long unused[14];
+	int32_t unused[14];
 };
 
 struct _unit_definition
 {
-	unsigned long flags;
+	uint32_t flags;
 	short default_team;
 	short constant_sound;
 	real child_damage_fraction;
@@ -170,7 +171,7 @@ struct _unit_definition
 	real feign_death_time;
 	real evade_distance;
 	real dive_distance;
-	long movement_unused;
+	int32_t movement_unused;
 	real stunned_movement_threshold;
 	real feign_death_chance;
 	real feign_death_repeat_chance;
@@ -183,13 +184,13 @@ struct _unit_definition
 	real casual_aiming_modifier;
 	real looking_velocity_maximum;
 	real looking_acceleration_maximum;
-	long unused4[2];
+	int32_t unused4[2];
 	real ai_vehicle_avoidance_radius;
 	real ai_danger_radius;
 	struct tag_reference melee_damage;
 	short blip_type;
 	short padxxx;
-	long unused[3];
+	int32_t unused[3];
 	struct tag_block huds;
 	struct tag_block dialogue_variants;
 	real grenade_velocity;
@@ -210,8 +211,8 @@ struct unit_definition
 
 /* ---------- prototypes/EXAMPLE.C */
 
-long unit_definition_get_active_hud_index(struct unit_definition const *definition, boolean multiplayer);
-long unit_definition_get_seat_active_hud_index(struct unit_definition const *definition, short seat_index, boolean multiplayer);
+int32_t unit_definition_get_active_hud_index(struct unit_definition const *definition, boolean multiplayer);
+int32_t unit_definition_get_seat_active_hud_index(struct unit_definition const *definition, short seat_index, boolean multiplayer);
 
 /* ---------- globals */
 

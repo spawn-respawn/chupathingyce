@@ -25,9 +25,9 @@
 enum { PLASMA_LIGHTING_MAXIMUM = 128 };
 static struct
 {
-	long light_index;
-	long object_index;
-	long rasterizer_index;
+	int32_t light_index;
+	int32_t object_index;
+	int32_t rasterizer_index;
 	int was_dynamic, category;
 	float radius_scale, saved_radius;
 } plasma_lighting_attachments[PLASMA_LIGHTING_MAXIMUM];
@@ -43,12 +43,12 @@ static unsigned int	plasma_model_mask;
 enum { UNIT_LIGHTS = 32 };
 static struct
 {
-	long rasterizer_index, copy_index;
+	int32_t rasterizer_index, copy_index;
 } unit_lights[UNIT_LIGHTS];
 static int unit_light_count;
 
-static float plasma_lighting_radius_scale(long rasterizer_index);
-static void unit_light_submit(long rasterizer_index);
+static float plasma_lighting_radius_scale(int32_t rasterizer_index);
+static void unit_light_submit(int32_t rasterizer_index);
 
 void plasma_model_lighting_reset(void)
 {
@@ -57,7 +57,7 @@ void plasma_model_lighting_reset(void)
 	plasma_occlusion_model_slot(NONE, 1);
 }
 
-void plasma_model_lighting_slot(long light_index, short slot)
+void plasma_model_lighting_slot(int32_t light_index, short slot)
 {
 	if (slot < 0 || slot >= 2)
 		return;
@@ -73,7 +73,7 @@ unsigned int plasma_model_lighting_mask(void)
 		covenant_emitter_lighting_enabled() || authored_emitter_lighting_enabled()) ? plasma_model_mask : 0;
 }
 
-void plasma_lighting_prepare(long light_index, long object_index, long definition_index)
+void plasma_lighting_prepare(int32_t light_index, int32_t object_index, int32_t definition_index)
 {
 	struct object_datum *object;
 	const char *name;
@@ -129,7 +129,7 @@ void plasma_lighting_prepare(long light_index, long object_index, long definitio
 	}
 }
 
-float plasma_lighting_radius(long light_index, long object_index, float radius)
+float plasma_lighting_radius(int32_t light_index, int32_t object_index, float radius)
 {
 	int index;
 	if (!lighting_config_boolean("display.plasma_lighting") && !authored_emitter_lighting_enabled())
@@ -194,7 +194,7 @@ void plasma_lighting_window_begin(void)
 		plasma_lighting_attachments[index].rasterizer_index = NONE;
 }
 
-void plasma_lighting_submitted(long light_index, long rasterizer_index)
+void plasma_lighting_submitted(int32_t light_index, int32_t rasterizer_index)
 {
 	int index;
 	muzzle_lighting_submitted(light_index, rasterizer_index);
@@ -210,7 +210,7 @@ void plasma_lighting_submitted(long light_index, long rasterizer_index)
 	unit_light_submit(rasterizer_index);
 }
 
-int plasma_lighting_selected(long rasterizer_index)
+int plasma_lighting_selected(int32_t rasterizer_index)
 {
 	int index;
 	if (muzzle_lighting_selected(rasterizer_index) || covenant_emitter_lighting_selected(rasterizer_index))
@@ -226,7 +226,7 @@ int plasma_lighting_selected(long rasterizer_index)
 	return FALSE;
 }
 
-int plasma_lighting_prong_cone(long rasterizer, float axis[3], float origin[3], float *radius)
+int plasma_lighting_prong_cone(int32_t rasterizer, float axis[3], float origin[3], float *radius)
 {
 	int i;
 	struct rasterizer_light_submit_parameters *light;
@@ -246,7 +246,7 @@ int plasma_lighting_prong_cone(long rasterizer, float axis[3], float origin[3], 
 
 /* Headlights include their own vehicle in the collision field, even when
    the general emitter occlusion option is off. Keep the authored beam cone. */
-int plasma_lighting_vehicle_occlusion(long light_index)
+int plasma_lighting_vehicle_occlusion(int32_t light_index)
 {
 	int index;
 	if (light_index == NONE || !lighting_config_boolean("display.vehicle_lighting"))
@@ -282,7 +282,7 @@ void plasma_lighting_forget(void)
 }
 
 /* how much further than before an attached light reaches this frame */
-static float plasma_lighting_radius_scale(long rasterizer_index)
+static float plasma_lighting_radius_scale(int32_t rasterizer_index)
 {
 	int index;
 	for (index = 0; index < plasma_lighting_count; index++)
@@ -294,7 +294,7 @@ static float plasma_lighting_radius_scale(long rasterizer_index)
 
 /* a Light effects light's copy for the bipeds (UNIT_LIGHT_SCALE), submitted
    beside it */
-static void unit_light_submit(long rasterizer_index)
+static void unit_light_submit(int32_t rasterizer_index)
 {
 	struct rasterizer_light_submit_parameters copy;
 	if (rasterizer_index < 0 || rasterizer_index >= rasterizer_lights.light_count ||
@@ -313,7 +313,7 @@ static void unit_light_submit(long rasterizer_index)
 /* the rasterizer light a biped centered there is lit by in this one's place:
    itself for the game's own lights, the copy for a Light effects light, or
    NONE where the level's walls are between them */
-long plasma_lighting_unit_light(long rasterizer_index, real_point3d const *center)
+int32_t plasma_lighting_unit_light(int32_t rasterizer_index, real_point3d const *center)
 {
 	int index;
 	for (index = 0; index < unit_light_count; index++)

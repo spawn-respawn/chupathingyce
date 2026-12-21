@@ -15,10 +15,10 @@ Narrow cross-translation-unit interface owned by GAME_STATISTICS.C.
 /* ---------- prototypes/GAME_STATISTICS.C */
 
 void game_statistics_record_damage(
-	long object_index,
+	int32_t object_index,
 	real damage,
-	long owner_player_index,
-	long owner_object_index,
+	int32_t owner_player_index,
+	int32_t owner_object_index,
 	short owner_team_index);
 
 #endif // __GAME_STATISTICS_INTERNAL_H

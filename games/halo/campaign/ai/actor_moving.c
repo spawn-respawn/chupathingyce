@@ -335,7 +335,7 @@ typedef char actor_moving_vehicle_steering_max_throttle_offset_assert[
 /* ---------- prototypes */
 
 static void actor_move_vector_avoidance(
-	long actor_index,
+	int32_t actor_index,
 	real_vector3d const *movement_direction,
 	real_vector3d *avoidance_rotation,
 	real *emergency_amount);
@@ -355,7 +355,7 @@ static void actor_move_calculate_free(
 	real_vector3d *throttle);
 
 static void actor_move_calculate_movement(
-	long actor_index,
+	int32_t actor_index,
 	boolean move_in_3d,
 	short override_facing,
 	boolean free_movement,
@@ -453,7 +453,7 @@ real const avoid_ray_avoidance_weights[2] =
 	0.8f,
 	1.2f,
 };
-long const avoid_ray_clear_bias_time = 75;
+int32_t const avoid_ray_clear_bias_time = 75;
 real const avoid_ray_adjacent_fractions[2] =
 {
 	0.8f,
@@ -468,7 +468,7 @@ struct vector_avoidance_ray sense_rays[9];
 /* ---------- public code */
 
 void actor_move_keep_moving_past_destination(
-	long actor_index)
+	int32_t actor_index)
 {
 	struct actor_datum *actor = actor_get(actor_index);
 
@@ -479,13 +479,13 @@ void actor_move_keep_moving_past_destination(
 }
 
 boolean actor_move_animation_busy(
-	long actor_index)
+	int32_t actor_index)
 {
 	struct actor_datum *actor = actor_get(actor_index);
 
 	if (actor->orders.move.animation.impulse == NONE)
 	{
-		long unit_index = actor->meta.unit_index;
+		int32_t unit_index = actor->meta.unit_index;
 		if (unit_index == NONE || !unit_is_busy(unit_index))
 			return FALSE;
 	}
@@ -494,7 +494,7 @@ boolean actor_move_animation_busy(
 }
 
 void actor_path_clear(
-	long actor_index)
+	int32_t actor_index)
 {
 	struct actor_datum *actor = actor_get(actor_index);
 
@@ -506,7 +506,7 @@ void actor_path_clear(
 }
 
 boolean actor_path_has_path(
-	long actor_index)
+	int32_t actor_index)
 {
 	struct actor_datum *actor = actor_get(actor_index);
 
@@ -514,7 +514,7 @@ boolean actor_path_has_path(
 }
 
 boolean actor_path_at_destination(
-	long actor_index)
+	int32_t actor_index)
 {
 	struct actor_datum *actor = actor_get(actor_index);
 
@@ -522,7 +522,7 @@ boolean actor_path_at_destination(
 }
 
 short actor_path_get_destination_firing_position_index(
-	long actor_index)
+	int32_t actor_index)
 {
 	struct actor_datum *actor = actor_get(actor_index);
 	short firing_position_index = NONE;
@@ -534,14 +534,14 @@ short actor_path_get_destination_firing_position_index(
 }
 
 void actor_path_input_new(
-	long actor_index,
+	int32_t actor_index,
 	struct path_input *input)
 {
 	struct actor_datum *actor = actor_get(actor_index);
 	struct actor_definition *definition =
 		actor_definition_get(actor->meta.definition_index);
 	real pathfinding_radius = definition->moving.pathfinding_radius;
-	long ignore_source_object_index = actor->meta.unit_index;
+	int32_t ignore_source_object_index = actor->meta.unit_index;
 
 	if (actor->input.vehicle_driver_type > _actor_vehicle_driver_none)
 	{
@@ -569,7 +569,7 @@ void actor_path_input_new(
 }
 
 boolean actor_move_animation_impulse(
-	long actor_index,
+	int32_t actor_index,
 	short impulse,
 	real_vector2d const *alignment_vector)
 {
@@ -589,7 +589,7 @@ boolean actor_move_animation_impulse(
 }
 
 boolean actor_move_force_stop(
-	long actor_index)
+	int32_t actor_index)
 {
 	struct actor_datum *actor = actor_get(actor_index);
 	boolean result = FALSE;
@@ -607,8 +607,8 @@ boolean actor_move_force_stop(
 }
 
 boolean actor_aim_jump(
-	long actor_index,
-	long unit_index,
+	int32_t actor_index,
+	int32_t unit_index,
 	boolean leap,
 	real jump_magnitude,
 	real_vector3d *jump_velocity)
@@ -738,7 +738,7 @@ void actor_move_get_avoidance_direction(
 static void actor_move_avoidance_setup(
 	struct vector_avoidance_data *avoidance_data)
 {
-	long object_indices[2048];
+	int32_t object_indices[2048];
 	struct object_datum *object = object_get(avoidance_data->object_index);
 	short object_count = objects_in_sphere(
 		_object_mask_biped,
@@ -753,7 +753,7 @@ static void actor_move_avoidance_setup(
 	avoidance_data->avoidance_object_count = 0;
 	for (object_number = 0; object_number < object_count; object_number++)
 	{
-		long object_index = object_indices[object_number];
+		int32_t object_index = object_indices[object_number];
 		struct object_datum *avoid_object = object_get(object_index);
 
 		if (object_index != NONE &&
@@ -1017,7 +1017,7 @@ void actor_move_initialize(
 			real divergence_cosine = cosine(
 				avoidance_ray_divergence[avoidance_ray_index]);
 			real offset = avoidance_ray_offsets[avoidance_ray_index];
-			long direction_index;
+			int32_t direction_index;
 
 			for (direction_index = 0;
 				direction_index < NUMBEROF(avoidance_directions);
@@ -1046,7 +1046,7 @@ void actor_move_initialize(
 }
 
 boolean actor_path_3d_available(
-	long actor_index,
+	int32_t actor_index,
 	real_point3d const *destination,
 	real *avoidance_distance_reference)
 {
@@ -1086,7 +1086,7 @@ boolean actor_path_3d_available(
 /* ---------- private code */
 
 boolean actor_test_destination(
-	long actor_index)
+	int32_t actor_index)
 {
 	struct actor_datum *actor = actor_get(actor_index);
 
@@ -1111,7 +1111,7 @@ boolean actor_test_destination(
 }
 
 void actor_get_stopping_distances(
-	long actor_index,
+	int32_t actor_index,
 	real *current_stopping_distance_reference,
 	real *maximum_stopping_distance_reference)
 {
@@ -1194,7 +1194,7 @@ void actor_get_stopping_distances(
 }
 
 boolean actor_move_try_evasion_vector(
-	long actor_index,
+	int32_t actor_index,
 	real_vector2d *evasion_vector,
 	real evade_distance,
 	real maximum_ledge_height,
@@ -1313,7 +1313,7 @@ boolean actor_move_try_evasion_vector(
 }
 
 boolean actor_move_try_evasion_direction(
-	long actor_index,
+	int32_t actor_index,
 	real_vector2d *alignment_vector,
 	real evade_distance,
 	short *evade_direction_reference,
@@ -1399,7 +1399,7 @@ boolean actor_move_try_evasion_direction(
 }
 
 static void actor_move_vector_avoidance(
-	long actor_index,
+	int32_t actor_index,
 	real_vector3d const *movement_direction,
 	real_vector3d *avoidance_rotation,
 	real *emergency_amount)
@@ -1407,7 +1407,7 @@ static void actor_move_vector_avoidance(
 	struct actor_datum *actor = actor_get(actor_index);
 	real emergency = 0.f;
 	real_vector3d rotation = *global_zero_vector3d;
-	long object_index = actor->input.vehicle_index;
+	int32_t object_index = actor->input.vehicle_index;
 
 	if (object_index == NONE)
 		object_index = actor->meta.unit_index;
@@ -1844,7 +1844,7 @@ static void actor_move_vector_avoidance(
 }
 
 boolean actor_path_refresh(
-	long actor_index,
+	int32_t actor_index,
 	boolean new_destination,
 	struct path_state *cached_path_state)
 {
@@ -2109,7 +2109,7 @@ boolean actor_path_refresh(
 }
 
 void actor_destination_update(
-	long actor_index)
+	int32_t actor_index)
 {
 	struct actor_datum *actor = actor_get(actor_index);
 
@@ -2261,10 +2261,10 @@ void actor_destination_update(
 }
 
 boolean actor_move_to_point(
-	long actor_index,
+	int32_t actor_index,
 	real_point3d const *destination,
-	long surface_index,
-	long ignore_target_object_index)
+	int32_t surface_index,
+	int32_t ignore_target_object_index)
 {
 	struct actor_datum *actor = actor_get(actor_index);
 	boolean result = TRUE;
@@ -2299,7 +2299,7 @@ boolean actor_move_to_point(
 }
 
 boolean actor_move_to_move_position(
-	long actor_index,
+	int32_t actor_index,
 	short move_position_index)
 {
 	struct actor_datum *actor = actor_get(actor_index);
@@ -2328,7 +2328,7 @@ boolean actor_move_to_move_position(
 }
 
 boolean actor_move_to_firing_position(
-	long actor_index,
+	int32_t actor_index,
 	short firing_position_index,
 	struct path_state *cached_path_state)
 {
@@ -2358,8 +2358,8 @@ boolean actor_move_to_firing_position(
 }
 
 boolean actor_move_to_prop(
-	long actor_index,
-	long prop_index,
+	int32_t actor_index,
+	int32_t prop_index,
 	real accept_radius)
 {
 	struct actor_datum *actor = actor_get(actor_index);
@@ -2393,7 +2393,7 @@ boolean actor_move_to_prop(
 }
 
 static void actor_move_calculate_movement(
-	long actor_index,
+	int32_t actor_index,
 	boolean move_in_3d,
 	short override_facing,
 	boolean free_movement,
@@ -2570,7 +2570,7 @@ static void actor_move_calculate_movement(
 	{
 		if (!actor->state.flying)
 		{
-			long pathfinding_surface_index;
+			int32_t pathfinding_surface_index;
 
 			actor_find_pathfinding_location(actor_index);
 			pathfinding_surface_index = actor->input.pathfinding_surface_index;
@@ -3021,7 +3021,7 @@ static void actor_move_calculate_free(
 }
 
 void actor_move_update(
-	long actor_index)
+	int32_t actor_index)
 {
 	struct actor_datum *actor = actor_get(actor_index);
 	struct actor_definition *definition =
@@ -3464,7 +3464,7 @@ void actor_move_update(
 		actor->emotions.berserk &&
 		!actor->emotions.played_berserk_sound)
 	{
-		long cause_unit_index = NONE;
+		int32_t cause_unit_index = NONE;
 		real_vector2d alignment_vector;
 
 		alignment_vector.i = actor->input.facing_vector.i;
@@ -3564,7 +3564,7 @@ void actor_move_update(
 }
 
 boolean actor_move_halt(
-	long actor_index)
+	int32_t actor_index)
 {
 	struct actor_datum *actor = actor_get(actor_index);
 
@@ -3589,7 +3589,7 @@ boolean actor_move_halt(
 }
 
 boolean actor_move_halt_at_firing_position(
-	long actor_index)
+	int32_t actor_index)
 {
 	struct actor_datum *actor = actor_get(actor_index);
 

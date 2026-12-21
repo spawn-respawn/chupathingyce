@@ -35,10 +35,10 @@ object_deleted_proc object_deleted_procs[3] =
 /* ---------- public code */
 
 void object_deleted_procs_call(
-	long deleted_object_index)
+	int32_t deleted_object_index)
 {
 	object_deleted_proc *deleted_proc = object_deleted_procs;
-	long deleted_proc_count = NUMBEROF(object_deleted_procs);
+	int32_t deleted_proc_count = NUMBEROF(object_deleted_procs);
 
 	do
 	{

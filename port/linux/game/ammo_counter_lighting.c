@@ -14,7 +14,7 @@
 
 #include "lighting_config.h"
 
-int ammo_counter_lighting_position(long index, real_point3d *position, real_vector3d *direction)
+int ammo_counter_lighting_position(int32_t index, real_point3d *position, real_vector3d *direction)
 {
 	struct weapon_datum *weapon;
 	struct unit_datum *unit;
@@ -69,7 +69,7 @@ int ammo_counter_lighting_position(long index, real_point3d *position, real_vect
 static struct shader *ammo_counter_screen;
 static int ammo_counter_screen_checked;
 static int ammo_counter_draw_active;
-static unsigned long ammo_counter_draw_output;
+static uint32_t ammo_counter_draw_output;
 
 void ammo_counter_lighting_forget(void)
 {
@@ -80,7 +80,7 @@ void ammo_counter_lighting_forget(void)
 
 static int ammo_counter_is_screen(struct shader *shader)
 {
-	long index;
+	int32_t index;
 	if (!lighting_config_boolean("display.ammo_counter_lighting"))
 		return FALSE;
 	if (!ammo_counter_screen_checked)
@@ -106,7 +106,7 @@ void ammo_counter_lighting_screen(struct shader *shader, real_rgb_color *color)
 /* Colour constants are already saturated. Boost the completed display RGB
    before fog, confined to this material in either model. Restore the exact
    output after drawing so other materials and views remain unchanged. */
-void ammo_counter_lighting_draw_begin(struct shader *shader, unsigned long output)
+void ammo_counter_lighting_draw_begin(struct shader *shader, uint32_t output)
 {
 	if (!ammo_counter_is_screen(shader) || (output & 0x38000UL))
 		return;

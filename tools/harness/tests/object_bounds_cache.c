@@ -15,25 +15,25 @@ struct object_datum
 {
 	struct
 	{
-		unsigned long flags, damage_flags;
+		uint32_t flags, damage_flags;
 		short type;
-		long parent_object_index, next_object_index, first_child_object_index;
+		int32_t parent_object_index, next_object_index, first_child_object_index;
 		real_point3d bounding_sphere_center;
 		real bounding_sphere_radius;
 	} object;
-	struct { long player_index; short parent_seat_index; } unit;
-	struct { unsigned long flags; } biped;
+	struct { int32_t player_index; short parent_seat_index; } unit;
+	struct { uint32_t flags; } biped;
 };
 #define biped_datum object_datum
 enum { OBJECTS = 600, CROWD = 450 };
 static struct object_datum objects[OBJECTS];
-#define OBJECT_INDEX(i) ((long)((((i) * 7 + 1) & 0x7FFF) << 16) | (i)) /* a datum index, salt and all */
+#define OBJECT_INDEX(i) ((int32_t)((((i) * 7 + 1) & 0x7FFF) << 16) | (i)) /* a datum index, salt and all */
 #define object_get(object_index) (&objects[DATUM_INDEX_TO_ABSOLUTE_INDEX(object_index)])
 
 /* the world: a 4x4 grid of 10-unit clusters, each its own BSP leaf; an object is in every cluster its sphere touches */
 enum { GRID = 4, CLUSTERS = GRID * GRID };
-static long cluster_objects[CLUSTERS][OBJECTS], cluster_counts[CLUSTERS];
-static int clusters_touched(real_point3d const *center, real radius, long *clusters)
+static int32_t cluster_objects[CLUSTERS][OBJECTS], cluster_counts[CLUSTERS];
+static int clusters_touched(real_point3d const *center, real radius, int32_t *clusters)
 {
 	int x, y, count = 0;
 
@@ -44,21 +44,21 @@ static int clusters_touched(real_point3d const *center, real radius, long *clust
 				clusters[count++] = y * GRID + x;
 	return count;
 }
-static long cluster_get_first_collideable_object(long *reference, short cluster)
+static int32_t cluster_get_first_collideable_object(int32_t *reference, short cluster)
 {
 	*reference = cluster * OBJECTS;
 	return cluster_counts[cluster] ? cluster_objects[cluster][0] : NONE;
 }
-static long cluster_get_next_collideable_object(long *reference)
+static int32_t cluster_get_next_collideable_object(int32_t *reference)
 {
-	long cluster = *reference / OBJECTS, place = *reference % OBJECTS + 1;
+	int32_t cluster = *reference / OBJECTS, place = *reference % OBJECTS + 1;
 
 	*reference = cluster * OBJECTS + place;
 	return place < cluster_counts[cluster] ? cluster_objects[cluster][place] : NONE;
 }
 struct structure_bsp;
 struct collision_bsp;
-struct collision_bsp_test_sphere_result { int leaf_count; long leaf_indices[CLUSTERS]; };
+struct collision_bsp_test_sphere_result { int leaf_count; int32_t leaf_indices[CLUSTERS]; };
 #define global_structure_bsp_get() ((struct structure_bsp const *)NULL)
 #define global_collision_bsp_get() ((struct collision_bsp const *)NULL)
 #define collision_bsp_test_sphere(bsp, maximum, breakable, center, radius, result) \
@@ -67,8 +67,8 @@ struct collision_bsp_test_sphere_result { int leaf_count; long leaf_indices[CLUS
 
 /* each query visits a cluster and an object once; marking an object reads it
 (the game's mark is in the object), which object_reads counts */
-static long cluster_marks[CLUSTERS], object_marks[OBJECTS], marker;
-static unsigned long object_reads;
+static int32_t cluster_marks[CLUSTERS], object_marks[OBJECTS], marker;
+static uint32_t object_reads;
 #define structure_cluster_marker_begin() (++marker)
 #define structure_cluster_mark(cluster) (cluster_marks[cluster] != marker && (cluster_marks[cluster] = marker))
 #define object_mark_function(object_index) \
@@ -77,10 +77,10 @@ static unsigned long object_reads;
 
 /* the features gathered: each object's, by type and query, hashed in order */
 struct collision_feature_list { short count[NUMBER_OF_COLLISION_FEATURE_TYPES]; };
-static unsigned long feature_hash, feature_total;
-static void record(struct collision_feature_list *features, int type, long object_index, real a, real b)
+static uint32_t feature_hash, feature_total;
+static void record(struct collision_feature_list *features, int type, int32_t object_index, real a, real b)
 {
-	unsigned long values[4] = { (unsigned long)object_index, (unsigned long)type };
+	uint32_t values[4] = { (uint32_t)object_index, (uint32_t)type };
 	int index;
 
 	memcpy(&values[2], &a, sizeof(a));
@@ -90,8 +90,8 @@ static void record(struct collision_feature_list *features, int type, long objec
 	features->count[type]++;
 	feature_total++;
 }
-struct collision_model_instance { long object_index; void const *model; int matrices[1]; };
-struct physics_instance { long object_index; };
+struct collision_model_instance { int32_t object_index; void const *model; int matrices[1]; };
+struct physics_instance { int32_t object_index; };
 #define collision_features_new(features) memset(features, 0, sizeof(*(features)))
 #define collision_features_from_point(point, height, width, object_index, a, b, c, d, features) \
 	record(features, _collision_feature_sphere, object_index, (point)->x + (point)->y + (point)->z, (height) + (width))
@@ -113,9 +113,9 @@ struct collision_result
 	real t;
 	real_plane3d plane;
 	short material_type;
-	long object_index;
+	int32_t object_index;
 	short region_index, node_index, bsp_index;
-	long surface_index, plane_designator;
+	int32_t surface_index, plane_designator;
 	byte flags, breakable_surface_index;
 	short material_index;
 };
@@ -126,7 +126,7 @@ struct collision_model_test_vector_result
 	{
 		real t;
 		real_plane3d const *plane;
-		long surface_index, plane_designator;
+		int32_t surface_index, plane_designator;
 		byte flags, breakable_surface_index;
 		short material_index;
 	} bsp_result;
@@ -155,7 +155,7 @@ static real_plane3d const hit_plane = { { 0.0f, 0.0f, 1.0f }, 0.0f };
 
 #include "under_test.inc"
 
-static unsigned long seed = 12345;
+static uint32_t seed = 12345;
 static real random_real(real low, real high)
 {
 	seed = seed * 1103515245UL + 12345UL;
@@ -165,7 +165,7 @@ static real random_real(real low, real high)
 /* the clusters' lists from where the objects are (a child is reached through its parent) */
 static void place_objects(void)
 {
-	long index, clusters[CLUSTERS];
+	int32_t index, clusters[CLUSTERS];
 	int count;
 
 	memset(cluster_counts, 0, sizeof(cluster_counts));
@@ -185,7 +185,7 @@ static void place_objects(void)
 invisible, without collisions, dead, passing through bipeds or a player's; every 13th carries a child (a weapon) */
 static void build_world(void)
 {
-	long index;
+	int32_t index;
 
 	for (index = 0; index < OBJECTS; index++)
 	{
@@ -220,7 +220,7 @@ static void build_world(void)
 
 /* the queries: two in three in and around the crowd, with a mix of the flags the loop tests */
 enum { QUERIES = 4000 };
-static struct { real_point3d point; real radius; unsigned long flags; } queries[QUERIES];
+static struct { real_point3d point; real radius; uint32_t flags; } queries[QUERIES];
 static void build_queries(void)
 {
 	int index;
@@ -242,7 +242,7 @@ static void build_queries(void)
 }
 
 /* every query's features, hashed in order */
-static unsigned long run_queries(void)
+static uint32_t run_queries(void)
 {
 	struct collision_feature_list features;
 	int index;
@@ -256,7 +256,7 @@ static unsigned long run_queries(void)
 }
 
 /* the same from the objects themselves: the cache emptied directly, not through its own code (the code under test) */
-static unsigned long run_queries_without_cache(void)
+static uint32_t run_queries_without_cache(void)
 {
 	memset(object_bounds, 0xFF, sizeof(object_bounds));
 	return run_queries();
@@ -265,7 +265,7 @@ static unsigned long run_queries_without_cache(void)
 /* every object's bounding sphere to the cache, as object_compute_node_matrices gives it */
 static void tell_cache(void)
 {
-	long index;
+	int32_t index;
 
 	for (index = 0; index < OBJECTS; index++)
 		object_bounds_cache_update(OBJECT_INDEX(index), &objects[index].object.bounding_sphere_center,
@@ -275,7 +275,7 @@ static void tell_cache(void)
 /* every third object moves; told: the cache with it */
 static void move_some(boolean told)
 {
-	long index;
+	int32_t index;
 
 	for (index = 0; index < OBJECTS; index += 3)
 	{
@@ -290,12 +290,12 @@ static void move_some(boolean told)
 /* whether the cache, as the case left it, gathers what the objects themselves give */
 static boolean same_features(void)
 {
-	unsigned long with = run_queries();
+	uint32_t with = run_queries();
 
 	return with == run_queries_without_cache();
 }
 
-static double seconds(unsigned long (*queries)(void))
+static double seconds(uint32_t (*queries)(void))
 {
 	struct timespec start, end;
 	int round;
@@ -317,7 +317,7 @@ int main(int argc, char **argv)
 	{
 		tell_cache();
 		CHECK(same_features(), "the features differ with the cache");
-		CHECK(feature_total > 1000, "only %lu features: the fake world is too sparse to compare", feature_total);
+		CHECK(feature_total > 1000, "only %u features: the fake world is too sparse to compare", feature_total);
 		return 0;
 	}
 	CASE("moving")
@@ -348,7 +348,7 @@ int main(int argc, char **argv)
 	/* the far objects passed over on the cache are not read, to be marked */
 	CASE("far-unread")
 	{
-		unsigned long without;
+		uint32_t without;
 
 		object_reads = 0;
 		run_queries_without_cache();
@@ -356,8 +356,8 @@ int main(int argc, char **argv)
 		tell_cache();
 		object_reads = 0;
 		run_queries();
-		printf("%lu objects read without the cache, %lu with\n", without, object_reads);
-		CHECK(object_reads * 2 < without, "%lu objects read with the cache, %lu without: the far ones are read",
+		printf("%u objects read without the cache, %u with\n", without, object_reads);
+		CHECK(object_reads * 2 < without, "%u objects read with the cache, %u without: the far ones are read",
 			object_reads, without);
 		return 0;
 	}
@@ -365,7 +365,7 @@ int main(int argc, char **argv)
 	misses: object_test_vector must find nothing in them, children and all */
 	CASE("vector-misses")
 	{
-		long query, index, missed = 0;
+		int32_t query, index, missed = 0;
 
 		tell_cache();
 		for (query = 0; query < QUERIES; query++)
@@ -386,10 +386,10 @@ int main(int argc, char **argv)
 				collision.t = 1.0f;
 				CHECK(!object_test_vector(OBJECT_INDEX(index), queries[query].flags | _collision_test_objects_all_types_flags,
 					0, &queries[query].point, &vector, NONE, &collision),
-					"query %ld hits object %ld, which the cache says the vector misses", query, index);
+					"query %d hits object %d, which the cache says the vector misses", query, index);
 			}
 		}
-		CHECK(missed > (long)QUERIES * OBJECTS / 2, "the cache says only %ld vectors miss: too few to compare", missed);
+		CHECK(missed > (int32_t)QUERIES * OBJECTS / 2, "the cache says only %d vectors miss: too few to compare", missed);
 		return 0;
 	}
 	/* not a check: how long the queries take without and with the cache */

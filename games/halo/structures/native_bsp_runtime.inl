@@ -101,7 +101,7 @@ struct native_bsp_selection
 {
 	struct native_bsp_mesh *mesh;
 	const struct vertex_buffer *vertices;
-	const long *sparse_surfaces;
+	const int32_t *sparse_surfaces;
 	uint32_t first, count;
 	int32_t buffer, first_triangle, triangle_count;
 	enum native_bsp_draw_result result;
@@ -133,7 +133,7 @@ static struct
 	uint32_t additive_triangles, transparent_legacy_triangles;
 	uint32_t reflection_triangles[2], reflection_legacy_triangles[2];
 	struct {
-		long shader;
+		int32_t shader;
 		uint32_t triangles[2];
 		enum native_opaque_result result[2];
 	} coverage[MAXIMUM_SURFACES_PER_STRUCTURE];
@@ -489,7 +489,7 @@ finished:
 }
 
 static void native_bsp_select(enum native_bsp_pass pass, const struct structure_material *material,
-	const long *surfaces, short count, int32_t buffer, int32_t first_triangle)
+	const int32_t *surfaces, short count, int32_t buffer, int32_t first_triangle)
 {
 	native_bsp_draw_selection = (struct native_bsp_selection){
 		.vertices = &material->vertices, .buffer = buffer, .first_triangle = first_triangle,
@@ -502,14 +502,14 @@ static void native_bsp_select(enum native_bsp_pass pass, const struct structure_
 	if (!slot)
 		return;
 	struct native_bsp_mesh *mesh = &native_bsp.meshes[slot - 1];
-	if (mesh->material != material || surfaces[0] < (long)mesh->first_surface)
+	if (mesh->material != material || surfaces[0] < (int32_t)mesh->first_surface)
 		return;
 	uint32_t first = (uint32_t)surfaces[0] - mesh->first_surface;
 	if (first >= mesh->surface_count)
 		return;
 	/* Use the immutable GPU indices if the entire selection is a run.
 	   Otherwise gather from the validated CPU copy without reordering. */
-	const long *sparse = (uint32_t)count > mesh->surface_count - first ? surfaces : NULL;
+	const int32_t *sparse = (uint32_t)count > mesh->surface_count - first ? surfaces : NULL;
 	for (short i = 1; !sparse && i < count; ++i)
 		if (surfaces[i] != surfaces[0] + i)
 			sparse = surfaces;
@@ -754,7 +754,7 @@ static void native_bsp_preload_opaque(struct native_bsp_mesh *mesh, const struct
 	const struct bitmap_data *bitmap = bitmap_group_try_and_get_bitmap(group->index, bitmap_index);
 	if (!bitmap)
 		return;
-	const long shader = mesh->material->shader.index;
+	const int32_t shader = mesh->material->shader.index;
 	mesh->opaque.prepared = NATIVE_OPAQUE_SHADER;
 	if (shader != NONE && tag_get_group_tag(shader) == SHADER_ENVIRONMENT_GROUP_TAG)
 		mesh->opaque.prepared = native_bsp_prepare_opaque(mesh, shader_definition_get(shader), bitmap);
@@ -773,7 +773,7 @@ static void native_bsp_preload_fog_screens(void)
 	tag_iterator_new(&iterator, FOG_TAG);
 	for (unsigned i = 0; i < 256; ++i)
 	{
-		const long index = tag_iterator_next(&iterator);
+		const int32_t index = tag_iterator_next(&iterator);
 		if (index == NONE)
 			break;
 		const struct fog_definition *fog = fog_definition_get(index);
@@ -812,7 +812,7 @@ static void native_bsp_preload_pass_maps(const struct structure_bsp *bsp)
 	for (uint32_t i = 0; i < native_bsp.count; ++i)
 	{
 		const struct native_bsp_mesh *mesh = &native_bsp.meshes[i];
-		const long tag = mesh->material->shader.index;
+		const int32_t tag = mesh->material->shader.index;
 		if (tag == NONE)
 			continue;
 		const short permutation = mesh->material->permutation_index;
@@ -933,7 +933,7 @@ static void native_bsp_record_shared_lighting(const struct native_bsp_selection 
 	const uint32_t start = selection->mesh->first_surface + selection->first / 3;
 	for (uint32_t i = 0; i < selection->count / 3; ++i)
 	{
-		const long surface = selection->sparse_surfaces ? selection->sparse_surfaces[i] : start + i;
+		const int32_t surface = selection->sparse_surfaces ? selection->sparse_surfaces[i] : start + i;
 		if (!VALID_INDEX(surface, MAXIMUM_SURFACES_PER_STRUCTURE))
 			continue;
 		uint32_t *draws = &native_bsp_opaque.light_draws[surface];
@@ -1089,7 +1089,7 @@ static bool native_bsp_try_opaque(const struct structure_material *material,
 	if (!native_bsp_opaque.enabled ||
 		(selection->pass != NATIVE_BSP_LIGHTMAP && selection->pass != NATIVE_BSP_DIFFUSE))
 		return false;
-	const long surface = material->first_surface_index;
+	const int32_t surface = material->first_surface_index;
 	const unsigned pass = selection->pass == NATIVE_BSP_DIFFUSE;
 	/* The backend stops at the first failed draw. Never replay its prefix. */
 	if (native_bsp_opaque.batched_triangles[pass] && VALID_INDEX(surface, MAXIMUM_SURFACES_PER_STRUCTURE) &&
@@ -1290,7 +1290,7 @@ static bool native_bsp_fog_screen_targets(gpu_texture *color, gpu_texture *depth
 	return xgpu_shadow_receiver_targets(color, depth, width, height);
 }
 
-static gpu_texture native_bsp_fog_screen_map(long tag, short frame)
+static gpu_texture native_bsp_fog_screen_map(int32_t tag, short frame)
 {
 	const struct tag_reference ref = {.group_tag = BITMAP_GROUP_TAG, .index = tag};
 	const struct bitmap_data *bitmap = native_bsp_tag_bitmap(&ref, frame);
@@ -1298,7 +1298,7 @@ static gpu_texture native_bsp_fog_screen_map(long tag, short frame)
 }
 
 static bool native_bsp_encode_fog_screen_mask(struct native_bsp_selection *selection,
-	long density_tag, const float plane[4], float near_ratio, bool equal_depth, bool write_depth)
+	int32_t density_tag, const float plane[4], float near_ratio, bool equal_depth, bool write_depth)
 {
 	const struct render_frustum *frustum = &global_window_parameters.frustum;
 	const struct native_bsp_mesh *mesh = selection->mesh;
@@ -1327,7 +1327,7 @@ static bool native_bsp_encode_fog_screen_mask(struct native_bsp_selection *selec
 	return true;
 }
 
-bool structure_render_native_bsp_fog_screen_mask(long density_tag, const float plane[4],
+bool structure_render_native_bsp_fog_screen_mask(int32_t density_tag, const float plane[4],
 	float near_ratio, bool equal_depth, bool write_depth)
 {
 	struct native_bsp_selection *selection = &native_bsp_draw_selection;
@@ -1339,7 +1339,7 @@ bool structure_render_native_bsp_fog_screen_mask(long density_tag, const float p
 	return drawn;
 }
 
-bool structure_render_native_bsp_fog_screen(long map_tag, unsigned layers, const short *frames,
+bool structure_render_native_bsp_fog_screen(int32_t map_tag, unsigned layers, const short *frames,
 	const struct metal_bsp_fog_screen *params, bool multipass, bool second_pass)
 {
 	if (!native_bsp_opaque.fog_screen_enabled || !layers || layers > METAL_BSP_FOG_SCREEN_LAYERS)

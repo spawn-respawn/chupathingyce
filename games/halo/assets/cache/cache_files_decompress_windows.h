@@ -6,6 +6,7 @@ header included in hcex build.
 
 #ifndef __CACHE_FILES_DECOMPRESS_WINDOWS_H
 #define __CACHE_FILES_DECOMPRESS_WINDOWS_H
+#include <stdint.h>
 #pragma once
 
 /* ---------- constants */
@@ -29,7 +30,7 @@ struct simple_decompressor_definition;
 
 /* ---------- prototypes/CACHE_FILES_DECOMPRESS_WINDOWS.C */
 
-long cache_copy_buffer_size(
+int32_t cache_copy_buffer_size(
 	boolean copy_map);
 void cache_copy_set_priority(
 	boolean blocking);
@@ -37,9 +38,9 @@ boolean cache_copy_compressed_file_complete(
 	void);
 void cache_copy_begin(
 	void *buffer,
-	long buffer_size,
+	int32_t buffer_size,
 	void *file,
-	long size,
+	int32_t size,
 	char const *source_path);
 void cache_copy_queue_end(
 	void);

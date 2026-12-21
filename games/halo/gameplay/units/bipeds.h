@@ -6,6 +6,7 @@ header included in hcex build.
 
 #ifndef __BIPEDS_H
 #define __BIPEDS_H
+#include <stdint.h>
 #pragma once
 
 /* ---------- headers */
@@ -39,20 +40,20 @@ struct unit_animation_update_data;
 
 struct _biped_datum
 {
-	unsigned long flags;
+	uint32_t flags;
 	char landing_recovery_counter;
 	char landing_recovery_time;
 	char state;
 	char elevator_ticks;
-	long elevator_object_index;
-	long support_surface_index;
-	long pathfinding_surface_index;
+	int32_t elevator_object_index;
+	int32_t support_surface_index;
+	int32_t pathfinding_surface_index;
 	real_point3d pathfinding_point;
-	long last_pathfinding_attempt_time;
-	long last_pathfinding_surface_index;
-	long impact_target_object_index;
-	long last_falling_communication_time;
-	long bump_object_index;
+	int32_t last_pathfinding_attempt_time;
+	int32_t last_pathfinding_surface_index;
+	int32_t impact_target_object_index;
+	int32_t last_falling_communication_time;
+	int32_t bump_object_index;
 	char bump_ticks;
 	char airborne_ticks;
 	char slipping_ticks;
@@ -74,7 +75,7 @@ struct _biped_datum
 
 struct biped_datum
 {
-	long definition_index;
+	int32_t definition_index;
 	struct _object_datum object;
 	struct _unit_datum unit;
 	struct _biped_datum biped;
@@ -96,44 +97,44 @@ void bipeds_dispose_from_old_map(
 void bipeds_dispose(
 	void);
 void biped_place(
-	long biped_index,
+	int32_t biped_index,
 	struct scenario_object_datum *scenario_object);
 void biped_delete(
-	long biped_index);
+	int32_t biped_index);
 void biped_reset(
-	long biped_index);
+	int32_t biped_index);
 boolean biped_flying_through_air(
-	long biped_index);
+	int32_t biped_index);
 void biped_adjust_placement(
-	long object_index,
+	int32_t object_index,
 	struct object_placement_data *data);
 void biped_export_function_values(
-	long biped_index);
+	int32_t biped_index);
 void biped_disconnect_from_structure_bsp(
-	long biped_index);
+	int32_t biped_index);
 void biped_stop_melee_attack(
-	long biped_index);
+	int32_t biped_index);
 
 void biped_get_sight_position(
-	long biped_index,
+	int32_t biped_index,
 	short estimate_mode,
 	real_point3d const *estimated_body_position,
 	real_vector3d *desired_facing,
 	real_vector3d const *desired_gun_offset,
 	real_point3d *sight_position);
 void biped_get_physics_pill(
-	long biped_index,
+	int32_t biped_index,
 	real_point3d *base,
 	real *height,
 	real *width);
 void biped_get_autoaim_pill(
-	long biped_index,
+	int32_t biped_index,
 	real_point3d *base,
 	real_vector3d *height,
 	real *width);
 boolean biped_fix_position(
-	long biped_index,
-	long line_of_sight_object_index,
+	int32_t biped_index,
+	int32_t line_of_sight_object_index,
 	real_point3d const *new_position,
 	real_point3d *final_position,
 	real maximum_radius_fudge_factor,
@@ -146,35 +147,35 @@ the caller before it returns. */
 void biped_fix_ignore_players(
 	boolean ignore);
 void biped_accelerate(
-	long biped_index,
+	int32_t biped_index,
 	real_vector3d *acceleration);
 
 void biped_stop_limp_body_physics(
-	long biped_index);
+	int32_t biped_index);
 void biped_start_limp_body_physics(
-	long biped_index);
+	int32_t biped_index);
 
 void biped_build_flying_axes(
 	real_vector3d const *forward_vector,
 	real_vector3d *left_vector,
 	real_vector3d *up_vector);
 void biped_exit_seat_end(
-	long biped_index,
-	long seat_object_index);
+	int32_t biped_index,
+	int32_t seat_object_index);
 void biped_render_debug(
-	long biped_index);
-long biped_approximate_surface_index(
-	long biped_index,
+	int32_t biped_index);
+int32_t biped_approximate_surface_index(
+	int32_t biped_index,
 	real_point3d *point);
-long biped_find_pathfinding_surface_index(
-	long biped_index,
+int32_t biped_find_pathfinding_surface_index(
+	int32_t biped_index,
 	real_point3d *pathfinding_point);
 boolean biped_new(
-	long biped_index);
+	int32_t biped_index);
 boolean biped_update(
-	long biped_index);
+	int32_t biped_index);
 void biped_preprocess_node_orientations(
-	long biped_index,
+	int32_t biped_index,
 	struct real_orientation *node_orientations);
 
 /* ---------- globals */

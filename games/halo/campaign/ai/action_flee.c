@@ -90,21 +90,21 @@ enum
 /* ---------- prototypes */
 
 static void action_flee_find_flee_position(
-	long actor_index,
+	int32_t actor_index,
 	boolean respect_direction,
 	struct flee_state_data *state_data);
 static boolean action_flee_current_position_exposed(
-	long actor_index,
+	int32_t actor_index,
 	struct flee_state_data *state_data);
 static boolean action_flee_at_flee_position(
-	long actor_index);
+	int32_t actor_index);
 
 /* ---------- globals */
 
 /* ---------- public code */
 
 void action_flee_end(
-	long actor_index)
+	int32_t actor_index)
 {
 	struct actor_datum *actor = actor_get(actor_index);
 
@@ -117,7 +117,7 @@ void action_flee_end(
 }
 
 void action_flee_flush_position_indices(
-	long actor_index)
+	int32_t actor_index)
 {
 	struct flee_state_data *state_data = &actor_get(actor_index)->state.action_data.flee;
 
@@ -128,7 +128,7 @@ void action_flee_flush_position_indices(
 }
 
 void action_flee_modify_color(
-	long actor_index,
+	int32_t actor_index,
 	real_argb_color *color)
 {
 	struct flee_state_data *state_data = &actor_get(actor_index)->state.action_data.flee;
@@ -147,13 +147,13 @@ void action_flee_modify_color(
 
 /* respect_direction is not consulted by this build; setup passes FALSE and perform passes TRUE. */
 static void action_flee_find_flee_position(
-	long actor_index,
+	int32_t actor_index,
 	boolean respect_direction,
 	struct flee_state_data *state_data)
 {
 	struct firing_position_evaluation_context search;
 	struct firing_position candidate;
-	long current_owner_actor_index;
+	int32_t current_owner_actor_index;
 	struct path_state area_path_state;
 	boolean area_path_state_valid;
 	struct actor_datum *actor = actor_get(actor_index);
@@ -221,7 +221,7 @@ static void action_flee_find_flee_position(
 		}
 
 		{
-			long target_object_index = prop->vehicle_index != NONE ?
+			int32_t target_object_index = prop->vehicle_index != NONE ?
 				prop->vehicle_index : prop->unit_index;
 			struct path_input input;
 			struct path_state state;
@@ -260,7 +260,7 @@ static void action_flee_find_flee_position(
 }
 
 static boolean action_flee_current_position_exposed(
-	long actor_index,
+	int32_t actor_index,
 	struct flee_state_data *state_data)
 {
 	struct actor_datum *actor = actor_get(actor_index);
@@ -319,9 +319,9 @@ static boolean action_flee_current_position_exposed(
 }
 
 void action_flee_replace_prop(
-	long actor_index,
-	long invalid_prop_index,
-	long replacement_prop_index)
+	int32_t actor_index,
+	int32_t invalid_prop_index,
+	int32_t replacement_prop_index)
 {
 	struct flee_state_data *state_data = &actor_get(actor_index)->state.action_data.flee;
 
@@ -341,9 +341,9 @@ boolean action_flee_blind_panic(
 }
 
 boolean action_flee_setup(
-	long actor_index,
+	int32_t actor_index,
 	short panic_type,
-	long panic_prop_index,
+	int32_t panic_prop_index,
 	boolean force_state_entry,
 	boolean flee_from_last_visible_location,
 	boolean allow_occluded_points,
@@ -395,7 +395,7 @@ boolean action_flee_setup(
 }
 
 void action_flee_begin(
-	long actor_index)
+	int32_t actor_index)
 {
 	struct actor_datum *actor = actor_get(actor_index);
 	struct flee_state_data *state_data = &actor->state.action_data.flee;
@@ -417,7 +417,7 @@ void action_flee_begin(
 }
 
 void action_flee_update(
-	long actor_index)
+	int32_t actor_index)
 {
 	struct actor_datum *actor = actor_get(actor_index);
 	struct flee_state_data *state_data = &actor->state.action_data.flee;
@@ -448,7 +448,7 @@ void action_flee_update(
 }
 
 void action_flee_control(
-	long actor_index)
+	int32_t actor_index)
 {
 	struct actor_datum *actor = actor_get(actor_index);
 	struct flee_state_data *state_data = &actor->state.action_data.flee;
@@ -513,14 +513,14 @@ void action_flee_control(
 }
 
 static boolean action_flee_at_flee_position(
-	long actor_index)
+	int32_t actor_index)
 {
 	struct actor_datum *actor = actor_get(actor_index);
 	struct encounter_definition *encounter;
 	struct firing_position_definition *firing_position;
 	real tolerance;
 	boolean result;
-	long prop_index;
+	int32_t prop_index;
 
 	match_assert(
 		"c:\\halo\\SOURCE\\ai\\action_flee.c",
@@ -572,7 +572,7 @@ static boolean action_flee_at_flee_position(
 }
 
 boolean action_flee_perform(
-	long actor_index)
+	int32_t actor_index)
 {
 	struct actor_datum *actor = actor_get(actor_index);
 	struct flee_state_data *state_data = &actor->state.action_data.flee;
@@ -611,7 +611,7 @@ boolean action_flee_perform(
 				}
 				else
 				{
-					long flee_prop_index = state_data->flee_prop_index;
+					int32_t flee_prop_index = state_data->flee_prop_index;
 
 					state_data->flee_firing_position_index =
 						actor->firing_positions.current_position_index;
@@ -683,7 +683,7 @@ boolean action_flee_perform(
 
 	if (action_flee_blind_panic(state_data->panic_type))
 	{
-		long unit_index = actor->meta.unit_index;
+		int32_t unit_index = actor->meta.unit_index;
 
 		if (unit_index != NONE && !unit_is_speaking(unit_index))
 		{
@@ -696,7 +696,7 @@ boolean action_flee_perform(
 		!state_data->unable_to_flee &&
 		actor->meta.unit_index != NONE)
 	{
-		long now = game_time_get();
+		int32_t now = game_time_get();
 
 		if (!state_data->communicated_flee ||
 			state_data->last_communication_time + 2*TICKS_PER_SECOND >= now)
@@ -713,7 +713,7 @@ boolean action_flee_perform(
 			}
 			else
 			{
-				long cause_unit_index = NONE;
+				int32_t cause_unit_index = NONE;
 
 				if (state_data->flee_prop_index != NONE)
 				{

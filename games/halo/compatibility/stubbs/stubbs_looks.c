@@ -42,11 +42,11 @@ enum
 };
 
 static unsigned char *looks_base;
-static unsigned long looks_size;
+static uint32_t looks_size;
 
-static unsigned char *looks_host(unsigned long address, unsigned long length)
+static unsigned char *looks_host(uint32_t address, uint32_t length)
 {
-	unsigned long offset = address - STUBBS_XBOX_TAG_CACHE_BASE;
+	uint32_t offset = address - STUBBS_XBOX_TAG_CACHE_BASE;
 
 	if (address < STUBBS_XBOX_TAG_CACHE_BASE || offset > looks_size || length > looks_size - offset)
 		return NULL;
@@ -55,22 +55,22 @@ static unsigned char *looks_host(unsigned long address, unsigned long length)
 
 static struct
 {
-	long unit_hud_interface;
-	long image_effect;
+	int32_t unit_hud_interface;
+	int32_t image_effect;
 } unit_hud_image_effects[MAXIMUM_UNIT_HUD_IMAGE_EFFECTS];
 static short unit_hud_image_effect_count;
 static struct
 {
-	long unit;
-	long unit_hud_interface;
+	int32_t unit;
+	int32_t unit_hud_interface;
 } unit_huds[MAXIMUM_UNIT_HUDS];
 static short unit_hud_count;
 
-long stubbs_looks_unit_image_effect(
-	long unit_definition_index)
+int32_t stubbs_looks_unit_image_effect(
+	int32_t unit_definition_index)
 {
 	short index;
-	long unit_hud_interface_index = NONE;
+	int32_t unit_hud_interface_index = NONE;
 
 	if (unit_definition_index == NONE)
 		return NONE;
@@ -90,7 +90,7 @@ long stubbs_looks_unit_image_effect(
 }
 
 boolean stubbs_looks_object_lit_at_body(
-	long object_index)
+	int32_t object_index)
 {
 	struct object_datum *object;
 
@@ -101,7 +101,7 @@ boolean stubbs_looks_object_lit_at_body(
 }
 
 void stubbs_looks_object_body_point(
-	long object_index,
+	int32_t object_index,
 	real_point3d *point)
 {
 	struct object_datum *object = object_get(object_index);
@@ -112,9 +112,9 @@ void stubbs_looks_object_body_point(
 
 void stubbs_looks_convert_tags(
 	void *tag_cache,
-	unsigned long tag_data_size)
+	uint32_t tag_data_size)
 {
-	unsigned long instances, count, index;
+	uint32_t instances, count, index;
 	unsigned char *instance_table;
 
 	if (!stubbs_mode_active() || tag_data_size < 0x28)
@@ -129,7 +129,7 @@ void stubbs_looks_convert_tags(
 	count = content_u32(looks_base + 0x0C);
 	/* (no more instances than the tag data could hold, before the
 	multiply: a 32-bit long could wrap on a bad count) */
-	if (count > (unsigned long)tag_data_size / TAG_INSTANCE_SIZE)
+	if (count > (uint32_t)tag_data_size / TAG_INSTANCE_SIZE)
 		return;
 	instance_table = looks_host(instances, count * TAG_INSTANCE_SIZE);
 	if (!instance_table)
@@ -137,14 +137,14 @@ void stubbs_looks_convert_tags(
 	for (index = 0; index < count; index++)
 	{
 		unsigned char *instance = instance_table + index * TAG_INSTANCE_SIZE;
-		unsigned long group = content_u32(instance + TAG_INSTANCE_GROUP_OFFSET);
-		unsigned long address = content_u32(instance + TAG_INSTANCE_ADDRESS_OFFSET);
+		uint32_t group = content_u32(instance + TAG_INSTANCE_GROUP_OFFSET);
+		uint32_t address = content_u32(instance + TAG_INSTANCE_ADDRESS_OFFSET);
 		unsigned char *definition;
 
 		if (group == 'unhi' && (definition = looks_host(address, STUBBS_UNIT_HUD_IMAGE_EFFECT_OFFSET + 0x10)) != NULL)
 		{
 			unsigned char *reference = definition + STUBBS_UNIT_HUD_IMAGE_EFFECT_OFFSET;
-			long image_effect = content_s32(reference + TAG_REFERENCE_INDEX_OFFSET);
+			int32_t image_effect = content_s32(reference + TAG_REFERENCE_INDEX_OFFSET);
 
 			if (content_u32(reference) == 'imef' && image_effect != NONE &&
 				unit_hud_image_effect_count < MAXIMUM_UNIT_HUD_IMAGE_EFFECTS)

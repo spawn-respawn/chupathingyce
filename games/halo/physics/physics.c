@@ -182,7 +182,7 @@ enum
 struct powered_mass_point_definition
 {
 	char name[32];
-	unsigned long flags;
+	uint32_t flags;
 	real antigrav_strength;
 	real antigrav_offset;
 	real antigrav_height;
@@ -207,18 +207,18 @@ struct powered_mass_point_definition
  * units/bipeds.c. */
 struct game_globals_falling_damage
 {
-	long unused0[2];
+	int32_t unused0[2];
 	real falling_distance_lower_bound;
 	real falling_distance_upper_bound;
 	struct tag_reference falling_damage;
-	long terminal_velocity_unused[2];
+	int32_t terminal_velocity_unused[2];
 	real maximum_distance;
 	struct tag_reference maximum_distance_damage;
 	struct tag_reference vehicle_hit_environment_damage_effect;
 	struct tag_reference vehicle_killed_unit_damage_effect;
 	struct tag_reference vehicle_collision_damage;
 	struct tag_reference flaming_death_damage;
-	long unused7c[4];
+	int32_t unused7c[4];
 	real runtime_maximum_falling_velocity;
 	real runtime_minimum_damage_velocity;
 	real runtime_maximum_damage_velocity;
@@ -244,10 +244,10 @@ static short physics_powered_mass_point_index(
 	struct physics_definition const *physics,
 	struct mass_point_definition const *mass_point_definition);
 static short get_material_type(
-	long object_index,
+	int32_t object_index,
 	short material_index);
 static void compute_ground_plane(
-	long object_index,
+	int32_t object_index,
 	struct mass_point_datum *mass_point,
 	struct mass_point_definition const *mass_point_definition);
 static void friction_evaluate(
@@ -259,12 +259,12 @@ static void friction_evaluate(
 	real_vector3d const *up);
 static boolean physics_compute_biped_collision(
 	struct collision_model_instance *instance,
-	long biped_index);
+	int32_t biped_index);
 static boolean physics_compute_vehicle_collision(
 	struct physics_instance const *instance0,
 	struct physics_instance const *instance1);
 static void physics_compute_unit_collisions(
-	long vehicle_index);
+	int32_t vehicle_index);
 void physics_update_new(
 	struct physics_instance const *instance,
 	struct powered_mass_point_datum const *powered_mass_points,
@@ -272,7 +272,7 @@ void physics_update_new(
 	real_vector3d const *total_force,
 	real_vector3d const *total_torque);
 static void physics_update_old(
-	long object_index,
+	int32_t object_index,
 	struct powered_mass_point_datum *powered_mass_points,
 	struct mass_point_datum *mass_points,
 	real_vector3d const *magic_force,
@@ -334,13 +334,13 @@ most MAXIMUM_MASS_POINTS_PER_PHYSICS (the rest are not, reported once) */
 static short physics_mass_point_count(
 	struct physics_definition const *physics)
 {
-	long count = physics->mass_points.count;
+	int32_t count = physics->mass_points.count;
 
 	if (count > MAXIMUM_MASS_POINTS_PER_PHYSICS)
 	{
 		if (!warned_about_physics_mass_points)
 		{
-			error(_error_silent, "a physics has %ld mass points (maximum %d)",
+			error(_error_silent, "a physics has %d mass points (maximum %d)",
 				count,
 				MAXIMUM_MASS_POINTS_PER_PHYSICS);
 			warned_about_physics_mass_points = TRUE;
@@ -356,13 +356,13 @@ MAXIMUM_POWERED_MASS_POINTS_PER_PHYSICS) */
 static short physics_powered_mass_point_count(
 	struct physics_definition const *physics)
 {
-	long count = physics->powered_mass_points.count;
+	int32_t count = physics->powered_mass_points.count;
 
 	if (count > MAXIMUM_POWERED_MASS_POINTS_PER_PHYSICS)
 	{
 		if (!warned_about_physics_mass_points)
 		{
-			error(_error_silent, "a physics has %ld powered mass points (maximum %d)",
+			error(_error_silent, "a physics has %d powered mass points (maximum %d)",
 				count,
 				MAXIMUM_POWERED_MASS_POINTS_PER_PHYSICS);
 			warned_about_physics_mass_points = TRUE;
@@ -387,7 +387,7 @@ static short physics_powered_mass_point_index(
 	{
 		if (!warned_about_physics_mass_points)
 		{
-			error(_error_silent, "a mass point's powered mass point #%d is not one of its physics' %ld",
+			error(_error_silent, "a mass point's powered mass point #%d is not one of its physics' %d",
 				powered_mass_point_index,
 				physics->powered_mass_points.count);
 			warned_about_physics_mass_points = TRUE;
@@ -443,7 +443,7 @@ boolean physics_get_features_in_sphere(
 }
 
 static short get_material_type(
-	long object_index,
+	int32_t object_index,
 	short material_index)
 {
 	short material_type = NONE;
@@ -549,7 +549,7 @@ void render_debug_physics(
 
 boolean physics_instance_new(
 	struct physics_instance *instance,
-	long object_index)
+	int32_t object_index)
 {
 	struct object_datum *object = object_get(object_index);
 	struct object_definition *definition = object_definition_get(object->definition_index);
@@ -671,7 +671,7 @@ boolean physics_test_vector(
 }
 
 static void compute_ground_plane(
-	long object_index,
+	int32_t object_index,
 	struct mass_point_datum *mass_point,
 	struct mass_point_definition const *mass_point_definition)
 {
@@ -1060,7 +1060,7 @@ void physics_compute_new(
 
 static boolean physics_compute_biped_collision(
 	struct collision_model_instance *instance,
-	long biped_index)
+	int32_t biped_index)
 {
 	static real scales[] = { 0.5f, 0.25f, 1.0f };
 	boolean collision = FALSE;
@@ -1152,7 +1152,7 @@ static boolean physics_compute_biped_collision(
 
 			if (falling_damage->vehicle_collision_damage.index != NONE)
 			{
-				long responsible_object_index = instance->object_index;
+				int32_t responsible_object_index = instance->object_index;
 				struct object_datum *responsible_object = (struct object_datum *)vehicle;
 				struct damage_data damage;
 
@@ -1298,11 +1298,11 @@ static boolean physics_compute_vehicle_collision(
 }
 
 static void physics_compute_unit_collisions(
-	long vehicle_index)
+	int32_t vehicle_index)
 {
 	struct collision_model_instance collision_instance;
 	struct physics_instance vehicle_physics;
-	long object_indices[2048];
+	int32_t object_indices[2048];
 	boolean model_instance_valid = collision_model_instance_new(
 		&collision_instance,
 		vehicle_index);
@@ -1325,7 +1325,7 @@ static void physics_compute_unit_collisions(
 
 	for (object_number = 0; object_number < object_count; object_number++)
 	{
-		long object_index = object_indices[object_number];
+		int32_t object_index = object_indices[object_number];
 		struct object_header_datum *object_header = object_header_get(object_index);
 
 		switch (object_header->type)
@@ -1467,7 +1467,7 @@ void physics_update_new(
 	{
 		if (!warned_about_physics_inertial_matrix)
 		{
-			error(_error_silent, "a physics has %ld inertial matrices (2 expected)",
+			error(_error_silent, "a physics has %d inertial matrices (2 expected)",
 				instance->physics->inertial_matrix.count);
 			warned_about_physics_inertial_matrix = TRUE;
 		}
@@ -1527,7 +1527,7 @@ void physics_update_new(
 	else
 	{
 		short passes_remaining = 4;
-		unsigned long stuck_mass_point_flags;
+		uint32_t stuck_mass_point_flags;
 
 		while (passes_remaining-- > 0)
 		{
@@ -1669,7 +1669,7 @@ void physics_update_new(
  * Its final axes predicate also falls out of line after the earlier codegen
  * divergence, so this coherent candidate is parked without schedule tuning. */
 static void physics_update_old(
-	long object_index,
+	int32_t object_index,
 	struct powered_mass_point_datum *powered_mass_points,
 	struct mass_point_datum *mass_points,
 	real_vector3d const *magic_force,
@@ -2232,7 +2232,7 @@ static void physics_update_old(
 }
 
 void physics_update(
-	long object_index,
+	int32_t object_index,
 	struct powered_mass_point_datum *powered_mass_points,
 	struct mass_point_datum *mass_points,
 	real_vector3d const *magic_force,

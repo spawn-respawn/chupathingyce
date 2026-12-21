@@ -16,6 +16,7 @@ so that they may wrap.
 
 #ifndef SOCIAL_H
 #define SOCIAL_H
+#include <stdint.h>
 
 struct discord_activity_game;
 
@@ -147,9 +148,9 @@ enum
 struct social_poll
 {
 	int started;
-	unsigned long last;
+	uint32_t last;
 	/* the wait the site's last answer asked for (0: the interval) */
-	unsigned long wait;
+	uint32_t wait;
 	int failures;
 	/* asked for sooner (social_poll_soon) */
 	int soon;
@@ -158,7 +159,7 @@ struct social_poll
 	/* when the latest polls went out (the ring's room), newest at
 	times[(next + SOCIAL_POLL_TIMES - 1) % SOCIAL_POLL_TIMES], and which of
 	them only went out early for a ring */
-	unsigned long times[SOCIAL_POLL_TIMES];
+	uint32_t times[SOCIAL_POLL_TIMES];
 	int rang[SOCIAL_POLL_TIMES];
 	int time_count;
 	int next_time;
@@ -169,7 +170,7 @@ struct social_poll
 /* whether it is time to poll: signed in to Delta, and the interval of
 where the player is since the last poll (the first at once), or the
 longer wait the last answer asked for */
-int social_poll_due(struct social_poll *poll, unsigned long now, int in_game, int signed_in);
+int social_poll_due(struct social_poll *poll, uint32_t now, int in_game, int signed_in);
 /* the poll's answer: its HTTP status (0: none) and whether it was read */
 void social_poll_answer(struct social_poll *poll, int status, int understood);
 /* polled again soon (an action, the Guide opening), unless the site asked
@@ -586,7 +587,7 @@ struct social_sent
 {
 	char handle[SOCIAL_HANDLE_SIZE];
 	int kind;
-	unsigned long time;
+	uint32_t time;
 };
 
 struct social_sent_list
@@ -597,9 +598,9 @@ struct social_sent_list
 
 /* an invite sent now (the same one again starts its time over; a full
 list drops its oldest) */
-void social_sent_add(struct social_sent_list *list, const char *handle, int kind, unsigned long now);
+void social_sent_add(struct social_sent_list *list, const char *handle, int kind, uint32_t now);
 /* whether one of that kind is out to them still */
-int social_sent_has(const struct social_sent_list *list, const char *handle, int kind, unsigned long now);
+int social_sent_has(const struct social_sent_list *list, const char *handle, int kind, uint32_t now);
 /* one answered (or all of a kind, handle NULL) */
 void social_sent_forget(struct social_sent_list *list, const char *handle, int kind);
 /* the line an invite's answer shows: "Invite sent to Grif" (with the
@@ -713,9 +714,9 @@ struct social_presence
 	int choices;
 	/* a request is out, not answered yet */
 	int waiting;
-	unsigned long last;
+	uint32_t last;
 	/* nothing sent until this long after last */
-	unsigned long wait;
+	uint32_t wait;
 	/* how many were sent, and the site's last word (enum below) */
 	int sent;
 	int answer;
@@ -739,10 +740,10 @@ asked for holds across gaps in the game (a map loading, the next game), so
 "off" and too many are not asked again each round; only a change of the
 player's own choices (share, linked, hidden) starts it over */
 int social_presence_due(struct social_presence *presence, const struct social_presence_inputs *inputs,
-	unsigned long now);
+	uint32_t now);
 /* the site's answer: its HTTP status (0: none) and its body ("ok", "off");
 the next one waits by it. Returns the word (SOCIAL_PRESENCE_*) */
-int social_presence_answer(struct social_presence *presence, int status, const char *body, unsigned long now);
+int social_presence_answer(struct social_presence *presence, int status, const char *body, uint32_t now);
 /* whether text is an invite the site takes: 64 or 44 lowercase
 hexadecimal digits (a code, without halo://join/) */
 int social_presence_invite_valid(const char *invite);

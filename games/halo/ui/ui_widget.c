@@ -770,7 +770,7 @@ void guide_pointer(struct halo_ui_pointer const *pointer);
 void guide_render(void);
 /* the pause menu's DELTA with what waits in it ("DELTA 2"), for
 its text's string list; NULL to leave it */
-wchar_t const *guide_pause_label(long string_list_tag);
+wchar_t const *guide_pause_label(int32_t string_list_tag);
 #endif
 #if defined(HALO_GUIDE) && !defined(HALO_CONSOLE_NO_FORGE)
 /* port: the Forge menu (port/linux/game/forge_menu.c): the Multiplayer
@@ -1051,14 +1051,14 @@ struct stack_memory_pool
 {
 	char const *name;
 	byte *base_address;
-	long size;
-	long maximum_block_count;
-	long next_block_index;
-	long bytes_used;
-	long maximum_bytes_used;
-	unsigned long block_count;
-	unsigned long maximum_block_count_used;
-	long largest_block_size;
+	int32_t size;
+	int32_t maximum_block_count;
+	int32_t next_block_index;
+	int32_t bytes_used;
+	int32_t maximum_bytes_used;
+	uint32_t block_count;
+	uint32_t maximum_block_count_used;
+	int32_t largest_block_size;
 	boolean disable_compaction;
 	byte unused29[3];
 	struct stack_memory_pool_block *first_block;
@@ -1084,7 +1084,7 @@ every other span is left explicitly unknown */
 
 struct ui_widget_event_handler_reference
 {
-	long flags;
+	int32_t flags;
 	short event_type;
 	short function;
 	struct tag_reference widget_tag;
@@ -1096,7 +1096,7 @@ struct ui_widget_child_reference
 {
 	struct tag_reference widget_tag;
 	char name[32];
-	long flags;
+	int32_t flags;
 	short custom_controller_index;
 	short vertical_offset;
 	short horizontal_offset;
@@ -1107,7 +1107,7 @@ struct ui_widget_conditional_reference
 {
 	struct tag_reference widget_tag;
 	char name[32];
-	long flags;
+	int32_t flags;
 	short custom_controller_index;
 	byte unknown036[0x50 - 0x36];
 };
@@ -1130,9 +1130,9 @@ struct ui_widget_definition
 	short controller_index;
 	char name[32];
 	rectangle2d bounds;
-	long flags;
-	long milliseconds_to_auto_close;
-	long auto_close_fade_time;
+	int32_t flags;
+	int32_t milliseconds_to_auto_close;
+	int32_t auto_close_fade_time;
 	struct tag_reference background_bitmap;
 	struct tag_block game_data_inputs;
 	struct tag_block event_handlers;
@@ -1148,7 +1148,7 @@ struct ui_widget_definition
 	short horizontal_offset;
 	short vertical_offset;
 	byte unknown134[0x150 - 0x134];
-	long list_flags;
+	int32_t list_flags;
 	struct tag_reference list_header_bitmap;
 	struct tag_reference list_footer_bitmap;
 	rectangle2d list_header_bounds;
@@ -1229,8 +1229,8 @@ struct ui_widget_deferred_cinematic_error
 
 struct widget_stack_data
 {
-	long previous_widget_tag;
-	long focused_child_parent_widget_tag;
+	int32_t previous_widget_tag;
+	int32_t focused_child_parent_widget_tag;
 	short focused_child_index;
 	short local_player_index;
 };
@@ -1245,8 +1245,8 @@ struct ui_widget_runtime_globals_prefix
 {
 	struct widget_instance *active_widgets[MAXIMUM_NUMBER_OF_LOCAL_PLAYERS];
 	struct widget_stack_node *widget_stack[MAXIMUM_NUMBER_OF_LOCAL_PLAYERS];
-	unsigned long current_system_milliseconds;
-	long pause_disabled_ticks;
+	uint32_t current_system_milliseconds;
+	int32_t pause_disabled_ticks;
 	short main_menu_deferred_error_code;
 	short pause_game_time_count;
 	real fade_to_black;
@@ -1271,7 +1271,7 @@ struct ui_widget_bss_prefix
 	struct ui_widget_runtime_globals_prefix widget_globals;
 	boolean we_are_at_the_main_menu;
 	byte unknown869[0x870 - 0x869];
-	unsigned long dpad_event_times[MAXIMUM_NUMBER_OF_LOCAL_PLAYERS][NUMBER_OF_DPAD_DIRECTIONS];
+	uint32_t dpad_event_times[MAXIMUM_NUMBER_OF_LOCAL_PLAYERS][NUMBER_OF_DPAD_DIRECTIONS];
 };
 
 #ifndef HALO_64BIT
@@ -1342,7 +1342,7 @@ struct widget_animation_data
 
 struct widget_instance
 {
-	long definition_tag_index;
+	int32_t definition_tag_index;
 	char const *name;
 	short local_player_index;
 	short horizontal_offset;
@@ -1356,9 +1356,9 @@ struct widget_instance
 	boolean widget_is_error_dialog;
 	boolean close_if_local_player_controller_present;
 	byte pad17;
-	long creation_time;
-	unsigned long milliseconds_to_auto_close;
-	unsigned long auto_close_fade_time;
+	int32_t creation_time;
+	uint32_t milliseconds_to_auto_close;
+	uint32_t auto_close_fade_time;
 	real alpha_modifier;
 	struct widget_instance *previous;
 	struct widget_instance *next;
@@ -1410,7 +1410,7 @@ typedef char verify_widget_instance_text_box_string_list_index_offset[
 static boolean transition_to_game_in_progress(
 	void);
 static __inline real compute_offset_coordinate(
-	long time,
+	int32_t time,
 	real delta_per_second);
 static short get_icon_type(
 	wchar_t const *string);
@@ -1425,7 +1425,7 @@ static void render_state_bitmap(
 	struct icon_hud_element_definition *icon);
 static boolean should_flip_sticks_for_local_player(
 	short local_player_index);
-static unsigned long __stdcall filesystem_initialization_thread_proc(
+static uint32_t __stdcall filesystem_initialization_thread_proc(
 	void *input);
 static void perform_filesystem_initialization(
 	void);
@@ -1439,18 +1439,18 @@ static void ui_mouse_forget_all(
 #endif
 static struct widget_instance *ui_widget_launch_widget(
 	struct widget_instance *widget,
-	long new_widget_tag_index);
+	int32_t new_widget_tag_index);
 static __inline boolean widget_instance_can_handle_events(
 	struct widget_instance *widget);
 static struct widget_instance *widget_instance_find_by_tag_index_recursive(
 	struct widget_instance *widget,
-	long tag_index);
+	int32_t tag_index);
 static void widget_instance_give_focus_directly(
 	struct widget_instance *widget,
 	struct widget_instance *new_focus);
 static void widget_instance_give_focus_by_tag(
 	struct widget_instance *widget,
-	long tag_index,
+	int32_t tag_index,
 	short local_player_index);
 
 static __inline struct widget_instance *widget_instance_get_tail_child_widget(
@@ -1464,17 +1464,17 @@ static void push_widget(
 static boolean widget_instance_can_receive_events(
 	struct widget_instance *widget);
 static void widget_instance_set_focused_child_by_index(
-	long tag_index,
+	int32_t tag_index,
 	struct widget_instance *widget,
 	short child_index);
 static void widget_instance_go_back_to_previous(
 	struct widget_instance *widget);
 static __inline struct widget_instance *widget_instance_find_by_tag_index(
-	long tag_index);
+	int32_t tag_index);
 static void widget_instance_reload_recursive(
 	struct widget_instance *widget);
 static void ui_widget_reload_by_tag(
-	long tag_index);
+	int32_t tag_index);
 static void event_handler_dispatch(
 	struct widget_instance *widget,
 	struct ui_widget_definition *definition,
@@ -1486,7 +1486,7 @@ static boolean ui_widget_load_children_recursive(
 	struct ui_widget_definition *definition);
 /* port: whether the tag is one of the menus' (port/linux/game/menu_tags.c) */
 boolean pc_menu_tag(
-	long tag_index);
+	int32_t tag_index);
 /* port: where in its widget, and how large, the menus draw a frame of
 ui.map's that they scale (port/linux/game/menu_tags.c) */
 boolean pc_menu_frame_placement(
@@ -1500,7 +1500,7 @@ boolean pc_menu_frame_placement(
 as the keyboard's key cap instead, while the keyboard or mouse was used
 last (port/linux/game/menu_tags.c): TRUE when it was */
 boolean pc_menu_button_key_cap(
-	long bitmap_tag_index,
+	int32_t bitmap_tag_index,
 	short x0,
 	short y0,
 	short x1,
@@ -1522,7 +1522,7 @@ short pc_menu_text_key_cap(
 these bounds, or x0 when it draws none (the original Xbox draws its own
 pictures, and has no key caps to make room for) */
 short pc_menu_button_key_cap_left(
-	long bitmap_tag_index,
+	int32_t bitmap_tag_index,
 	short x0,
 	short y0,
 	short x1,
@@ -1539,7 +1539,7 @@ static void widget_instance_initialize(
 	struct widget_instance *widget,
 	struct widget_instance *parent,
 	struct ui_widget_definition *definition,
-	long tag_index,
+	int32_t tag_index,
 	short local_player_index,
 	short widget_stack);
 static __inline real widget_instance_get_cumulative_alpha_modifier(
@@ -1548,7 +1548,7 @@ static boolean widget_instance_text_box_is_focused(
 	struct widget_instance *widget);
 static boolean string_has_icons_to_draw(
 	wchar_t *string);
-static long search_and_replace(
+static int32_t search_and_replace(
 	wchar_t *search,
 	wchar_t *replace,
 	wchar_t **string);
@@ -1594,12 +1594,12 @@ static void widget_instance_process_one_event_recursive(
 	boolean *return_widget_deleted);
 static boolean ui_check_for_pause_game(
 	void);
-static long spinner_string_list_extra_count(
-	long string_list_index);
+static int32_t spinner_string_list_extra_count(
+	int32_t string_list_index);
 static short spinner_string_list_extra_wider(
-	long string_list_index);
+	int32_t string_list_index);
 static wchar_t *spinner_string_list_get_string(
-	long string_list_index,
+	int32_t string_list_index,
 	short string_index);
 
 /* ---------- globals */
@@ -1900,7 +1900,7 @@ void ui_widgets_inhibit_processing(
 }
 
 static __inline real compute_offset_coordinate(
-	long time,
+	int32_t time,
 	real delta_per_second)
 {
 	real scaled_delta = delta_per_second * 0.001f;
@@ -1979,7 +1979,7 @@ void draw_bitmap_in_rect(
 		stays in the centered columns, cut to its clip (SPV3's loadout
 		heading, a 1640x1480 box cut to the screen) */
 		{
-			long extra = halo_screen_width() - 640;
+			int32_t extra = halo_screen_width() - 640;
 
 			if (extra > 0 && CACHE_FILE_TAGS_ARE_CE() &&
 				rect->x0 <= 1 && rect->x1 >= 639 && rect->y0 <= 1 && rect->y1 >= 479 &&
@@ -2053,7 +2053,7 @@ void draw_bitmap_in_rect(
 					interface_get_tag_index(_interface_bitmap_iface_map3))->bitmaps,
 				0,
 				struct bitmap_data);
-			long time = system_milliseconds();
+			int32_t time = system_milliseconds();
 
 			map0_offset.x =
 				compute_offset_coordinate(time, 0.03215434f) * 311.0f;
@@ -2177,7 +2177,7 @@ void *ui_widget_realloc(
 	void *pointer,
 	word size,
 	char const *file,
-	unsigned long line)
+	uint32_t line)
 {
 	return pool_resize_pointer(
 		widget_memory_pool,
@@ -2201,7 +2201,7 @@ static struct
 	char search[XBOX_MAP_SEARCH_LENGTH];
 	wchar_t keyboard_text[XBOX_MAP_SEARCH_LENGTH];
 	boolean keyboard;
-	unsigned long serial;
+	uint32_t serial;
 } xbox_map_search;
 
 static boolean xbox_map_select_list(struct widget_instance *widget)
@@ -2498,7 +2498,7 @@ boolean ui_main_menu_music_active(
 }
 
 void ui_widgets_disable_pause_game(
-	long duration_ticks)
+	int32_t duration_ticks)
 {
 	match_assert(
 		"c:\\halo\\SOURCE\\interface\\ui_widget.c",
@@ -2555,7 +2555,7 @@ pixel32 modulate_pixel32_by_real_alpha(
 void ui_set_next_level(
 	short level)
 {
-	long level_index = level;
+	int32_t level_index = level;
 
 	if (level_index != NONE)
 	{
@@ -2658,7 +2658,7 @@ boolean ui_widgets_active(
 
 	if (widget_globals.initialized)
 	{
-		long local_player_index;
+		int32_t local_player_index;
 
 		for (local_player_index = 0;
 			local_player_index < MAXIMUM_NUMBER_OF_LOCAL_PLAYERS;
@@ -2704,7 +2704,7 @@ boolean main_menu_screen_is_active(
 }
 
 static void *pool_alloc(
-	unsigned long size)
+	uint32_t size)
 {
 	return match_malloc("c:\\halo\\SOURCE\\interface\\ui_widget.c", 117, size);
 }
@@ -2722,7 +2722,7 @@ void ui_widgets_initialize(
 {
 	boolean success = TRUE;
 	byte *base_address;
-	long local_player_index;
+	int32_t local_player_index;
 
 	base_address = pool_alloc(WIDGET_MEMORY_POOL_SIZE);
 	if (base_address)
@@ -2825,8 +2825,8 @@ void ui_widget_delete(
 	struct widget_instance *widget)
 {
 	struct ui_widget_definition *definition;
-	long handler_index;
-	long widget_index;
+	int32_t handler_index;
+	int32_t widget_index;
 
 	match_assert(
 		"c:\\halo\\SOURCE\\interface\\ui_widget.c",
@@ -2873,7 +2873,7 @@ void ui_widget_delete(
 			if (handled == TRUE &&
 				TEST_FLAG(handler->flags, _event_handler_open_widget_bit))
 			{
-				long new_widget_tag_index = handler->widget_tag.index;
+				int32_t new_widget_tag_index = handler->widget_tag.index;
 
 				if (new_widget_tag_index != NONE &&
 					!ui_widget_launch_widget(widget, new_widget_tag_index))
@@ -2995,7 +2995,7 @@ static void ui_widget_delete_children_recursive(
 
 static struct widget_instance *ui_widget_launch_widget(
 	struct widget_instance *widget,
-	long new_widget_tag_index)
+	int32_t new_widget_tag_index)
 {
 	struct ui_widget_definition *definition = ui_widget_definition_get(new_widget_tag_index);
 	struct widget_instance *root;
@@ -3160,7 +3160,7 @@ static void widget_instance_port_hide_opensauce_placeholder(
 {
 #ifdef HALO_CUSTOM_EDITION
 	struct ui_widget_child_reference *references;
-	long child_index;
+	int32_t child_index;
 
 	if (widget->type != _ui_widget_type_column_list || !widget->child || definition->child_widgets.count < 2 ||
 		!opensauce_map_active())
@@ -3187,7 +3187,7 @@ static void widget_instance_port_hide_opensauce_placeholder(
 
 static struct widget_instance *widget_instance_find_by_tag_index_recursive(
 	struct widget_instance *widget,
-	long tag_index)
+	int32_t tag_index)
 {
 	struct widget_instance *result = NULL;
 
@@ -3273,7 +3273,7 @@ static void widget_instance_give_focus_directly(
 
 static void widget_instance_give_focus_by_tag(
 	struct widget_instance *widget,
-	long tag_index,
+	int32_t tag_index,
 	short local_player_index)
 {
 	struct widget_instance *root = widget_instance_get_topmost_parent(widget);
@@ -3299,7 +3299,7 @@ boolean widget_event_function_list_widget_goto_next_item(
 {
 	struct ui_widget_definition *definition;
 	struct widget_instance *child;
-	long item_index;
+	int32_t item_index;
 	boolean result = TRUE;
 
 	match_assert(
@@ -3403,7 +3403,7 @@ boolean widget_event_function_list_widget_goto_next_item(
 			game does */
 			if (child && widget_instance_port_skips_labels(widget))
 			{
-				long tries = 0;
+				int32_t tries = 0;
 
 				while (widget_instance_port_is_label(child) && tries++ < 256)
 				{
@@ -3453,7 +3453,7 @@ boolean widget_event_function_list_widget_goto_previous_item(
 {
 	struct ui_widget_definition *definition;
 	struct widget_instance *child;
-	long item_index;
+	int32_t item_index;
 
 	match_assert(
 		"c:\\halo\\SOURCE\\interface\\ui_widget.c",
@@ -3561,7 +3561,7 @@ boolean widget_event_function_list_widget_goto_previous_item(
 			/* port: as goto_next_item, over the PC version's labels */
 			if (widget_instance_port_skips_labels(widget))
 			{
-				long tries = 0;
+				int32_t tries = 0;
 
 				while (widget_instance_port_is_label(child) && tries++ < 256)
 				{
@@ -3601,7 +3601,7 @@ boolean widget_event_function_list_widget_goto_previous_item(
 void ui_widgets_close_all(
 	void)
 {
-	long local_player_index;
+	int32_t local_player_index;
 
 #ifndef HALO_XBOX_CONSOLE
 	/* port: the virtual keyboard goes with the widgets (while the widget
@@ -3631,7 +3631,7 @@ void ui_widgets_close_all(
 void ui_widgets_close_all_for_local_player(
 	short local_player_index)
 {
-	long widget_index;
+	int32_t widget_index;
 
 	match_vassert(
 		"c:\\halo\\SOURCE\\interface\\ui_widget.c",
@@ -3661,7 +3661,7 @@ void ui_widgets_close_all_for_local_player(
 void ui_widgets_delete_history(
 	void)
 {
-	long local_player_index;
+	int32_t local_player_index;
 
 	for (local_player_index = 0;
 		local_player_index < MAXIMUM_NUMBER_OF_LOCAL_PLAYERS;
@@ -3697,9 +3697,9 @@ void ui_widgets_pop_stack(
 }
 
 void main_screen_shell_begin_fade(
-	unsigned long fade_duration_milliseconds)
+	uint32_t fade_duration_milliseconds)
 {
-	long local_player_index;
+	int32_t local_player_index;
 
 	ui_stop_main_menu_music();
 	for (local_player_index = 0;
@@ -3722,7 +3722,7 @@ void main_screen_shell_begin_fade(
 }
 
 static void play_sound_tag(
-	long sound_tag_index)
+	int32_t sound_tag_index)
 {
 	if (sound_tag_index != NONE)
 		unspatialized_impulse_sound_new(sound_tag_index, 1.0f);
@@ -3866,7 +3866,7 @@ static boolean widget_instance_can_receive_events(
 }
 
 static void widget_instance_set_focused_child_by_index(
-	long tag_index,
+	int32_t tag_index,
 	struct widget_instance *widget,
 	short child_index)
 {
@@ -3880,7 +3880,7 @@ static void widget_instance_set_focused_child_by_index(
 	if (child_index >= 0)
 	{
 		struct widget_instance *child;
-		long index;
+		int32_t index;
 
 		for (child = parent->child, index = 0; child; child = child->next, index++)
 		{
@@ -3935,7 +3935,7 @@ static void widget_instance_go_back_to_previous(
 	struct widget_stack_data data;
 	short widget_stack = (widget->local_player_index == NONE) ? 0 : widget->local_player_index;
 	short previous_local_player_index = NONE;
-	long previous_widget_tag;
+	int32_t previous_widget_tag;
 	struct widget_instance *top = widget_instance_get_topmost_parent(widget);
 	char const *closed_name = top ? tag_get_name(top->definition_tag_index) : NULL;
 
@@ -3985,10 +3985,10 @@ static void widget_instance_go_back_to_previous(
 }
 
 static __inline struct widget_instance *widget_instance_find_by_tag_index(
-	long tag_index)
+	int32_t tag_index)
 {
 	struct widget_instance *result = NULL;
-	long widget_index;
+	int32_t widget_index;
 
 	for (widget_index = 0;
 		widget_index < MAXIMUM_NUMBER_OF_LOCAL_PLAYERS && !result;
@@ -4067,8 +4067,8 @@ enum
 
 static struct
 {
-	long list_tag;
-	long description_text_tag;
+	int32_t list_tag;
+	int32_t description_text_tag;
 	struct ui_widget_child_reference *children;
 	boolean described;
 #ifdef HALO_FEATURE_BOTS
@@ -4108,13 +4108,13 @@ static void ui_widget_setup_entry_tags_loaded(void);
 void ui_widget_online_games_tags_loaded(
 	void)
 {
-	long list_tag = tag_loaded(UI_WIDGET_DEFINITION_TAG, ONLINE_GAMES_LIST);
-	long screen_tag = tag_loaded(UI_WIDGET_DEFINITION_TAG, ONLINE_GAMES_SCREEN);
-	long line_tag = tag_loaded(UI_WIDGET_DEFINITION_TAG, ONLINE_GAMES_LINE);
+	int32_t list_tag = tag_loaded(UI_WIDGET_DEFINITION_TAG, ONLINE_GAMES_LIST);
+	int32_t screen_tag = tag_loaded(UI_WIDGET_DEFINITION_TAG, ONLINE_GAMES_SCREEN);
+	int32_t line_tag = tag_loaded(UI_WIDGET_DEFINITION_TAG, ONLINE_GAMES_LINE);
 	struct ui_widget_definition *list;
 	struct ui_widget_child_reference *old_children;
 	struct ui_widget_child_reference *children;
-	long index;
+	int32_t index;
 
 	online_games.list_tag = NONE;
 	online_games.description_text_tag = tag_loaded(UI_WIDGET_DEFINITION_TAG, ONLINE_GAMES_DESCRIPTION_TEXT);
@@ -4263,8 +4263,8 @@ enum
 
 static struct
 {
-	long list_tag;
-	long description_text_tag;
+	int32_t list_tag;
+	int32_t description_text_tag;
 	struct ui_widget_child_reference *children;
 	/* the rows put in, in their order, and which one is described (NONE: none) */
 	short count;
@@ -4277,14 +4277,14 @@ static void ui_widget_setup_entry_tags_loaded(
 {
 	extern short pc_menus_set(void);
 	extern boolean pc_menu_setup_offered(void);
-	long list_tag = tag_loaded(UI_WIDGET_DEFINITION_TAG, SETUP_ENTRY_LIST);
+	int32_t list_tag = tag_loaded(UI_WIDGET_DEFINITION_TAG, SETUP_ENTRY_LIST);
 	struct ui_widget_definition *list;
 	struct ui_widget_child_reference *old_children;
 	struct ui_widget_child_reference *children;
-	long screen_tag = tag_loaded(UI_WIDGET_DEFINITION_TAG, SETUP_ENTRY_SCREEN);
-	long line_tag = tag_loaded(UI_WIDGET_DEFINITION_TAG, SETUP_ENTRY_LINE);
+	int32_t screen_tag = tag_loaded(UI_WIDGET_DEFINITION_TAG, SETUP_ENTRY_SCREEN);
+	int32_t line_tag = tag_loaded(UI_WIDGET_DEFINITION_TAG, SETUP_ENTRY_LINE);
 	short row, count = 0;
-	long index;
+	int32_t index;
 
 	setup_entry.list_tag = NONE;
 	setup_entry.description_text_tag = NONE;
@@ -4493,12 +4493,12 @@ boolean ui_widget_map_browser_item(
 (port/xbox/game/xbox_browser_screen.c), so it reads as the menus do: the
 items' (System Link's) for headings, the description's for the rest; NONE
 before the tags load */
-long ui_widget_online_games_font(
+int32_t ui_widget_online_games_font(
 	boolean heading)
 {
 	if (heading && online_games.list_tag != NONE && online_games.children)
 	{
-		long item_tag = online_games.children[ONLINE_GAMES_SYSTEM_LINK].widget_tag.index;
+		int32_t item_tag = online_games.children[ONLINE_GAMES_SYSTEM_LINK].widget_tag.index;
 
 		if (item_tag != NONE)
 			return ui_widget_definition_get(item_tag)->text_font.index;
@@ -4538,8 +4538,8 @@ boolean ui_widget_online_games_create_coop_game(
 static boolean ui_widget_online_games_create_game_at(
 	short position)
 {
-	long map_select = tag_loaded(UI_WIDGET_DEFINITION_TAG, ONLINE_GAMES_MAP_SELECT);
-	long screen = tag_loaded(UI_WIDGET_DEFINITION_TAG, ONLINE_GAMES_SCREEN);
+	int32_t map_select = tag_loaded(UI_WIDGET_DEFINITION_TAG, ONLINE_GAMES_MAP_SELECT);
+	int32_t screen = tag_loaded(UI_WIDGET_DEFINITION_TAG, ONLINE_GAMES_SCREEN);
 	char build[0x20];
 
 	if (map_select == NONE || screen == NONE)
@@ -4631,7 +4631,7 @@ static void event_handler_dispatch(
 	boolean widget_deleted = FALSE;
 	boolean success = TRUE;
 	boolean function_failed = FALSE;
-	long audio_feedback = _ui_audio_feedback_none;
+	int32_t audio_feedback = _ui_audio_feedback_none;
 	boolean close_widget_after = FALSE;
 	boolean close_current = FALSE;
 	boolean close_all = FALSE;
@@ -4891,7 +4891,7 @@ static void event_handler_dispatch(
 				struct widget_instance *parent = widget->parent;
 				struct widget_instance *next = widget->next;
 				struct widget_instance *previous = widget->previous;
-				long widget_index;
+				int32_t widget_index;
 
 				if (new_widget->previous)
 					new_widget->previous->next = NULL;
@@ -4961,7 +4961,7 @@ static void event_handler_dispatch(
 			unspatialized_impulse_sound_new(handler->sound_effect.index, 1.0f);
 		if (close_all)
 		{
-			long widget_index;
+			int32_t widget_index;
 
 			for (widget_index = 0;
 				widget_index < MAXIMUM_NUMBER_OF_LOCAL_PLAYERS;
@@ -4993,7 +4993,7 @@ static void event_handler_dispatch(
 	{
 		if (TEST_FLAG(handler->flags, _event_handler_look_for_conditional_widget_on_failure_bit))
 		{
-			long conditional_index;
+			int32_t conditional_index;
 
 			for (conditional_index = 0;
 				conditional_index < definition->conditional_widgets.count;
@@ -5039,12 +5039,12 @@ static boolean ui_widget_load_children_recursive(
 	struct ui_widget_definition *definition)
 {
 	boolean result = TRUE;
-	long child_index;
+	int32_t child_index;
 
 	if (TEST_FLAG(definition->list_flags, _list_items_generated_from_string_list_tag))
 	{
 		struct string_list *string_list;
-		long string_index;
+		int32_t string_index;
 
 		match_vassert(
 			"c:\\halo\\SOURCE\\interface\\ui_widget.c",
@@ -5203,11 +5203,11 @@ static void widget_instance_initialize(
 	struct widget_instance *widget,
 	struct widget_instance *parent,
 	struct ui_widget_definition *definition,
-	long tag_index,
+	int32_t tag_index,
 	short local_player_index,
 	short widget_stack)
 {
-	long handler_index;
+	int32_t handler_index;
 
 	memset(widget, 0, sizeof(struct widget_instance));
 	if (TEST_FLAG(definition->list_flags, _list_items_generated_from_string_list_tag) &&
@@ -5304,7 +5304,7 @@ boolean ui_widget_port_dispatch_event(
 	struct ui_widget_definition *definition = ui_widget_definition_get(widget->definition_tag_index);
 	struct widget_instance *child;
 	boolean found = FALSE;
-	long handler_index;
+	int32_t handler_index;
 
 	/* (deleted: a handler deleted the widget's screen, opening another or
 	going back; the callers' widgets are gone with it) */
@@ -5366,11 +5366,11 @@ void ui_widget_port_go_back(
 
 struct widget_instance *ui_widget_load_by_name_or_tag(
 	char const *name,
-	long tag_index,
+	int32_t tag_index,
 	struct widget_instance *parent,
 	short local_player_index,
-	long invoking_widget_tag,
-	long focused_child_parent_widget_tag,
+	int32_t invoking_widget_tag,
+	int32_t focused_child_parent_widget_tag,
 	short focused_child_index)
 {
 	struct ui_widget_definition *definition;
@@ -5501,8 +5501,8 @@ static void render_state_bitmap(
 {
 	struct game_globals *game_globals;
 	struct game_globals_interface_tag_references *interface_tag_references;
-	long bitmap_group_index;
-	long frame_index;
+	int32_t bitmap_group_index;
+	int32_t frame_index;
 	struct bitmap_data const *bitmap;
 	real_rectangle2d const *clip;
 	real scale;
@@ -5539,7 +5539,7 @@ static void render_state_bitmap(
 		hud_globals && hud_globals->messaging.messaging_icons.index != NONE &&
 		hud_globals->messaging.button_icons.count > _icon_a_button)
 	{
-		long large_group_index = hud_globals->messaging.messaging_icons.index;
+		int32_t large_group_index = hud_globals->messaging.messaging_icons.index;
 		short a_sequence = TAG_BLOCK_GET_ELEMENT(
 			&hud_globals->messaging.button_icons,
 			_icon_a_button,
@@ -5607,7 +5607,7 @@ void draw_string_and_hack_in_icons(
 {
 	wchar_t *current = string_data;
 	rectangle2d cursor_bounds = *bounds;
-	unsigned long length;
+	uint32_t length;
 
 	/* port: no more than the buffer holds (the text is the map's: a string
 	list's or a hud message's; retail strings are up to 398 characters of
@@ -5625,7 +5625,7 @@ void draw_string_and_hack_in_icons(
 			error(
 				_error_silent,
 				"string of more than %d characters cut",
-				(long)NUMBEROF(string_data) - 1);
+				(int32_t)NUMBEROF(string_data) - 1);
 		}
 	}
 	while (current)
@@ -5749,7 +5749,7 @@ void draw_string_and_hack_in_icons(
 				short saved_width_offset = icon->width_offset;
 				real_argb_color icon_color;
 				real_argb_color text_color;
-				long alpha;
+				int32_t alpha;
 
 				pixel32_to_real_argb_color(icon->color, &icon_color);
 				icon->flags &= ~FLAG(_hud_icon_use_color_bit);
@@ -5763,7 +5763,7 @@ void draw_string_and_hack_in_icons(
 					icon->width_offset = -5;
 				}
 				draw_string_get_color(&text_color);
-				alpha = (long)(text_color.alpha * 255.0f) << 24;
+				alpha = (int32_t)(text_color.alpha * 255.0f) << 24;
 				if (icon->color == 0 || ignore_icon_color)
 					icon_color = text_color;
 				icon_color.red *= text_color.alpha;
@@ -5794,7 +5794,7 @@ void draw_string_and_hack_in_icons(
 static void ui_main_menu_music_missing(
 	void)
 {
-	static long logged_scenario_index = NONE;
+	static int32_t logged_scenario_index = NONE;
 
 	if (logged_scenario_index != global_scenario_index)
 	{
@@ -5810,7 +5810,7 @@ void ui_start_main_menu_music(
 {
 	if (!widget_globals.main_menu_music_active && !main_menu_fade_active())
 	{
-		long sound_definition_index = tag_loaded(LOOPING_SOUND_DEFINITION_TAG, "sound\\music\\title1\\title1");
+		int32_t sound_definition_index = tag_loaded(LOOPING_SOUND_DEFINITION_TAG, "sound\\music\\title1\\title1");
 
 		if (sound_definition_index != NONE)
 		{
@@ -5832,7 +5832,7 @@ void ui_stop_main_menu_music(
 {
 	if (widget_globals.main_menu_music_active == TRUE)
 	{
-		long sound_definition_index = tag_loaded(LOOPING_SOUND_DEFINITION_TAG, "sound\\music\\title1\\title1");
+		int32_t sound_definition_index = tag_loaded(LOOPING_SOUND_DEFINITION_TAG, "sound\\music\\title1\\title1");
 
 		if (sound_definition_index != NONE)
 		{
@@ -5855,7 +5855,7 @@ void display_error_deferred(
 	boolean modal,
 	boolean pause_game_time)
 {
-	long index;
+	int32_t index;
 
 	if (local_player_index == NONE)
 	{
@@ -5946,7 +5946,7 @@ boolean ui_widgets_active_for_local_player(
 		"expected a valid local_player_index");
 	if (widget_globals.initialized)
 	{
-		long widget_index;
+		int32_t widget_index;
 
 		for (widget_index = 0;
 			widget_index < MAXIMUM_NUMBER_OF_LOCAL_PLAYERS;
@@ -5997,7 +5997,7 @@ void display_error(
 		short widget_stack;
 		boolean first_local_player = TRUE;
 		struct widget_instance *top_widget;
-		long top_widget_tag_index;
+		int32_t top_widget_tag_index;
 		struct widget_instance *widget;
 		/* (port: the port's own text for this error, taken whether or not its
 		dialog opens, so that it is never another's) */
@@ -6506,14 +6506,14 @@ short remap_sticks_for_local_player(
 	return icon;
 }
 
-static unsigned long __stdcall filesystem_initialization_thread_proc(
+static uint32_t __stdcall filesystem_initialization_thread_proc(
 	void *input)
 {
 	widget_globals.filesystem_check_result = saved_game_perform_file_system_checks();
 	if (!widget_globals.filesystem_check_result)
 	{
 		word number_of_profiles = 1;
-		long profile_index;
+		int32_t profile_index;
 
 		playlist_profiles_enumerate_available_to_local_player_index(NONE, &number_of_profiles, &profile_index);
 		player_profiles_enumerate_available_to_local_player_index(NONE, &number_of_profiles, &profile_index, TRUE);
@@ -6623,7 +6623,7 @@ static void widget_instance_reload_recursive(
 }
 
 static void ui_widget_reload_by_tag(
-	long tag_index)
+	int32_t tag_index)
 {
 	return;
 }
@@ -6720,20 +6720,20 @@ static boolean string_has_icons_to_draw(
 	return FALSE;
 }
 
-static long search_and_replace(
+static int32_t search_and_replace(
 	wchar_t *search,
 	wchar_t *replace,
 	wchar_t **string)
 {
-	long replacements = 0;
+	int32_t replacements = 0;
 
 	if (string && *string)
 	{
 		wchar_t *buffer = *string;
-		long search_length = ustrlen(search);
-		long replace_length = ustrlen(replace);
-		long length = ustrlen(buffer) + 1;
-		long delta;
+		int32_t search_length = ustrlen(search);
+		int32_t replace_length = ustrlen(replace);
+		int32_t length = ustrlen(buffer) + 1;
+		int32_t delta;
 		wchar_t *match;
 
 		if (replace_length <= search_length)
@@ -6808,7 +6808,7 @@ its offset on each side), for port code that fits its own text to it
 (menu_functions.c's About): FALSE when it has no font */
 boolean ui_widget_port_text_box_room(
 	struct widget_instance *widget,
-	long *font_index,
+	int32_t *font_index,
 	short *width)
 {
 	struct ui_widget_definition *definition = ui_widget_definition_get(widget->definition_tag_index);
@@ -6823,10 +6823,10 @@ boolean ui_widget_port_text_box_room(
 #ifdef HALO_MAP_LIST
 /* port: the width of the first `length` characters of `text` in the font the
 draw mode has (menu_text_fit's measure: port/linux/src/menu_text_fit.c) */
-static long ui_widget_port_text_measure(
+static int32_t ui_widget_port_text_measure(
 	void *context,
 	wchar_t const *text,
-	long length)
+	int32_t length)
 {
 	wchar_t line[MENU_TEXT_FIT_LENGTH];
 	rectangle2d measure;
@@ -6834,7 +6834,7 @@ static long ui_widget_port_text_measure(
 	rectangle2d cursor;
 
 	(void)context;
-	length = MIN(length, (long)NUMBEROF(line) - 1);
+	length = MIN(length, (int32_t)NUMBEROF(line) - 1);
 	csmemcpy(line, text, length * sizeof(wchar_t));
 	line[length] = 0;
 	set_rectangle2d(&measure, 0, 0, SHORT_MAX, SHORT_MAX);
@@ -6853,7 +6853,7 @@ white. FALSE (the text as it was) when the box has no font. */
 boolean ui_widget_port_text_box_fit(
 	struct widget_instance *widget,
 	wchar_t *text,
-	long size)
+	int32_t size)
 {
 	struct ui_widget_definition *definition = ui_widget_definition_get(widget->definition_tag_index);
 	real_argb_color white = { 1.0f, 1.0f, 1.0f, 1.0f };
@@ -6862,9 +6862,9 @@ boolean ui_widget_port_text_box_fit(
 	rectangle2d ink_two;
 	rectangle2d one_line;
 	rectangle2d two_lines;
-	long font_index;
+	int32_t font_index;
 	short width;
-	long line_height, height, lines = 0, y;
+	int32_t line_height, height, lines = 0, y;
 
 	if (!ui_widget_port_text_box_room(widget, &font_index, &width))
 		return FALSE;
@@ -6893,9 +6893,9 @@ static boolean ui_widget_port_text_wrap(
 	rectangle2d const *bounds,
 	short width)
 {
-	long line_start = 0;
-	long last_space = NONE;
-	long index;
+	int32_t line_start = 0;
+	int32_t last_space = NONE;
+	int32_t index;
 	boolean fits = TRUE;
 
 	for (index = 0; ; index++)
@@ -6911,7 +6911,7 @@ static boolean ui_widget_port_text_wrap(
 		if (character == L' ' || character == 0)
 		{
 			wchar_t line[256];
-			long length = MIN(index - line_start, (long)NUMBEROF(line) - 1);
+			int32_t length = MIN(index - line_start, (int32_t)NUMBEROF(line) - 1);
 			rectangle2d text_bounds;
 			rectangle2d cursor_bounds;
 
@@ -6923,7 +6923,7 @@ static boolean ui_widget_port_text_wrap(
 				text[last_space] = L'\r';
 				line_start = last_space + 1;
 				/* (the line begun, the word just measured: wider alone?) */
-				length = MIN(index - line_start, (long)NUMBEROF(line) - 1);
+				length = MIN(index - line_start, (int32_t)NUMBEROF(line) - 1);
 				csmemcpy(line, text + line_start, length * sizeof(wchar_t));
 				line[length] = 0;
 				draw_unicode_string_compute_bounds(bounds, line, &text_bounds, &cursor_bounds);
@@ -6949,7 +6949,7 @@ halt in stack_memory_pool.c in builds that check (#1832) */
 static void widget_instance_text_box_text_set(
 	struct widget_instance *widget,
 	wchar_t const *string,
-	unsigned long length)
+	uint32_t length)
 {
 	wchar_t *text = pool_resize_pointer(
 		widget_memory_pool,
@@ -6976,8 +6976,8 @@ static void widget_instance_render_text_box(
 	boolean focus)
 {
 	wchar_t **text;
-	long search_index;
-	long font_index;
+	int32_t search_index;
+	int32_t font_index;
 	short justification;
 	real alpha_modifier;
 	real color_alpha;
@@ -6989,7 +6989,7 @@ static void widget_instance_render_text_box(
 	{
 		short string_list_index;
 		wchar_t *string;
-		unsigned long length;
+		uint32_t length;
 #ifdef HALO_MAP_LIST
 		wchar_t fitted[MENU_TEXT_FIT_LENGTH];
 #endif
@@ -7206,7 +7206,7 @@ static void widget_instance_render_text_box(
 			(draw_unicode_string_compute_bounds(&bounds, wrapped, &text_bounds, &cursor_bounds),
 			cursor_bounds.y1 - bounds.y0 > height))
 		{
-			long small_font_index = tag_loaded('font', "ui\\small_ui");
+			int32_t small_font_index = tag_loaded('font', "ui\\small_ui");
 
 			if (small_font_index != NONE)
 			{
@@ -7249,8 +7249,8 @@ static void widget_instance_render_spinner_list(
 	point2d offset,
 	boolean focus)
 {
-	long header_frame_index = 0;
-	long footer_frame_index = 0;
+	int32_t header_frame_index = 0;
+	int32_t footer_frame_index = 0;
 	real alpha_modifier = widget_instance_get_cumulative_alpha_modifier(widget);
 	short last_list_tab_direction;
 	struct bitmap_data *bitmap;
@@ -7283,7 +7283,7 @@ static void widget_instance_render_spinner_list(
 	if (bitmap)
 	{
 		struct rasterizer_dynamic_screen_geometry_parameters parameters;
-		long alpha = fast_ftol(alpha_modifier * 255.0f);
+		int32_t alpha = fast_ftol(alpha_modifier * 255.0f);
 
 		csmemset(&parameters, 0, sizeof(parameters));
 		bounds = definition->list_header_bounds;
@@ -7315,7 +7315,7 @@ static void widget_instance_render_spinner_list(
 	if (bitmap)
 	{
 		struct rasterizer_dynamic_screen_geometry_parameters parameters;
-		long alpha = fast_ftol(alpha_modifier * 255.0f);
+		int32_t alpha = fast_ftol(alpha_modifier * 255.0f);
 
 		csmemset(&parameters, 0, sizeof(parameters));
 		bounds = definition->list_footer_bounds;
@@ -7342,7 +7342,7 @@ static void widget_instance_render_spinner_list(
 			wchar_t *string = spinner_string_list_get_string(
 				definition->text_label_string_list.index,
 				string_index);
-			unsigned long length = ustrlen(string);
+			uint32_t length = ustrlen(string);
 
 			item_text = pool_new_pointer(
 				widget_memory_pool,
@@ -7351,7 +7351,7 @@ static void widget_instance_render_spinner_list(
 				4610);
 			if (item_text)
 			{
-				long search_index;
+				int32_t search_index;
 
 				csmemcpy(item_text, string, 2 * length);
 				item_text[length] = 0;
@@ -7463,8 +7463,8 @@ static void widget_instance_render_spinner_list(
 				(port/linux/game/menu_functions.c's pc_menu_text_marquee):
 				still for a second at each end, 30 units a second between */
 				{
-					extern long pc_menu_text_marquee(struct widget_instance const *widget, boolean focus);
-					long elapsed = pc_menu_text_marquee(widget, focus);
+					extern int32_t pc_menu_text_marquee(struct widget_instance const *widget, boolean focus);
+					int32_t elapsed = pc_menu_text_marquee(widget, focus);
 
 					if (elapsed != NONE)
 					{
@@ -7480,10 +7480,10 @@ static void widget_instance_render_spinner_list(
 						text_width = (short)(text_bounds.x1 - text_bounds.x0);
 						if (text_width > width)
 						{
-							long travel = text_width - width + 4;
-							long moving = travel * 1000 / 30;
-							long cycle = elapsed % (2 * (1000 + moving));
-							long shift = cycle < 1000 ? 0 :
+							int32_t travel = text_width - width + 4;
+							int32_t moving = travel * 1000 / 30;
+							int32_t cycle = elapsed % (2 * (1000 + moving));
+							int32_t shift = cycle < 1000 ? 0 :
 								cycle < 1000 + moving ? (cycle - 1000) * 30 / 1000 :
 								cycle < 2000 + moving ? travel : travel - (cycle - 2000 - moving) * 30 / 1000;
 
@@ -7573,7 +7573,7 @@ struct ui_mouse_target
 };
 
 static struct ui_mouse_target ui_mouse_targets[UI_MOUSE_MAXIMUM_TARGETS];
-static long ui_mouse_target_count = 0;
+static int32_t ui_mouse_target_count = 0;
 static boolean ui_mouse_noting_targets = FALSE;
 /* the frame's targets are noted and settled (ui_mouse_fit_button_targets,
 ui_mouse_merge_setting_rows, ui_mouse_widen_values) by one render only:
@@ -7590,7 +7590,7 @@ processed, so the pointer's next hover or click waits for them. */
 #define UI_MOUSE_MAXIMUM_PRESSES 16
 
 static short ui_mouse_presses[UI_MOUSE_MAXIMUM_PRESSES];
-static long ui_mouse_press_count = 0;
+static int32_t ui_mouse_press_count = 0;
 static boolean ui_mouse_hover_pending = FALSE;
 static boolean ui_mouse_click_pending = FALSE;
 /* whether the pointer moved the focus last (the d-pad clears it): a list
@@ -7616,12 +7616,12 @@ struct ui_debug_mark
 {
 	boolean shown;
 	short x, y;
-	unsigned long time;
+	uint32_t time;
 };
 
 static struct ui_debug_mark ui_debug_down_mark, ui_debug_tap_mark;
 /* the frames ui_widgets_process_mouse has run, and the one the latest tap arrived in */
-static long ui_debug_frame, ui_debug_click_frame;
+static int32_t ui_debug_frame, ui_debug_click_frame;
 
 void platform_log(char const *format, ...);
 int config_boolean(char const *name);
@@ -7631,7 +7631,7 @@ while the game runs */
 static boolean ui_debug_targets_enabled(
 	void)
 {
-	static long enabled = NONE;
+	static int32_t enabled = NONE;
 
 	if (enabled == NONE)
 		enabled = config_boolean("debug.touch_targets") != 0;
@@ -7698,14 +7698,14 @@ nothing or it would show outlines that no tap uses */
 static void ui_debug_draw_targets(
 	boolean first_players_render)
 {
-	long index;
+	int32_t index;
 
 	if (!first_players_render || !ui_debug_targets_enabled())
 		return;
 	if (virtual_keyboard_active())
 	{
 		rectangle2d rectangles[UI_DEBUG_KEYBOARD_RECTANGLES];
-		long count = virtual_keyboard_target_rectangles(rectangles, UI_DEBUG_KEYBOARD_RECTANGLES);
+		int32_t count = virtual_keyboard_target_rectangles(rectangles, UI_DEBUG_KEYBOARD_RECTANGLES);
 
 		for (index = 0; index < count; index++)
 			ui_debug_draw_outline(&rectangles[index], 0xc0ffffff);
@@ -7756,11 +7756,11 @@ static void ui_mouse_press(
 }
 
 /* the widget's place among its parent's children, or NONE */
-static long ui_mouse_child_index(
+static int32_t ui_mouse_child_index(
 	struct widget_instance *widget)
 {
 	struct widget_instance *child;
-	long index = 0;
+	int32_t index = 0;
 
 	for (child = widget->parent ? widget->parent->child : NULL; child; child = child->next, index++)
 	{
@@ -7803,8 +7803,8 @@ static short ui_mouse_key_button(
 		{ "start_butn", _gamepad_binary_button_start },
 		{ "back_butn", _gamepad_binary_button_back },
 	};
-	long tag_indices[2];
-	long tag;
+	int32_t tag_indices[2];
+	int32_t tag;
 
 	/* the widget's name (ui.map's prompts, "a_butn"), or its picture's (the
 	Chupathingy menus' prompts are "chupathingy\\prompts\\a", drawn from
@@ -7815,12 +7815,12 @@ static short ui_mouse_key_button(
 	{
 		char const *name = tag_indices[tag] != NONE ? tag_get_name(tag_indices[tag]) : NULL;
 		char const *leaf = name ? strrchr(name, '\\') : NULL;
-		long key_index;
+		int32_t key_index;
 
 		leaf = leaf ? leaf + 1 : name;
 		for (key_index = 0; leaf && key_index < NUMBEROF(keys); key_index++)
 		{
-			long length = (long)strlen(keys[key_index].name);
+			int32_t length = (int32_t)strlen(keys[key_index].name);
 
 			/* and the smaller icons of the dialogs, "a_butn_sm" */
 			if (!strncmp(leaf, keys[key_index].name, length) &&
@@ -7861,7 +7861,7 @@ static boolean ui_mouse_widget_is_item(
 {
 	struct widget_instance *parent = widget->parent;
 	struct ui_widget_definition *definition;
-	long index;
+	int32_t index;
 
 	if (!parent || parent->type == _ui_widget_type_spinner_list)
 		return FALSE;
@@ -7897,7 +7897,7 @@ static boolean ui_mouse_widget_is_tab(
 	struct widget_instance *widget)
 {
 	struct ui_widget_definition *definition = ui_widget_definition_get(widget->definition_tag_index);
-	long handler_index;
+	int32_t handler_index;
 
 	if (!widget->parent || !widget->visible || !widget->name || strncmp(widget->name, "tab_", 4) ||
 		!pc_menu_tag(widget->definition_tag_index))
@@ -8136,7 +8136,7 @@ static boolean ui_mouse_widget_handles_a(
 	struct widget_instance *widget)
 {
 	struct ui_widget_definition *definition = ui_widget_definition_get(widget->definition_tag_index);
-	long handler_index;
+	int32_t handler_index;
 
 	for (handler_index = 0; handler_index < definition->event_handlers.count; handler_index++)
 	{
@@ -8159,9 +8159,9 @@ ui_mouse_fit_button_targets, which would hold legends to it */
 static void ui_mouse_drop_containers(
 	void)
 {
-	long index;
-	long other;
-	long kept = 0;
+	int32_t index;
+	int32_t other;
+	int32_t kept = 0;
 
 	for (index = 0; index < ui_mouse_target_count; index++)
 	{
@@ -8208,15 +8208,15 @@ label area would press ACCEPT there */
 static void ui_mouse_merge_setting_rows(
 	void)
 {
-	long index;
-	long other;
-	long kept = 0;
+	int32_t index;
+	int32_t other;
+	int32_t kept = 0;
 
 	for (index = 0; index < ui_mouse_target_count; index++)
 	{
 		struct ui_mouse_target *row = &ui_mouse_targets[index];
 		struct ui_mouse_target *only_value = NULL;
-		long value_count = 0;
+		int32_t value_count = 0;
 
 		if (row->kind != _ui_mouse_target_item)
 			continue;
@@ -8265,8 +8265,8 @@ static void ui_mouse_widen_values(
 	void)
 {
 	rectangle2d noted[UI_MOUSE_MAXIMUM_TARGETS];
-	long index;
-	long other;
+	int32_t index;
+	int32_t other;
 	short screen_width = (short)halo_screen_width();
 
 	for (index = 0; index < ui_mouse_target_count; index++)
@@ -8352,8 +8352,8 @@ it); recomputed from the parts kept at noting, so running again changes nothing 
 static void ui_mouse_fit_button_targets(
 	void)
 {
-	long index;
-	long other;
+	int32_t index;
+	int32_t other;
 
 	for (index = 0; index < ui_mouse_target_count; index++)
 	{
@@ -8449,7 +8449,7 @@ static struct ui_mouse_target *ui_mouse_target_at(
 	short x,
 	short y)
 {
-	long index;
+	int32_t index;
 
 	for (index = ui_mouse_target_count - 1; index >= 0; index--)
 	{
@@ -8476,7 +8476,7 @@ click, which were meant for it. */
 static void ui_mouse_forget_widget(
 	struct widget_instance *widget)
 {
-	long index;
+	int32_t index;
 
 	for (index = 0; index < ui_mouse_target_count; index++)
 	{
@@ -8536,8 +8536,8 @@ static void ui_mouse_give_focus(
 	struct widget_instance *ancestor;
 	struct widget_instance *root = widget_instance_get_topmost_parent(widget);
 	struct widget_instance *settings[16];
-	long setting_count = 0;
-	long index;
+	int32_t setting_count = 0;
+	int32_t index;
 
 	ui_mouse_focused_last = TRUE;
 	if (ui_mouse_widget_has_focus(widget))
@@ -8546,7 +8546,7 @@ static void ui_mouse_give_focus(
 	leaves it: that draws its value white. Giving the focus directly
 	cleared every widget's on the old focus's way, so a value the pointer
 	had been on stayed blue, #478) */
-	for (ancestor = root->focused_child; ancestor && setting_count < (long)NUMBEROF(settings);
+	for (ancestor = root->focused_child; ancestor && setting_count < (int32_t)NUMBEROF(settings);
 		ancestor = ancestor->focused_child)
 	{
 		if (ancestor->type == _ui_widget_type_spinner_list)
@@ -8605,7 +8605,7 @@ static void ui_mouse_step_list_to_slot(
 	struct widget_instance *slot)
 {
 	struct widget_instance *list = slot->parent;
-	long steps;
+	int32_t steps;
 	short back, forward;
 
 	ui_mouse_give_focus(list);
@@ -8670,7 +8670,7 @@ the screen to the first widget on the focus's way that tabs in its direction
 (widget_instance_process_one_event_recursive), and the ends are that
 widget's; 0 at the end or for a setting (changed by clicks only), NONE when
 no widget tabs that way */
-static long ui_mouse_wheel_room(
+static int32_t ui_mouse_wheel_room(
 	struct widget_instance *root,
 	short button,
 	boolean forward)
@@ -8683,7 +8683,7 @@ static long ui_mouse_wheel_room(
 		struct ui_widget_definition *definition = ui_widget_definition_get(widget->definition_tag_index);
 		boolean list = widget->type == _ui_widget_type_spinner_list || widget->type == _ui_widget_type_column_list;
 		struct widget_instance *child;
-		long room = 0;
+		int32_t room = 0;
 
 		if (TEST_FLAG(definition->flags, horizontal ?
 				_widget_dpad_leftright_tabs_thru_children_bit :
@@ -8754,7 +8754,7 @@ static long ui_mouse_wheel_room(
 static struct widget_instance *ui_mouse_menu(
 	void)
 {
-	long widget_index;
+	int32_t widget_index;
 
 	for (widget_index = 0; widget_index < MAXIMUM_NUMBER_OF_LOCAL_PLAYERS; widget_index++)
 	{
@@ -8807,7 +8807,7 @@ static void ui_debug_log_click(
 	short x,
 	short y,
 	struct ui_mouse_target const *target,
-	long frames)
+	int32_t frames)
 {
 	/* in the order of enum ui_mouse_target_kind */
 	static char const *const kinds[] = { "item", "value", "list slot", "button", "list back", "list forward", "row",
@@ -8823,19 +8823,19 @@ static void ui_debug_log_click(
 		(ui_mouse_widen_values) */
 		if (target->kind == _ui_mouse_target_value)
 		{
-			platform_log("touch targets: tap at %d,%d hit %s %s [%d,%d,%d,%d] split %d,%d after %ld frames", x, y,
+			platform_log("touch targets: tap at %d,%d hit %s %s [%d,%d,%d,%d] split %d,%d after %d frames", x, y,
 				kind, name, target->bounds.x0, target->bounds.y0, target->bounds.x1, target->bounds.y1,
 				target->split_x, target->split_y, frames);
 		}
 		else
 		{
-			platform_log("touch targets: tap at %d,%d hit %s %s [%d,%d,%d,%d] after %ld frames", x, y,
+			platform_log("touch targets: tap at %d,%d hit %s %s [%d,%d,%d,%d] after %d frames", x, y,
 				kind, name, target->bounds.x0, target->bounds.y0, target->bounds.x1, target->bounds.y1, frames);
 		}
 	}
 	else
 	{
-		platform_log("touch targets: tap at %d,%d hit none after %ld frames", x, y, frames);
+		platform_log("touch targets: tap at %d,%d hit none after %d frames", x, y, frames);
 	}
 
 	return;
@@ -8848,11 +8848,11 @@ static void ui_debug_log_targets(
 {
 	static char const *const kinds[] = { "item", "value", "list slot", "button", "list back", "list forward", "row",
 		"tab" };
-	static long last_screen = NONE;
-	static long last_count = NONE;
+	static int32_t last_screen = NONE;
+	static int32_t last_count = NONE;
 	struct widget_instance *screen;
 	struct widget_instance *focus;
-	long index;
+	int32_t index;
 
 	if (!ui_debug_targets_enabled())
 		return;
@@ -8863,7 +8863,7 @@ static void ui_debug_log_targets(
 		return;
 	last_screen = screen ? screen->definition_tag_index : NONE;
 	last_count = ui_mouse_target_count;
-	platform_log("touch targets: screen %s, %ld targets, focus %s",
+	platform_log("touch targets: screen %s, %d targets, focus %s",
 		screen ? tag_get_name(screen->definition_tag_index) : "none", ui_mouse_target_count,
 		focus ? tag_get_name(focus->definition_tag_index) : "none");
 	for (index = 0; index < ui_mouse_target_count; index++)
@@ -8882,7 +8882,7 @@ static void ui_debug_log_targets(
 /* port: where in the menus' 640 columns the last click that pressed a
 row's A was, and in which frame (ui_widget_port_item_click_x) */
 static short ui_mouse_item_click_x;
-static long ui_mouse_item_click_frame = -16;
+static int32_t ui_mouse_item_click_frame = -16;
 
 /* port: the column of the click whose A a row's handler runs now (the
 Controls Setup key rows' two bindings: menu_functions.c), else NONE; the
@@ -8918,10 +8918,10 @@ void ui_widget_port_post_button(
 static void ui_debug_log_keyboard_tap(
 	short x,
 	short y,
-	long hit)
+	int32_t hit)
 {
 	rectangle2d rectangles[UI_DEBUG_KEYBOARD_RECTANGLES];
-	long count = virtual_keyboard_target_rectangles(rectangles, UI_DEBUG_KEYBOARD_RECTANGLES);
+	int32_t count = virtual_keyboard_target_rectangles(rectangles, UI_DEBUG_KEYBOARD_RECTANGLES);
 
 	if (hit == NONE || hit >= count)
 	{
@@ -8929,7 +8929,7 @@ static void ui_debug_log_keyboard_tap(
 	}
 	else
 	{
-		platform_log("touch targets: tap at %d,%d hit keyboard %s %ld [%d,%d,%d,%d]", x, y,
+		platform_log("touch targets: tap at %d,%d hit keyboard %s %d [%d,%d,%d,%d]", x, y,
 			hit == count - 2 ? "BACK legend" : hit == count - 1 ? "ENTER legend" : "key",
 			hit, rectangles[hit].x0, rectangles[hit].y0, rectangles[hit].x1, rectangles[hit].y1);
 	}
@@ -8978,7 +8978,7 @@ static void ui_widgets_process_mouse(
 	keyboard_active = virtual_keyboard_active();
 	if (pointer_active && keyboard_active && pointer.left_clicks)
 	{
-		long hit;
+		int32_t hit;
 
 		virtual_keyboard_click(pointer.click_x, pointer.click_y, &hit);
 		if (ui_debug_targets_enabled())
@@ -9070,9 +9070,9 @@ static void ui_widgets_process_mouse(
 			struct widget_instance *widget = ui_mouse_wheel_widget(ui_mouse_menu(), touch);
 			boolean going_forward = pointer.wheel_steps < 0;
 			short back = _widget_event_dpad_up, forward = _widget_event_dpad_down, button;
-			long room = NONE;
-			long index;
-			long step;
+			int32_t room = NONE;
+			int32_t index;
+			int32_t step;
 
 			if (widget)
 				ui_mouse_list_directions(widget, &back, &forward);
@@ -9213,7 +9213,7 @@ static void ui_widgets_process_mouse(
 			}
 			else
 			{
-				long index;
+				int32_t index;
 
 				/* a screen with nothing to pick (a message to dismiss): the
 				click is its A */
@@ -9322,7 +9322,7 @@ static void widget_instance_game_data_recursive(
 {
 	struct ui_widget_definition *definition = ui_widget_definition_get(widget->definition_tag_index);
 	struct widget_instance *child;
-	long input_index;
+	int32_t input_index;
 
 	for (input_index = 0; input_index < definition->game_data_inputs.count; input_index++)
 	{
@@ -9352,7 +9352,7 @@ NULL without that bitmap, and nothing is drawn */
 static struct bitmap_data *ui_widget_plain_gamepad(
 	void)
 {
-	long bitmap_group_index = tag_loaded('bitm', PLAIN_GAMEPAD_TAG);
+	int32_t bitmap_group_index = tag_loaded('bitm', PLAIN_GAMEPAD_TAG);
 
 	if (bitmap_group_index == NONE)
 		return NULL;
@@ -9370,7 +9370,7 @@ static void widget_instance_render_recursive(
 		ui_widget_definition_get(widget->definition_tag_index);
 	real alpha_modifier = widget_instance_get_cumulative_alpha_modifier(widget);
 	boolean render_children = TRUE;
-	long input_index;
+	int32_t input_index;
 	struct widget_instance *child;
 	struct bitmap_data *bitmap;
 	/* port: an MCC map's picture (ui_map_list_mcc_picture), and the frame drawn */
@@ -9459,7 +9459,7 @@ static void widget_instance_render_recursive(
 		}
 		if (widen_to_screen)
 		{
-			long extra = (halo_screen_width() - 640) / 2;
+			int32_t extra = (halo_screen_width() - 640) / 2;
 			bounds.x0 -= (short)extra;
 			bounds.x1 = (short)(640 + extra);
 		}
@@ -9481,7 +9481,7 @@ static void widget_instance_render_recursive(
 			/* widen the clip by the same amount (it is offset-shifted but
 			 * still 640-wide at the edges) so the dim is not clipped back
 			 * to the centered columns */
-			long extra = (halo_screen_width() - 640) / 2;
+			int32_t extra = (halo_screen_width() - 640) / 2;
 			if (clip->x0 <= 0)
 				clip->x0 -= (short)extra;
 			if (clip->x1 >= 640)
@@ -9535,8 +9535,8 @@ static void widget_instance_render_recursive(
 				bounds.y0 += frame_y;
 				texels.x0 = 0;
 				texels.y0 = 0;
-				texels.x1 = (short)((long)(bounds.x1 - bounds.x0) * bitmap->width / frame_width);
-				texels.y1 = (short)((long)(bounds.y1 - bounds.y0) * bitmap->height / frame_height);
+				texels.x1 = (short)((int32_t)(bounds.x1 - bounds.x0) * bitmap->width / frame_width);
+				texels.y1 = (short)((int32_t)(bounds.y1 - bounds.y0) * bitmap->height / frame_height);
 				shown = bounds.x1 > bounds.x0 && bounds.y1 > bounds.y0;
 			}
 			if (shown)
@@ -9637,7 +9637,7 @@ void render_ui_widgets_postgame(
 		{ { 0, 0 }, { 320, 0 }, { 0, 240 }, { 320, 240 } }
 	};
 	rectangle2d bounds;
-	long widget_index;
+	int32_t widget_index;
 
 	if (virtual_keyboard_active())
 		return;
@@ -9704,7 +9704,7 @@ void render_ui_widgets(
 	rectangle2d const *window_bounds)
 {
 	rectangle2d bounds;
-	long widget_index;
+	int32_t widget_index;
 	boolean first_players_render = local_player_index == NONE || local_player_index == 0;
 
 	match_assert(
@@ -9909,7 +9909,7 @@ void render_ui_widgets(
 
 /* the spinner_extras entry of a string list, or NONE */
 static short spinner_string_list_extra(
-	long string_list_index)
+	int32_t string_list_index)
 {
 	short index;
 
@@ -9923,8 +9923,8 @@ static short spinner_string_list_extra(
 	return NONE;
 }
 
-static long spinner_string_list_extra_count(
-	long string_list_index)
+static int32_t spinner_string_list_extra_count(
+	int32_t string_list_index)
 {
 	short extra = spinner_string_list_extra(string_list_index);
 
@@ -9932,7 +9932,7 @@ static long spinner_string_list_extra_count(
 }
 
 static short spinner_string_list_extra_wider(
-	long string_list_index)
+	int32_t string_list_index)
 {
 	short extra = spinner_string_list_extra(string_list_index);
 
@@ -9993,7 +9993,7 @@ boolean ui_widget_spinner_item_plain_gamepad(
 
 /* a string of a string list, or of its extra strings past the tag's own */
 static wchar_t *spinner_string_list_get_string(
-	long string_list_index,
+	int32_t string_list_index,
 	short string_index)
 {
 	struct string_list *string_list = unicode_string_list_definition_get(string_list_index);
@@ -10028,7 +10028,7 @@ static void widget_instance_render_column_list(
 	if (TEST_FLAG(definition->list_flags, _list_items_generated_in_code))
 	{
 		struct widget_instance *child;
-		long item_index = 0;
+		int32_t item_index = 0;
 
 		for (child = widget->child; child; child = child->next)
 		{
@@ -10295,7 +10295,7 @@ static void widget_instance_process_one_event_recursive(
 	boolean event_handled = FALSE;
 	boolean widget_deleted = FALSE;
 	boolean event_for_this_widget = widget_takes_events_of_controller(widget, event->controller_index);
-	long audio_feedback = _ui_audio_feedback_none;
+	int32_t audio_feedback = _ui_audio_feedback_none;
 
 	match_assert(
 		"c:\\halo\\SOURCE\\interface\\ui_widget.c",
@@ -10367,7 +10367,7 @@ static void widget_instance_process_one_event_recursive(
 			event->data.button.value == 1)
 		{
 			boolean handled_by_event_handler = FALSE;
-			long handler_index;
+			int32_t handler_index;
 
 			if (event->data.button.index == _widget_event_back_button)
 			{
@@ -10428,7 +10428,7 @@ static void widget_instance_process_one_event_recursive(
 			}
 			else if (widget->auto_close_fade_time > 0)
 			{
-				long faded_milliseconds =
+				int32_t faded_milliseconds =
 					widget_globals.current_system_milliseconds -
 						widget->creation_time -
 						widget->milliseconds_to_auto_close;
@@ -10652,7 +10652,7 @@ static void widget_instance_process_one_event_recursive(
 	}
 	if (event_for_this_widget)
 	{
-		long handler_index;
+		int32_t handler_index;
 
 		for (handler_index = 0;
 			handler_index < definition->event_handlers.count;
@@ -10764,7 +10764,7 @@ static void widget_instance_process_one_event_recursive(
 	if (widget_deleted == TRUE &&
 		TEST_FLAG(definition->flags, _widget_return_to_main_menu_if_no_history_bit))
 	{
-		long widget_index;
+		int32_t widget_index;
 
 		for (widget_index = 0;
 			widget_index < MAXIMUM_NUMBER_OF_LOCAL_PLAYERS;
@@ -10806,7 +10806,7 @@ static boolean ui_check_for_pause_game(
 		!we_are_at_the_main_menu &&
 		widget_globals.pause_disabled_ticks == 0)
 	{
-		long gamepad_index;
+		int32_t gamepad_index;
 
 		for (gamepad_index = 0;
 			gamepad_index < MAXIMUM_NUMBER_OF_LOCAL_PLAYERS;
@@ -10854,7 +10854,7 @@ static boolean ui_check_for_pause_game(
 						ui_widgets_close_all_for_local_player(controller_index);
 					else if (network_game || local_player_count <= 1 || !game_time_get_paused())
 					{
-						long screen = mcc_pause_runtime_screen(local_player_count, pressed_by_first_local_player);
+						int32_t screen = mcc_pause_runtime_screen(local_player_count, pressed_by_first_local_player);
 						if (screen == NONE || !ui_widget_load_by_name_or_tag(NULL, screen, NULL,
 							controller_index, NONE, NONE, NONE))
 							error(_error_silent, "mcc: failed to open native pause menu");
@@ -11040,10 +11040,10 @@ static boolean ui_check_for_pause_game(
 	if (halo_port_frames_between_ticks())
 	{
 		static real leftover_ticks = 0.f;
-		long ticks;
+		int32_t ticks;
 
 		leftover_ticks += main_get_seconds_elapsed() * TICKS_PER_SECOND;
-		ticks = (long)leftover_ticks;
+		ticks = (int32_t)leftover_ticks;
 		leftover_ticks -= (real)ticks;
 		widget_globals.pause_disabled_ticks =
 			FLOOR(widget_globals.pause_disabled_ticks - ticks, 0);
@@ -11065,15 +11065,15 @@ static void widget_pool_log_update(
 	void)
 {
 	static int enabled = -1;
-	static long logged_bytes;
-	long maximum_bytes;
-	unsigned long maximum_blocks;
+	static int32_t logged_bytes;
+	int32_t maximum_bytes;
+	uint32_t maximum_blocks;
 
 	if (enabled < 0)
 	{
 		enabled = config_boolean("console.widget_pool_log") ? 1 : 0;
 		if (enabled)
-			error(_error_log, "ui: the widget pool holds %ld KB", (long)WIDGET_MEMORY_POOL_SIZE / 1024);
+			error(_error_log, "ui: the widget pool holds %d KB", (int32_t)WIDGET_MEMORY_POOL_SIZE / 1024);
 	}
 	if (!enabled)
 		return;
@@ -11081,8 +11081,8 @@ static void widget_pool_log_update(
 	if (maximum_bytes >= logged_bytes + 1024)
 	{
 		logged_bytes = maximum_bytes;
-		error(_error_log, "ui: widget pool high-water %ld bytes of %ld (%ld%%), %lu of %d blocks", maximum_bytes,
-			(long)WIDGET_MEMORY_POOL_SIZE, maximum_bytes * 100 / (long)WIDGET_MEMORY_POOL_SIZE, maximum_blocks,
+		error(_error_log, "ui: widget pool high-water %d bytes of %d (%d%%), %u of %d blocks", maximum_bytes,
+			(int32_t)WIDGET_MEMORY_POOL_SIZE, maximum_bytes * 100 / (int32_t)WIDGET_MEMORY_POOL_SIZE, maximum_blocks,
 			(int)MAXIMUM_WIDGET_MEMORY_POOL_BLOCKS);
 	}
 }
@@ -11095,7 +11095,7 @@ void process_ui_widgets(
 	boolean any_modal_widget_active;
 	boolean pause_pressed;
 	boolean modal_widget_active[MAXIMUM_NUMBER_OF_LOCAL_PLAYERS];
-	long widget_index;
+	int32_t widget_index;
 #if !defined(HALO_CONSOLE) && !defined(HALO_XBOX_CONSOLE)
 	boolean konami_on_main_menu;
 #endif
@@ -11418,16 +11418,16 @@ void process_ui_widgets(
 (port/linux/game/menu_functions.c): the first player's screen now, and
 whether a screen is still up or behind the one up (its history, which back
 returns to) */
-long ui_widget_port_active_screen_tag(
+int32_t ui_widget_port_active_screen_tag(
 	void)
 {
 	return widget_globals.active_widgets[0] ? widget_globals.active_widgets[0]->definition_tag_index : NONE;
 }
 
 boolean ui_widget_port_screen_shown_or_behind(
-	long tag)
+	int32_t tag)
 {
-	long local_player_index;
+	int32_t local_player_index;
 
 	if (tag == NONE)
 		return FALSE;
@@ -11452,7 +11452,7 @@ boolean ui_widget_port_screen_shown_or_behind(
 /* the last part of a widget's name (multiplayer_type_select_screen): the
 same screen in another menu set has it too */
 static char const *widget_name_last_part(
-	long tag)
+	int32_t tag)
 {
 	char const *name = tag_get_name(tag);
 	char const *part = name ? strrchr(name, '\\') : NULL;
@@ -11463,17 +11463,17 @@ static char const *widget_name_last_part(
 /* whether a widget's A (any of its handlers) opens screen, or a screen of
 its name in another menu set */
 static boolean widget_definition_opens(
-	long tag,
-	long screen)
+	int32_t tag,
+	int32_t screen)
 {
 	struct ui_widget_definition *definition = ui_widget_definition_get(tag);
-	long handler_index;
+	int32_t handler_index;
 
 	for (handler_index = 0; handler_index < definition->event_handlers.count; handler_index++)
 	{
 		struct ui_widget_event_handler_reference *handler =
 			(struct ui_widget_event_handler_reference *)xbox_pointer(definition->event_handlers.address) + handler_index;
-		long opened = handler->widget_tag.index;
+		int32_t opened = handler->widget_tag.index;
 
 		if (opened != NONE && (opened == screen ||
 			!csstrcmp(widget_name_last_part(opened), widget_name_last_part(screen))))
@@ -11487,20 +11487,20 @@ static boolean widget_definition_opens(
 /* the item of a screen (in its lists, a few levels down) that opens
 another: its list's tag and its place in it, as the history keeps them */
 static boolean widget_definition_find_opener(
-	long tag,
-	long screen,
+	int32_t tag,
+	int32_t screen,
 	short depth,
-	long *list_tag,
+	int32_t *list_tag,
 	short *item_index)
 {
 	struct ui_widget_definition *definition = ui_widget_definition_get(tag);
 	struct ui_widget_child_reference *children =
 		(struct ui_widget_child_reference *)xbox_pointer(definition->child_widgets.address);
-	long index;
+	int32_t index;
 
 	for (index = 0; index < definition->child_widgets.count; index++)
 	{
-		long child = children[index].widget_tag.index;
+		int32_t child = children[index].widget_tag.index;
 
 		if (child != NONE && widget_definition_opens(child, screen))
 		{
@@ -11511,7 +11511,7 @@ static boolean widget_definition_find_opener(
 	}
 	for (index = 0; depth > 0 && index < definition->child_widgets.count; index++)
 	{
-		long child = children[index].widget_tag.index;
+		int32_t child = children[index].widget_tag.index;
 
 		if (child != NONE && widget_definition_find_opener(child, screen, (short)(depth - 1), list_tag, item_index))
 			return TRUE;
@@ -11526,9 +11526,9 @@ screen up (opened, NONE: the one up), each on its item that opens the next,
 as the menus leave them. FALSE (the history left as it was) if a screen
 isn't loaded */
 boolean ui_widget_port_history_set(
-	long const *screens,
+	int32_t const *screens,
 	short count,
-	long opened)
+	int32_t opened)
 {
 	struct widget_stack_node **top = &widget_globals.widget_stack[0];
 	short local_player_index = widget_globals.active_widgets[0] ?
@@ -11551,7 +11551,7 @@ boolean ui_widget_port_history_set(
 	for (index = 0; index < count; index++)
 	{
 		struct widget_stack_data data;
-		long next = index + 1 < count ? screens[index + 1] : opened;
+		int32_t next = index + 1 < count ? screens[index + 1] : opened;
 
 		data.previous_widget_tag = screens[index];
 		data.focused_child_parent_widget_tag = NONE;
@@ -11573,7 +11573,7 @@ boolean ui_widget_port_history_set(
 }
 
 /* the screen at the bottom of the first player's history (NONE: none) */
-long ui_widget_port_history_bottom(
+int32_t ui_widget_port_history_bottom(
 	void)
 {
 	struct widget_stack_node *node = widget_globals.widget_stack[0];
@@ -11584,7 +11584,7 @@ long ui_widget_port_history_bottom(
 }
 
 /* the screen right under the one up (NONE: none) */
-long ui_widget_port_history_top(
+int32_t ui_widget_port_history_top(
 	void)
 {
 	return widget_globals.widget_stack[0] ? widget_globals.widget_stack[0]->data.previous_widget_tag : NONE;
@@ -11610,8 +11610,8 @@ game came from, as Halo 2's lobby leaves to it, not back through the new
 game's setup screens. The screen (NONE: none known) and its focused item */
 static struct
 {
-	long screen;
-	long list;
+	int32_t screen;
+	int32_t list;
 	short item;
 } lobby_origin = { NONE, NONE, NONE };
 
@@ -11625,7 +11625,7 @@ one; any other (System Link's join) has its own history */
 void ui_widget_port_lobby_origin_set(
 	boolean joined_from_online_games)
 {
-	long map_select = tag_loaded(UI_WIDGET_DEFINITION_TAG, ONLINE_GAMES_MAP_SELECT);
+	int32_t map_select = tag_loaded(UI_WIDGET_DEFINITION_TAG, ONLINE_GAMES_MAP_SELECT);
 	struct widget_stack_node *node;
 	boolean found = FALSE;
 
@@ -11673,7 +11673,7 @@ void ui_widget_port_lobby_leave_history(
 	struct widget_stack_node *node;
 	struct widget_stack_node *deepest = NULL;
 	struct widget_stack_data data;
-	long main_menu = tag_loaded(UI_WIDGET_DEFINITION_TAG, pc_menus_main_menu_name());
+	int32_t main_menu = tag_loaded(UI_WIDGET_DEFINITION_TAG, pc_menus_main_menu_name());
 	short local_player_index = widget_globals.active_widgets[0] ?
 		widget_globals.active_widgets[0]->local_player_index : NONE;
 

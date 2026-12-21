@@ -8,6 +8,7 @@ SPDX-License-Identifier: GPL-3.0-or-later
 
 #ifndef __MISSING_MAPS_SCREEN_H
 #define __MISSING_MAPS_SCREEN_H
+#include <stdint.h>
 #pragma once
 
 /* ---------- prototypes/MISSING_MAPS_SCREEN.C */
@@ -22,7 +23,7 @@ void missing_maps_screen(char const *map_name);
 /* a port's own way to write a host path as the player finds it on the
 device (the Wii U's SD card as sd:/); optional: without it the path is
 shown as the platform layer has it */
-extern void console_path_shown(const char *path, char *shown, unsigned long size) __attribute__((weak));
+extern void console_path_shown(const char *path, char *shown, uint32_t size) __attribute__((weak));
 #endif
 
 #endif // __MISSING_MAPS_SCREEN_H

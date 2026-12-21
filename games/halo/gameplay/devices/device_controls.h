@@ -4,6 +4,7 @@ DEVICE_CONTROLS.H
 
 #ifndef __DEVICE_CONTROLS_H
 #define __DEVICE_CONTROLS_H
+#include <stdint.h>
 #pragma once
 
 /* ---------- headers */
@@ -64,13 +65,13 @@ typedef char verify_control_definition_denied_effect_index_offset[
 
 struct _control_datum
 {
-	unsigned long flags;
+	uint32_t flags;
 	short custom_name_index;
 };
 
 struct control_datum
 {
-	long definition_index;
+	int32_t definition_index;
 	struct _object_datum object;
 	struct _device_datum device;
 	struct _control_datum control;
@@ -87,18 +88,18 @@ void controls_initialize_for_new_map(
 void controls_dispose_from_old_map(
 	void);
 boolean control_new(
-	long control_index);
+	int32_t control_index);
 void control_delete(
-	long control_index);
+	int32_t control_index);
 boolean control_update(
-	long control_index);
+	int32_t control_index);
 void control_place(
-	long control_index,
+	int32_t control_index,
 	struct scenario_control_datum *scenario_control);
 void control_touched(
-	long control_index,
-	long unit_index);
+	int32_t control_index,
+	int32_t unit_index);
 void control_destroyed(
-	long control_index);
+	int32_t control_index);
 
 #endif // __DEVICE_CONTROLS_H

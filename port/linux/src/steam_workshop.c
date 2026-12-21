@@ -837,7 +837,7 @@ static const struct steam_workshop_map *item_map(const char *item_id)
 	return (void *)0;
 }
 
-int steam_workshop_package_folder(const char *item_id, char *folder, unsigned long size)
+int steam_workshop_package_folder(const char *item_id, char *folder, uint32_t size)
 {
 	const struct steam_workshop_map *map = item_map(item_id);
 	char *last;
@@ -947,7 +947,7 @@ static int mcc_install_folder(const char *library, char *out, unsigned size)
 	}
 }
 
-int steam_workshop_resource_path(const char *request, const char *data_root, char *path, unsigned long size)
+int steam_workshop_resource_path(const char *request, const char *data_root, char *path, uint32_t size)
 {
 	char relative[128], local[160], package[STEAM_WORKSHOP_PATH_SIZE];
 	char found[STEAM_WORKSHOP_PATH_SIZE], resource[64], *separator;
@@ -1018,7 +1018,7 @@ int steam_workshop_resource_path(const char *request, const char *data_root, cha
 }
 
 #ifdef HALO_ARK
-int steam_workshop_mcc_install(int which, char *path, unsigned long size)
+int steam_workshop_mcc_install(int which, char *path, uint32_t size)
 {
 	char (*paths)[STEAM_WORKSHOP_PATH_SIZE];
 	int count, library, seen = 0, result = 0;
@@ -1044,7 +1044,7 @@ int steam_workshop_shared_missing(void)
 	return shared_missing;
 }
 
-int steam_workshop_item_title(const char *item_id, char *title, unsigned long size)
+int steam_workshop_item_title(const char *item_id, char *title, uint32_t size)
 {
 	const struct steam_workshop_map *map = item_map(item_id);
 

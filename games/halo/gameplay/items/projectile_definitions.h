@@ -6,6 +6,7 @@ header included in hcex build.
 
 #ifndef __PROJECTILE_DEFINITIONS_H
 #define __PROJECTILE_DEFINITIONS_H
+#include <stdint.h>
 #pragma once
 
 /* ---------- headers */
@@ -71,7 +72,7 @@ struct projectile_material_response_definition
 
 struct _projectile_definition
 {
-	unsigned long flags;
+	uint32_t flags;
 	short detonation_timer_starts;
 	short impact_noise;
 	short function_inputs[4];
@@ -100,7 +101,7 @@ struct _projectile_definition
 	struct tag_reference flyby_sound;
 	struct tag_reference attached_detonation_damage;
 	struct tag_reference impact_damage;
-	long unused[3];
+	int32_t unused[3];
 	struct tag_block material_responses;
 };
 

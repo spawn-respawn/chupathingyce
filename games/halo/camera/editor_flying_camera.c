@@ -191,7 +191,7 @@ static void translate_orbiting_to_flying(
    anchor; is_scripted is a private .bss anchor as in January. The 124-byte
    .bss reserves local_player_index at +0x30. */
 static real editor_camera_speed = 1.f;
-static long unit_focus = NONE;
+static int32_t unit_focus = NONE;
 static boolean is_scripted = FALSE;
 static boolean use_roll = FALSE;
 static boolean initialized = FALSE;
@@ -203,8 +203,8 @@ static short camera_mode = _editor_camera_mode_flying;
 static short local_player_index = 0;
 static boolean last_scripted = FALSE;
 static struct persisted_camera_data persisted_cameras[NUMBER_OF_EDITOR_CAMERA_PERSISTED_CAMERA_SLOTS] = { 0 };
-static unsigned long speed_step = 0;
-static long const editor_camera_speed_steps[NUMBER_OF_EDITOR_CAMERA_SPEED_STEPS] = { 1, 5, 20, 40, 60 };
+static uint32_t speed_step = 0;
+static int32_t const editor_camera_speed_steps[NUMBER_OF_EDITOR_CAMERA_SPEED_STEPS] = { 1, 5, 20, 40, 60 };
 static real const orbiting_camera_field_of_view = DEGREES_TO_RADIANS(70.f);
 static real const orbiting_camera_scale = 1.f;
 static real const orbiting_camera_timer = 0.5f;
@@ -429,7 +429,7 @@ void editor_camera_set_position_and_roll(
 }
 
 void editor_camera_set_unit_focus(
-	long unit_index)
+	int32_t unit_index)
 {
 	struct flying_camera *camera = editor_camera;
 
@@ -468,10 +468,10 @@ void editor_camera_bump_speed(
 	return;
 }
 
-long editor_camera_get_speed(
+int32_t editor_camera_get_speed(
 	void)
 {
-	return (long)editor_camera_speed;
+	return (int32_t)editor_camera_speed;
 }
 
 boolean editor_camera_use_roll(
@@ -486,7 +486,7 @@ boolean editor_camera_use_roll(
 	return previous_use_roll;
 }
 
-long editor_camera_get_unit_focus(
+int32_t editor_camera_get_unit_focus(
 	void)
 {
 	return unit_focus;
@@ -582,7 +582,7 @@ void editor_camera_update(
 	update_funcs[camera_mode](camera, controls, result);
 	if (is_scripted)
 	{
-		long flags = result->flags;
+		int32_t flags = result->flags;
 
 		SET_FLAG(flags, _observer_command_valid_bit, TRUE);
 		SET_FLAG(flags, _observer_command_force_time_bit, TRUE);
@@ -771,7 +771,7 @@ static void editor_camera_flying_update(
 			valid_real(result->timer) && result->timer>=0.f && result->timer<=3600.f),
 		csprintf(
 			temporary,
-			"Invalid camera command.\nF: (%f, %f, %f) U: (%f, %f, %f)\nP: (%f, %f, %f) O: (%f, %f, %f)\nD: %f V: (%f, %f, %f), FOV: %f, T: %f, FL: %ld",
+			"Invalid camera command.\nF: (%f, %f, %f) U: (%f, %f, %f)\nP: (%f, %f, %f) O: (%f, %f, %f)\nD: %f V: (%f, %f, %f), FOV: %f, T: %f, FL: %d",
 			result->forward.i,
 			result->forward.j,
 			result->forward.k,
@@ -856,7 +856,7 @@ static void editor_camera_orbiting_update(
 			valid_real(result->timer) && result->timer>=0.f && result->timer<=3600.f),
 		csprintf(
 			temporary,
-			"Invalid camera command.\nF: (%f, %f, %f) U: (%f, %f, %f)\nP: (%f, %f, %f) O: (%f, %f, %f)\nD: %f V: (%f, %f, %f), FOV: %f, T: %f, FL: %ld",
+			"Invalid camera command.\nF: (%f, %f, %f) U: (%f, %f, %f)\nP: (%f, %f, %f) O: (%f, %f, %f)\nD: %f V: (%f, %f, %f), FOV: %f, T: %f, FL: %d",
 			result->forward.i,
 			result->forward.j,
 			result->forward.k,

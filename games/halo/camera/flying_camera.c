@@ -151,7 +151,7 @@ void flying_camera_update(
 			valid_real(result->timer) && result->timer>=0.f && result->timer<=3600.f),
 		csprintf(
 			temporary,
-			"Invalid camera command.\nF: (%f, %f, %f) U: (%f, %f, %f)\nP: (%f, %f, %f) O: (%f, %f, %f)\nD: %f V: (%f, %f, %f), FOV: %f, T: %f, FL: %ld",
+			"Invalid camera command.\nF: (%f, %f, %f) U: (%f, %f, %f)\nP: (%f, %f, %f) O: (%f, %f, %f)\nD: %f V: (%f, %f, %f), FOV: %f, T: %f, FL: %d",
 			result->forward.i,
 			result->forward.j,
 			result->forward.k,

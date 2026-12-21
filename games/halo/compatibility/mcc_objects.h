@@ -1,5 +1,6 @@
 #ifndef MCC_OBJECTS_H
 #define MCC_OBJECTS_H
+#include <stdint.h>
 
 struct scenario_object_datum;
 struct powered_mass_point_datum;
@@ -9,10 +10,10 @@ void mcc_boat_controls_initialize(struct powered_mass_point_datum *state);
 boolean mcc_vehicle_placement_rules(void);
 boolean mcc_item_small_scale(real scale);
 boolean mcc_vehicle_placement_allowed(struct scenario_object_datum const *placement);
-boolean mcc_object_color_extrapolate(union real_rgb_color *result, unsigned long flags,
+boolean mcc_object_color_extrapolate(union real_rgb_color *result, uint32_t flags,
     union real_rgb_color const *lower, union real_rgb_color const *upper, real fraction);
 /* (port/linux/game/mcc_first_person.inl, in first_person_weapons.c) */
-void mcc_first_person_weapon_deleted(long weapon_index);
+void mcc_first_person_weapon_deleted(int32_t weapon_index);
 
 #if defined(HALO_MCC) && !HALO_MCC
 /* no MCC maps in this build (HALO_MCC, halo_port_features.h): the hooks

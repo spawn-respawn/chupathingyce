@@ -32,10 +32,10 @@ tools/tests/map_fuzz_regressions only if it holds no game's data.
 import argparse
 import os
 import struct
-import time
 import subprocess
 import sys
 import tempfile
+import time
 import zlib
 from pathlib import Path
 
@@ -44,7 +44,11 @@ try:
 except ImportError:
     # (the longer runs, from the command line, without pytest: its decorators
     # do nothing)
-    class pytest:  # noqa: N801
+    class _Standalone:
+        @staticmethod
+        def skip(reason):
+            raise RuntimeError(reason)
+
         @staticmethod
         def fixture(*arguments, **keywords):
             return arguments[0] if arguments and callable(arguments[0]) else (lambda function: function)
@@ -53,6 +57,8 @@ except ImportError:
             @staticmethod
             def parametrize(*arguments, **keywords):
                 return lambda function: function
+
+    pytest = _Standalone()
 
 ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(ROOT))
@@ -132,12 +138,8 @@ def build(target, directory, cc):
         output = directory / (Path(source).stem + ".o")
         compile_unit(source, output)
         objects.append(output)
-    # the harness, rewritten for LP64 as the game's units are, compiled as one
-    rewritten = directory / "map_fuzz.c"
-    subprocess.run([sys.executable, str(ROOT / "tools" / "lp64_rewrite.py"), "--output", str(rewritten),
-                    str(HARNESS)], cwd=ROOT, check=True)
     harness = directory / "map_fuzz.o"
-    compile_unit("games/halo/tags/validation/tag_validate.c", harness, str(rewritten))
+    compile_unit("games/halo/tags/validation/tag_validate.c", harness, str(HARNESS))
     objects.append(harness)
     binary = directory / f"map_fuzz_{target}"
     link_target = [word for word in words if word.startswith("--target=")]
@@ -212,8 +214,8 @@ def ce_map(name=b"fuzz", sound=None, weapon_hud_statics=None, bsp_reference_unus
     tags += name + b"\0"
     bsp_name = len(tags)
     tags += b"fuzz_bsp\0" + bytes((-(len(tags) + 9)) % 4)
+    sound_name = len(tags)
     if sound:
-        sound_name = len(tags)
         tags += b"fuzz_sound\0" + bytes((-(len(tags) + 11)) % 4)
     scenario = len(tags)
     tags += bytes(0x5B0)
@@ -329,7 +331,7 @@ def ce_map_of_tags(extra):
     syntax = len(tags)
     tags += bytes(0x38)
     datas = []
-    for group, size in extra:
+    for _, size in extra:
         datas.append(len(tags))
         tags += bytes(size + (-size) % 16)
     tags += bytes((-len(tags)) % 16)
@@ -340,7 +342,7 @@ def ce_map_of_tags(extra):
     struct.pack_into("<IIIIIIIII4s", tags, 0, base + instances, 0xE1740000, 0, tag_count, 0, model_offset, 0, 0, 0,
                      b"sgat")
     for index, (group, address) in enumerate([(b"scnr", base + scenario), (b"sbsp", 0)] +
-                                             [(group, base + data) for (group, _), data in zip(extra, datas)]):
+                                             [(group, base + data) for (group, _), data in zip(extra, datas, strict=True)]):
         struct.pack_into("<4s4s4sIIIII", tags, instances + 0x20 * index, group[::-1], b"\xff\xff\xff\xff",
                          b"\xff\xff\xff\xff", ((0xE174 + index) << 16) | index, base + names, address, 0, 0)
     # (the structure BSP's own name)
@@ -875,7 +877,7 @@ int main(void)
     static byte bytes[64];
     struct ce_model_data data = { 0 };
     /* (offset, size, and where the bytes are: -1 for refused) */
-    long checks[][3] = {
+    int32_t checks[][3] = {
         { 0, 64, 0 }, { 60, 4, 60 }, { 64, 0, 64 },
         { 60, 5, -1 }, { 65, 0, -1 }, { 8, 0xFFFFFFFC, -1 }, { 0xFFFFFFF0, 0x20, -1 },
     };
@@ -885,7 +887,7 @@ int main(void)
     data.size = sizeof(bytes);
     for (index = 0; index < (int)(sizeof(checks) / sizeof(checks[0])); index++)
     {
-        byte const *at = ce_model_data_at(&data, (unsigned long)checks[index][0], (unsigned long)checks[index][1]);
+        byte const *at = ce_model_data_at(&data, (uint32_t)checks[index][0], (uint32_t)checks[index][1]);
 
         if ((at ? at - bytes : -1) != checks[index][2])
             return 1 + index;
@@ -904,10 +906,7 @@ def test_model_data_reads_stay_within_it(tmp_path):
     _, target = object_command(BUILD, source)
     written = tmp_path / "model_data_test.c"
     written.write_text(MODEL_DATA_TEST)
-    rewritten = tmp_path / "model_data_test_lp64.c"
-    subprocess.run([sys.executable, str(ROOT / "tools" / "lp64_rewrite.py"), "--output", str(rewritten),
-                    str(written)], cwd=ROOT, check=True)
-    command = compile_command(BUILD, source, tmp_path / "model_data_test.o", {"source": str(rewritten)})
+    command = compile_command(BUILD, source, tmp_path / "model_data_test.o", {"source": str(written)})
     if Path(command[0]).name in ("ccache", "sccache"):
         command = command[1:]
     subprocess.run(command, cwd=ROOT, check=True)
@@ -1310,12 +1309,12 @@ def xbox_map_of_tags(extra):
     root = len(tags)
     tags += bytes(0x5B0 + 0x200)
     datas = []
-    for group, size in extra:
+    for _, size in extra:
         datas.append(len(tags))
         tags += bytes(size + (-size) % 16)
     struct.pack_into("<IIIiiIiI4s", tags, 0, base + 0x24, 0xE1740000, 0, count, 0, 0, 0, 0, b"sgat")
     for index, (group, address) in enumerate([(b"scnr", root)] + [(group, data) for (group, _), data in
-                                                                     zip(extra, datas)]):
+                                                                     zip(extra, datas, strict=True)]):
         struct.pack_into("<4s4s4sIIIII", tags, 0x24 + 0x20 * index, group[::-1], b"\xff\xff\xff\xff",
                          b"\xff\xff\xff\xff", ((0xE174 + index) << 16) | index, base + name, base + address, 0, 0)
     return tags, base, datas
@@ -1591,7 +1590,7 @@ def test_extended_chicago_with_only_two_stage_maps(built, tmp_path):
         result = run(binaries["ce"], [path], environment={"MAP_FUZZ_VERBOSE": "1"})
         assert result.returncode == 0, result.stderr[-4000:]
         assert "1 extended chicago shaders made chicago ones" in result.stderr, result.stderr[-4000:]
-        assert ("%d extended chicago shaders with no four-stage maps drawn with their two-stage maps" % given) in \
+        assert f"{given} extended chicago shaders with no four-stage maps drawn with their two-stage maps" in \
             result.stderr, result.stderr[-4000:]
         assert "the map loaded" in result.stderr, result.stderr[-4000:]
 

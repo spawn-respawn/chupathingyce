@@ -21,15 +21,15 @@
  * projected world-muzzle origin (c20's weapon format reference). */
 #define MCC_TRIGGER_ORIGINAL_PROJECTILE_RAY 0x4000UL
 
-boolean mcc_projectile_ray(long weapon_index, long owner, short trigger_index, boolean firing,
-    real_point3d *origin, real_vector3d *forward, real *velocity, long *target_index)
+boolean mcc_projectile_ray(int32_t weapon_index, int32_t owner, short trigger_index, boolean firing,
+    real_point3d *origin, real_vector3d *forward, real *velocity, int32_t *target_index)
 {
     struct weapon_datum *weapon;
     struct weapon_definition *definition;
     struct weapon_trigger_definition *trigger;
     struct unit_datum *unit;
     struct player_datum *player;
-    long target;
+    int32_t target;
     real_point3d camera, spawn, aim_point, assisted_point;
     real_vector3d aim, shot, right, up, ray, assisted_direction, motion;
     struct collision_result collision;

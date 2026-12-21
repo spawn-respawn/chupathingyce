@@ -105,15 +105,15 @@ struct shader_environment_reflection_properties
 	word flags;
 	short type;
 	real lightmap_brightness_scale;
-	long unused1[7];
+	int32_t unused1[7];
 	real view_perpendicular_brightness;
 	real view_parallel_brightness;
-	long unused2[4];
+	int32_t unused2[4];
 	real mirror_index_of_refraction;
 	real mirror_depth;
-	long unused3[4];
+	int32_t unused3[4];
 	struct tag_reference cube_map;
-	long unused4[4];
+	int32_t unused4[4];
 };
 
 enum
@@ -127,12 +127,12 @@ struct shader_environment_specular_properties
 {
 	word flags;
 	short type;
-	long unused04[4];
+	int32_t unused04[4];
 	real brightness;
-	long unused18[5];
+	int32_t unused18[5];
 	real_rgb_color view_perpendicular_color;
 	real_rgb_color view_parallel_color;
-	long unused44[4];
+	int32_t unused44[4];
 };
 
 struct shader_environment_properties
@@ -141,7 +141,7 @@ struct shader_environment_properties
 	short type;
 	real lens_flare_spacing;
 	struct tag_reference lens_flare;
-	long unused[11];
+	int32_t unused[11];
 	struct shader_environment_diffuse_properties diffuse;
 	struct shader_environment_self_illumination_properties self_illumination;
 	byte reserved23C[0x18];

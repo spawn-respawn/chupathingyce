@@ -25,8 +25,8 @@ struct widget_datum
 {
 	struct datum_header header;
 	short type;
-	long type_datum_index;
-	long next_widget_index;
+	int32_t type_datum_index;
+	int32_t next_widget_index;
 };
 
 typedef char widget_datum_size_assert[
@@ -50,15 +50,15 @@ void widgets_dispose_from_old_map(
 void widgets_dispose(
 	void);
 short tag_group_to_widget_type(
-	unsigned long group_tag);
+	uint32_t group_tag);
 void widgets_new(
-	long object_index);
+	int32_t object_index);
 void widgets_delete(
-	long object_index);
+	int32_t object_index);
 boolean widgets_need_lighting(
-	long widget_index);
+	int32_t widget_index);
 void widgets_render(
-	long object_index,
+	int32_t object_index,
 	struct render_lighting const *lighting,
 	struct render_animation const *animation);
 void widgets_update(

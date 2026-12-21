@@ -31,12 +31,12 @@ void decals_initialize_for_new_map(
 void decals_unlock(
 	boolean permanent);
 void decal_delete(
-	long decal_index);
-long decal_get_first_decal_index(
+	int32_t decal_index);
+int32_t decal_get_first_decal_index(
 	short cluster_index,
 	short layer);
 void decal_new_from_media_collision(
-	long decal_definition_index,
+	int32_t decal_definition_index,
 	struct collision_result const *collision,
 	real_vector3d const *velocity,
 	real radius_modifier,
@@ -46,7 +46,7 @@ void decal_new_from_media_collision(
 void render_debug_decals(
 	void);
 void decal_new_from_collision(
-	long decal_definition_index,
+	int32_t decal_definition_index,
 	struct collision_result const *collision,
 	real_vector3d const *velocity,
 	real radius_modifier,
@@ -54,7 +54,7 @@ void decal_new_from_collision(
 	short forced_sequence_index,
 	struct decal_editor_geometry *editor_geometry);
 void decal_new(
-	long decal_definition_index,
+	int32_t decal_definition_index,
 	real_point3d const *origin,
 	real_vector3d const *velocity,
 	real radius_modifier,

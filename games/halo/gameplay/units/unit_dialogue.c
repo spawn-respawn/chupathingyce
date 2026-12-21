@@ -95,7 +95,7 @@ symbols in this file:
 #include "unit_definitions.h"
 
 /* port: the AI's speech goes to the clients' copies (port/linux/game/network_actors.c) */
-void network_actors_note_speech(long unit_index, long sound_definition_index);
+void network_actors_note_speech(int32_t unit_index, int32_t sound_definition_index);
 
 /* ---------- constants */
 
@@ -156,20 +156,20 @@ struct dialogue_definition
 {
 	short vocalization_enum_version;
 	word pad;
-	long unused[3];
+	int32_t unused[3];
 	struct tag_reference vocalizations[NUMBER_OF_DIALOGUE_VOCALIZATION_TYPES];
 	struct tag_reference unused_vocalizations[47];
 };
 
 /* ---------- prototypes */
 
-static long unit_find_dialogue_variant(
+static int32_t unit_find_dialogue_variant(
 	struct unit_definition *definition,
 	short variant_number);
 static void unit_dialogue_setup(
-	long unit_index);
+	int32_t unit_index);
 static void unit_lose_speech(
-	long unit_index,
+	int32_t unit_index,
 	short play_type,
 	struct unit_speech_item const *speech_item);
 
@@ -222,23 +222,23 @@ real const global_speech_queue_times[NUMBER_OF_UNIT_SPEECH_PRIORITIES] =
 	3.0f,
 };
 
-static long sequential_counter;
+static int32_t sequential_counter;
 
 /* ---------- public code */
 
 short unit_test_speech(
-	long unit_index,
+	int32_t unit_index,
 	short priority,
 	boolean allow_recursive_lookup,
 	boolean allow_queue,
-	long *unit_last_speech_time,
+	int32_t *unit_last_speech_time,
 	short *vocalization_type_reference,
-	long *sound_definition_index_reference)
+	int32_t *sound_definition_index_reference)
 {
 	struct unit_datum *unit = unit_get(unit_index);
 	short vocalization_type;
 	short result;
-	long sound_definition_index;
+	int32_t sound_definition_index;
 	boolean can_queue;
 	real queue_time;
 
@@ -309,7 +309,7 @@ short unit_test_speech(
 		{
 			short queued_priority = unit->unit.speech.queued.priority;
 			short highest_priority = MAX(current_priority, queued_priority);
-			long priority_index = priority;
+			int32_t priority_index = priority;
 
 			switch (priority_index)
 			{
@@ -394,13 +394,13 @@ short unit_test_speech(
 }
 
 boolean unit_is_speaking(
-	long unit_index)
+	int32_t unit_index)
 {
 	return unit_get(unit_index)->unit.speech.current.priority > 0;
 }
 
 void unit_dialogue_determine_variant(
-	long unit_index)
+	int32_t unit_index)
 {
 	struct unit_datum *unit = unit_get(unit_index);
 	struct unit_definition *definition = unit_definition_get(unit->definition_index);
@@ -471,9 +471,9 @@ short unit_get_speech_priority_by_name(
 }
 
 char const *unit_describe_speech(
-	long unit_index,
+	int32_t unit_index,
 	boolean abbreviated,
-	long buffer_size,
+	int32_t buffer_size,
 	char *buffer)
 {
 	struct unit_datum *unit = unit_get(unit_index);
@@ -557,7 +557,7 @@ char const *unit_describe_speech(
 }
 
 static void unit_lose_speech(
-	long unit_index,
+	int32_t unit_index,
 	short play_type,
 	struct unit_speech_item const *speech_item)
 {
@@ -605,7 +605,7 @@ static void unit_lose_speech(
 }
 
 void unit_speak(
-	long unit_index,
+	int32_t unit_index,
 	short play_type,
 	struct unit_speech_item const *speech_item)
 {
@@ -662,7 +662,7 @@ void unit_speak(
 			struct sound_definition *sound_definition =
 				sound_definition_get(unit->unit.speech.current.sound_definition_index);
 			unit->unit.speech.sound_timer = (short)(
-				(long)(sound_definition->longest_permutation_length * TICKS_PER_SECOND) / 1000);
+				(int32_t)(sound_definition->longest_permutation_length * TICKS_PER_SECOND) / 1000);
 		}
 		else
 		{
@@ -686,14 +686,14 @@ void unit_speak(
 }
 
 void unit_notify_impulse_sound(
-	long unit_index,
-	long sound_definition_index,
-	long impulse_sound_index)
+	int32_t unit_index,
+	int32_t sound_definition_index,
+	int32_t impulse_sound_index)
 {
 	struct unit_datum *unit = unit_get(unit_index);
 	struct unit_speech_item speech_item;
 	short vocalization_type = NONE;
-	long test_sound_definition_index = sound_definition_index;
+	int32_t test_sound_definition_index = sound_definition_index;
 	short play_type = unit_test_speech(
 		unit_index,
 		_unit_speech_scripted,
@@ -733,7 +733,7 @@ void unit_notify_impulse_sound(
 }
 
 boolean unit_make_damage_sound(
-	long unit_index,
+	int32_t unit_index,
 	struct damage_data *damage_data,
 	boolean died,
 	boolean died_instantly,
@@ -763,7 +763,7 @@ boolean unit_make_damage_sound(
 
 		if (died)
 		{
-			long actor_index = unit->unit.swarm_actor_index != NONE ?
+			int32_t actor_index = unit->unit.swarm_actor_index != NONE ?
 				unit->unit.swarm_actor_index :
 				unit->unit.actor_index;
 			boolean severe = FALSE;
@@ -842,7 +842,7 @@ boolean unit_make_damage_sound(
 
 		if (vocalization_type != NONE)
 		{
-			long sound_definition_index = NONE;
+			int32_t sound_definition_index = NONE;
 			short priority = died ?
 				_unit_speech_death :
 				(involuntary_vocalization ? _unit_speech_involuntary : _unit_speech_pain);
@@ -895,7 +895,7 @@ boolean unit_make_damage_sound(
 }
 
 boolean unit_scream(
-	long unit_index,
+	int32_t unit_index,
 	short scream_type)
 {
 	struct unit_datum *unit = unit_get(unit_index);
@@ -941,7 +941,7 @@ boolean unit_scream(
 	{
 		struct dialogue_definition *dialogue_definition =
 			dialogue_definition_get(unit->unit.dialogue_index);
-		long sound_definition_index =
+		int32_t sound_definition_index =
 			dialogue_definition->vocalizations[vocalization_type].index;
 
 		if (sound_definition_index != NONE)
@@ -975,7 +975,7 @@ boolean unit_scream(
 }
 
 void unit_dialogue_update(
-	long unit_index)
+	int32_t unit_index)
 {
 	struct unit_datum *unit = unit_get(unit_index);
 
@@ -1128,12 +1128,12 @@ void unit_dialogue_update(
 
 /* ---------- private code */
 
-static long unit_find_dialogue_variant(
+static int32_t unit_find_dialogue_variant(
 	struct unit_definition *definition,
 	short variant_number)
 {
 	short variant_indices[16];
-	long dialogue_index = NONE;
+	int32_t dialogue_index = NONE;
 	short variant_count = 0;
 	short variant_index;
 
@@ -1187,12 +1187,12 @@ static long unit_find_dialogue_variant(
 }
 
 static void unit_dialogue_setup(
-	long unit_index)
+	int32_t unit_index)
 {
 	struct unit_datum *unit = unit_get(unit_index);
 	struct unit_definition *definition = unit_definition_get(unit->definition_index);
 	short variant_number = unit->object.variant_number;
-	long dialogue_index = NONE;
+	int32_t dialogue_index = NONE;
 
 	if (variant_number > 0)
 		dialogue_index = unit_find_dialogue_variant(definition, variant_number);

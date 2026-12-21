@@ -77,9 +77,9 @@ struct random_math_globals
 	real_vector3d *random_direction_table;
 	short random_direction_table_size;
 	short pad;
-	long global_random_seed_lock;
-	unsigned long global_random_seed;
-	unsigned long global_local_random_seed;
+	int32_t global_random_seed_lock;
+	uint32_t global_random_seed;
+	uint32_t global_local_random_seed;
 };
 
 /* ---------- prototypes */
@@ -122,13 +122,13 @@ unlock_global_random_seed(
 	return;
 }
 
-unsigned long get_random_seed(
+uint32_t get_random_seed(
 	void)
 {
 	return random_math_globals.global_random_seed;
 }
 
-unsigned long *get_global_random_seed_address(
+uint32_t *get_global_random_seed_address(
 	void)
 {
 	match_dassert(
@@ -139,7 +139,7 @@ unsigned long *get_global_random_seed_address(
 	return &random_math_globals.global_random_seed;
 }
 
-unsigned long *get_global_local_random_seed_address(
+uint32_t *get_global_local_random_seed_address(
 	void)
 {
 	return &random_math_globals.global_local_random_seed;
@@ -152,7 +152,7 @@ random_seed_debug_log(
 	return;
 }
 
-unsigned long get_number_suitable_for_initializing_random_seed(
+uint32_t get_number_suitable_for_initializing_random_seed(
 	void)
 {
 	return system_seconds()^system_milliseconds()^rand();
@@ -192,7 +192,7 @@ random_math_dispose(
 }
 
 unsigned short seed_random(
-	unsigned long *seed)
+	uint32_t *seed)
 {
 	uint32_t state = (uint32_t)*seed;
 	uint16_t sample = chupa_lcg32_next_u16(&state);
@@ -201,21 +201,21 @@ unsigned short seed_random(
 }
 
 short seed_random_range(
-	unsigned long *seed,
+	uint32_t *seed,
 	short lower_bound,
 	short upper_bound)
 {
-	return lower_bound+((unsigned long)(upper_bound-lower_bound)*seed_random(seed)>>16);
+	return lower_bound+((uint32_t)(upper_bound-lower_bound)*seed_random(seed)>>16);
 }
 
 real real_seed_random(
-	unsigned long *seed)
+	uint32_t *seed)
 {
 	return (real)seed_random(seed)/65535.0f;
 }
 
 real real_seed_random_range(
-	unsigned long *seed,
+	uint32_t *seed,
 	real lower_bound,
 	real upper_bound)
 {
@@ -224,7 +224,7 @@ real real_seed_random_range(
 }
 
 real_vector3d *seed_random_direction3d(
-	unsigned long *seed,
+	uint32_t *seed,
 	real_vector3d *direction)
 {
 	return direction3d_from_table(
@@ -234,7 +234,7 @@ real_vector3d *seed_random_direction3d(
 
 void
 seed_random_orientation(
-	unsigned long *seed,
+	uint32_t *seed,
 	real_vector3d *facing,
 	real_vector3d *up)
 {
@@ -260,7 +260,7 @@ seed_random_orientation(
 
 real_vector3d *
 seed_random_vector_in_cone3d(
-	unsigned long *seed,
+	uint32_t *seed,
 	real_vector3d const *axis,
 	real inner_cone_angle,
 	real outer_cone_angle,

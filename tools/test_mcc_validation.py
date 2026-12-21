@@ -21,6 +21,7 @@ def test_menu_validation_cache(tmp_path):
 #include "mcc_precache.h"
 #include "mcc_cache_format.h"
 #include "mcc_errors.h"
+#include <stdint.h>
 #include <stdio.h>
 #include <string.h>
 #include <assert.h>
@@ -117,16 +118,16 @@ def test_incremental_cache_cancellation_and_changed_files(tmp_path, threaded):
 #define WAIT_OBJECT_0 0
 #define INFINITE (~0u)
 static int worker_enabled,worker_quit,worker_done,worker_hold,event_handle,thread_handle;
-static unsigned long (__stdcall *worker_function)(void *);
+static uint32_t (__stdcall *worker_function)(void *);
 static void *CreateEventA(void *a,int b,int c,void *d) {
     (void)a;(void)b;(void)c;(void)d;worker_quit=0;return &event_handle;
 }
-static void *CreateThread(void *a,unsigned long b,unsigned long (__stdcall *fn)(void *),void *d,int e,void *f) {
+static void *CreateThread(void *a,uint32_t b,uint32_t (__stdcall *fn)(void *),void *d,int e,void *f) {
     (void)a;(void)b;(void)d;(void)e;(void)f;worker_function=fn;worker_done=0;
     return worker_enabled ? &thread_handle : NULL;
 }
 static int SetEvent(void *h) {assert(h==&event_handle);worker_quit=1;return 1;}
-static unsigned long WaitForSingleObject(void *h,unsigned long timeout) {
+static uint32_t WaitForSingleObject(void *h,uint32_t timeout) {
     (void)timeout;
     if(h==&event_handle)return worker_quit ? WAIT_OBJECT_0 : 258;
     assert(h==&thread_handle);

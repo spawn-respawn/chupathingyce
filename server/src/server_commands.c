@@ -137,12 +137,12 @@ enum
 word network_game_server_get_state(struct network_game_server *server, short *state_data);
 struct network_game *network_game_server_get_game(struct network_game_server *server);
 /* (network_distributed.c's: the host's bans, bans.txt) */
-long distributed_player_ping(short player_index);
-void network_distributed_ban_until(long machine_index, unsigned long address, char const *names, char const *reason,
-	unsigned long until);
-boolean network_distributed_ban_entry(long index, char *when, long when_size, char *hardware_id, long hardware_id_size,
-	char *players, long players_size, char *reason, long reason_size, unsigned long *until);
-boolean network_distributed_unban(long index);
+int32_t distributed_player_ping(short player_index);
+void network_distributed_ban_until(int32_t machine_index, uint32_t address, char const *names, char const *reason,
+	uint32_t until);
+boolean network_distributed_ban_entry(int32_t index, char *when, int32_t when_size, char *hardware_id, int32_t hardware_id_size,
+	char *players, int32_t players_size, char *reason, int32_t reason_size, uint32_t *until);
+boolean network_distributed_unban(int32_t index);
 /* (the host's rules': port/linux/game/host_rules.h) */
 void host_rules_set_joins_locked(boolean locked);
 boolean host_rules_joins_locked(void);
@@ -151,16 +151,16 @@ boolean host_rules_host_late_join_hold(void);
 /* (network_distributed.c's: an account's ban, docs/delta/control.md "Shared ban
 lists") */
 boolean network_distributed_ban_account(char const *account, char const *handle, char const *reason,
-	unsigned long until);
+	uint32_t until);
 /* (network_distributed.c's: bans.txt's name rules, and its comments) */
-boolean network_distributed_name_banned(unsigned int const *name, int count, char *rule, long rule_size);
+boolean network_distributed_name_banned(unsigned int const *name, int count, char *rule, int32_t rule_size);
 boolean network_distributed_ban_comment(char const *text);
 #ifdef HALO_GAME_BROWSER
 /* (delta_peer_game.c's: MOD_STATE told again, the lock in it) */
 void delta_peer_game_moderation_roles_changed(void);
 #endif
 /* (team changes': port/linux/game/team_change.h) */
-int team_change_move(long list_index, short team, char *text, int size);
+int team_change_move(int32_t list_index, short team, char *text, int size);
 /* (the version: server_platform.c's, updater.c's in the game) */
 const char *updater_version(void);
 #ifdef HALO_SERVER
@@ -168,7 +168,7 @@ const char *updater_version(void);
 int server_platform_reach(char *text, int size, int json);
 #endif
 char const *cache_files_map_directory(void);
-boolean cache_files_map_host_refused(char const *map_name, char *message, long size);
+boolean cache_files_map_host_refused(char const *map_name, char *message, int32_t size);
 
 /* ---------- structures */
 
@@ -189,14 +189,14 @@ struct server_command
 struct server_player
 {
 	/* its number in sv_players (from 1: its slot in the game) */
-	long number;
+	int32_t number;
 	char name[NETWORK_GAME_SERVER_NAME_TEXT_SIZE];
-	long machine_index;
-	long controller_index;
-	long team_index;
+	int32_t machine_index;
+	int32_t controller_index;
+	int32_t team_index;
 	boolean scored;
-	long score;
-	long ping;
+	int32_t score;
+	int32_t ping;
 };
 
 /* ---------- prototypes */
@@ -445,15 +445,15 @@ last looked at, and a kick waiting for a player who was warned */
 static struct
 {
 	boolean loaded;
-	unsigned long check_time;
+	uint32_t check_time;
 	struct
 	{
 		boolean checked;
-		long machine_index;
+		int32_t machine_index;
 		unsigned int name[32];
-		long name_length;
+		int32_t name_length;
 		/* a kick waiting: when (system_milliseconds), 0 none */
-		unsigned long kick_time;
+		uint32_t kick_time;
 	} slots[HALO_PORT_MAXIMUM_NETWORK_PLAYERS];
 } server_names_globals;
 
@@ -461,13 +461,13 @@ static struct
 looked at, and a ban that could not drop its machine yet (tried again) */
 static struct
 {
-	unsigned long check_time;
+	uint32_t check_time;
 	struct
 	{
 		boolean checked;
-		long machine_index;
+		int32_t machine_index;
 		unsigned int name[32];
-		long name_length;
+		int32_t name_length;
 		boolean ban_waiting;
 	} slots[HALO_PORT_MAXIMUM_NETWORK_PLAYERS];
 } server_name_bans_globals;
@@ -476,8 +476,8 @@ static struct
 {
 	boolean started;
 	boolean startup_run;
-	long startup_count;
-	unsigned long link_status_time;
+	int32_t startup_count;
+	uint32_t link_status_time;
 	char startup[MAXIMUM_STARTUP_COMMANDS][COMMAND_LINE_MAXIMUM_LENGTH + 1];
 } server_commands_globals;
 
@@ -528,15 +528,15 @@ static boolean game_has_teams(
 
 /* the players of the server's game (other machines' only: the server has
 none of its own), at most maximum_count; how many */
-static long get_players(
+static int32_t get_players(
 	struct server_player *players,
-	long maximum_count)
+	int32_t maximum_count)
 {
 	struct network_game_server *server = global_network_game_server_get();
 	struct network_game *game = server ? network_game_server_get_game(server) : NULL;
 	boolean in_game;
-	long count = 0;
-	long index;
+	int32_t count = 0;
+	int32_t index;
 
 	if (!game)
 		return 0;
@@ -545,14 +545,14 @@ static long get_players(
 	{
 		struct network_player *network_player = &game->players[index];
 		struct server_player *player = &players[count];
-		long character;
+		int32_t character;
 
 		if (!network_player_is_valid(network_player))
 			continue;
 		csmemset(player, 0, sizeof(*player));
 		player->number = index + 1;
-		for (character = 0; character < (long)NUMBEROF(network_player->name) && network_player->name[character] &&
-			character < (long)sizeof(player->name) - 1; character++)
+		for (character = 0; character < (int32_t)NUMBEROF(network_player->name) && network_player->name[character] &&
+			character < (int32_t)sizeof(player->name) - 1; character++)
 		{
 			player->name[character] = player_name_character_ascii(network_player->name[character]);
 		}
@@ -591,17 +591,17 @@ static long get_players(
 	return count;
 }
 
-long server_commands_player_rows(
+int32_t server_commands_player_rows(
 	char *names,
-	long name_size,
-	long *scores,
-	long *pings,
-	long *teams,
-	long maximum)
+	int32_t name_size,
+	int32_t *scores,
+	int32_t *pings,
+	int32_t *teams,
+	int32_t maximum)
 {
 	static struct server_player players[HALO_PORT_MAXIMUM_NETWORK_PLAYERS];
-	long count = get_players(players, maximum < (long)NUMBEROF(players) ? maximum : (long)NUMBEROF(players));
-	long index;
+	int32_t count = get_players(players, maximum < (int32_t)NUMBEROF(players) ? maximum : (int32_t)NUMBEROF(players));
+	int32_t index;
 
 	for (index = 0; index < count; index++)
 	{
@@ -622,11 +622,11 @@ static boolean find_player(
 	struct command_output *output)
 {
 	static struct server_player players[HALO_PORT_MAXIMUM_NETWORK_PLAYERS];
-	long count = get_players(players, NUMBEROF(players));
-	long number;
-	long index;
-	long whole_count = 0, whole_index = NONE;
-	long begins_count = 0, begins_index = NONE;
+	int32_t count = get_players(players, NUMBEROF(players));
+	int32_t number;
+	int32_t index;
+	int32_t whole_count = 0, whole_index = NONE;
+	int32_t begins_count = 0, begins_index = NONE;
 
 	if (command_line_integer(text, 1, HALO_PORT_MAXIMUM_NETWORK_PLAYERS, &number))
 	{
@@ -638,7 +638,7 @@ static boolean find_player(
 				return TRUE;
 			}
 		}
-		command_output_printf(output, "no player is number %ld (sv_players)\n", number);
+		command_output_printf(output, "no player is number %d (sv_players)\n", number);
 		return FALSE;
 	}
 	for (index = 0; index < count; index++)
@@ -663,7 +663,7 @@ static boolean find_player(
 	}
 	if (whole_count > 1)
 	{
-		command_output_printf(output, "%ld players are named \"%s\": give their number (sv_players)\n", whole_count, text);
+		command_output_printf(output, "%d players are named \"%s\": give their number (sv_players)\n", whole_count, text);
 		return FALSE;
 	}
 	if (begins_count == 1)
@@ -673,7 +673,7 @@ static boolean find_player(
 	}
 	if (begins_count > 1)
 	{
-		command_output_printf(output, "%ld players' names begin with \"%s\": give more of it, or their number\n",
+		command_output_printf(output, "%d players' names begin with \"%s\": give more of it, or their number\n",
 			begins_count, text);
 		return FALSE;
 	}
@@ -683,14 +683,14 @@ static boolean find_player(
 
 /* a machine's first player: their number in sv_players (and their name,
 name may be NULL), or 0 if it has none */
-long server_commands_machine_player(
-	long machine_index,
+int32_t server_commands_machine_player(
+	int32_t machine_index,
 	char *name,
-	long name_size)
+	int32_t name_size)
 {
 	static struct server_player players[HALO_PORT_MAXIMUM_NETWORK_PLAYERS];
-	long count = get_players(players, NUMBEROF(players));
-	long index;
+	int32_t count = get_players(players, NUMBEROF(players));
+	int32_t index;
 
 	for (index = 0; index < count; index++)
 	{
@@ -704,12 +704,12 @@ long server_commands_machine_player(
 }
 
 /* the machine of the player numbered so in sv_players, or -1 */
-long server_commands_player_machine(
-	long number)
+int32_t server_commands_player_machine(
+	int32_t number)
 {
 	static struct server_player players[HALO_PORT_MAXIMUM_NETWORK_PLAYERS];
-	long count = get_players(players, NUMBEROF(players));
-	long index;
+	int32_t count = get_players(players, NUMBEROF(players));
+	int32_t index;
 
 	for (index = 0; index < count; index++)
 	{
@@ -721,14 +721,14 @@ long server_commands_player_machine(
 
 /* the names of every player of a machine, "a, b" */
 static void machine_names(
-	long machine_index,
+	int32_t machine_index,
 	char *names,
-	long size)
+	int32_t size)
 {
 	static struct server_player players[HALO_PORT_MAXIMUM_NETWORK_PLAYERS];
-	long count = get_players(players, NUMBEROF(players));
-	long index;
-	long length = 0;
+	int32_t count = get_players(players, NUMBEROF(players));
+	int32_t index;
+	int32_t length = 0;
 
 	if (size > 0)
 		names[0] = 0;
@@ -870,7 +870,7 @@ static void print_status(
 	struct dedicated_status status;
 	struct network_game_server *server = global_network_game_server_get();
 	struct network_game *game = server ? network_game_server_get_game(server) : NULL;
-	long players = game ? game->player_count : 0;
+	int32_t players = game ? game->player_count : 0;
 	char uptime[32], following[64];
 
 	dedicated_server_get_status(&status);
@@ -898,8 +898,8 @@ static void print_status(
 			command_output_printf(output, "null, \"next_game_type\": null");
 		command_output_printf(output, ", \"playlist\": ");
 		command_output_json_string(output, status.playlist);
-		command_output_printf(output, ", \"entry\": %ld, \"entries\": %ld, \"players\": %ld, \"maximum_players\": %ld, "
-			"\"minimum_players\": %ld, \"public\": %s, \"idle_limit_minutes\": %ld, \"uptime_seconds\": %lu",
+		command_output_printf(output, ", \"entry\": %d, \"entries\": %d, \"players\": %d, \"maximum_players\": %d, "
+			"\"minimum_players\": %d, \"public\": %s, \"idle_limit_minutes\": %d, \"uptime_seconds\": %u",
 			status.entry + 1, status.entry_count, players, status.maximum_players, status.minimum_players,
 			status.public_game ? "true" : "false", status.idle_limit, status.uptime_seconds);
 		/* (additive: joins locked, late joiners waiting, open reports) */
@@ -926,7 +926,7 @@ static void print_status(
 		command_output_printf(output, "}");
 		return;
 	}
-	command_line_duration_text((long)status.uptime_seconds, uptime, sizeof(uptime));
+	command_line_duration_text((int32_t)status.uptime_seconds, uptime, sizeof(uptime));
 	command_output_printf(output, "name: %s\n", status.name);
 	delta_legacy_following(following, (int)sizeof(following));
 	command_output_printf(output, "version: %s (network version %d; %s)\n", updater_version(), delta_legacy_announce(),
@@ -937,9 +937,9 @@ static void print_status(
 	if (status.next_map[0])
 		command_output_printf(output, "next: %s, %s (chosen by a command)\n", map_display_name(status.next_map),
 			status.next_variant);
-	command_output_printf(output, "playlist: %s, entry %ld of %ld\n", status.playlist, status.entry + 1,
+	command_output_printf(output, "playlist: %s, entry %d of %d\n", status.playlist, status.entry + 1,
 		status.entry_count);
-	command_output_printf(output, "players: %ld of %ld (a game starts with %ld)\n", players, status.maximum_players,
+	command_output_printf(output, "players: %d of %d (a game starts with %d)\n", players, status.maximum_players,
 		status.minimum_players);
 	command_output_printf(output, "public: %s\n", status.public_game ? "yes (in the Server Browser)" : "no");
 	if (host_rules_joins_locked())
@@ -968,10 +968,10 @@ static boolean command_help(
 	boolean json,
 	struct command_output *output)
 {
-	long index;
+	int32_t index;
 
 	(void)json;
-	for (index = 0; index < (long)NUMBEROF(server_commands); index++)
+	for (index = 0; index < (int32_t)NUMBEROF(server_commands); index++)
 	{
 		if (line->count == 2 && strcmp(server_commands[index].name, line->words[1]))
 			continue;
@@ -1006,8 +1006,8 @@ static boolean command_players(
 	struct network_game_server *server = global_network_game_server_get();
 	struct network_game *game = server ? network_game_server_get_game(server) : NULL;
 	boolean teams = game_has_teams(game);
-	long count = get_players(players, NUMBEROF(players));
-	long index;
+	int32_t count = get_players(players, NUMBEROF(players));
+	int32_t index;
 
 	(void)line;
 	if (json)
@@ -1049,19 +1049,19 @@ static boolean command_players(
 
 		if (json)
 		{
-			command_output_printf(output, "%s{\"number\": %ld, \"name\": ", index ? ", " : "", player->number);
+			command_output_printf(output, "%s{\"number\": %d, \"name\": ", index ? ", " : "", player->number);
 			command_output_json_string(output, player->name);
-			command_output_printf(output, ", \"machine\": %ld, \"team\": ", player->machine_index);
+			command_output_printf(output, ", \"machine\": %d, \"team\": ", player->machine_index);
 			if (team)
 				command_output_json_string(output, team);
 			else
 				command_output_printf(output, "null");
 			if (player->scored)
-				command_output_printf(output, ", \"score\": %ld", player->score);
+				command_output_printf(output, ", \"score\": %d", player->score);
 			else
 				command_output_printf(output, ", \"score\": null");
 			if (player->ping != NONE)
-				command_output_printf(output, ", \"ping\": %ld", player->ping);
+				command_output_printf(output, ", \"ping\": %d", player->ping);
 			else
 				command_output_printf(output, ", \"ping\": null");
 			command_output_printf(output, ", \"id\": ");
@@ -1102,11 +1102,11 @@ static boolean command_players(
 			char score[16], ping[16];
 
 			if (player->scored)
-				snprintf(score, sizeof(score), "%ld", player->score);
+				snprintf(score, sizeof(score), "%d", player->score);
 			else
 				snprintf(score, sizeof(score), "-");
 			if (player->ping != NONE)
-				snprintf(ping, sizeof(ping), "%ld", player->ping);
+				snprintf(ping, sizeof(ping), "%d", player->ping);
 			else
 				snprintf(ping, sizeof(ping), "-");
 			{
@@ -1114,7 +1114,7 @@ static boolean command_players(
 
 				snprintf(profile, sizeof(profile), "%s%s", verified ? "@" : "-", verified && handle[0] ? handle :
 					verified ? "(none)" : "");
-				command_output_printf(output, "%3ld  %-11s  %-4s  %5s  %5s  %-32s  %-21s  %s%s%s%s\n", player->number,
+				command_output_printf(output, "%3d  %-11s  %-4s  %5s  %5s  %-32s  %-21s  %s%s%s%s\n", player->number,
 					player->name, team ? team : "-", score, ping, hardware_id && hardware_id[0] ? hardware_id : "none",
 					profile, key_text[0] ? key_text : "-", role ? " (" : "", role ? server_role_name(role) : "",
 					role ? ")" : "");
@@ -1123,8 +1123,8 @@ static boolean command_players(
 	}
 	if (json)
 	{
-		command_output_printf(output, "], \"count\": %ld, \"maximum_players\": %ld}", count,
-			game ? (long)game->maximum_players : 0);
+		command_output_printf(output, "], \"count\": %d, \"maximum_players\": %d}", count,
+			game ? (int32_t)game->maximum_players : 0);
 	}
 	return TRUE;
 }
@@ -1140,8 +1140,8 @@ static boolean command_evidence(
 	static struct server_player players[HALO_PORT_MAXIMUM_NETWORK_PLAYERS];
 	struct server_player one;
 	struct server_player const *list = players;
-	long count;
-	long index;
+	int32_t count;
+	int32_t index;
 	int kind;
 
 	if (line->count == 2)
@@ -1174,30 +1174,30 @@ static boolean command_evidence(
 
 		if (json)
 		{
-			command_output_printf(output, "%s{\"number\": %ld, \"name\": ", index ? ", " : "", player->number);
+			command_output_printf(output, "%s{\"number\": %d, \"name\": ", index ? ", " : "", player->number);
 			command_output_json_string(output, player->name);
-			command_output_printf(output, ", \"machine\": %ld, \"total\": %lu, \"evidence\": {", player->machine_index,
+			command_output_printf(output, ", \"machine\": %d, \"total\": %u, \"evidence\": {", player->machine_index,
 				host_evidence_total(player->machine_index));
 			for (kind = 0; kind < NUMBER_OF_HOST_EVIDENCE_KINDS; kind++)
 			{
-				command_output_printf(output, "%s\"%s\": %lu", kind ? ", " : "", host_evidence_kind_name(kind),
+				command_output_printf(output, "%s\"%s\": %u", kind ? ", " : "", host_evidence_kind_name(kind),
 					host_evidence_count(player->machine_index, (enum host_evidence_kind)kind));
 			}
 			command_output_printf(output, "}}");
 		}
 		else
 		{
-			command_output_printf(output, "%3ld  %-11s", player->number, player->name);
+			command_output_printf(output, "%3d  %-11s", player->number, player->name);
 			for (kind = 0; kind < NUMBER_OF_HOST_EVIDENCE_KINDS; kind++)
 			{
-				command_output_printf(output, "  %*lu", (int)strlen(host_evidence_kind_name(kind)),
+				command_output_printf(output, "  %*u", (int)strlen(host_evidence_kind_name(kind)),
 					host_evidence_count(player->machine_index, (enum host_evidence_kind)kind));
 			}
 			command_output_printf(output, "\n");
 		}
 	}
 	if (json)
-		command_output_printf(output, "], \"count\": %ld}", count);
+		command_output_printf(output, "], \"count\": %d}", count);
 	else if (count)
 		command_output_printf(output, "(this game only; refusals happen on bad connections too: a pattern, not a "
 			"number, is the evidence)\n");
@@ -1249,8 +1249,8 @@ static boolean command_ban(
 	char names[96];
 	char reason[96];
 	char duration_text[32];
-	long duration = 0;
-	unsigned long until = 0;
+	int32_t duration = 0;
+	uint32_t until = 0;
 	char const *hardware_id;
 
 	(void)json;
@@ -1268,12 +1268,12 @@ static boolean command_ban(
 	snprintf(reason, sizeof(reason), "banned by %s%s%s%s%s", actor_display(), duration ? " for " : "",
 		duration ? duration_text : "", line->count == 4 ? ": " : "", line->count == 4 ? line->words[3] : "");
 	if (duration)
-		until = (unsigned long)time(NULL) + (unsigned long)duration;
+		until = (uint32_t)time(NULL) + (uint32_t)duration;
 #ifdef HALO_SERVER
 	/* (a Custom Edition player: banned by their address, which their next
 	join is checked against) */
 	{
-		unsigned long address = 0;
+		uint32_t address = 0;
 
 		if (server_ce_kick(player.machine_index, player.controller_index, &address))
 		{
@@ -1307,7 +1307,7 @@ static boolean command_unban(
 	boolean json,
 	struct command_output *output)
 {
-	long number;
+	int32_t number;
 
 	(void)json;
 #ifdef HALO_SERVER
@@ -1318,7 +1318,7 @@ static boolean command_unban(
 	{
 		struct server_shared_ban ban;
 		char prefix[2 * SERVER_BAN_ID_BYTES + 1];
-		long at;
+		int32_t at;
 
 		snprintf(prefix, sizeof(prefix), "%s", line->words[1] + 1);
 		for (at = 0; prefix[at]; at++)
@@ -1349,11 +1349,11 @@ static boolean command_unban(
 	}
 	if (!network_distributed_unban(number - 1))
 	{
-		command_output_printf(output, "no ban %ld to take out (sv_banlist)\n", number);
+		command_output_printf(output, "no ban %d to take out (sv_banlist)\n", number);
 		return FALSE;
 	}
-	platform_log("ban %ld taken out of bans.txt", number);
-	command_output_printf(output, "ban %ld taken out (the others' numbers have moved up)\n", number);
+	platform_log("ban %d taken out of bans.txt", number);
+	command_output_printf(output, "ban %d taken out (the others' numbers have moved up)\n", number);
 	return TRUE;
 }
 
@@ -1362,8 +1362,8 @@ static boolean command_banlist(
 	boolean json,
 	struct command_output *output)
 {
-	long index;
-	unsigned long now = (unsigned long)time(NULL);
+	int32_t index;
+	uint32_t now = (uint32_t)time(NULL);
 
 	(void)line;
 	if (json)
@@ -1371,7 +1371,7 @@ static boolean command_banlist(
 	for (index = 0; index < MAXIMUM_LISTED_BANS; index++)
 	{
 		char when[32], hardware_id[40], players[96], reason[96], left[32];
-		unsigned long until;
+		uint32_t until;
 
 		if (!network_distributed_ban_entry(index, when, sizeof(when), hardware_id, sizeof(hardware_id), players,
 			sizeof(players), reason, sizeof(reason), &until))
@@ -1380,7 +1380,7 @@ static boolean command_banlist(
 		}
 		if (json)
 		{
-			command_output_printf(output, "%s{\"number\": %ld, \"when\": ", index ? ", " : "", index + 1);
+			command_output_printf(output, "%s{\"number\": %d, \"when\": ", index ? ", " : "", index + 1);
 			command_output_json_string(output, when);
 			command_output_printf(output, ", \"id\": ");
 			if (hardware_id[0])
@@ -1394,7 +1394,7 @@ static boolean command_banlist(
 			if (!until)
 				command_output_printf(output, ", \"until\": null, \"seconds_left\": null}");
 			else
-				command_output_printf(output, ", \"until\": %lu, \"seconds_left\": %lu}", until,
+				command_output_printf(output, ", \"until\": %u, \"seconds_left\": %u}", until,
 					until > now ? until - now : 0UL);
 			continue;
 		}
@@ -1406,20 +1406,20 @@ static boolean command_banlist(
 		{
 			char duration[24];
 
-			command_line_duration_text((long)(until - now), duration, sizeof(duration));
+			command_line_duration_text((int32_t)(until - now), duration, sizeof(duration));
 			snprintf(left, sizeof(left), "%s left", duration);
 		}
-		command_output_printf(output, "%3ld  %-19s  %-32s  %-14s  %s  (%s)\n", index + 1, when[0] ? when : "-",
+		command_output_printf(output, "%3d  %-19s  %-32s  %-14s  %s  (%s)\n", index + 1, when[0] ? when : "-",
 			hardware_id, left, players[0] ? players : "-", reason[0] ? reason : "-");
 	}
 #ifdef HALO_SERVER
 	/* (the shared lists' entries: S1, S2, ...) */
 	{
-		long shared = server_bans_shared_count();
-		long entry;
+		int32_t shared = server_bans_shared_count();
+		int32_t entry;
 
 		if (json)
-			command_output_printf(output, "], \"count\": %ld, \"shared\": [", index);
+			command_output_printf(output, "], \"count\": %d, \"shared\": [", index);
 		else if (!index)
 			command_output_printf(output, "no bans in bans.txt\n");
 		for (entry = 0; entry < shared; entry++)
@@ -1432,13 +1432,13 @@ static boolean command_banlist(
 				break;
 			if (!ban.until)
 				snprintf(left, sizeof(left), "forever");
-			else if ((unsigned long)ban.until <= now)
+			else if ((uint32_t)ban.until <= now)
 				snprintf(left, sizeof(left), "over");
 			else
 			{
 				char duration[24];
 
-				command_line_duration_text((long)((unsigned long)ban.until - now), duration, sizeof(duration));
+				command_line_duration_text((int32_t)((uint32_t)ban.until - now), duration, sizeof(duration));
 				snprintf(left, sizeof(left), "%s left", duration);
 			}
 			if (json)
@@ -1467,12 +1467,12 @@ static boolean command_banlist(
 				excepted ? "  excepted here" : "");
 		}
 		if (json)
-			command_output_printf(output, "], \"shared_count\": %ld}", shared);
+			command_output_printf(output, "], \"shared_count\": %d}", shared);
 		return TRUE;
 	}
 #else
 	if (json)
-		command_output_printf(output, "], \"count\": %ld}", index);
+		command_output_printf(output, "], \"count\": %d}", index);
 	else if (!index)
 		command_output_printf(output, "no bans\n");
 	return TRUE;
@@ -1539,9 +1539,9 @@ static boolean command_ban_account(
 	struct command_output *output)
 {
 	char account[40], reason[96], duration_text[32];
-	long duration = 0;
-	unsigned long until = 0;
-	long index;
+	int32_t duration = 0;
+	uint32_t until = 0;
+	int32_t index;
 
 	(void)json;
 	snprintf(account, sizeof(account), "%s", line->words[1]);
@@ -1562,7 +1562,7 @@ static boolean command_ban_account(
 	snprintf(reason, sizeof(reason), "banned by %s%s%s%s%s", actor_display(), duration ? " for " : "",
 		duration ? duration_text : "", line->count == 4 ? ": " : "", line->count == 4 ? line->words[3] : "");
 	if (duration)
-		until = (unsigned long)time(NULL) + (unsigned long)duration;
+		until = (uint32_t)time(NULL) + (uint32_t)duration;
 	if (!network_distributed_ban_account(account, NULL, reason, until))
 	{
 		command_output_printf(output, "the ban could not be written to bans.txt\n");
@@ -1596,7 +1596,7 @@ static boolean command_report_close(
 	boolean json,
 	struct command_output *output)
 {
-	long number;
+	int32_t number;
 
 	(void)json;
 	if (!command_line_integer(line->words[1], 1, 0x7FFFFFFF, &number))
@@ -1606,10 +1606,10 @@ static boolean command_report_close(
 	}
 	if (!server_reports_close((unsigned int)number, actor_display()))
 	{
-		command_output_printf(output, "no open report #%ld\n", number);
+		command_output_printf(output, "no open report #%d\n", number);
 		return FALSE;
 	}
-	command_output_printf(output, "report #%ld closed\n", number);
+	command_output_printf(output, "report #%d closed\n", number);
 	return TRUE;
 }
 
@@ -1664,7 +1664,7 @@ static boolean command_mapcycle(
 	struct command_output *output)
 {
 	struct dedicated_status status;
-	long index;
+	int32_t index;
 
 	(void)line;
 	dedicated_server_get_status(&status);
@@ -1672,11 +1672,11 @@ static boolean command_mapcycle(
 	{
 		command_output_printf(output, "{\"playlist\": ");
 		command_output_json_string(output, status.playlist);
-		command_output_printf(output, ", \"entry\": %ld, \"state\": \"%s\", \"entries\": [", status.entry + 1,
+		command_output_printf(output, ", \"entry\": %d, \"state\": \"%s\", \"entries\": [", status.entry + 1,
 			state_name(status.state, TRUE));
 		for (index = 0; index < dedicated_playlist_count(); index++)
 		{
-			command_output_printf(output, "%s{\"number\": %ld, \"map\": ", index ? ", " : "", index + 1);
+			command_output_printf(output, "%s{\"number\": %d, \"map\": ", index ? ", " : "", index + 1);
 			command_output_json_string(output, map_display_name(dedicated_playlist_map(index)));
 			command_output_printf(output, ", \"game_type\": ");
 			command_output_json_string(output, dedicated_playlist_variant(index));
@@ -1716,7 +1716,7 @@ static boolean command_mapcycle(
 			marker = status.chosen ? "  (next)" : status.state == _dedicated_state_in_game ||
 				status.state == _dedicated_state_loading || status.state == _dedicated_state_postgame ? "  (playing)" :
 				"  (in the lobby)";
-		command_output_printf(output, "%3ld  %-20s  %s%s\n", index + 1, map_display_name(dedicated_playlist_map(index)),
+		command_output_printf(output, "%3d  %-20s  %s%s\n", index + 1, map_display_name(dedicated_playlist_map(index)),
 			dedicated_playlist_variant(index), marker);
 	}
 	if (status.chosen)
@@ -1772,14 +1772,14 @@ static boolean command_maxplayers(
 	struct command_output *output)
 {
 	struct dedicated_status status;
-	long maximum;
+	int32_t maximum;
 	boolean done;
 
 	(void)json;
 	dedicated_server_get_status(&status);
 	if (line->count == 1)
 	{
-		command_output_printf(output, "%ld\n", status.maximum_players);
+		command_output_printf(output, "%d\n", status.maximum_players);
 		return TRUE;
 	}
 	if (!command_line_integer(line->words[1], 1, HALO_PORT_MAXIMUM_NETWORK_PLAYERS, &maximum))
@@ -1790,7 +1790,7 @@ static boolean command_maxplayers(
 	}
 	if (maximum < status.minimum_players)
 	{
-		command_output_printf(output, "a game waits for %ld players (HALO_DEDICATED_MINIMUM_PLAYERS): no fewer\n",
+		command_output_printf(output, "a game waits for %d players (HALO_DEDICATED_MINIMUM_PLAYERS): no fewer\n",
 			status.minimum_players);
 		return FALSE;
 	}
@@ -1799,8 +1799,8 @@ static boolean command_maxplayers(
 	if (server_admin_set_saved(SERVER_SETTING_MAXIMUM_PLAYERS, line->words[1], output, &done))
 		return done;
 	dedicated_server_set_maximum_players(maximum);
-	platform_log("a command sets the most players to %ld", maximum);
-	command_output_printf(output, "a game takes %ld players %s, until a restart (HALO_DEDICATED_MAXIMUM_PLAYERS in the "
+	platform_log("a command sets the most players to %d", maximum);
+	command_output_printf(output, "a game takes %d players %s, until a restart (HALO_DEDICATED_MAXIMUM_PLAYERS in the "
 		"server's environment sets it at start)\n", maximum,
 		status.state == _dedicated_state_lobby ? "(now)" : "(from the next lobby)");
 	return TRUE;
@@ -1842,14 +1842,14 @@ static boolean command_name(
 struct map_listing
 {
 	char names[MAXIMUM_LISTED_MAPS][80];
-	long count;
+	int32_t count;
 };
 
 static void map_listing_add(
 	struct map_listing *listing,
 	char const *name)
 {
-	long index;
+	int32_t index;
 
 	for (index = 0; index < listing->count; index++)
 	{
@@ -1910,7 +1910,7 @@ static boolean command_maps(
 	char pattern[288];
 	WIN32_FIND_DATAA data;
 	HANDLE find;
-	long index;
+	int32_t index;
 
 	(void)line;
 	listing.count = 0;
@@ -1975,7 +1975,7 @@ static boolean command_maps(
 			command_output_json_string(output, listing.names[index]);
 		}
 		command_output_printf(output, "], \"game_types\": [");
-		for (index = 0; index < (long)NUMBEROF(server_game_types); index++)
+		for (index = 0; index < (int32_t)NUMBEROF(server_game_types); index++)
 		{
 			command_output_printf(output, "%s", index ? ", " : "");
 			command_output_json_string(output, server_game_types[index]);
@@ -2011,7 +2011,7 @@ static boolean command_maps(
 		command_output_printf(output, "}}");
 		return TRUE;
 #endif
-		for (index = 0; index < (long)NUMBEROF(server_game_types); index++)
+		for (index = 0; index < (int32_t)NUMBEROF(server_game_types); index++)
 		{
 			command_output_printf(output, "%s", index ? ", " : "");
 			command_output_json_string(output, server_game_types[index]);
@@ -2023,7 +2023,7 @@ static boolean command_maps(
 	for (index = 0; index < listing.count; index++)
 		command_output_printf(output, strchr(listing.names[index], ' ') ? " \"%s\"" : " %s", listing.names[index]);
 	command_output_printf(output, "%s\ngame types:", listing.count ? "" : " none");
-	for (index = 0; index < (long)NUMBEROF(server_game_types); index++)
+	for (index = 0; index < (int32_t)NUMBEROF(server_game_types); index++)
 		command_output_printf(output, " %s", server_game_types[index]);
 	command_output_printf(output, "\n");
 	return TRUE;
@@ -2168,7 +2168,7 @@ static boolean command_mute(
 {
 	struct server_player player;
 	char names[96];
-	long minutes = 0;
+	int32_t minutes = 0;
 
 	(void)json;
 	if (!find_player(line->words[1], &player, output))
@@ -2256,12 +2256,12 @@ static boolean command_team(
 		return FALSE;
 	}
 	result = team_change_move(player.number - 1, team, text, sizeof(text));
-	command_output_printf(output, "player %ld (%s): %s\n", player.number, player.name, text);
+	command_output_printf(output, "player %d (%s): %s\n", player.number, player.name, text);
 	/* (0: changed, 1: at their next respawn) */
 	if (result != 0 && result != 1)
 		return FALSE;
 	note_target(player.name, NULL);
-	platform_log("moved player %ld to the %s team", player.number, team ? "blue" : "red");
+	platform_log("moved player %d to the %s team", player.number, team ? "blue" : "red");
 	server_moderation_notice(player.machine_index, FALSE, NULL, team ? "An admin moved you to Blue Team" :
 		"An admin moved you to Red Team");
 	return TRUE;
@@ -2464,7 +2464,7 @@ static boolean execute(
 {
 	struct command_line line;
 	char problem[96];
-	long index;
+	int32_t index;
 	int changes = 0;
 	unsigned int needed;
 	boolean ok;
@@ -2476,7 +2476,7 @@ static boolean execute(
 	}
 	if (!line.count)
 		return TRUE;
-	for (index = 0; index < (long)NUMBEROF(server_commands); index++)
+	for (index = 0; index < (int32_t)NUMBEROF(server_commands); index++)
 	{
 		struct server_command const *command = &server_commands[index];
 
@@ -2584,7 +2584,7 @@ boolean server_commands_run_as(
 	int role,
 	unsigned int permissions,
 	char *result,
-	long result_size)
+	int32_t result_size)
 {
 	struct command_actor actor;
 	struct command_output output;
@@ -2630,7 +2630,7 @@ static void load_startup_commands(
 	}
 	while (fgets(line, sizeof(line), file))
 	{
-		long length = (long)strlen(line);
+		int32_t length = (int32_t)strlen(line);
 		boolean whole = length > 0 && line[length - 1] == '\n';
 
 		while (length > 0 && (line[length - 1] == '\n' || line[length - 1] == '\r'))
@@ -2658,7 +2658,7 @@ static void load_startup_commands(
 			sizeof(server_commands_globals.startup[0]), "%s", line);
 	}
 	fclose(file);
-	platform_log("%ld startup commands from %s", server_commands_globals.startup_count, path);
+	platform_log("%d startup commands from %s", server_commands_globals.startup_count, path);
 }
 
 /* a command's output in the log, a line at a time */
@@ -2671,8 +2671,8 @@ static struct
 	boolean linking;
 	char qr[256];
 	char watched[STEAM_WATCHED][24];
-	long watched_count;
-	long percent[STEAM_WATCHED];
+	int32_t watched_count;
+	int32_t percent[STEAM_WATCHED];
 	boolean startup_done;
 } steam_server;
 
@@ -2732,7 +2732,7 @@ static boolean command_steam_unlink(
 static void steam_watch(
 	char const *id)
 {
-	long index;
+	int32_t index;
 
 	for (index = 0; index < steam_server.watched_count; index++)
 	{
@@ -2755,7 +2755,7 @@ static boolean command_workshop_get(
 	struct command_output *output)
 {
 	char const *id = line->words[1];
-	long length = (long)strlen(id), index;
+	int32_t length = (int32_t)strlen(id), index;
 
 	(void)json;
 	for (index = 0; index < length; index++)
@@ -2788,7 +2788,7 @@ the link's end, the downloads' progress; and once, --workshop-get's items */
 static void steam_update(
 	void)
 {
-	long index;
+	int32_t index;
 
 	if (!steam_server.startup_done)
 	{
@@ -2799,9 +2799,9 @@ static void steam_update(
 		while (wanted && *wanted)
 		{
 			char id[24];
-			long length = (long)strcspn(wanted, ", ");
+			int32_t length = (int32_t)strcspn(wanted, ", ");
 
-			if (length > 0 && length < (long)sizeof(id))
+			if (length > 0 && length < (int32_t)sizeof(id))
 			{
 				char text[64];
 
@@ -2867,7 +2867,7 @@ static void steam_update(
 		unsigned long long done = 0, total = 0;
 		char error_word[24];
 		int state = steam_link_progress(steam_server.watched[index], &done, &total, error_word, sizeof(error_word));
-		long percent = total ? (long)(done * 100 / total) : 0;
+		int32_t percent = total ? (int32_t)(done * 100 / total) : 0;
 
 		if (state == STEAM_BRIDGE_ITEM_INSTALLED)
 		{
@@ -2883,7 +2883,7 @@ static void steam_update(
 			if (state == STEAM_BRIDGE_ITEM_DOWNLOADING && percent / 10 != steam_server.percent[index] / 10)
 			{
 				steam_server.percent[index] = percent;
-				platform_log("Workshop item %s: %ld%%", steam_server.watched[index], percent);
+				platform_log("Workshop item %s: %d%%", steam_server.watched[index], percent);
 			}
 			continue;
 		}
@@ -2906,7 +2906,7 @@ static void log_output(
 	while (*output)
 	{
 		char const *end = strchr(output, '\n');
-		long length = end ? (long)(end - output) : (long)strlen(output);
+		int32_t length = end ? (int32_t)(end - output) : (int32_t)strlen(output);
 
 		error(_error_silent, "dedicated:   %.*s", (int)length, output);
 		output += length + (end ? 1 : 0);
@@ -2926,8 +2926,8 @@ static void link_status(
 	struct network_game_server *server = global_network_game_server_get();
 	struct network_game *game = server ? network_game_server_get_game(server) : NULL;
 	boolean teams = game_has_teams(game);
-	long count = get_players(players, NUMBEROF(players));
-	long index;
+	int32_t count = get_players(players, NUMBEROF(players));
+	int32_t index;
 
 	struct dedicated_status status;
 
@@ -2943,7 +2943,7 @@ static void link_status(
 	command_output_json_string(&output, status.variant);
 	command_output_printf(&output, ", \"playlist\": ");
 	command_output_json_string(&output, status.playlist);
-	command_output_printf(&output, ", \"player_count\": %ld, \"maximum_players\": %ld, \"uptime_seconds\": %lu, "
+	command_output_printf(&output, ", \"player_count\": %d, \"maximum_players\": %d, \"uptime_seconds\": %u, "
 		"\"locked\": %s, \"late_join_hold\": %s, \"players\": [", count, status.maximum_players, status.uptime_seconds,
 		host_rules_joins_locked() ? "true" : "false", host_rules_host_late_join_hold() ? "true" : "false");
 	for (index = 0; index < count; index++)
@@ -2952,12 +2952,12 @@ static void link_status(
 		char const *team = !teams ? NULL : player->team_index == 0 ? "red" : player->team_index == 1 ? "blue" : NULL;
 		unsigned char key[32];
 
-		command_output_printf(&output, "%s{\"number\": %ld, \"name\": ", index ? ", " : "", player->number);
+		command_output_printf(&output, "%s{\"number\": %d, \"name\": ", index ? ", " : "", player->number);
 		command_output_json_string(&output, player->name);
 		command_output_printf(&output, ", \"team\": %s%s%s, \"score\": ", team ? "\"" : "", team ? team : "null",
 			team ? "\"" : "");
 		if (player->scored)
-			command_output_printf(&output, "%ld", player->score);
+			command_output_printf(&output, "%d", player->score);
 		else
 			command_output_printf(&output, "null");
 		command_output_printf(&output, ", \"moderator_key_verified\": %s}",
@@ -3007,8 +3007,8 @@ static void names_update(
 	struct network_game_server *server = global_network_game_server_get();
 	struct network_game *game = server ? network_game_server_get_game(server) : NULL;
 	struct dedicated_status status;
-	unsigned long now = system_milliseconds();
-	long index;
+	uint32_t now = system_milliseconds();
+	int32_t index;
 
 	if (now - server_names_globals.check_time < NAMES_CHECK_MILLISECONDS && server_names_globals.check_time)
 		return;
@@ -3025,7 +3025,7 @@ static void names_update(
 	{
 		struct network_player *network_player = &game->players[index];
 		unsigned int name[32];
-		long length;
+		int32_t length;
 		boolean same;
 
 		if (!network_player_is_valid(network_player))
@@ -3034,7 +3034,7 @@ static void names_update(
 			server_names_globals.slots[index].kick_time = 0;
 			continue;
 		}
-		for (length = 0; length < (long)NUMBEROF(network_player->name) && length < (long)NUMBEROF(name) &&
+		for (length = 0; length < (int32_t)NUMBEROF(network_player->name) && length < (int32_t)NUMBEROF(name) &&
 			network_player->name[length]; length++)
 		{
 			name[length] = (unsigned short)network_player->name[length];
@@ -3055,14 +3055,14 @@ static void names_update(
 				/* (a game that cannot show the warning is kicked at once) */
 				boolean shown = server_moderation_notice(network_player->machine_index, TRUE, NULL, NAMES_MESSAGE);
 
-				error(_error_silent, "dedicated: player %ld has a blocked name: warned, kicked in %d seconds", index + 1,
+				error(_error_silent, "dedicated: player %d has a blocked name: warned, kicked in %d seconds", index + 1,
 					shown ? (int)(NAMES_KICK_DELAY_MILLISECONDS / 1000) : 0);
 				server_names_globals.slots[index].kick_time = shown ? now + NAMES_KICK_DELAY_MILLISECONDS : now;
 				if (!server_names_globals.slots[index].kick_time)
 					server_names_globals.slots[index].kick_time = 1;
 			}
 		}
-		if (server_names_globals.slots[index].kick_time && (long)(now - server_names_globals.slots[index].kick_time) >= 0)
+		if (server_names_globals.slots[index].kick_time && (int32_t)(now - server_names_globals.slots[index].kick_time) >= 0)
 		{
 			char target[32];
 			boolean ok;
@@ -3073,9 +3073,9 @@ static void names_update(
 			server_names_globals.slots[index].kick_time = ok ? 0 : now + 1000;
 			if (ok)
 			{
-				snprintf(target, sizeof(target), "player %ld", index + 1);
+				snprintf(target, sizeof(target), "player %d", index + 1);
 				server_audit("server", "name filter", SERVER_ROLE_OWNER, "sv_kick", target, "blocked name", TRUE, NULL);
-				error(_error_silent, "dedicated: kicked player %ld: blocked name", index + 1);
+				error(_error_silent, "dedicated: kicked player %d: blocked name", index + 1);
 			}
 		}
 	}
@@ -3093,8 +3093,8 @@ static void name_bans_update(
 {
 	struct network_game_server *server = global_network_game_server_get();
 	struct network_game *game = server ? network_game_server_get_game(server) : NULL;
-	unsigned long now = system_milliseconds();
-	long index;
+	uint32_t now = system_milliseconds();
+	int32_t index;
 
 	if (now - server_name_bans_globals.check_time < NAMES_CHECK_MILLISECONDS && server_name_bans_globals.check_time)
 		return;
@@ -3109,7 +3109,7 @@ static void name_bans_update(
 		struct network_player *network_player = &game->players[index];
 		unsigned int name[32];
 		char rule[96];
-		long length;
+		int32_t length;
 		boolean same;
 		boolean retry;
 
@@ -3119,7 +3119,7 @@ static void name_bans_update(
 			server_name_bans_globals.slots[index].ban_waiting = FALSE;
 			continue;
 		}
-		for (length = 0; length < (long)NUMBEROF(network_player->name) && length < (long)NUMBEROF(name) &&
+		for (length = 0; length < (int32_t)NUMBEROF(network_player->name) && length < (int32_t)NUMBEROF(name) &&
 			network_player->name[length]; length++)
 		{
 			name[length] = (unsigned short)network_player->name[length];
@@ -3141,8 +3141,8 @@ static void name_bans_update(
 		{
 			static struct server_player players[HALO_PORT_MAXIMUM_NETWORK_PLAYERS];
 			struct server_player const *player = NULL;
-			long count = get_players(players, NUMBEROF(players));
-			long other;
+			int32_t count = get_players(players, NUMBEROF(players));
+			int32_t other;
 			char names[96];
 			char reason[160];
 			char comment[256];
@@ -3164,12 +3164,12 @@ static void name_bans_update(
 			snprintf(reason, sizeof(reason), "banned by the server: name rule %s", rule);
 			snprintf(comment, sizeof(comment), "%s name rule name=%s matched \"%s\": their machine is banned on the "
 				"next line", when, rule, player->name);
-			snprintf(target, sizeof(target), "player %ld", index + 1);
+			snprintf(target, sizeof(target), "player %d", index + 1);
 #ifdef HALO_SERVER
 			/* (a Custom Edition player: by their address, which their next
 			join is checked against, as sv_ban bans them) */
 			{
-				unsigned long address = 0;
+				uint32_t address = 0;
 
 				if (server_ce_kick(player->machine_index, player->controller_index, &address))
 				{
@@ -3371,7 +3371,7 @@ void server_commands_update(
 	/* the startup commands, once the server first hosts */
 	if (!server_commands_globals.startup_run && hosting())
 	{
-		long index;
+		int32_t index;
 
 		server_commands_globals.startup_run = TRUE;
 		for (index = 0; index < server_commands_globals.startup_count; index++)

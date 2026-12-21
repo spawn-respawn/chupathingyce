@@ -174,7 +174,7 @@ static boolean game_state_header_valid(
 static void game_state_allocation_record(
 	const char *name,
 	const char *type,
-	long size,
+	int32_t size,
 	boolean gpu);
 static void game_state_set_revert_time(
 	void);
@@ -188,12 +188,12 @@ static FILE* bss_004d27b0;
 static struct
 {
 	void *base_address; // 0x0
-	long cpu_allocation_size; // 0x4
-	long gpu_allocation_size; // 0x8
-	long allocation_size_checksum; // 0xC
+	int32_t cpu_allocation_size; // 0x4
+	int32_t gpu_allocation_size; // 0x8
+	int32_t allocation_size_checksum; // 0xC
 	boolean locked; // 0x10
 	boolean saved_game_valid; // 0x11
-	long revert_time; // 0x14
+	int32_t revert_time; // 0x14
 	struct game_state_header *header; // 0x18
 } game_state_globals = { 0 };
 
@@ -259,7 +259,7 @@ static void game_state_call_before_save_procs(
 	void)
 {
 	game_state_before_save_proc *proc = before_save_procs;
-	long i;
+	int32_t i;
 
 	for (i =NUMBEROF(before_save_procs); i>0; i--, proc++)
 	{
@@ -273,7 +273,7 @@ static void game_state_call_before_load_procs(
 	void)
 {
 	game_state_before_load_proc *proc = before_load_procs;
-	long i;
+	int32_t i;
 
 	for (i =NUMBEROF(before_load_procs); i>0; i--, proc++)
 	{
@@ -287,7 +287,7 @@ static void game_state_call_after_load_procs(
 	void)
 {
 	game_state_after_load_proc *proc = after_load_procs;
-	long i;
+	int32_t i;
 
 	for (i =NUMBEROF(after_load_procs); i>0; i--, proc++)
 	{
@@ -314,8 +314,8 @@ void game_state_dispose(
 game_state_check_data_arrays' report */
 static char const *game_state_last_event = "startup";
 /* port: checkpoints saved (game_state_port_checkpoints_saved) */
-static unsigned long game_state_checkpoints_saved = 0;
-static long game_state_last_event_time = NONE;
+static uint32_t game_state_checkpoints_saved = 0;
+static int32_t game_state_last_event_time = NONE;
 
 static void game_state_note_event(
 	char const *event)
@@ -764,7 +764,7 @@ void game_state_save(
 
 /* port: how many checkpoints have saved since the game started (Lua
 scripts tell a new checkpoint by it changing: lua_twiddlings.c) */
-unsigned long game_state_port_checkpoints_saved(
+uint32_t game_state_port_checkpoints_saved(
 	void)
 {
 	return game_state_checkpoints_saved;
@@ -788,9 +788,9 @@ void game_state_port_restamp_revert_time(
 
 /* port: the reverts so far, for player_control.c: a cinematic skip's press
 makes one revert, not one for each tick it is held */
-static unsigned long game_state_revert_count;
+static uint32_t game_state_revert_count;
 
-unsigned long game_state_port_revert_count(
+uint32_t game_state_port_revert_count(
 	void)
 {
 	return game_state_revert_count;
@@ -1007,11 +1007,11 @@ static boolean game_state_header_valid(
 	/* port: why a saved game is not loaded, for the log */
 	if (!valid)
 	{
-		error(_error_silent, "the saved game is not taken: its header is of map '%s' (this is '%s'), allocations %08lx (%08lx), %d players (%d), map checksum %08lx (%08lx)",
+		error(_error_silent, "the saved game is not taken: its header is of map '%s' (this is '%s'), allocations %08x (%08x), %d players (%d), map checksum %08x (%08x)",
 			header->map_name, tag_get_name(global_scenario_index),
-			(unsigned long)header->allocation_size_checksum, (unsigned long)game_state_globals.allocation_size_checksum,
+			(uint32_t)header->allocation_size_checksum, (uint32_t)game_state_globals.allocation_size_checksum,
 			header->player_count, player_spawn_count,
-			(unsigned long)header->cache_file_checksum, (unsigned long)cache_files_get_checksum());
+			(uint32_t)header->cache_file_checksum, (uint32_t)cache_files_get_checksum());
 	}
 
 	return valid;
@@ -1020,7 +1020,7 @@ static boolean game_state_header_valid(
 static void game_state_allocation_record(
 	const char *name,
 	const char *type,
-	long size,
+	int32_t size,
 	boolean gpu)
 {
 	// The January compiler inlines this logger into both arena allocators while
@@ -1057,7 +1057,7 @@ static void game_state_set_revert_time(
 }
 
 /* port: read-only arena bounds for MCC-owned state; no allocator changes. */
-void *game_state_port_cpu_region(unsigned long *used, unsigned long *capacity)
+void *game_state_port_cpu_region(uint32_t *used, uint32_t *capacity)
 {
 	*used=game_state_globals.cpu_allocation_size;
 	*capacity=GAME_STATE_CPU_SIZE;
@@ -1067,7 +1067,7 @@ void *game_state_port_cpu_region(unsigned long *used, unsigned long *capacity)
 void *game_state_malloc(
 	const char *name,
 	const char *type,
-	long size)
+	int32_t size)
 {
 	byte *pointer;
 
@@ -1077,10 +1077,10 @@ void *game_state_malloc(
 	/* port: what did not fit the console's game state, to the debug output */
 	if (game_state_globals.cpu_allocation_size+size>GAME_STATE_CPU_SIZE)
 	{
-		extern unsigned long __cdecl DbgPrint(char const *format, ...);
+		extern uint32_t __cdecl DbgPrint(char const *format, ...);
 
-		DbgPrint("halo: game state full: %s (%s) of %ld bytes, %ld of %ld used\n", name, type, size,
-			game_state_globals.cpu_allocation_size, (long)GAME_STATE_CPU_SIZE);
+		DbgPrint("halo: game state full: %s (%s) of %d bytes, %d of %d used\n", name, type, size,
+			game_state_globals.cpu_allocation_size, (int32_t)GAME_STATE_CPU_SIZE);
 	}
 #endif
 	match_assert("c:\\halo\\SOURCE\\saved games\\game_state.c", 159, game_state_globals.cpu_allocation_size+size<=GAME_STATE_CPU_SIZE);
@@ -1090,7 +1090,7 @@ void *game_state_malloc(
 	pointer = (byte *)game_state_globals.base_address+game_state_globals.cpu_allocation_size;
 	game_state_globals.cpu_allocation_size+= size;
 
-	crc_checksum_buffer((unsigned long *)&game_state_globals.allocation_size_checksum, &size, sizeof(size));
+	crc_checksum_buffer((uint32_t *)&game_state_globals.allocation_size_checksum, &size, sizeof(size));
 
 	return pointer;
 }
@@ -1103,8 +1103,8 @@ typedef char game_state_xbox_size_assert[GAME_STATE_SIZE == 0x345000 ? 1 : -1];
 /* port: the CPU part's use, for the console's memory log
 (port/xbox/src/xbox_memory.c) */
 void game_state_cpu_usage(
-	long *used,
-	long *size)
+	int32_t *used,
+	int32_t *size)
 {
 	*used = game_state_globals.cpu_allocation_size;
 	*size = GAME_STATE_CPU_SIZE;
@@ -1114,7 +1114,7 @@ void game_state_cpu_usage(
 void *game_state_gpu_malloc(
 	const char *name,
 	const char *type,
-	long size)
+	int32_t size)
 {
 	byte *pointer;
 
@@ -1127,7 +1127,7 @@ void *game_state_gpu_malloc(
 	game_state_globals.gpu_allocation_size+= size;
 	pointer = (byte *)game_state_globals.base_address-game_state_globals.gpu_allocation_size+GAME_STATE_SIZE;
 
-	crc_checksum_buffer((unsigned long *)&game_state_globals.allocation_size_checksum, &size, sizeof(size));
+	crc_checksum_buffer((uint32_t *)&game_state_globals.allocation_size_checksum, &size, sizeof(size));
 
 	return pointer;
 }
@@ -1162,19 +1162,19 @@ struct game_state_allocation
 	short maximum_count;
 	short element_size;
 	void *address;
-	long size;
-	long page_count;
-	long page_size_bits;
+	int32_t size;
+	int32_t page_count;
+	int32_t page_size_bits;
 	lruv_delete_block_proc delete_block_proc;
 	lruv_locked_block_proc locked_block_proc;
 	/* a data array's last tick in order this map (NONE: not yet), and
 	whether it was reported since (game_state_check_data_arrays) */
-	long good_time;
+	int32_t good_time;
 	boolean reported;
 };
 
 static struct game_state_allocation game_state_allocations[MAXIMUM_GAME_STATE_ALLOCATIONS];
-static long game_state_allocation_count;
+static int32_t game_state_allocation_count;
 
 static struct game_state_allocation *game_state_allocation_new(
 	short kind,
@@ -1196,7 +1196,7 @@ static struct game_state_allocation *game_state_allocation_new(
 /* whether [address, address+size) lies in the game state */
 static boolean game_state_image_contains(
 	void const *address,
-	long size)
+	int32_t size)
 {
 	byte const *base = game_state_globals.base_address;
 	byte const *pointer = address;
@@ -1264,7 +1264,7 @@ up to date) is in a data array's elements */
 static boolean game_state_image_reference_valid(
 	void **reference)
 {
-	long index;
+	int32_t index;
 
 	if (!game_state_image_contains(reference, sizeof(*reference)) || (POINTER_BITS(reference) & 3))
 		return FALSE;
@@ -1275,7 +1275,7 @@ static boolean game_state_image_reference_valid(
 		if (allocation->kind == _game_state_allocation_data)
 		{
 			byte const *first = (byte const *)((struct data_array *)allocation->address + 1);
-			byte const *last = first + (long)allocation->maximum_count * allocation->element_size;
+			byte const *last = first + (int32_t)allocation->maximum_count * allocation->element_size;
 
 			if ((byte const *)reference >= first && (byte const *)(reference + 1) <= last)
 				return TRUE;
@@ -1290,15 +1290,15 @@ referenced from a data array's element that holds the block's address */
 static boolean game_state_image_memory_pool_valid(
 	byte *image,
 	struct memory_pool *live,
-	long size)
+	int32_t size)
 {
 	struct memory_pool *pool = game_state_image_pointer(image, live);
 	byte const *first = (byte const *)(live + 1);
 	byte const *last = first + size;
 	struct memory_pool_block *block_live = pool->first_block;
 	struct memory_pool_block *previous_live = NULL;
-	long used = 0;
-	long count = 0;
+	int32_t used = 0;
+	int32_t count = 0;
 	char const *name;
 
 	pool->name[NUMBEROF(pool->name) - 1] = 0;
@@ -1312,14 +1312,14 @@ static boolean game_state_image_memory_pool_valid(
 		struct memory_pool_block *block;
 
 		if ((byte const *)block_live < first || (byte const *)block_live > last - sizeof(*block) ||
-			(POINTER_BITS(block_live) & 3) || ++count > size / (long)sizeof(*block))
+			(POINTER_BITS(block_live) & 3) || ++count > size / (int32_t)sizeof(*block))
 		{
 			return game_state_image_refuse(name, "is a memory pool with a block outside it");
 		}
 		block = game_state_image_pointer(image, block_live);
 		if (block->header_signature != 'head' || block->trailer_signature != 'tail')
 			return game_state_image_refuse(name, "is a memory pool with a block of another signature");
-		if (block->size < (long)sizeof(*block) || (block->size & 3) || block->size > last - (byte const *)block_live)
+		if (block->size < (int32_t)sizeof(*block) || (block->size & 3) || block->size > last - (byte const *)block_live)
 			return game_state_image_refuse(name, "is a memory pool with a block of a bad size");
 		if (block->previous_block != previous_live)
 			return game_state_image_refuse(name, "is a memory pool with blocks out of order");
@@ -1374,18 +1374,18 @@ An image of another build's layout passes every other check, and its scripts
 would read the map's globals at the wrong places, or past the last one (a
 crash in hs_global_evaluate) */
 static boolean game_state_image_hs_globals_valid(
-	long image_count,
-	long external_count,
-	long scenario_count)
+	int32_t image_count,
+	int32_t external_count,
+	int32_t scenario_count)
 {
 	return image_count == external_count + scenario_count;
 }
 
 boolean game_state_image_accept(
 	void *image,
-	long size)
+	int32_t size)
 {
-	long index;
+	int32_t index;
 
 	if (size != GAME_STATE_SIZE)
 		return game_state_image_refuse("the image", "is of another size");
@@ -1500,12 +1500,12 @@ boolean game_state_image_accept(
 #endif
 		/* (and OpenSauce's after the map's, on an OpenSauce map:
 		port/linux/game/opensauce_scripts.c) */
-		long scenario_count = global_scenario_get()->hs_globals.count + opensauce_script_global_count();
+		int32_t scenario_count = global_scenario_get()->hs_globals.count + opensauce_script_global_count();
 
 		if (!game_state_image_hs_globals_valid(globals->count, hs_external_global_count, scenario_count))
 		{
 			error(2, "the saved game is not taken: it was saved by a different build (its script globals "
-				"take %d places, this build's %ld: %d of the game's and %ld of the map's)",
+				"take %d places, this build's %d: %d of the game's and %d of the map's)",
 				globals->count, hs_external_global_count + scenario_count, hs_external_global_count,
 				scenario_count);
 
@@ -1559,7 +1559,7 @@ struct data_array *game_state_owned_data_new(enum halo_map_id id, const char *na
 {
 	struct halo_map_array *binding;
 	struct data_array *slot, *live;
-	long index = game_state_allocation_count;
+	int32_t index = game_state_allocation_count;
 	if ((unsigned)id >= HALO_MAP_COUNT || count <= 0 || stride < 2 || halo_map_arrays[id].live)
 		system_exit(-1);
 	slot = game_state_data_new(name, count, stride);
@@ -1598,7 +1598,7 @@ static boolean game_state_data_array_good(
 static void game_state_data_arrays_new_map(
 	void)
 {
-	long index;
+	int32_t index;
 
 	for (index = 0; index < game_state_allocation_count; index++)
 	{
@@ -1616,8 +1616,8 @@ from such an array, so this says where it came from. */
 void game_state_check_data_arrays(
 	void)
 {
-	long now = game_time_get();
-	long index;
+	int32_t now = game_time_get();
+	int32_t index;
 
 	for (index = 0; index < game_state_allocation_count; index++)
 	{
@@ -1637,21 +1637,21 @@ void game_state_check_data_arrays(
 		if (allocation->good_time == NONE || allocation->reported)
 			continue;
 		allocation->reported = TRUE;
-		platform_log("game state: %.31s went wrong between ticks %ld and %ld of %.255s: signature %08lx, %s, "
-			"next identifier %04x, count %d (%d used, first free %d) of %d; last rewritten by %s at tick %ld",
+		platform_log("game state: %.31s went wrong between ticks %d and %d of %.255s: signature %08x, %s, "
+			"next identifier %04x, count %d (%d used, first free %d) of %d; last rewritten by %s at tick %d",
 			data->name, allocation->good_time, now, game_state_globals.header->map_name,
-			(unsigned long)data->signature, data->valid ? "valid" : "not valid",
+			(uint32_t)data->signature, data->valid ? "valid" : "not valid",
 			(unsigned short)data->next_identifier, data->count, data->actual_count,
 			data->first_free_absolute_index, data->maximum_count, game_state_last_event,
 			game_state_last_event_time);
-		error(_error_silent, "game state: %.31s went wrong between ticks %ld and %ld (last rewritten by %s at tick %ld)",
+		error(_error_silent, "game state: %.31s went wrong between ticks %d and %d (last rewritten by %s at tick %d)",
 			data->name, allocation->good_time, now, game_state_last_event, game_state_last_event_time);
 	}
 }
 
 struct memory_pool *game_state_memory_pool_new(
 	const char *name,
-	long size)
+	int32_t size)
 {
 	struct memory_pool *pool;
 
@@ -1669,11 +1669,11 @@ struct memory_pool *game_state_memory_pool_new(
 
 struct lruv_cache *game_state_lruv_cache_new(
 	const char *name,
-	long page_count,
-	long page_size_bits,
-	long maximum_block_count,
-	void (*delete_block_proc)(long),
-	boolean (*locked_block_proc)(long))
+	int32_t page_count,
+	int32_t page_size_bits,
+	int32_t maximum_block_count,
+	void (*delete_block_proc)(int32_t),
+	boolean (*locked_block_proc)(int32_t))
 {
 	struct lruv_cache *cache;
 
@@ -1718,7 +1718,7 @@ void game_state_try_and_load_from_persistent_storage(
 			(error(_error_silent, "the saved game is not taken: it is of difficulty %d, this game of %d",
 				header.difficulty, main_get_difficulty()), FALSE))
 		&& (image = game_state_read_persistent_storage_image(
-			(long)((char *)&header.checksum - (char *)&header), GAME_STATE_SIZE)) != NULL)
+			(int32_t)((char *)&header.checksum - (char *)&header), GAME_STATE_SIZE)) != NULL)
 	{
 		game_state_note_event("saved game loaded");
 		game_state_call_before_load_procs();

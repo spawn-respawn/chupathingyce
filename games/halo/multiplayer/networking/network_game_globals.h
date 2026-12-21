@@ -6,6 +6,7 @@ header included in hcex build.
 
 #ifndef __NETWORK_GAME_GLOBALS_H
 #define __NETWORK_GAME_GLOBALS_H
+#include <stdint.h>
 #pragma once
 
 /* ---------- constants */
@@ -24,9 +25,9 @@ struct network_player;
 boolean network_game_is_active(
 	void);
 void network_game_set_number_of_games_played(
-	long number_of_games_played);
+	int32_t number_of_games_played);
 void network_game_set_random_seed(
-	long random_seed);
+	int32_t random_seed);
 struct network_game *network_game_get_game(
 	void);
 boolean network_game_player_is_local(
@@ -68,9 +69,9 @@ boolean network_game_client_local_player_exists(
 	short controller_index);
 void network_game_client_local_player_quit(
 	short controller_index);
-long network_game_get_number_of_games_played(
+int32_t network_game_get_number_of_games_played(
 	void);
-long network_game_get_random_seed(
+int32_t network_game_get_random_seed(
 	void);
 void network_game_abort(
 	void);

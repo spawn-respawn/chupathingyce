@@ -53,8 +53,8 @@ symbols in this file:
 /* ---------- prototypes */
 
 static void scenery_animation_start_private(
-	long object_index,
-	long animation_graph_index,
+	int32_t object_index,
+	int32_t animation_graph_index,
 	char const *animation_name,
 	short frame_index);
 
@@ -87,7 +87,7 @@ void scenery_dispose(
 }
 
 void scenery_place(
-	long object_index,
+	int32_t object_index,
 	struct scenario_scenery_datum *scenario_scenery)
 {
 	object_add_scenario_permutation(
@@ -98,11 +98,11 @@ void scenery_place(
 }
 
 boolean scenery_new(
-	long object_index)
+	int32_t object_index)
 {
 	short animation_index;
-	long animation_graph_index;
-	unsigned long object_flags;
+	int32_t animation_graph_index;
+	uint32_t object_flags;
 	struct animation_graph *animation_graph;
 	struct object_definition *definition;
 	struct scenery_datum *scenery = scenery_get(object_index);
@@ -136,15 +136,15 @@ boolean scenery_new(
 }
 
 void scenery_delete(
-	long object_index)
+	int32_t object_index)
 {
 	return;
 }
 
 boolean scenery_update(
-	long object_index)
+	int32_t object_index)
 {
-	long animation_graph_index;
+	int32_t animation_graph_index;
 	struct scenery_datum *scenery = scenery_get(object_index);
 
 	if (TEST_FLAG(scenery->flags, 0))
@@ -166,7 +166,7 @@ boolean scenery_update(
 }
 
 short scenery_get_animation_time(
-	long object_index)
+	int32_t object_index)
 {
 	struct animation *animation;
 	struct animation_graph *animation_graph;
@@ -195,8 +195,8 @@ short scenery_get_animation_time(
 }
 
 void scenery_animation_start(
-	long object_index,
-	long animation_graph_index,
+	int32_t object_index,
+	int32_t animation_graph_index,
 	char const *animation_name)
 {
 	scenery_animation_start_private(object_index, animation_graph_index, animation_name, 0);
@@ -205,8 +205,8 @@ void scenery_animation_start(
 }
 
 void scenery_animation_start_at_frame(
-	long object_index,
-	long animation_graph_index,
+	int32_t object_index,
+	int32_t animation_graph_index,
 	char const *animation_name,
 	short frame_index)
 {
@@ -218,8 +218,8 @@ void scenery_animation_start_at_frame(
 /* ---------- private code */
 
 static void scenery_animation_start_private(
-	long object_index,
-	long animation_graph_index,
+	int32_t object_index,
+	int32_t animation_graph_index,
 	char const *animation_name,
 	short frame_index)
 {

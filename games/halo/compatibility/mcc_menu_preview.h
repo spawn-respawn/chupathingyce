@@ -1,11 +1,12 @@
 #ifndef MCC_MENU_PREVIEW_H
 #define MCC_MENU_PREVIEW_H
+#include <stdint.h>
 struct rasterizer_dynamic_screen_geometry_parameters;
 union rectangle2d;
 /* Only the MCC display range on the level-picture tag is intercepted. */
-short mcc_menu_preview_index(long bitmap_tag, short frame);
+short mcc_menu_preview_index(int32_t bitmap_tag, short frame);
 boolean mcc_menu_preview_draw(short index, union rectangle2d const *bounds, union rectangle2d const *clip,
-    unsigned long color, struct rasterizer_dynamic_screen_geometry_parameters *parameters);
+    uint32_t color, struct rasterizer_dynamic_screen_geometry_parameters *parameters);
 void mcc_menu_preview_clear(void);
 #if defined(HALO_MCC) && !HALO_MCC
 /* no MCC maps in this build (HALO_MCC, halo_port_features.h): no MCC

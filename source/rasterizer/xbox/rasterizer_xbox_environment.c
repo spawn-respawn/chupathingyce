@@ -265,20 +265,20 @@ struct bitmap_data;
 #ifndef HALO_64BIT
 struct transparent_geometry_group
 {
-	unsigned long geometry_flags;
-	long object_index;
-	long source_object_index;
+	uint32_t geometry_flags;
+	int32_t object_index;
+	int32_t source_object_index;
 	struct shader const *shader;
 	short shader_permutation_index;
 	short pad12;
 	short effect_type;
 	byte reserved16[0x26];
 	real_vector2d model_base_map_scale;
-	long dynamic_triangle_buffer_index;
-	long triangle_buffer_index;
-	long first_triangle_index;
-	long triangle_count;
-	long dynamic_vertex_buffer_index;
+	int32_t dynamic_triangle_buffer_index;
+	int32_t triangle_buffer_index;
+	int32_t first_triangle_index;
+	int32_t triangle_count;
+	int32_t dynamic_vertex_buffer_index;
 	struct vertex_buffer const *vertex_buffers;
 	struct bitmap_data const *lightmap;
 	void const *node_matrices;
@@ -289,10 +289,10 @@ struct transparent_geometry_group
 	real z_sort;
 	real_point3d centroid;
 	real_plane3d plane;
-	long sorted_index;
+	int32_t sorted_index;
 	short previous_group_presorted_index;
 	short next_group_presorted_index;
-	long active_camouflage_transparent_source_object_index;
+	int32_t active_camouflage_transparent_source_object_index;
 	byte reserved9C;
 	boolean cortana_hack;
 	byte reserved9E[2];
@@ -320,7 +320,7 @@ struct point_light_geometry_parameters
 	real runtime_cosine_cutoff_angle;
 	real specular_radius_multiplier;
 	real runtime_sine_cutoff_angle;
-	long unused[2];
+	int32_t unused[2];
 };
 
 struct point_light_gel_parameters
@@ -339,12 +339,12 @@ struct point_light_gel_parameters
 	word pad3;
 	short pitch_function;
 	real pitch_period;
-	long unused[2];
+	int32_t unused[2];
 };
 
 struct point_light_definition
 {
-	unsigned long flags;
+	uint32_t flags;
 	struct point_light_geometry_parameters geometry;
 	byte reserved34[0x30];
 	struct point_light_gel_parameters gel;
@@ -353,7 +353,7 @@ struct point_light_definition
 struct rasterizer_environment_vector_mode
 {
 	short vertex_shader_permutation_index;
-	long final_combiner_input;
+	int32_t final_combiner_input;
 };
 
 struct shader_transparent_water_definition
@@ -365,7 +365,7 @@ struct shader_transparent_water_definition
 /* ---------- prototypes */
 
 static void rasterizer_environment_specular_spot_light_begin(
-	long light_index);
+	int32_t light_index);
 
 /* ---------- globals */
 
@@ -410,9 +410,9 @@ static bool native_bsp_light_draw(const struct shader_environment_properties *en
 void _rasterizer_environment_lightmap_draw(
 	struct shader const *shader,
 	short bitmap_index,
-	long dynamic_triangle_buffer_index,
-	long first_triangle_index,
-	long triangle_count,
+	int32_t dynamic_triangle_buffer_index,
+	int32_t first_triangle_index,
+	int32_t triangle_count,
 	struct vertex_buffer const *vertex_buffer)
 {
 	match_assert(
@@ -1035,7 +1035,7 @@ void _rasterizer_environment_lightmap_begin(
 				/* the Xbox address, as January seeded with the pointer */
 				unsigned int seed = xbox_address(lightmap_bitmap);
 #else
-				unsigned long seed = (unsigned long)lightmap_bitmap;
+				uint32_t seed = (uint32_t)lightmap_bitmap;
 #endif
 				rasterizer_environment_globals.local_lightmap_ambient_color.red = real_seed_random(&seed);
 				rasterizer_environment_globals.local_lightmap_ambient_color.green = real_seed_random(&seed);
@@ -1054,7 +1054,7 @@ void _rasterizer_environment_diffuse_light_end(
 }
 
 void _rasterizer_environment_diffuse_light_begin(
-	long light_index)
+	int32_t light_index)
 {
 	struct rasterizer_light_submit_parameters *light;
 
@@ -1161,9 +1161,9 @@ void _rasterizer_environment_diffuse_light_begin(
 void _rasterizer_environment_diffuse_light_draw(
 	struct shader const *shader,
 	short bitmap_index,
-	long dynamic_triangle_buffer_index,
-	long first_triangle_index,
-	long triangle_count,
+	int32_t dynamic_triangle_buffer_index,
+	int32_t first_triangle_index,
+	int32_t triangle_count,
 	struct vertex_buffer const *vertex_buffer)
 {
 	match_assert(
@@ -1228,7 +1228,7 @@ void _rasterizer_environment_diffuse_light_draw(
 				&texture_transform_constants[1].l,
 				&texture_transform_constants[2].l);
 			D3DDevice_SetVertexShaderConstant(-84, texture_transform_constants, 3);
-			const unsigned long tint =
+			const uint32_t tint =
 				real_rgb_color_to_pixel32(&shader_environment->environment.diffuse.material_color);
 			D3DDevice_SetRenderState(D3DRS_PSFINALCOMBINERCONSTANT0, tint);
 #ifdef HALO_MACOS_METAL_EXPERIMENTAL
@@ -1390,9 +1390,9 @@ void _rasterizer_environment_diffuse_textures_begin(
 void _rasterizer_environment_diffuse_texture_draw(
 	struct shader const *shader,
 	short bitmap_index,
-	long dynamic_triangle_buffer_index,
-	long first_triangle_index,
-	long triangle_count,
+	int32_t dynamic_triangle_buffer_index,
+	int32_t first_triangle_index,
+	int32_t triangle_count,
 	struct vertex_buffer const *vertex_buffer)
 {
 	match_assert(
@@ -1733,7 +1733,7 @@ void _rasterizer_environment_specular_lights_begin(
 }
 
 void _rasterizer_environment_specular_light_begin(
-	long light_index)
+	int32_t light_index)
 {
 	plasma_specular_begin(light_index); /* port: a Light effects light's highlights in its own color */
 	match_assert(
@@ -1856,9 +1856,9 @@ void _rasterizer_environment_specular_light_begin(
 void _rasterizer_environment_specular_light_draw(
 	struct shader const *shader,
 	short bitmap_index,
-	long dynamic_triangle_buffer_index,
-	long first_triangle_index,
-	long triangle_count,
+	int32_t dynamic_triangle_buffer_index,
+	int32_t first_triangle_index,
+	int32_t triangle_count,
 	struct vertex_buffer const *vertex_buffer)
 {
 	match_assert(
@@ -2140,9 +2140,9 @@ void _rasterizer_environment_specular_lightmap_begin(
 void _rasterizer_environment_specular_lightmap_draw(
 	struct shader const *shader,
 	short bitmap_index,
-	long dynamic_triangle_buffer_index,
-	long first_triangle_index,
-	long triangle_count,
+	int32_t dynamic_triangle_buffer_index,
+	int32_t first_triangle_index,
+	int32_t triangle_count,
 	struct vertex_buffer const *vertex_buffer)
 {
 	match_assert(
@@ -2362,9 +2362,9 @@ void _rasterizer_environment_reflection_lightmap_mask_begin(
 void _rasterizer_environment_reflection_lightmap_mask_draw(
 	struct shader const *shader,
 	short shader_permutation_index,
-	long dynamic_triangle_buffer_index,
-	long first_triangle_index,
-	long triangle_count,
+	int32_t dynamic_triangle_buffer_index,
+	int32_t first_triangle_index,
+	int32_t triangle_count,
 	struct vertex_buffer const *vertex_buffer)
 {
 	match_assert(
@@ -2449,9 +2449,9 @@ void _rasterizer_environment_reflection_mirrors_begin(
 void _rasterizer_environment_reflection_mirror_draw(
 	struct shader const *shader,
 	short bitmap_index,
-	long dynamic_triangle_buffer_index,
-	long first_triangle_index,
-	long triangle_count,
+	int32_t dynamic_triangle_buffer_index,
+	int32_t first_triangle_index,
+	int32_t triangle_count,
 	struct vertex_buffer const *vertex_buffer)
 {
 	match_assert(
@@ -2710,9 +2710,9 @@ void _rasterizer_environment_reflections_begin(
 void _rasterizer_environment_reflection_draw(
 	struct shader const *shader,
 	short bitmap_index,
-	long dynamic_triangle_buffer_index,
-	long first_triangle_index,
-	long triangle_count,
+	int32_t dynamic_triangle_buffer_index,
+	int32_t first_triangle_index,
+	int32_t triangle_count,
 	struct vertex_buffer const *vertex_buffer)
 {
 	match_assert(
@@ -3026,20 +3026,20 @@ void _rasterizer_environment_transparent_geometry_submit(
 	struct shader const *shader,
 	short shader_permutation_index,
 	struct bitmap_data const *lightmap,
-	long dynamic_triangle_buffer_index,
-	long first_triangle_index,
-	long triangle_count,
+	int32_t dynamic_triangle_buffer_index,
+	int32_t first_triangle_index,
+	int32_t triangle_count,
 	struct vertex_buffer const *vertex_buffers,
 	real_point3d const *centroid,
 	real_plane3d const *plane,
 	real_vector3d const *offset,
 	void const *lighting,
-	unsigned long geometry_flags)
+	uint32_t geometry_flags)
 {
 	real_vector3d camera_to_centroid;
 	real_plane3d null_plane;
 	real_plane3d const *group_plane;
-	unsigned long no_queue_flag;
+	uint32_t no_queue_flag;
 	struct transparent_geometry_group *group;
 
 	match_assert(
@@ -3196,7 +3196,7 @@ void _rasterizer_environment_transparent_geometry_end(
 /* ---------- private code */
 
 static void rasterizer_environment_specular_spot_light_begin(
-	long light_index)
+	int32_t light_index)
 {
 	match_assert(
 		"c:\\halo\\SOURCE\\rasterizer\\xbox\\rasterizer_xbox_environment.c",
@@ -3208,7 +3208,7 @@ static void rasterizer_environment_specular_spot_light_begin(
 	{
 		struct rasterizer_light_submit_parameters *light;
 		real_matrix4x3 light_matrix;
-		long gel_bitmap_index;
+		int32_t gel_bitmap_index;
 		real radius;
 		real inner_radius;
 		real cone_scale;

@@ -33,17 +33,17 @@ reused for another bitmap, or a map unloaded, is a write, which asks again.
 
 /* the platform layer's (port/linux/src) */
 void platform_log(char const *format, ...);
-long hud_hires_asset_count(void);
-char const *hud_hires_asset_tag(long asset);
-long hud_hires_asset_bitmap(long asset);
-long hud_hires_asset_fits(long asset, long width, long height);
-long hud_hires_asset_alternate(long asset);
-void hud_hires_map_loaded(const long *assets, long count);
+int32_t hud_hires_asset_count(void);
+char const *hud_hires_asset_tag(int32_t asset);
+int32_t hud_hires_asset_bitmap(int32_t asset);
+int32_t hud_hires_asset_fits(int32_t asset, int32_t width, int32_t height);
+int32_t hud_hires_asset_alternate(int32_t asset);
+void hud_hires_map_loaded(const int32_t *assets, int32_t count);
 void hud_hires_map_unloaded(void);
 
-void hud_hires_tags_loaded(long scenario_index);
+void hud_hires_tags_loaded(int32_t scenario_index);
 void hud_hires_tags_unloaded(void);
-long hud_hires_asset_at(unsigned long address, long width, long height);
+int32_t hud_hires_asset_at(uint32_t address, int32_t width, int32_t height);
 
 /* ---------- constants */
 
@@ -57,17 +57,17 @@ enum
 static struct
 {
 	struct bitmap_data *bitmap;
-	long asset;
+	int32_t asset;
 } hires_bitmaps[MAXIMUM_HIRES_BITMAPS];
-static long hires_bitmap_count = 0;
+static int32_t hires_bitmap_count = 0;
 
 /* an MCC map's stock sheets, and the textures standing for them */
 static struct
 {
 	struct bitmap_data const *bitmap;
-	long asset;
+	int32_t asset;
 } mcc_bitmaps[MAXIMUM_HIRES_BITMAPS];
-static long mcc_bitmap_count = 0;
+static int32_t mcc_bitmap_count = 0;
 
 /* the stock unit HUD's sheets: its panels' backgrounds and their meters,
 drawn over each other (a vehicle's health panel's outlined wrench over its
@@ -85,9 +85,9 @@ static char const *const mcc_unit_sheet_tags[] =
 static int hud_hires_mcc_unit_sheet(
 	char const *tag)
 {
-	long index;
+	int32_t index;
 
-	for (index = 0; tag && index < (long)NUMBEROF(mcc_unit_sheet_tags); index++)
+	for (index = 0; tag && index < (int32_t)NUMBEROF(mcc_unit_sheet_tags); index++)
 	{
 		if (!strcmp(tag, mcc_unit_sheet_tags[index]))
 			return 1;
@@ -101,10 +101,10 @@ stock sheet's texture, for that sheet alone, as large as it or larger */
 static int hud_hires_mcc_match(
 	const struct hud_hires_embedded *embedded,
 	char const *tag,
-	long bitmap,
-	long width,
-	long height,
-	unsigned long crc)
+	int32_t bitmap,
+	int32_t width,
+	int32_t height,
+	uint32_t crc)
 {
 	return embedded->mcc && embedded->tag && tag && !strcmp(embedded->tag, tag) && embedded->bitmap == bitmap &&
 		width > 0 && height > 0 && embedded->width % width == 0 && embedded->height % height == 0 &&
@@ -118,13 +118,13 @@ cell's texels are only ever an uncompressed, swizzled sheet's */
 static int mcc_texel(
 	struct bitmap_data const *bitmap,
 	unsigned char const *pixels,
-	unsigned long bytes,
-	long x,
-	long y,
+	uint32_t bytes,
+	int32_t x,
+	int32_t y,
 	unsigned char rgba[4])
 {
-	unsigned long index = 0, bit = 0, texel;
-	long width = bitmap->width, height = bitmap->height, shift_x = 0, shift_y = 0;
+	uint32_t index = 0, bit = 0, texel;
+	int32_t width = bitmap->width, height = bitmap->height, shift_x = 0, shift_y = 0;
 	int size = bitmap->format == 10 || bitmap->format == 11 ? 4 : bitmap->format == 3 ? 2 :
 		bitmap->format >= 0 && bitmap->format <= 2 ? 1 : 0;
 
@@ -138,9 +138,9 @@ static int mcc_texel(
 	while ((1L << shift_x) < width || (1L << shift_y) < height)
 	{
 		if ((1L << shift_x) < width)
-			index |= (unsigned long)((x >> shift_x++) & 1) << bit++;
+			index |= (uint32_t)((x >> shift_x++) & 1) << bit++;
 		if ((1L << shift_y) < height)
-			index |= (unsigned long)((y >> shift_y++) & 1) << bit++;
+			index |= (uint32_t)((y >> shift_y++) & 1) << bit++;
 	}
 	texel = index * size;
 	if (texel + size > bytes)
@@ -175,16 +175,16 @@ static int mcc_texel(
 /* ---------- public code */
 
 void hud_hires_tags_loaded(
-	long scenario_index)
+	int32_t scenario_index)
 {
-	long asset_count = hud_hires_asset_count();
-	long asset;
-	long missing = 0;
+	int32_t asset_count = hud_hires_asset_count();
+	int32_t asset;
+	int32_t missing = 0;
 
 	hires_bitmap_count = 0;
 	for (asset = 0; asset < asset_count && hires_bitmap_count < MAXIMUM_HIRES_BITMAPS; asset++)
 	{
-		long group_index;
+		int32_t group_index;
 		struct bitmap_data *bitmap;
 
 		/* (a title of the cyborg set stands in for its classic one, which
@@ -205,7 +205,7 @@ void hud_hires_tags_loaded(
 		}
 		else if (!hud_hires_asset_fits(asset, bitmap->width, bitmap->height))
 		{
-			platform_log("high-res hud: %s bitmap %ld is %dx%d here, which its texture does not fit",
+			platform_log("high-res hud: %s bitmap %d is %dx%d here, which its texture does not fit",
 				hud_hires_asset_tag(asset), hud_hires_asset_bitmap(asset), bitmap->width, bitmap->height);
 		}
 		else
@@ -215,14 +215,14 @@ void hud_hires_tags_loaded(
 			hires_bitmap_count++;
 		}
 	}
-	platform_log("high-res hud: %ld of %ld bitmaps in this map (%ld not in it)",
+	platform_log("high-res hud: %d of %d bitmaps in this map (%d not in it)",
 		hires_bitmap_count, asset_count, missing);
 	/* (their PNGs decoded now, ahead of the HUD's first frame: not the main
 	menu's, which draws no HUD) */
 	if (scenario_definition_get(scenario_index)->type != _scenario_type_main_menu)
 	{
-		long assets[MAXIMUM_HIRES_BITMAPS];
-		long index;
+		int32_t assets[MAXIMUM_HIRES_BITMAPS];
+		int32_t index;
 
 		for (index = 0; index < hires_bitmap_count; index++)
 			assets[index] = hires_bitmaps[index].asset;
@@ -245,21 +245,21 @@ void hud_hires_tags_unloaded(
 void hud_hires_mcc_tags_loaded(
 	void)
 {
-	long asset_count = hud_hires_asset_count();
-	long asset;
-	long assets[MAXIMUM_HIRES_BITMAPS];
+	int32_t asset_count = hud_hires_asset_count();
+	int32_t asset;
+	int32_t assets[MAXIMUM_HIRES_BITMAPS];
 
 	/* (a unit HUD sheet of the map's that is not the stock one) */
 	int unit_sheet_own = 0;
-	long index, kept;
+	int32_t index, kept;
 
 	mcc_bitmap_count = 0;
 	for (asset = 0; asset < asset_count && mcc_bitmap_count < MAXIMUM_HIRES_BITMAPS; asset++)
 	{
 		const struct hud_hires_embedded *embedded = &hud_hires_embedded[asset];
 		struct bitmap_data *bitmap;
-		long group_index;
-		unsigned long crc = 0;
+		int32_t group_index;
+		uint32_t crc = 0;
 
 		if (!embedded->mcc)
 			continue;
@@ -277,7 +277,7 @@ void hud_hires_mcc_tags_loaded(
 		texels are not read here keeps all of its own look) */
 		if (embedded->keep_count)
 		{
-			unsigned long bytes = 0;
+			uint32_t bytes = 0;
 			unsigned char const *pixels = mcc_cache_bitmap_pixels(bitmap, &bytes, NULL);
 			unsigned char texel[4];
 
@@ -302,21 +302,21 @@ void hud_hires_mcc_tags_loaded(
 			assets[kept] = assets[index];
 			kept++;
 		}
-		platform_log("high-res hud: this MCC map's unit HUD sheets are its own (%ld of its stock bitmaps left so)",
+		platform_log("high-res hud: this MCC map's unit HUD sheets are its own (%d of its stock bitmaps left so)",
 			mcc_bitmap_count - kept);
 		mcc_bitmap_count = kept;
 	}
-	platform_log("high-res hud: %ld of this MCC map's bitmaps are the stock HUD's", mcc_bitmap_count);
+	platform_log("high-res hud: %d of this MCC map's bitmaps are the stock HUD's", mcc_bitmap_count);
 	mcc_texture_bridge_hud_refresh();
 	hud_hires_map_loaded(assets, mcc_bitmap_count);
 
 	return;
 }
 
-long hud_hires_mcc_asset(
+int32_t hud_hires_mcc_asset(
 	void const *bitmap)
 {
-	long index;
+	int32_t index;
 
 	for (index = 0; bitmap && index < mcc_bitmap_count; index++)
 	{
@@ -328,16 +328,16 @@ long hud_hires_mcc_asset(
 }
 
 void hud_hires_mcc_keep(
-	long asset,
+	int32_t asset,
 	unsigned char *rgba,
-	unsigned long width,
-	unsigned long height)
+	uint32_t width,
+	uint32_t height)
 {
 	const struct hud_hires_embedded *embedded;
 	struct bitmap_data const *bitmap = NULL;
 	unsigned char const *pixels;
-	unsigned long bytes = 0, cell, scale;
-	long index;
+	uint32_t bytes = 0, cell, scale;
+	int32_t index;
 
 	for (index = 0; index < mcc_bitmap_count; index++)
 	{
@@ -345,31 +345,31 @@ void hud_hires_mcc_keep(
 			bitmap = mcc_bitmaps[index].bitmap;
 	}
 	pixels = bitmap ? mcc_cache_bitmap_pixels(bitmap, &bytes, NULL) : NULL;
-	if (!pixels || bitmap->width <= 0 || width % (unsigned long)bitmap->width ||
-		height != width / (unsigned long)bitmap->width * (unsigned long)bitmap->height)
+	if (!pixels || bitmap->width <= 0 || width % (uint32_t)bitmap->width ||
+		height != width / (uint32_t)bitmap->width * (uint32_t)bitmap->height)
 	{
 		return;
 	}
 	embedded = &hud_hires_embedded[asset];
-	scale = width / (unsigned long)bitmap->width;
+	scale = width / (uint32_t)bitmap->width;
 	for (cell = 0; cell < embedded->keep_count; cell++)
 	{
 		const unsigned short *keep = embedded->keep + cell * 4;
-		long x, y;
+		int32_t x, y;
 
 		for (y = keep[1]; y < keep[3] && y < bitmap->height; y++)
 		{
 			for (x = keep[0]; x < keep[2] && x < bitmap->width; x++)
 			{
 				unsigned char texel[4];
-				unsigned long dx, dy;
+				uint32_t dx, dy;
 
 				if (!mcc_texel(bitmap, pixels, bytes, x, y, texel))
 					return;
 				for (dy = 0; dy < scale; dy++)
 				{
 					for (dx = 0; dx < scale; dx++)
-						memcpy(rgba + (((unsigned long)y * scale + dy) * width + (unsigned long)x * scale + dx) * 4,
+						memcpy(rgba + (((uint32_t)y * scale + dy) * width + (uint32_t)x * scale + dx) * 4,
 							texel, 4);
 				}
 			}
@@ -379,19 +379,19 @@ void hud_hires_mcc_keep(
 	return;
 }
 
-long hud_hires_asset_at(
-	unsigned long address,
-	long width,
-	long height)
+int32_t hud_hires_asset_at(
+	uint32_t address,
+	int32_t width,
+	int32_t height)
 {
-	long index;
+	int32_t index;
 
 	for (index = 0; index < hires_bitmap_count; index++)
 	{
 		struct bitmap_data *bitmap = hires_bitmaps[index].bitmap;
 
 		if (bitmap->cache_block_index != NONE &&
-			(unsigned long)bitmap->base_address == address &&
+			(uint32_t)bitmap->base_address == address &&
 			bitmap->width == width &&
 			bitmap->height == height)
 		{

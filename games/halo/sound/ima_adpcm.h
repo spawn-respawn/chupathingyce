@@ -6,6 +6,7 @@ header included in hcex build.
 
 #ifndef __IMA_ADPCM_H
 #define __IMA_ADPCM_H
+#include <stdint.h>
 #pragma once
 
 /* ---------- constants */
@@ -16,15 +17,15 @@ header included in hcex build.
 
 struct bungie_ima_adpcm_header
 {
-	long sample_count;
+	int32_t sample_count;
 	short initial_sample;
 	short unused;
 };
 
 struct bungie_ima_adpcm_state
 {
-	long sample_count;
-	long sample_index;
+	int32_t sample_count;
+	int32_t sample_index;
 	short sample;
 	short step_size_index;
 };
@@ -38,20 +39,20 @@ typedef char verify_bungie_ima_adpcm_state_size[
 
 /* Output storage must be aligned for the header. NULL output queries the
    encoded byte count; otherwise return the number of samples not written. */
-long compress_ima_adpcm_audio_data(
+int32_t compress_ima_adpcm_audio_data(
 	short *input_samples,
-	long input_sample_count,
+	int32_t input_sample_count,
 	byte *output_data,
-	long output_data_size);
+	int32_t output_data_size);
 
 /* Resume with a zero-initialized state and the same input header on each
    call. NULL output queries the decoded byte count; otherwise return the
    number of samples remaining. */
-long decompress_ima_adpcm_audio_data(
+int32_t decompress_ima_adpcm_audio_data(
 	struct bungie_ima_adpcm_header const *input_header,
-	long input_data_size,
+	int32_t input_data_size,
 	short *output_samples,
-	long output_sample_count,
+	int32_t output_sample_count,
 	struct bungie_ima_adpcm_state *state);
 void byte_swap_bungie_ima_adpcm_header(
 	struct bungie_ima_adpcm_header *header);

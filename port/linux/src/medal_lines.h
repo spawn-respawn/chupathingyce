@@ -14,6 +14,7 @@ Header only, plain C, nothing of the game's: medal_hud.c and the unit tests
 
 #ifndef MEDAL_LINES_H
 #define MEDAL_LINES_H
+#include <stdint.h>
 
 enum
 {
@@ -28,11 +29,11 @@ struct medal_lines
 	/* the medals waiting for their line, and the tick they came in */
 	short pending[MEDAL_LINES_PER_LINE];
 	short pending_count;
-	long pending_time;
+	int32_t pending_time;
 	/* the lines that have medals: a message's time and number, its medals */
 	struct
 	{
-		long time;
+		int32_t time;
 		short number;
 		short count;
 		short icons[MEDAL_LINES_PER_LINE];
@@ -41,14 +42,14 @@ struct medal_lines
 };
 
 /* medals waiting that no line of their tick took, by now */
-static inline int medal_lines_leftover(struct medal_lines const *lines, long now)
+static inline int medal_lines_leftover(struct medal_lines const *lines, int32_t now)
 {
 	return lines->pending_count > 0 && lines->pending_time != now;
 }
 
 /* a medal (its icon) earned at the tick now. Leftovers of an earlier tick
 are given their line first (medal_lines_leftover) */
-static inline void medal_lines_earn(struct medal_lines *lines, int icon, long now)
+static inline void medal_lines_earn(struct medal_lines *lines, int icon, int32_t now)
 {
 	if (lines->pending_time != now)
 		lines->pending_count = 0;
@@ -60,7 +61,7 @@ static inline void medal_lines_earn(struct medal_lines *lines, int icon, long no
 /* a line printed (its time and number): the medals waiting go with it if
 they came in its tick, or whatever their tick for a leftovers' line
 (any_time); whether it took them */
-static inline int medal_lines_printed(struct medal_lines *lines, long time, short number, int any_time)
+static inline int medal_lines_printed(struct medal_lines *lines, int32_t time, short number, int any_time)
 {
 	short slot, index;
 
@@ -78,7 +79,7 @@ static inline int medal_lines_printed(struct medal_lines *lines, long time, shor
 }
 
 /* a line's slot (its time and number), -1 for a line with no medals */
-static inline int medal_lines_find(struct medal_lines const *lines, long time, short number)
+static inline int medal_lines_find(struct medal_lines const *lines, int32_t time, short number)
 {
 	int slot;
 

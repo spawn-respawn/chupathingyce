@@ -197,7 +197,7 @@ static boolean forge_volume_takes_unit(
 	struct forge_spawn const *spawn,
 	struct unit_datum const *unit)
 {
-	long player_index = unit->unit.player_index;
+	int32_t player_index = unit->unit.player_index;
 
 	if (spawn->volume_target == FORGE_FILE_VOLUME_EVERY_UNIT && spawn->team == NONE)
 		return TRUE;
@@ -294,12 +294,12 @@ static boolean forge_volume_property_apply(
 	case _forge_volume_row_height:
 	{
 		/* (a world unit a step, from one to the most, round) */
-		long size;
+		int32_t size;
 
 		axis = (short)(property == _forge_volume_row_width ? 0 : property == _forge_volume_row_length ? 1 : 2);
 		if (spawn->volume_shape == FORGE_FILE_VOLUME_SPHERE && axis > 0)
 			return TRUE;
-		size = (long)spawn->volume_size[axis] + step * FORGE_VOLUME_SIZE_STEP;
+		size = (int32_t)spawn->volume_size[axis] + step * FORGE_VOLUME_SIZE_STEP;
 		if (size > 255)
 			size = FORGE_VOLUME_SIZE_STEP;
 		else if (size < 1)
@@ -318,7 +318,7 @@ static void forge_volume_log(
 	char const *what,
 	struct forge_spawn const *spawn)
 {
-	platform_log("forge: %s the %s #%ld (%s, %s %.2f %.2f %.2f, amount %d, %s) at %.2f %.2f %.2f facing %.2f %.2f", what,
+	platform_log("forge: %s the %s #%d (%s, %s %.2f %.2f %.2f, amount %d, %s) at %.2f %.2f %.2f facing %.2f %.2f", what,
 		forge_spawn_kind_log_names[spawn->kind % NUMBER_OF_FORGE_MARKER_KINDS], spawn->id,
 		spawn->volume_shape == FORGE_FILE_VOLUME_SPHERE ? "sphere" : "box",
 		spawn->volume_shape == FORGE_FILE_VOLUME_SPHERE ? "radius" : "half width, half length, height",
@@ -419,10 +419,10 @@ static void forge_volume_properties_get(
 
 static void forge_volume_line(
 	struct forge_marker_vertex *vertices,
-	long *count,
+	int32_t *count,
 	real_point3d const *a,
 	real_point3d const *b,
-	unsigned long color)
+	uint32_t color)
 {
 	if (*count + 2 > FORGE_VOLUME_MOST_LINES * 2)
 		return;
@@ -458,12 +458,12 @@ static void forge_volume_draw(
 	struct forge_marker const *marker)
 {
 	static struct forge_marker_vertex vertices[FORGE_VOLUME_MOST_LINES * 2];
-	unsigned long color = forge_marker_pixel(marker, 1.f, marker->lit ? 0.95f : 0.75f);
+	uint32_t color = forge_marker_pixel(marker, 1.f, marker->lit ? 0.95f : 0.75f);
 	real_point3d base;
 	real_vector3d forward;
 	real_vector3d left;
-	long count = 0;
-	long buffer;
+	int32_t count = 0;
+	int32_t buffer;
 	short index;
 
 	forge_volume_place(spawn, &base, &forward);
@@ -573,7 +573,7 @@ void forge_volumes_tick(
 	object_iterator_new(&iterator, _object_mask_biped | _object_mask_vehicle | _object_mask_weapon | _object_mask_equipment, 0);
 	while ((object = object_iterator_next(&iterator)) != NULL)
 	{
-		long object_index = iterator.index;
+		int32_t object_index = iterator.index;
 		boolean biped = object->object.type == _object_type_biped;
 		boolean dead = TEST_FLAG(object->object.damage_flags, _object_dead_bit);
 		boolean killed = FALSE;
@@ -616,8 +616,8 @@ void forge_volumes_tick(
 			{
 				unit_kill(object_index);
 				killed = TRUE;
-				platform_log("forge: the kill volume #%ld killed %s (tick %ld)", spawn->id, forge_tag_leaf(object->definition_index),
-					(long)game_time_get());
+				platform_log("forge: the kill volume #%d killed %s (tick %d)", spawn->id, forge_tag_leaf(object->definition_index),
+					(int32_t)game_time_get());
 				continue;
 			}
 			/* (a damage volume's share this tick: shields first, then the
@@ -641,8 +641,8 @@ void forge_volumes_tick(
 						object->object.body_vitality = 0.f;
 						unit_kill(object_index);
 						killed = TRUE;
-						platform_log("forge: the damage volume #%ld killed %s (tick %ld)", spawn->id,
-							forge_tag_leaf(object->definition_index), (long)game_time_get());
+						platform_log("forge: the damage volume #%d killed %s (tick %d)", spawn->id,
+							forge_tag_leaf(object->definition_index), (int32_t)game_time_get());
 					}
 				}
 			}

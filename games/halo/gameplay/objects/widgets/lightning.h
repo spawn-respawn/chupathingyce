@@ -29,7 +29,7 @@ struct lightning_datum
 {
 	struct datum_header header;
 	short __unknown2;
-	long definition_index;
+	int32_t definition_index;
 };
 
 #ifndef HALO_64BIT
@@ -51,15 +51,15 @@ void lightnings_initialize_for_new_map(
 void lightnings_dispose_from_old_map(
 	void);
 
-long lightning_new(
-	long definition_index);
+int32_t lightning_new(
+	int32_t definition_index);
 
 void lightning_delete(
-	long lightning_index);
+	int32_t lightning_index);
 
 void lightning_submit(
-	long object_index,
-	long widget_index,
+	int32_t object_index,
+	int32_t widget_index,
 	struct render_lighting const *lighting,
 	struct render_animation const *animation);
 

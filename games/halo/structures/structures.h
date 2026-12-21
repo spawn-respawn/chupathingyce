@@ -6,6 +6,7 @@ header included in hcex build.
 
 #ifndef __STRUCTURES_H
 #define __STRUCTURES_H
+#include <stdint.h>
 #pragma once
 
 /* ---------- constants */
@@ -106,7 +107,7 @@ void render_debug_detail_objects(
 
 /* ---------- prototypes/STRUCTURE_LENS_FLARES.C */
 
-long cluster_index_from_point(struct structure_bsp const *structure_bsp, union real_point3d const *point);
+int32_t cluster_index_from_point(struct structure_bsp const *structure_bsp, union real_point3d const *point);
 
 /* ---------- prototypes/STRUCTURE_RUNTIME_DECALS.C */
 
@@ -123,8 +124,8 @@ void structure_decals_dispose_from_old_map(
 void structure_decals_dispose(
 	void);
 void structure_decals_update(
-	unsigned long *old_combined_pvs,
-	unsigned long *new_combined_pvs,
+	uint32_t *old_combined_pvs,
+	uint32_t *new_combined_pvs,
 	short cluster_count);
 
 /* ---------- globals */

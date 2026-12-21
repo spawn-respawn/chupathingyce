@@ -6,6 +6,7 @@ header included in hcex build.
 
 #ifndef __PUBLIC_KEY_CRYPT_H
 #define __PUBLIC_KEY_CRYPT_H
+#include <stdint.h>
 #pragma once
 
 /* ---------- constants */
@@ -16,7 +17,7 @@ header included in hcex build.
 
 struct public_key
 {
-	unsigned long dwords[2];
+	uint32_t dwords[2];
 };
 
 /* ---------- prototypes/EXAMPLE.C */

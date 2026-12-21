@@ -26,11 +26,11 @@ static int is_set(const char *value)
 }
 
 /* the path without its trailing separators (but a root's own) */
-static int copy_trimmed(char *path, unsigned long size, const char *value)
+static int copy_trimmed(char *path, uint32_t size, const char *value)
 {
 	int length = snprintf(path, size, "%s", value);
 
-	if (length <= 0 || (unsigned long)length >= size)
+	if (length <= 0 || (uint32_t)length >= size)
 		return 0;
 	while (length > 1 && (path[length - 1] == '/' || path[length - 1] == '\\') && path[length - 2] != ':')
 		path[--length] = '\0';
@@ -49,7 +49,7 @@ int port_folder_in_save_root(enum port_folder folder)
 }
 
 int port_folder_path(enum port_folder folder, const char *override, const char *data_root, const char *save_root,
-	char *path, unsigned long size)
+	char *path, uint32_t size)
 {
 	const char *root = port_folder_in_save_root(folder) ? save_root : data_root;
 	char trimmed[1024];
@@ -65,7 +65,7 @@ int port_folder_path(enum port_folder folder, const char *override, const char *
 		return 0;
 	length = snprintf(path, size, "%s%s%s", trimmed,
 		trimmed[strlen(trimmed) - 1] == '/' || trimmed[strlen(trimmed) - 1] == '\\' ? "" : "/", folder_names[folder]);
-	if (length <= 0 || (unsigned long)length >= size)
+	if (length <= 0 || (uint32_t)length >= size)
 	{
 		if (size)
 			path[0] = '\0';
@@ -74,7 +74,7 @@ int port_folder_path(enum port_folder folder, const char *override, const char *
 	return 1;
 }
 
-int port_folder_logs_override(const char *logs, const char *saves, char *path, unsigned long size)
+int port_folder_logs_override(const char *logs, const char *saves, char *path, uint32_t size)
 {
 	char trimmed[1024];
 	int length;
@@ -88,7 +88,7 @@ int port_folder_logs_override(const char *logs, const char *saves, char *path, u
 	length = snprintf(path, size, "%s%s%s", trimmed,
 		trimmed[strlen(trimmed) - 1] == '/' || trimmed[strlen(trimmed) - 1] == '\\' ? "" : "/",
 		folder_names[_port_folder_logs]);
-	if (length <= 0 || (unsigned long)length >= size)
+	if (length <= 0 || (uint32_t)length >= size)
 	{
 		if (size)
 			path[0] = '\0';
@@ -124,7 +124,7 @@ static int leaves_folder(const char *value)
 	}
 }
 
-int port_folder_whole(const char *working, const char *value, char *path, unsigned long size)
+int port_folder_whole(const char *working, const char *value, char *path, uint32_t size)
 {
 	size_t used;
 	int length;
@@ -148,7 +148,7 @@ int port_folder_whole(const char *working, const char *value, char *path, unsign
 	used = strlen(working);
 	length = snprintf(path, size, "%s%s%s", working,
 		*value && working[used - 1] != '/' && working[used - 1] != '\\' ? "/" : "", value);
-	if (length <= 0 || (unsigned long)length >= size)
+	if (length <= 0 || (uint32_t)length >= size)
 	{
 		if (size)
 			path[0] = '\0';
@@ -157,7 +157,7 @@ int port_folder_whole(const char *working, const char *value, char *path, unsign
 	return 1;
 }
 
-int port_folder_file(const char *folder, const char *value, char *path, unsigned long size)
+int port_folder_file(const char *folder, const char *value, char *path, uint32_t size)
 {
 	int length;
 
@@ -170,7 +170,7 @@ int port_folder_file(const char *folder, const char *value, char *path, unsigned
 	if (!is_set(folder) || leaves_folder(value))
 		return 0;
 	length = snprintf(path, size, "%s/%s", folder, value);
-	if (length <= 0 || (unsigned long)length >= size)
+	if (length <= 0 || (uint32_t)length >= size)
 	{
 		if (size)
 			path[0] = '\0';

@@ -6,6 +6,7 @@ header included in hcex build.
 
 #ifndef __HS_SCENARIO_DEFINITIONS_H
 #define __HS_SCENARIO_DEFINITIONS_H
+#include <stdint.h>
 #pragma once
 
 /* ---------- constants */
@@ -33,7 +34,7 @@ struct hs_script
 	char name[32];
 	short script_type;
 	short return_type;
-	long root_expression_index;
+	int32_t root_expression_index;
 	byte unused[52];
 };
 
@@ -42,8 +43,8 @@ struct hs_global
 	char name[32];
 	short type;
 	short unused0;
-	long unused1;
-	long initialization_expression_index;
+	int32_t unused1;
+	int32_t initialization_expression_index;
 	byte unused2[48];
 };
 
@@ -88,15 +89,15 @@ struct hs_syntax_node
 	};
 	short type;
 	short flags;
-	long next_node_index;
+	int32_t next_node_index;
 	union
 	{
-		long string_offset;
-		long source_offset;
+		int32_t string_offset;
+		int32_t source_offset;
 	};
 	union
 	{
-		long data;
+		int32_t data;
 		HS_UNION_SLOT(boolean, boolean_value)
 		real real_value;
 		HS_UNION_SLOT(short, short_value)

@@ -8,6 +8,7 @@ structure BSPs, and the reason a map is refused.
 
 #ifndef __CE_MAP_CHECKS_H
 #define __CE_MAP_CHECKS_H
+#include <stdint.h>
 #pragma once
 
 #ifdef HALO_CUSTOM_EDITION
@@ -44,7 +45,7 @@ on a console or with the console's limits */
 #define CE_CONVERSION_ROOM 0UL
 #else
 extern unsigned int platform_ce_conversion_room;
-#define CE_CONVERSION_ROOM ((unsigned long)platform_ce_conversion_room)
+#define CE_CONVERSION_ROOM ((uint32_t)platform_ce_conversion_room)
 #endif
 
 /* ---------- structures */
@@ -52,13 +53,13 @@ extern unsigned int platform_ce_conversion_room;
 /* (cache_files.c's) */
 struct ce_tag_instance
 {
-	unsigned long group_tag;
-	unsigned long parent_group_tags[2];
-	unsigned long tag_index;
-	unsigned long name;
-	unsigned long base_address;
-	unsigned long indexed;
-	unsigned long unused;
+	uint32_t group_tag;
+	uint32_t parent_group_tags[2];
+	uint32_t tag_index;
+	uint32_t name;
+	uint32_t base_address;
+	uint32_t indexed;
+	uint32_t unused;
 };
 
 /* bytes standing for the Xbox addresses [base, base + size): the map's tag
@@ -66,17 +67,17 @@ cache itself, or a copy of it (or of a BSP) being checked */
 struct ce_image
 {
 	byte *data;
-	unsigned long base;
-	unsigned long size;
+	uint32_t base;
+	uint32_t size;
 };
 
 /* ---------- inline code */
 
 /* a tag's field, of any alignment */
-static inline unsigned long ce_read_long(
+static inline uint32_t ce_read_long(
 	byte const *at)
 {
-	unsigned long value;
+	uint32_t value;
 
 	memcpy(&value, at, sizeof(value));
 	return value;
@@ -84,7 +85,7 @@ static inline unsigned long ce_read_long(
 
 static inline void ce_write_long(
 	byte *at,
-	unsigned long value)
+	uint32_t value)
 {
 	memcpy(at, &value, sizeof(value));
 }
@@ -108,21 +109,21 @@ static inline void ce_write_short(
 /* ---------- prototypes */
 
 /* whether [offset, offset + size) lies within [0, limit), without overflow */
-boolean ce_range_within(unsigned long offset, unsigned long size, unsigned long limit);
+boolean ce_range_within(uint32_t offset, uint32_t size, uint32_t limit);
 
 /* the bytes at address, if all size of them are in the image; else NULL */
-void *ce_image_pointer(struct ce_image const *image, unsigned long address, unsigned long size);
+void *ce_image_pointer(struct ce_image const *image, uint32_t address, uint32_t size);
 
 /* a tag block (count, address) in the image at field: its elements, each
 element_size bytes, all in the image, and no more than maximum_count of them;
 FALSE (refused, naming what) if not. An empty block has no elements (NULL) */
-boolean ce_image_block(struct ce_image const *image, void const *field, unsigned long element_size,
-	unsigned long maximum_count, char const *what, long *count, byte **elements);
+boolean ce_image_block(struct ce_image const *image, void const *field, uint32_t element_size,
+	uint32_t maximum_count, char const *what, int32_t *count, byte **elements);
 
 /* a tag data (size, flags, file offset, address) in the image at field: its
 bytes, all in the image (NULL, and *size 0, if it is empty); FALSE (refused)
 if not */
-boolean ce_image_data(struct ce_image const *image, void const *field, char const *what, unsigned long *size,
+boolean ce_image_data(struct ce_image const *image, void const *field, char const *what, uint32_t *size,
 	byte **data);
 
 /* a tag instance's name, for messages */
@@ -136,21 +137,21 @@ loads: its tags were checked, but one conversion's write may land on
 another's field, and an address read after it is not trusted. Nothing else
 in the tag cache or above it (a BSP, the conversions' vertices and strips)
 is a tag's */
-void *ce_loaded_pointer(unsigned long address, unsigned long size);
+void *ce_loaded_pointer(uint32_t address, uint32_t size);
 
 /* the same in the tag cache from the loaded map's lowest BSP up, where its
 BSPs are (a 64 MB console's BSPs' window, with no memory below it) */
-void *ce_loaded_bsp_pointer(unsigned long address, unsigned long size);
+void *ce_loaded_bsp_pointer(uint32_t address, uint32_t size);
 
 /* where the loaded map's tags end (ce_resources.c, as they load; 0 once
 they unload: then no address is one of them), and a block of tag data a
 conversion placed past them (ce_hud.c's button icons) */
-void ce_loaded_tags_end(unsigned long end);
+void ce_loaded_tags_end(uint32_t end);
 
 /* the lowest of the loaded map's BSPs (cache_files.c, as its tags load; 0
 once they unload), which ce_loaded_bsp_pointer reads from */
-void ce_loaded_bsps_low(unsigned long bsp_low);
-void ce_loaded_tags_add(unsigned long address, unsigned long size);
+void ce_loaded_bsps_low(uint32_t bsp_low);
+void ce_loaded_tags_add(uint32_t address, uint32_t size);
 
 /* a loaded map's tag instance's name, for messages ("<unnamed>" if it is
 not one in its tag cache) */
@@ -162,15 +163,15 @@ end, ce_tags_writable says whether a write lands on neither. The checks
 (ce_map_checks.c) and each conversion at load (cache_files.c's) begin and
 end it, so that a repair made when a map is checked is made, or passed over,
 as it is when it loads */
-void ce_tags_guard_begin(void const *tags, void const *instances, long tag_count);
+void ce_tags_guard_begin(void const *tags, void const *instances, int32_t tag_count);
 void ce_tags_guard_end(void);
 /* the same, for the loaded map's tag cache */
-void ce_tags_guard_begin_loaded(void const *instances, long tag_count);
+void ce_tags_guard_begin_loaded(void const *instances, int32_t tag_count);
 
 /* whether size bytes at field (a tag's, in the image or tag cache) lie off
 the tag header and tag index while they are guarded (always, if they are
 not); if not, the first is logged (ce_contained) */
-boolean ce_tags_writable(void const *field, unsigned long size);
+boolean ce_tags_writable(void const *field, uint32_t size);
 
 /* what a conversion passed over, a map's data outside its tags or over its
 tag index: logged as the map loads (not as it is checked), the first only
@@ -194,7 +195,7 @@ checked: FALSE (refused, naming what) once that is more than the tag cache
 and the room above it hold, which no map that fits needs. So the count
 cannot wrap around (a block counted over and over, shared by many models or
 lightmaps), and a check of such a map stops at once */
-boolean ce_room_add(unsigned long *bytes, unsigned long more, char const *what);
+boolean ce_room_add(uint32_t *bytes, uint32_t more, char const *what);
 
 /* the message for a player about the map ce_map_check refused last ("" if
 it was accepted): the map, and the reason when ce_refusal_explain gave one */
@@ -211,7 +212,7 @@ boolean ce_map_checking(void);
 /* a map's tags as they loaded, after their conversions (cache_files.c): what
 the game reads of them trusting the checks checked again where it now is;
 FALSE (logged and shown) if any of it has moved */
-boolean ce_map_check_loaded(void *tag_instances, long tag_count, unsigned long scenario_tag_index,
+boolean ce_map_check_loaded(void *tag_instances, int32_t tag_count, uint32_t scenario_tag_index,
 	char const *map_name);
 
 /* whether a structure BSP's reference (32 bytes, the scenario's) is one the
@@ -241,24 +242,24 @@ copied in), its model data's hash
 (ce_model_data_digest), and a structure BSP as
 read (32 bytes of its reference, then its bytes; a BSP not checked is
 FALSE). Whether the load under way has found nothing changed */
-boolean ce_map_loaded_tags_unchanged(void const *tag_data, unsigned long size);
+boolean ce_map_loaded_tags_unchanged(void const *tag_data, uint32_t size);
 /* the bytes of zeroes the map open was checked with after its tag data, as
 its last tag's (a HaloMD map's that begins where its tag data ends,
 ce_map_checks.c's ce_tags_tail), or 0: the load puts the same there, and
 its resource maps' tags after them */
-unsigned long ce_map_checked_tags_tail(void);
+uint32_t ce_map_checked_tags_tail(void);
 /* the bytes of the tag cache the map open was checked to leave free after
 its tags, past what its models and structure BSPs' buffers take
 (ce_resources_allocate_tags may give the tag validator that many) */
-unsigned long ce_map_checked_spare_room(void);
+uint32_t ce_map_checked_spare_room(void);
 /* a cache file's tag data size as its header gives it, or, a HaloMD map's
 (version 7) whose header gives the file's length there, as some HaloMD tool
 wrote it (greatwall_1, za_1), the rest of the file after its tag data's
 offset, which Halo PC's loader read */
-long ce_map_header_tag_data_size(long version, long file_length, long tag_data_offset, long tag_data_size);
+int32_t ce_map_header_tag_data_size(int32_t version, int32_t file_length, int32_t tag_data_offset, int32_t tag_data_size);
 boolean ce_map_loaded_resources_unchanged(byte const digest[CE_DIGEST_SIZE]);
 boolean ce_map_loaded_model_data_unchanged(byte const digest[CE_DIGEST_SIZE]);
-boolean ce_map_loaded_bsp_unchanged(void const *reference, void const *bsp, unsigned long size);
+boolean ce_map_loaded_bsp_unchanged(void const *reference, void const *bsp, uint32_t size);
 boolean ce_map_loaded_unchanged(void);
 
 /* what copying the map being checked's resource maps' tags in wrote,
@@ -279,7 +280,7 @@ enum
 	CE_CACHE_VERSION_CUSTOM_EDITION = 609,
 	CE_CACHE_VERSION_RETAIL = 7,
 };
-extern long ce_map_cache_version;
+extern int32_t ce_map_cache_version;
 
 /* the family of the map being checked or loaded, for messages: "Custom
 Edition" or "HaloMD" */
@@ -302,21 +303,21 @@ enum
 struct ce_model_data
 {
 	byte const *whole;
-	unsigned long size;
-	unsigned long vertex_data_size;
+	uint32_t size;
+	uint32_t vertex_data_size;
 	/* (a window's read: TRUE if all size bytes at offset were read) */
-	boolean (*read)(void *context, unsigned long offset, void *buffer, unsigned long size);
+	boolean (*read)(void *context, uint32_t offset, void *buffer, uint32_t size);
 	void *context;
 	byte *held;
 	byte *windows;
-	unsigned long window_offsets[2];
-	unsigned long window_sizes[2];
+	uint32_t window_offsets[2];
+	uint32_t window_sizes[2];
 };
 
 /* the size bytes at offset of the model data, at most
 CE_MODEL_DATA_WINDOW_SIZE of them and all within it (the caller checked
 that); NULL if they could not be read */
-byte const *ce_model_data_at(struct ce_model_data *data, unsigned long offset, unsigned long size);
+byte const *ce_model_data_at(struct ce_model_data *data, uint32_t offset, uint32_t size);
 
 /* the model data read whole, or else its windows' memory taken (FALSE: there
 is no memory even for those), and given back; nothing for model data already

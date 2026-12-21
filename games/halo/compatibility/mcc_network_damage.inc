@@ -1,10 +1,10 @@
 /* MCC additions to the generic damage ledger. Included after the common
  * projectile/reach/throw validators, so their established policy stays the
  * same for all four MCC grenade kinds. Native two-kind paths are untouched. */
-static void mcc_network_note_extra_grenade(long unit_index, short type)
+static void mcc_network_note_extra_grenade(int32_t unit_index, short type)
 {
     struct unit_datum *unit;
-    long player;
+    int32_t player;
     short slot = 0, index;
     if (!mcc_grenades_active() || type < 2 || type >= mcc_grenades_type_count() ||
         game_connection() != _game_connection_network_server) return;
@@ -20,7 +20,7 @@ static void mcc_network_note_extra_grenade(long unit_index, short type)
     damage_players[player].throw_types[slot] = type;
 }
 
-static void mcc_network_extra_grenade_damage(short player, long damage_index,
+static void mcc_network_extra_grenade_damage(short player, int32_t damage_index,
     byte *kinds, struct damage_reach *reach, short *grenade_type, real *grenade_rate)
 {
     struct game_globals *globals;

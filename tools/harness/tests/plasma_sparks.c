@@ -11,20 +11,20 @@ typedef unsigned short word;
 #define TICKS_PER_SECOND 30
 #include "types.inc"
 
-struct tag_block { long count; void *address; };
-struct bitmap_group_sequence { long sprite_count; struct tag_block sprites; };
+struct tag_block { int32_t count; void *address; };
+struct bitmap_group_sequence { int32_t sprite_count; struct tag_block sprites; };
 struct bitmap_group { struct tag_block sequences; };
-struct reference { long index; };
+struct reference { int32_t index; };
 struct particle_definition
 {
-	unsigned long flags;
+	uint32_t flags;
 	struct reference bitmap;
 	short first_sequence_index, initial_sequence_count, looping_sequence_count, final_sequence_count;
 };
 struct particle_datum
 {
 	word flags;
-	long definition_index;
+	int32_t definition_index;
 	short state, sequence_index, frame_index;
 	real age, lifespan, frame_span, frame_time;
 };

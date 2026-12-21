@@ -6,6 +6,7 @@ header included in hcex build.
 
 #ifndef __CHEATS_H
 #define __CHEATS_H
+#include <stdint.h>
 #pragma once
 
 /* ---------- constants */
@@ -59,7 +60,7 @@ FALSE then */
 boolean cheats_console_object_allowed(
 	void);
 boolean cheats_console_object_made(
-	long object_index);
+	int32_t object_index);
 void cheats_load(
 	void);
 void cheat_active_camouflage_local_player(

@@ -135,8 +135,8 @@ void platform_unimplemented(const char *name)
 {
 	static pthread_mutex_t lock = PTHREAD_MUTEX_INITIALIZER;
 	static const char *reported[512];
-	static long reported_count = 0;
-	long index;
+	static int32_t reported_count = 0;
+	int32_t index;
 
 	pthread_mutex_lock(&lock);
 	for (index = 0; index < reported_count; index++)
@@ -144,7 +144,7 @@ void platform_unimplemented(const char *name)
 		if (reported[index] == name)
 			break;
 	}
-	if (index == reported_count && reported_count < (long)(sizeof(reported) / sizeof(reported[0])))
+	if (index == reported_count && reported_count < (int32_t)(sizeof(reported) / sizeof(reported[0])))
 	{
 		reported[reported_count++] = name;
 		platform_log("%s is not implemented on Linux", name);
@@ -197,7 +197,7 @@ DWORD platform_set_last_error_from_errno(int error_number)
 
 /* ---------- handles */
 
-struct platform_handle *platform_handle_new(long type, void *data,
+struct platform_handle *platform_handle_new(int32_t type, void *data,
 	void (*destroy)(struct platform_handle *handle))
 {
 	struct platform_handle *handle = calloc(1, sizeof(*handle));
@@ -216,7 +216,7 @@ struct platform_handle *platform_handle_new(long type, void *data,
 	return handle;
 }
 
-struct platform_handle *platform_handle_get(HANDLE handle, long type)
+struct platform_handle *platform_handle_get(HANDLE handle, int32_t type)
 {
 	struct platform_handle *result = (struct platform_handle *)handle;
 
@@ -225,7 +225,7 @@ struct platform_handle *platform_handle_get(HANDLE handle, long type)
 #ifdef HALO_64BIT
 	if (!result || (uintptr_t)handle >= (uintptr_t)-0x1000 ||
 #else
-	if (!result || (unsigned long)handle >= 0xfffff000UL ||
+	if (!result || (uint32_t)handle >= 0xfffff000UL ||
 #endif
 		result->signature != PLATFORM_HANDLE_SIGNATURE ||
 		(type && result->type != type))
@@ -302,9 +302,9 @@ void platform_queue_apc(platform_apc_routine routine, void *context0, void *cont
 	platform_apc_tail = apc;
 }
 
-long platform_run_apcs(void)
+int32_t platform_run_apcs(void)
 {
-	long count = 0;
+	int32_t count = 0;
 
 	while (platform_apc_head)
 	{
@@ -326,7 +326,7 @@ static void deadline_from_milliseconds(DWORD milliseconds, struct timespec *dead
 {
 	clock_gettime(CLOCK_REALTIME, deadline);
 	deadline->tv_sec += milliseconds / 1000;
-	deadline->tv_nsec += (long)(milliseconds % 1000) * 1000000L;
+	deadline->tv_nsec += (int32_t)(milliseconds % 1000) * 1000000L;
 	if (deadline->tv_nsec >= 1000000000L)
 	{
 		deadline->tv_sec++;
@@ -792,7 +792,7 @@ DWORD WINAPI SleepEx(DWORD milliseconds, BOOL alertable)
 	}
 #endif
 	duration.tv_sec = milliseconds / 1000;
-	duration.tv_nsec = (long)(milliseconds % 1000) * 1000000L;
+	duration.tv_nsec = (int32_t)(milliseconds % 1000) * 1000000L;
 	while (nanosleep(&duration, &duration) == -1 && errno == EINTR)
 		;
 	if (alertable && platform_run_apcs())
@@ -856,7 +856,7 @@ BOOL WINAPI QueryPerformanceFrequency(LARGE_INTEGER *frequency)
 /* seconds between 1601-01-01 and 1970-01-01 */
 #define FILETIME_UNIX_EPOCH_SECONDS 11644473600ULL
 
-void platform_unix_time_to_filetime(unsigned long seconds, unsigned long nanoseconds, FILETIME *file_time)
+void platform_unix_time_to_filetime(uint32_t seconds, uint32_t nanoseconds, FILETIME *file_time)
 {
 	unsigned long long value = ((unsigned long long)seconds + FILETIME_UNIX_EPOCH_SECONDS) * 10000000ULL +
 		nanoseconds / 100;
@@ -865,13 +865,13 @@ void platform_unix_time_to_filetime(unsigned long seconds, unsigned long nanosec
 	file_time->dwHighDateTime = (DWORD)(value >> 32);
 }
 
-void platform_filetime_to_unix_time(const FILETIME *file_time, unsigned long *seconds, unsigned long *nanoseconds)
+void platform_filetime_to_unix_time(const FILETIME *file_time, uint32_t *seconds, uint32_t *nanoseconds)
 {
 	unsigned long long value = ((unsigned long long)file_time->dwHighDateTime << 32) | file_time->dwLowDateTime;
 	unsigned long long total_seconds = value / 10000000ULL;
 
-	*seconds = total_seconds > FILETIME_UNIX_EPOCH_SECONDS ? (unsigned long)(total_seconds - FILETIME_UNIX_EPOCH_SECONDS) : 0;
-	*nanoseconds = (unsigned long)(value % 10000000ULL) * 100;
+	*seconds = total_seconds > FILETIME_UNIX_EPOCH_SECONDS ? (uint32_t)(total_seconds - FILETIME_UNIX_EPOCH_SECONDS) : 0;
+	*nanoseconds = (uint32_t)(value % 10000000ULL) * 100;
 }
 
 LONG WINAPI CompareFileTime(CONST FILETIME *time1, CONST FILETIME *time2)
@@ -920,18 +920,18 @@ VOID WINAPI GetSystemTime(LPSYSTEMTIME system_time)
 {
 	struct timespec now;
 	unsigned long long seconds;
-	unsigned long days;
+	uint32_t days;
 	int year = 1970;
 	int month = 0;
 	int leap;
 
 	clock_gettime(CLOCK_REALTIME, &now);
 	seconds = (unsigned long long)now.tv_sec;
-	days = (unsigned long)(seconds / 86400);
+	days = (uint32_t)(seconds / 86400);
 	system_time->wDayOfWeek = (WORD)((days + 4) % 7); /* 1970-01-01 was a Thursday */
 	for (;;)
 	{
-		unsigned long year_days = is_leap_year(year) ? 366 : 365;
+		uint32_t year_days = is_leap_year(year) ? 366 : 365;
 
 		if (days < year_days)
 			break;
@@ -939,7 +939,7 @@ VOID WINAPI GetSystemTime(LPSYSTEMTIME system_time)
 		year++;
 	}
 	leap = is_leap_year(year);
-	while (month < 11 && days >= (unsigned long)days_before_month[leap][month + 1])
+	while (month < 11 && days >= (uint32_t)days_before_month[leap][month + 1])
 		month++;
 	system_time->wYear = (WORD)year;
 	system_time->wMonth = (WORD)(month + 1);
@@ -1066,9 +1066,9 @@ VOID WINAPI GlobalMemoryStatus(LPMEMORYSTATUS status)
 #endif
 	int page_size = sysconf(_SC_PAGESIZE);
 #else
-	long pages = sysconf(_SC_PHYS_PAGES);
-	long available = sysconf(_SC_AVPHYS_PAGES);
-	long page_size = sysconf(_SC_PAGESIZE);
+	int32_t pages = sysconf(_SC_PHYS_PAGES);
+	int32_t available = sysconf(_SC_AVPHYS_PAGES);
+	int32_t page_size = sysconf(_SC_PAGESIZE);
 #endif
 	/* report at most an Xbox-sized 64 MB so size arithmetic in the game
 	cannot overflow 32 bits */

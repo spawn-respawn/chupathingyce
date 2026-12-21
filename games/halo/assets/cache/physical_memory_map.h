@@ -6,6 +6,7 @@ header included in hcex build.
 
 #ifndef __PHYSICAL_MEMORY_MAP_H
 #define __PHYSICAL_MEMORY_MAP_H
+#include <stdint.h>
 #pragma once
 
 /* ---------- constants */
@@ -19,7 +20,7 @@ own, and the cache's pages follow it (xbox_sound_cache.c). A console that
 answers for its memory class (halo_console_memory.h) has it at run time:
 the Xbox's 4 MB, more on a console above its baseline */
 #ifdef HALO_CONSOLE_MEMORY_CLASS
-unsigned long physical_memory_get_sound_cache_size(void);
+uint32_t physical_memory_get_sound_cache_size(void);
 
 #define SOUND_CACHE_SIZE physical_memory_get_sound_cache_size()
 #endif

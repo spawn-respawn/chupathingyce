@@ -26,6 +26,7 @@ void macos_set_swap_interval(int interval)
 #endif
 
 #include <objc/message.h>
+#include <stdint.h>
 #include <stdio.h>
 #include <objc/runtime.h>
 
@@ -75,7 +76,7 @@ compiler threads (d3d8_bgfx.inl): a compile is tens of milliseconds the
 first time a build sees a shader, which a frame would otherwise wait for.
 0 if it did not compile, and Metal's reason in why (size bytes, when not
 NULL) */
-int macos_metal_library_compile(void *device, const char *source, char *why, unsigned long size)
+int macos_metal_library_compile(void *device, const char *source, char *why, uint32_t size)
 {
 	typedef void *(*object_message)(void *, SEL);
 	typedef void *(*string_message)(void *, SEL, const char *);

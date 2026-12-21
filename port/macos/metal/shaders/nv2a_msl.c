@@ -184,7 +184,7 @@ static void msl_uniform_locals(struct xgpu_text *text, const struct nv2a_dialect
 
 void nv2a_msl_vertex_outputs(struct xgpu_text *text)
 {
-	unsigned long index;
+	uint32_t index;
 
 	xgpu_text_append(text,
 		"struct VertexOut\n"
@@ -199,15 +199,15 @@ void nv2a_msl_vertex_outputs(struct xgpu_text *text)
 }
 
 void nv2a_msl_vertex_main(struct xgpu_text *text, const struct nv2a_dialect *dialect,
-	unsigned long packed_attribute_mask)
+	uint32_t packed_attribute_mask)
 {
-	unsigned long index;
+	uint32_t index;
 
 	xgpu_text_append(text,
 		"vertex VertexOut vertex_main(uint vid [[vertex_id]], constant float4 *c [[buffer(0)]],\n"
 		"\tconstant Uniforms &u [[buffer(1)]], constant AttributeTable &table [[buffer(2)]]");
 	for (index = 0; index < XGPU_VERTEX_ATTRIBUTE_COUNT; index++)
-		xgpu_text_append(text, ",\n\tdevice const uchar *stream%lu [[buffer(%lu)]]", index, 10 + index);
+		xgpu_text_append(text, ",\n\tdevice const uchar *stream%u [[buffer(%u)]]", index, 10 + index);
 	xgpu_text_append(text, ")\n{\n");
 	msl_uniform_locals(text, dialect, GPU_UNIFORM_VERTEX);
 	/* the inputs the GLSL dialect declares, which its v%lu = v%lu_in copies
@@ -215,10 +215,10 @@ void nv2a_msl_vertex_main(struct xgpu_text *text, const struct nv2a_dialect *dia
 	for (index = 0; index < XGPU_VERTEX_ATTRIBUTE_COUNT; index++)
 	{
 		if (packed_attribute_mask & (1UL << index))
-			xgpu_text_append(text, "\tuint v%lu_packed = fetch_packed(%lu, vid, table, stream%lu, attribute_kind%lu);\n",
+			xgpu_text_append(text, "\tuint v%u_packed = fetch_packed(%u, vid, table, stream%u, attribute_kind%u);\n",
 				index, index, index, index);
 		else
-			xgpu_text_append(text, "\tvec4 v%lu_in = fetch_attribute(%lu, vid, table, stream%lu, attribute_kind%lu);\n",
+			xgpu_text_append(text, "\tvec4 v%u_in = fetch_attribute(%u, vid, table, stream%u, attribute_kind%u);\n",
 				index, index, index, index);
 	}
 	xgpu_text_append(text, "\tfloat4 gl_Position;\n\tfloat gl_PointSize;\n");
@@ -229,7 +229,7 @@ void nv2a_msl_vertex_main(struct xgpu_text *text, const struct nv2a_dialect *dia
 
 void nv2a_msl_vertex_return(struct xgpu_text *text)
 {
-	unsigned long index;
+	uint32_t index;
 
 	xgpu_text_append(text, "\tVertexOut out;\n\tout.gl_Position = gl_Position;\n\tout.gl_PointSize = gl_PointSize;\n");
 	for (index = 0; index < VARYING_COUNT; index++)
@@ -240,7 +240,7 @@ void nv2a_msl_vertex_return(struct xgpu_text *text)
 
 void nv2a_msl_fragment_inputs(struct xgpu_text *text)
 {
-	unsigned long index;
+	uint32_t index;
 
 	xgpu_text_append(text, "struct FragmentIn\n{\n");
 	for (index = 0; index < VARYING_COUNT; index++)
@@ -253,7 +253,7 @@ void nv2a_msl_fragment_inputs(struct xgpu_text *text)
 void nv2a_msl_fragment_main(struct xgpu_text *text, const struct nv2a_dialect *dialect,
 	const struct nv2a_pixel_shader_key *key)
 {
-	unsigned long index;
+	uint32_t index;
 	int stage, foveated = 0;
 
 	for (stage = 0; stage < 4; stage++)

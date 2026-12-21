@@ -42,9 +42,9 @@ static wchar_t const *wide(const char *text)
 	return buffer;
 }
 
-static unsigned long length_of(wchar_t const *text)
+static uint32_t length_of(wchar_t const *text)
 {
-	unsigned long length = 0;
+	uint32_t length = 0;
 
 	while (text[length])
 		length++;
@@ -85,7 +85,7 @@ int main(int argc, char **argv)
 		CHECK(shows(&widget, "ONLINE GAMES"), "longer text");
 		draw(&widget, "ONLINE GAMES");
 		CHECK(shows(&widget, "ONLINE GAMES"), "same text again");
-		CHECK(medium.pool.block_count == 1, "%lu blocks for one text box", medium.pool.block_count);
+		CHECK(medium.pool.block_count == 1, "%u blocks for one text box", medium.pool.block_count);
 	}
 	CASE("full")
 	{
@@ -103,7 +103,7 @@ int main(int argc, char **argv)
 			draw(&widget, "ONLINE");
 			CHECK(shows(&widget, "ONLINE"), "frame %d after the full pool", frame);
 		}
-		CHECK(medium.pool.block_count == 2, "%lu blocks for two text boxes", medium.pool.block_count);
+		CHECK(medium.pool.block_count == 2, "%u blocks for two text boxes", medium.pool.block_count);
 	}
 	CASE("spinner")
 	{
@@ -120,7 +120,7 @@ int main(int argc, char **argv)
 		item_text = pool_new_pointer(widget_memory_pool, 8, __FILE__, __LINE__);
 		CHECK(item_text, "no room for a short item");
 		spinner_item_text_dispose(item_text);
-		CHECK(medium.pool.block_count == 2, "%lu blocks after the spinner's", medium.pool.block_count);
+		CHECK(medium.pool.block_count == 2, "%u blocks after the spinner's", medium.pool.block_count);
 	}
 	CASE("kept")
 	{

@@ -14,7 +14,7 @@ int mcc_recording_weapon_only(unsigned char *stream, uint32_t size,
 
 struct recorded_animation_definition;
 struct unit_control_data;
-void mcc_recording_control_begin(long unit_index,
+void mcc_recording_control_begin(int32_t unit_index,
     struct recorded_animation_definition const *animation, struct unit_control_data *control);
 
 #if defined(HALO_MCC) && !HALO_MCC

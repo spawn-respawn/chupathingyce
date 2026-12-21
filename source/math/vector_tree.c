@@ -19,18 +19,18 @@ symbols in this file:
 
 struct vector_tree_node
 {
-	long value;
-	long lower_child_index;
-	long equal_child_index;
-	long upper_child_index;
+	int32_t value;
+	int32_t lower_child_index;
+	int32_t equal_child_index;
+	int32_t upper_child_index;
 };
 
-typedef void *(*vector_tree_get_vector)(void *context, long value);
-typedef long (*vector_tree_compare_component)(void *context, const void *vector, const void *other_vector, short component_index);
+typedef void *(*vector_tree_get_vector)(void *context, int32_t value);
+typedef int32_t (*vector_tree_compare_component)(void *context, const void *vector, const void *other_vector, short component_index);
 
 struct vector_tree
 {
-	long root_index;
+	int32_t root_index;
 	struct dynamic_array nodes;
 	short component_count;
 	short pad;
@@ -86,7 +86,7 @@ static void vector_tree_add_node(
 	struct vector_tree *tree,
 	struct vector_tree_node **node_reference)
 {
-	long node_index = dynamic_array_add_element(&tree->nodes);
+	int32_t node_index = dynamic_array_add_element(&tree->nodes);
 	if (node_index != NONE)
 	{
 		struct vector_tree_node *node = dynamic_array_get_element(&tree->nodes, node_index, sizeof(struct vector_tree_node));
@@ -106,7 +106,7 @@ boolean vector_tree_find(
 	const void *vector,
 	struct vector_tree_node **index_reference)
 {
-	long *node_index_reference = &tree->root_index;
+	int32_t *node_index_reference = &tree->root_index;
 	short component_index = 0;
 
 	match_assert("c:\\halo\\SOURCE\\math\\vector_tree.c", 74, tree);
@@ -117,7 +117,7 @@ boolean vector_tree_find(
 	{
 		struct vector_tree_node *node = dynamic_array_get_element(&tree->nodes, *node_index_reference, sizeof(struct vector_tree_node));
 		const void *other_vector = tree->get_vector(tree->context, node->value);
-		long comparison = tree->compare_component(tree->context, vector, other_vector, component_index);
+		int32_t comparison = tree->compare_component(tree->context, vector, other_vector, component_index);
 
 		if (comparison < 0)
 		{

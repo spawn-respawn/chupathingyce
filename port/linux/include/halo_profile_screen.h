@@ -10,6 +10,7 @@ without HALO_CONSOLE_NO_DELTA_PROFILE.
 
 #ifndef HALO_PROFILE_SCREEN_H
 #define HALO_PROFILE_SCREEN_H
+#include <stdint.h>
 
 /* a line of a section, and how it shows; a tile's, a row's and a game's
 columns are tab separated */
@@ -92,25 +93,25 @@ boolean profile_screen_site_setting_write(char const *field, char const *value);
 /* the name a player shows by on the scoreboard and in the lobby
 (profile_names.c): their Delta profile's, when they share it in a game on
 Delta and display.profile_names is on; FALSE: their game name, as before */
-boolean profile_names_player(long player_index, wchar_t *name, long size);
+boolean profile_names_player(int32_t player_index, wchar_t *name, int32_t size);
 /* whether the scoreboard draws the Delta mark beside a player (profile_names.c):
 verified in a game on Delta and shown by their name, with display.verified_mark
 and display.profile_names on */
-boolean profile_names_verified(long player_index);
+boolean profile_names_verified(int32_t player_index);
 /* whether a player's helmet has a developer's blue flame (profile_names.c,
 developer_flames.c): verified as profile_names_verified's player, whose
 card's certificate is this network's and carries the developer mark, with
 display.developer_flames and display.profile_names on */
-boolean profile_names_developer(long player_index);
+boolean profile_names_developer(int32_t player_index);
 
 /* the name a local player plays under (the game name it joins with): while
 its Halo profile is linked to a Delta profile, the handle in the capitals
 the profile picked, cut to size, whatever name the Halo profile was given;
 FALSE: not linked (a guest, or no profile), the Halo profile's own */
-boolean profile_names_local_game_name(long local_player, wchar_t *name, long size);
+boolean profile_names_local_game_name(int32_t local_player, wchar_t *name, int32_t size);
 /* whether a local player's Halo profile plays as a guest (delta_account.txt
 says "guest"): not connected to Delta, so its games are never claimed for
 a profile */
-boolean profile_names_local_guest(long local_player);
+boolean profile_names_local_guest(int32_t local_player);
 
 #endif

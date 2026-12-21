@@ -36,7 +36,7 @@ struct capture_job
 	/* (or the renderer's, lent until copied: capture_screenshot_lend) */
 	const unsigned char *lent;
 	volatile int *released;
-	long width, height, pitch;
+	int32_t width, height, pitch;
 	int bgra, bottom_up;
 	char name[160];
 	/* no toast when saved (a named shot of the console's: a tool's) */
@@ -68,10 +68,10 @@ static struct
 
 /* a map's name as a file's: its last path part, without @ce and the like,
 lowercase letters, digits, - and _ */
-static void file_safe(char *out, unsigned long size, const char *name)
+static void file_safe(char *out, uint32_t size, const char *name)
 {
 	const char *start = name, *part;
-	unsigned long length = 0;
+	uint32_t length = 0;
 
 	for (part = name; *part; part++)
 	{
@@ -95,7 +95,7 @@ static void file_safe(char *out, unsigned long size, const char *name)
 }
 
 /* <map>_<YYYY-MM-DD_HH-MM-SS>, at the moment of the ask */
-void capture_file_name(char *name, unsigned long size)
+void capture_file_name(char *name, uint32_t size)
 {
 	char map[64], when[32];
 	time_t now = time(NULL);
@@ -165,7 +165,7 @@ static void write_screenshot(struct capture_job *job)
 	rgb = malloc((size_t)job->width * (size_t)job->height * 3);
 	char path[1024], temporary[1040], file_name[200];
 	FILE *file;
-	long x, y;
+	int32_t x, y;
 	int written, attempt;
 
 	if (!rgb)
@@ -214,7 +214,7 @@ static void write_screenshot(struct capture_job *job)
 	free(rgb);
 	if (written)
 	{
-		platform_log("screenshot: saved %s (%ldx%ld)", file_name, job->width, job->height);
+		platform_log("screenshot: saved %s (%dx%d)", file_name, job->width, job->height);
 		if (!job->quiet)
 			capture_notice("Screenshot saved", file_name);
 	}
@@ -262,7 +262,7 @@ void capture_request_screenshot(void)
 void capture_request_screenshot_named(const char *name)
 {
 	char safe[160];
-	unsigned long length = 0;
+	uint32_t length = 0;
 
 	for (; name && *name && length + 1 < sizeof(safe); name++)
 	{
@@ -303,8 +303,8 @@ int capture_screenshot_take(void)
 	return wanted;
 }
 
-static int queue_job(unsigned char *pixels, const unsigned char *lent, volatile int *released, long width,
-	long height, long pitch, int bgra, int bottom_up)
+static int queue_job(unsigned char *pixels, const unsigned char *lent, volatile int *released, int32_t width,
+	int32_t height, int32_t pitch, int bgra, int bottom_up)
 {
 	int queued = 0;
 
@@ -345,13 +345,13 @@ static int queue_job(unsigned char *pixels, const unsigned char *lent, volatile 
 	return queued;
 }
 
-void capture_screenshot_submit(unsigned char *pixels, long width, long height, long pitch, int bgra, int bottom_up)
+void capture_screenshot_submit(unsigned char *pixels, int32_t width, int32_t height, int32_t pitch, int bgra, int bottom_up)
 {
 	if (pixels && !queue_job(pixels, NULL, NULL, width, height, pitch, bgra, bottom_up))
 		free(pixels);
 }
 
-int capture_screenshot_lend(const unsigned char *pixels, long width, long height, long pitch, int bgra,
+int capture_screenshot_lend(const unsigned char *pixels, int32_t width, int32_t height, int32_t pitch, int bgra,
 	int bottom_up, volatile int *released)
 {
 	*released = 0;
@@ -370,7 +370,7 @@ void capture_set_map(const char *name)
 	pthread_mutex_unlock(&capture.lock);
 }
 
-int capture_take_notice(char *title, unsigned long title_size, char *line, unsigned long line_size)
+int capture_take_notice(char *title, uint32_t title_size, char *line, uint32_t line_size)
 {
 	int taken = 0;
 

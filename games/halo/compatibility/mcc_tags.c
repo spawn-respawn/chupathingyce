@@ -54,16 +54,16 @@ static int mcc_scenario_recordings(struct mcc_runtime *r, unsigned char *scenari
         if (!recording[0x20] && !recording[0x24] && !recording[0x25] &&
             !size && !mcc_word(recording + 0x38)) continue;
         if (!mcc_recording_prepare(stream, size, recording[0x20], recording[0x22], &corrected)) {
-            error(_error_silent, "mcc: recorded animation #%lu has an unsupported or damaged control stream",
-                (unsigned long)i);
+            error(_error_silent, "mcc: recorded animation #%u has an unsupported or damaged control stream",
+                (uint32_t)i);
             return FALSE;
         }
         if (mcc_recording_weapon_only(stream, size, recording[0x20], recording[0x22]))
-            error(_error_silent, "mcc: recorded animation #%lu: weapon-only controls will inherit the unit's current directions",
-                (unsigned long)i);
+            error(_error_silent, "mcc: recorded animation #%u: weapon-only controls will inherit the unit's current directions",
+                (uint32_t)i);
         if (corrected) error(_error_silent,
-            "mcc: recorded animation #%lu: %lu invalid weapon selections changed to NONE",
-            (unsigned long)i, (unsigned long)corrected);
+            "mcc: recorded animation #%u: %u invalid weapon selections changed to NONE",
+            (uint32_t)i, (uint32_t)corrected);
     }
     return TRUE;
 }
@@ -84,14 +84,14 @@ static int mcc_scenario_cameras(struct mcc_runtime *r, unsigned char *scenario)
          * it; the Xbox/CE camera and its validation remain unchanged. */
         if (angle == 0.0f) continue;
         if (!(angle >= 0.001f && angle < 3.1415926535897932f)) {
-            error(_error_silent, "mcc: cutscene camera #%lu has an invalid field of view",
-                (unsigned long)i);
+            error(_error_silent, "mcc: cutscene camera #%u has an invalid field of view",
+                (uint32_t)i);
             return FALSE;
         }
         if (angle > native_maximum) {
             memcpy(field, &native_maximum, 4);
-            error(_error_silent, "mcc: cutscene camera #%lu: field of view limited to 90 degrees",
-                (unsigned long)i);
+            error(_error_silent, "mcc: cutscene camera #%u: field of view limited to 90 degrees",
+                (uint32_t)i);
         }
     }
     return TRUE;
@@ -166,7 +166,7 @@ int mcc_tags_prepare(struct mcc_runtime *r)
         if (!size) continue;
         p = mcc_runtime_pointer(r, address, size);
         if (!p) {
-            error(_error_silent, "mcc: metadata for tag %lu is outside the tag data", (unsigned long)i);
+            error(_error_silent, "mcc: metadata for tag %u is outside the tag data", (uint32_t)i);
             return FALSE;
         }
         if (shader >= 0) memcpy(p + 0x24, &shader, 2);
@@ -176,8 +176,8 @@ int mcc_tags_prepare(struct mcc_runtime *r)
                 float acceleration;
                 memcpy(&acceleration, p + 0x1F4 + j * 4, 4);
                 if (!(acceleration >= -FLT_MAX && acceleration <= FLT_MAX)) {
-                    error(_error_silent, "mcc: damage tag #%lu has non-finite acceleration component %u",
-                        (unsigned long)i, j);
+                    error(_error_silent, "mcc: damage tag #%u has non-finite acceleration component %u",
+                        (uint32_t)i, j);
                     return FALSE;
                 }
             }
@@ -201,8 +201,8 @@ int mcc_tags_prepare(struct mcc_runtime *r)
              * which expand the native host's validated speed envelope. */
             if (mode > 2 || !(forward >= 0.0f && forward <= 2.0f) ||
                 !(sideways >= 0.0f && sideways <= 2.0f)) {
-                error(_error_silent, "mcc: weapon tag #%lu has unsupported movement penalties (mode %u, forward %g, sideways %g)",
-                    (unsigned long)i, (unsigned)mode, (double)forward, (double)sideways);
+                error(_error_silent, "mcc: weapon tag #%u has unsupported movement penalties (mode %u, forward %g, sideways %g)",
+                    (uint32_t)i, (unsigned)mode, (double)forward, (double)sideways);
                 return FALSE;
             }
             for (j = 0; j < 4; ++j) {

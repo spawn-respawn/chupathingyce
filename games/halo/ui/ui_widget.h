@@ -6,6 +6,7 @@ header included in hcex build.
 
 #ifndef __UI_WIDGET_H
 #define __UI_WIDGET_H
+#include <stdint.h>
 #pragma once
 
 /* ---------- headers */
@@ -95,7 +96,7 @@ void *ui_widget_realloc(
 	void *pointer,
 	word size,
 	char const *file,
-	unsigned long line);
+	uint32_t line);
 void widget_free(
 	void *ptr);
 boolean ui_widgets_active(
@@ -161,7 +162,7 @@ void ui_stop_main_menu_music(
 boolean ui_main_menu_music_active(
 	void);
 void ui_widgets_disable_pause_game(
-	long duration_ticks);
+	int32_t duration_ticks);
 short remap_sticks_for_local_player(
 	short icon,
 	short local_player_index);
@@ -199,7 +200,7 @@ void ui_widgets_delete_history(
 void ui_widgets_pop_stack(
 	short local_player_index);
 void main_screen_shell_begin_fade(
-	unsigned long fade_duration_milliseconds);
+	uint32_t fade_duration_milliseconds);
 void ui_play_audio_feedback_sound(
 	short audio_feedback);
 void draw_string_and_hack_in_icons(
@@ -232,11 +233,11 @@ void render_ui_widgets(
 	rectangle2d const *window_bounds);
 struct widget_instance *ui_widget_load_by_name_or_tag(
 	char const *name,
-	long tag_index,
+	int32_t tag_index,
 	struct widget_instance *parent,
 	short local_player_index,
-	long invoking_widget_tag,
-	long focused_child_parent_widget_tag,
+	int32_t invoking_widget_tag,
+	int32_t focused_child_parent_widget_tag,
 	short focused_child_index);
 /* port: the screen the engine opens by name after a network game, or the
 PC menus' own where they are loaded (port/linux/game/menu_tags.c) */
@@ -246,9 +247,9 @@ char const *pc_menus_screen(
 /* port: System Link's list when it ends with a DIRECT IP row (the
 Chupathingy menus'), NONE otherwise, and the DIRECT IP screen the row
 opens (port/linux/game/menu_tags.c) */
-long pc_menus_direct_ip_list(
+int32_t pc_menus_direct_ip_list(
 	void);
-long pc_menus_direct_ip_screen(
+int32_t pc_menus_direct_ip_screen(
 	void);
 #endif
 void main_screen_shell_load(

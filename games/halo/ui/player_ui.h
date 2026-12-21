@@ -39,7 +39,7 @@ void player_ui_autojoin_players_to_next_multiplayer_game(
 	void);
 void player_ui_clear_multiplayer_variant(
 	void);
-long player_ui_get_active_player_profile_index(
+int32_t player_ui_get_active_player_profile_index(
 	short local_player_index);
 struct player_profile *player_ui_get_edit_player_profile(
 	void);
@@ -64,7 +64,7 @@ void player_ui_set_game_mode_options(
 byte const *player_ui_get_game_mode_options(
 	void);
 /* port: (player_ui.c) */
-long player_ui_get_edit_profile_index(
+int32_t player_ui_get_edit_profile_index(
 	void);
 
 boolean player_ui_edit_profile_is_dirty(
@@ -101,7 +101,7 @@ void player_ui_activate_all_solo_levels(
 boolean player_ui_reset_campaign_progress(
 	boolean reset,
 	wchar_t *name,
-	long name_length);
+	int32_t name_length);
 void player_ui_set_game_variant(
 	struct game_variant *variant);
 boolean player_ui_game_variant_specified(
@@ -109,7 +109,7 @@ boolean player_ui_game_variant_specified(
 void player_ui_set_single_player_local_player_controller(
 	short local_player_index,
 	short controller_index);
-long player_ui_get_player1_last_used_profile_index(
+int32_t player_ui_get_player1_last_used_profile_index(
 	void);
 void player_ui_fast_setup_network_server(
 	void);
@@ -118,10 +118,10 @@ boolean player_ui_edit_profile_is_default_profile(
 void player_ui_remember_player1_profile(
 	boolean save);
 void player_ui_begin_editing_profile(
-	long profile_index);
+	int32_t profile_index);
 void player_ui_set_active_player_profile(
 	short local_player_index,
-	long profile_index,
+	int32_t profile_index,
 	struct player_profile *profile);
 boolean player_ui_autolevel_enabled(
 	short controller_index);
@@ -146,7 +146,7 @@ void player_ui_custom_layout_changed(
 	void);
 /* port: a saved game file deleted (saved_game_files.c) */
 void player_ui_saved_game_file_removed(
-	long removed_index);
+	int32_t removed_index);
 
 /* ---------- globals */
 

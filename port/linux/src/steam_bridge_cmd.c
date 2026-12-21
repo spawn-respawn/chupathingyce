@@ -203,7 +203,7 @@ int steamcmd_read_account(const char *text, int length, char *name, int size)
 #ifndef _WIN32
 
 const char *config_string(const char *name);
-unsigned long system_milliseconds(void);
+uint32_t system_milliseconds(void);
 void platform_log(const char *format, ...);
 
 enum
@@ -232,7 +232,7 @@ static struct
 	void *child;
 	int job;
 	char job_id[STEAM_BRIDGE_ID_SIZE];
-	unsigned long job_start;
+	uint32_t job_start;
 	int job_done;
 	int queue_count;
 	char queue[MAXIMUM_QUEUE][STEAM_BRIDGE_ID_SIZE];
@@ -270,7 +270,7 @@ static int read_account(void)
 	const char *setting = config_string("game.steamcmd_account");
 	char path[STEAM_BRIDGE_PATH_SIZE + 32], *text;
 	FILE *file;
-	long length;
+	int32_t length;
 	int found = 0;
 
 	if (setting && setting[0])
@@ -282,7 +282,7 @@ static int read_account(void)
 	if (!(file = fopen(path, "rb")))
 		return 0;
 	text = malloc(256 * 1024);
-	length = text ? (long)fread(text, 1, 256 * 1024, file) : 0;
+	length = text ? (int32_t)fread(text, 1, 256 * 1024, file) : 0;
 	fclose(file);
 	if (length > 0)
 		found = steamcmd_read_account(text, (int)length, cmd.account, sizeof(cmd.account));
@@ -457,7 +457,7 @@ static void cmd_tick(void)
 		job_end(1);
 	else if (cmd.sign_in)
 		job_end(0);
-	else if (system_milliseconds() - cmd.job_start >= (unsigned long)(cmd.job == JOB_MCC ?
+	else if (system_milliseconds() - cmd.job_start >= (uint32_t)(cmd.job == JOB_MCC ?
 		STEAM_BRIDGE_INSTALL_TIMEOUT : STEAM_BRIDGE_DOWNLOAD_TIMEOUT))
 	{
 		platform_log("Workshop: steamcmd took too long");
@@ -538,9 +538,9 @@ static int cmd_mcc_state(void)
 
 int steamcmd_signed_in(void)
 {
-	static unsigned long looked;
+	static uint32_t looked;
 	static int signed_in, ever;
-	unsigned long now = system_milliseconds();
+	uint32_t now = system_milliseconds();
 	char steamcmd[STEAM_BRIDGE_PATH_SIZE], root[STEAM_BRIDGE_PATH_SIZE], account[64];
 	const char *setting = config_string("game.steamcmd_account");
 
@@ -556,13 +556,13 @@ int steamcmd_signed_in(void)
 	{
 		char path[STEAM_BRIDGE_PATH_SIZE + 32], *text;
 		FILE *file;
-		long length;
+		int32_t length;
 
 		snprintf(path, sizeof(path), "%s/config/config.vdf", root);
 		if ((file = fopen(path, "rb")) != NULL)
 		{
 			text = malloc(256 * 1024);
-			length = text ? (long)fread(text, 1, 256 * 1024, file) : 0;
+			length = text ? (int32_t)fread(text, 1, 256 * 1024, file) : 0;
 			fclose(file);
 			signed_in = length > 0 && steamcmd_read_account(text, (int)length, account, sizeof(account));
 			free(text);

@@ -81,7 +81,7 @@ struct mutex_reference
 
 struct thread_globals
 {
-	long mutex_index;
+	int32_t mutex_index;
 	byte __pad4[4];
 	struct thread_reference thread_references[MAXIMUM_THREAD_REFERENCES];
 	struct mutex_reference mutex_references[MAXIMUM_MUTEX_REFERENCES];
@@ -102,13 +102,13 @@ static struct thread_globals thread_globals = {0};
 
 boolean create_thread(
 	word flags,
-	unsigned long (__stdcall *function)(void *),
+	uint32_t (__stdcall *function)(void *),
 	void *function_input,
 	struct thread_reference **thread_reference)
 {
 	boolean success = FALSE;
 	struct thread_reference *reference;
-	unsigned long unused_thread_id;
+	uint32_t unused_thread_id;
 
 	match_assert("c:\\halo\\SOURCE\\bungie_net\\common\\thread_win32.c", 0x6B, function);
 	match_assert("c:\\halo\\SOURCE\\bungie_net\\common\\thread_win32.c", 0x6C, thread_reference);
@@ -122,7 +122,7 @@ boolean create_thread(
 		CREATE_SUSPENDED,
 		&unused_thread_id))!=NULL)
 	{
-		long priority = THREAD_PRIORITY_NORMAL;
+		int32_t priority = THREAD_PRIORITY_NORMAL;
 
 		if (TEST_FLAG(flags, 1))
 		{
@@ -152,7 +152,7 @@ boolean thread_has_exited(
 	struct thread_reference *thread_reference)
 {
 	boolean result = FALSE;
-	unsigned long exit_code;
+	uint32_t exit_code;
 
 	match_assert("c:\\halo\\SOURCE\\bungie_net\\common\\thread_win32.c", 0x98, thread_reference);
 
@@ -192,7 +192,7 @@ boolean create_mutex(
 		_snprintf(
 			reference->name,
 			NUMBEROF(reference->name),
-			"mutex_%ld",
+			"mutex_%d",
 			thread_globals.mutex_index++);
 		reference->handle = CreateMutexA(NULL, FALSE, reference->name);
 		if (reference->handle)
@@ -208,10 +208,10 @@ boolean create_mutex(
 
 boolean take_mutex(
 	struct mutex_reference *mutex_reference,
-	unsigned long timeout_ms)
+	uint32_t timeout_ms)
 {
 	boolean result = FALSE;
-	unsigned long wait_result;
+	uint32_t wait_result;
 
 	match_assert("c:\\halo\\SOURCE\\bungie_net\\common\\thread_win32.c", 0xD3, mutex_reference);
 
@@ -254,7 +254,7 @@ static struct thread_reference *get_thread_from_pool(
 	void)
 {
 	struct thread_reference *thread_reference = NULL;
-	long thread_index;
+	int32_t thread_index;
 
 	for (thread_index = 0; thread_index<MAXIMUM_THREAD_REFERENCES; thread_index++)
 	{
@@ -275,7 +275,7 @@ static struct mutex_reference *get_mutex_from_pool(
 {
 	struct mutex_reference *mutex_reference = NULL;
 	boolean *in_use;
-	long mutex_index;
+	int32_t mutex_index;
 
 	mutex_index = 0;
 	in_use = &thread_globals.mutex_references[0].in_use;
@@ -296,7 +296,7 @@ static struct mutex_reference *get_mutex_from_pool(
 #ifdef HALO_64BIT
 	while (POINTER_BITS(in_use)<POINTER_BITS(&thread_globals.mutex_references[MAXIMUM_MUTEX_REFERENCES].in_use));
 #else
-	while ((long)in_use<(long)&thread_globals.mutex_references[MAXIMUM_MUTEX_REFERENCES].in_use);
+	while ((int32_t)in_use<(int32_t)&thread_globals.mutex_references[MAXIMUM_MUTEX_REFERENCES].in_use);
 #endif
 
 	return mutex_reference;

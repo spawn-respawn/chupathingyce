@@ -32,7 +32,7 @@ CONTROLS = {
     "record-drawn": (("surface_index, keep);", "surface_index, keep || !reason);"), "structure_culling_record", "debug-record"),
     "record-while-off": (("if (!structure_culling_debug_enabled)", "if (FALSE)"), "structure_culling_record", "debug-record"),
     "clear-while-off": (("if (structure_culling_debug_enabled)", "if (TRUE)"), "structure_culling_traverse", "debug-record"),
-    "per-window-cap": (("static long count;", "long count = 0;"), "structure_culling_render_debug", "debug-record"),
+    "per-window-cap": (("static int32_t count;", "int32_t count = 0;"), "structure_culling_render_debug", "debug-record"),
     "drop-near": (("if (plane3d_distance_to_point", "if (plane_index == 4) continue;\n\t\tif (plane3d_distance_to_point"), "structure_culling_triangle_outside", "outside-near"),
     "different-planes": (("return FALSE;", "return outside_points[0] && outside_points[1] && outside_points[2];"), "structure_culling_triangle_outside", "crossing-kept"),
     "ignore-radius": (("sin_alpha = cone->radius / length;", "sin_alpha = 0.0f;"), "structure_culling_cone_facing", "cone-never-more-aggressive"),
@@ -103,12 +103,12 @@ def generated(control=None):
         types += "\n" + structure(source, name)
     types += "\n" + enum_with(header, "_structure_culling_triangle_frustum_bit")
     types += "\n" + enum_with(source, "COMPRESSED_STRUCTURE_VERTEX_SIZE")
-    default = re.search(r"static long structure_culling_tests\s*=[^;]+;", source).group(0)
+    default = re.search(r"static int32_t structure_culling_tests\s*=[^;]+;", source).group(0)
     if control == "drop-default-bucket-facing":
         default = mutated(default, *CONTROLS[control][0])
     types += "\nstatic struct structure_culling_data structure_culling;\n" + default + "\n"
-    types += "static long structure_culling_submitted, structure_culling_outside, structure_culling_facing;\n"
-    types += "static boolean structure_culling_debug_enabled;\nstatic unsigned long structure_culling_recorded[2][4096];\n"
+    types += "static int32_t structure_culling_submitted, structure_culling_outside, structure_culling_facing;\n"
+    types += "static boolean structure_culling_debug_enabled;\nstatic uint32_t structure_culling_recorded[2][4096];\n"
     cameras = read("games/halo/render/render_cameras.c")
     types += "\n" + enum_with(cameras, "_render_frustum_point_flags_left_bit")
     sign = re.search(r"^#define STRUCTURE_CULLING_FRONT_SIGN .+$", source, re.M).group(0)

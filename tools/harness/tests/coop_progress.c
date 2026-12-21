@@ -12,7 +12,7 @@ enum { MAXIMUM_NUMBER_OF_LOCAL_PLAYERS = 4 };
 static char const *const levels[NUMBER_OF_SINGLE_PLAYER_LEVELS] =
 	{ "levels\\a10\\a10", "levels\\a30\\a30", "levels\\a50\\a50", "levels\\b30\\b30", "levels\\b40\\b40",
 	  "levels\\c10\\c10", "levels\\c20\\c20", "levels\\c40\\c40", "levels\\d20\\d20", "levels\\d40\\d40" };
-static long profiles[MAXIMUM_NUMBER_OF_LOCAL_PLAYERS];
+static int32_t profiles[MAXIMUM_NUMBER_OF_LOCAL_PLAYERS];
 static int records, recorded_level, recorded_difficulty;
 static int client_token;
 static void *current_client;
@@ -25,7 +25,7 @@ static short main_get_solo_level_from_name(char const *name)
 	return NONE;
 }
 static void *global_network_game_client_get(void) { return current_client; }
-static long player_ui_get_active_player_profile_index(short local_player_index) { return profiles[local_player_index]; }
+static int32_t player_ui_get_active_player_profile_index(short local_player_index) { return profiles[local_player_index]; }
 static void player_profile_save_level_completed_at(short local_player_index, short level, short difficulty)
 {
 	(void)local_player_index;

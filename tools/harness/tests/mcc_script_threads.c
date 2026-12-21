@@ -18,14 +18,14 @@ pointers */
 #define xbox_address(pointer) ((void *)(pointer))
 #include "types.inc"
 static byte image[2*1024*1024], saved[sizeof(image)];
-static unsigned long used=160000, capacity=sizeof(image);
+static uint32_t used=160000, capacity=sizeof(image);
 static int loaded, lighting_resets;
 static void mcc_campaign_reset_model_lighting(void) {++lighting_resets;}
 static struct data_array *hs_thread_data;
-static struct hs_thread_datum *hs_thread_get(long index) {(void)index;return hs_thread_data->data;}
-static void hs_stack_overflow(long index) {hs_thread_get(index)->flags|=1u<<_hs_thread_stack_overflow_bit;}
+static struct hs_thread_datum *hs_thread_get(int32_t index) {(void)index;return hs_thread_data->data;}
+static void hs_stack_overflow(int32_t index) {hs_thread_get(index)->flags|=1u<<_hs_thread_stack_overflow_bit;}
 static int mcc_cache_tags_loaded(void) {return loaded;}
-static void *game_state_port_cpu_region(unsigned long *u,unsigned long *c) {*u=used;*c=capacity;return image;}
+static void *game_state_port_cpu_region(uint32_t *u,uint32_t *c) {*u=used;*c=capacity;return image;}
 static void data_initialize(struct data_array *a,char const *name,short count,short stride)
 {
     memset(a,0,sizeof(*a));memcpy(a->name,name,strlen(name)+1);a->maximum_count=count;
@@ -57,8 +57,8 @@ int main(int argc,char **argv)
     struct hs_thread_datum *t,*copy;
     struct hs_stack_frame *root;
     byte *storage,*saved_storage;
-    unsigned long offset;
-    CHECK(argc==2 && sizeof(long)==4 && sizeof(void *)==4);
+    uint32_t offset;
+    CHECK(argc==2 && sizeof(int32_t)==4 && sizeof(void *)==4);
     memset(image,0xA5,sizeof(image));memset(native,0,140000);
     data_initialize(native,"hs thread",256,sizeof(struct hs_thread_datum));
     hs_thread_data=native;
@@ -75,7 +75,7 @@ int main(int argc,char **argv)
         CHECK(!mcc_checkpoint_script_storage(image,0,capacity,0xFFFFFFFFu));return 0;
     }
     CHECK(mcc_script_threads_prepare());CHECK(!mcc_script_threads_prepare());
-    storage=mcc_threads.storage;offset=(unsigned long)(storage-image);
+    storage=mcc_threads.storage;offset=(uint32_t)(storage-image);
     CHECK(storage>=image+used && storage+MCC_SCRIPT_THREAD_STORAGE<=image+capacity);
     if (!strcmp(argv[1],"unactivated")) {
         mcc_script_threads_dispose();CHECK(native->valid && hs_thread_data==native);

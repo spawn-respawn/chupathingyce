@@ -11,6 +11,7 @@ own host names. docs/delta/list.md, "Pings before joining".
 
 #ifndef __HALO_LINUX_BROWSER_PING_H
 #define __HALO_LINUX_BROWSER_PING_H
+#include <stdint.h>
 
 enum
 {
@@ -29,7 +30,7 @@ struct browser_ping_anchor
 	int region_count;
 	char regions[BROWSER_PING_REGIONS][BROWSER_PING_REGION_SIZE];
 	/* this machine's round trip to it in milliseconds, -1 not known */
-	long ping;
+	int32_t ping;
 };
 
 /* /v1/anchors.txt's lines ("anchor<TAB>host<TAB>port<TAB>EU,EU-DE"; other
@@ -43,10 +44,10 @@ int browser_ping_region_valid(const char *region);
 
 /* a game's estimated ping for its region: the lowest timed anchor naming
 its country, else its continent; -1 none */
-long browser_ping_estimate(const struct browser_ping_anchor *anchors, int count, const char *region);
+int32_t browser_ping_estimate(const struct browser_ping_anchor *anchors, int count, const char *region);
 
 /* the Ping column's order of two games: measured first (lowest first), then
 estimated (lowest first), then none: negative, 0 or positive */
-long browser_ping_order(long ping_a, int estimated_a, long ping_b, int estimated_b);
+int32_t browser_ping_order(int32_t ping_a, int estimated_a, int32_t ping_b, int estimated_b);
 
 #endif

@@ -110,7 +110,7 @@ void opensauce_maps_set_online_hosting(int on);
 void server_bans_set_sharing(int sharing);
 #endif
 /* (the limit on machines of one address, port/linux/game/network_distributed.c) */
-void network_distributed_set_address_limit(long maximum);
+void network_distributed_set_address_limit(int32_t maximum);
 /* (parties kept on one team, port/linux/game/party_teams.h) */
 void party_teams_host_set(boolean keep);
 
@@ -161,14 +161,14 @@ void network_game_server_change_game_variant(struct network_game_server *server,
 int chat_server_say(char const *text);
 void network_game_server_pause_countdown(struct network_game_server *server, boolean pause_countdown);
 void network_game_server_dedicated_start_countdown(struct network_game_server *server);
-boolean network_game_server_dedicated_start_countdown_now(struct network_game_server *server, long milliseconds);
+boolean network_game_server_dedicated_start_countdown_now(struct network_game_server *server, int32_t milliseconds);
 /* (internet play's: port/linux/src/p2p.c, p2p_lobby.c) */
 void p2p_set_hosting_allowed(int allowed);
 void p2p_set_hosting_public(int public);
 void p2p_set_hosting_dedicated(int dedicated);
 void main_set_multiplayer_map_name(char const *map_name);
 void game_engine_override_map_name(char const *map_name);
-long game_engine_total_score(void);
+int32_t game_engine_total_score(void);
 boolean main_menu_is_active(void);
 boolean bink_playback_active(void);
 boolean network_game_server_lobby_is_open(struct network_game_server *server);
@@ -199,7 +199,7 @@ static struct
 {
 	boolean initialized;
 	boolean active;
-	long entry_count;
+	int32_t entry_count;
 	char maps[MAXIMUM_ENTRIES][DEDICATED_MAP_SIZE];
 	char variants[MAXIMUM_ENTRIES][DEDICATED_VARIANT_SIZE];
 	/* each entry's game type is played in teams (read as the playlist is,
@@ -210,15 +210,15 @@ static struct
 	first entry or where the one played was */
 	boolean pending;
 	boolean pending_keep_place;
-	long pending_count;
+	int32_t pending_count;
 	char pending_maps[MAXIMUM_ENTRIES][DEDICATED_MAP_SIZE];
 	char pending_variants[MAXIMUM_ENTRIES][DEDICATED_VARIANT_SIZE];
 	char pending_playlist[DEDICATED_MAP_SIZE];
-	long entry;
-	long minimum_players;
-	long maximum_players;
+	int32_t entry;
+	int32_t minimum_players;
+	int32_t maximum_players;
 	/* (minutes without a score; 0: none) */
-	long idle_limit;
+	int32_t idle_limit;
 	wchar_t name[16];
 	/* listed in the server browser (HALO_DEDICATED_PUBLIC) */
 	boolean public_game;
@@ -228,25 +228,25 @@ static struct
 	boolean name_filter;
 	/* the carnage report's seconds; and the lobby skipped after it when
 	enough players stayed (set as it ends, until the next game starts) */
-	long postgame_seconds;
+	int32_t postgame_seconds;
 	boolean skip_lobby;
 	boolean skip_lobby_now;
 	/* the playlist's order shuffled each time it starts over (HALO_DEDICATED_PLAYLIST_SHUFFLE) */
 	boolean playlist_shuffle;
-	unsigned long shuffle_state;
+	uint32_t shuffle_state;
 
 	boolean entry_set;
 	boolean entry_teams;
 	word last_state;
 	/* (hosting tried, and when: tried again RETRY_MILLISECONDS on) */
 	boolean tried;
-	unsigned long tried_time;
-	unsigned long postgame_time;
-	unsigned long frame_time;
-	unsigned long score_time;
-	long score;
-	unsigned long empty_time;
-	unsigned long start_time;
+	uint32_t tried_time;
+	uint32_t postgame_time;
+	uint32_t frame_time;
+	uint32_t score_time;
+	int32_t score;
+	uint32_t empty_time;
+	uint32_t start_time;
 
 	/* a map and game type a command chose (sv_map): to be played next, and
 	being played (the playlist's entry is then the one after it) */
@@ -265,14 +265,14 @@ static struct
 	/* the last entry skipped and why (sv_status, the panel's); entries
 	skipped in a row, and every one of them skipped: when to try again */
 	char skipped[DEDICATED_SKIPPED_SIZE];
-	long skipped_in_a_row;
-	long skipped_all_rounds;
+	int32_t skipped_in_a_row;
+	int32_t skipped_all_rounds;
 	boolean skipped_all;
-	unsigned long skipped_all_time;
+	uint32_t skipped_all_time;
 	/* none of the playlist's maps playable here (told once), and when it
 	was last looked at */
 	boolean none_playable;
-	unsigned long none_playable_time;
+	uint32_t none_playable_time;
 } dedicated;
 
 /* ---------- private code */
@@ -292,7 +292,7 @@ static void level_path(
 
 /* a playlist, in the data folder (the game's d:, beside maps), into maps
 and variants: how many entries, or -1 if it cannot be read */
-static long read_playlist(
+static int32_t read_playlist(
 	char const *name,
 	char maps[MAXIMUM_ENTRIES][DEDICATED_MAP_SIZE],
 	char variants[MAXIMUM_ENTRIES][DEDICATED_VARIANT_SIZE])
@@ -304,7 +304,7 @@ static long read_playlist(
 	FILE *file;
 	char *cursor;
 	size_t length;
-	long count;
+	int32_t count;
 
 	snprintf(path, sizeof(path), "d:\\%s", name);
 	for (cursor = path; *cursor; cursor++)
@@ -329,7 +329,7 @@ static long read_playlist(
 		level_path(playlist.entries[count].map, maps[count]);
 		snprintf(variants[count], DEDICATED_VARIANT_SIZE, "%s", playlist.entries[count].game_type);
 	}
-	error(_error_silent, "dedicated: %ld playlist entries from %s", count, path);
+	error(_error_silent, "dedicated: %d playlist entries from %s", count, path);
 	return count;
 }
 
@@ -349,7 +349,7 @@ static boolean variant_has_teams(
 static void read_teams(
 	void)
 {
-	long entry;
+	int32_t entry;
 
 	for (entry = 0; entry < dedicated.entry_count; entry++)
 		dedicated.teams[entry] = variant_has_teams(dedicated.variants[entry]);
@@ -359,7 +359,7 @@ static void read_teams(
 static boolean load_playlist(
 	char const *name)
 {
-	long count = read_playlist(name, dedicated.maps, dedicated.variants);
+	int32_t count = read_playlist(name, dedicated.maps, dedicated.variants);
 
 	dedicated.entry_count = count > 0 ? count : 0;
 	dedicated.entry = 0;
@@ -371,11 +371,11 @@ static boolean load_playlist(
 
 /* a whole number setting: the environment's, else the settings file's, else
 its default */
-static long setting_number(
+static int32_t setting_number(
 	char const *environment,
 	struct server_settings const *settings,
 	short setting,
-	long default_value)
+	int32_t default_value)
 {
 	char const *value = getenv(environment);
 
@@ -411,7 +411,7 @@ static void initialize(
 	char const *public_game = getenv("HALO_DEDICATED_PUBLIC");
 	char const *name_filter = getenv("HALO_DEDICATED_NAME_FILTER");
 	static struct server_settings settings;
-	long index;
+	int32_t index;
 
 	dedicated.initialized = TRUE;
 	dedicated.start_time = system_milliseconds();
@@ -501,7 +501,7 @@ static void initialize(
 	}
 	if (dedicated.postgame_seconds != DEFAULT_POSTGAME_SECONDS || dedicated.skip_lobby)
 	{
-		error(_error_silent, "dedicated: the carnage report shows %ld seconds%s", dedicated.postgame_seconds,
+		error(_error_silent, "dedicated: the carnage report shows %d seconds%s", dedicated.postgame_seconds,
 			dedicated.skip_lobby ? "; then the next game starts at once when enough players stayed" : "");
 	}
 	if ((!name || !name[0]) && settings.set[SERVER_SETTING_NAME])
@@ -531,7 +531,7 @@ static void initialize(
 	/* text chat: on, and filtered, unless set */
 	{
 		char const *chat_filter = getenv("HALO_DEDICATED_CHAT_FILTER");
-		long mode = setting_number("HALO_DEDICATED_CHAT", &settings, SERVER_SETTING_CHAT, 2);
+		int32_t mode = setting_number("HALO_DEDICATED_CHAT", &settings, SERVER_SETTING_CHAT, 2);
 		boolean filter = settings.set[SERVER_SETTING_CHAT_FILTER] ? settings.values[SERVER_SETTING_CHAT_FILTER] != 0 :
 			TRUE;
 
@@ -558,7 +558,7 @@ static void initialize(
 	set; and the welcome, none unless set */
 	{
 		char const *welcome = getenv("HALO_DEDICATED_WELCOME");
-		long cooldown = setting_number("HALO_DEDICATED_CHAT_COOLDOWN", &settings, SERVER_SETTING_CHAT_COOLDOWN,
+		int32_t cooldown = setting_number("HALO_DEDICATED_CHAT_COOLDOWN", &settings, SERVER_SETTING_CHAT_COOLDOWN,
 			DEFAULT_CHAT_COOLDOWN_SECONDS);
 
 		if (cooldown < 0)
@@ -593,8 +593,8 @@ static void initialize(
 	the environment's as a word or a number */
 	{
 		char const *value = getenv("HALO_DEDICATED_TEAM_CHANGE");
-		long policy = settings.set[SERVER_SETTING_TEAM_CHANGE] ? settings.values[SERVER_SETTING_TEAM_CHANGE] : 0;
-		long margin = setting_number("HALO_DEDICATED_TEAM_CHANGE_MARGIN", &settings, SERVER_SETTING_TEAM_CHANGE_MARGIN,
+		int32_t policy = settings.set[SERVER_SETTING_TEAM_CHANGE] ? settings.values[SERVER_SETTING_TEAM_CHANGE] : 0;
+		int32_t margin = setting_number("HALO_DEDICATED_TEAM_CHANGE_MARGIN", &settings, SERVER_SETTING_TEAM_CHANGE_MARGIN,
 			1);
 
 		if (value && value[0])
@@ -749,7 +749,7 @@ static void initialize(
 #endif
 	/* the machines of one internet address a game takes: 8 unless set */
 	{
-		long maximum = setting_number("HALO_DEDICATED_MAX_MACHINES_PER_ADDRESS", &settings,
+		int32_t maximum = setting_number("HALO_DEDICATED_MAX_MACHINES_PER_ADDRESS", &settings,
 			SERVER_SETTING_MAX_MACHINES_PER_ADDRESS, SERVER_SETTINGS_DEFAULT_MACHINES_PER_ADDRESS);
 
 		if (maximum < 0)
@@ -758,14 +758,14 @@ static void initialize(
 			maximum = SERVER_SETTINGS_MAXIMUM_MACHINES_PER_ADDRESS;
 		network_distributed_set_address_limit(maximum);
 		if (maximum)
-			error(_error_silent, "dedicated: at most %ld machines from one internet address", maximum);
+			error(_error_silent, "dedicated: at most %d machines from one internet address", maximum);
 		else
 			error(_error_silent, "dedicated: no limit on the machines from one internet address");
 	}
 	/* the betrayal and AFK limits (server_conduct.h): off unless set */
 	{
-		long betrayals = setting_number("HALO_DEDICATED_BETRAYAL_KICK", &settings, SERVER_SETTING_BETRAYAL_KICK, 0);
-		long minutes = setting_number("HALO_DEDICATED_AFK_KICK_MINUTES", &settings, SERVER_SETTING_AFK_KICK_MINUTES, 0);
+		int32_t betrayals = setting_number("HALO_DEDICATED_BETRAYAL_KICK", &settings, SERVER_SETTING_BETRAYAL_KICK, 0);
+		int32_t minutes = setting_number("HALO_DEDICATED_AFK_KICK_MINUTES", &settings, SERVER_SETTING_AFK_KICK_MINUTES, 0);
 
 		server_conduct_set_betrayal_limit((int)PIN(betrayals, 0, SERVER_SETTINGS_MAXIMUM_BETRAYAL_KICK));
 		server_conduct_set_afk_minutes((int)PIN(minutes, 0, SERVER_SETTINGS_MAXIMUM_AFK_KICK_MINUTES));
@@ -788,7 +788,7 @@ static void initialize(
 
 /* whether an entry's game type is played in teams */
 static boolean entry_has_teams(
-	long entry)
+	int32_t entry)
 {
 	return entry >= 0 && entry < dedicated.entry_count ? dedicated.teams[entry] : FALSE;
 }
@@ -798,7 +798,7 @@ the one played was (the same playlist saved again) */
 static void apply_pending_playlist(
 	boolean advance)
 {
-	long entry = dedicated.entry;
+	int32_t entry = dedicated.entry;
 
 	dedicated.pending = FALSE;
 	csmemcpy(dedicated.maps, dedicated.pending_maps, sizeof(dedicated.maps));
@@ -812,7 +812,7 @@ static void apply_pending_playlist(
 	else
 		dedicated.entry = 0;
 	dedicated.entry_set = FALSE;
-	error(_error_silent, "dedicated: the playlist is %s (%ld entries), from entry %ld", dedicated.playlist,
+	error(_error_silent, "dedicated: the playlist is %s (%d entries), from entry %d", dedicated.playlist,
 		dedicated.entry_count, dedicated.entry + 1);
 }
 
@@ -821,7 +821,7 @@ teams: server_needs_more_teams): the next entry played alone instead */
 static void skip_team_entry_for_one_player(
 	struct network_game *game)
 {
-	long offset;
+	int32_t offset;
 
 	if (!dedicated.entry_teams || !game || game->player_count != 1)
 		return;
@@ -837,7 +837,7 @@ static void skip_team_entry_for_one_player(
 	}
 	for (offset = 1; offset < dedicated.entry_count; offset++)
 	{
-		long entry = (dedicated.entry + offset) % dedicated.entry_count;
+		int32_t entry = (dedicated.entry + offset) % dedicated.entry_count;
 
 		if (!entry_has_teams(entry))
 		{
@@ -879,8 +879,8 @@ static boolean map_is_campaign_level(
 }
 
 /* a random number below limit (a small generator, seeded from the clock) */
-static unsigned long shuffle_random(
-	unsigned long limit)
+static uint32_t shuffle_random(
+	uint32_t limit)
 {
 	if (!dedicated.shuffle_state)
 		dedicated.shuffle_state = system_milliseconds() * 2654435761u + 1u;
@@ -891,8 +891,8 @@ static unsigned long shuffle_random(
 }
 
 static void swap_entries(
-	long a,
-	long b)
+	int32_t a,
+	int32_t b)
 {
 	char map[DEDICATED_MAP_SIZE];
 	char variant[DEDICATED_VARIANT_SIZE];
@@ -913,7 +913,7 @@ asks): FALSE with why in reason (size bytes) */
 static boolean map_playable_here(
 	char const *map,
 	char *reason,
-	long size)
+	int32_t size)
 {
 	static char scratch[320];
 	struct command_output output;
@@ -923,7 +923,7 @@ static boolean map_playable_here(
 		snprintf(reason, (size_t)size, "%s is a campaign level", map);
 		return FALSE;
 	}
-	if (!network_game_client_map_name_is_valid(map, (long)strlen(map) + 1))
+	if (!network_game_client_map_name_is_valid(map, (int32_t)strlen(map) + 1))
 	{
 		snprintf(reason, (size_t)size, "%s is not a map name the game takes", map);
 		return FALSE;
@@ -954,9 +954,9 @@ NONE_PLAYABLE_MILLISECONDS, as maps are added or another playlist chosen
 static boolean playlist_playable(
 	void)
 {
-	unsigned long now = system_milliseconds();
+	uint32_t now = system_milliseconds();
 	char reason[160];
-	long entry;
+	int32_t entry;
 
 	if (dedicated.none_playable && now - dedicated.none_playable_time < NONE_PLAYABLE_MILLISECONDS)
 		return FALSE;
@@ -979,9 +979,9 @@ static boolean playlist_playable(
 	}
 	if (!dedicated.none_playable)
 	{
-		error(_error_silent, "dedicated: not starting the playlist %s: none of its %ld games has a map this server "
+		error(_error_silent, "dedicated: not starting the playlist %s: none of its %d games has a map this server "
 			"can play (%s)", dedicated.playlist, dedicated.entry_count, reason);
-		platform_log("dedicated: not starting the playlist %s: none of its %ld games has a map this server can play "
+		platform_log("dedicated: not starting the playlist %s: none of its %d games has a map this server can play "
 			"(%s). Install one of its maps, or choose another playlist (sv_playlist_use) or a map (sv_map); "
 			"looked at again every %d seconds", dedicated.playlist, dedicated.entry_count, reason,
 			NONE_PLAYABLE_MILLISECONDS / 1000);
@@ -993,16 +993,16 @@ static boolean playlist_playable(
 /* the playlist's entries in a new random order, the entry just played (at
 `last`) not first when another can be */
 static void shuffle_playlist(
-	long last)
+	int32_t last)
 {
 	char map[DEDICATED_MAP_SIZE];
 	char variant[DEDICATED_VARIANT_SIZE];
-	long index;
+	int32_t index;
 
 	csmemcpy(map, dedicated.maps[last], sizeof(map));
 	csmemcpy(variant, dedicated.variants[last], sizeof(variant));
 	for (index = dedicated.entry_count - 1; index > 0; index--)
-		swap_entries(index, (long)shuffle_random((unsigned long)index + 1));
+		swap_entries(index, (int32_t)shuffle_random((uint32_t)index + 1));
 	for (index = 0; index < dedicated.entry_count; index++)
 	{
 		if (strcmp(dedicated.maps[index], map) || strcmp(dedicated.variants[index], variant))
@@ -1019,7 +1019,7 @@ static void shuffle_playlist(
 static void advance_entry(
 	void)
 {
-	long last = dedicated.entry;
+	int32_t last = dedicated.entry;
 
 	dedicated.entry = (dedicated.entry + 1) % dedicated.entry_count;
 	if (!dedicated.entry && dedicated.playlist_shuffle && dedicated.entry_count > 1)
@@ -1050,19 +1050,19 @@ static void skip_entry(
 	}
 	if (dedicated.skipped_in_a_row >= (dedicated.entry_count > 0 ? dedicated.entry_count : 1))
 	{
-		long wait = SKIPPED_ALL_MILLISECONDS;
-		long round;
+		int32_t wait = SKIPPED_ALL_MILLISECONDS;
+		int32_t round;
 
 		for (round = 0; round < dedicated.skipped_all_rounds && wait < SKIPPED_ALL_MOST_MILLISECONDS; round++)
 			wait *= 2;
 		if (wait > SKIPPED_ALL_MOST_MILLISECONDS)
 			wait = SKIPPED_ALL_MOST_MILLISECONDS;
-		error(_error_silent, "dedicated: every entry of the playlist was skipped; trying again in %ld seconds",
+		error(_error_silent, "dedicated: every entry of the playlist was skipped; trying again in %d seconds",
 			wait / 1000);
 		dedicated.skipped_in_a_row = 0;
 		dedicated.skipped_all_rounds++;
 		dedicated.skipped_all = TRUE;
-		dedicated.skipped_all_time = system_milliseconds() + (unsigned long)wait;
+		dedicated.skipped_all_time = system_milliseconds() + (uint32_t)wait;
 	}
 }
 
@@ -1091,7 +1091,7 @@ static boolean set_entry(
 	command's game is tried at once) */
 	if (dedicated.skipped_all && !dedicated.chosen_playing)
 	{
-		if ((long)(system_milliseconds() - dedicated.skipped_all_time) < 0)
+		if ((int32_t)(system_milliseconds() - dedicated.skipped_all_time) < 0)
 			return FALSE;
 		dedicated.skipped_all = FALSE;
 	}
@@ -1102,7 +1102,7 @@ static boolean set_entry(
 	}
 	/* (a name the game's clients refuse, the server's own among them: its
 	lobby would close as it opened) */
-	if (!network_game_client_map_name_is_valid(map, (long)strlen(map) + 1))
+	if (!network_game_client_map_name_is_valid(map, (int32_t)strlen(map) + 1))
 	{
 		skip_entry(map, variant_name, "not a map name the game takes");
 		return FALSE;
@@ -1200,8 +1200,8 @@ void dedicated_server_update(
 
 	/* (the rest of the frame waits: the server spins otherwise) */
 	{
-		unsigned long now = system_milliseconds();
-		unsigned long elapsed = now - dedicated.frame_time;
+		uint32_t now = system_milliseconds();
+		uint32_t elapsed = now - dedicated.frame_time;
 
 		if (dedicated.frame_time && elapsed < FRAME_MILLISECONDS)
 			Sleep(FRAME_MILLISECONDS - elapsed);
@@ -1355,7 +1355,7 @@ void dedicated_server_update(
 	else if (state == DEDICATED_SERVER_STATE_INGAME)
 	{
 		struct network_game *game = network_game_server_get_game(server);
-		unsigned long now = system_milliseconds();
+		uint32_t now = system_milliseconds();
 
 		if (dedicated.last_state != DEDICATED_SERVER_STATE_INGAME)
 		{
@@ -1392,7 +1392,7 @@ void dedicated_server_update(
 		the game ends rather than sitting there */
 		if (game_engine_running())
 		{
-			long score = game_engine_total_score();
+			int32_t score = game_engine_total_score();
 
 			if (score != dedicated.score)
 			{
@@ -1400,9 +1400,9 @@ void dedicated_server_update(
 				dedicated.score_time = now;
 			}
 			else if (dedicated.idle_limit && game_engine_can_score() &&
-				now - dedicated.score_time >= (unsigned long)dedicated.idle_limit * 60000)
+				now - dedicated.score_time >= (uint32_t)dedicated.idle_limit * 60000)
 			{
-				error(_error_silent, "dedicated: no score in %ld minutes; ending the game", dedicated.idle_limit);
+				error(_error_silent, "dedicated: no score in %d minutes; ending the game", dedicated.idle_limit);
 				game_engine_end_game();
 			}
 		}
@@ -1419,8 +1419,8 @@ void dedicated_server_update(
 			network_game_server_reset_to_pregame(server);
 		}
 		else if (dedicated.last_state != DEDICATED_SERVER_STATE_POSTGAME)
-			dedicated.postgame_time = system_milliseconds() + (unsigned long)dedicated.postgame_seconds * 1000;
-		else if ((long)(system_milliseconds() - dedicated.postgame_time) >= 0)
+			dedicated.postgame_time = system_milliseconds() + (uint32_t)dedicated.postgame_seconds * 1000;
+		else if ((int32_t)(system_milliseconds() - dedicated.postgame_time) >= 0)
 		{
 			error(_error_silent, "dedicated: back to the lobby");
 			/* (a command's next game, at once, keeps its lobby) */
@@ -1437,7 +1437,7 @@ void dedicated_server_get_status(
 	struct dedicated_status *status)
 {
 	struct network_game_server *server = global_network_game_server_get();
-	long index;
+	int32_t index;
 
 	csmemset(status, 0, sizeof(*status));
 	status->state = _dedicated_state_starting;
@@ -1485,27 +1485,27 @@ void dedicated_server_get_status(
 	status->postgame_seconds = dedicated.postgame_seconds;
 	status->skip_lobby = dedicated.skip_lobby;
 	status->playlist_shuffle = dedicated.playlist_shuffle;
-	for (index = 0; index < (long)NUMBEROF(status->name) - 1 && dedicated.name[index]; index++)
+	for (index = 0; index < (int32_t)NUMBEROF(status->name) - 1 && dedicated.name[index]; index++)
 		status->name[index] = (char)dedicated.name[index];
 	status->name[index] = 0;
 	status->uptime_seconds = (system_milliseconds() - dedicated.start_time) / 1000;
 	snprintf(status->skipped, sizeof(status->skipped), "%s", dedicated.skipped);
 }
 
-long dedicated_playlist_count(
+int32_t dedicated_playlist_count(
 	void)
 {
 	return dedicated.entry_count;
 }
 
 char const *dedicated_playlist_map(
-	long entry)
+	int32_t entry)
 {
 	return entry >= 0 && entry < dedicated.entry_count ? dedicated.maps[entry] : "";
 }
 
 char const *dedicated_playlist_variant(
-	long entry)
+	int32_t entry)
 {
 	return entry >= 0 && entry < dedicated.entry_count ? dedicated.variants[entry] : "";
 }
@@ -1591,7 +1591,7 @@ boolean dedicated_server_end_game(
 }
 
 void dedicated_server_set_maximum_players(
-	long maximum_players)
+	int32_t maximum_players)
 {
 	dedicated.maximum_players = maximum_players;
 }
@@ -1605,13 +1605,13 @@ void dedicated_server_start_soon(
 }
 
 void dedicated_server_set_minimum_players(
-	long minimum_players)
+	int32_t minimum_players)
 {
 	dedicated.minimum_players = minimum_players;
 }
 
 void dedicated_server_set_idle_limit(
-	long idle_limit)
+	int32_t idle_limit)
 {
 	dedicated.idle_limit = idle_limit;
 }
@@ -1623,7 +1623,7 @@ void dedicated_server_set_name_filter(
 }
 
 void dedicated_server_set_postgame_seconds(
-	long seconds)
+	int32_t seconds)
 {
 	dedicated.postgame_seconds = seconds < 0 ? 0 : seconds > SERVER_SETTINGS_MAXIMUM_POSTGAME_SECONDS ?
 		SERVER_SETTINGS_MAXIMUM_POSTGAME_SECONDS : seconds;
@@ -1647,9 +1647,9 @@ boolean dedicated_server_use_playlist(
 	char const *path,
 	boolean keep_place,
 	char *problem,
-	long problem_size)
+	int32_t problem_size)
 {
-	long count = read_playlist(path, dedicated.pending_maps, dedicated.pending_variants);
+	int32_t count = read_playlist(path, dedicated.pending_maps, dedicated.pending_variants);
 
 	if (count <= 0)
 	{
@@ -1683,9 +1683,9 @@ void dedicated_server_gametypes_changed(
 void dedicated_server_set_name(
 	char const *name)
 {
-	long index;
+	int32_t index;
 
-	for (index = 0; index < (long)NUMBEROF(dedicated.name) - 1 && name[index]; index++)
+	for (index = 0; index < (int32_t)NUMBEROF(dedicated.name) - 1 && name[index]; index++)
 		dedicated.name[index] = (wchar_t)(unsigned char)name[index];
 	dedicated.name[index] = 0;
 }

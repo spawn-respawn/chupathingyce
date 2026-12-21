@@ -12,17 +12,17 @@ struct structure_bsp { struct tag_block clusters; };
 static struct structure_bsp structure;
 static struct sound_manager_globals sound_manager_globals;
 static struct data_array *sound_data, *looping_sound_data;
-static void *datum_try_and_get(struct data_array *data, long index) {
+static void *datum_try_and_get(struct data_array *data, int32_t index) {
  struct datum_header *header;
  if (index==NONE || DATUM_INDEX_TO_ABSOLUTE_INDEX(index)>=data->maximum_count) return NULL;
  header=datum_get(data,index);
  return header->identifier && header->identifier==(short)(index>>16) ? header : NULL;
 }
-static long data_next_index(struct data_array *data,long previous) {
- long i;
+static int32_t data_next_index(struct data_array *data,int32_t previous) {
+ int32_t i;
  for(i=previous==NONE?0:DATUM_INDEX_TO_ABSOLUTE_INDEX(previous)+1;i<data->maximum_count;i++) {
   struct datum_header *header=(void *)(data->data+i*data->size);
-  if(header->identifier) return ((long)(unsigned short)header->identifier<<16)|i;
+  if(header->identifier) return ((int32_t)(unsigned short)header->identifier<<16)|i;
  }
  return NONE;
 }
@@ -35,8 +35,8 @@ static struct structure_bsp *global_structure_bsp_get(void) { return &structure;
 #define looping_sound_get(i) ((struct looping_sound_datum *)datum_get(looping_sound_data,(i)))
 #define match_warn(file, line, condition) ((void)0)
 #include "under_test.inc"
-static long loop_new(real x) {
- long index=datum_new(looping_sound_data);
+static int32_t loop_new(real x) {
+ int32_t index=datum_new(looping_sound_data);
  struct looping_sound_datum *loop=looping_sound_get(index);
  loop->source.spatialization_mode=_sound_spatialization_mode_absolute;
  loop->source.location.position.x=x;
@@ -44,8 +44,8 @@ static long loop_new(real x) {
  loop->flip_flop=sound_manager_globals.flip_flop;
  return index;
 }
-static long track_new(long loop_index) {
- long index=datum_new(sound_data);
+static int32_t track_new(int32_t loop_index) {
+ int32_t index=datum_new(sound_data);
  struct sound_datum *sound=sound_get(index);
  sound->type=_sound_loop_track; sound->source_identifier=loop_index; sound->playing_channel_index=NONE;
  sound->track_proc=track_loop_track_sound;
@@ -61,7 +61,7 @@ deleted, each track copies its looping sound, and an audible sound's
 obstruction reads its cluster, as compute_sound_obstruction does (the
 camera in cluster 0) */
 static void render(void) {
- long i;
+ int32_t i;
  for(i=data_next_index(looping_sound_data,NONE);i!=NONE;i=data_next_index(looping_sound_data,i))
   if(looping_sound_get(i)->flip_flop!=sound_manager_globals.flip_flop) datum_delete(looping_sound_data,i);
  for(i=data_next_index(sound_data,NONE);i!=NONE;i=data_next_index(sound_data,i)) {
@@ -70,13 +70,13 @@ static void render(void) {
   if(!sound->track_proc(sound->source_identifier,NULL,&sound->source)) { datum_delete(sound_data,i); continue; }
   cluster=sound->source.location.game_location.cluster_index;
   if(cluster!=NONE && sound_obstruction_clusters_valid(cluster,0))
-   CHECK(cluster<structure.clusters.count,"cluster %d read in a structure of %ld clusters",cluster,(long)structure.clusters.count);
+   CHECK(cluster<structure.clusters.count,"cluster %d read in a structure of %d clusters",cluster,(int32_t)structure.clusters.count);
  }
  sound_manager_globals.flip_flop=!sound_manager_globals.flip_flop;
 }
 int main(int argc,char **argv) {
  const char *case_name;
- long loop_index,track_index;
+ int32_t loop_index,track_index;
  CHECK(argc==2,"case name"); case_name=argv[1];
  sound_manager_globals.initialized=TRUE; sound_manager_globals.enabled=TRUE;
  sound_data=game_state_data_new("sounds",8,sizeof(struct sound_datum));
@@ -106,7 +106,7 @@ int main(int argc,char **argv) {
  }
  /* a sound's location made again, as before */
  CASE("sound") {
-  long sound_index=datum_new(sound_data);
+  int32_t sound_index=datum_new(sound_data);
   struct sound_datum *sound=sound_get(sound_index);
   sound->source.spatialization_mode=_sound_spatialization_mode_absolute;
   sound->source.location.position.x=20.f; sound->source.location.game_location.cluster_index=20;

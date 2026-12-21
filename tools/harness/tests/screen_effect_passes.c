@@ -27,9 +27,9 @@ static int by_position(const void *a, const void *b)
 }
 
 /* where the copies land, in radii (sorted), and the blur's variance */
-static long copies(short pass_count, real *positions, real *variance)
+static int32_t copies(short pass_count, real *positions, real *variance)
 {
-	long count = 1;
+	int32_t count = 1;
 	short pass;
 
 	positions[0] = 0.0f;
@@ -37,7 +37,7 @@ static long copies(short pass_count, real *positions, real *variance)
 	for (pass = 0; pass < pass_count; pass++)
 	{
 		real radius = rasterizer_screen_effect_pass_radius(1.0f, pass, GAME_PASSES);
-		long index;
+		int32_t index;
 
 		CHECK(count * 3 <= MAXIMUM_COPIES, "%d passes are too many", pass_count);
 		for (index = 0; index < count; index++)
@@ -52,10 +52,10 @@ static long copies(short pass_count, real *positions, real *variance)
 	return count;
 }
 
-static real widest_gap(const real *positions, long count)
+static real widest_gap(const real *positions, int32_t count)
 {
 	real widest = 0.0f;
-	long index;
+	int32_t index;
 
 	for (index = 1; index < count; index++)
 	{

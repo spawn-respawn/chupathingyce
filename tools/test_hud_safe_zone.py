@@ -56,6 +56,7 @@ def block(source, first, last):
 
 
 PRELUDE = r'''
+#include <stdint.h>
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
@@ -68,7 +69,7 @@ typedef union { short v[4]; struct { short y0, x0, y1, x1; }; } rectangle2d;
 static struct { struct { rectangle2d screen_bounds, frame_bounds; } reserved04; } rasterizer_globals;
 static struct { struct { rectangle2d viewport_bounds, window_bounds; } camera; } render;
 static char setting[32];
-static unsigned long changes;
+static uint32_t changes;
 static short window_count;
 int config_text(const char *name, char *text, size_t size)
 {
@@ -77,7 +78,7 @@ int config_text(const char *name, char *text, size_t size)
     snprintf(text, size, "%s", setting);
     return 1;
 }
-unsigned long config_changes(void) { return changes; }
+uint32_t config_changes(void) { return changes; }
 short main_get_window_count(void) { return window_count; }
 static int logged;
 void platform_log(char const *format, ...) { (void)format; logged++; }
@@ -87,7 +88,7 @@ boolean hud_safe_zone_centers_windows(void);
 MAIN = r'''
 static int failures;
 #define CHECK(condition, what) do { if (!(condition)) { failures++; \
-    printf("FAIL %s: %s (players %ld, width %d, \"%s\")\n", what, #condition, players, width, setting); } } while (0)
+    printf("FAIL %s: %s (players %d, width %d, \"%s\")\n", what, #condition, players, width, setting); } } while (0)
 
 static void use(const char *value)
 {
@@ -118,7 +119,7 @@ int main(void)
     for (w = 0; w < 2; w++)
     {
         int width = widths[w];
-        long players;
+        int32_t players;
         rectangle2d *screen = &rasterizer_globals.reserved04.screen_bounds;
         rectangle2d *frame = &rasterizer_globals.reserved04.frame_bounds;
 
@@ -134,7 +135,7 @@ int main(void)
             for (m = 0; m < sizeof(modes) / sizeof(modes[0]); m++)
             {
                 rectangle2d views[4], huds[4];
-                long index;
+                int32_t index;
 
                 for (index = 0; index < players; index++)
                 {
@@ -201,7 +202,7 @@ int main(void)
                 }
                 /* no view, nor its HUD, over another's */
                 {
-                    long a, b, index = 0;
+                    int32_t a, b, index = 0;
 
                     for (a = 0; a < players; a++)
                         for (b = a + 1; b < players; b++)
@@ -213,7 +214,7 @@ int main(void)
                 in from each side of its view */
                 if (players > 1 && modes[m].columns)
                 {
-                    long index;
+                    int32_t index;
 
                     for (index = 0; index < players; index++)
                         CHECK(huds[index].x0 - views[index].x0 == views[index].x1 - huds[index].x1 &&
@@ -225,7 +226,7 @@ int main(void)
     /* a word it doesn't know and numbers out of range are said in the log,
     once for each value; the words and numbers in range are not */
     {
-        long players = 1;
+        int32_t players = 1;
         int width = 640;
         rectangle2d bounds;
 
@@ -254,7 +255,7 @@ def build_and_run():
     hud = (ROOT / "games/halo/ui/hud_draw.c").read_text(encoding="utf-8")
     safe = block(hud, "enum\n{\n\tHUD_SAFE_ZONE_XBOX_COLUMNS", "\n#ifdef HALO_CONSOLE_PERFORMANCE_MODE")
     safe = safe[:-len("\n#ifdef HALO_CONSOLE_PERFORMANCE_MODE")]
-    safe = re.sub(r"^(int config_text|unsigned long config_changes|short main_get_window_count)\(.*\);\n", "",
+    safe = re.sub(r"^(int config_text|uint32_t config_changes|short main_get_window_count)\(.*\);\n", "",
                   safe, flags=re.M)
     code = PRELUDE + function(main, "compute_subframe_counts") + "\n" + \
         function(main, "compute_window_bounds") + "\n" + safe + "\n" + MAIN

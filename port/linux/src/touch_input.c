@@ -210,7 +210,7 @@ none would otherwise hide the controls with no way to show them */
 static int touch_controls_setting(void)
 {
 	static int setting;
-	static unsigned long read_at = (unsigned long)-1;
+	static uint32_t read_at = (uint32_t)-1;
 
 	if (read_at != config_changes())
 	{

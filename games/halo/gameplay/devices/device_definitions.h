@@ -71,10 +71,10 @@ struct _device_definition
 	struct tag_reference depowered_effect;
 	struct tag_reference repowered_effect;
 	real delay_time;
-	unsigned long delay_unused[2];
+	uint32_t delay_unused[2];
 	struct tag_reference delay_effect;
 	real automatic_activation_radius;
-	unsigned long unused[21];
+	uint32_t unused[21];
 	real runtime_maximum_power_acceleration;
 	real runtime_maximum_power_velocity;
 	real runtime_maximum_depowered_position_acceleration;
@@ -102,11 +102,11 @@ struct _machine_definition
 	offset (h2_objanim.c): its door's sphere, device_machines.c */
 	real h2_bounding_radius;
 	real_vector3d h2_bounding_offset;
-	unsigned long unused1[15];
+	uint32_t unused1[15];
 	short collision_response;
 	short elevator_node_index;
 	unsigned int unused2[13];
-	long runtime_door_open_ticks;
+	int32_t runtime_door_open_ticks;
 };
 
 struct machine_definition

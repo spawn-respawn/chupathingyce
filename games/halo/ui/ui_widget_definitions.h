@@ -6,6 +6,7 @@ January-derived UI widget tag-definition prefix.
 
 #ifndef __UI_WIDGET_DEFINITIONS_H
 #define __UI_WIDGET_DEFINITIONS_H
+#include <stdint.h>
 #pragma once
 
 /* ---------- headers */
@@ -41,9 +42,9 @@ struct ui_widget_definition
 	byte unknown002[0x52];              /* 0x002 */
 	struct tag_block event_handlers;    /* 0x054 */
 	byte unknown060[0xF0];              /* 0x060 */
-	long list_flags;                    /* 0x150 */
+	int32_t list_flags;                    /* 0x150 */
 	byte unknown154[0x28C];             /* 0x154 */
-	long child_count;                   /* 0x3E0, tag-block count */
+	int32_t child_count;                   /* 0x3E0, tag-block count */
 	byte unknown3E4[8];                 /* 0x3E4, remainder of tag block */
 };
 

@@ -16,10 +16,10 @@
 #include "mcc_runtime.h"
 
 /* (rasterizer_xbox_hardware_geometry.c's) */
-boolean rasterizer_vertex_buffer_new(struct vertex_buffer *vertex_buffer, long vertex_type, long count,
-    void const *vertices, long buffer_size);
+boolean rasterizer_vertex_buffer_new(struct vertex_buffer *vertex_buffer, int32_t vertex_type, int32_t count,
+    void const *vertices, int32_t buffer_size);
 void rasterizer_vertex_buffer_delete(struct vertex_buffer *vertex_buffer);
-boolean rasterizer_triangle_buffer_new(struct triangle_buffer *triangle_buffer, short triangle_type, long count,
+boolean rasterizer_triangle_buffer_new(struct triangle_buffer *triangle_buffer, short triangle_type, int32_t count,
     void const *triangles);
 void rasterizer_triangle_buffer_delete(struct triangle_buffer *triangle_buffer);
 #include "mcc_loading.h"
@@ -35,7 +35,7 @@ void rasterizer_triangle_buffer_delete(struct triangle_buffer *triangle_buffer);
 #define MCC_MODEL_MAXIMUM_STRIP_TRIANGLES 1048576u
 
 struct mcc_render_part {
-    unsigned long flags;
+    uint32_t flags;
     short shader;
     signed char previous, next;
     short centroid_nodes[2];
@@ -113,7 +113,7 @@ static struct mcc_geometry_buffer *mg_vertices(struct mcc_runtime *r,
     void *allocation,uint32_t allocation_bytes,int bsp) {
     struct mcc_geometry_buffer *b=mg_record(r,descriptor,payload,bytes,allocation,allocation_bytes,0,bsp);
     if (!b) { mg_allocation_free(allocation,bsp); return NULL; }
-    if (!rasterizer_vertex_buffer_new(descriptor,type,(long)count,payload,(long)bytes)) return NULL;
+    if (!rasterizer_vertex_buffer_new(descriptor,type,(int32_t)count,payload,(int32_t)bytes)) return NULL;
     return b;
 }
 
@@ -121,7 +121,7 @@ static int mg_indices(struct mcc_runtime *r,struct triangle_buffer *descriptor,
     uint32_t triangles,void *payload,uint32_t bytes) {
     if (!mg_record(r,descriptor,payload,bytes,payload,bytes,1,0)) { free(payload); return 0; }
     return rasterizer_triangle_buffer_new(descriptor,_triangle_buffer_type_precompiled_strip,
-        (long)triangles,payload);
+        (int32_t)triangles,payload);
 }
 
 /* Check every floating-point attribute before calling the engine compressor;
@@ -224,7 +224,7 @@ static int mg_palette_index(unsigned char *palette,unsigned char *count,short no
 static int mg_model_tangents(struct model_vertex_uncompressed *vertices,
     uint32_t count,unsigned short const *indices,uint32_t triangles) {
     uint32_t i,j,k,repaired=0,normals=0;
-    long *heads,*links,link;
+    int32_t *heads,*links,link;
     int needed=0;
     for (i=0;i<triangles+2;i++) if (indices[i]>=count) return 0;
     for (i=0;i<count;i++) {
@@ -244,7 +244,7 @@ static int mg_model_tangents(struct model_vertex_uncompressed *vertices,
     }
     for (i=0;i<count;i++) heads[i]=-1;
     for (k=0;k<triangles;k++) for (j=0;j<3;j++) {
-        i=indices[k+j];links[k*3+j]=heads[i];heads[i]=(long)(k*3+j);
+        i=indices[k+j];links[k*3+j]=heads[i];heads[i]=(int32_t)(k*3+j);
     }
     for (i=0;i<count;i++) {
         float *v=(float *)&vertices[i], n[3],t[3]={0,0,0},b[3]={0,0,0};
@@ -282,7 +282,7 @@ static int mg_model_tangents(struct model_vertex_uncompressed *vertices,
         ++repaired;
     }
     free(heads);free(links);
-    if (repaired) error(_error_silent,"MCC geometry: reconstructed %lu invalid model tangent frames",(unsigned long)repaired);
+    if (repaired) error(_error_silent,"MCC geometry: reconstructed %u invalid model tangent frames",(uint32_t)repaired);
     return mg_float_vertices(vertices,count,68,14,3,9);
 }
 
@@ -300,8 +300,8 @@ static int mg_part(struct mcc_runtime *r,struct model const *model,unsigned char
     (void)part_index;
     memset(part,0,sizeof(*part));
     if (!triangles || triangles>MCC_MODEL_MAXIMUM_STRIP_TRIANGLES) {
-        error(_error_silent,"MCC geometry: model strip has %lu triangles (supported range 1..%lu)",
-            (unsigned long)triangles,(unsigned long)MCC_MODEL_MAXIMUM_STRIP_TRIANGLES);
+        error(_error_silent,"MCC geometry: model strip has %u triangles (supported range 1..%u)",
+            (uint32_t)triangles,(uint32_t)MCC_MODEL_MAXIMUM_STRIP_TRIANGLES);
         return 0;
     }
     if (!count || count>65535 || content_u16le(wire+0x44)!=1 ||
@@ -361,7 +361,7 @@ static int mg_part(struct mcc_runtime *r,struct model const *model,unsigned char
         }
     }
     rasterizer_geometry_compress_vertices(_rasterizer_vertex_type_model_uncompressed,
-        (long)count,compressed,(long)vertex_bytes,vertices,(long)raw_bytes);
+        (int32_t)count,compressed,(int32_t)vertex_bytes,vertices,(int32_t)raw_bytes);
     free(vertices); vertices=NULL;
     record=mg_vertices(r,&part->vertices,_rasterizer_vertex_type_model_compressed,count,
         compressed,vertex_bytes,compressed,vertex_bytes,0);
@@ -423,7 +423,7 @@ int mcc_geometry_prepare(struct mcc_runtime *r) {
         struct model *model;
         struct mcc_converted_model *known;
         unsigned char *geometries,*new_geometries;
-        long g;
+        int32_t g;
         mcc_loading_update(MCC_LOADING_GEOMETRY, i, r->report.tag_count);
         if (content_u32le(entry)!='mod2') continue;
         model=mcc_runtime_pointer(r,content_u32le(entry+0x14),sizeof(*model));
@@ -440,19 +440,19 @@ int mcc_geometry_prepare(struct mcc_runtime *r) {
             struct tag_block *destination=(struct tag_block *)(new_geometries+g*0x30+0x24);
             unsigned char *parts=mg_block(r,block,0x84);
             struct mcc_render_part *new_parts;
-            long p;
+            int32_t p;
             if (!parts || block->count>128) return mg_error("invalid model parts block");
             new_parts=mcc_runtime_allocate(r,(uint32_t)block->count*sizeof(*new_parts));
             if (block->count && !new_parts) return mg_error("no room for model part descriptors");
             for (p=0;p<block->count;p++) {
                 if (!mg_part(r,model,parts+p*0x84,(uint32_t)p,(uint32_t)block->count,&new_parts[p])) {
-                    error(_error_silent,"MCC geometry: tag #%lu, geometry %ld, part %ld, shader %u (model has %ld shaders)",
-                        (unsigned long)i,g,p,(unsigned)content_u16le(parts+p*0x84+4),model->shaders.count);
+                    error(_error_silent,"MCC geometry: tag #%u, geometry %d, part %d, shader %u (model has %d shaders)",
+                        (uint32_t)i,g,p,(unsigned)content_u16le(parts+p*0x84+4),model->shaders.count);
                     return 0;
                 }
                 if (new_parts[p].shader!=(short)content_u16le(parts+p*0x84+4))
-                    error(_error_silent,"MCC geometry: tag #%lu, geometry %ld, part %ld: missing material %u; using material 0 (appearance may differ)",
-                        (unsigned long)i,g,p,(unsigned)content_u16le(parts+p*0x84+4));
+                    error(_error_silent,"MCC geometry: tag #%u, geometry %d, part %d: missing material %u; using material 0 (appearance may differ)",
+                        (uint32_t)i,g,p,(unsigned)content_u16le(parts+p*0x84+4));
             }
             destination->address=xbox_address(new_parts);
             destination->definition=XBOX_NULL;
@@ -504,16 +504,16 @@ static int mg_bsp_material(struct mcc_runtime *r,struct mcc_cache_bsp const *b,
     }
     repaired=0;
     if (!mg_bsp_vertices((float *)raw,count,(float *)(raw+count*56),lit,&repaired,&bad)) {
-        error(_error_silent,"MCC geometry: BSP vertex %lu of %lu has a position that isn't a number",
-            (unsigned long)bad,(unsigned long)count);
+        error(_error_silent,"MCC geometry: BSP vertex %u of %u has a position that isn't a number",
+            (uint32_t)bad,(uint32_t)count);
         free(raw); system_free(compressed); return mg_error("invalid BSP vertex payload");
     }
-    if (repaired) error(_error_silent,"MCC geometry: repaired %lu BSP vertex directions or UVs out of range",
-        (unsigned long)repaired);
+    if (repaired) error(_error_silent,"MCC geometry: repaired %u BSP vertex directions or UVs out of range",
+        (uint32_t)repaired);
     rasterizer_geometry_compress_vertices(_rasterizer_vertex_type_environment_uncompressed,
-        (long)count,compressed,(long)(count*32),raw,(long)(count*56));
+        (int32_t)count,compressed,(int32_t)(count*32),raw,(int32_t)(count*56));
     if (lit) rasterizer_geometry_compress_vertices(_rasterizer_vertex_type_environment_lightmap_uncompressed,
-        (long)lit,compressed+count*32,(long)(lit*8),raw+count*56,(long)(lit*20));
+        (int32_t)lit,compressed+count*32,(int32_t)(lit*8),raw+count*56,(int32_t)(lit*20));
     free(raw);
     /* CPU BSP queries expect the lightmap vertices immediately after the
      * environment vertices, so both streams have one lifetime/allocation. */
@@ -521,7 +521,7 @@ static int mg_bsp_material(struct mcc_runtime *r,struct mcc_cache_bsp const *b,
         compressed,count*32,compressed,compressed_bytes,1)) return 0;
     if (lit && !mg_vertices(r,&m->lightmap_vertices,_rasterizer_vertex_type_environment_lightmap_compressed,
         lit,compressed+count*32,lit*8,NULL,0,1)) return 0;
-    m->compressed_vertex_data.size=(long)compressed_bytes;
+    m->compressed_vertex_data.size=(int32_t)compressed_bytes;
     m->compressed_vertex_data.address=xbox_address(compressed);
     return 1;
 }
@@ -532,7 +532,7 @@ int mcc_geometry_bsp_load(struct mcc_runtime *r,uint32_t handle,uint32_t offset,
     struct structure_bsp *structure;
     struct structure_lightmap *lightmaps;
     uint32_t i;
-    long l;
+    int32_t l;
     if (!r || !r->geometry || !result) return 0;
     *result=NULL;
     mcc_geometry_bsp_unload(r);
@@ -551,7 +551,7 @@ int mcc_geometry_bsp_load(struct mcc_runtime *r,uint32_t handle,uint32_t offset,
     for (l=0;l<structure->lightmaps.count;l++) {
         struct tag_block const *block=&lightmaps[l].materials;
         struct structure_material *materials;
-        long m;
+        int32_t m;
         if (block->count<0 || (uint32_t)block->count>size/sizeof(*materials)) goto fail;
         materials=mg_bsp_pointer(address,size,(uint32_t)(uintptr_t)block->address,
             (uint32_t)block->count*sizeof(*materials));
@@ -601,7 +601,7 @@ void mcc_geometry_dispose(struct mcc_runtime *r) {
 }
 
 void *mcc_geometry_buffer_data(struct mcc_runtime *r,void const *hardware,
-    int index_buffer,unsigned long *bytes) {
+    int index_buffer,uint32_t *bytes) {
     struct mcc_geometry_state *state=r ? r->geometry : NULL;
     struct mcc_geometry_buffer *b;
     if (bytes) *bytes=0;
@@ -617,7 +617,7 @@ void *mcc_geometry_buffer_data(struct mcc_runtime *r,void const *hardware,
     return NULL;
 }
 
-int mcc_geometry_contains(struct mcc_runtime *r,void const *address,unsigned long bytes) {
+int mcc_geometry_contains(struct mcc_runtime *r,void const *address,uint32_t bytes) {
     struct mcc_geometry_state *state=r ? r->geometry : NULL;
     struct mcc_geometry_buffer *b;
     uintptr_t wanted=(uintptr_t)address;

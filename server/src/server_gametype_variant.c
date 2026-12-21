@@ -26,7 +26,7 @@ enum
 
 static void set_variant_flag(
 	struct game_variant *variant,
-	long bit,
+	int32_t bit,
 	boolean value)
 {
 	SET_FLAG(variant->universal_variant.flags, bit, value);
@@ -36,7 +36,7 @@ static void set_variant_flag(
 its range, a boolean made 0 or 1, a choice only if it is one */
 static boolean field_holds(
 	short field,
-	long *value)
+	int32_t *value)
 {
 	struct server_gametype_field const *description = &server_gametype_fields[field];
 	int index;
@@ -73,7 +73,7 @@ void server_gametype_variant_apply(
 
 	for (field = 0; field < SERVER_GAMETYPE_FIELDS; field++)
 	{
-		long value = gametype->values[field];
+		int32_t value = gametype->values[field];
 
 		if (!gametype->set[field])
 			continue;
@@ -168,26 +168,26 @@ void server_gametype_variant_apply(
 	/* its name in the game (else its base's) */
 	if (gametype->set[SERVER_GAMETYPE_NAME])
 	{
-		long index;
+		int32_t index;
 
-		for (index = 0; index < (long)NUMBEROF(variant->human_readable_game_description) - 1 && gametype->title[index];
+		for (index = 0; index < (int32_t)NUMBEROF(variant->human_readable_game_description) - 1 && gametype->title[index];
 			index++)
 		{
 			variant->human_readable_game_description[index] = (wchar_t)(unsigned char)gametype->title[index];
 		}
-		for (; index < (long)NUMBEROF(variant->human_readable_game_description); index++)
+		for (; index < (int32_t)NUMBEROF(variant->human_readable_game_description); index++)
 			variant->human_readable_game_description[index] = 0;
 	}
 }
 
-long server_gametype_variant_value(
+int32_t server_gametype_variant_value(
 	short field,
 	struct game_variant const *variant,
 	struct game_variant_options const *options)
 {
 	struct universal_variant const *universal = &variant->universal_variant;
 	union game_engine_variant const *engine = &variant->game_engine_variant;
-	unsigned long flags = universal->flags;
+	uint32_t flags = universal->flags;
 
 	switch (field)
 	{
@@ -195,7 +195,7 @@ long server_gametype_variant_value(
 	case SERVER_GAMETYPE_TIME_LIMIT: return options->time_limit;
 	case SERVER_GAMETYPE_TEAMS: return universal->teams != 0;
 	case SERVER_GAMETYPE_LIVES: return universal->lives;
-	case SERVER_GAMETYPE_HEALTH: return (long)(universal->health * 100.0f + 0.5f);
+	case SERVER_GAMETYPE_HEALTH: return (int32_t)(universal->health * 100.0f + 0.5f);
 	case SERVER_GAMETYPE_SHIELDS: return !TEST_FLAG(flags, _game_variant_no_shields_bit);
 	case SERVER_GAMETYPE_RESPAWN_TIME: return universal->respawn_time / GAMETYPE_TICKS_PER_SECOND;
 	case SERVER_GAMETYPE_RESPAWN_GROWTH: return universal->respawn_time_growth / GAMETYPE_TICKS_PER_SECOND;
@@ -274,7 +274,7 @@ enum
 	MODE_ENGINE_BOMB = 6
 };
 
-long server_gametype_base_mode_value(
+int32_t server_gametype_base_mode_value(
 	int base,
 	short field)
 {
@@ -313,7 +313,7 @@ void server_gametype_variant_capture_modes(
 	unsigned char const *modes)
 {
 	int base = gametype->values[SERVER_GAMETYPE_BASE];
-	long value;
+	int32_t value;
 
 	if (!modes || base < 0 || base >= server_builtin_count || server_builtins[base].engine == MODE_ENGINE_BOMB)
 		return;
@@ -367,7 +367,7 @@ void server_gametype_variant_capture(
 	int base = server_gametype_variant_base(variant);
 	int engine = server_builtins[base].engine;
 	short field;
-	long index;
+	int32_t index;
 
 	csmemset(gametype, 0, sizeof(*gametype));
 	gametype->values[SERVER_GAMETYPE_BASE] = base;
@@ -375,7 +375,7 @@ void server_gametype_variant_capture(
 	/* its name: printable ASCII, the rest dropped */
 	for (index = 0; index < SERVER_GAMETYPE_TITLE_SIZE - 1; index++)
 	{
-		long character = title ? (unsigned char)title[index] : variant->human_readable_game_description[index];
+		int32_t character = title ? (unsigned char)title[index] : variant->human_readable_game_description[index];
 
 		if (!character)
 			break;
@@ -387,7 +387,7 @@ void server_gametype_variant_capture(
 	game_variant_options_default(&base_variant, &base_options);
 	for (field = SERVER_GAMETYPE_SCORE_LIMIT; field < SERVER_GAMETYPE_FIELDS; field++)
 	{
-		long value;
+		int32_t value;
 
 		if (server_gametype_fields[field].engine && server_gametype_fields[field].engine != engine)
 			continue;

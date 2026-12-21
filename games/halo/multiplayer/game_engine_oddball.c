@@ -216,13 +216,13 @@ enum multiplayer_game_text
 
 struct oddball_globals
 {
-	long score_to_win;
+	int32_t score_to_win;
 	/* port: the scores are indexed by team (free for all gives every player
 	a team) and by absolute player index, not by ball */
-	long team_score[HALO_PORT_MAXIMUM_NETWORK_PLAYERS];
-	long individual_score[HALO_PORT_MAXIMUM_NETWORK_PLAYERS];
-	long ball_spawn_timer[MAXIMUM_ODDBALLS];
-	long current_ball_owner[MAXIMUM_ODDBALLS];
+	int32_t team_score[HALO_PORT_MAXIMUM_NETWORK_PLAYERS];
+	int32_t individual_score[HALO_PORT_MAXIMUM_NETWORK_PLAYERS];
+	int32_t ball_spawn_timer[MAXIMUM_ODDBALLS];
+	int32_t current_ball_owner[MAXIMUM_ODDBALLS];
 };
 
 /* January's layout; the port's score arrays are larger */
@@ -241,9 +241,9 @@ static struct oddball_globals oddball_globals = { 0 };
 clients are told them (server/src/server_ce.c): by absolute player index,
 by team, and by ball (a player's handle, NONE for none) */
 void game_engine_oddball_get_state(
-	long const **individual_scores,
-	long const **team_scores,
-	long const **ball_owners)
+	int32_t const **individual_scores,
+	int32_t const **team_scores,
+	int32_t const **ball_owners)
 {
 	*individual_scores = oddball_globals.individual_score;
 	*team_scores = oddball_globals.team_score;
@@ -293,7 +293,7 @@ static void oddball_engine_game_starting(
 }
 
 static void oddball_engine_statistics_append(
-	long statistic)
+	int32_t statistic)
 {
 	return;
 }
@@ -323,23 +323,23 @@ static void oddball_engine_post_rasterize(
 }
 
 static void oddball_engine_player_damaged_player(
-	long damaging_player_index,
-	long dead_player_index,
+	int32_t damaging_player_index,
+	int32_t dead_player_index,
 	boolean damage_type)
 {
 	return;
 }
 
 static void oddball_engine_prespawn_player_update(
-	long player_index)
+	int32_t player_index)
 {
 	return;
 }
 
 static void oddball_engine_player_added(
-	long player_index)
+	int32_t player_index)
 {
-	long slot = DATUM_INDEX_TO_ABSOLUTE_INDEX(player_index);
+	int32_t slot = DATUM_INDEX_TO_ABSOLUTE_INDEX(player_index);
 
 	/* port: not the score of a player who quit from the slot (as slayer's) */
 	oddball_globals.individual_score[slot] = 0;
@@ -350,7 +350,7 @@ static void oddball_engine_player_added(
 }
 
 static void oddball_weapon_drop(
-	long weapon_index)
+	int32_t weapon_index)
 {
 	match_assert(
 		"c:\\halo\\SOURCE\\game\\game_engine_oddball.c",
@@ -396,11 +396,11 @@ static boolean terminator_scoring_rules(
 }
 
 boolean player_has_ball(
-	long player_index)
+	int32_t player_index)
 {
-	long ball_spawn_count = game_engine_get_variant()->game_engine_variant.oddball.ball_spawn_count;
+	int32_t ball_spawn_count = game_engine_get_variant()->game_engine_variant.oddball.ball_spawn_count;
 	boolean has_ball = FALSE;
-	long ball_index;
+	int32_t ball_index;
 
 	for (ball_index = 0; ball_index < ball_spawn_count; ball_index++)
 	{
@@ -417,9 +417,9 @@ boolean player_has_ball(
 boolean ball_available(
 	void)
 {
-	long ball_spawn_count = game_engine_get_variant()->game_engine_variant.oddball.ball_spawn_count;
+	int32_t ball_spawn_count = game_engine_get_variant()->game_engine_variant.oddball.ball_spawn_count;
 	boolean available = FALSE;
-	long ball_index;
+	int32_t ball_index;
 
 	for (ball_index = 0; ball_index < ball_spawn_count; ball_index++)
 	{
@@ -436,12 +436,12 @@ boolean ball_available(
 
 /* ---------- private code */
 
-static long player_ball_count(
-	long player_index)
+static int32_t player_ball_count(
+	int32_t player_index)
 {
-	long ball_count = 0;
-	long ball_spawn_count = game_engine_get_variant()->game_engine_variant.oddball.ball_spawn_count;
-	long ball_index;
+	int32_t ball_count = 0;
+	int32_t ball_spawn_count = game_engine_get_variant()->game_engine_variant.oddball.ball_spawn_count;
+	int32_t ball_index;
 
 	for (ball_index = 0; ball_index < ball_spawn_count; ball_index++)
 	{
@@ -453,7 +453,7 @@ static long player_ball_count(
 }
 
 static void oddball_add_score(
-	long player_index)
+	int32_t player_index)
 {
 	struct player_datum *player = player_get(player_index);
 
@@ -499,7 +499,7 @@ static void oddball_add_score(
 }
 
 static void oddball_add_time_with_ball(
-	long player_index)
+	int32_t player_index)
 {
 	struct player_datum *player = player_get(player_index);
 
@@ -518,10 +518,10 @@ static void oddball_add_time_with_ball(
 }
 
 static real_point3d find_position_for_ball(
-	long ball_index)
+	int32_t ball_index)
 {
 	struct scenario *scenario = global_scenario_get();
-	long flag_index = NONE;
+	int32_t flag_index = NONE;
 	/* port: the first player starting location (else the origin) when the map
 	has no ball spawn, as a Custom Edition map may not: the original returned
 	whatever was on the stack after its missing-spawn assertion, which a
@@ -542,7 +542,7 @@ static real_point3d find_position_for_ball(
 
 	if (flag_index == NONE)
 	{
-		long ball_flag_count = 0;
+		int32_t ball_flag_count = 0;
 		short netgame_flag_index;
 
 		for (netgame_flag_index = 0;
@@ -568,7 +568,7 @@ static real_point3d find_position_for_ball(
 		}
 		else
 		{
-			long skip_count = seed_random_range(
+			int32_t skip_count = seed_random_range(
 				get_global_random_seed_address(),
 				0,
 				(short)ball_flag_count);
@@ -607,11 +607,11 @@ static real_point3d find_position_for_ball(
 }
 
 static void create_the_ball(
-	long ball_index)
+	int32_t ball_index)
 {
 	if (!oddball_ball_transfer_by_killing())
 	{
-		long ball_definition_index = get_ball_definition_index();
+		int32_t ball_definition_index = get_ball_definition_index();
 
 		if (ball_definition_index == NONE)
 		{
@@ -620,7 +620,7 @@ static void create_the_ball(
 		else
 		{
 			struct object_placement_data placement_data;
-			long ball_object_index;
+			int32_t ball_object_index;
 
 			object_placement_data_new(&placement_data, ball_definition_index, NONE);
 			placement_data.position = find_position_for_ball(ball_index);
@@ -647,7 +647,7 @@ static void oddball_show_reset(
 }
 
 static void reset_ball(
-	long weapon_index)
+	int32_t weapon_index)
 {
 	struct weapon_datum *weapon = weapon_get(weapon_index);
 	real_point3d position = find_position_for_ball(weapon->object.owner_team_index);
@@ -659,13 +659,13 @@ static void reset_ball(
 }
 
 static void update_ball_ownership(
-	long player_index)
+	int32_t player_index)
 {
 	struct player_datum *player = player_get(player_index);
 
 	if (!oddball_ball_transfer_by_killing())
 	{
-		long ball_index;
+		int32_t ball_index;
 
 		for (ball_index = 0; ball_index < MAXIMUM_ODDBALLS; ball_index++)
 		{
@@ -679,7 +679,7 @@ static void update_ball_ownership(
 
 			if (unit->unit.current_weapon_index != NONE)
 			{
-				long weapon_index = unit->unit.weapon_object_indices[unit->unit.current_weapon_index];
+				int32_t weapon_index = unit->unit.weapon_object_indices[unit->unit.current_weapon_index];
 
 				if (weapon_index != NONE && weapon_is_flag(weapon_index))
 				{
@@ -702,7 +702,7 @@ static void update_ball_ownership(
 static boolean oddball_engine_initialize_for_new_map(
 	void)
 {
-	long ball_index;
+	int32_t ball_index;
 
 	/* January performs this scenario touch even though the returned pointer is
 	 * not consumed here; its call and relocation are present in the target.
@@ -725,8 +725,8 @@ static boolean oddball_engine_initialize_for_new_map(
 
 	if (!oddball_ball_transfer_by_killing())
 	{
-		long ball_spawn_count = game_engine_get_variant()->game_engine_variant.oddball.ball_spawn_count;
-		long spawn_delay = 0;
+		int32_t ball_spawn_count = game_engine_get_variant()->game_engine_variant.oddball.ball_spawn_count;
+		int32_t spawn_delay = 0;
 
 		for (ball_index = 0; ball_index < ball_spawn_count; ball_index++)
 		{
@@ -736,7 +736,7 @@ static boolean oddball_engine_initialize_for_new_map(
 	}
 	else
 	{
-		long ball_spawn_count = game_engine_get_variant()->game_engine_variant.oddball.ball_spawn_count;
+		int32_t ball_spawn_count = game_engine_get_variant()->game_engine_variant.oddball.ball_spawn_count;
 
 		for (ball_index = 0; ball_index < ball_spawn_count; ball_index++)
 		{
@@ -749,10 +749,10 @@ static boolean oddball_engine_initialize_for_new_map(
 }
 
 static void oddball_engine_player_update(
-	long player_index)
+	int32_t player_index)
 {
 	struct player_datum *player = player_get(player_index);
-	long ball_count;
+	int32_t ball_count;
 
 	game_engine_state_message(player_index, NONE, NONE);
 	/* (a client of the distributed netcode has the host's carriers and
@@ -791,7 +791,7 @@ static void oddball_engine_player_update(
 	{
 		if (!network_game_distributed_client())
 		{
-			long ball_index;
+			int32_t ball_index;
 
 			for (ball_index = 0; ball_index < ball_count; ball_index++)
 				oddball_add_time_with_ball(player_index);
@@ -818,11 +818,11 @@ static void oddball_engine_player_update(
 
 		if (unit->unit.current_weapon_index != NONE)
 		{
-			long weapon_index = unit->unit.weapon_object_indices[unit->unit.current_weapon_index];
+			int32_t weapon_index = unit->unit.weapon_object_indices[unit->unit.current_weapon_index];
 
 			if (weapon_index != NONE && weapon_is_flag(weapon_index))
 			{
-				long *score = &oddball_globals.individual_score[DATUM_INDEX_TO_ABSOLUTE_INDEX(player_index)];
+				int32_t *score = &oddball_globals.individual_score[DATUM_INDEX_TO_ABSOLUTE_INDEX(player_index)];
 				short rounds_loaded = (short)(*score / TICKS_PER_SECOND);
 				struct weapon_datum *weapon = weapon_get(weapon_index);
 
@@ -844,7 +844,7 @@ static void oddball_engine_player_update(
 }
 
 static void oddball_engine_weapon_update(
-	long weapon_index,
+	int32_t weapon_index,
 	struct weapon_datum *weapon)
 {
 	real_point3d position;
@@ -867,7 +867,7 @@ static void oddball_engine_weapon_update(
 	/* (a client of the distributed netcode has the ball where the host
 	puts it) */
 	if (!network_game_distributed_client() &&
-		(unsigned long)(game_time_get() - weapon->item.last_owned_time) > ODDBALL_UNTOUCHED_RESET_TICKS &&
+		(uint32_t)(game_time_get() - weapon->item.last_owned_time) > ODDBALL_UNTOUCHED_RESET_TICKS &&
 		weapon_is_flag(weapon_index))
 	{
 		boolean connected_to_map = TEST_FLAG(weapon->object.flags, _object_connected_to_map_bit);
@@ -888,8 +888,8 @@ static void oddball_engine_weapon_update(
 }
 
 static boolean oddball_weapon_pickup(
-	long weapon_index,
-	long player_index)
+	int32_t weapon_index,
+	int32_t player_index)
 {
 	boolean allow_pick_up = TRUE;
 	struct weapon_datum *weapon = weapon_get(weapon_index);
@@ -910,7 +910,7 @@ static boolean oddball_weapon_pickup(
 	}
 	else
 	{
-		long unit_index = player_get(player_index)->unit_index;
+		int32_t unit_index = player_get(player_index)->unit_index;
 
 		if (unit_index != NONE)
 		{
@@ -926,8 +926,8 @@ static boolean oddball_weapon_pickup(
 static void oddball_engine_update(
 	void)
 {
-	long ball_spawn_count;
-	long ball_index;
+	int32_t ball_spawn_count;
+	int32_t ball_index;
 
 	if (game_time_get() == ODDBALL_START_ANNOUNCEMENT_TICKS)
 	{
@@ -957,7 +957,7 @@ static void oddball_engine_update(
 	{
 		for (ball_index = 0; ball_index < ball_spawn_count; ball_index++)
 		{
-			long owner_player_index = oddball_globals.current_ball_owner[ball_index];
+			int32_t owner_player_index = oddball_globals.current_ball_owner[ball_index];
 			/* port: an owner who quit keeps the ball here (it passes by
 			killing him, and his unit was deleted, not killed), and his slot
 			can be another player's since (network_game_spawn_player): a
@@ -972,7 +972,7 @@ static void oddball_engine_update(
 			}
 			else
 			{
-				long unit_index = owner->unit_index;
+				int32_t unit_index = owner->unit_index;
 
 				if (unit_index != NONE)
 				{
@@ -994,12 +994,12 @@ static void oddball_engine_update(
 	return;
 }
 
-static long oddball_get_score(
-	long player_index,
+static int32_t oddball_get_score(
+	int32_t player_index,
 	enum get_score_type score_type)
 {
 	struct player_datum *player = player_get(player_index);
-	long score;
+	int32_t score;
 
 	if (score_type == _get_score_team)
 		score = oddball_globals.team_score[player->team_index];
@@ -1010,10 +1010,10 @@ static long oddball_get_score(
 }
 
 static wchar_t *oddball_get_score_string(
-	long player_index,
+	int32_t player_index,
 	wchar_t *buffer)
 {
-	long score = oddball_globals.individual_score[DATUM_INDEX_TO_ABSOLUTE_INDEX(player_index)];
+	int32_t score = oddball_globals.individual_score[DATUM_INDEX_TO_ABSOLUTE_INDEX(player_index)];
 
 	if (terminator_scoring_rules())
 		usprintf(buffer, L"%d", score);
@@ -1027,7 +1027,7 @@ static wchar_t *oddball_get_score_header_string(
 	wchar_t *buffer)
 {
 	short string_index;
-	long string_list_index;
+	int32_t string_list_index;
 
 	if (terminator_scoring_rules())
 		string_index = _multiplayer_game_text_score;
@@ -1047,10 +1047,10 @@ static wchar_t *oddball_get_score_header_string(
 }
 
 static wchar_t *oddball_get_team_score_string(
-	long team_index,
+	int32_t team_index,
 	wchar_t *buffer)
 {
-	long score = oddball_globals.team_score[team_index];
+	int32_t score = oddball_globals.team_score[team_index];
 
 	if (terminator_scoring_rules())
 		usprintf(buffer, L"%d", score);
@@ -1061,16 +1061,16 @@ static wchar_t *oddball_get_team_score_string(
 }
 
 static void oddball_engine_player_killed_player(
-	long killing_player_index,
-	long killing_object_index,
-	long dead_player_index,
+	int32_t killing_player_index,
+	int32_t killing_object_index,
+	int32_t dead_player_index,
 	boolean friendly_fire)
 {
 	if (oddball_ball_transfer_by_killing())
 	{
-		long ball_spawn_count = game_engine_get_variant()->game_engine_variant.oddball.ball_spawn_count;
-		long capture_index = NONE;
-		long ball_index;
+		int32_t ball_spawn_count = game_engine_get_variant()->game_engine_variant.oddball.ball_spawn_count;
+		int32_t capture_index = NONE;
+		int32_t ball_index;
 
 		match_assert(
 			"c:\\halo\\SOURCE\\game\\game_engine_oddball.c",
@@ -1156,7 +1156,7 @@ static void oddball_engine_player_killed_player(
 }
 
 static boolean oddball_test_flag(
-	long flag)
+	int32_t flag)
 {
 	boolean result = FALSE;
 
@@ -1171,8 +1171,8 @@ static boolean oddball_test_flag(
 }
 
 static boolean oddball_test_trait(
-	long player_index,
-	long trait)
+	int32_t player_index,
+	int32_t trait)
 {
 	boolean result = FALSE;
 
@@ -1188,15 +1188,15 @@ static boolean oddball_test_trait(
 }
 
 static boolean oddball_engine_display_score(
-	long player_index,
-	long message,
-	long message_player_index,
+	int32_t player_index,
+	int32_t message,
+	int32_t message_player_index,
 	wchar_t *buffer,
-	long buffer_size)
+	int32_t buffer_size)
 {
 	struct player_datum *player = player_get(player_index);
 	boolean result = TRUE;
-	long string_list_index;
+	int32_t string_list_index;
 	wchar_t *string;
 	/* port: (the name the scoreboard shows: game_engine_player_shown_name) */
 	wchar_t shown_name[GAME_ENGINE_SHOWN_NAME_LENGTH];
@@ -1296,7 +1296,7 @@ static boolean oddball_engine_display_score(
 	case _oddball_message_you_have_the_ball_tick:
 		{
 			struct player_datum *other_player = player_get(message_player_index);
-			long score = oddball_globals.team_score[other_player->team_index] / TICKS_PER_SECOND;
+			int32_t score = oddball_globals.team_score[other_player->team_index] / TICKS_PER_SECOND;
 
 			if (message == _oddball_message_you_have_the_ball_tick)
 			{
@@ -1396,9 +1396,9 @@ struct game_engine oddball_engine =
 /* the parts of oddball_globals that are the same on every machine */
 struct oddball_network_state
 {
-	long team_score[NUMBEROF(oddball_globals.team_score)];
-	long individual_score[NUMBEROF(oddball_globals.individual_score)];
-	long ball_spawn_timer[MAXIMUM_ODDBALLS];
+	int32_t team_score[NUMBEROF(oddball_globals.team_score)];
+	int32_t individual_score[NUMBEROF(oddball_globals.individual_score)];
+	int32_t ball_spawn_timer[MAXIMUM_ODDBALLS];
 	/* the balls' carriers, by absolute index (their datum identifiers are
 	each machine's own) */
 	byte current_ball_owner[MAXIMUM_ODDBALLS];
@@ -1417,19 +1417,19 @@ typedef char verify_oddball_network_state_size[
 (game_engine_network_state_fold) */
 static struct game_engine_network_state_field const oddball_network_state_fields[] =
 {
-	{ sizeof(long), TRUE, 0, sizeof(long) }, /* team_score (by team: a player's in free for all) */
-	{ sizeof(long), TRUE, 0, sizeof(long) }, /* individual_score */
-	{ sizeof(long) * MAXIMUM_ODDBALLS, FALSE, 0, sizeof(long) }, /* ball_spawn_timer */
+	{ sizeof(int32_t), TRUE, 0, sizeof(int32_t) }, /* team_score (by team: a player's in free for all) */
+	{ sizeof(int32_t), TRUE, 0, sizeof(int32_t) }, /* individual_score */
+	{ sizeof(int32_t) * MAXIMUM_ODDBALLS, FALSE, 0, sizeof(int32_t) }, /* ball_spawn_timer */
 	{ sizeof(byte) * MAXIMUM_ODDBALLS, FALSE, 0, 0 }, /* current_ball_owner */
 	{ sizeof(byte) * 4, FALSE, 0, 0 }, /* resets, touched_resets, transfers, transfer_player */
 };
 
-#define ODDBALL_NETWORK_STATE_FIELDS ((long)(sizeof(oddball_network_state_fields) / sizeof(oddball_network_state_fields[0])))
+#define ODDBALL_NETWORK_STATE_FIELDS ((int32_t)(sizeof(oddball_network_state_fields) / sizeof(oddball_network_state_fields[0])))
 #endif
 
 /* port/linux/game/network_distributed.c's */
-byte distributed_player_to_byte(long player_index);
-long distributed_player_from_byte(byte player_index);
+byte distributed_player_to_byte(int32_t player_index);
+int32_t distributed_player_from_byte(byte player_index);
 
 /* a client: the sounds of the host's scores (the host's as
 oddball_engine_player_update and oddball_add_score play them each tick) */
@@ -1438,13 +1438,13 @@ static void oddball_client_score_sounds(
 {
 	struct data_iterator iterator;
 	struct player_datum *player;
-	long team_index;
+	int32_t team_index;
 
-	for (team_index = 0; team_index < (long)NUMBEROF(state->team_score); team_index++)
+	for (team_index = 0; team_index < (int32_t)NUMBEROF(state->team_score); team_index++)
 	{
-		long previous_score = oddball_globals.team_score[team_index];
-		long score = state->team_score[team_index];
-		long warning_score = oddball_globals.score_to_win - 30 * TICKS_PER_SECOND;
+		int32_t previous_score = oddball_globals.team_score[team_index];
+		int32_t score = state->team_score[team_index];
+		int32_t warning_score = oddball_globals.score_to_win - 30 * TICKS_PER_SECOND;
 
 		if (previous_score < warning_score && score >= warning_score)
 		{
@@ -1481,11 +1481,11 @@ static void oddball_client_score_sounds(
 	data_iterator_new(&iterator, player_data);
 	while ((player = (struct player_datum *)data_iterator_next(&iterator)))
 	{
-		long absolute_index = DATUM_INDEX_TO_ABSOLUTE_INDEX(iterator.datum_index);
-		long previous_score;
-		long score;
+		int32_t absolute_index = DATUM_INDEX_TO_ABSOLUTE_INDEX(iterator.datum_index);
+		int32_t previous_score;
+		int32_t score;
 
-		if (absolute_index >= (long)NUMBEROF(state->individual_score))
+		if (absolute_index >= (int32_t)NUMBEROF(state->individual_score))
 			continue;
 		previous_score = oddball_globals.individual_score[absolute_index];
 		score = state->individual_score[absolute_index];
@@ -1503,15 +1503,15 @@ static void oddball_client_score_sounds(
 
 /* the distributed netcode (port/linux/game/network_distributed.c): the game
 type's state the host sends its clients, which take it as it is */
-long game_engine_oddball_write_network_state(
+int32_t game_engine_oddball_write_network_state(
 	byte *buffer,
-	long size)
+	int32_t size)
 {
 	struct oddball_network_state state;
 
 	short ball_index;
 
-	if (size < (long)sizeof(state))
+	if (size < (int32_t)sizeof(state))
 		return 0;
 	csmemset(&state, 0, sizeof(state));
 	for (ball_index = 0; ball_index < MAXIMUM_ODDBALLS; ball_index++)
@@ -1529,21 +1529,21 @@ long game_engine_oddball_write_network_state(
 
 boolean game_engine_oddball_read_network_state(
 	byte const *buffer,
-	long size,
+	int32_t size,
 	boolean first)
 {
 	struct oddball_network_state state;
 	short ball_index;
 
 #ifdef HALO_PORT_CONSOLE_LIMITS
-	long folded = game_engine_network_state_fold(buffer, size, &state, sizeof(state), oddball_network_state_fields,
+	int32_t folded = game_engine_network_state_fold(buffer, size, &state, sizeof(state), oddball_network_state_fields,
 		ODDBALL_NETWORK_STATE_FIELDS, "oddball");
 
 	if (folded == FALSE)
 		return FALSE;
 	if (folded == NONE)
 #endif
-	if (size != (long)sizeof(state))
+	if (size != (int32_t)sizeof(state))
 		return FALSE;
 	else
 		csmemcpy(&state, buffer, sizeof(state));
@@ -1551,7 +1551,7 @@ boolean game_engine_oddball_read_network_state(
 		oddball_globals.current_ball_owner[ball_index] = distributed_player_from_byte(state.current_ball_owner[ball_index]);
 	if (!first)
 	{
-		long ball_spawn_count = game_engine_get_variant()->game_engine_variant.oddball.ball_spawn_count;
+		int32_t ball_spawn_count = game_engine_get_variant()->game_engine_variant.oddball.ball_spawn_count;
 
 		oddball_client_score_sounds(&state);
 		/* each ball the host has reset (oddball_engine_weapon_update), the
@@ -1567,7 +1567,7 @@ boolean game_engine_oddball_read_network_state(
 		/* the ball the host passed to a killer (the last of those since) */
 		if (state.transfers != oddball_events.transfers)
 		{
-			long player_index = distributed_player_from_byte(state.transfer_player);
+			int32_t player_index = distributed_player_from_byte(state.transfer_player);
 
 			if (player_index != NONE)
 			{
@@ -1599,7 +1599,7 @@ boolean game_engine_oddball_read_network_state(
 /* port: (game_engine.h) the state in the wire's byte order, either way */
 void game_engine_oddball_network_state_byte_swap(
 	byte *buffer,
-	long size)
+	int32_t size)
 {
 	struct oddball_network_state *state = (struct oddball_network_state *)buffer;
 
@@ -1611,8 +1611,8 @@ void game_engine_oddball_network_state_byte_swap(
 		return;
 	}
 #endif
-	if (size != (long)sizeof(*state))
+	if (size != (int32_t)sizeof(*state))
 		return;
-	GAME_ENGINE_NETWORK_STATE_SWAP(state, team_score, ball_spawn_timer, sizeof(long));
+	GAME_ENGINE_NETWORK_STATE_SWAP(state, team_score, ball_spawn_timer, sizeof(int32_t));
 }
 #endif

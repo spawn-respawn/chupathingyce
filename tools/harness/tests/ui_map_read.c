@@ -21,8 +21,8 @@ typedef void *HANDLE;
 
 static const char *file_path;
 
-static HANDLE CreateFileA(const char *name, unsigned long access, unsigned long share, void *security,
-	unsigned long disposition, unsigned long flags, HANDLE template_file)
+static HANDLE CreateFileA(const char *name, uint32_t access, uint32_t share, void *security,
+	uint32_t disposition, uint32_t flags, HANDLE template_file)
 {
 	FILE *file;
 
@@ -31,17 +31,17 @@ static HANDLE CreateFileA(const char *name, unsigned long access, unsigned long 
 	return file ? (HANDLE)file : INVALID_HANDLE_VALUE;
 }
 
-static int ReadFile(HANDLE handle, void *buffer, unsigned long size, unsigned long *done, void *overlapped)
+static int ReadFile(HANDLE handle, void *buffer, uint32_t size, uint32_t *done, void *overlapped)
 {
 	(void)overlapped;
-	*done = (unsigned long)fread(buffer, 1, size, (FILE *)handle);
+	*done = (uint32_t)fread(buffer, 1, size, (FILE *)handle);
 	return 1;
 }
 
-static unsigned long SetFilePointer(HANDLE handle, long offset, long *high, unsigned long method)
+static uint32_t SetFilePointer(HANDLE handle, int32_t offset, int32_t *high, uint32_t method)
 {
 	(void)high, (void)method;
-	return fseek((FILE *)handle, offset, SEEK_SET) ? INVALID_SET_FILE_POINTER : (unsigned long)offset;
+	return fseek((FILE *)handle, offset, SEEK_SET) ? INVALID_SET_FILE_POINTER : (uint32_t)offset;
 }
 
 static int CloseHandle(HANDLE handle)
@@ -57,18 +57,18 @@ static int CloseHandle(HANDLE handle)
 
 /* a cache file of the given length (its header says header_length), named
 name, with the checksum; its bytes past the header count up */
-static void cache_file(const char *path, long length, long header_length, const char *name, unsigned long checksum)
+static void cache_file(const char *path, int32_t length, int32_t header_length, const char *name, uint32_t checksum)
 {
 	FILE *file = fopen(path, "wb");
 	byte header[UI_MAP_HEADER_SIZE];
-	long index;
+	int32_t index;
 
 	memset(header, 0, sizeof(header));
 	memcpy(header, "daeh", 4);
 	memcpy(header + UI_MAP_HEADER_LENGTH_OFFSET, &header_length, sizeof(header_length));
 	strncpy((char *)header + UI_MAP_HEADER_NAME_OFFSET, name, UI_MAP_HEADER_NAME_SIZE);
 	memcpy(header + UI_MAP_HEADER_CHECKSUM_OFFSET, &checksum, sizeof(checksum));
-	fwrite(header, 1, length < (long)sizeof(header) ? length : (long)sizeof(header), file);
+	fwrite(header, 1, length < (int32_t)sizeof(header) ? length : (int32_t)sizeof(header), file);
 	for (index = sizeof(header); index < length; index++)
 		fputc((int)(index & 0xFF), file);
 	fclose(file);

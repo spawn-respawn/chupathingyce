@@ -64,8 +64,8 @@ int mcc_resources_check_step(struct mcc_resource_check *check, uint32_t *checksu
     unsigned char buffer[16384];
     struct mcc_resource_file *resource;
     uint32_t bytes,k,spent=0;
-    unsigned long began=system_milliseconds();
-    long size;
+    uint32_t began=system_milliseconds();
+    int32_t size;
     /* Bound both CPU work and bytes. No validation slices run in gameplay. */
     do {
         resource=check->type ? mcc_resource_get(&check->runtime,check->type) : NULL;
@@ -104,6 +104,6 @@ int mcc_resources_check_step(struct mcc_resource_check *check, uint32_t *checksu
             check->offset=0;
             check->framed=0;
         }
-    } while (spent<4194304 && (unsigned long)(system_milliseconds()-began)<2);
+    } while (spent<4194304 && (uint32_t)(system_milliseconds()-began)<2);
     return 0;
 }

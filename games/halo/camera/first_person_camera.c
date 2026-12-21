@@ -56,7 +56,7 @@ struct first_person_camera_result
 /* ---------- prototypes */
 
 static void first_person_camera_for_unit_and_vector(
-	long unit_index,
+	int32_t unit_index,
 	real_vector3d const *forward,
 	struct camera_command *result);
 
@@ -73,7 +73,7 @@ void first_person_camera_new(
 }
 
 void first_person_camera_deterministic(
-	long unit_index,
+	int32_t unit_index,
 	real_point3d *position,
 	real_vector3d *forward)
 {
@@ -120,7 +120,7 @@ void first_person_camera_deterministic(
 }
 
 void first_person_camera_fake(
-	long unit_index,
+	int32_t unit_index,
 	struct camera_command *result)
 {
 	struct unit_datum *unit;
@@ -135,7 +135,7 @@ void first_person_camera_update(
 	struct first_person_camera_action const *action,
 	struct first_person_camera_result *result)
 {
-	long unit_index;
+	int32_t unit_index;
 	real_vector3d facing_direction;
 
 	unit_index = player_control_get_unit_index(action->local_player_index);
@@ -157,7 +157,7 @@ void first_person_camera_update(
 /* ---------- private code */
 
 static void first_person_camera_for_unit_and_vector(
-	long unit_index,
+	int32_t unit_index,
 	real_vector3d const *forward,
 	struct camera_command *result)
 {
@@ -248,7 +248,7 @@ static void first_person_camera_for_unit_and_vector(
 			valid_real(result->timer) && result->timer>=0.f && result->timer<=3600.f),
 		csprintf(
 			temporary,
-			"Invalid camera command.\nF: (%f, %f, %f) U: (%f, %f, %f)\nP: (%f, %f, %f) O: (%f, %f, %f)\nD: %f V: (%f, %f, %f), FOV: %f, T: %f, FL: %ld",
+			"Invalid camera command.\nF: (%f, %f, %f) U: (%f, %f, %f)\nP: (%f, %f, %f) O: (%f, %f, %f)\nD: %f V: (%f, %f, %f), FOV: %f, T: %f, FL: %d",
 			result->forward.i,
 			result->forward.j,
 			result->forward.k,

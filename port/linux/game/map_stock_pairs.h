@@ -19,12 +19,13 @@ edition of the file only, and the player is told which one.
 
 #ifndef MAP_STOCK_PAIRS_H
 #define MAP_STOCK_PAIRS_H
+#include <stdint.h>
 
 static struct
 {
 	char const *file;
-	unsigned long halo_pc_version;
-	unsigned long custom_edition_version;
+	uint32_t halo_pc_version;
+	uint32_t custom_edition_version;
 } const map_stock_pairs[] =
 {
 	/* (none checked yet: the Halo PC retail files were not at hand when

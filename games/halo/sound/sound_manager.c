@@ -398,7 +398,7 @@ struct sound_listener
 
 struct sound_channel_datum
 {
-	long sound_index;
+	int32_t sound_index;
 	short type_flags;
 	short pad_6;
 	real estimated_tick_time;
@@ -444,15 +444,15 @@ struct sound_datum
 	short type;
 	word flags;
 	short listener_index;
-	long definition_index;
-	long source_identifier;
+	int32_t definition_index;
+	int32_t source_identifier;
 	boolean (*track_proc)(
-		long source_identifier,
+		int32_t source_identifier,
 		void const *track_data,
 		struct sound_source *source);
 	struct sound_source source;
 	byte track_data[0x30];
-	long start_time;
+	int32_t start_time;
 	real pitch;
 	short playing_channel_index;
 	short pitch_range_index;
@@ -460,19 +460,19 @@ struct sound_datum
 	short fade_mode;
 	short loop_track_index;
 	short pad_96;
-	long next_definition_index;
+	int32_t next_definition_index;
 	real fade_interpolation_start;
 	real fade_interpolation_end;
-	long fade_start_time;
-	long fade_stop_time;
+	int32_t fade_start_time;
+	int32_t fade_stop_time;
 };
 
 struct looping_sound_datum
 {
 	short identifier;
 	short pad_2;
-	long definition_index;
-	long loop_identifier;
+	int32_t definition_index;
+	int32_t loop_identifier;
 	struct sound_source source;
 	boolean flip_flop;
 	boolean alternate;
@@ -480,10 +480,10 @@ struct looping_sound_datum
 	byte pad_4F;
 	short component_sound_count;
 	short state;
-	long detail_play_times[MAXIMUM_DETAIL_SOUNDS_PER_LOOPING_SOUND];
+	int32_t detail_play_times[MAXIMUM_DETAIL_SOUNDS_PER_LOOPING_SOUND];
 	struct
 	{
-		long primary_sound_index;
+		int32_t primary_sound_index;
 	} tracks[4];
 };
 
@@ -534,9 +534,9 @@ struct sound_manager_globals
 	boolean enabled;
 	boolean paused;
 	boolean idling;
-	long game_time_when_no_scripted_dialog_will_be_playing;
+	int32_t game_time_when_no_scripted_dialog_will_be_playing;
 	struct sound_platform_definition *platform_definition;
-	long render_time;
+	int32_t render_time;
 	real ticks_elapsed;
 	boolean flip_flop;
 	byte pad_15[3];
@@ -606,24 +606,24 @@ static real sound_scale_value(
 	real upper_bound_modifier,
 	real scale);
 static boolean sound_definition_is_playable(
-	long definition_index);
+	int32_t definition_index);
 static struct sound_channel_datum *channel_get(
 	short channel_index);
 static struct sound_listener *listener_get(
 	short listener_index);
 static short sound_definition_promote(
-	long definition_index);
+	int32_t definition_index);
 static real sound_manager_master_gain(
 	short class_index);
 static void sound_delete(
-	long sound_index);
-static long sound_travel_milliseconds(
+	int32_t sound_index);
+static int32_t sound_travel_milliseconds(
 	real distance);
 static boolean refresh_sound(
-	long sound_index);
+	int32_t sound_index);
 static void sound_channel_summary_build(
 	struct sound_channel_summary *summary,
-	long sound_index);
+	int32_t sound_index);
 static void channel_queue_sound(
 	short channel_index,
 	struct sound_permutation *permutation);
@@ -634,27 +634,27 @@ static void channel_set_properties_hardware(
 static short channel_get_state(
 	short channel_index);
 static boolean track_loop_track_sound(
-	long looping_sound_index,
+	int32_t looping_sound_index,
 	void const *track_data,
 	struct sound_source *source);
 static boolean track_loop_impulse_sound(
-	long looping_sound_index,
+	int32_t looping_sound_index,
 	void const *track_data,
 	struct sound_source *source);
 static void sound_set_definition_begin(
-	long sound_index,
-	long definition_index);
-static long looping_sound_find(
-	long identifier);
-static long looping_sound_new(
-	long definition_index,
-	long identifier,
+	int32_t sound_index,
+	int32_t definition_index);
+static int32_t looping_sound_find(
+	int32_t identifier);
+static int32_t looping_sound_new(
+	int32_t definition_index,
+	int32_t identifier,
 	struct sound_source const *source);
 static boolean sound_set_definition_end(
-	long sound_index);
-static long update_potentially_audible_looping_sound(
-	long definition_index,
-	long looping_sound_index,
+	int32_t sound_index);
+static int32_t update_potentially_audible_looping_sound(
+	int32_t definition_index,
+	int32_t looping_sound_index,
 	short track_index,
 	short type);
 static real limit_pitch(
@@ -662,7 +662,7 @@ static real limit_pitch(
 	real old_pitch,
 	real maximum_bend);
 static short sound_find_like_channel(
-	long sound_index,
+	int32_t sound_index,
 	short const *channel_indices,
 	short channel_count);
 static void update_channel_for_impulse_sound(
@@ -674,9 +674,9 @@ static void update_channel_for_looping_sound(
 static void update_channels(
 	void);
 static void render_debug_sound(
-	long sound_index);
+	int32_t sound_index);
 static void render_debug_looping_sound(
-	long definition_index,
+	int32_t definition_index,
 	struct sound_source const *source);
 static real sound_scale_random_value(
 	real base_lower_bound,
@@ -691,11 +691,11 @@ static real source_distance_squared(
 	short listener_index,
 	struct sound_source *source);
 static boolean sound_preempts_sound(
-	long challenger_sound_index,
-	long champion_sound_index,
+	int32_t challenger_sound_index,
+	int32_t champion_sound_index,
 	real challenger_distance_squared);
 static short sound_find_best_channel(
-	long sound_index);
+	int32_t sound_index);
 static short source_audible(
 	struct sound_source *source,
 	real maximum_distance);
@@ -706,24 +706,24 @@ static void refresh_listener(
 static void process_looping_sounds(
 	void);
 static real sound_calculate_fade(
-	long sound_index);
+	int32_t sound_index);
 static void sound_start_fade(
 	short mode,
 	real seconds,
-	long fade_in_sound_index,
-	long fade_out_sound_index);
+	int32_t fade_in_sound_index,
+	int32_t fade_out_sound_index);
 static void channel_stop(
 	short channel_index);
 static void sound_stop(
-	long sound_index);
+	int32_t sound_index);
 static short sound_find_channel(
-	long sound_index);
+	int32_t sound_index);
 static void prioritize_sounds(
 	void);
 #ifdef SOUND_VOICES_LOG
 static void sound_voices_full_log(
-	long sound_index,
-	long victim_sound_index);
+	int32_t sound_index,
+	int32_t victim_sound_index);
 static void sound_voices_peak_note(
 	short channel_type_flags);
 static void sound_voices_peak_log(
@@ -743,7 +743,7 @@ static real const sound_inaudible_fade_out_time = 2.f;
 static real const sound_inaudible_fade_back_in_time = 0.5f;
 static real const sound_player_fade_out_time = 0.3f;
 static real const oo_speed_of_sound = 8.9647064f;
-static long const speed_of_sound_threshold = 250;
+static int32_t const speed_of_sound_threshold = 250;
 static real const sound_priority_epsilon = 0.1f;
 
 real sound_gain_under_dialog = 0.7f;
@@ -865,7 +865,7 @@ void sound_pause(
 }
 
 boolean sound_try_and_get(
-	long sound_index)
+	int32_t sound_index)
 {
 	return datum_try_and_get(sound_data, sound_index) != NULL;
 }
@@ -878,7 +878,7 @@ void sound_manager_set_sound_environment(
 	return;
 }
 
-long sound_render_time(
+int32_t sound_render_time(
 	void)
 {
 	return sound_manager_globals.render_time;
@@ -887,7 +887,7 @@ long sound_render_time(
 boolean sound_scripted_dialog_is_playing(
 	void)
 {
-	long game_time = game_time_get();
+	int32_t game_time = game_time_get();
 
 	return game_time <
 		sound_manager_globals.game_time_when_no_scripted_dialog_will_be_playing;
@@ -904,7 +904,7 @@ void sound_reconnect_to_structure_bsp(
 {
 	if (sound_manager_globals.initialized && sound_manager_globals.enabled)
 	{
-		long sound_index = data_next_index(sound_data, NONE);
+		int32_t sound_index = data_next_index(sound_data, NONE);
 
 		while (sound_index != NONE)
 		{
@@ -936,7 +936,7 @@ void sound_reconnect_to_structure_bsp(
 		tables. Made again here, such a loop has the new structure's
 		cluster for its point, or none, until it is refreshed or deleted */
 		{
-			long looping_sound_index = data_next_index(looping_sound_data, NONE);
+			int32_t looping_sound_index = data_next_index(looping_sound_data, NONE);
 
 			while (looping_sound_index != NONE)
 			{
@@ -1042,7 +1042,7 @@ void sound_initialize(
 }
 
 void sound_stop_impulse(
-	long sound_index)
+	int32_t sound_index)
 {
 	if (sound_try_and_get(sound_index))
 	{
@@ -1065,10 +1065,10 @@ void sound_stop_impulse(
 }
 
 void sound_stop_impulse_by_source_and_definition(
-	long source_identifier,
-	long definition_index)
+	int32_t source_identifier,
+	int32_t definition_index)
 {
-	long sound_index = data_next_index(sound_data, NONE);
+	int32_t sound_index = data_next_index(sound_data, NONE);
 
 	while (sound_index != NONE)
 	{
@@ -1093,9 +1093,9 @@ void sound_stop_impulse_by_source_and_definition(
 playing sound goes on to (a Custom Edition map's decoded sounds are not moved
 out of their file while they play: ce_resources.c) */
 boolean sound_definition_playing(
-	long definition_index)
+	int32_t definition_index)
 {
-	long sound_index;
+	int32_t sound_index;
 
 	if (!sound_data || !sound_data->valid)
 		return FALSE;
@@ -1116,7 +1116,7 @@ boolean sound_definition_playing(
 static void sound_update_time(
 	void)
 {
-	long render_time = system_milliseconds();
+	int32_t render_time = system_milliseconds();
 
 	sound_manager_globals.ticks_elapsed =
 		((real)render_time - sound_manager_globals.render_time) * 0.029999999f;
@@ -1136,7 +1136,7 @@ static real sound_scale_value(
 }
 
 static boolean sound_definition_is_playable(
-	long definition_index)
+	int32_t definition_index)
 {
 	struct sound_definition *definition = sound_definition_get(definition_index);
 
@@ -1171,7 +1171,7 @@ static struct sound_listener *listener_get(
 }
 
 static short sound_definition_promote(
-	long definition_index)
+	int32_t definition_index)
 {
 	short result = _sound_promotion_dont;
 	struct sound_definition *definition = sound_definition_get(definition_index);
@@ -1204,12 +1204,12 @@ static short sound_definition_promote(
 /* port: config.toml's audio.music_volume and audio.effects_volume, read
 again when Settings changes them */
 double config_real(const char *name);
-unsigned long config_changes(void);
+uint32_t config_changes(void);
 
 static real sound_manager_port_volume(
 	short class_index)
 {
-	static unsigned long read_at = (unsigned long)-1;
+	static uint32_t read_at = (uint32_t)-1;
 	static real music_volume = 1.f;
 	static real effects_volume = 1.f;
 
@@ -1251,7 +1251,7 @@ static real sound_manager_master_gain(
 }
 
 static void sound_delete(
-	long sound_index)
+	int32_t sound_index)
 {
 	match_assert(
 		"c:\\halo\\SOURCE\\sound\\sound_manager.c",
@@ -1262,14 +1262,14 @@ static void sound_delete(
 	return;
 }
 
-static long sound_travel_milliseconds(
+static int32_t sound_travel_milliseconds(
 	real distance)
 {
-	return (long)(distance * oo_speed_of_sound);
+	return (int32_t)(distance * oo_speed_of_sound);
 }
 
 static boolean refresh_sound(
-	long sound_index)
+	int32_t sound_index)
 {
 	struct sound_datum *sound = sound_get(sound_index);
 
@@ -1317,7 +1317,7 @@ static boolean refresh_sound(
 
 static void sound_channel_summary_build(
 	struct sound_channel_summary *summary,
-	long sound_index)
+	int32_t sound_index)
 {
 	struct sound_datum *sound = sound_get(sound_index);
 	struct sound_definition *definition =
@@ -1435,7 +1435,7 @@ static void channel_set_properties_hardware(
 }
 
 static boolean track_loop_track_sound(
-	long looping_sound_index,
+	int32_t looping_sound_index,
 	void const *track_data,
 	struct sound_source *source)
 {
@@ -1453,7 +1453,7 @@ static boolean track_loop_track_sound(
 }
 
 static boolean track_loop_impulse_sound(
-	long looping_sound_index,
+	int32_t looping_sound_index,
 	void const *track_data,
 	struct sound_source *source)
 {
@@ -1503,8 +1503,8 @@ static boolean track_loop_impulse_sound(
 }
 
 static void sound_set_definition_begin(
-	long sound_index,
-	long definition_index)
+	int32_t sound_index,
+	int32_t definition_index)
 {
 	struct sound_datum *sound = datum_get(sound_data, sound_index);
 
@@ -1516,10 +1516,10 @@ static void sound_set_definition_begin(
 	return;
 }
 
-static long looping_sound_find(
-	long identifier)
+static int32_t looping_sound_find(
+	int32_t identifier)
 {
-	long looping_sound_index = data_next_index(looping_sound_data, NONE);
+	int32_t looping_sound_index = data_next_index(looping_sound_data, NONE);
 
 	if (looping_sound_index == NONE)
 	{
@@ -1541,12 +1541,12 @@ static long looping_sound_find(
 	return NONE;
 }
 
-static long looping_sound_new(
-	long definition_index,
-	long identifier,
+static int32_t looping_sound_new(
+	int32_t definition_index,
+	int32_t identifier,
 	struct sound_source const *source)
 {
-	long looping_sound_index = NONE;
+	int32_t looping_sound_index = NONE;
 
 	if (sound_manager_globals.initialized && sound_manager_globals.enabled)
 	{
@@ -1566,8 +1566,8 @@ static long looping_sound_new(
 
 			/* port: no more tracks or details than the looping sound holds. A
 			tag with more is cut to that, and said once. */
-			if (definition->tracks.count > (long)NUMBEROF(looping_sound->tracks) ||
-				definition->details.count > (long)NUMBEROF(looping_sound->detail_play_times))
+			if (definition->tracks.count > (int32_t)NUMBEROF(looping_sound->tracks) ||
+				definition->details.count > (int32_t)NUMBEROF(looping_sound->detail_play_times))
 			{
 				error(
 					_error_silent,
@@ -1575,14 +1575,14 @@ static long looping_sound_new(
 					tag_get_name(definition_index),
 					definition->tracks.count,
 					definition->details.count,
-					(long)NUMBEROF(looping_sound->tracks),
-					(long)NUMBEROF(looping_sound->detail_play_times));
+					(int32_t)NUMBEROF(looping_sound->tracks),
+					(int32_t)NUMBEROF(looping_sound->detail_play_times));
 				definition->tracks.count = MIN(
 					definition->tracks.count,
-					(long)NUMBEROF(looping_sound->tracks));
+					(int32_t)NUMBEROF(looping_sound->tracks));
 				definition->details.count = MIN(
 					definition->details.count,
-					(long)NUMBEROF(looping_sound->detail_play_times));
+					(int32_t)NUMBEROF(looping_sound->detail_play_times));
 			}
 
 			for (detail_index = 0;
@@ -1595,7 +1595,7 @@ static long looping_sound_new(
 					struct looping_sound_detail);
 
 				sound_definition_get(detail->sound.index);
-				looping_sound->detail_play_times[detail_index] = (long)(
+				looping_sound->detail_play_times[detail_index] = (int32_t)(
 					sound_scale_random_value(
 						detail->period_bounds.lower,
 						detail->period_bounds.upper,
@@ -1611,7 +1611,7 @@ static long looping_sound_new(
 }
 
 static boolean sound_set_definition_end(
-	long sound_index)
+	int32_t sound_index)
 {
 	struct sound_datum *sound = sound_get(sound_index);
 	struct sound_definition *definition =
@@ -1656,7 +1656,7 @@ static boolean sound_set_definition_end(
 
 		if (channel_index != NONE)
 		{
-			long victim_sound_index = channel_get(channel_index)->sound_index;
+			int32_t victim_sound_index = channel_get(channel_index)->sound_index;
 			sound_stop(victim_sound_index);
 			return victim_sound_index != sound_index;
 		}
@@ -1670,13 +1670,13 @@ static boolean sound_set_definition_end(
 	return TRUE;
 }
 
-static long update_potentially_audible_looping_sound(
-	long definition_index,
-	long looping_sound_index,
+static int32_t update_potentially_audible_looping_sound(
+	int32_t definition_index,
+	int32_t looping_sound_index,
 	short track_index,
 	short type)
 {
-	long sound_index = NONE;
+	int32_t sound_index = NONE;
 	struct looping_sound_datum *looping_sound =
 		looping_sound_get(looping_sound_index);
 	real scale = looping_sound->source.scale;
@@ -1778,7 +1778,7 @@ static real limit_pitch(
 }
 
 static void render_debug_sound(
-	long sound_index)
+	int32_t sound_index)
 {
 	if (debug_sound)
 	{
@@ -1813,7 +1813,7 @@ static void render_debug_sound(
 }
 
 static void render_debug_looping_sound(
-	long definition_index,
+	int32_t definition_index,
 	struct sound_source const *source)
 {
 	if (debug_looping_sound &&
@@ -1904,7 +1904,7 @@ static real sound_scale_random_value(
 }
 
 static real sound_calculate_fade(
-	long sound_index)
+	int32_t sound_index)
 {
 	struct sound_datum *sound = sound_get(sound_index);
 	/* A completed fade keeps its endpoint. Another query in this frame (or
@@ -1961,11 +1961,11 @@ static real sound_calculate_fade(
 static void sound_start_fade(
 	short mode,
 	real seconds,
-	long fade_in_sound_index,
-	long fade_out_sound_index)
+	int32_t fade_in_sound_index,
+	int32_t fade_out_sound_index)
 {
-	long fade_start_time;
-	long fade_stop_time;
+	int32_t fade_start_time;
+	int32_t fade_stop_time;
 
 	match_assert(
 		"c:\\halo\\SOURCE\\sound\\sound_manager.c",
@@ -1982,7 +1982,7 @@ static void sound_start_fade(
 
 	fade_start_time = sound_manager_globals.render_time - 1;
 
-	fade_stop_time = (long)(seconds * 1000.f + fade_start_time);
+	fade_stop_time = (int32_t)(seconds * 1000.f + fade_start_time);
 	fade_stop_time = MAX(fade_stop_time, sound_manager_globals.render_time);
 
 	if (fade_in_sound_index != NONE)
@@ -2023,12 +2023,12 @@ static void sound_start_fade(
 /* The primary handle changes on restart and crossfade. Cancellation belongs
    to the loop and track, including voices still waiting for a cache/channel. */
 static void sound_fade_looping_track_components(
-	long looping_sound_index,
+	int32_t looping_sound_index,
 	short track_index,
-	long except_sound_index,
+	int32_t except_sound_index,
 	real seconds)
 {
-	long sound_index;
+	int32_t sound_index;
 
 	for (sound_index = data_next_index(sound_data, NONE);
 		sound_index != NONE;
@@ -2109,7 +2109,7 @@ static void channel_stop(
 }
 
 static void sound_stop(
-	long sound_index)
+	int32_t sound_index)
 {
 	struct sound_datum *sound = sound_get(sound_index);
 	struct sound_definition *definition =
@@ -2251,8 +2251,8 @@ static real source_distance_squared(
 }
 
 static boolean sound_preempts_sound(
-	long challenger_sound_index,
-	long champion_sound_index,
+	int32_t challenger_sound_index,
+	int32_t champion_sound_index,
 	real challenger_distance_squared)
 {
 	struct sound_datum *challenger_sound = sound_get(challenger_sound_index);
@@ -2278,13 +2278,13 @@ static boolean sound_preempts_sound(
 }
 
 static short sound_find_best_channel(
-	long sound_index)
+	int32_t sound_index)
 {
 	short best_channel_index = NONE;
 	struct sound_datum *sound = sound_get(sound_index);
 	struct sound_definition *definition =
 		sound_definition_get(sound->definition_index);
-	long best_sound_index = NONE;
+	int32_t best_sound_index = NONE;
 	struct sound_source *source = &sound->source;
 	real sound_distance_squared = source_distance_squared(
 		sound->listener_index,
@@ -2336,7 +2336,7 @@ static short sound_find_best_channel(
 }
 
 static short sound_find_channel(
-	long sound_index)
+	int32_t sound_index)
 {
 	struct sound_datum *sound = sound_get(sound_index);
 
@@ -2408,7 +2408,7 @@ static short sound_find_channel(
 }
 
 static short sound_find_like_channel(
-	long sound_index,
+	int32_t sound_index,
 	short const *channel_indices,
 	short channel_count)
 {
@@ -2559,7 +2559,7 @@ void sound_stop_all(
 {
 	if (sound_manager_globals.initialized)
 	{
-		long sound_index = data_next_index(sound_data, NONE);
+		int32_t sound_index = data_next_index(sound_data, NONE);
 
 		while (sound_index != NONE)
 		{
@@ -2576,18 +2576,18 @@ void sound_stop_all(
 	return;
 }
 
-long sound_new_impulse(
-	long definition_index,
+int32_t sound_new_impulse(
+	int32_t definition_index,
 	struct sound_source *source,
-	long source_identifier,
+	int32_t source_identifier,
 	boolean (*track_proc)(
-		long source_identifier,
+		int32_t source_identifier,
 		void const *track_data,
 		struct sound_source *source),
 	void const *track_data,
 	short track_data_size)
 {
-	long sound_index = NONE;
+	int32_t sound_index = NONE;
 	struct sound_definition *definition = sound_definition_get(definition_index);
 	real scale = source->scale;
 
@@ -2606,7 +2606,7 @@ long sound_new_impulse(
 		definition->sound_class ==
 			_sound_class_scripted_dialog_force_unspatialized)
 	{
-		long dialog_stop_time = game_time_get() +
+		int32_t dialog_stop_time = game_time_get() +
 			30 * definition->longest_permutation_length / 1000 + 10;
 
 		if (dialog_stop_time >
@@ -2673,7 +2673,7 @@ long sound_new_impulse(
 								if (sound_index != NONE)
 								{
 									struct sound_datum *sound = sound_get(sound_index);
-									long travel_milliseconds = sound_travel_milliseconds(
+									int32_t travel_milliseconds = sound_travel_milliseconds(
 										source_distance(listener_index, source));
 
 									sound->definition_index = definition_index;
@@ -2777,8 +2777,8 @@ long sound_new_impulse(
 }
 
 boolean sound_refresh_looping(
-	long definition_index,
-	long looping_sound_identifier,
+	int32_t definition_index,
+	int32_t looping_sound_identifier,
 	struct sound_source *source,
 	short refresh_state,
 	boolean alternate,
@@ -2795,7 +2795,7 @@ boolean sound_refresh_looping(
 
 	if (sound_is_active())
 	{
-		long looping_sound_index = looping_sound_find(looping_sound_identifier);
+		int32_t looping_sound_index = looping_sound_find(looping_sound_identifier);
 		boolean new_looping_sound = FALSE;
 
 		result = TRUE;
@@ -2852,9 +2852,9 @@ boolean sound_refresh_looping(
 						&definition->tracks,
 						track_index,
 						struct looping_sound_track);
-					long *playing_sound_index =
+					int32_t *playing_sound_index =
 						&loop->tracks[track_index].primary_sound_index;
-					long sound_definition_index = 0;
+					int32_t sound_definition_index = 0;
 
 					if (new_looping_sound)
 					{
@@ -2901,7 +2901,7 @@ boolean sound_refresh_looping(
 								if (alternate != loop->alternate &&
 									TEST_FLAG(track->flags, _fade_in_alternate_bit))
 								{
-									long new_sound_index =
+									int32_t new_sound_index =
 										update_potentially_audible_looping_sound(
 											sound_definition_index,
 											looping_sound_index,
@@ -2927,7 +2927,7 @@ boolean sound_refresh_looping(
 							}
 							else
 							{
-								long new_sound_index =
+								int32_t new_sound_index =
 									update_potentially_audible_looping_sound(
 										sound_definition_index,
 										looping_sound_index,
@@ -3065,7 +3065,7 @@ static void update_channel_for_looping_sound(
 		sound_definition_get(sound->definition_index);
 	struct looping_sound_datum *looping_sound =
 		looping_sound_get(sound->source_identifier);
-	long *primary_sound_index =
+	int32_t *primary_sound_index =
 		&looping_sound->tracks[sound->loop_track_index].primary_sound_index;
 	struct looping_sound_definition *looping_definition =
 		looping_sound_definition_get(looping_sound->definition_index);
@@ -3150,7 +3150,7 @@ static void update_channel_for_looping_sound(
 			channel->sound_index == *primary_sound_index &&
 			!sound_manager_globals.idling)
 		{
-			long new_sound_index = update_potentially_audible_looping_sound(
+			int32_t new_sound_index = update_potentially_audible_looping_sound(
 				sound->definition_index,
 				sound->source_identifier,
 				sound->loop_track_index,
@@ -3278,7 +3278,7 @@ static void update_channel_for_looping_sound(
 static void process_looping_sounds(
 	void)
 {
-	long looping_sound_index = data_next_index(looping_sound_data, NONE);
+	int32_t looping_sound_index = data_next_index(looping_sound_data, NONE);
 
 	while (looping_sound_index != NONE)
 	{
@@ -3306,7 +3306,7 @@ static void process_looping_sounds(
 					&definition->details,
 					detail_index,
 					struct looping_sound_detail);
-				long *play_time = &looping_sound->detail_play_times[detail_index];
+				int32_t *play_time = &looping_sound->detail_play_times[detail_index];
 
 				if (*play_time < sound_manager_globals.render_time &&
 					detail->sound.index != NONE)
@@ -3362,7 +3362,7 @@ static void process_looping_sounds(
 						period_lower_bound,
 						period_upper_bound);
 
-					*play_time = (long)(
+					*play_time = (int32_t)(
 						((upper_scale - lower_scale) * scale + lower_scale) *
 							period * 1000.f +
 						sound_definition->longest_permutation_length +
@@ -3389,8 +3389,8 @@ void sound_dispose_from_old_map(
 		sound_manager_globals.initialized &&
 		sound_manager_globals.enabled)
 	{
-		long start_time = (long)system_milliseconds();
-		long sound_index = data_next_index(sound_data, NONE);
+		int32_t start_time = (int32_t)system_milliseconds();
+		int32_t sound_index = data_next_index(sound_data, NONE);
 
 		if (sound_index != NONE)
 		{
@@ -3528,7 +3528,7 @@ static void refresh_sounds(
 {
 	boolean all_players_dead = players_are_all_dead();
 	boolean dialog_playing = FALSE;
-	long sound_index = data_next_index(sound_data, NONE);
+	int32_t sound_index = data_next_index(sound_data, NONE);
 
 	while (sound_index != NONE)
 	{
@@ -3818,7 +3818,7 @@ static void update_channels(
 					sound->source_identifier,
 					sound_permutation_get_real_mouth_aperture(
 						channel->playing_permutation,
-						(long)channel->estimated_tick_time));
+						(int32_t)channel->estimated_tick_time));
 			}
 		}
 	}
@@ -3829,7 +3829,7 @@ static void update_channels(
 static void prioritize_sounds(
 	void)
 {
-	long sound_index = data_next_index(sound_data, NONE);
+	int32_t sound_index = data_next_index(sound_data, NONE);
 
 	while (sound_index != NONE)
 	{
@@ -4027,7 +4027,7 @@ static void refresh_listener(
 				{
 					if (game_globals->sounds.count > 0)
 					{
-						long sound_index = TAG_BLOCK_GET_ELEMENT(
+						int32_t sound_index = TAG_BLOCK_GET_ELEMENT(
 							&game_globals->sounds,
 							0,
 							struct tag_reference)->index;
@@ -4046,7 +4046,7 @@ static void refresh_listener(
 				}
 				else if (game_globals->sounds.count > 1)
 				{
-					long sound_index = TAG_BLOCK_GET_ELEMENT(
+					int32_t sound_index = TAG_BLOCK_GET_ELEMENT(
 						&game_globals->sounds,
 						1,
 						struct tag_reference)->index;
@@ -4149,7 +4149,7 @@ void sound_render(
 
 		if (!sound_manager_globals.paused)
 		{
-			long render_time = system_milliseconds();
+			int32_t render_time = system_milliseconds();
 
 			sound_manager_globals.ticks_elapsed =
 				((real)render_time - sound_manager_globals.render_time) *
@@ -4162,15 +4162,15 @@ void sound_render(
 			fraction over. */
 			{
 				static real leftover_ticks = 0.f;
-				long ticks;
+				int32_t ticks;
 
 				leftover_ticks += sound_manager_globals.ticks_elapsed;
-				ticks = (long)leftover_ticks;
+				ticks = (int32_t)leftover_ticks;
 				leftover_ticks -= (real)ticks;
 				sound_classes_update(ticks);
 			}
 #else
-			sound_classes_update((long)sound_manager_globals.ticks_elapsed);
+			sound_classes_update((int32_t)sound_manager_globals.ticks_elapsed);
 #endif
 			refresh_listener();
 			process_looping_sounds();
@@ -4209,9 +4209,9 @@ enum
 
 static struct
 {
-	long last_time;
-	long stolen;
-	long dropped;
+	int32_t last_time;
+	int32_t stolen;
+	int32_t dropped;
 	short peak;
 	boolean told;
 } sound_voices_log[NUMBER_OF_SOUND_CHANNEL_TYPE_FLAGS];
@@ -4259,8 +4259,8 @@ static short sound_voices_count(
 }
 
 static void sound_voices_full_log(
-	long sound_index,
-	long victim_sound_index)
+	int32_t sound_index,
+	int32_t victim_sound_index)
 {
 	struct sound_datum *sound = sound_get(sound_index);
 	struct sound_definition *definition =
@@ -4269,7 +4269,7 @@ static void sound_voices_full_log(
 	short channel_index;
 	short count;
 	short busy;
-	long now;
+	int32_t now;
 
 	if (victim_sound_index != NONE &&
 		sound_get(victim_sound_index)->definition_index == sound->definition_index)
@@ -4316,7 +4316,7 @@ static void sound_voices_full_log(
 		sound_voices_log[channel_type_flags].dropped++;
 	}
 
-	now = (long)system_milliseconds();
+	now = (int32_t)system_milliseconds();
 #ifdef HALO_XBOX_CONSOLE
 	/* (the rest are counted, and said when the map is left) */
 	if (sound_voices_log[channel_type_flags].told)
@@ -4337,7 +4337,7 @@ static void sound_voices_full_log(
 		/* (tag_get_name's is one buffer) */
 		sprintf(victim_name, "%.255s", tag_get_name(sound_get(victim_sound_index)->definition_index));
 		error(_error_silent, "sound: all %d %s voices in use: %s took the voice of %s "
-			"(%ld taken, %ld not played since the last line)",
+			"(%d taken, %d not played since the last line)",
 			count, sound_voices_type_name(channel_type_flags),
 			tag_get_name(sound->definition_index), victim_name,
 			sound_voices_log[channel_type_flags].stolen,
@@ -4346,7 +4346,7 @@ static void sound_voices_full_log(
 	else
 	{
 		error(_error_silent, "sound: all %d %s voices in use: %s not played "
-			"(%ld taken, %ld not played since the last line)",
+			"(%d taken, %d not played since the last line)",
 			count, sound_voices_type_name(channel_type_flags),
 			tag_get_name(sound->definition_index),
 			sound_voices_log[channel_type_flags].stolen,
@@ -4392,7 +4392,7 @@ static void sound_voices_peak_log(
 		/* (those since the type's last line) */
 		if (sound_voices_log[channel_type_flags].stolen || sound_voices_log[channel_type_flags].dropped)
 		{
-			error(_error_silent, "sound: %s voices: %ld more taken and %ld more sounds not played "
+			error(_error_silent, "sound: %s voices: %d more taken and %d more sounds not played "
 				"after the last line about them",
 				sound_voices_type_name(channel_type_flags),
 				sound_voices_log[channel_type_flags].stolen,
@@ -4407,7 +4407,7 @@ static void sound_voices_peak_log(
 /* port: the definition of the sound a channel plays, or NONE, for the Xbox
 mixer's log line about a channel whose permutation is not in the tags
 (sound_dsound_xbox.c, warthog-xbox #154) */
-long sound_manager_channel_definition_index(
+int32_t sound_manager_channel_definition_index(
 	short channel_index)
 {
 	struct sound_channel_datum *channel;

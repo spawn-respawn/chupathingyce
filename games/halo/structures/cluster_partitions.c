@@ -83,13 +83,13 @@ symbols in this file:
 
 void reference_list_remove(
 	struct data_array *array,
-	long *first_reference_index,
-	long datum_index);
+	int32_t *first_reference_index,
+	int32_t datum_index);
 void reference_list_copy(
 	struct data_array *result,
 	struct data_array *source);
 
-static long *cluster_partition_get_first_reference(
+static int32_t *cluster_partition_get_first_reference(
 	struct cluster_partition *partition,
 	short cluster_index);
 static void cluster_partition_port_forget(
@@ -99,16 +99,16 @@ static void cluster_partition_port_cluster_changed(
 	struct cluster_partition *partition,
 	short cluster_index);
 #endif
-static long cluster_partition_port_add(
+static int32_t cluster_partition_port_add(
 	struct data_array *array,
-	long *first_reference_index,
-	long datum_index,
-	long *previous_references);
+	int32_t *first_reference_index,
+	int32_t datum_index,
+	int32_t *previous_references);
 static void cluster_partition_port_remove(
 	struct cluster_partition *partition,
-	long *first_reference_index,
-	long datum_index,
-	long found_reference_index);
+	int32_t *first_reference_index,
+	int32_t datum_index,
+	int32_t found_reference_index);
 
 /* ---------- globals */
 
@@ -122,7 +122,7 @@ static struct cluster_partition *cluster_partitions_port[MAXIMUM_PORT_CLUSTER_PA
 static short cluster_partitions_port_count;
 /* port: the list of a cluster index that fits no cluster's
 (cluster_partition_get_first_reference) */
-static long cluster_partition_port_no_cluster_first_reference;
+static int32_t cluster_partition_port_no_cluster_first_reference;
 /* port: the full reference lists of this map (reference_list_port_full),
 with how many times each was full again */
 enum
@@ -132,17 +132,17 @@ enum
 static struct
 {
 	struct data_array *array;
-	unsigned long suppressed_count;
+	uint32_t suppressed_count;
 } reference_lists_port_full[MAXIMUM_PORT_FULL_REFERENCE_LISTS];
 
 /* ---------- public code */
 
 void reference_list_remove(
 	struct data_array *array,
-	long *first_reference_index,
-	long datum_index)
+	int32_t *first_reference_index,
+	int32_t datum_index)
 {
-	long *reference_index = first_reference_index;
+	int32_t *reference_index = first_reference_index;
 	struct data_reference *reference;
 
 	while (*reference_index != NONE)
@@ -163,7 +163,7 @@ void reference_list_remove(
 		"..\\objects\\reference_lists.h",
 		0x6d,
 		FALSE,
-		csprintf(temporary, "attempt to remove invalid element %ld from reference list", datum_index));
+		csprintf(temporary, "attempt to remove invalid element %d from reference list", datum_index));
 
 	return;
 }
@@ -238,9 +238,9 @@ void cluster_partition_new(
 
 	/* port: where its references are (cluster_partition_port_remove); none
 	known yet */
-	partition->port_previous_references = debug_malloc(HALO_PORT_MAXIMUM_CLUSTER_REFERENCES * sizeof(long), FALSE,
+	partition->port_previous_references = debug_malloc(HALO_PORT_MAXIMUM_CLUSTER_REFERENCES * sizeof(int32_t), FALSE,
 		__FILE__, __LINE__);
-	partition->port_cluster_data_references = debug_malloc(HALO_PORT_MAXIMUM_CLUSTER_REFERENCES * sizeof(long), FALSE,
+	partition->port_cluster_data_references = debug_malloc(HALO_PORT_MAXIMUM_CLUSTER_REFERENCES * sizeof(int32_t), FALSE,
 		__FILE__, __LINE__);
 #ifdef HALO_PORT_CLUSTER_OBJECT_LISTS
 	/* port: each cluster's list's changes (cluster_partition_port_cluster_changes) */
@@ -375,7 +375,7 @@ void reference_list_port_report(
 		{
 			if (reference_lists_port_full[index].suppressed_count)
 			{
-				error(_error_silent, "WARNING: maximum %ss per map (%d) exceeded %lu more times.", array->name,
+				error(_error_silent, "WARNING: maximum %ss per map (%d) exceeded %u more times.", array->name,
 					array->maximum_count, reference_lists_port_full[index].suppressed_count);
 			}
 			reference_lists_port_full[index].array = NULL;
@@ -384,34 +384,34 @@ void reference_list_port_report(
 	}
 }
 
-long cluster_partition_get_next_datum(
+int32_t cluster_partition_get_next_datum(
 	struct cluster_partition const *partition,
-	long *reference_index)
+	int32_t *reference_index)
 {
 	return reference_list_get_next_datum_index(partition->data_reference_data, reference_index);
 }
 
-long cluster_partition_get_first_cluster(
+int32_t cluster_partition_get_first_cluster(
 	struct cluster_partition const *partition,
-	long *reference_index,
-	long first_cluster_reference)
+	int32_t *reference_index,
+	int32_t first_cluster_reference)
 {
 	*reference_index = first_cluster_reference;
 
 	return reference_list_get_next_datum_index(partition->cluster_reference_data, reference_index);
 }
 
-long cluster_partition_get_next_cluster(
+int32_t cluster_partition_get_next_cluster(
 	struct cluster_partition const *partition,
-	long *reference_index)
+	int32_t *reference_index)
 {
 	return reference_list_get_next_datum_index(partition->cluster_reference_data, reference_index);
 }
 
 void cluster_partition_reconnect(
 	struct cluster_partition *partition,
-	long datum_index,
-	long *first_cluster_reference,
+	int32_t datum_index,
+	int32_t *first_cluster_reference,
 	real_point3d const *position,
 	float radius,
 	struct location const *location)
@@ -443,12 +443,12 @@ void cluster_partition_reconnect(
 	{
 		short const cluster_index = cluster_indices[cluster_index_index];
 		/* port: reference_list_add's, noting where the references are */
-		long cluster_reference_index = cluster_partition_port_add(
+		int32_t cluster_reference_index = cluster_partition_port_add(
 			partition->cluster_reference_data,
 			first_cluster_reference,
 			cluster_index,
 			NULL);
-		long data_reference_index = cluster_partition_port_add(
+		int32_t data_reference_index = cluster_partition_port_add(
 			partition->data_reference_data,
 			cluster_partition_get_first_reference(partition, cluster_index),
 			datum_index,
@@ -470,10 +470,10 @@ void cluster_partition_reconnect(
 
 void cluster_partition_disconnect(
 	struct cluster_partition *partition,
-	long datum_index,
-	long *first_cluster_reference)
+	int32_t datum_index,
+	int32_t *first_cluster_reference)
 {
-	long cluster_reference_index = *first_cluster_reference;
+	int32_t cluster_reference_index = *first_cluster_reference;
 
 	while (cluster_reference_index != NONE)
 	{
@@ -481,7 +481,7 @@ void cluster_partition_disconnect(
 			partition->cluster_reference_data,
 			cluster_reference_index);
 		short const cluster_index = (short)cluster_reference->datum_index;
-		long data_reference_index = partition->port_cluster_data_references ?
+		int32_t data_reference_index = partition->port_cluster_data_references ?
 			partition->port_cluster_data_references[DATUM_INDEX_TO_ABSOLUTE_INDEX(cluster_reference_index)] : NONE;
 
 		datum_delete(partition->cluster_reference_data, cluster_reference_index);
@@ -505,9 +505,9 @@ void cluster_partition_disconnect(
 	return;
 }
 
-long cluster_partition_get_first_datum(
+int32_t cluster_partition_get_first_datum(
 	struct cluster_partition const *partition,
-	long *reference_index,
+	int32_t *reference_index,
 	short cluster_index)
 {
 	*reference_index = *cluster_partition_get_first_reference((struct cluster_partition *)partition, cluster_index);
@@ -539,7 +539,7 @@ static void cluster_partition_port_cluster_changed(
 		partition->port_cluster_modification_counts[cluster_index]++;
 }
 
-unsigned long cluster_partition_port_cluster_changes(
+uint32_t cluster_partition_port_cluster_changes(
 	struct cluster_partition const *partition,
 	short cluster_index)
 {
@@ -560,20 +560,20 @@ static void cluster_partition_port_forget(
 #endif
 	partition->port_modification_count++;
 	if (partition->port_previous_references)
-		csmemset(partition->port_previous_references, 0xFF, HALO_PORT_MAXIMUM_CLUSTER_REFERENCES * sizeof(long));
+		csmemset(partition->port_previous_references, 0xFF, HALO_PORT_MAXIMUM_CLUSTER_REFERENCES * sizeof(int32_t));
 	if (partition->port_cluster_data_references)
-		csmemset(partition->port_cluster_data_references, 0xFF, HALO_PORT_MAXIMUM_CLUSTER_REFERENCES * sizeof(long));
+		csmemset(partition->port_cluster_data_references, 0xFF, HALO_PORT_MAXIMUM_CLUSTER_REFERENCES * sizeof(int32_t));
 }
 
 /* reference_list_add's, and the new reference's place: first, before the
 one that was (previous_references, if given) */
-static long cluster_partition_port_add(
+static int32_t cluster_partition_port_add(
 	struct data_array *array,
-	long *first_reference_index,
-	long datum_index,
-	long *previous_references)
+	int32_t *first_reference_index,
+	int32_t datum_index,
+	int32_t *previous_references)
 {
-	long reference_index = datum_new(array);
+	int32_t reference_index = datum_new(array);
 
 	if (reference_index != NONE)
 	{
@@ -602,16 +602,16 @@ static long cluster_partition_port_add(
 (where the datum's reference was put) if it is there */
 static void cluster_partition_port_remove(
 	struct cluster_partition *partition,
-	long *first_reference_index,
-	long datum_index,
-	long found_reference_index)
+	int32_t *first_reference_index,
+	int32_t datum_index,
+	int32_t found_reference_index)
 {
 	struct data_array *array = partition->data_reference_data;
-	long *previous_references = partition->port_previous_references;
-	long reference_index = NONE;
-	long previous_index = NONE;
+	int32_t *previous_references = partition->port_previous_references;
+	int32_t reference_index = NONE;
+	int32_t previous_index = NONE;
 	struct data_reference *reference;
-	long next_index;
+	int32_t next_index;
 
 	/* (the reference put there, still this datum's, and first in this
 	cluster's list or after the one noted before it) */
@@ -620,7 +620,7 @@ static void cluster_partition_port_remove(
 		reference = (struct data_reference *)datum_try_and_get(array, found_reference_index);
 		if (reference && reference->datum_index == datum_index)
 		{
-			long noted_previous = previous_references[DATUM_INDEX_TO_ABSOLUTE_INDEX(found_reference_index)];
+			int32_t noted_previous = previous_references[DATUM_INDEX_TO_ABSOLUTE_INDEX(found_reference_index)];
 			struct data_reference *previous = noted_previous != NONE ?
 				(struct data_reference *)datum_try_and_get(array, noted_previous) : NULL;
 
@@ -635,7 +635,7 @@ static void cluster_partition_port_remove(
 	/* (else the list walked, as reference_list_remove does) */
 	if (reference_index == NONE)
 	{
-		long index = *first_reference_index;
+		int32_t index = *first_reference_index;
 
 		while (index != NONE)
 		{
@@ -655,7 +655,7 @@ static void cluster_partition_port_remove(
 			"..\\objects\\reference_lists.h",
 			0x6d,
 			FALSE,
-			csprintf(temporary, "attempt to remove invalid element %ld from reference list", datum_index));
+			csprintf(temporary, "attempt to remove invalid element %d from reference list", datum_index));
 		return;
 	}
 	partition->port_modification_count++;
@@ -670,7 +670,7 @@ static void cluster_partition_port_remove(
 		previous_references[DATUM_INDEX_TO_ABSOLUTE_INDEX(next_index)] = previous_index;
 }
 
-static long *cluster_partition_get_first_reference(
+static int32_t *cluster_partition_get_first_reference(
 	struct cluster_partition *partition,
 	short cluster_index)
 {

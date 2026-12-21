@@ -339,8 +339,8 @@ struct potentially_releasable_entity
 {
 	boolean is_actor;
 	byte pad[3];
-	long entity_index;
-	long last_active_time;
+	int32_t entity_index;
+	int32_t last_active_time;
 };
 
 struct potentially_releasable_storage
@@ -356,15 +356,15 @@ struct actor_iterator
 	boolean iterated_encounterless_list;
 	boolean active_only;
 	byte pad[2];
-	long index;
-	long next_index;
+	int32_t index;
+	int32_t next_index;
 };
 
 struct encounter_actor_iterator
 {
-	long encounter_index;
-	long index;
-	long next_index;
+	int32_t encounter_index;
+	int32_t index;
+	int32_t next_index;
 };
 
 struct line_of_fire_pill
@@ -374,15 +374,15 @@ struct line_of_fire_pill
 	byte pad[2];
 	real_point3d base;
 	real_vector3d directed_height;
-	long prop_index;
-	long unit_index;
+	int32_t prop_index;
+	int32_t unit_index;
 	real width;
 };
 
 struct encounter_iterator
 {
 	struct data_iterator data;
-	long index;
+	int32_t index;
 	boolean active_only;
 };
 
@@ -472,7 +472,7 @@ static void ai_place_pending_mounted_weapons(
 	void);
 static boolean ai_enemies_endanger_player(
 	boolean must_be_attacking,
-	long unit_index);
+	int32_t unit_index);
 static void ai_flush_spatial_effects(
 	void);
 
@@ -637,7 +637,7 @@ void ai_get_major_upgrade_chance(
 }
 
 boolean ai_adjust_damage(
-	long actor_index,
+	int32_t actor_index,
 	struct damage_data *damage_data,
 	real *damage)
 {
@@ -665,9 +665,9 @@ boolean ai_adjust_damage(
 }
 
 void ai_erase(
-	long encounter_index,
-	long platoon_index,
-	long squad_index,
+	int32_t encounter_index,
+	int32_t platoon_index,
+	int32_t squad_index,
 	boolean immediate)
 {
 	if (!ai_globals->ai_initialized_for_map)
@@ -748,8 +748,8 @@ static int compare_potentially_releasable_entities(
 		(struct potentially_releasable_entity const *)element0;
 	struct potentially_releasable_entity const *entity1 =
 		(struct potentially_releasable_entity const *)element1;
-	long last_active_time0 = entity0->last_active_time;
-	long last_active_time1 = entity1->last_active_time;
+	int32_t last_active_time0 = entity0->last_active_time;
+	int32_t last_active_time1 = entity1->last_active_time;
 
 	if (last_active_time1 < last_active_time0)
 		return 1;
@@ -888,8 +888,8 @@ boolean ai_release_inactive_encounters(
 }
 
 boolean ai_try_vehicle_eviction(
-	long actor_index,
-	long entering_unit_index,
+	int32_t actor_index,
+	int32_t entering_unit_index,
 	boolean immediate)
 {
 	struct actor_datum *actor = actor_get(actor_index);
@@ -914,11 +914,11 @@ boolean ai_try_vehicle_eviction(
 	return result;
 }
 
-long ai_get_responsible_unit(
-	long object_index,
+int32_t ai_get_responsible_unit(
+	int32_t object_index,
 	boolean responsible_for_weapon_fire)
 {
-	long responsible_unit_index = NONE;
+	int32_t responsible_unit_index = NONE;
 
 	if (object_index != NONE)
 	{
@@ -952,11 +952,11 @@ long ai_get_responsible_unit(
 }
 
 void ai_handle_death(
-	long unit_index,
-	long killer_object_index,
+	int32_t unit_index,
+	int32_t killer_object_index,
 	short damage_category)
 {
-	long responsible_unit_index = ai_get_responsible_unit(
+	int32_t responsible_unit_index = ai_get_responsible_unit(
 		killer_object_index,
 		damage_category != _damage_category_vehicle);
 	short hostility = _comm_hostility_none;
@@ -992,12 +992,12 @@ void ai_handle_death(
 }
 
 boolean ai_handle_killing_spree(
-	long unit_index,
+	int32_t unit_index,
 	short killing_spree_count)
 {
 	char description[AI_DESCRIPTION_BUFFER_SIZE];
 	struct unit_datum *unit = unit_get(unit_index);
-	long player_index = unit->unit.player_index;
+	int32_t player_index = unit->unit.player_index;
 	short minimum_killing_spree = (player_index != NONE)
 		? MINIMUM_PLAYER_KILLING_SPREE
 		: MINIMUM_ACTOR_KILLING_SPREE;
@@ -1221,11 +1221,11 @@ void ai_update_team_status(
 }
 
 void ai_handle_bump(
-	long unit_index,
-	long object_index,
+	int32_t unit_index,
+	int32_t object_index,
 	union real_vector3d const *old_velocity)
 {
-	long responsible_unit_index = ai_get_responsible_unit(object_index, FALSE);
+	int32_t responsible_unit_index = ai_get_responsible_unit(object_index, FALSE);
 
 	(void)old_velocity;
 
@@ -1239,7 +1239,7 @@ void ai_handle_bump(
 
 			if (unit->unit.actor_index != NONE)
 			{
-				long prop_index = prop_get_base_by_unit_index(
+				int32_t prop_index = prop_get_base_by_unit_index(
 					unit->unit.actor_index,
 					responsible_unit_index,
 					TRUE,
@@ -1256,7 +1256,7 @@ void ai_handle_bump(
 
 			if (responsible_unit->unit.actor_index != NONE)
 			{
-				long prop_index = prop_get_base_by_unit_index(
+				int32_t prop_index = prop_get_base_by_unit_index(
 					responsible_unit->unit.actor_index,
 					unit_index,
 					TRUE,
@@ -1277,7 +1277,7 @@ void ai_handle_bump(
 }
 
 void ai_create_mounted_weapons_for_unit(
-	long unit_index)
+	int32_t unit_index)
 {
 	if (ai_globals->ai_initialized_for_map)
 	{
@@ -1299,15 +1299,15 @@ void ai_create_mounted_weapons_for_unit(
 }
 
 void ai_handle_damage(
-	long unit_index,
-	long shooter_object_index,
+	int32_t unit_index,
+	int32_t shooter_object_index,
 	short damage_category,
 	real fraction,
 	union real_vector3d *damage_velocity,
 	boolean delayed)
 {
 	struct unit_datum *unit = unit_get(unit_index);
-	long responsible_unit_index = ai_get_responsible_unit(
+	int32_t responsible_unit_index = ai_get_responsible_unit(
 		shooter_object_index,
 		damage_category != _damage_category_vehicle);
 	struct unit_datum *responsible_unit = (responsible_unit_index == NONE)
@@ -1375,7 +1375,7 @@ void ai_handle_damage(
 }
 
 void ai_handle_deleted_object(
-	long object_index)
+	int32_t object_index)
 {
 	struct object_datum *object;
 	struct unit_datum *unit;
@@ -1445,7 +1445,7 @@ void ai_handle_deleted_object(
 }
 
 void ai_handle_unit_effect(
-	long unit_index,
+	int32_t unit_index,
 	short effect_type,
 	short volume)
 {
@@ -1458,7 +1458,7 @@ void ai_handle_unit_effect(
 	if (unit_index != NONE && volume > 0)
 	{
 		struct unit_datum *unit = unit_get(unit_index);
-		long game_time = game_time_get();
+		int32_t game_time = game_time_get();
 
 		if (!game_connection() &&
 			ai_debug.ignore_player &&
@@ -1477,7 +1477,7 @@ void ai_handle_unit_effect(
 
 			if (object_type == _object_type_vehicle)
 			{
-				long child_object_index = unit->object.first_child_object_index;
+				int32_t child_object_index = unit->object.first_child_object_index;
 
 				while (child_object_index != NONE)
 				{
@@ -1505,8 +1505,8 @@ void ai_handle_unit_effect(
 }
 
 void ai_handle_enter_vehicle(
-	long unit_index,
-	long vehicle_index)
+	int32_t unit_index,
+	int32_t vehicle_index)
 {
 	struct unit_datum *unit = unit_get(unit_index);
 
@@ -1528,11 +1528,11 @@ void ai_handle_enter_vehicle(
 }
 
 void ai_handle_exit_vehicle(
-	long unit_index,
-	long vehicle_index)
+	int32_t unit_index,
+	int32_t vehicle_index)
 {
 	struct unit_datum *unit = unit_get(unit_index);
-	long actor_index = unit->unit.actor_index;
+	int32_t actor_index = unit->unit.actor_index;
 	struct actor_datum *actor;
 
 	(void)vehicle_index;
@@ -1660,8 +1660,8 @@ void ai_disconnect_from_structure_bsp(
 					else
 					{
 						struct swarm_datum *swarm = swarm_get(actor->meta.swarm_cache_index);
-						unsigned long const *combined_pvs = players_get_combined_pvs();
-						long components_outside_pvs[MAXIMUM_NUMBER_OF_UNITS_PER_SWARM];
+						uint32_t const *combined_pvs = players_get_combined_pvs();
+						int32_t components_outside_pvs[MAXIMUM_NUMBER_OF_UNITS_PER_SWARM];
 						short components_outside_pvs_count = 0;
 						short component_index;
 
@@ -1669,7 +1669,7 @@ void ai_disconnect_from_structure_bsp(
 							component_index < swarm->unit_count;
 							component_index++)
 						{
-							long ultimate_parent_index = object_get_ultimate_parent(swarm->unit_indices[component_index]);
+							int32_t ultimate_parent_index = object_get_ultimate_parent(swarm->unit_indices[component_index]);
 							short cluster_index = object_get(ultimate_parent_index)->object.location.cluster_index;
 
 							if (cluster_index == NONE ||
@@ -1718,7 +1718,7 @@ void ai_disconnect_from_structure_bsp(
 									outside_component_index < components_outside_pvs_count;
 									outside_component_index++)
 								{
-									long unit_index = components_outside_pvs[outside_component_index];
+									int32_t unit_index = components_outside_pvs[outside_component_index];
 
 									actor_swarm_detach_from_unit(iterator.index, unit_index);
 									if (actor_create_for_unit(
@@ -1786,12 +1786,12 @@ void ai_disconnect_from_structure_bsp(
 	}
 
 	{
-		long actor_index = ai_globals->first_encounterless_actor_index;
+		int32_t actor_index = ai_globals->first_encounterless_actor_index;
 
 		while (actor_index != NONE)
 		{
 			struct actor_datum *actor = actor_get(actor_index);
-			long next_actor_index = actor->meta.next_actor_index;
+			int32_t next_actor_index = actor->meta.next_actor_index;
 			struct prop_iterator prop_iterator;
 			struct prop_datum *prop;
 
@@ -1825,12 +1825,12 @@ void ai_reconnect_to_structure_bsp(
 	void)
 {
 	short structure_bsp_index = global_structure_bsp_index_get();
-	long actor_index = ai_globals->first_encounterless_actor_index;
+	int32_t actor_index = ai_globals->first_encounterless_actor_index;
 
 	while (actor_index != NONE)
 	{
 		struct actor_datum *actor = actor_get(actor_index);
-		long next_actor_index = actor->meta.next_actor_index;
+		int32_t next_actor_index = actor->meta.next_actor_index;
 
 		match_assert("c:\\halo\\SOURCE\\ai\\ai.c", 0x96F, actor->meta.encounterless);
 
@@ -1859,7 +1859,7 @@ void ai_reconnect_to_structure_bsp(
 }
 
 boolean ai_consider_major_upgrade(
-	long encounter_index,
+	int32_t encounter_index,
 	short squad_index,
 	real chance)
 {
@@ -1991,9 +1991,9 @@ void ai_update(
 only enemies of that unit count (network co-op's respawn, players.c) */
 static boolean ai_enemies_endanger_player(
 	boolean must_be_attacking,
-	long unit_index)
+	int32_t unit_index)
 {
-	long current_time = game_time_get();
+	int32_t current_time = game_time_get();
 	struct data_iterator iterator;
 	struct prop_datum *prop;
 
@@ -2008,7 +2008,7 @@ static boolean ai_enemies_endanger_player(
 			(unit_index == NONE || prop->unit_index == unit_index))
 		{
 			struct actor_datum *actor = actor_get(prop->owner_actor_index);
-			long object_index = actor->meta.swarm
+			int32_t object_index = actor->meta.swarm
 				? actor->meta.swarm_unit_index
 				: actor->meta.unit_index;
 			struct unit_definition *definition = unit_definition_get(
@@ -2099,22 +2099,22 @@ boolean ai_enemies_attacking_player(
 
 /* port: whether enemies can see this player's unit */
 boolean ai_port_enemies_can_see_unit(
-	long unit_index)
+	int32_t unit_index)
 {
 	return ai_enemies_endanger_player(FALSE, unit_index);
 }
 
 /* port: whether enemies are attacking this player's unit */
 boolean ai_port_enemies_attacking_unit(
-	long unit_index)
+	int32_t unit_index)
 {
 	return ai_enemies_endanger_player(TRUE, unit_index);
 }
 
-long ai_get_race_from_team_index(
+int32_t ai_get_race_from_team_index(
 	short team_index)
 {
-	long race = _race_none;
+	int32_t race = _race_none;
 
 	if (team_index == _game_team_player)
 		race = _race_player;
@@ -2131,8 +2131,8 @@ long ai_get_race_from_team_index(
 }
 
 static void ai_generate_line_of_fire_pill(
-	long unit_index,
-	long prop_index,
+	int32_t unit_index,
+	int32_t prop_index,
 	struct line_of_fire_pill *pill)
 {
 	real height;
@@ -2151,7 +2151,7 @@ static void ai_generate_line_of_fire_pill(
 }
 
 static short ai_find_line_of_fire_friend_pills(
-	long actor_index,
+	int32_t actor_index,
 	short maximum_pill_count,
 	struct line_of_fire_pill *pills)
 {
@@ -2222,16 +2222,16 @@ static short ai_find_line_of_fire_friend_pills(
 }
 
 boolean ai_test_line_of_fire(
-	long actor_index,
-	long ignore_unit_index,
+	int32_t actor_index,
+	int32_t ignore_unit_index,
 	real_point3d const *origin,
 	real_vector3d const *vector,
-	long *blocking_prop_index_reference)
+	int32_t *blocking_prop_index_reference)
 {
 	struct line_of_fire_pill pills[MAXIMUM_LINE_OF_FIRE_PILLS];
 	struct actor_datum *actor = actor_get(actor_index);
 	boolean line_of_fire = TRUE;
-	long blocking_prop_index = NONE;
+	int32_t blocking_prop_index = NONE;
 	short pill_count;
 	short pill_index;
 
@@ -2305,12 +2305,12 @@ short ai_test_line_of_sight(
 	short p1_cluster_index,
 	short mode,
 	boolean test_line_of_fire,
-	long ignore_object_index,
+	int32_t ignore_object_index,
 	boolean ignore_vehicles)
 {
 	struct collision_result collision;
 	real collision_t = 1.0f;
-	unsigned long collision_flags;
+	uint32_t collision_flags;
 	boolean clear_line_of_sight;
 	boolean blocked;
 	short result;
@@ -2545,12 +2545,12 @@ finish:
 }
 
 boolean ai_test_ballistic_line_of_fire(
-	long actor_index,
+	int32_t actor_index,
 	real_point3d const *origin,
 	real arc_time,
 	real_vector3d const *arc_initial_velocity,
 	real arc_acceleration,
-	long ignore_object_index,
+	int32_t ignore_object_index,
 	boolean ignore_vehicles)
 {
 	struct line_of_fire_pill friend_pills[MAXIMUM_LINE_OF_FIRE_PILLS];
@@ -2561,7 +2561,7 @@ boolean ai_test_ballistic_line_of_fire(
 	real_vector3d arc_velocity;
 	real segment_start_time;
 	real segment_end_time;
-	unsigned long collision_flags;
+	uint32_t collision_flags;
 	short pill_count;
 	short pill_index;
 	boolean line_of_fire;
@@ -2696,7 +2696,7 @@ boolean ai_test_ballistic_line_of_fire(
 }
 
 void ai_handle_editing(
-	long encounter_index)
+	int32_t encounter_index)
 {
 	if (ai_globals->ai_initialized_for_map)
 	{
@@ -2902,7 +2902,7 @@ void ai_handle_editing(
 #pragma optimize("", off)
 
 void ai_handle_spatial_effect(
-	long object_index,
+	int32_t object_index,
 	real_point3d const *position,
 	short effect_type,
 	short volume,
@@ -2910,7 +2910,7 @@ void ai_handle_spatial_effect(
 {
 	if (ai_globals->ai_initialized_for_map)
 	{
-		long now = game_time_get();
+		int32_t now = game_time_get();
 
 		match_assert("c:\\halo\\SOURCE\\ai\\ai.c", 0x80E, count>0);
 		match_assert("c:\\halo\\SOURCE\\ai\\ai.c", 0x80F, volume>=0 && volume<NUMBER_OF_AI_SOUND_VOLUMES);
@@ -2918,9 +2918,9 @@ void ai_handle_spatial_effect(
 
 		if (volume > 0)
 		{
-			long submit_time;
-			long new_position_time;
-			long expired_time;
+			int32_t submit_time;
+			int32_t new_position_time;
+			int32_t expired_time;
 			struct ai_spatial_effect *matching_effect;
 			boolean submit;
 			short available_effect_index;
@@ -3057,7 +3057,7 @@ static void ai_place_pending_mounted_weapons(
 		unit_number < ai_globals->mounted_weapon_unit_count;
 		unit_number++)
 	{
-		long unit_index = ai_globals->mounted_weapon_unit_indices[unit_number];
+		int32_t unit_index = ai_globals->mounted_weapon_unit_indices[unit_number];
 		struct unit_datum *unit = unit_get(unit_index);
 		struct unit_definition *definition = unit_definition_get(unit->definition_index);
 		short seat_index;
@@ -3072,7 +3072,7 @@ static void ai_place_pending_mounted_weapons(
 			if (seat->built_in_actor_reference.index != NONE)
 			{
 				struct actor_starting_location starting_location;
-				long actor_index;
+				int32_t actor_index;
 
 				csmemset(&starting_location, 0, sizeof(starting_location));
 				starting_location.command_list_index = NONE;

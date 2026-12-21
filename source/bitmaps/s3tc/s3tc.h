@@ -31,7 +31,7 @@ struct s3tc_block_rgb
 {
 	word color0;
 	word color1;
-	unsigned long bitmap;
+	uint32_t bitmap;
 };
 
 struct s3tc_block_alpha4

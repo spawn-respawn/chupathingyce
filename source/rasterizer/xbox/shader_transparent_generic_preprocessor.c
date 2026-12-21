@@ -144,19 +144,19 @@ struct shader_transparent_generic_definition
 
 /* ---------- prototypes */
 
-static long shader_stage_color_input(
+static int32_t shader_stage_color_input(
 	short register_index,
 	short mapping_index);
-static long shader_stage_color_output(
+static int32_t shader_stage_color_output(
 	short register_index);
-static long shader_stage_color_output_flags(
+static int32_t shader_stage_color_output_flags(
 	struct shader_transparent_generic_stage *stage);
-static long shader_stage_alpha_input(
+static int32_t shader_stage_alpha_input(
 	short register_index,
 	short mapping_index);
-static long shader_stage_alpha_output(
+static int32_t shader_stage_alpha_output(
 	short register_index);
-static long shader_stage_alpha_output_flags(
+static int32_t shader_stage_alpha_output_flags(
 	struct shader_transparent_generic_stage *stage);
 static boolean shader_map_verify(
 	struct shader_transparent_generic_map *map,
@@ -169,7 +169,7 @@ static void shader_stage_data_error(
 
 /* ---------- globals */
 
-static const long shader_stage_color_input_registers[NUMBER_OF_SHADER_TRANSPARENT_GENERIC_STAGE_INPUTS] =
+static const int32_t shader_stage_color_input_registers[NUMBER_OF_SHADER_TRANSPARENT_GENERIC_STAGE_INPUTS] =
 {
 	NONE, NONE, NONE, NONE, NONE,
 	8, 9, 10, 11,
@@ -182,7 +182,7 @@ static const long shader_stage_color_input_registers[NUMBER_OF_SHADER_TRANSPAREN
 	17, 18
 };
 
-static const long shader_stage_alpha_input_registers[NUMBER_OF_SHADER_TRANSPARENT_GENERIC_STAGE_INPUTS] =
+static const int32_t shader_stage_alpha_input_registers[NUMBER_OF_SHADER_TRANSPARENT_GENERIC_STAGE_INPUTS] =
 {
 	NONE, NONE, NONE, NONE, NONE,
 	24, 25, 26, 27,
@@ -195,17 +195,17 @@ static const long shader_stage_alpha_input_registers[NUMBER_OF_SHADER_TRANSPAREN
 	1, 2
 };
 
-static const long shader_stage_color_input_mappings[NUMBER_OF_SHADER_TRANSPARENT_GENERIC_STAGE_INPUT_MAPPINGS] =
+static const int32_t shader_stage_color_input_mappings[NUMBER_OF_SHADER_TRANSPARENT_GENERIC_STAGE_INPUT_MAPPINGS] =
 {
 	0x00, 0x20, 0x40, 0x60, 0x80, 0xa0, 0xc0, 0xe0
 };
 
-static const long shader_stage_alpha_input_mappings[NUMBER_OF_SHADER_TRANSPARENT_GENERIC_STAGE_INPUT_MAPPINGS] =
+static const int32_t shader_stage_alpha_input_mappings[NUMBER_OF_SHADER_TRANSPARENT_GENERIC_STAGE_INPUT_MAPPINGS] =
 {
 	0x00, 0x20, 0x40, 0x60, 0x80, 0xa0, 0xc0, 0xe0
 };
 
-static const long shader_stage_constant_input_registers
+static const int32_t shader_stage_constant_input_registers
 	[NUMBER_OF_SHADER_TRANSPARENT_GENERIC_STAGE_CONSTANT_INPUTS]
 	[NUMBER_OF_SHADER_TRANSPARENT_GENERIC_STAGE_INPUT_MAPPINGS] =
 {
@@ -216,22 +216,22 @@ static const long shader_stage_constant_input_registers
 	{ 0x00, 0x20, 0x40, 0x20, 0x80, 0xa0, 0x80, 0xa0 }
 };
 
-static const long shader_stage_color_output_registers[NUMBER_OF_SHADER_TRANSPARENT_GENERIC_STAGE_OUTPUTS] =
+static const int32_t shader_stage_color_output_registers[NUMBER_OF_SHADER_TRANSPARENT_GENERIC_STAGE_OUTPUTS] =
 {
 	0, 12, 13, 4, 5, 8, 9, 10, 11
 };
 
-static const long shader_stage_alpha_output_registers[NUMBER_OF_SHADER_TRANSPARENT_GENERIC_STAGE_OUTPUTS] =
+static const int32_t shader_stage_alpha_output_registers[NUMBER_OF_SHADER_TRANSPARENT_GENERIC_STAGE_OUTPUTS] =
 {
 	0, 28, 29, 20, 21, 24, 25, 26, 27
 };
 
-static const long shader_stage_color_output_mappings[NUMBER_OF_SHADER_TRANSPARENT_GENERIC_STAGE_OUTPUT_MAPPINGS] =
+static const int32_t shader_stage_color_output_mappings[NUMBER_OF_SHADER_TRANSPARENT_GENERIC_STAGE_OUTPUT_MAPPINGS] =
 {
 	0x00, 0x30, 0x10, 0x20, 0x08, 0x18
 };
 
-static const long shader_stage_alpha_output_mappings[NUMBER_OF_SHADER_TRANSPARENT_GENERIC_STAGE_OUTPUT_MAPPINGS] =
+static const int32_t shader_stage_alpha_output_mappings[NUMBER_OF_SHADER_TRANSPARENT_GENERIC_STAGE_OUTPUT_MAPPINGS] =
 {
 	0x00, 0x30, 0x10, 0x20, 0x08, 0x18
 };
@@ -254,11 +254,11 @@ static void shader_stage_data_error(
 	return;
 }
 
-static long shader_stage_color_input(
+static int32_t shader_stage_color_input(
 	short register_index,
 	short mapping_index)
 {
-	long register_value;
+	int32_t register_value;
 
 #line 212 "c:\\halo\\SOURCE\\rasterizer\\xbox\\shader_transparent_generic_preprocessor.c"
 	match_assert(__FILE__, __LINE__, register_index>=0 && register_index<NUMBER_OF_SHADER_TRANSPARENT_GENERIC_STAGE_INPUTS);
@@ -283,7 +283,7 @@ static long shader_stage_color_input(
 	return register_value | shader_stage_color_input_mappings[mapping_index];
 }
 
-static long shader_stage_color_output(
+static int32_t shader_stage_color_output(
 	short register_index)
 {
 #line 233 "c:\\halo\\SOURCE\\rasterizer\\xbox\\shader_transparent_generic_preprocessor.c"
@@ -299,10 +299,10 @@ static long shader_stage_color_output(
 	return shader_stage_color_output_registers[register_index];
 }
 
-static long shader_stage_color_output_flags(
+static int32_t shader_stage_color_output_flags(
 	struct shader_transparent_generic_stage *stage)
 {
-	long flags;
+	int32_t flags;
 
 #line 246 "c:\\halo\\SOURCE\\rasterizer\\xbox\\shader_transparent_generic_preprocessor.c"
 	match_assert(__FILE__, __LINE__, stage);
@@ -339,11 +339,11 @@ static long shader_stage_color_output_flags(
 	return flags;
 }
 
-static long shader_stage_alpha_input(
+static int32_t shader_stage_alpha_input(
 	short register_index,
 	short mapping_index)
 {
-	long register_value;
+	int32_t register_value;
 
 #line 266 "c:\\halo\\SOURCE\\rasterizer\\xbox\\shader_transparent_generic_preprocessor.c"
 	match_assert(__FILE__, __LINE__, register_index>=0 && register_index<NUMBER_OF_SHADER_TRANSPARENT_GENERIC_STAGE_INPUTS);
@@ -368,7 +368,7 @@ static long shader_stage_alpha_input(
 	return register_value | shader_stage_alpha_input_mappings[mapping_index];
 }
 
-static long shader_stage_alpha_output(
+static int32_t shader_stage_alpha_output(
 	short register_index)
 {
 #line 287 "c:\\halo\\SOURCE\\rasterizer\\xbox\\shader_transparent_generic_preprocessor.c"
@@ -384,10 +384,10 @@ static long shader_stage_alpha_output(
 	return shader_stage_alpha_output_registers[register_index];
 }
 
-static long shader_stage_alpha_output_flags(
+static int32_t shader_stage_alpha_output_flags(
 	struct shader_transparent_generic_stage *stage)
 {
-	long flags;
+	int32_t flags;
 
 #line 300 "c:\\halo\\SOURCE\\rasterizer\\xbox\\shader_transparent_generic_preprocessor.c"
 	match_assert(__FILE__, __LINE__, stage);
@@ -547,10 +547,10 @@ boolean shader_transparent_generic_create(
 				&generic->stages,
 				stage_index,
 				struct shader_transparent_generic_stage);
-			long color_input_A, color_input_B, color_input_C, color_input_D;
-			long color_output_AB, color_output_CD, color_output_AB_CD_mux_sum, color_output_flags;
-			long alpha_input_A, alpha_input_B, alpha_input_C, alpha_input_D;
-			long alpha_output_A, alpha_output_B, alpha_output_C, alpha_output_flags;
+			int32_t color_input_A, color_input_B, color_input_C, color_input_D;
+			int32_t color_output_AB, color_output_CD, color_output_AB_CD_mux_sum, color_output_flags;
+			int32_t alpha_input_A, alpha_input_B, alpha_input_C, alpha_input_D;
+			int32_t alpha_output_A, alpha_output_B, alpha_output_C, alpha_output_flags;
 
 			if (result)
 			{

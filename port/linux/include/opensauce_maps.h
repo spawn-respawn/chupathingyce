@@ -17,6 +17,7 @@ no OpenSauce map: there the calls are fixed.
 
 #ifndef OPENSAUCE_MAPS_H
 #define OPENSAUCE_MAPS_H
+#include <stdint.h>
 
 /* the builds that can map OpenSauce's larger tag window: the 64-bit
 desktop's (spv3_mode_active, launcher.c and xbox_heap.c's list) */
@@ -65,15 +66,15 @@ boolean opensauce_maps_memory_upgrades(void);
 
 /* the Custom Edition tag cache's size: OpenSauce's when the map is read
 with its memory upgrades, else custom_edition_size */
-unsigned long opensauce_maps_tag_cache_size(unsigned long custom_edition_size);
+uint32_t opensauce_maps_tag_cache_size(uint32_t custom_edition_size);
 
 /* the same for a cache's header in hand (its first 0x800 bytes), before the
 map is opened */
-unsigned long opensauce_maps_header_tag_cache_size(void const *cache_header, unsigned long custom_edition_size);
+uint32_t opensauce_maps_header_tag_cache_size(void const *cache_header, uint32_t custom_edition_size);
 
 /* the path of maps_os\<file>.yelo (or .map) into path: FALSE if it is not
 there. Never the menus (ui): a ui in maps_os is no one's menus */
-boolean opensauce_maps_folder_map_path(char const *file, char *path, long size);
+boolean opensauce_maps_folder_map_path(char const *file, char *path, int32_t size);
 
 /* whether a pack's folder is an OpenSauce mod's, played as its own mode:
 maps_<pack>\ui.yelo and no ui.map, on a build that reads memory upgrades.
@@ -89,11 +90,11 @@ boolean opensauce_maps_pack_is_ui(char const *map_name);
 
 /* the path of maps_<pack>\<file>.yelo (or .map) of the OpenSauce mod
 played, its ui among them: FALSE if none is played or it is not there */
-boolean opensauce_maps_pack_map_path(char const *file, char *path, long size);
+boolean opensauce_maps_pack_map_path(char const *file, char *path, int32_t size);
 
 /* the path of the OpenSauce mod's own resource map (bitmaps, sounds, loc)
 into path: FALSE if none is played or it has none of that name */
-boolean opensauce_maps_pack_resource(char const *name, char *path, long size);
+boolean opensauce_maps_pack_resource(char const *name, char *path, int32_t size);
 
 /* the network session a map loads in: hosted (and whether the internet may
 join it, and whether OpenSauce's multiplayer maps may be hosted online), or
@@ -220,7 +221,7 @@ static __inline boolean opensauce_maps_header_local_only(void const *cache_heade
 	(void)cache_header;
 	return FALSE;
 }
-static __inline boolean opensauce_maps_folder_map_path(char const *file, char *path, long size)
+static __inline boolean opensauce_maps_folder_map_path(char const *file, char *path, int32_t size)
 {
 	(void)file;
 	(void)path;
@@ -238,14 +239,14 @@ static __inline boolean opensauce_maps_pack_is_ui(char const *map_name)
 	(void)map_name;
 	return FALSE;
 }
-static __inline boolean opensauce_maps_pack_map_path(char const *file, char *path, long size)
+static __inline boolean opensauce_maps_pack_map_path(char const *file, char *path, int32_t size)
 {
 	(void)file;
 	(void)path;
 	(void)size;
 	return FALSE;
 }
-static __inline boolean opensauce_maps_pack_resource(char const *name, char *path, long size)
+static __inline boolean opensauce_maps_pack_resource(char const *name, char *path, int32_t size)
 {
 	(void)name;
 	(void)path;
@@ -262,12 +263,12 @@ static __inline boolean opensauce_maps_accepts_header(char const *map_name, unsi
 static __inline void opensauce_maps_check_started(void) { }
 static __inline void opensauce_maps_check_done(void) { }
 static __inline boolean opensauce_maps_memory_upgrades(void) { return FALSE; }
-static __inline unsigned long opensauce_maps_tag_cache_size(unsigned long custom_edition_size)
+static __inline uint32_t opensauce_maps_tag_cache_size(uint32_t custom_edition_size)
 {
 	return custom_edition_size;
 }
-static __inline unsigned long opensauce_maps_header_tag_cache_size(void const *cache_header,
-	unsigned long custom_edition_size)
+static __inline uint32_t opensauce_maps_header_tag_cache_size(void const *cache_header,
+	uint32_t custom_edition_size)
 {
 	(void)cache_header;
 	return custom_edition_size;

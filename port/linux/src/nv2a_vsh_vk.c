@@ -42,7 +42,7 @@ clip-space position again.
 
 /* ---------- instruction fields */
 
-static unsigned long field(const uint32_t *instruction, int word, int low_bit, int bit_count)
+static uint32_t field(const uint32_t *instruction, int word, int low_bit, int bit_count)
 {
 	return (instruction[word] >> low_bit) & ((1UL << bit_count) - 1);
 }
@@ -64,7 +64,7 @@ enum
 };
 
 /* output register addresses (o[]) */
-static const char *output_name(unsigned long address)
+static const char *output_name(uint32_t address)
 {
 	switch (address)
 	{
@@ -83,7 +83,7 @@ static const char *output_name(unsigned long address)
 	}
 }
 
-static void write_mask(unsigned long mask, char *out)
+static void write_mask(uint32_t mask, char *out)
 {
 	/* bit 3 is x */
 	int count = 0;
@@ -98,7 +98,7 @@ static void write_mask(unsigned long mask, char *out)
 static void operand(struct xgpu_text *text, const uint32_t *instruction, char which, int relative)
 {
 	static const char swizzle_names[] = "xyzw";
-	unsigned long negate, swizzle[4], index, mux;
+	uint32_t negate, swizzle[4], index, mux;
 
 	switch (which)
 	{
@@ -139,16 +139,16 @@ static void operand(struct xgpu_text *text, const uint32_t *instruction, char wh
 		if (index == 12)
 			xgpu_text_append(text, "oPos");
 		else
-			xgpu_text_append(text, "r%lu", index);
+			xgpu_text_append(text, "r%u", index);
 		break;
 	case _mux_input:
-		xgpu_text_append(text, "v%lu", field(instruction, 1, 9, 4));
+		xgpu_text_append(text, "v%u", field(instruction, 1, 9, 4));
 		break;
 	case _mux_constant:
 		if (relative)
-			xgpu_text_append(text, "c[clamp(a0 + %lu, 0, %d)]", field(instruction, 1, 13, 8), XGPU_VERTEX_CONSTANT_COUNT - 1);
+			xgpu_text_append(text, "c[clamp(a0 + %u, 0, %d)]", field(instruction, 1, 13, 8), XGPU_VERTEX_CONSTANT_COUNT - 1);
 		else
-			xgpu_text_append(text, "c[%lu]", field(instruction, 1, 13, 8));
+			xgpu_text_append(text, "c[%u]", field(instruction, 1, 13, 8));
 		break;
 	default:
 		xgpu_text_append(text, "vec4(0.0)");
@@ -194,7 +194,7 @@ char *nv2a_vk_vertex_shader_to_glsl(const uint32_t *instructions, uint32_t instr
 	uint32_t packed_attribute_mask)
 {
 	struct xgpu_text text = { 0 };
-	unsigned long index;
+	uint32_t index;
 
 	xgpu_text_append(&text,
 		"#version 450\n"
@@ -227,18 +227,18 @@ char *nv2a_vk_vertex_shader_to_glsl(const uint32_t *instructions, uint32_t instr
 	for (index = 0; index < XGPU_VERTEX_ATTRIBUTE_COUNT; index++)
 	{
 		if (packed_attribute_mask & (1UL << index))
-			xgpu_text_append(&text, "layout(location = %lu) in uint v%lu_packed;\n", index, index);
+			xgpu_text_append(&text, "layout(location = %u) in uint v%u_packed;\n", index, index);
 		else
-			xgpu_text_append(&text, "layout(location = %lu) in vec4 v%lu_in;\n", index, index);
+			xgpu_text_append(&text, "layout(location = %u) in vec4 v%u_in;\n", index, index);
 	}
 
 	xgpu_text_append(&text, "void main()\n{\n");
 	for (index = 0; index < XGPU_VERTEX_ATTRIBUTE_COUNT; index++)
 	{
 		if (packed_attribute_mask & (1UL << index))
-			xgpu_text_append(&text, "\tvec4 v%lu = unpack_normpacked3(v%lu_packed);\n", index, index);
+			xgpu_text_append(&text, "\tvec4 v%u = unpack_normpacked3(v%u_packed);\n", index, index);
 		else
-			xgpu_text_append(&text, "\tvec4 v%lu = v%lu_in;\n", index, index);
+			xgpu_text_append(&text, "\tvec4 v%u = v%u_in;\n", index, index);
 	}
 	xgpu_text_append(&text,
 		"\tvec4 r0 = vec4(0.0), r1 = vec4(0.0), r2 = vec4(0.0), r3 = vec4(0.0);\n"
@@ -257,19 +257,19 @@ char *nv2a_vk_vertex_shader_to_glsl(const uint32_t *instructions, uint32_t instr
 	for (index = 0; index < instruction_count; index++)
 	{
 		const uint32_t *instruction = instructions + index * 4;
-		unsigned long mac = field(instruction, 1, 21, 4);
-		unsigned long ilu = field(instruction, 1, 25, 3);
-		unsigned long mac_mask = field(instruction, 3, 24, 4);
-		unsigned long temporary = field(instruction, 3, 20, 4);
-		unsigned long ilu_mask = field(instruction, 3, 16, 4);
-		unsigned long output_mask = field(instruction, 3, 12, 4);
-		unsigned long output_is_register = field(instruction, 3, 11, 1);
-		unsigned long output_address = field(instruction, 3, 3, 8);
-		unsigned long output_from_ilu = field(instruction, 3, 2, 1);
+		uint32_t mac = field(instruction, 1, 21, 4);
+		uint32_t ilu = field(instruction, 1, 25, 3);
+		uint32_t mac_mask = field(instruction, 3, 24, 4);
+		uint32_t temporary = field(instruction, 3, 20, 4);
+		uint32_t ilu_mask = field(instruction, 3, 16, 4);
+		uint32_t output_mask = field(instruction, 3, 12, 4);
+		uint32_t output_is_register = field(instruction, 3, 11, 1);
+		uint32_t output_address = field(instruction, 3, 3, 8);
+		uint32_t output_from_ilu = field(instruction, 3, 2, 1);
 		int relative = (int)field(instruction, 3, 1, 1);
 		char mask[5];
 
-		xgpu_text_append(&text, "\t/* %lu */\n", index);
+		xgpu_text_append(&text, "\t/* %u */\n", index);
 		xgpu_text_append(&text, "\tA = "); operand(&text, instruction, 'A', relative); xgpu_text_append(&text, ";\n");
 		xgpu_text_append(&text, "\tB = "); operand(&text, instruction, 'B', relative); xgpu_text_append(&text, ";\n");
 		xgpu_text_append(&text, "\tC = "); operand(&text, instruction, 'C', relative); xgpu_text_append(&text, ";\n");
@@ -323,17 +323,17 @@ char *nv2a_vk_vertex_shader_to_glsl(const uint32_t *instructions, uint32_t instr
 			if (temporary == 12)
 				xgpu_text_append(&text, "\toPos.%s = mac.%s;\n", mask, mask);
 			else
-				xgpu_text_append(&text, "\tr%lu.%s = mac.%s;\n", temporary, mask, mask);
+				xgpu_text_append(&text, "\tr%u.%s = mac.%s;\n", temporary, mask, mask);
 		}
 		if (ilu != _ilu_nop && ilu_mask)
 		{
-			unsigned long ilu_temporary = mac != _mac_nop ? 1 : temporary;
+			uint32_t ilu_temporary = mac != _mac_nop ? 1 : temporary;
 
 			write_mask(ilu_mask, mask);
 			if (ilu_temporary == 12)
 				xgpu_text_append(&text, "\toPos.%s = ilu.%s;\n", mask, mask);
 			else
-				xgpu_text_append(&text, "\tr%lu.%s = ilu.%s;\n", ilu_temporary, mask, mask);
+				xgpu_text_append(&text, "\tr%u.%s = ilu.%s;\n", ilu_temporary, mask, mask);
 		}
 		if (output_mask && (output_from_ilu ? ilu : mac) != 0)
 		{

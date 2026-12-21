@@ -30,17 +30,17 @@ static boolean mcc_script_effects_host_movement(void) { return mcc_movement; }
 /* the objects: a player's unit (a biped) and an elevator (a device) */
 struct fake_object
 {
-	long mask;
+	int32_t mask;
 	struct
 	{
 		real_point3d position;
 	} object;
 	struct
 	{
-		unsigned long flags;
-		long support_surface_index;
+		uint32_t flags;
+		int32_t support_surface_index;
 		char elevator_ticks;
-		long elevator_object_index;
+		int32_t elevator_object_index;
 	} biped;
 	struct
 	{
@@ -59,14 +59,14 @@ enum
 };
 static struct fake_object objects[NUMBER_OF_OBJECTS];
 
-static void *object_try_and_get_and_verify_type(long object_index, long mask)
+static void *object_try_and_get_and_verify_type(int32_t object_index, int32_t mask)
 {
 	return object_index >= 0 && object_index < NUMBER_OF_OBJECTS && (objects[object_index].mask & mask) ?
 		&objects[object_index] : NULL;
 }
 #define object_get(object_index) (&objects[object_index])
 
-static long game_time;
+static int32_t game_time;
 #define game_time_get() game_time
 
 /* a client's player's word, as the host has it */
@@ -86,26 +86,26 @@ struct distributed_unit_state
 static struct
 {
 	boolean valid;
-	long time;
+	int32_t time;
 	struct distributed_unit_state state;
-	long taken_time;
-	long taken_host_time;
+	int32_t taken_time;
+	int32_t taken_host_time;
 } distributed_predictions[MAXIMUM_TRACKED_PLAYERS];
 static struct
 {
 	boolean valid;
-	long unit_index;
-	long time;
-	long host_time;
+	int32_t unit_index;
+	int32_t time;
+	int32_t host_time;
 	real_point3d position;
-	long taken_host_time;
+	int32_t taken_host_time;
 	real_point3d taken_host_position;
 } distributed_accepted[MAXIMUM_TRACKED_PLAYERS];
 static struct
 {
 	real ground_height;
 	real top_height;
-	long ground_time;
+	int32_t ground_time;
 } distributed_host_speeds[MAXIMUM_TRACKED_PLAYERS];
 
 /* (every move within the limits; no higher than a player may be) */
@@ -114,7 +114,7 @@ static struct
 #define distributed_on_foot_fall_speed(bound, height) 0.0f
 
 /* the unit put where the host takes it to be */
-static boolean apply(long unit_index, real_point3d const *position)
+static boolean apply(int32_t unit_index, real_point3d const *position)
 {
 	objects[unit_index].object.position = *position;
 	return TRUE;
@@ -146,12 +146,12 @@ for three seconds, and the client's word on them each tick: a step across,
 at the height the elevator had round_trip ticks before. The host's copy is
 never under its own elevator's floor, and is across where the client
 says. */
-static void ride(long elevator_index, real rise, long round_trip)
+static void ride(int32_t elevator_index, real rise, int32_t round_trip)
 {
 	struct distributed_on_foot_bound bound;
 	real floor = 10.0f;
 	real client_x = 0.0f;
-	long tick;
+	int32_t tick;
 
 	memset(&bound, 0, sizeof(bound));
 	bound.rise = 1000.0f;
@@ -172,10 +172,10 @@ static void ride(long elevator_index, real rise, long round_trip)
 		distributed_predictions[0].state.position.z = floor - rise * (real)round_trip;
 		distributed_take_prediction(0, UNIT, &bound);
 		/* (within a float's rounding: the 32-bit build may hold client_x wider) */
-		CHECK(objects[UNIT].object.position.x - client_x < 0.0001f && client_x - objects[UNIT].object.position.x < 0.0001f, "tick %ld: across at %f, not the client's %f", tick,
+		CHECK(objects[UNIT].object.position.x - client_x < 0.0001f && client_x - objects[UNIT].object.position.x < 0.0001f, "tick %d: across at %f, not the client's %f", tick,
 			objects[UNIT].object.position.x, client_x);
 		CHECK(objects[UNIT].object.position.z >= floor - 0.001f,
-			"tick %ld: %f under the elevator's floor at %f, to fall through it", tick,
+			"tick %d: %f under the elevator's floor at %f, to fall through it", tick,
 			objects[UNIT].object.position.z, floor);
 	}
 }
@@ -183,7 +183,7 @@ static void ride(long elevator_index, real rise, long round_trip)
 /* a player at 10 on the elevator (none: on the ground), moving at
 velocity, and the client's word on its height, once: where the host has
 it after */
-static real taken_height_standing(long elevator_index, real velocity, real client_z, char elevator_ticks)
+static real taken_height_standing(int32_t elevator_index, real velocity, real client_z, char elevator_ticks)
 {
 	struct distributed_on_foot_bound bound;
 
@@ -205,7 +205,7 @@ static real taken_height_standing(long elevator_index, real velocity, real clien
 	return objects[UNIT].object.position.z;
 }
 
-static real taken_height(long elevator_index, real velocity, real client_z)
+static real taken_height(int32_t elevator_index, real velocity, real client_z)
 {
 	return taken_height_standing(elevator_index, velocity, client_z, 0);
 }

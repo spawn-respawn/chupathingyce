@@ -18,6 +18,7 @@ Looks only: nothing here is sent anywhere or read by the simulation.
 
 #ifndef DEVELOPER_FLAMES_RULES_H
 #define DEVELOPER_FLAMES_RULES_H
+#include <stdint.h>
 
 /* the mark (identity.h's IDENTITY_MARK_DEVELOPER, the registry's
 device_account_marks) */
@@ -46,7 +47,7 @@ struct developer_flames_card
 	(DELTA_WIRE_IDENTITY_BOUND): an unbound card could be another game's,
 	replayed by the host */
 	int bound;
-	unsigned long capabilities;
+	uint32_t capabilities;
 };
 
 /* whether a player's helmet has the flame */
@@ -88,7 +89,7 @@ static inline float developer_flames_wearer_fade(const struct developer_flames_w
 whole budget, and the game's particles under three quarters of their limit
 (pool_limit 0 or less: no limit), so a flame never crowds out the map's own
 effects */
-static inline int developer_flames_may_spawn(int helmet_live, int all_live, long pool_live, long pool_limit)
+static inline int developer_flames_may_spawn(int helmet_live, int all_live, int32_t pool_live, int32_t pool_limit)
 {
 	if (helmet_live >= DEVELOPER_FLAMES_PER_HELMET || all_live >= DEVELOPER_FLAMES_MOST)
 		return 0;
@@ -202,9 +203,9 @@ static inline void developer_flames_recolor_block(unsigned char *block, int four
 swizzling doesn't matter) put on the blue ramp in place, alpha kept: 1, or
 0 for a format with no color of its own (a luminance or palette format,
 which DEVELOPER_FLAMES_TINT colors) or a size that isn't whole texels */
-static inline int developer_flames_recolor(int format, unsigned char *pixels, long size)
+static inline int developer_flames_recolor(int format, unsigned char *pixels, int32_t size)
 {
-	long offset;
+	int32_t offset;
 	unsigned int r, g, b;
 
 	if (!pixels || size <= 0)

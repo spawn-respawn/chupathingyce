@@ -128,7 +128,7 @@ struct detail_object_type_definition
 	byte first_sprite_index;
 	byte sprite_count;
 	real color_override_factor;
-	long unused28[2];
+	int32_t unused28[2];
 	real near_fade_distance;
 	real far_fade_distance;
 	real size_min;
@@ -141,17 +141,17 @@ struct detail_object_collection_definition
 	short collection_type;
 	word pad02;
 	real global_z_offset;
-	long unused08[11];
+	int32_t unused08[11];
 	struct tag_reference map;
 	struct tag_block type_definitions;
-	long unused50[12];
+	int32_t unused50[12];
 };
 
 struct detail_object_bitmap_group_sprite
 {
 	short bitmap_index;
 	word pad02;
-	long unknown004;
+	int32_t unknown004;
 	real_rectangle2d bounds;
 	real_point2d registration_point;
 };
@@ -161,7 +161,7 @@ struct detail_object_bitmap_group_sequence
 	char name[32];
 	short first_bitmap_index;
 	short bitmap_count;
-	long unknown024[4];
+	int32_t unknown024[4];
 	struct tag_block sprites;
 };
 
@@ -180,12 +180,12 @@ struct structure_detail_object_data
 
 struct detail_object_cell_data
 {
-	long first_detail_object_index;
-	long detail_object_count;
+	int32_t first_detail_object_index;
+	int32_t detail_object_count;
 	short cell_x;
 	short cell_y;
 	float cell_z;
-	long first_vertex_index;
+	int32_t first_vertex_index;
 	void const *z_reference_vector;
 };
 
@@ -259,14 +259,14 @@ static void detail_object_data_error(
 }
 
 static void detail_object_build_vertices(
-	long detail_object_count,
+	int32_t detail_object_count,
 	struct detail_object_collection_definition const *collection,
 	struct detail_object const *detail_objects,
 	struct detail_object_vertex *vertices)
 {
 	struct detail_object_vertex vertex;
 	struct detail_object_type_definition const *type_definition;
-	long type_index;
+	int32_t type_index;
 	word color;
 	byte color_low;
 	byte color_high;
@@ -282,7 +282,7 @@ static void detail_object_build_vertices(
 	if (detail_object_count > 0)
 	{
 		struct tag_block const *type_definitions = &collection->type_definitions;
-		long remaining_count;
+		int32_t remaining_count;
 		struct detail_object const *detail_object = detail_objects;
 
 		for (
@@ -333,7 +333,7 @@ boolean rasterizer_detail_objects_initialize(
 	void)
 {
 	boolean success;
-	long result;
+	int32_t result;
 
 	match_assert(
 		"c:\\halo\\SOURCE\\rasterizer\\xbox\\rasterizer_xbox_detail_objects.c",
@@ -467,11 +467,11 @@ void _rasterizer_detail_objects_rebuild_vertices(
 	struct scenario_detail_object_collection_palette_entry *palette_entry;
 	struct detail_object_collection_definition *collection;
 	BYTE *locked_vertices;
-	long vertex_index;
-	long submitted_count;
-	long detail_object_count;
-	long layer_index;
-	long cell_index;
+	int32_t vertex_index;
+	int32_t submitted_count;
+	int32_t detail_object_count;
+	int32_t layer_index;
+	int32_t cell_index;
 	boolean warned;
 
 	if (!rasterizer_debug_options.draw_detail_objects)
@@ -622,11 +622,11 @@ void _rasterizer_detail_objects_draw(
 	struct tag_block *type_definitions;
 	real range;
 	real frame_scale;
-	long layer_index;
-	long sprite_index;
-	long frame_count;
-	long cell_index;
-	long type_count;
+	int32_t layer_index;
+	int32_t sprite_index;
+	int32_t frame_count;
+	int32_t cell_index;
+	int32_t type_count;
 	boolean success;
 
 	success = TRUE;
@@ -657,7 +657,7 @@ void _rasterizer_detail_objects_draw(
 		{
 			struct
 			{
-				long counter;
+				int32_t counter;
 				struct bitmap_group *bitmap;
 			} state;
 
@@ -719,7 +719,7 @@ void _rasterizer_detail_objects_draw(
 			}
 			if (type_count > 0)
 			{
-				long type_index = 0;
+				int32_t type_index = 0;
 				struct detail_object_bitmap_group_sequence *type_sequence;
 
 				do
@@ -757,7 +757,7 @@ void _rasterizer_detail_objects_draw(
 			state.counter = 0;
 			if (state.bitmap->sequences.count > 0)
 			{
-				long sequence_index = 0;
+				int32_t sequence_index = 0;
 
 				do
 				{

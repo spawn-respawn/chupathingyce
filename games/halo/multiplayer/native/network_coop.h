@@ -9,6 +9,7 @@ functions to apply what they receive.
 
 #ifndef __NETWORK_COOP_H
 #define __NETWORK_COOP_H
+#include <stdint.h>
 
 /* ---------- constants */
 
@@ -54,16 +55,16 @@ boolean network_coop_devices_remote(void);
 void network_coop_note_device_snap(short group_index);
 /* unit_scripting_commands.c: a script set a unit's maximum or current
 vitality; TRUE if it was a co-op player's, now set on every player's */
-boolean network_coop_set_players_vitality(long unit_index, boolean maximum, real body, real shield);
+boolean network_coop_set_players_vitality(int32_t unit_index, boolean maximum, real body, real shield);
 /* host: whether the player's machine has the host's structure BSP loaded
 (always outside co-op, and for the host's own players). Until a client has,
 the host takes none of its players' movement, which falls there with no
 floor, and lets them trigger no BSP switch (players.c). */
-boolean network_coop_player_has_structure_bsp(long player_index);
+boolean network_coop_player_has_structure_bsp(int32_t player_index);
 /* network_distributed.c: the structure BSP a client's input says it has */
 void network_coop_note_player_structure_bsp(short player_index, short structure_bsp_index);
 /* units.c: a vehicle left the vehicle carrying it (a Pelican's Warthog drop) */
-void network_coop_vehicle_dropped(long vehicle_index, long carrier_index);
+void network_coop_vehicle_dropped(int32_t vehicle_index, int32_t carrier_index);
 
 /* cinematics.c: a chapter title */
 void network_coop_note_title(short title_index, real delay);
@@ -73,29 +74,29 @@ void network_coop_note_hud(short kind, short value);
 void network_coop_note_player_effect(short kind, real a, real b, real c);
 /* hud_nav_points.c: activate (or, with nav_index NONE, deactivate) a nav point.
 target is the team or the unit; marker is the cutscene flag or the object. */
-void network_coop_note_nav_point(short kind, short nav_index, long target, long marker, real vertical_offset);
+void network_coop_note_nav_point(short kind, short nav_index, int32_t target, int32_t marker, real vertical_offset);
 
 /* units.c: a unit started a custom animation (animation_index NONE: stopped) */
-void network_coop_note_unit_animation(long unit_index, long animation_graph_index, short animation_index,
+void network_coop_note_unit_animation(int32_t unit_index, int32_t animation_graph_index, short animation_index,
 	boolean interpolate);
 /* units.c: a unit (a dropship) opened or closed (unit_open, unit_close) */
-void network_coop_note_unit_open(long unit_index, boolean open);
+void network_coop_note_unit_open(int32_t unit_index, boolean open);
 /* units.c: unit_custom_animation_at_frame moved it to a frame */
-void network_coop_note_unit_animation_frame(long unit_index, short frame_index);
+void network_coop_note_unit_animation_frame(int32_t unit_index, short frame_index);
 /* scenery.c: a scenery animation started */
 /* the scripts' effects (hs_library_external.c): at a cutscene flag, or on an
 object's marker */
-void network_coop_note_effect(long effect_definition_index, short cutscene_flag_index);
+void network_coop_note_effect(int32_t effect_definition_index, short cutscene_flag_index);
 /* the scripts' objects_attach and objects_detach (objects.c) */
-void network_coop_note_attach(long parent_index, char const *parent_marker_name, long child_index,
+void network_coop_note_attach(int32_t parent_index, char const *parent_marker_name, int32_t child_index,
 	char const *child_marker_name);
-void network_coop_note_detach(long parent_index, long child_index);
-void network_coop_note_object_effect(long effect_definition_index, long object_index, char const *marker_name);
+void network_coop_note_detach(int32_t parent_index, int32_t child_index);
+void network_coop_note_object_effect(int32_t effect_definition_index, int32_t object_index, char const *marker_name);
 /* breakable_surfaces.c: a breakable surface (glass) broke, from damage at
 `epicenter`. Each machine's own shots break glass too, but with their own
 random damage, so the host's breaks are the ones everyone keeps. */
 void network_coop_note_surface_broken(short breakable_surface_index, real_point3d const *epicenter);
-void network_coop_note_scenery_animation(long object_index, long animation_graph_index, short animation_index,
+void network_coop_note_scenery_animation(int32_t object_index, int32_t animation_graph_index, short animation_index,
 	short frame_index);
 
 /* player_control.c: whether the skip key should do anything, and the press.
@@ -106,7 +107,7 @@ boolean network_coop_vote_skip(void);
 /* main.c: after a co-op host reverts to its last saved state (to skip a
 cinematic, or because the mission failed); now is the game time before the
 revert */
-void network_coop_reverted(long now);
+void network_coop_reverted(int32_t now);
 /* main.c: the skip vote is over once the skip has reverted */
 void network_coop_skip_done(void);
 /* the vote count to show, if a skippable cinematic is playing */

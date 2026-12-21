@@ -589,11 +589,11 @@ struct transparent_geometry_group
 {
 #ifdef HALO_64BIT
 	byte reserved00[0x54];
-	long single_player_font_index;
+	int32_t single_player_font_index;
 #else
-	unsigned long geometry_flags;
-	long object_index;
-	long source_object_index;
+	uint32_t geometry_flags;
+	int32_t object_index;
+	int32_t source_object_index;
 	struct shader *shader;
 	short shader_permutation_index;
 	short pad12;
@@ -602,19 +602,19 @@ struct transparent_geometry_group
 	real effect_intensity;
 	byte reserved1C[0x20];
 	real_vector2d model_base_map_scale;
-	long dynamic_triangle_buffer_index;
+	int32_t dynamic_triangle_buffer_index;
 	/* a NULL shader marks a widget group: rasterizer_xbox_widgets.c stores
 	 * render_proc here and its two arguments in the next two fields */
 	union
 	{
 		struct triangle_buffer const *triangle_buffer;
 		void (*render_proc)(
-			long object_index,
-			long widget_index);
+			int32_t object_index,
+			int32_t widget_index);
 	};
-	long first_triangle_index;
-	long triangle_count;
-	long dynamic_vertex_buffer_index;
+	int32_t first_triangle_index;
+	int32_t triangle_count;
+	int32_t dynamic_vertex_buffer_index;
 	struct vertex_buffer const *vertex_buffer;
 	struct bitmap_data const *lightmap;
 	void const *node_matrices;
@@ -625,10 +625,10 @@ struct transparent_geometry_group
 	real z_sort;
 	real_point3d centroid;
 	real_plane3d plane;
-	long sorted_index;
+	int32_t sorted_index;
 	short previous_group_presorted_index;
 	short next_group_presorted_index;
-	long active_camouflage_transparent_source_object_index;
+	int32_t active_camouflage_transparent_source_object_index;
 	byte reserved9C;
 	boolean cortana_hack;
 	byte reserved9E[2];
@@ -661,11 +661,11 @@ typedef char transparent_geometry_group_active_camouflage_offset_assert[
 
 struct rasterizer_xbox_transparent_geometry_globals
 {
-	long last_source_object_index;
+	int32_t last_source_object_index;
 	D3DVertexBuffer *texcoord_stream;
 	boolean test_no_more_active_camo;
 	byte reserved09[3];
-	unsigned long transparent_pixel_count;
+	uint32_t transparent_pixel_count;
 };
 #ifndef HALO_64BIT
 
@@ -694,7 +694,7 @@ boolean rasterizer_transparent_geometry_initialize_aux_buffer(
 {
 	byte *vertices = NULL;
 	boolean success;
-	long result = IDirect3DDevice8_CreateVertexBuffer(
+	int32_t result = IDirect3DDevice8_CreateVertexBuffer(
 		global_d3d_device,
 		RASTERIZER_TRANSPARENT_GEOMETRY_TEXCOORD_STREAM_SIZE*(2*sizeof(byte)),
 		RASTERIZER_STATIC_BUFFER_USAGE,
@@ -736,7 +736,7 @@ boolean rasterizer_transparent_geometry_initialize_aux_buffer(
 	if (success && vertices)
 	{
 		char quad_texcoords[8] = { 0, 0, 0, -1, -1, -1, -1, 0 };
-		long quad_index;
+		int32_t quad_index;
 
 		for (quad_index = 0;
 			quad_index < RASTERIZER_TRANSPARENT_GEOMETRY_TEXCOORD_STREAM_SIZE/8;
@@ -780,8 +780,8 @@ void rasterizer_transparent_geometry_groups_end(
 	if (rasterizer_debug_options.transparent_pixel_counter_active &&
 		rasterizer_debug_options.transparent_pixel_counter)
 	{
-		long index = RASTERIZER_TRANSPARENT_GEOMETRY_VISIBILITY_TEST_INDEX;
-		unsigned long pixel_count = NONE;
+		int32_t index = RASTERIZER_TRANSPARENT_GEOMETRY_VISIBILITY_TEST_INDEX;
+		uint32_t pixel_count = NONE;
 		ULONGLONG timestamp;
 		boolean success;
 		HRESULT result;
@@ -830,7 +830,7 @@ void rasterizer_transparent_geometry_groups_end(
 
 		if (global_window_parameters.window_index == main_get_window_count()-1)
 		{
-			long font_index = hud_globals->messaging.single_player_font.index;
+			int32_t font_index = hud_globals->messaging.single_player_font.index;
 
 			if (font_index != NONE)
 			{
@@ -840,7 +840,7 @@ void rasterizer_transparent_geometry_groups_end(
 					global_window_parameters.camera.viewport_bounds.x0;
 				short window_height = global_window_parameters.camera.viewport_bounds.y1 -
 					global_window_parameters.camera.viewport_bounds.y0;
-				long window_area = window_width*window_height;
+				int32_t window_area = window_width*window_height;
 
 				sprintf(
 					string,
@@ -1105,8 +1105,8 @@ boolean rasterizer_transparent_geometry_group_camouflaged(
 
 static boolean active_camouflage_same_view(
 	struct transparent_geometry_group const *group,
-	long source_object_index,
-	unsigned long geometry_flags)
+	int32_t source_object_index,
+	uint32_t geometry_flags)
 {
 	return group->effect_type == _render_model_effect_type_active_camouflage &&
 		group->source_object_index == source_object_index &&
@@ -1194,7 +1194,7 @@ static pixel32 transparent_generic_constant_color0(
 	real_argb_color constant_color0;
 	real_argb_color color_delta;
 	real function_value;
-	long component_index;
+	int32_t component_index;
 
 	match_assert(
 		"c:\\halo\\SOURCE\\rasterizer\\xbox\\rasterizer_xbox_transparent_geometry.c",
@@ -1441,12 +1441,12 @@ void rasterizer_transparent_geometry_group_draw(
 					rasterizer_debug_options.pad3 >=
 						RASTERIZER_TRANSPARENT_GEOMETRY_ALL_GROUPS_INDEX ||
 					rasterizer_debug_options.pad3 < 0;
-				unsigned long seed;
+				uint32_t seed;
 				real_argb_color color;
 				real minimum;
 				real maximum;
 				real scale;
-				long component_index;
+				int32_t component_index;
 
 				match_assert(
 					"c:\\halo\\SOURCE\\rasterizer\\xbox\\rasterizer_xbox_transparent_geometry.c",
@@ -1645,7 +1645,7 @@ void rasterizer_transparent_geometry_group_draw(
 
 			if (group->effect_type == _render_model_effect_type_cortana)
 			{
-				long source_object_index = group->source_object_index;
+				int32_t source_object_index = group->source_object_index;
 
 				if (source_object_index != rasterizer_xbox_transparent_geometry_globals.last_source_object_index &&
 					!dirty)
@@ -1871,7 +1871,7 @@ void rasterizer_transparent_geometry_group_draw(
 								real vsh_constants__inverse[3][4];
 								real vsh_constants__texanim[4][4];
 								short combiner_index;
-								long result;
+								int32_t result;
 
 								/* stage 0 comes from the geometry group, not from the shader */
 								rasterizer_set_texture_bitmap_data(0, group->lightmap);
@@ -2239,7 +2239,7 @@ void rasterizer_transparent_geometry_group_draw(
 							short layer_index;
 							short map_index;
 							short stage_index;
-							long result;
+							int32_t result;
 #ifdef HALO_MACOS_METAL_EXPERIMENTAL
 							if (transparent_draw_native_additive(group, &shader_transparent_generic->generic,
 								shader_permutation_index, dirty))
@@ -2251,7 +2251,7 @@ void rasterizer_transparent_geometry_group_draw(
 								layer_index++)
 							{
 								struct transparent_geometry_group layer_group;
-								long layer_shader_index = TAG_BLOCK_GET_ELEMENT(
+								int32_t layer_shader_index = TAG_BLOCK_GET_ELEMENT(
 									&shader_transparent_generic->generic.extra_layers,
 									layer_index,
 									struct tag_reference)->index;
@@ -2331,7 +2331,7 @@ void rasterizer_transparent_geometry_group_draw(
 										{
 											0, 2, 2, 2
 										};
-										unsigned long map_type_address_mode[NUMBER_OF_SHADER_TRANSPARENT_MAPS] =
+										uint32_t map_type_address_mode[NUMBER_OF_SHADER_TRANSPARENT_MAPS] =
 										{
 											D3DTADDRESS_WRAP,
 											D3DTADDRESS_CLAMP,
@@ -2340,8 +2340,8 @@ void rasterizer_transparent_geometry_group_draw(
 										};
 										short bitmap_type = map_index ? 0 :
 											map_type_bitmap_type[type];
-										unsigned long address_u;
-										unsigned long address_v;
+										uint32_t address_u;
+										uint32_t address_v;
 
 										match_assert(
 											"c:\\halo\\SOURCE\\rasterizer\\xbox\\rasterizer_xbox_transparent_geometry.c",
@@ -2526,7 +2526,7 @@ void rasterizer_transparent_geometry_group_draw(
 								{
 									real vsh_constants__texscale[3][4];
 									short fade_source = shader_transparent_generic->generic.framebuffer_fade_source;
-									unsigned long combiner_constant = 0;
+									uint32_t combiner_constant = 0;
 
 									vsh_constants__texscale[0][0] = 0.0f;
 									vsh_constants__texscale[0][1] = 0.0f;
@@ -2675,7 +2675,7 @@ void rasterizer_transparent_geometry_group_draw(
 							real vsh_constants__texanim[8][4];
 							short layer_index;
 							short map_index;
-							long result;
+							int32_t result;
 
 							/* port: the next layer each time: January never advanced
 							layer_index, so the loop never ended on a chicago shader with
@@ -2686,7 +2686,7 @@ void rasterizer_transparent_geometry_group_draw(
 								layer_index++)
 							{
 								struct transparent_geometry_group layer_group;
-								long layer_shader_index = TAG_BLOCK_GET_ELEMENT(
+								int32_t layer_shader_index = TAG_BLOCK_GET_ELEMENT(
 									&shader_transparent_chicago->chicago.extra_layers,
 									layer_index,
 									struct tag_reference)->index;
@@ -2790,7 +2790,7 @@ void rasterizer_transparent_geometry_group_draw(
 									{
 										0, 2, 2, 2
 									};
-									unsigned long map_type_address_mode[NUMBER_OF_SHADER_TRANSPARENT_MAPS] =
+									uint32_t map_type_address_mode[NUMBER_OF_SHADER_TRANSPARENT_MAPS] =
 									{
 										D3DTADDRESS_WRAP,
 										D3DTADDRESS_CLAMP,
@@ -2799,8 +2799,8 @@ void rasterizer_transparent_geometry_group_draw(
 									};
 									short bitmap_type = map_index ? 0 :
 										map_type_bitmap_type[type];
-									unsigned long address_u;
-									unsigned long address_v;
+									uint32_t address_u;
+									uint32_t address_v;
 
 									match_assert(
 										"c:\\halo\\SOURCE\\rasterizer\\xbox\\rasterizer_xbox_transparent_geometry.c",
@@ -3001,7 +3001,7 @@ void rasterizer_transparent_geometry_group_draw(
 								{
 									real vsh_constants__texscale[3][4];
 									short fade_source = shader_transparent_chicago->chicago.framebuffer_fade_source;
-									unsigned long combiner_constant = 0;
+									uint32_t combiner_constant = 0;
 
 									vsh_constants__texscale[0][0] = 0.0f;
 									vsh_constants__texscale[0][1] = 0.0f;
@@ -3137,7 +3137,7 @@ void rasterizer_transparent_geometry_group_draw(
 										group->shader,
 										_shader_type_transparent_glass);
 							short reflection_type = glass->reflection_type;
-							long result;
+							int32_t result;
 
 							if (reflection_type ==
 								_shader_transparent_glass_reflection_type_dynamic_mirror)
@@ -3592,7 +3592,7 @@ void rasterizer_transparent_geometry_group_draw(
 							pixel32 flash_pixel;
 							pixel32 tint_pixel;
 							real vsh_constants__texscale[3][4];
-							long result;
+							int32_t result;
 
 							if (group->animation && group->animation->values)
 							{
@@ -3932,7 +3932,7 @@ static boolean transparent_model_world_bounds(
 	struct vertex_buffer const *vertices = group->vertex_buffer;
 	real_matrix4x3 const *matrices = group->node_matrices;
 	byte *data = NULL;
-	long i, k, stride;
+	int32_t i, k, stride;
 	boolean valid = TRUE;
 
 	if (!group->shader || !shader_type_is_transparent(group->shader->base.type) ||
@@ -4064,9 +4064,9 @@ static short transparent_plane_model_order(
 }
 
 /* port: native links dispatch a whole chain from either queued member. */
-static short transparent_chain_root(short index, long count)
+static short transparent_chain_root(short index, int32_t count)
 {
-	long steps;
+	int32_t steps;
 	for (steps = 0; steps < count; ++steps)
 	{
 		struct transparent_geometry_group const *group = rasterizer_transparent_geometry_get_group_from_presorted_index(index);
@@ -4089,7 +4089,7 @@ static short transparent_chain_root(short index, long count)
    block immediately after its last required surface, or before its first.
    Stable gaps avoid the old topological sort moving a floor across other
    objects. Conflicting planes or malformed links leave the input untouched. */
-void rasterizer_transparent_geometry_order_models(short *order, long count)
+void rasterizer_transparent_geometry_order_models(short *order, int32_t count)
 {
 	short roots[RASTERIZER_MAXIMUM_TRANSPARENT_GEOMETRY_GROUPS];
 	short units[RASTERIZER_MAXIMUM_TRANSPARENT_GEOMETRY_GROUPS];
@@ -4099,7 +4099,7 @@ void rasterizer_transparent_geometry_order_models(short *order, long count)
 	short result[RASTERIZER_MAXIMUM_TRANSPARENT_GEOMETRY_GROUPS];
 	boolean seen[RASTERIZER_MAXIMUM_TRANSPARENT_GEOMETRY_GROUPS] = {0};
 	boolean unit_seen[RASTERIZER_MAXIMUM_TRANSPARENT_GEOMETRY_GROUPS] = {0};
-	long i, j, gap, phase, unit_count = 0, surface_count = 0, emitted = 0;
+	int32_t i, j, gap, phase, unit_count = 0, surface_count = 0, emitted = 0;
 	boolean changed = FALSE;
 
 	if (count < 2 || count > RASTERIZER_MAXIMUM_TRANSPARENT_GEOMETRY_GROUPS)
@@ -4148,7 +4148,7 @@ void rasterizer_transparent_geometry_order_models(short *order, long count)
 	for (i = 0; i < unit_count; ++i)
 	{
 		short root = units[i], member = root;
-		long steps = 0, k, lower = 0, upper = surface_count;
+		int32_t steps = 0, k, lower = 0, upper = surface_count;
 		real bounds[2][3], part_bounds[2][3];
 		boolean valid = TRUE;
 		if (original_gap[root] == NONE)
@@ -4219,7 +4219,7 @@ void rasterizer_transparent_geometry_order_models(short *order, long count)
 			for (i = 0; i < unit_count; ++i)
 			{
 				short root = units[i], member = root;
-				long direction = original_gap[root] < target_gap[root] ? -1 :
+				int32_t direction = original_gap[root] < target_gap[root] ? -1 :
 					original_gap[root] > target_gap[root] ? 1 : 0;
 				if (target_gap[root] != gap || direction != phase)
 				{

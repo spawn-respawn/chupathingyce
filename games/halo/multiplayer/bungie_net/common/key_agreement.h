@@ -17,7 +17,7 @@ struct transport_endpoint;
 
 /* ---------- prototypes/KEY_AGREEMENT.C */
 
-long is_message_encryption_key_message(
+int32_t is_message_encryption_key_message(
 	word const *msgptr,
 	word message_size,
 	byte *packet_type);

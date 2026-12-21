@@ -50,9 +50,9 @@ static char const *const map_titles[][2] = {
 
 /* ---------- private code */
 
-static long *total_of(struct service_record *record, size_t index)
+static int32_t *total_of(struct service_record *record, size_t index)
 {
-	long *const fields[] = {
+	int32_t *const fields[] = {
 		&record->games, &record->wins, &record->kills, &record->deaths, &record->assists, &record->betrayals,
 		&record->suicides, &record->seconds, &record->best_spree,
 	};
@@ -60,14 +60,14 @@ static long *total_of(struct service_record *record, size_t index)
 	return fields[index];
 }
 
-static long clamp_count(long value)
+static int32_t clamp_count(int32_t value)
 {
 	if (value < 0)
 		return 0;
 	return value > SERVICE_RECORD_MAXIMUM_COUNT ? SERVICE_RECORD_MAXIMUM_COUNT : value;
 }
 
-static long add_count(long total, long value)
+static int32_t add_count(int32_t total, int32_t value)
 {
 	if (value <= 0)
 		return clamp_count(total);
@@ -99,7 +99,7 @@ static void clean_name(char const *name, char *text, int size)
 }
 
 /* a name's count added to a table (a new name taken while there is room) */
-static void add_named(struct service_record_count *table, int *count, int maximum, char const *name, long value)
+static void add_named(struct service_record_count *table, int *count, int maximum, char const *name, int32_t value)
 {
 	char clean[SERVICE_RECORD_NAME_LENGTH];
 	int index;
@@ -154,13 +154,13 @@ static void map_key(char const *map, char *text, int size)
 
 /* a line of the file ("word value", then the name if any) appended to
 text; the length used, -1 once it does not fit */
-static int append_line(char *text, int size, int used, char const *word, long value, char const *name)
+static int append_line(char *text, int size, int used, char const *word, int32_t value, char const *name)
 {
 	int written;
 
 	if (used < 0 || used >= size)
 		return -1;
-	written = snprintf(text + used, (size_t)(size - used), "%s %ld%s%s\n", word, value, name ? " " : "",
+	written = snprintf(text + used, (size_t)(size - used), "%s %d%s%s\n", word, value, name ? " " : "",
 		name ? name : "");
 	if (written < 0 || written >= size - used)
 		return -1;
@@ -233,7 +233,7 @@ int service_record_parse(struct service_record *record, char const *text)
 		char const *end = strchr(line, '\n');
 		size_t length = end ? (size_t)(end - line) : strlen(line);
 		char buffer[128], *word, *name, *number;
-		long value;
+		int32_t value;
 
 		if (length >= sizeof(buffer))
 			length = sizeof(buffer) - 1;
@@ -340,9 +340,9 @@ int service_record_save(char const *path, struct service_record const *record)
 	return rename(temporary, path) == 0;
 }
 
-long service_record_medal_total(struct service_record const *record)
+int32_t service_record_medal_total(struct service_record const *record)
 {
-	long total = 0;
+	int32_t total = 0;
 	int index;
 
 	for (index = 0; index < NUMBER_OF_MEDALS; index++)
@@ -350,7 +350,7 @@ long service_record_medal_total(struct service_record const *record)
 	return total;
 }
 
-int service_record_top_medals(struct service_record const *record, int *medals, long *counts, int maximum)
+int service_record_top_medals(struct service_record const *record, int *medals, int32_t *counts, int maximum)
 {
 	unsigned char used[NUMBER_OF_MEDALS];
 	int found = 0;

@@ -18,9 +18,9 @@ static IDirect3DVolumeTexture8 *plasma_falloff_texture;
 static boolean plasma_falloff_bound;
 static int plasma_falloff_stage;
 static int plasma_falloff_filter;
-static unsigned long plasma_specular_tint = 0x00FFFFFFUL;
+static uint32_t plasma_specular_tint = 0x00FFFFFFUL;
 
-void plasma_specular_begin(long rasterizer_index)
+void plasma_specular_begin(int32_t rasterizer_index)
 {
 	real_rgb_color tint;
 	real peak;
@@ -41,9 +41,9 @@ void plasma_specular_begin(long rasterizer_index)
 	plasma_specular_tint = real_rgb_color_to_pixel32(&tint);
 }
 
-unsigned long plasma_specular_color(unsigned long material)
+uint32_t plasma_specular_color(uint32_t material)
 {
-	unsigned long result = material & 0xFF000000UL;
+	uint32_t result = material & 0xFF000000UL;
 	int shift;
 	if (plasma_specular_tint == 0x00FFFFFFUL)
 		return material;
@@ -63,7 +63,7 @@ static real plasma_falloff_value(real distance_squared)
 static boolean plasma_falloff_create(void)
 {
 	D3DLOCKED_BOX locked;
-	unsigned long *pixels;
+	uint32_t *pixels;
 	int x, y, z;
 	boolean success = FALSE;
 
@@ -77,7 +77,7 @@ static boolean plasma_falloff_create(void)
 				real dx = 2.0f * (x + 0.5f) / PLASMA_FALLOFF_SIZE - 1.0f;
 				real dy = 2.0f * (y + 0.5f) / PLASMA_FALLOFF_SIZE - 1.0f;
 				real dz = 2.0f * (z + 0.5f) / PLASMA_FALLOFF_SIZE - 1.0f;
-				unsigned long value = (unsigned long)(255.0f * plasma_falloff_value(dx*dx + dy*dy + dz*dz) + 0.5f);
+				uint32_t value = (uint32_t)(255.0f * plasma_falloff_value(dx*dx + dy*dy + dz*dz) + 0.5f);
 				pixels[(z * PLASMA_FALLOFF_SIZE + y) * PLASMA_FALLOFF_SIZE + x] = value * 0x01010101UL;
 			}
 	if (D3DDevice_CreateVolumeTexture(PLASMA_FALLOFF_SIZE, PLASMA_FALLOFF_SIZE, PLASMA_FALLOFF_SIZE,
@@ -96,7 +96,7 @@ static boolean plasma_falloff_create(void)
 	return success;
 }
 
-static void plasma_falloff_bind(long rasterizer_index, int stage, int stock_filter)
+static void plasma_falloff_bind(int32_t rasterizer_index, int stage, int stock_filter)
 {
 	D3DBaseTexture *occlusion;
 	if (!plasma_lighting_selected(rasterizer_index))
@@ -111,12 +111,12 @@ static void plasma_falloff_bind(long rasterizer_index, int stage, int stock_filt
 	plasma_falloff_bound = TRUE;
 }
 
-void plasma_falloff_begin(long rasterizer_index)
+void plasma_falloff_begin(int32_t rasterizer_index)
 {
 	plasma_falloff_bind(rasterizer_index, 2, D3DTEXF_POINT);
 }
 
-void plasma_falloff_specular_begin(long rasterizer_index)
+void plasma_falloff_specular_begin(int32_t rasterizer_index)
 {
 	plasma_falloff_bind(rasterizer_index, 1, D3DTEXF_LINEAR);
 }

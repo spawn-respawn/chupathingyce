@@ -30,6 +30,7 @@ def function(source, signature):
 
 
 PRELUDE = r"""
+#include <stdint.h>
 #include <stdio.h>
 #include <string.h>
 #define UI_FONT_MENU 0
@@ -130,7 +131,7 @@ def test_titles_are_cut_between_characters(tmp_path):
         pytest.skip("no C compiler")
     source = BROWSER_SCREEN_C.read_text(encoding="utf-8")
     program = (PRELUDE +
-               function(source, "static long utf8_boundary(\n") +
+               function(source, "static int32_t utf8_boundary(\n") +
                function(source, "static void utf8_whole(\n") +
                function(source, "static float draw_fitted_lines(\n") +
                MAIN)

@@ -128,22 +128,22 @@ struct transparent_geometry_group
 	byte reservedA0[0x100];
 	real projection_matrix[4][4];
 #else
-	unsigned long geometry_flags;
-	long object_index;
-	long source_object_index;
+	uint32_t geometry_flags;
+	int32_t object_index;
+	int32_t source_object_index;
 	struct shader const *shader;
 	short shader_permutation_index;
 	short pad12;
 	short effect_type;
 	byte reserved16[0x26];
 	real_vector2d model_base_map_scale;
-	long dynamic_triangle_buffer_index;
+	int32_t dynamic_triangle_buffer_index;
 	void (*render_proc)(
-		long object_index,
-		long widget_index);
-	long first_triangle_index;
-	long triangle_count;
-	long dynamic_vertex_buffer_index;
+		int32_t object_index,
+		int32_t widget_index);
+	int32_t first_triangle_index;
+	int32_t triangle_count;
+	int32_t dynamic_vertex_buffer_index;
 	struct vertex_buffer const *vertex_buffers;
 	struct bitmap_data const *lightmap;
 	void const *node_matrices;
@@ -154,10 +154,10 @@ struct transparent_geometry_group
 	real z_sort;
 	real_point3d centroid;
 	real_plane3d plane;
-	long sorted_index;
+	int32_t sorted_index;
 	short previous_group_presorted_index;
 	short next_group_presorted_index;
-	long active_camouflage_transparent_source_object_index;
+	int32_t active_camouflage_transparent_source_object_index;
 	byte reserved9C;
 	boolean cortana_hack;
 	byte reserved9E[2];
@@ -198,10 +198,10 @@ void _rasterizer_widget_end(
 	return;
 }
 
-long _rasterizer_widget_get_occlusion_test_result(
-	long occlusion_test_index)
+int32_t _rasterizer_widget_get_occlusion_test_result(
+	int32_t occlusion_test_index)
 {
-	long occlusion_test_result = NONE;
+	int32_t occlusion_test_result = NONE;
 
 	if (rasterizer_debug_options.lens_flare_occlusion_enabled)
 	{
@@ -263,27 +263,27 @@ long _rasterizer_widget_get_occlusion_test_result(
 #ifndef HALO_CONSOLE_WAITED_VISIBILITY_TESTS
 /* port: (rasterizer_widgets.h) the count as the device has it now, a frame
 or more after its test. Never waited for, as the Xbox's was above */
-long rasterizer_widget_port_occlusion_test_count(
-	long index,
-	unsigned long *test)
+int32_t rasterizer_widget_port_occlusion_test_count(
+	int32_t index,
+	uint32_t *test)
 {
 	UINT count = 0;
 	ULONGLONG stamp = 0;
 
 	IDirect3DDevice8_GetVisibilityTestResult(global_d3d_device, index, &count, &stamp);
-	*test = (unsigned long)stamp;
+	*test = (uint32_t)stamp;
 
-	return (long)MIN(count, (UINT)LONG_MAX);
+	return (int32_t)MIN(count, (UINT)LONG_MAX);
 }
 #endif
 
 void _rasterizer_widget_submit(
-	long object_index,
-	long widget_index,
+	int32_t object_index,
+	int32_t widget_index,
 	real_point3d const *centroid,
 	void (*render_proc)(
-		long object_index,
-		long widget_index))
+		int32_t object_index,
+		int32_t widget_index))
 {
 	real_vector3d camera_to_centroid;
 	real_plane3d null_plane;
@@ -591,7 +591,7 @@ void _rasterizer_widget_begin(
 
 boolean _rasterizer_widget_set_texture(
 	short stage_index,
-	long bitmap_group_index,
+	int32_t bitmap_group_index,
 	short sequence_index)
 {
 	boolean success;
@@ -679,7 +679,7 @@ void _rasterizer_widget_draw_sprite2d(
 	real_vector2d const *scale,
 	real_vector2d const *texture_scale,
 	real rotation,
-	unsigned long color)
+	uint32_t color)
 {
 	real cos_theta;
 	real sin_theta;
@@ -687,8 +687,8 @@ void _rasterizer_widget_draw_sprite2d(
 	real axis_y;
 	real scale_x;
 	real scale_y;
-	long texture_u;
-	long texture_v;
+	int32_t texture_u;
+	int32_t texture_v;
 
 	match_assert(
 		"c:\\halo\\SOURCE\\rasterizer\\xbox\\rasterizer_xbox_widgets.c",
@@ -727,8 +727,8 @@ void _rasterizer_widget_draw_sprite2d(
 			scale_x = scale_y = 1.0f;
 		}
 
-		texture_u = texture_scale ? (long)texture_scale->i : 1;
-		texture_v = texture_scale ? (long)texture_scale->j : 1;
+		texture_u = texture_scale ? (int32_t)texture_scale->i : 1;
+		texture_v = texture_scale ? (int32_t)texture_scale->j : 1;
 
 		IDirect3DDevice8_Begin(
 			global_d3d_device,
@@ -788,7 +788,7 @@ void _rasterizer_widget_draw_sprite3d(
 	real radius,
 	real_vector2d const *scale,
 	real rotation,
-	unsigned long color)
+	uint32_t color)
 {
 	real_point3d projected_center;
 	real_vector2d projected_axes;
@@ -919,10 +919,10 @@ void _rasterizer_widget_draw_sprite3d(
 	return;
 }
 
-long _rasterizer_widget_submit_occlusion_test(
+int32_t _rasterizer_widget_submit_occlusion_test(
 	real_point3d const *point,
 	real radius,
-	long index)
+	int32_t index)
 {
 	real_point3d projected_center;
 	real_vector2d projected_axes;
@@ -930,7 +930,7 @@ long _rasterizer_widget_submit_occlusion_test(
 	short y0;
 	short x1;
 	short y1;
-	long pixel_count;
+	int32_t pixel_count;
 	HRESULT result;
 	boolean success = TRUE;
 

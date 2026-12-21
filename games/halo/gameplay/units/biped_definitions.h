@@ -6,6 +6,7 @@ header included in hcex build.
 
 #ifndef __BIPED_DEFINITIONS_H
 #define __BIPED_DEFINITIONS_H
+#include <stdint.h>
 #pragma once
 
 /* ---------- headers */
@@ -53,7 +54,7 @@ enum
 struct _biped_definition
 {
 	real moving_turning_speed;
-	unsigned long flags;
+	uint32_t flags;
 	real stationary_turning_threshold;
 	real turning_unused[4];
 	short function_modes[4];

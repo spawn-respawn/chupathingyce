@@ -16,7 +16,7 @@ static struct sound_definition test_definition;
 static struct sound_pitch_range range;
 static struct sound_permutation permutation;
 static boolean loud_dialog_hack;
-static struct sound_datum *checked_sound(long index) {
+static struct sound_datum *checked_sound(int32_t index) {
  struct sound_datum *sound=datum_get(sound_data,index);
  CHECK(index!=NONE && DATUM_INDEX_TO_ABSOLUTE_INDEX(index)<sound_data->maximum_count && sound->identifier,"live voice");
  return sound;
@@ -48,22 +48,22 @@ static struct sound_datum *checked_sound(long index) {
 static int _sound_cache_sound_request(struct sound_permutation *p,int a,int b,int c) {
  (void)p;(void)a;(void)b;(void)c;return TRUE;
 }
-static boolean track_loop_track_sound(long i,void const *d,struct sound_source *s) {
+static boolean track_loop_track_sound(int32_t i,void const *d,struct sound_source *s) {
  (void)i;(void)d;(void)s;return TRUE;
 }
-static long data_next_index(struct data_array *data,long previous) {
- for(long i=previous==NONE?0:DATUM_INDEX_TO_ABSOLUTE_INDEX(previous)+1;i<data->maximum_count;i++) {
+static int32_t data_next_index(struct data_array *data,int32_t previous) {
+ for(int32_t i=previous==NONE?0:DATUM_INDEX_TO_ABSOLUTE_INDEX(previous)+1;i<data->maximum_count;i++) {
   struct datum_header *header=(void *)(data->data+i*data->size);
-  if(header->identifier) return ((long)(unsigned short)header->identifier<<16)|i;
+  if(header->identifier) return ((int32_t)(unsigned short)header->identifier<<16)|i;
  }
  return NONE;
 }
-static long looping_sound_find(long identifier) { (void)identifier;return loops[0].identifier?0:NONE; }
-static long looping_sound_new(long definition_index,long identifier,struct sound_source const *source) {
+static int32_t looping_sound_find(int32_t identifier) { (void)identifier;return loops[0].identifier?0:NONE; }
+static int32_t looping_sound_new(int32_t definition_index,int32_t identifier,struct sound_source const *source) {
  (void)identifier; memset(&loops[0],0,sizeof(loops[0]));loops[0].identifier=1;
  loops[0].definition_index=definition_index;loops[0].source=*source;return 0;
 }
-static void sound_set_definition_begin(long i,long d) { sound_get(i)->next_definition_index=d; }
+static void sound_set_definition_begin(int32_t i,int32_t d) { sound_get(i)->next_definition_index=d; }
 #include "under_test.inc"
 static void reset(void) {
  sound_data=game_state_data_new("sounds",64,sizeof(struct sound_datum));
@@ -81,10 +81,10 @@ static void reset(void) {
  test_definition.compression=_sound_compression_xbox_adpcm;test_definition.encoding=_sound_encoding_mono;
 }
 static void advance(int hz,int milliseconds) {
- long start=sound_manager_globals.render_time;
+ int32_t start=sound_manager_globals.render_time;
  for(int frame=1;frame<=hz*milliseconds/1000+1;frame++) {
   sound_manager_globals.render_time=start+frame*1000/hz;
-  for(long i=data_next_index(sound_data,NONE);i!=NONE;i=data_next_index(sound_data,i)) {
+  for(int32_t i=data_next_index(sound_data,NONE);i!=NONE;i=data_next_index(sound_data,i)) {
    struct sound_datum *sound=sound_get(i);
    if(sound_calculate_fade(i)==0.f) {
     loops[sound->source_identifier].component_sound_count--;
@@ -96,16 +96,16 @@ static void advance(int hz,int milliseconds) {
  }
 }
 static void refresh(int state) { struct sound_source source={.scale=1.f,.gain=1.f};sound_refresh_looping(0,123,&source,state,FALSE,0.f); }
-static int live(long i) { return ((struct sound_datum *)datum_get(sound_data,i))->identifier!=0; }
+static int live(int32_t i) { return ((struct sound_datum *)datum_get(sound_data,i))->identifier!=0; }
 int main(int argc,char **argv) {
  CHECK(argc==2,"case name");char *split=strchr(argv[1],':');CHECK(split,"frame rate");*split='\0';
  const char *case_name=argv[1];int hz=atoi(split+1);reset();
  CASE("fresh-impulse") {
-  struct sound_source source={.scale=1.f,.gain=1.f};long i=sound_new_impulse(0,&source,0,NULL,NULL,0);
+  struct sound_source source={.scale=1.f,.gain=1.f};int32_t i=sound_new_impulse(0,&source,0,NULL,NULL,0);
   CHECK(i!=NONE && sound_calculate_fade(i)==1.f,"new impulse audible");return 0;
  }
  if(!strcmp(case_name,"four-tracks")) test_loop_definition.tracks.count=4;
- refresh(_looping_sound_refresh_start);long primary=loops[0].tracks[0].primary_sound_index,secondary=NONE;
+ refresh(_looping_sound_refresh_start);int32_t primary=loops[0].tracks[0].primary_sound_index,secondary=NONE;
  CASE("fresh-loop") { CHECK(sound_calculate_fade(primary)==1.f,"new loop audible");return 0; }
  if(!strcmp(case_name,"fade-end") || !strcmp(case_name,"crossfade")) {
   sound_start_fade(!strcmp(case_name,"crossfade")?_sound_fade_mode_crossfade:_sound_fade_mode_linear,.1f,NONE,primary);

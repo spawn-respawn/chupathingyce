@@ -116,7 +116,7 @@ struct structure_environment_vertex
 struct shader_lens_flare_fields_environment
 {
 	struct shader shader;
-	long reserved;
+	int32_t reserved;
 	real lens_flare_spacing;
 	struct tag_reference lens_flare;
 };
@@ -124,14 +124,14 @@ struct shader_lens_flare_fields_environment
 struct shader_lens_flare_fields_transparent
 {
 	struct shader shader;
-	long reserved[3];
+	int32_t reserved[3];
 	real lens_flare_spacing;
 	struct tag_reference lens_flare;
 };
 
 /* ---------- prototypes */
 
-static long compare_temp_markers(
+static int32_t compare_temp_markers(
 	struct temporary_lens_flare_marker const *a,
 	struct temporary_lens_flare_marker const *b);
 
@@ -147,12 +147,12 @@ void structure_lens_flares_place(
 	return;
 }
 
-long cluster_index_from_point(
+int32_t cluster_index_from_point(
 	struct structure_bsp const *structure_bsp,
 	real_point3d const *point)
 {
-	long test_result = bsp3d_test_point(&TAG_BLOCK_GET_ELEMENT(&structure_bsp->collision_bsp, 0, struct collision_bsp)->bsp3d, 0, point);
-	long result = NONE;
+	int32_t test_result = bsp3d_test_point(&TAG_BLOCK_GET_ELEMENT(&structure_bsp->collision_bsp, 0, struct collision_bsp)->bsp3d, 0, point);
+	int32_t result = NONE;
 	
 	if (test_result != NONE)
 	{
@@ -226,9 +226,9 @@ boolean build_structure_lens_flares(
 			real lens_flare_spacing = 0.f;
 			short lens_flare_index = 0;
 			struct connected_geometry geometry;
-			long surface_offset;
-			long coplanar_group_count;
-			long coplanar_group_index;
+			int32_t surface_offset;
+			int32_t coplanar_group_count;
+			int32_t coplanar_group_index;
 
 			if (material->shader.index == NONE)
 				continue;
@@ -269,7 +269,7 @@ boolean build_structure_lens_flares(
 
 			lens_flare_index = 0;
 			{
-				long lens_flare_element_index = 0;
+				int32_t lens_flare_element_index = 0;
 
 				if (structure_bsp->lens_flares.count > 0)
 				{
@@ -440,8 +440,8 @@ boolean build_structure_lens_flares(
 					real_rectangle2d bounds;
 					short hull_index;
 					rectangle2d grid_bounds;
-					long t_count;
-					long t_grid;
+					int32_t t_count;
+					int32_t t_grid;
 
 					for (hull_index = 0; hull_index < hull_count; hull_index++)
 					{
@@ -501,15 +501,15 @@ boolean build_structure_lens_flares(
 						{
 							if (grid_bounds.x0 <= grid_bounds.x1)
 							{
-								long s_grid = grid_bounds.x0;
-								long s_count = (unsigned short)(grid_bounds.x1 - grid_bounds.x0 + 1);
+								int32_t s_grid = grid_bounds.x0;
+								int32_t s_count = (unsigned short)(grid_bounds.x1 - grid_bounds.x0 + 1);
 								real t_distance = (real)t_grid * lens_flare_spacing;
 								do
 								{
 									real_point3d position = origin;
 									real_point2d projected_position;
 									real s_distance = (real)s_grid * lens_flare_spacing;
-									long marker_index;
+									int32_t marker_index;
 									struct structure_lens_flare_marker *marker;
 
 									{
@@ -577,8 +577,8 @@ boolean build_structure_lens_flares(
 		sizeof(*temp_markers) * structure_bsp->lens_flare_markers.count);
 	if (temp_markers)
 	{
-	long marker_index;
-	long marker_write_index = 0;
+	int32_t marker_index;
+	int32_t marker_write_index = 0;
 
 	cluster_index = NONE;
 	{
@@ -702,7 +702,7 @@ boolean build_structure_lens_flares(
 
 /* ---------- private code */
 
-static long compare_temp_markers(
+static int32_t compare_temp_markers(
 	struct temporary_lens_flare_marker const *a,
 	struct temporary_lens_flare_marker const *b)
 {

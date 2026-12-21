@@ -112,9 +112,9 @@ struct game_time_globals_struct
 	short monitor_state;
 	short monitor_counter;
 	short monitor_latency;
-	long local_time;
+	int32_t local_time;
 	short last_local_time_elapsed;
-	long server_time;
+	int32_t server_time;
 	real speed;
 	real leftover_dt;
 };
@@ -138,29 +138,29 @@ static boolean game_time_ticks_waiting = FALSE;
 struct game_time_client_guard_state
 {
 	/* the last frame's ticks due and ticks run */
-	long previous_due;
-	long previous_run;
+	int32_t previous_due;
+	int32_t previous_run;
 	/* on: frames run at most the guard's few, until one is due fewer */
 	boolean engaged;
 	/* ticks left unrun since the host's clock was last taken */
-	long ticks_left;
+	int32_t ticks_left;
 	/* the few at the game's speed (GAME_TIME_CLIENT_GUARD_TICKS at 1, more
 	when faster: 0 until a frame has run) */
-	long limit;
+	int32_t limit;
 	/* this map's line written */
 	boolean logged;
 };
 static struct game_time_client_guard_state game_time_client_guard;
 
 /* port: debug.freeze_at_tick (0: never), read once */
-static long game_time_freeze_tick(
+static int32_t game_time_freeze_tick(
 	void)
 {
-	static long freeze_tick = -1;
+	static int32_t freeze_tick = -1;
 
 	if (freeze_tick < 0)
 	{
-		long config_integer(char const *name);
+		int32_t config_integer(char const *name);
 
 		freeze_tick = config_integer("debug.freeze_at_tick");
 		if (freeze_tick < 0)
@@ -262,7 +262,7 @@ void game_time_end(
 }
 
 void game_time_set_distributed(
-	long time)
+	int32_t time)
 {
 	match_assert("c:\\halo\\SOURCE\\game\\game_time.c", 0, game_time_globals && game_time_globals->initialized);
 
@@ -274,7 +274,7 @@ void game_time_set_distributed(
 	return;
 }
 
-long game_time_get(
+int32_t game_time_get(
 	void)
 {
 	match_assert("c:\\halo\\SOURCE\\game\\game_time.c", 463, game_time_globals && game_time_globals->initialized);
@@ -290,7 +290,7 @@ short game_time_get_elapsed(
 	return game_time_globals->last_local_time_elapsed;
 }
 
-long local_time_get(
+int32_t local_time_get(
 	void)
 {
 	match_assert("c:\\halo\\SOURCE\\game\\game_time.c", 479, game_time_globals && game_time_globals->initialized);
@@ -498,13 +498,13 @@ game speed) is due more ticks a frame at the same frame rate, so the few
 grow with the speed. Five: a client keeps every tick while a tick costs up
 to about 30 ms on the Xbox (five a frame, with the drawing), and a spiral's
 frame of a second becomes about a fifth of one */
-static long game_time_client_guard_cap(
-	long ticks_due,
-	long cap,
+static int32_t game_time_client_guard_cap(
+	int32_t ticks_due,
+	int32_t cap,
 	real speed)
 {
 	struct game_time_client_guard_state *guard = &game_time_client_guard;
-	long limit = (long)ceil(GAME_TIME_CLIENT_GUARD_TICKS * MAX(speed, 1.0f));
+	int32_t limit = (int32_t)ceil(GAME_TIME_CLIENT_GUARD_TICKS * MAX(speed, 1.0f));
 	guard->limit = limit;
 
 	/* (on after two frames running due more than the few, the second more
@@ -516,7 +516,7 @@ static long game_time_client_guard_cap(
 	guard->previous_due = ticks_due;
 	if (guard->engaged && ticks_due > limit && cap > limit)
 	{
-		long left = MIN(ticks_due, cap) - limit;
+		int32_t left = MIN(ticks_due, cap) - limit;
 
 		cap = limit;
 		guard->ticks_left += left;
@@ -526,7 +526,7 @@ static long game_time_client_guard_cap(
 		{
 			guard->logged = TRUE;
 			error(_error_log,
-				"game time: this machine can't keep up with the game (%ld ticks due in a frame); "
+				"game time: this machine can't keep up with the game (%d ticks due in a frame); "
 				"running %d a frame until it can, the host's clock for the rest",
 				ticks_due, (int)limit);
 		}
@@ -539,7 +539,7 @@ static long game_time_client_guard_cap(
 /* port: how many ticks the host's clock may be ahead of a client's before
 the client takes it (network_client_manager.c): a second, or once the
 spiral guard has left ticks unrun, the guard's few */
-long game_time_client_catch_up_ticks(
+int32_t game_time_client_catch_up_ticks(
 	void)
 {
 	if (game_time_client_guard.ticks_left <= 0)
@@ -567,8 +567,8 @@ void game_time_update(
 
 	if (game_time_globals->active)
 	{
-		long connection;
-		long ticks_elapsed;
+		int32_t connection;
+		int32_t ticks_elapsed;
 		real ticks_per_second;
 
 		/* set_speed refuses a NaN or a value past 100; a value already stored
@@ -630,7 +630,7 @@ void game_time_update(
 		calculate_elapsed_ticks:
 			game_time = time_delta_sec + game_time_globals->leftover_dt;
 			ticks_elapsed_real = (real)floor(game_time*ticks_per_second);
-			ticks_elapsed = (long)(ticks_elapsed_real <= (real)SOME_LARGE_NUMBER_OF_TICKS ?
+			ticks_elapsed = (int32_t)(ticks_elapsed_real <= (real)SOME_LARGE_NUMBER_OF_TICKS ?
 				ticks_elapsed_real : (real)SOME_LARGE_NUMBER_OF_TICKS);
 			/* port: a client that has fallen behind runs a few (the guard above;
 			not while its clock waits for the host's first update, which runs no
@@ -657,8 +657,8 @@ void game_time_update(
 
 			if (ticks_elapsed > 0)
 			{
-				long final_local_time;
-				long maximum_possible_server_time;
+				int32_t final_local_time;
+				int32_t maximum_possible_server_time;
 
 				final_local_time = game_time_globals->local_time + ticks_elapsed;
 				switch (game_connection())
@@ -685,9 +685,9 @@ void game_time_update(
 				game_time_ticks_waiting = maximum_possible_server_time <= game_time_globals->server_time;
 				if (maximum_possible_server_time > game_time_globals->server_time)
 				{
-					long final_server_time = MIN(maximum_possible_server_time, final_local_time);
-					long server_updates = final_server_time - game_time_globals->server_time;
-					long update_index;
+					int32_t final_server_time = MIN(maximum_possible_server_time, final_local_time);
+					int32_t server_updates = final_server_time - game_time_globals->server_time;
+					int32_t update_index;
 
 					for (update_index = 0; update_index < server_updates; update_index++)
 					{

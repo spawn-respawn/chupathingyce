@@ -6,6 +6,7 @@ header included in hcex build.
 
 #ifndef __BINK_PLAYBACK_H
 #define __BINK_PLAYBACK_H
+#include <stdint.h>
 #pragma once
 
 /* ---------- constants */
@@ -36,7 +37,7 @@ void bink_playback_initialize(void);
 void bink_playback_stop(void);
 void bink_playback_dispose(void);
 void bink_playback_render(void);
-void bink_playback_start(const char *full_pathname, unsigned long flags);
+void bink_playback_start(const char *full_pathname, uint32_t flags);
 void bink_playback_update(void);
 /* (port: a map copy taking the texture cache's memory from a movie) */
 boolean bink_playback_stop_for_texture_cache(void);

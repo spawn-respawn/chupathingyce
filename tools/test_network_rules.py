@@ -238,7 +238,7 @@ def test_join_paths_know_the_hosts_number():
     newest version word after a silence; the host's own machine sends the
     word of the number it announces"""
     manager = (ROOT / "games/halo/multiplayer/networking/network_client_manager.c").read_text(encoding="utf-8")
-    invite = _function(manager, "long network_game_client_join_invite_host")
+    invite = _function(manager, "int32_t network_game_client_join_invite_host")
     assert "struct network_advertised_game *game = &client->available_games[game_index];" in invite
     assert "network_game_client_initiate_join_game(client, game, &join_parameters, &address)" in invite
     initiate = _function(manager, "boolean network_game_client_initiate_join_game")

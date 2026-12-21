@@ -51,17 +51,17 @@ log_address (a tag for a public one).
 
 /* the platform layer's */
 int config_boolean(char const *name);
-long config_integer(char const *name);
+int32_t config_integer(char const *name);
 int config_chosen(char const *name);
 int browser_dedicated(void);
 void platform_log(char const *format, ...);
 const char *log_address(const unsigned char *bytes, int length, int port, char *text, int size);
 int map_archive_stock_name(const char *name);
 /* network_server_manager.c's */
-boolean network_game_server_map_share_game(char *map_name, long size, unsigned long *version, boolean *in_progress);
-boolean network_game_server_map_share_machine(long machine_index, unsigned long *address);
+boolean network_game_server_map_share_game(char *map_name, int32_t size, uint32_t *version, boolean *in_progress);
+boolean network_game_server_map_share_machine(int32_t machine_index, uint32_t *address);
 /* network_server_message_handler.c's */
-boolean network_distributed_server_send_to_machine_reliably(long machine_index, void *message, word size);
+boolean network_distributed_server_send_to_machine_reliably(int32_t machine_index, void *message, word size);
 
 /* ---------- constants */
 
@@ -108,13 +108,13 @@ enum
 struct host_machine
 {
 	boolean known;
-	unsigned long address;
-	unsigned long last_heard;
+	uint32_t address;
+	uint32_t last_heard;
 	/* a request waiting its turn (or its file's hash) */
 	boolean pending;
 	char pending_level[MAP_SHARE_LEVEL_SIZE];
 	byte pending_wanted;
-	unsigned long last_handled;
+	uint32_t last_handled;
 	boolean handled_once;
 	/* its answer waits for the file's hash */
 	boolean waiting_hash;
@@ -124,55 +124,55 @@ struct host_machine
 	/* answered with the map, and how it goes */
 	boolean answered;
 	boolean finished;
-	unsigned long total;
-	unsigned long had;
-	unsigned long growth_time;
-	unsigned long sources_time;
+	uint32_t total;
+	uint32_t had;
+	uint32_t growth_time;
+	uint32_t sources_time;
 	short tenth;
 	/* the first offer of the map (asking again doesn't move it), and the
 	bytes this host really sent the machine's address since, as of the
 	last growth */
 	boolean offered_once;
-	unsigned long started;
-	unsigned long served;
-	unsigned long served_mark;
+	uint32_t started;
+	uint32_t served;
+	uint32_t served_mark;
 };
 
 struct host_cooldown
 {
-	unsigned long address;
-	unsigned long until;
+	uint32_t address;
+	uint32_t until;
 };
 
 struct host_stream
 {
 	struct transport_endpoint *endpoint;
-	unsigned long address;
+	uint32_t address;
 	word port;
-	unsigned long opened;
-	unsigned long last_received;
-	unsigned long last_sent;
+	uint32_t opened;
+	uint32_t last_received;
+	uint32_t last_sent;
 	boolean said_hello;
 	boolean states_sent;
 	byte file_count;
 	byte hashes[MAXIMUM_FILES][MAP_SHARE_HASH_SIZE];
 	/* hashes asked for: the next to send, NONE for none */
-	long hashes_next;
+	int32_t hashes_next;
 	byte hashes_file;
 	/* pieces asked for, in order (the first one being sent) */
-	unsigned long requests[REQUESTS_PER_STREAM];
+	uint32_t requests[REQUESTS_PER_STREAM];
 	byte request_files[REQUESTS_PER_STREAM];
 	short request_count;
 	/* the first's bytes, read when its turn came, and how far it is sent */
 	byte *piece;
-	unsigned long piece_size;
-	unsigned long piece_sent;
+	uint32_t piece_size;
+	uint32_t piece_sent;
 	boolean piece_loaded;
-	unsigned long bytes_sent;
+	uint32_t bytes_sent;
 	byte input[INPUT_SIZE];
-	long input_used;
+	int32_t input_used;
 	byte output[OUTPUT_SIZE];
-	long output_used;
+	int32_t output_used;
 };
 
 /* ---------- globals */
@@ -183,25 +183,25 @@ static struct
 	struct host_cooldown cooldowns[MACHINES];
 	struct host_stream streams[STREAMS];
 	struct transport_endpoint *listener;
-	unsigned long listen_failed_time;
+	uint32_t listen_failed_time;
 	boolean listen_failure_logged;
 	/* the file served: the current map's, hashed */
 	boolean serving;
-	unsigned long serving_size;
+	uint32_t serving_size;
 	byte serving_hash[MAP_SHARE_HASH_SIZE];
 	char serving_level[MAP_SHARE_LEVEL_SIZE];
 	/* the bucket */
 	double tokens;
-	unsigned long bucket_time;
+	uint32_t bucket_time;
 	short next_stream;
 } host;
 
 /* ---------- private code */
 
-static unsigned long host_now(
+static uint32_t host_now(
 	void)
 {
-	unsigned long now = system_milliseconds();
+	uint32_t now = system_milliseconds();
 
 	return now ? now : 1;
 }
@@ -217,7 +217,7 @@ static boolean host_sharing(
 static double host_upload_rate(
 	void)
 {
-	long kilobytes = config_integer("network.map_share_upload");
+	int32_t kilobytes = config_integer("network.map_share_upload");
 
 	/* (a game hosted from the menus shares the player's own upload with
 	their play: LISTEN_HOST_UPLOAD unless the setting is chosen) */
@@ -229,8 +229,8 @@ static double host_upload_rate(
 
 /* an address (the transport's: IPv4, first byte highest) as the log may show it */
 static char const *host_address_text(
-	unsigned long address,
-	long port,
+	uint32_t address,
+	int32_t port,
 	char *text,
 	int size)
 {
@@ -244,7 +244,7 @@ static char const *host_address_text(
 }
 
 static void host_send(
-	long machine_index,
+	int32_t machine_index,
 	unsigned char type,
 	unsigned char const *body,
 	short body_size)
@@ -275,7 +275,7 @@ static void host_send(
 /* the current map as the wire names it, and its version: FALSE with no game */
 static boolean host_current_map(
 	char *level,
-	unsigned long *version,
+	uint32_t *version,
 	boolean *in_progress)
 {
 	char map_name[0x80];
@@ -289,9 +289,9 @@ static boolean host_current_map(
 /* the file of the current map, when it is one shared: its path */
 static boolean host_current_file(
 	char const *level,
-	unsigned long version,
+	uint32_t version,
 	char *path,
-	long size)
+	int32_t size)
 {
 	char file[MAP_SHARE_LEVEL_SIZE];
 
@@ -301,7 +301,7 @@ static boolean host_current_file(
 }
 
 static void host_offer(
-	long machine_index,
+	int32_t machine_index,
 	char const *level,
 	byte result,
 	boolean in_progress)
@@ -348,33 +348,33 @@ static void host_offer(
 			machine->served_mark = 0;
 		}
 	}
-	platform_log("map sharing: machine %ld asked for %s: %s", machine_index, level,
+	platform_log("map sharing: machine %d asked for %s: %s", machine_index, level,
 		result == MAP_SHARE_OFFER_OK ? "offered" : result == MAP_SHARE_OFFER_SHARING_OFF ? "sharing is off" :
 		"unavailable");
 }
 
 /* ---------- downloads: the time they may take and how many at once */
 
-static unsigned long host_download_limit(
-	unsigned long size)
+static uint32_t host_download_limit(
+	uint32_t size)
 {
 	unsigned long long limit = (unsigned long long)size * 1000 / DOWNLOAD_SLOWEST + DOWNLOAD_SLACK;
 
-	return limit < DOWNLOAD_LONGEST ? (unsigned long)limit : DOWNLOAD_LONGEST;
+	return limit < DOWNLOAD_LONGEST ? (uint32_t)limit : DOWNLOAD_LONGEST;
 }
 
 /* whether an address is waiting out ADDRESS_COOLDOWN */
 static boolean host_cooling(
-	unsigned long address,
-	unsigned long now)
+	uint32_t address,
+	uint32_t now)
 {
-	long index;
+	int32_t index;
 
 	for (index = 0; index < MACHINES; index++)
 	{
 		struct host_cooldown const *cooldown = &host.cooldowns[index];
 
-		if (cooldown->until && cooldown->address == address && (long)(cooldown->until - now) > 0)
+		if (cooldown->until && cooldown->address == address && (int32_t)(cooldown->until - now) > 0)
 			return TRUE;
 	}
 	return FALSE;
@@ -385,10 +385,10 @@ its address the whole map, the address cools down (so a few addresses
 can't keep every slot by leaving and joining again) */
 static void host_machine_left(
 	struct host_machine const *machine,
-	unsigned long now)
+	uint32_t now)
 {
-	long index;
-	long oldest = 0;
+	int32_t index;
+	int32_t oldest = 0;
 
 	if (!machine->answered || !machine->offered_once || machine->served >= machine->total)
 		return;
@@ -396,12 +396,12 @@ static void host_machine_left(
 	{
 		struct host_cooldown *cooldown = &host.cooldowns[index];
 
-		if (!cooldown->until || (long)(cooldown->until - now) <= 0 || cooldown->address == machine->address)
+		if (!cooldown->until || (int32_t)(cooldown->until - now) <= 0 || cooldown->address == machine->address)
 		{
 			oldest = index;
 			break;
 		}
-		if ((long)(cooldown->until - host.cooldowns[oldest].until) < 0)
+		if ((int32_t)(cooldown->until - host.cooldowns[oldest].until) < 0)
 			oldest = index;
 	}
 	host.cooldowns[oldest].address = machine->address;
@@ -414,23 +414,23 @@ static void host_machine_left(
 
 static boolean host_machine_downloading_now(
 	struct host_machine const *machine,
-	unsigned long now)
+	uint32_t now)
 {
 	return machine->known && machine->answered && !machine->finished &&
-		(long)(now - machine->last_heard) < HEARD_WINDOW &&
-		(long)(now - machine->started) < (long)host_download_limit(machine->total) &&
-		(long)(now - machine->growth_time) < GROWTH_WINDOW;
+		(int32_t)(now - machine->last_heard) < HEARD_WINDOW &&
+		(int32_t)(now - machine->started) < (int32_t)host_download_limit(machine->total) &&
+		(int32_t)(now - machine->growth_time) < GROWTH_WINDOW;
 }
 
 /* whether one more machine may start a download: DOWNLOADERS in all,
 DOWNLOADERS_PER_ADDRESS from one address */
 static boolean host_room_for(
-	long machine_index)
+	int32_t machine_index)
 {
-	unsigned long now = host_now();
-	long in_all = 0;
-	long from_address = 0;
-	long index;
+	uint32_t now = host_now();
+	int32_t in_all = 0;
+	int32_t from_address = 0;
+	int32_t index;
 
 	for (index = 0; index < MACHINES; index++)
 	{
@@ -448,11 +448,11 @@ static boolean host_room_for(
 /* bytes sent on a stream from an address: the growth of the downloads of
 the machines at that address, a piece at a time */
 static void host_served(
-	unsigned long address,
-	unsigned long size)
+	uint32_t address,
+	uint32_t size)
 {
-	unsigned long now = host_now();
-	long index;
+	uint32_t now = host_now();
+	int32_t index;
 
 	for (index = 0; index < MACHINES; index++)
 	{
@@ -472,12 +472,12 @@ static void host_served(
 /* a machine's waiting request, in its turn: answered, or left waiting for
 its file's hash */
 static void host_answer(
-	long machine_index)
+	int32_t machine_index)
 {
 	struct host_machine *machine = &host.machines[machine_index];
 	char level[MAP_SHARE_LEVEL_SIZE];
 	char path[256];
-	unsigned long version = 0;
+	uint32_t version = 0;
 	boolean in_progress = FALSE;
 	unsigned char hash[MAP_SHARE_HASH_SIZE];
 	unsigned int size = 0;
@@ -516,7 +516,7 @@ static void host_answer(
 	csstrncpy(host.serving_level, level, sizeof(host.serving_level) - 1);
 	if (!machine->offered_once && (!host_room_for(machine_index) || host_cooling(machine->address, host_now())))
 	{
-		platform_log("map sharing: machine %ld asked, but %s", machine_index,
+		platform_log("map sharing: machine %d asked, but %s", machine_index,
 			host_cooling(machine->address, host_now()) ? "its address had a download end unfinished lately" :
 			"too many machines are downloading (in all or from its address)");
 		host_offer(machine_index, level, MAP_SHARE_OFFER_UNAVAILABLE, in_progress);
@@ -533,7 +533,7 @@ static void host_close_stream(
 
 	if (!stream->endpoint)
 		return;
-	platform_log("map sharing: stream from %s closed (%s; %lu bytes sent)",
+	platform_log("map sharing: stream from %s closed (%s; %u bytes sent)",
 		host_address_text(stream->address, stream->port, text, sizeof(text)), reason, stream->bytes_sent);
 	delete_transport_endpoint(stream->endpoint);
 	if (stream->piece)
@@ -561,11 +561,11 @@ static boolean host_frame(
 	struct host_stream *stream,
 	byte type,
 	void const *body,
-	long size)
+	int32_t size)
 {
 	if (stream->output_used + 5 + size > OUTPUT_SIZE)
 		return FALSE;
-	map_share_put32(stream->output + stream->output_used, (unsigned long)(1 + size));
+	map_share_put32(stream->output + stream->output_used, (uint32_t)(1 + size));
 	stream->output[stream->output_used + 4] = type;
 	if (size)
 		csmemcpy(stream->output + stream->output_used + 5, body, size);
@@ -585,7 +585,7 @@ static boolean host_file_served(
 static void host_refuse(
 	struct host_stream *stream,
 	byte file,
-	unsigned long piece)
+	uint32_t piece)
 {
 	byte body[5];
 
@@ -599,11 +599,11 @@ static boolean host_handle_frame(
 	struct host_stream *stream,
 	byte type,
 	byte const *body,
-	long size)
+	int32_t size)
 {
 	if (!stream->said_hello)
 	{
-		long count;
+		int32_t count;
 
 		if (type != MAP_SHARE_FRAME_HELLO || size < 6 || csmemcmp(body, "MHS1", 4) ||
 			body[4] != MAP_SHARE_HELLO_VERSION)
@@ -630,7 +630,7 @@ static boolean host_handle_frame(
 	case MAP_SHARE_FRAME_REQUEST:
 		if (size == 5)
 		{
-			unsigned long piece = map_share_get32(body + 1);
+			uint32_t piece = map_share_get32(body + 1);
 
 			if (!host_file_served(stream, body[0]) || piece >= map_share_piece_count(host.serving_size) ||
 				stream->request_count >= REQUESTS_PER_STREAM)
@@ -656,12 +656,12 @@ static boolean host_handle_frame(
 /* what a stream has sent: its whole frames handled; FALSE closes it */
 static boolean host_read_stream(
 	struct host_stream *stream,
-	unsigned long now)
+	uint32_t now)
 {
 	for (;;)
 	{
-		long result;
-		long offset = 0;
+		int32_t result;
+		int32_t offset = 0;
 
 		if (stream->input_used < INPUT_SIZE)
 		{
@@ -678,16 +678,16 @@ static boolean host_read_stream(
 			result = 0;
 		while (stream->input_used - offset >= 4)
 		{
-			unsigned long length = map_share_get32(stream->input + offset);
+			uint32_t length = map_share_get32(stream->input + offset);
 
 			if (length == 0 || length > MAP_SHARE_FRAME_MAXIMUM)
 				return FALSE;
-			if ((unsigned long)(stream->input_used - offset - 4) < length)
+			if ((uint32_t)(stream->input_used - offset - 4) < length)
 				break;
 			stream->last_received = now;
-			if (!host_handle_frame(stream, stream->input[offset + 4], stream->input + offset + 5, (long)length - 1))
+			if (!host_handle_frame(stream, stream->input[offset + 4], stream->input + offset + 5, (int32_t)length - 1))
 				return FALSE;
-			offset += 4 + (long)length;
+			offset += 4 + (int32_t)length;
 		}
 		if (offset)
 		{
@@ -719,15 +719,15 @@ static void host_fill_stream(
 	}
 	if (stream->hashes_next != NONE && stream->states_sent && host_file_served(stream, stream->hashes_file))
 	{
-		unsigned long count = map_share_piece_count(host.serving_size);
+		uint32_t count = map_share_piece_count(host.serving_size);
 		byte body[7 + MAP_SHARE_HASHES_PER_FRAME * MAP_SHARE_HASH_SIZE];
 
-		while (stream->hashes_next >= 0 && (unsigned long)stream->hashes_next < count)
+		while (stream->hashes_next >= 0 && (uint32_t)stream->hashes_next < count)
 		{
-			unsigned long first = (unsigned long)stream->hashes_next;
-			unsigned long part = MIN(count - first, (unsigned long)MAP_SHARE_HASHES_PER_FRAME);
+			uint32_t first = (uint32_t)stream->hashes_next;
+			uint32_t part = MIN(count - first, (uint32_t)MAP_SHARE_HASHES_PER_FRAME);
 
-			if (stream->output_used + 5 + 7 + (long)part * MAP_SHARE_HASH_SIZE > OUTPUT_SIZE)
+			if (stream->output_used + 5 + 7 + (int32_t)part * MAP_SHARE_HASH_SIZE > OUTPUT_SIZE)
 				return;
 			body[0] = stream->hashes_file;
 			map_share_put32(body + 1, first);
@@ -737,8 +737,8 @@ static void host_fill_stream(
 				stream->hashes_next = NONE;
 				return;
 			}
-			host_frame(stream, MAP_SHARE_FRAME_HASHES, body, 7 + (long)part * MAP_SHARE_HASH_SIZE);
-			stream->hashes_next = (long)(first + part);
+			host_frame(stream, MAP_SHARE_FRAME_HASHES, body, 7 + (int32_t)part * MAP_SHARE_HASH_SIZE);
+			stream->hashes_next = (int32_t)(first + part);
 		}
 		stream->hashes_next = NONE;
 	}
@@ -746,7 +746,7 @@ static void host_fill_stream(
 
 /* a stream's next block, if it has one to send and room for it: its size
 in tokens, 0 if none */
-static long host_block_ready(
+static int32_t host_block_ready(
 	struct host_stream *stream)
 {
 	if (!stream->endpoint || !stream->request_count || !stream->states_sent ||
@@ -756,8 +756,8 @@ static long host_block_ready(
 	}
 	if (!stream->piece_loaded)
 	{
-		unsigned long piece = stream->requests[0];
-		unsigned long offset = piece * MAP_SHARE_PIECE_SIZE;
+		uint32_t piece = stream->requests[0];
+		uint32_t offset = piece * MAP_SHARE_PIECE_SIZE;
 
 		if (!host_file_served(stream, stream->request_files[0]) || offset >= host.serving_size)
 		{
@@ -769,7 +769,7 @@ static long host_block_ready(
 		}
 		if (!stream->piece)
 			stream->piece = (byte *)debug_malloc(MAP_SHARE_PIECE_SIZE, FALSE, __FILE__, __LINE__);
-		stream->piece_size = MIN(host.serving_size - offset, (unsigned long)MAP_SHARE_PIECE_SIZE);
+		stream->piece_size = MIN(host.serving_size - offset, (uint32_t)MAP_SHARE_PIECE_SIZE);
 		if (!stream->piece || !map_share_catalog_read(offset, stream->piece, stream->piece_size))
 		{
 			host_refuse(stream, stream->request_files[0], piece);
@@ -781,25 +781,25 @@ static long host_block_ready(
 		stream->piece_sent = 0;
 		stream->piece_loaded = TRUE;
 	}
-	return (long)MIN(stream->piece_size - stream->piece_sent, (unsigned long)MAP_SHARE_BLOCK_SIZE);
+	return (int32_t)MIN(stream->piece_size - stream->piece_sent, (uint32_t)MAP_SHARE_BLOCK_SIZE);
 }
 
 static void host_send_block(
 	struct host_stream *stream)
 {
-	long size = (long)MIN(stream->piece_size - stream->piece_sent, (unsigned long)MAP_SHARE_BLOCK_SIZE);
+	int32_t size = (int32_t)MIN(stream->piece_size - stream->piece_sent, (uint32_t)MAP_SHARE_BLOCK_SIZE);
 	byte *frame = stream->output + stream->output_used;
 
-	map_share_put32(frame, (unsigned long)(1 + 9 + size));
+	map_share_put32(frame, (uint32_t)(1 + 9 + size));
 	frame[4] = MAP_SHARE_FRAME_BLOCK;
 	frame[5] = stream->request_files[0];
 	map_share_put32(frame + 6, stream->requests[0]);
 	map_share_put32(frame + 10, stream->piece_sent);
 	csmemcpy(frame + 14, stream->piece + stream->piece_sent, size);
 	stream->output_used += 14 + size;
-	stream->piece_sent += (unsigned long)size;
-	stream->bytes_sent += (unsigned long)size;
-	host_served(stream->address, (unsigned long)size);
+	stream->piece_sent += (uint32_t)size;
+	stream->bytes_sent += (uint32_t)size;
+	host_served(stream->address, (uint32_t)size);
 	if (stream->piece_sent >= stream->piece_size)
 	{
 		stream->piece_loaded = FALSE;
@@ -812,13 +812,13 @@ static void host_send_block(
 /* what a stream's output holds, written as far as it goes: FALSE closes it */
 static boolean host_write_stream(
 	struct host_stream *stream,
-	unsigned long now)
+	uint32_t now)
 {
-	if (!stream->output_used && stream->said_hello && (long)(now - stream->last_sent) >= KEEP_ALIVE_INTERVAL)
+	if (!stream->output_used && stream->said_hello && (int32_t)(now - stream->last_sent) >= KEEP_ALIVE_INTERVAL)
 		host_frame(stream, MAP_SHARE_FRAME_KEEP_ALIVE, NULL, 0);
 	while (stream->output_used)
 	{
-		long written = write_endpoint(stream->endpoint, stream->output, stream->output_used);
+		int32_t written = write_endpoint(stream->endpoint, stream->output, stream->output_used);
 
 		if (written == _transport_result_operation_would_block)
 			return TRUE;
@@ -833,13 +833,13 @@ static boolean host_write_stream(
 
 /* whether an address is one of the game's machines' */
 static boolean host_address_in_game(
-	unsigned long address)
+	uint32_t address)
 {
-	long machine_index;
+	int32_t machine_index;
 
 	for (machine_index = 0; machine_index < MACHINES; machine_index++)
 	{
-		unsigned long machine_address;
+		uint32_t machine_address;
 
 		if (network_game_server_map_share_machine(machine_index, &machine_address) && machine_address == address)
 			return TRUE;
@@ -848,7 +848,7 @@ static boolean host_address_in_game(
 }
 
 static void host_accept(
-	unsigned long now)
+	uint32_t now)
 {
 	while (host.listener && endpoint_readable(host.listener, 0))
 	{
@@ -886,7 +886,7 @@ static void host_accept(
 			if (!other->said_hello)
 			{
 				without_hello++;
-				if (oldest == NONE || (long)(other->opened - host.streams[oldest].opened) < 0)
+				if (oldest == NONE || (int32_t)(other->opened - host.streams[oldest].opened) < 0)
 					oldest = index;
 			}
 		}
@@ -918,11 +918,11 @@ static void host_accept(
 }
 
 static void host_listen(
-	unsigned long now)
+	uint32_t now)
 {
 	struct transport_address address = { { { 0 } } };
 
-	if (host.listener || (host.listen_failed_time && (long)(now - host.listen_failed_time) < LISTEN_RETRY))
+	if (host.listener || (host.listen_failed_time && (int32_t)(now - host.listen_failed_time) < LISTEN_RETRY))
 		return;
 	host.listener = create_transport_endpoint(MAP_SHARE_ENDPOINT_TCP);
 	address.address_length = IPV4_ADDRESS_LENGTH;
@@ -954,18 +954,18 @@ static void host_listen(
 /* the machines: forgotten when their slots empty or change hands; waiting
 requests answered in their turn; the sources list again every 10 seconds */
 static void host_update_machines(
-	unsigned long now)
+	uint32_t now)
 {
-	long machine_index;
+	int32_t machine_index;
 	boolean in_progress = FALSE;
 	char level[MAP_SHARE_LEVEL_SIZE];
-	unsigned long version = 0;
+	uint32_t version = 0;
 
 	host_current_map(level, &version, &in_progress);
 	for (machine_index = 0; machine_index < MACHINES; machine_index++)
 	{
 		struct host_machine *machine = &host.machines[machine_index];
-		unsigned long address;
+		uint32_t address;
 
 		if (!machine->known)
 			continue;
@@ -976,7 +976,7 @@ static void host_update_machines(
 			continue;
 		}
 		if (machine->pending &&
-			(machine->waiting_hash || !machine->handled_once || (long)(now - machine->last_handled) >= REQUEST_INTERVAL))
+			(machine->waiting_hash || !machine->handled_once || (int32_t)(now - machine->last_handled) >= REQUEST_INTERVAL))
 		{
 			if (!machine->waiting_hash)
 			{
@@ -985,7 +985,7 @@ static void host_update_machines(
 			}
 			host_answer(machine_index);
 		}
-		if (map_share_host_downloading(machine_index) && (long)(now - machine->sources_time) >= SOURCES_INTERVAL)
+		if (map_share_host_downloading(machine_index) && (int32_t)(now - machine->sources_time) >= SOURCES_INTERVAL)
 		{
 			unsigned char sources[MAP_SHARE_SOURCES_SIZE];
 
@@ -1005,10 +1005,10 @@ static void host_update_machines(
 void map_share_update(
 	void)
 {
-	unsigned long now;
+	uint32_t now;
 	char level[MAP_SHARE_LEVEL_SIZE];
 	char file[MAP_SHARE_LEVEL_SIZE];
-	unsigned long version = 0;
+	uint32_t version = 0;
 	boolean in_progress = FALSE;
 	double rate;
 	short index;
@@ -1043,9 +1043,9 @@ void map_share_update(
 			continue;
 		if (!host_read_stream(stream, now))
 			host_close_stream(stream, "closed");
-		else if (!stream->said_hello && (long)(now - stream->opened) > HELLO_TIMEOUT)
+		else if (!stream->said_hello && (int32_t)(now - stream->opened) > HELLO_TIMEOUT)
 			host_close_stream(stream, "no hello");
-		else if ((long)(now - stream->last_received) > SILENCE_TIMEOUT)
+		else if ((int32_t)(now - stream->last_received) > SILENCE_TIMEOUT)
 			host_close_stream(stream, "silent");
 		else
 			host_fill_stream(stream);
@@ -1065,7 +1065,7 @@ void map_share_update(
 		for (index = 0; index < STREAMS; index++)
 		{
 			struct host_stream *stream = &host.streams[(host.next_stream + index) % STREAMS];
-			long size = host_block_ready(stream);
+			int32_t size = host_block_ready(stream);
 
 			if (!size)
 				continue;
@@ -1090,15 +1090,15 @@ void map_share_update(
 }
 
 boolean map_share_host_message(
-	long machine_index,
+	int32_t machine_index,
 	void const *message,
-	long size)
+	int32_t size)
 {
 	unsigned char type;
 	unsigned char const *body;
-	long body_size;
+	int32_t body_size;
 	struct host_machine *machine;
-	unsigned long address;
+	uint32_t address;
 	unsigned char narrow[MAP_SHARE_RECEIVE_LIMIT];
 	int narrow_size;
 	boolean short_form;
@@ -1137,8 +1137,8 @@ boolean map_share_host_message(
 		break;
 	case MAP_SHARE_MESSAGE_PROGRESS:
 	{
-		unsigned long had;
-		unsigned long now = host_now();
+		uint32_t had;
+		uint32_t now = host_now();
 		short tenth;
 
 		if (body_size != MAP_SHARE_PROGRESS_SIZE || !machine->answered || machine->finished)
@@ -1151,16 +1151,16 @@ boolean map_share_host_message(
 		with the bytes this host really sends it, host_served) */
 		if (had > machine->had)
 			machine->had = had;
-		tenth = (short)(machine->total ? (unsigned long)((unsigned long long)had * 10 / machine->total) : 0);
+		tenth = (short)(machine->total ? (uint32_t)((unsigned long long)had * 10 / machine->total) : 0);
 		if (body[0] == MAP_SHARE_PROGRESS_DOWNLOADING && tenth > machine->tenth)
 		{
 			machine->tenth = tenth;
-			platform_log("map sharing: machine %ld downloading, %d%%", machine_index, tenth * 10);
+			platform_log("map sharing: machine %d downloading, %d%%", machine_index, tenth * 10);
 		}
 		if (body[0] == MAP_SHARE_PROGRESS_DONE || body[0] == MAP_SHARE_PROGRESS_FAILED)
 		{
 			machine->finished = TRUE;
-			platform_log("map sharing: machine %ld %s", machine_index,
+			platform_log("map sharing: machine %d %s", machine_index,
 				body[0] == MAP_SHARE_PROGRESS_DONE ? "downloaded the map" : "failed to download the map");
 		}
 		break;
@@ -1172,23 +1172,23 @@ boolean map_share_host_message(
 }
 
 boolean map_share_host_downloading(
-	long machine_index)
+	int32_t machine_index)
 {
 	struct host_machine const *machine;
-	unsigned long now = host_now();
+	uint32_t now = host_now();
 
 	if (machine_index < 0 || machine_index >= MACHINES)
 		return FALSE;
 	machine = &host.machines[machine_index];
 	if (!machine->known || machine->finished || !(machine->answered || machine->pending))
 		return FALSE;
-	if ((long)(now - machine->last_heard) >= HEARD_WINDOW)
+	if ((int32_t)(now - machine->last_heard) >= HEARD_WINDOW)
 		return FALSE;
 	if (!machine->answered)
 		return TRUE;
-	if ((long)(now - machine->started) >= (long)host_download_limit(machine->total))
+	if ((int32_t)(now - machine->started) >= (int32_t)host_download_limit(machine->total))
 		return FALSE;
-	return (long)(now - machine->growth_time) < GROWTH_WINDOW;
+	return (int32_t)(now - machine->growth_time) < GROWTH_WINDOW;
 }
 
 #endif /* HALO_GAME_BROWSER */

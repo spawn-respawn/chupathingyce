@@ -43,13 +43,13 @@ SPDX-License-Identifier: MIT
 const char *platform_data_root(void);
 void platform_log(const char *format, ...);
 int config_boolean(const char *name);
-long config_integer(const char *name);
+int32_t config_integer(const char *name);
 const char *config_string(const char *name);
 
 static char pipe_folder[STEAM_BRIDGE_PATH_SIZE];
 static int pipe_ready;
 
-unsigned long system_milliseconds(void);
+uint32_t system_milliseconds(void);
 
 /* ---------- debug.steam_link_fake: Steam's link and downloads played out
 without Steam, for the Workshop's screenshot runs (never in a release
@@ -62,13 +62,13 @@ A fake GET counts up for eight seconds; an ok one moves
 static struct
 {
 	int checked, on, linked;
-	unsigned long link_started;
+	uint32_t link_started;
 	char link_outcome[16], get_outcome[16];
 	int count;
 	struct
 	{
 		unsigned long long id;
-		unsigned long started;
+		uint32_t started;
 		int state, done;
 	} items[8];
 } fake;
@@ -111,7 +111,7 @@ static int fake_on(void)
 
 static int fake_link_poll(char *qr_text, int size, char *error, int error_size)
 {
-	unsigned long elapsed = system_milliseconds() - fake.link_started;
+	uint32_t elapsed = system_milliseconds() - fake.link_started;
 
 	if (error && error_size > 0)
 		error[0] = 0;
@@ -184,7 +184,7 @@ static int fake_progress(unsigned long long id, int *state, unsigned long long *
 	const char **error)
 {
 	int index = fake_find(id);
-	unsigned long elapsed;
+	uint32_t elapsed;
 	const char *outcome = fake.get_outcome;
 
 	*error = "";

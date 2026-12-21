@@ -151,7 +151,7 @@ DELTA counts what waits ("DELTA 2": invites and requests).
 #include <time.h>
 
 int config_boolean(char const *name);
-long config_integer(char const *name);
+int32_t config_integer(char const *name);
 int config_menus_retired_pending(void);
 void config_menus_retired_seen(void);
 char const *config_string(char const *name);
@@ -173,7 +173,7 @@ int p2p_hosting_invite(char *text, int size);
 int p2p_joined_invite(char *text, int size);
 int p2p_join_invite(char const *text);
 /* menu_tags.c's: the pause menu's DELTA text (NONE: none in this map) */
-long pc_menu_pause_guide_label(void);
+int32_t pc_menu_pause_guide_label(void);
 /* ui_widget.c's: the game paused as a menu pauses it */
 void ui_widgets_port_pause_game(boolean pause);
 /* the platform layer's clipboard (sdl_platform.c) */
@@ -544,8 +544,8 @@ static struct
 	struct guide_scroll_bar settings_bar;
 	unsigned int held;
 	unsigned int repeat_held;
-	unsigned long repeat_time;
-	unsigned long opened_time;
+	uint32_t repeat_time;
+	uint32_t opened_time;
 	/* it paused the game (a game on this machine alone) */
 	boolean paused_game;
 
@@ -587,7 +587,7 @@ static struct
 	/* the toast, and when it came */
 	char toast_title[96];
 	char toast_line[96];
-	unsigned long toast_time;
+	uint32_t toast_time;
 	boolean toast_shown;
 	/* (a toast for something the player just did, as a screenshot: shown
 	in a game too) */
@@ -599,7 +599,7 @@ static struct
 	boolean debug_open_done;
 	/* debug.delta_test: the next step, and when the last one ran */
 	short debug_step;
-	unsigned long debug_step_time;
+	uint32_t debug_step_time;
 	boolean debug_row_done;
 	/* debug.party_test's next step (its steps one after another) */
 	short debug_party_step;
@@ -617,7 +617,7 @@ static struct
 	int friends_serial;
 	int friends_status;
 	boolean friends_loaded;
-	unsigned long where_time;
+	uint32_t where_time;
 	/* the items, the offline friends shown, the chosen item (by what it
 	is, kept as the list changes) */
 	struct friend_item items[MAXIMUM_FRIEND_ITEMS];
@@ -648,7 +648,7 @@ static struct
 	int clan_invites_known[DELTA_PROFILE_CLAN_INVITES];
 	int clan_invites_known_count;
 	boolean clan_invites_read;
-	unsigned long message_time;
+	uint32_t message_time;
 	/* the invites dismissed (by ID) */
 	char dismissed[SOCIAL_MAXIMUM_INVITES][SOCIAL_INVITE_ID_SIZE];
 	short dismissed_next;
@@ -663,7 +663,7 @@ static struct
 	boolean party_acting;
 	int party_result_seen;
 	char party_message[96];
-	unsigned long party_message_time;
+	uint32_t party_message_time;
 	short party_armed;
 	short party_member;
 	/* that member's ID, to find them again as the party changes */
@@ -688,7 +688,7 @@ static struct
 	the last go acted on. Or a party's link opened (follow_party: its code),
 	asked about the same way with no countdown */
 	boolean follow_active;
-	unsigned long follow_time;
+	uint32_t follow_time;
 	char follow_link[SOCIAL_PARTY_LINK_SIZE];
 	char follow_line[96];
 	long long follow_seen;
@@ -700,7 +700,7 @@ static struct
 	int clan_state;
 	int clan_serial;
 	boolean clan_loaded;
-	unsigned long clan_time;
+	uint32_t clan_time;
 	struct friend_item clan_items[MAXIMUM_CLAN_ITEMS];
 	short clan_count;
 	short clan_chosen_kind;
@@ -718,7 +718,7 @@ asked for, and what it came to */
 	struct browser_connect connect;
 	/* when its question first showed: A only after CONFIRM_SETTLE, so a
 	press meant for something else doesn't answer it */
-	unsigned long confirm_shown;
+	uint32_t confirm_shown;
 
 	/* the About screen in the panel (from SETTINGS' ABOUT: B goes back
 	there; from the menus' ABOUT: B closes it) */
@@ -957,8 +957,8 @@ static boolean can_add_friend(char const *handle)
 network game, the Guide open or not) */
 static void recent_notice(void)
 {
-	static unsigned long last;
-	unsigned long now = system_milliseconds();
+	static uint32_t last;
+	uint32_t now = system_milliseconds();
 	struct data_iterator iterator;
 	struct player_datum *player;
 	struct discord_activity_game game;
@@ -1003,7 +1003,7 @@ static void players_update(void)
 	data_iterator_new(&iterator, player_data);
 	while ((player = (struct player_datum *)data_iterator_next(&iterator)) != NULL && count < SOCIAL_MAXIMUM_ROWS)
 	{
-		long absolute = DATUM_INDEX_TO_ABSOLUTE_INDEX(iterator.datum_index);
+		int32_t absolute = DATUM_INDEX_TO_ABSOLUTE_INDEX(iterator.datum_index);
 		struct social_row row;
 		wchar_t shown[48];
 		char handle[SOCIAL_HANDLE_SIZE], display[SOCIAL_TAG_SIZE];
@@ -2311,7 +2311,7 @@ static void debug_sample_party(struct social_party *party)
 state read, its toasts; an action's answer */
 static void friends_update(void)
 {
-	unsigned long now = system_milliseconds();
+	uint32_t now = system_milliseconds();
 	int serial = guide.friends_serial;
 	struct browser_social_result result;
 
@@ -3662,8 +3662,8 @@ static void hint_update(boolean menu_open)
 	/* (once a visit to the main menu, after it has been up a moment with no
 	video over it: the intro's and the attract's are no new visit) */
 	static boolean noted;
-	static unsigned long since;
-	unsigned long now = system_milliseconds();
+	static uint32_t since;
+	uint32_t now = system_milliseconds();
 	int shown;
 
 	if (!menu_open || !main_menu_is_active())
@@ -3725,8 +3725,8 @@ static void toasts_next(void)
 static void clan_update(void)
 {
 	struct browser_profile_status status;
-	unsigned long now = system_milliseconds();
-	unsigned long interval = guide.open || guide.clan_acting ? CLAN_LOOK_INTERVAL : CLAN_LOOK_CLOSED;
+	uint32_t now = system_milliseconds();
+	uint32_t interval = guide.open || guide.clan_acting ? CLAN_LOOK_INTERVAL : CLAN_LOOK_CLOSED;
 
 	if (guide.clan_time && now - guide.clan_time < interval)
 		return;
@@ -3943,7 +3943,7 @@ static unsigned int presses(void)
 	unsigned int held = platform_guide_held();
 	unsigned int pressed = held & ~guide.held;
 	unsigned int directions = held & (GUIDE_INPUT_UP | GUIDE_INPUT_DOWN | GUIDE_INPUT_LEFT | GUIDE_INPUT_RIGHT);
-	unsigned long now = system_milliseconds();
+	uint32_t now = system_milliseconds();
 
 	if (directions && directions == guide.repeat_held)
 	{
@@ -3991,7 +3991,7 @@ static void dot_draw(float x, float y, int state)
 the overlay's own noise) */
 static void plasma_look(void)
 {
-	long tag;
+	int32_t tag;
 
 	if (guide.plasma_tries >= PLASMA_TRIES || (!main_menu_is_active() && !game_map_loaded()))
 		return;
@@ -4035,9 +4035,9 @@ BATTERY_INTERVAL, not every frame. Its percent and a small battery,
 left of right */
 static void render_battery(float right, float y)
 {
-	static unsigned long asked;
+	static uint32_t asked;
 	static int state, percent;
-	unsigned long now = system_milliseconds();
+	uint32_t now = system_milliseconds();
 	char text[32];
 	float width = 15, height = 7, x;
 	unsigned int color = COLOR_LABEL;
@@ -4412,7 +4412,7 @@ static void render_friend_detail(struct friend_item const *item)
 invite of this player's waits for them (NULL: none) */
 static char const *friend_mark(char const *handle)
 {
-	unsigned long now = system_milliseconds();
+	uint32_t now = system_milliseconds();
 
 	return party_has_handle(handle) ? "IN PARTY" :
 		social_sent_has(&guide.sent, handle, SOCIAL_SENT_PARTY, now) ||
@@ -5185,8 +5185,8 @@ static void render_follow(void)
 {
 	struct ui_style_prompt prompts[2];
 	float starts[2], ends[2], width = 300, height = 56, left = 320 - width * 0.5f, top = TOAST_GAME_Y - 22;
-	unsigned long age = system_milliseconds() - guide.follow_time;
-	long seconds = (long)((SOCIAL_FOLLOW_TIME - (age < SOCIAL_FOLLOW_TIME ? age : SOCIAL_FOLLOW_TIME) + 999) / 1000);
+	uint32_t age = system_milliseconds() - guide.follow_time;
+	int32_t seconds = (int32_t)((SOCIAL_FOLLOW_TIME - (age < SOCIAL_FOLLOW_TIME ? age : SOCIAL_FOLLOW_TIME) + 999) / 1000);
 	char line[48];
 	short index;
 
@@ -5198,7 +5198,7 @@ static void render_follow(void)
 	if (guide.follow_party[0])
 		social_copy_text(line, sizeof(line), "Only join parties from people you know");
 	else
-		snprintf(line, sizeof(line), follow_timeout_joins() ? "Joining in %ld" : "Staying in %ld", seconds);
+		snprintf(line, sizeof(line), follow_timeout_joins() ? "Joining in %d" : "Staying in %d", seconds);
 	ui_style_text(UI_TEXT_STATUS, left + 12, top + 22, UI_ALIGN_LEFT, line);
 	prompts[0].button = UI_BUTTON_A;
 	prompts[0].key = "ENTER";
@@ -5550,7 +5550,7 @@ static boolean toast_visible(void)
 
 static void render_toast(void)
 {
-	unsigned long age = system_milliseconds() - guide.toast_time;
+	uint32_t age = system_milliseconds() - guide.toast_time;
 	float x = in_game() ? TOAST_GAME_X : TOAST_MENU_X, y = in_game() ? TOAST_GAME_Y : TOAST_MENU_Y;
 	float share, text_right = x + TOAST_WIDTH - 10;
 
@@ -5663,14 +5663,14 @@ static void voice_meter(float x, float y, float level, unsigned int color)
 static void render_voice_indicator(void)
 {
 	static int last_channel;
-	static unsigned long switched_time;
+	static uint32_t switched_time;
 	struct network_game *game = network_game_get_game();
-	unsigned long now = system_milliseconds();
+	uint32_t now = system_milliseconds();
 	int channel = voice_game_channel();
 	boolean talking = voice_game_talking();
 	float y = VOICE_TOP;
 	short names = 0;
-	long index;
+	int32_t index;
 
 	if (voice_mode() == _voice_mode_off || !game || !delta_peer_game_role())
 		return;
@@ -5705,7 +5705,7 @@ static void render_voice_indicator(void)
 	{
 		struct network_player *player = &game->players[index];
 		short machine = player->machine_index;
-		long other;
+		int32_t other;
 		boolean first = TRUE;
 		char name[48];
 
@@ -5876,11 +5876,11 @@ static void capture_update(void)
 }
 #endif
 
-wchar_t const *guide_pause_label(long string_list_tag)
+wchar_t const *guide_pause_label(int32_t string_list_tag)
 {
 	static wchar_t label[16];
 	char text[16];
-	long tag = pc_menu_pause_guide_label();
+	int32_t tag = pc_menu_pause_guide_label();
 	short waiting, index;
 
 	if (tag == NONE || string_list_tag != tag || (waiting = (short)(friends_waiting() + clan_invites_waiting())) <= 0)
@@ -6062,7 +6062,7 @@ static void debug_steps(void)
 		"up", "down", "left", "right", "a", "b", "x", "y", "lb", "rb", "start", "back", "lt", "rt",
 	};
 	char const *steps = config_string("debug.delta_test");
-	unsigned long now = system_milliseconds();
+	uint32_t now = system_milliseconds();
 	short step = 0, index;
 
 	/* (the first a few seconds after it opened: the site's answers in) */

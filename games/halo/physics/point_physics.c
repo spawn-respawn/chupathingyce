@@ -61,8 +61,8 @@ real point_physics_definition_get_mass(
 	return definition->runtime_mass_over_radius_cubed * radius * radius * radius;
 }
 
-unsigned long point_physics_update(
-	unsigned long flags,
+uint32_t point_physics_update(
+	uint32_t flags,
 	struct point_physics_definition const *definition,
 	struct location *location,
 	short force_weather_palette_index,
@@ -74,7 +74,7 @@ unsigned long point_physics_update(
 	real radius,
 	real dt)
 {
-	unsigned long result = 0;
+	uint32_t result = 0;
 
 	match_assert_valid_real_point3d("c:\\halo\\SOURCE\\physics\\point_physics.c", 185, position);
 	match_assert_valid_real_vector3d("c:\\halo\\SOURCE\\physics\\point_physics.c", 186, translational_velocity);
@@ -109,8 +109,8 @@ unsigned long point_physics_update(
 		real dt_over_mass;
 		real offset;
 		real t;
-		unsigned long collision_flags;
-		long wind_flags;
+		uint32_t collision_flags;
+		int32_t wind_flags;
 		boolean underwater;
 		short i;
 
@@ -297,7 +297,7 @@ antenna whose tag names none) zeros: what tag_get gave for NONE, the empty
 tag's data, without zeroing its 64 KB on every call, which a particle's
 update and its creation each made. Any other index as before */
 struct point_physics_definition *point_physics_definition_get_or_zero(
-	long index)
+	int32_t index)
 {
 	static struct point_physics_definition none;
 

@@ -85,9 +85,9 @@ void byte_swap_message_header(
 }
 
 void *create_message(
-	long type,
+	int32_t type,
 	void const *data,
-	unsigned long data_size,
+	uint32_t data_size,
 	void *buffer,
 	word buffer_size)
 {

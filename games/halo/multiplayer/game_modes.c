@@ -98,7 +98,7 @@ void game_mode_options_default(
 	network_rules_extended_options_default(options);
 }
 
-long game_mode_active(
+int32_t game_mode_active(
 	void)
 {
 	int hardcore;
@@ -112,7 +112,7 @@ boolean game_mode_hardcore(
 	return (needed_now() & NETWORK_RULES_MODES_HARDCORE) != 0;
 }
 
-unsigned long game_mode_needed(
+uint32_t game_mode_needed(
 	struct game_variant const *variant,
 	byte const *options)
 {
@@ -128,7 +128,7 @@ unsigned long game_mode_needed(
 	return network_rules_modes_needed(sanitized, variant->game_engine_index, variant->universal_variant.teams != 0);
 }
 
-long game_mode_kind(
+int32_t game_mode_kind(
 	struct game_variant const *variant,
 	byte const *options)
 {
@@ -175,8 +175,8 @@ boolean game_mode_no_aim_assist(
 }
 
 void game_mode_player_killed(
-	long killing_player_index,
-	long dead_player_index,
+	int32_t killing_player_index,
+	int32_t dead_player_index,
 	boolean friendly_fire)
 {
 	struct player_datum *killer;
@@ -216,17 +216,17 @@ static struct game_mode_builtin const game_mode_builtins[NUMBER_OF_GAME_MODE_BUI
 };
 
 struct game_mode_builtin const *game_mode_builtin(
-	long index)
+	int32_t index)
 {
 	if (index < 0 || index >= NUMBER_OF_GAME_MODE_BUILTINS)
 		return NULL;
 	return &game_mode_builtins[index];
 }
 
-long game_mode_builtin_named(
+int32_t game_mode_builtin_named(
 	char const *name)
 {
-	long index;
+	int32_t index;
 
 	if (!name)
 		return NONE;
@@ -239,7 +239,7 @@ long game_mode_builtin_named(
 }
 
 void game_mode_builtin_options(
-	long index,
+	int32_t index,
 	struct game_variant const *variant,
 	struct game_variant_options *options,
 	byte *modes)
@@ -274,7 +274,7 @@ void game_mode_options_of_builtin(
 	char const *name,
 	byte *modes)
 {
-	long index = game_mode_builtin_named(name);
+	int32_t index = game_mode_builtin_named(name);
 
 	network_rules_extended_options_default(modes);
 	if (index != NONE)

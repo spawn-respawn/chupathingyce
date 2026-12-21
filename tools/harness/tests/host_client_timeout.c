@@ -10,8 +10,8 @@
 
 struct network_connection
 {
-	unsigned long silence; /* milliseconds since it last heard its host */
-	long timeout; /* what the client asked for */
+	uint32_t silence; /* milliseconds since it last heard its host */
+	int32_t timeout; /* what the client asked for */
 	boolean active, connected;
 };
 struct network_game_client
@@ -35,7 +35,7 @@ static boolean network_connection_going_stale(struct network_connection *connect
 static boolean network_game_is_splitscreen_local(void) { return FALSE; }
 /* (listening for a minute: the network trouble box is client_trouble_box's) */
 #define MILLISECONDS_PER_SECOND 1000
-static unsigned long network_game_client_listened_milliseconds(void) { return 60000; }
+static uint32_t network_game_client_listened_milliseconds(void) { return 60000; }
 static boolean network_game_client_network_lost(void) { return FALSE; }
 static short local_player_get_next(short index) { return NONE; }
 static void display_error(short error, short local_player_index, boolean a, boolean b) { errors_shown++; }
@@ -47,10 +47,10 @@ static boolean network_game_client_process_incoming_messages(struct network_game
 	messages_processed++;
 	return TRUE;
 }
-static boolean network_connection_idle(struct network_connection *connection, long timeout, void *new_connection)
+static boolean network_connection_idle(struct network_connection *connection, int32_t timeout, void *new_connection)
 {
 	connection->timeout = timeout;
-	if (timeout && connection->silence > (unsigned long)timeout)
+	if (timeout && connection->silence > (uint32_t)timeout)
 		return FALSE;
 	return TRUE;
 }
@@ -75,8 +75,8 @@ int main(int argc, char **argv)
 	CHECK(shown_error == NONE && !errors_shown, "an error was shown");
 	CHECK(messages_processed == (expected ? 1 : 0), "the host's messages were %sread", expected ? "not " : "");
 	if (global_server)
-		CHECK(connection.timeout == 0, "the host's own client timed its server out after %ld ms", connection.timeout);
+		CHECK(connection.timeout == 0, "the host's own client timed its server out after %d ms", connection.timeout);
 	else
-		CHECK(connection.timeout == (started ? 15000 : 75000), "a client's timeout changed: %ld ms", connection.timeout);
+		CHECK(connection.timeout == (started ? 15000 : 75000), "a client's timeout changed: %d ms", connection.timeout);
 	return 0;
 }

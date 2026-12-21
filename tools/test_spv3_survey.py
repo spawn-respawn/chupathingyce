@@ -5,8 +5,7 @@ index, scenario, structure BSPs or script nodes outside the tag data, and a
 BSP whose end wraps. The survey reads only inside the tag data and says
 where it stopped. Outside SPV3 mode it logs a map with OpenSauce's header
 ("opensauce:") and not one without. opensauce_survey.c and spv3_mode.c are
-compiled alone through the 64-bit builds' rewrite of long (tools/lp64_rewrite.py: an unsigned long is 32 bits there, as
-on Windows and the 32-bit builds), with the sanitizers where the compiler has
+compiled directly with the sanitizers where the compiler has
 them, and stand-ins for the game's headers."""
 import shutil
 import struct
@@ -16,7 +15,7 @@ from pathlib import Path
 
 import pytest
 
-from test_ce_resource_maps import STUB_CSERIES, STUB_WINDOWS, rewrite
+from test_ce_resource_maps import STUB_CSERIES, STUB_WINDOWS, copy_source
 
 ROOT = Path(__file__).resolve().parent.parent
 BASE = 0x40440000
@@ -42,7 +41,7 @@ static char const *pack_menus;
 char const *map_pack_menus(void) { return pack_menus; }
 boolean opensauce_map_active(void) { return FALSE; }
 /* (OpenSauce's larger window, opensauce_maps.c: not mapped here) */
-unsigned long opensauce_maps_header_tag_cache_size(void const *cache_header, unsigned long custom_edition_size)
+uint32_t opensauce_maps_header_tag_cache_size(void const *cache_header, uint32_t custom_edition_size)
 {
 	(void)cache_header;
 	return custom_edition_size;
@@ -56,8 +55,8 @@ void error(int priority, char const *format, ...)
 	putchar('\n');
 	va_end(arguments);
 }
-HANDLE CreateFileA(char const *path, unsigned long access, unsigned long share, void *security, unsigned long how,
-	unsigned long flags, void *template_file)
+HANDLE CreateFileA(char const *path, uint32_t access, uint32_t share, void *security, uint32_t how,
+	uint32_t flags, void *template_file)
 {
 	return INVALID_HANDLE_VALUE;
 }
@@ -71,7 +70,7 @@ int main(int argc, char **argv)
 
 	pack_menus = argc > 2 && argv[2][0] ? argv[2] : NULL;
 	unsigned char *tags;
-	long size;
+	int32_t size;
 
 	fseek(file, 0, SEEK_END);
 	size = ftell(file);
@@ -88,7 +87,7 @@ int main(int argc, char **argv)
 		memcpy(header + 0x70, "oley", 4);
 		header[0x76] = 1;
 	}
-	opensauce_survey_map("hostile", header, tags, (unsigned long)size, 0x10000);
+	opensauce_survey_map("hostile", header, tags, (uint32_t)size, 0x10000);
 	opensauce_survey_checked("hostile", NULL);
 	opensauce_survey_note_correction("after the checks");
 	free(tags);
@@ -112,11 +111,11 @@ def survey(tmp_path_factory):
     (stubs / "halo_map_packs.h").write_text(STUB_PACKS)
     (stubs / "harness.c").write_text(HARNESS)
     for name in ("cseries.h", "cseries/cseries_windows.h", "errors.h", "halo_map_packs.h", "harness.c"):
-        rewrite(stubs / name, work / name)
+        copy_source(stubs / name, work / name)
     for name in ("spv3_mode.h", "opensauce.h", "opensauce_maps.h", "opensauce_survey.h"):
-        rewrite(ROOT / "port/linux/include" / name, work / name)
+        copy_source(ROOT / "port/linux/include" / name, work / name)
     for name in ("spv3_mode.c", "opensauce_survey.c"):
-        rewrite(ROOT / "games/halo/compatibility" / name, work / name)
+        copy_source(ROOT / "games/halo/compatibility" / name, work / name)
     binary = work / "survey"
     command = [cc, "-std=gnu99", "-Wall", "-Werror", "-Wno-unused-variable", "-Wno-unused-function", "-Wno-format",
                "-DHALO_MAP_LIST", "-DHALO_64BIT", "-DHALO_CUSTOM_EDITION", "-g", "-I", str(work),

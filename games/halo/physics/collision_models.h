@@ -6,6 +6,7 @@ header included in hcex build.
 
 #ifndef __COLLISION_MODELS_H
 #define __COLLISION_MODELS_H
+#include <stdint.h>
 #pragma once
 
 /* ---------- constants */
@@ -16,7 +17,7 @@ header included in hcex build.
 
 struct collision_model_instance
 {
-	long object_index;
+	int32_t object_index;
 	const struct collision_model *model;
 	const byte *region_permutation_indices;
 	const struct real_matrix4x3 *matrices;
@@ -27,7 +28,7 @@ struct collision_model_instance
 
 /* ---------- prototypes/COLLISION_MODELS.C */
 
-boolean collision_model_instance_new(struct collision_model_instance *instance, long object_index);
+boolean collision_model_instance_new(struct collision_model_instance *instance, int32_t object_index);
 
 
 
@@ -42,7 +43,7 @@ boolean collision_model_test_point(
 
 boolean collision_model_test_vector(
 		struct collision_model_instance const *instance,
-		unsigned long flags,
+		uint32_t flags,
 		real_point3d const *point,
 		real_vector3d const *vector,
 		struct collision_model_test_vector_result *result);

@@ -27,9 +27,9 @@ Default puts them back.
 
 #ifdef HALO_LAUNCHER
 /* (sdl_platform.c's and dsound_sdl.c's: the desktop's) */
-int platform_display_resolutions(long *widths, long *heights, int maximum);
-int platform_display_native_size(long *width, long *height);
-int platform_window_sizes(long *widths, long *heights, int maximum);
+int platform_display_resolutions(int32_t *widths, int32_t *heights, int maximum);
+int platform_display_native_size(int32_t *width, int32_t *height);
+int platform_window_sizes(int32_t *widths, int32_t *heights, int maximum);
 int platform_audio_device_names(const char **names, int maximum);
 void platform_display_apply(void);
 #endif
@@ -371,7 +371,7 @@ static void values_of(const struct settings_row *row, struct values *values)
 	case _kind_resolutions:
 	case _kind_window_sizes:
 	{
-		long widths[MAXIMUM_VALUES], heights[MAXIMUM_VALUES];
+		int32_t widths[MAXIMUM_VALUES], heights[MAXIMUM_VALUES];
 		int count = row->kind == _kind_resolutions ?
 			platform_display_resolutions(widths, heights, MAXIMUM_VALUES - 1) :
 			platform_window_sizes(widths, heights, MAXIMUM_VALUES - 1);
@@ -381,17 +381,17 @@ static void values_of(const struct settings_row *row, struct values *values)
 		the sizes listed shows as larger) */
 		if (row->kind == _kind_resolutions)
 		{
-			long native_width, native_height;
+			int32_t native_width, native_height;
 
 			if (platform_display_native_size(&native_width, &native_height))
-				snprintf(size, sizeof(size), "NATIVE %ldx%ld", native_width, native_height);
+				snprintf(size, sizeof(size), "NATIVE %dx%d", native_width, native_height);
 			else
 				snprintf(size, sizeof(size), "NATIVE");
 			values_add(values, "native", size);
 		}
 		for (index = 0; index < count; index++)
 		{
-			snprintf(size, sizeof(size), "%ldx%ld", widths[index], heights[index]);
+			snprintf(size, sizeof(size), "%dx%d", widths[index], heights[index]);
 			values_add(values, size, size);
 		}
 		break;
@@ -696,10 +696,10 @@ void settings_row_value(const struct settings_row *row, char *text, int size)
 		snprintf(value, sizeof(value), "%s", config_boolean("display.fullscreen") ? "borderless" : "windowed");
 	if (!value[0] && !strcmp(row->key, "display.window_size"))
 	{
-		long scale = config_integer("display.window_scale");
+		int32_t scale = config_integer("display.window_scale");
 
 		scale = scale < 1 ? 1 : scale;
-		snprintf(value, sizeof(value), "%ldx%ld", 640 * scale, 480 * scale);
+		snprintf(value, sizeof(value), "%dx%d", 640 * scale, 480 * scale);
 	}
 	values_of(row, &values);
 	for (index = 0; index < values.count; index++)
@@ -804,7 +804,7 @@ int settings_key_change(const char *key, int step)
 	case CONFIG_KIND_BOOLEAN:
 		return config_write_boolean(key, !config_boolean(key));
 	case CONFIG_KIND_INTEGER:
-		snprintf(value, sizeof(value), "%ld", config_integer(key) + step);
+		snprintf(value, sizeof(value), "%d", config_integer(key) + step);
 		return config_write(key, value);
 	case CONFIG_KIND_REAL:
 	{

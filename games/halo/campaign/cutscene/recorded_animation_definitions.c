@@ -45,7 +45,7 @@ symbols in this file:
 static void byte_swap_recording(
 	struct recorded_animation_definition const *animation,
 	void *stream,
-	long stream_size);
+	int32_t stream_size);
 
 /* ---------- globals */
 
@@ -123,7 +123,7 @@ short scenario_get_animation_by_name(struct scenario const *scenario, char const
 static void byte_swap_recording(
 	struct recorded_animation_definition const *animation,
 	void *stream,
-	long stream_size)
+	int32_t stream_size)
 {
 	if (animation->version > 0)
 	{

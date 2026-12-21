@@ -2,7 +2,7 @@
 #define MCC_MOVEMENT_H
 #include "cseries.h"
 #include "math/real_math.h"
-void mcc_movement_apply(long unit_index, real_vector3d *desired);
+void mcc_movement_apply(int32_t unit_index, real_vector3d *desired);
 #if defined(HALO_MCC) && !HALO_MCC
 /* no MCC maps in this build (HALO_MCC, halo_port_features.h): the hooks
 the shared code calls do nothing, their arguments unevaluated */

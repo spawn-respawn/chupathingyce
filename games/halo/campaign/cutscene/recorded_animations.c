@@ -128,10 +128,10 @@ struct animation_thread
 	/* port: the animation played (pad on the Xbox), so each tick's reads
 	stay inside its stream */
 	short animation_index;
-	long unit_index;
+	int32_t unit_index;
 	word ticks_left;
 	word flags;
-	long relative_ticks;
+	int32_t relative_ticks;
 	byte *event_stream;
 	struct unit_control_data controller;
 	byte animation_state[0xC];
@@ -144,7 +144,7 @@ struct animation_thread_debug
 	boolean active;
 	byte pad1[3];
 	byte *event_stream_start;
-	long stream_length;
+	int32_t stream_length;
 	short animation_index;
 	short padE;
 };
@@ -161,7 +161,7 @@ struct animation_playback
 	boolean (*apply_event_stream)(
 		void *animation_state,
 		struct unit_control_data *controller,
-		long *relative_ticks,
+		int32_t *relative_ticks,
 		byte **event_stream,
 		byte const *event_stream_end);
 };
@@ -174,10 +174,10 @@ struct animation_playback
 /* ---------- prototypes */
 
 static struct animation_thread *get_controlling_thread(
-	long unit_index,
-	long *thread_index_reference);
+	int32_t unit_index,
+	int32_t *thread_index_reference);
 static boolean recorded_animation_play_internal(
-	long unit_index,
+	int32_t unit_index,
 	short animation_index,
 	word extra_flags);
 static boolean recorded_animation_playable(
@@ -293,7 +293,7 @@ void recorded_animations_update(
 			{
 				struct animation_thread_debug *thread_debug;
 				struct recorded_animation_definition const *animation;
-				long *relative_ticks;
+				int32_t *relative_ticks;
 				boolean finished;
 
 				thread->ticks_left--;
@@ -410,7 +410,7 @@ void render_debug_recording(
 	struct scenario_object_name *object_name;
 	short tab_stops[2];
 	short newline_index;
-	long string_length;
+	int32_t string_length;
 	struct animation_thread *thread;
 	struct object_datum *object;
 	struct animation_thread_debug *thread_debug;
@@ -491,9 +491,9 @@ void recorded_animation_verify(
 	byte animation_state[0xC];
 	byte *stream;
 	byte *playback_stream;
-	long size;
-	long relative_ticks;
-	long ticks_left;
+	int32_t size;
+	int32_t relative_ticks;
+	int32_t ticks_left;
 	boolean finished;
 
 	stream = xbox_pointer(animation->event_stream.address);
@@ -544,7 +544,7 @@ void recorded_animation_verify(
 }
 
 boolean recorded_animation_controlling_unit(
-	long unit_index)
+	int32_t unit_index)
 {
 	boolean result = FALSE;
 	struct data_iterator iterator;
@@ -570,10 +570,10 @@ boolean recorded_animation_controlling_unit(
 }
 
 static struct animation_thread *get_controlling_thread(
-	long unit_index,
-	long *thread_index_reference)
+	int32_t unit_index,
+	int32_t *thread_index_reference)
 {
-	long thread_index = NONE;
+	int32_t thread_index = NONE;
 	struct data_iterator iterator;
 	struct animation_thread *thread;
 
@@ -598,7 +598,7 @@ static struct animation_thread *get_controlling_thread(
 }
 
 void recorded_animation_kill(
-	long unit_index)
+	int32_t unit_index)
 {
 	struct animation_thread *thread;
 
@@ -613,10 +613,10 @@ void recorded_animation_kill(
 	return;
 }
 
-long recorded_animation_get_time_left(
-	long unit_index)
+int32_t recorded_animation_get_time_left(
+	int32_t unit_index)
 {
-	long result = 0;
+	int32_t result = 0;
 	struct animation_thread *thread;
 
 	thread = get_controlling_thread(unit_index, NULL);
@@ -633,14 +633,14 @@ long recorded_animation_get_time_left(
 }
 
 boolean recorded_animation_play(
-	long unit_index,
+	int32_t unit_index,
 	short animation_index)
 {
 	return recorded_animation_play_internal(unit_index, animation_index, 0);
 }
 
 boolean recorded_animation_play_and_delete(
-	long unit_index,
+	int32_t unit_index,
 	short animation_index)
 {
 	return recorded_animation_play_internal(
@@ -650,7 +650,7 @@ boolean recorded_animation_play_and_delete(
 }
 
 boolean recorded_animation_play_and_hover(
-	long unit_index,
+	int32_t unit_index,
 	short animation_index)
 {
 	return recorded_animation_play_internal(
@@ -662,12 +662,12 @@ boolean recorded_animation_play_and_hover(
 /* ---------- private code */
 
 static boolean recorded_animation_play_internal(
-	long unit_index,
+	int32_t unit_index,
 	short animation_index,
 	word extra_flags)
 {
 	boolean result = FALSE;
-	long thread_index;
+	int32_t thread_index;
 	struct animation_thread *thread;
 	struct recorded_animation_definition const *animation;
 	struct animation_thread_debug *debug;
@@ -696,7 +696,7 @@ static boolean recorded_animation_play_internal(
 
 				if (!reported)
 				{
-					error(_error_silent, "animation %s can't be played (version %d, unit control version %d, %ld bytes)",
+					error(_error_silent, "animation %s can't be played (version %d, unit control version %d, %d bytes)",
 						animation->name,
 						animation->version,
 						animation->unit_control_data_version,

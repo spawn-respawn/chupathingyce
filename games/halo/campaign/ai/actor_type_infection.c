@@ -150,12 +150,12 @@ real real_random_range(
 	real upper_bound);
 
 void infection_decide_action(
-	long actor_index);
+	int32_t actor_index);
 static void infection_swarm_control(
-	long actor_index);
+	int32_t actor_index);
 void infection_swarm_aim_jump(
-	long actor_index,
-	long unit_index,
+	int32_t actor_index,
+	int32_t unit_index,
 	real jump_magnitude,
 	real_vector3d *jump_velocity);
 
@@ -182,7 +182,7 @@ struct actor_type_definition actor_type_infection =
 /* ---------- private code */
 
 void infection_decide_action(
-	long actor_index)
+	int32_t actor_index)
 {
 	struct actor_datum *actor = actor_get(actor_index);
 
@@ -283,7 +283,7 @@ static short infection_wander_move_time(
 }
 
 static void infection_swarm_control(
-	long actor_index)
+	int32_t actor_index)
 {
 	struct actor_datum *actor = actor_get(actor_index);
 	struct actor_variant_definition *variant = actor_variant_definition_get(
@@ -320,13 +320,13 @@ static void infection_swarm_control(
 
 	for (member_index = 0; member_index < swarm->unit_count; member_index++)
 	{
-		long unit_index = swarm->unit_indices[member_index];
+		int32_t unit_index = swarm->unit_indices[member_index];
 		struct unit_datum *unit = unit_get(unit_index);
 		struct swarm_component_datum *swarm_component = swarm_component_get(
 			swarm->component_indices[member_index]);
 		struct prop_datum *target_prop;
 		short movement_type = _swarm_movement_none;
-		long movement_target_prop_index = NONE;
+		int32_t movement_target_prop_index = NONE;
 		short animation_state = _unit_animation_state_in_combat;
 		short aiming_speed = _unit_aiming_speed_casual;
 		boolean facing_target = FALSE;
@@ -352,7 +352,7 @@ static void infection_swarm_control(
 			struct prop_iterator iterator;
 			real combat_range = variant->ranged_combat.combat_range_upper_bound;
 			struct prop_datum *best_prop = NULL;
-			long best_prop_index = NONE;
+			int32_t best_prop_index = NONE;
 			real best_score = 0.f;
 			real best_distance = 0.f;
 			struct prop_datum *prop;
@@ -861,7 +861,7 @@ static void infection_swarm_control(
 
 		{
 			struct unit_control_data control;
-			unsigned long control_flags = 0;
+			uint32_t control_flags = 0;
 
 			SET_FLAG(control_flags, _unit_control_jump_bit, should_jump);
 			csmemset(&control, 0, sizeof(control));
@@ -892,8 +892,8 @@ static void infection_swarm_control(
 }
 
 void infection_swarm_aim_jump(
-	long actor_index,
-	long unit_index,
+	int32_t actor_index,
+	int32_t unit_index,
 	real jump_magnitude,
 	real_vector3d *jump_velocity)
 {

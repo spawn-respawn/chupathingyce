@@ -85,7 +85,7 @@ enum
 
 boolean
 action_guard_setup_current_position(
-	long actor_index,
+	int32_t actor_index,
 	struct guard_state_data *state_data)
 {
 	struct actor_datum *actor = actor_get(actor_index);
@@ -102,8 +102,8 @@ action_guard_setup_current_position(
 
 boolean
 action_guard_setup_find_position(
-	long actor_index,
-	long wait_ticks,
+	int32_t actor_index,
+	int32_t wait_ticks,
 	struct guard_state_data *state_data)
 {
 	struct actor_datum *actor = actor_get(actor_index);
@@ -138,7 +138,7 @@ action_guard_setup_find_position(
 
 boolean
 action_guard_setup_postcombat(
-	long actor_index,
+	int32_t actor_index,
 	struct guard_state_data *state_data)
 {
 	struct actor_datum *actor = actor_get(actor_index);
@@ -195,7 +195,7 @@ done:
 
 boolean
 action_guard_setup_from_combat_transition(
-	long actor_index,
+	int32_t actor_index,
 	struct guard_state_data *state_data)
 {
 	struct actor_datum *actor = actor_get(actor_index);
@@ -270,7 +270,7 @@ action_guard_setup_from_combat_transition(
 
 boolean
 action_guard_setup_from_fleeing(
-	long actor_index,
+	int32_t actor_index,
 	struct flee_state_data *flee_state,
 	struct guard_state_data *state_data)
 {
@@ -351,7 +351,7 @@ action_guard_setup_from_fleeing(
 
 void
 action_guard_begin(
-	long actor_index)
+	int32_t actor_index)
 {
 	struct actor_datum *actor = actor_get(actor_index);
 	struct guard_state_data *state_data = &actor->state.action_data.guard;
@@ -368,7 +368,7 @@ action_guard_begin(
 
 void
 action_guard_end(
-	long actor_index)
+	int32_t actor_index)
 {
 	struct actor_datum *actor = actor_get(actor_index);
 
@@ -383,7 +383,7 @@ action_guard_end(
 
 void
 action_guard_flush_position_indices(
-	long actor_index)
+	int32_t actor_index)
 {
 	struct actor_datum *actor = actor_get(actor_index);
 	struct guard_state_data *state_data = &actor->state.action_data.guard;
@@ -408,7 +408,7 @@ action_guard_flush_position_indices(
 
 void
 action_guard_flush_structure_indices(
-	long actor_index)
+	int32_t actor_index)
 {
 	struct actor_datum *actor = actor_get(actor_index);
 	struct guard_state_data *state_data = &actor->state.action_data.guard;
@@ -423,7 +423,7 @@ action_guard_flush_structure_indices(
 
 void
 action_guard_modify_color(
-	long actor_index,
+	int32_t actor_index,
 	real_argb_color *color)
 {
 	struct guard_state_data *state_data = &actor_get(actor_index)->state.action_data.guard;
@@ -450,9 +450,9 @@ action_guard_modify_color(
 
 void
 action_guard_replace_prop(
-	long actor_index,
-	long old_prop_index,
-	long new_prop_index)
+	int32_t actor_index,
+	int32_t old_prop_index,
+	int32_t new_prop_index)
 {
 	struct guard_state_data *state_data = &actor_get(actor_index)->state.action_data.guard;
 
@@ -477,7 +477,7 @@ action_guard_replace_prop(
 
 /* action_guard_speak_post_combat */
 static boolean action_guard_speak_post_combat(
-	long actor_index)
+	int32_t actor_index)
 {
 	struct actor_datum *actor = actor_get(actor_index);
 	struct guard_state_data *state_data = &actor->state.action_data.guard;
@@ -521,8 +521,8 @@ static boolean action_guard_speak_post_combat(
 
 		if (communication_type != NONE)
 		{
-			long prop_unit_index = NONE;
-			long prop_type = NONE;
+			int32_t prop_unit_index = NONE;
+			int32_t prop_type = NONE;
 
 			if (state_data->guard_look_prop_index != NONE)
 			{
@@ -558,7 +558,7 @@ static boolean action_guard_speak_post_combat(
 
 void
 action_guard_update(
-	long actor_index)
+	int32_t actor_index)
 {
 	struct actor_datum *actor = actor_get(actor_index);
 	struct guard_state_data *state_data = &actor->state.action_data.guard;
@@ -660,10 +660,10 @@ action_guard_update(
 
 boolean
 action_guard_perform(
-	long actor_index)
+	int32_t actor_index)
 {
 	boolean position_flags;
-	long previous_owner_actor_index;
+	int32_t previous_owner_actor_index;
 	short selected_firing_position_index;
 	real guard_position_time_lower_bound;
 	real guard_position_time_upper_bound;
@@ -752,7 +752,7 @@ action_guard_perform(
 
 void
 action_guard_control(
-	long actor_index)
+	int32_t actor_index)
 {
 	struct actor_datum *actor = actor_get(actor_index);
 	struct actor_definition *definition = actor_definition_get(actor->meta.definition_index);

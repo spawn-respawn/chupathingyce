@@ -23,6 +23,7 @@ The platform layer's C, nothing of the game's: the unit tests
 
 #ifndef SERVICE_RECORD_H
 #define SERVICE_RECORD_H
+#include <stdint.h>
 
 #include "medal_rules.h"
 
@@ -44,21 +45,21 @@ enum
 struct service_record_count
 {
 	char name[SERVICE_RECORD_NAME_LENGTH];
-	long count;
+	int32_t count;
 };
 
 struct service_record
 {
-	long games;
-	long wins;
-	long kills;
-	long deaths;
-	long assists;
-	long betrayals;
-	long suicides;
-	long seconds;
-	long best_spree;
-	long medals[NUMBER_OF_MEDALS];
+	int32_t games;
+	int32_t wins;
+	int32_t kills;
+	int32_t deaths;
+	int32_t assists;
+	int32_t betrayals;
+	int32_t suicides;
+	int32_t seconds;
+	int32_t best_spree;
+	int32_t medals[NUMBER_OF_MEDALS];
 	int map_count;
 	struct service_record_count maps[SERVICE_RECORD_MAPS];
 	int weapon_count;
@@ -107,10 +108,10 @@ int service_record_load(char const *path, struct service_record *record);
 int service_record_save(char const *path, struct service_record const *record);
 
 /* the medals earned in all */
-long service_record_medal_total(struct service_record const *record);
+int32_t service_record_medal_total(struct service_record const *record);
 /* the medals earned most, most first (ties: medal_rules.h's order), at most
 maximum; their count */
-int service_record_top_medals(struct service_record const *record, int *medals, long *counts, int maximum);
+int service_record_top_medals(struct service_record const *record, int *medals, int32_t *counts, int maximum);
 /* the map played most and the weapon with the most kills ("" for none) */
 char const *service_record_favorite_map(struct service_record const *record);
 char const *service_record_favorite_weapon(struct service_record const *record);

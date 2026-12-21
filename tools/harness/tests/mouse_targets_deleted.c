@@ -28,20 +28,20 @@ enum { _ui_widget_type_container, _ui_widget_type_text_box, _ui_widget_type_spin
 struct event_record { short controller_index; };
 struct ui_widget_event_handler_reference
 {
-	unsigned long flags;
+	uint32_t flags;
 	short event_type;
 	short function;
-	struct { long index; } widget_tag;
+	struct { int32_t index; } widget_tag;
 };
 struct ui_widget_definition
 {
 	char const *name;
-	struct { long count; void *address; } event_handlers;
+	struct { int32_t count; void *address; } event_handlers;
 };
 
 struct widget_instance
 {
-	long definition_tag_index;
+	int32_t definition_tag_index;
 	short type;
 	short local_player_index;
 	boolean delete_recursion_lock;
@@ -58,7 +58,7 @@ static struct
 {
 	boolean initialized;
 	boolean sound_paused;
-	long pause_game_time_count;
+	int32_t pause_game_time_count;
 	struct widget_instance *active_widgets[MAXIMUM_NUMBER_OF_LOCAL_PLAYERS];
 } widget_globals;
 
@@ -68,12 +68,12 @@ static struct widget_instance *ui_widget_port_error_text_box;
 static wchar_t const *ui_widget_port_error_text;
 static void *widget_memory_pool;
 
-static struct ui_widget_definition *ui_widget_definition_get(long tag_index)
+static struct ui_widget_definition *ui_widget_definition_get(int32_t tag_index)
 {
 	(void)tag_index;
 	return &no_handlers;
 }
-static void player_control_inhibit_buttons(short local_player_index, unsigned long flags, boolean inhibit)
+static void player_control_inhibit_buttons(short local_player_index, uint32_t flags, boolean inhibit)
 {
 	(void)local_player_index; (void)flags; (void)inhibit;
 }
@@ -95,7 +95,7 @@ static void error(int kind, char const *format, ...) { (void)kind; (void)format;
 /* the freed widgets: filled with garbage, as reused memory is */
 #define MAXIMUM_WIDGETS 32
 static struct widget_instance *freed[MAXIMUM_WIDGETS];
-static long freed_count;
+static int32_t freed_count;
 
 static void dispose_pointer(void *pool, void *pointer)
 {
@@ -107,7 +107,7 @@ static void dispose_pointer(void *pool, void *pointer)
 
 static boolean widget_is_freed(struct widget_instance const *widget)
 {
-	long index;
+	int32_t index;
 
 	for (index = 0; index < freed_count; index++)
 	{
@@ -185,7 +185,7 @@ static struct widget_instance *screen, *list, *rows[3], *value, *label;
 
 static void build_screen(void)
 {
-	long index;
+	int32_t index;
 
 	memset(&widget_globals, 0, sizeof(widget_globals));
 	widget_globals.initialized = TRUE;
@@ -226,14 +226,14 @@ int main(int argc, char **argv)
 	between the frame that noted its targets and the next */
 	CASE("screen")
 	{
-		long index;
+		int32_t index;
 
 		build_screen();
 		ui_widget_delete(screen);
-		CHECK(freed_count == 7, "%ld widgets freed", freed_count);
+		CHECK(freed_count == 7, "%d widgets freed", freed_count);
 		hover_everywhere();
 		for (index = 0; index < ui_mouse_target_count; index++)
-			CHECK(ui_mouse_targets[index].kind == NONE, "target %ld kept its kind", index);
+			CHECK(ui_mouse_targets[index].kind == NONE, "target %d kept its kind", index);
 		CHECK(!ui_mouse_hover_pending && !ui_mouse_click_pending, "the screen's hover or click still waits");
 		return 0;
 	}

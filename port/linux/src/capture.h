@@ -17,6 +17,7 @@ desktop builds' only (HALO_CAPTURE: halo_console_features.h).
 
 #ifndef __HALO_CAPTURE_H
 #define __HALO_CAPTURE_H
+#include <stdint.h>
 
 #ifdef HALO_CAPTURE
 
@@ -38,12 +39,12 @@ int capture_screenshot_take(void);
 bytes apart, from the top (or from the bottom when bottom_up: a window's
 read by OpenGL); four bytes a pixel, blue first when bgra (else red
 first). The pixels are malloc'd and become capture.c's */
-void capture_screenshot_submit(unsigned char *pixels, long width, long height, long pitch, int bgra, int bottom_up);
+void capture_screenshot_submit(unsigned char *pixels, int32_t width, int32_t height, int32_t pitch, int bgra, int bottom_up);
 /* the same with pixels the renderer only lends (a mapped pixel buffer):
 the writer copies them and then sets *released, after which the renderer
 may let them go; until then they must stay where they are. 0 when they
 were not taken (*released is set then too) */
-int capture_screenshot_lend(const unsigned char *pixels, long width, long height, long pitch, int bgra,
+int capture_screenshot_lend(const unsigned char *pixels, int32_t width, int32_t height, int32_t pitch, int bgra,
 	int bottom_up, volatile int *released);
 
 /* ---------- clips (capture_clips.c): with clips.enabled, the last
@@ -57,23 +58,23 @@ void capture_request_clip(void);
 its time come, and room for it), and the size to make it from a back buffer
 of source_width by source_height (*width, *height: the GPU's scaled copy;
 the bgfx renderer, which cannot scale in a blit, passes the source's on) */
-int capture_clip_frame_due(long source_width, long source_height, long *width, long *height, double *time);
+int capture_clip_frame_due(int32_t source_width, int32_t source_height, int32_t *width, int32_t *height, double *time);
 /* the renderer's: a frame lent until *released (capture_screenshot_lend's
 rules), made at time (capture_clip_frame_due's) */
-int capture_clip_frame_lend(const unsigned char *pixels, long width, long height, long pitch, int bgra,
+int capture_clip_frame_lend(const unsigned char *pixels, int32_t width, int32_t height, int32_t pitch, int bgra,
 	double time, volatile int *released);
 /* the mixer's (dsound_sdl.c): its output, frames of channels floats at
 48 kHz, from the audio thread */
-void capture_clip_audio(const float *samples, unsigned long frames, unsigned long channels);
+void capture_clip_audio(const float *samples, uint32_t frames, uint32_t channels);
 
 /* (capture.c's, for capture_clips.c: the files' names and the toasts) */
-void capture_file_name(char *name, unsigned long size);
+void capture_file_name(char *name, uint32_t size);
 void capture_notice(const char *title, const char *line);
 
 /* the game's, each frame: the map's name for the files ("menu" in the
 menus), and the next line to show as a toast, if there is one (1) */
 void capture_set_map(const char *name);
-int capture_take_notice(char *title, unsigned long title_size, char *line, unsigned long line_size);
+int capture_take_notice(char *title, uint32_t title_size, char *line, uint32_t line_size);
 
 #endif
 

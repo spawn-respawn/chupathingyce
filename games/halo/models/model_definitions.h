@@ -6,6 +6,7 @@ header included in hcex build.
 
 #ifndef __MODEL_DEFINITIONS_H
 #define __MODEL_DEFINITIONS_H
+#include <stdint.h>
 #pragma once
 
 
@@ -63,7 +64,7 @@ struct model_marker_instance
 struct model_marker
 {
 	char name[32];
-	long unused[5];
+	int32_t unused[5];
 	struct tag_block instances;		// model_marker_instance
 };
 
@@ -77,17 +78,17 @@ struct model_node
 	real_point3d default_translation;
 	real_quaternion default_rotation;
 	real node_distance_from_parent;
-	long unused[8];
+	int32_t unused[8];
 	real_matrix4x3 runtime_default_inverse_matrix;
 };
 
 struct model_region_permutation
 {
 	char name[TAG_STRING_LENGTH+1];
-	long flags;
+	int32_t flags;
 	short variant_number;
 	word pad;
-	long unused[6];
+	int32_t unused[6];
 	short geometry_indices[5];
 	word pad2;
 	struct tag_block markers;				// object_marker
@@ -96,20 +97,20 @@ struct model_region_permutation
 struct model_region
 {
 	char name[TAG_STRING_LENGTH+1];
-	long unused[8];
+	int32_t unused[8];
 	struct tag_block permutations;			// model_region_permutation
 };
 
 struct model
 {
-	unsigned long flags;
-	unsigned long node_list_checksum;
+	uint32_t flags;
+	uint32_t node_list_checksum;
 	real detail_cutoff_pixels[5];
 	short node_counts[5];
 	word pad;
-	long unused1[2];
+	int32_t unused1[2];
 	real_vector2d base_map_scale;
-	long unused2[29];
+	int32_t unused2[29];
 	struct tag_block markers;			// model_marker
 	struct tag_block nodes;				// model_node
 	struct tag_block regions;			// model_region

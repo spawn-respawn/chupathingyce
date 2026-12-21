@@ -6,6 +6,7 @@ header included in hcex build.
 
 #ifndef __MESSAGE_HEADER_H
 #define __MESSAGE_HEADER_H
+#include <stdint.h>
 #pragma once
 
 /* ---------- constants */
@@ -52,7 +53,7 @@ typedef word message_header;
 
 void build_message_header(word *msg, word length, byte type, byte flags);
 void byte_swap_message_header(word *header, enum message_header_byte_order byte_order);
-void *create_message(long type, void const *data, unsigned long data_size, void *buffer, word buffer_size);
+void *create_message(int32_t type, void const *data, uint32_t data_size, void *buffer, word buffer_size);
 
 /* ---------- globals */
 

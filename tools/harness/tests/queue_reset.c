@@ -6,23 +6,23 @@
 #define csmemset memset
 #define MAXIMUM_CLIENT_UPDATES 8
 struct player_action { byte bytes[32]; };
-struct update { long update_number; struct { short action_count; struct player_action actions[4]; } update; };
-struct update_server_queue_datum { short identifier, pad; long next_update_number; struct player_action current_action; };
-struct data_iterator { struct data_array *data; long slot, datum_index; };
+struct update { int32_t update_number; struct { short action_count; struct player_action actions[4]; } update; };
+struct update_server_queue_datum { short identifier, pad; int32_t next_update_number; struct player_action current_action; };
+struct data_iterator { struct data_array *data; int32_t slot, datum_index; };
 static struct data_array *player_data;
-static struct { boolean initialized; long next_update_number_to_build; struct data_array *queues; struct update updates[16]; } update_server_globals;
-static struct { boolean initialized; long next_update_number_to_dequeue, latest_update_number_received;
+static struct { boolean initialized; int32_t next_update_number_to_build; struct data_array *queues; struct update updates[16]; } update_server_globals;
+static struct { boolean initialized; int32_t next_update_number_to_dequeue, latest_update_number_received;
  struct player_action saved_action_collection[4]; struct data_array *queues; struct update updates[8]; } update_client_globals;
-static long now;
+static int32_t now;
 static int distributed_resets;
 
 static void data_make_valid(struct data_array *array) { (void)array; }
 static void data_delete_all(struct data_array *array) { memset(array->data,0,array->size*array->maximum_count); array->count=0; }
-static long datum_new_at_index(struct data_array *array,long index)
+static int32_t datum_new_at_index(struct data_array *array,int32_t index)
 {
  struct datum_header *header=datum_get(array,index);
  CHECK(!header->identifier,"queue occupied"); memset(header,0,array->size); header->identifier=(short)(index>>16);
- array->count=MAX(array->count,(long)DATUM_INDEX_TO_ABSOLUTE_INDEX(index)+1); return index;
+ array->count=MAX(array->count,(int32_t)DATUM_INDEX_TO_ABSOLUTE_INDEX(index)+1); return index;
 }
 static void data_iterator_new(struct data_iterator *iterator,struct data_array *array)
 { iterator->data=array; iterator->slot=0; iterator->datum_index=NONE; }
@@ -30,30 +30,30 @@ static void *data_iterator_next(struct data_iterator *iterator)
 {
  while(iterator->slot<iterator->data->maximum_count)
  {
-  long slot=iterator->slot++;
+  int32_t slot=iterator->slot++;
   struct datum_header *header=(struct datum_header *)(iterator->data->data+slot*iterator->data->size);
-  if(header->identifier) { iterator->datum_index=((long)(unsigned short)header->identifier<<16)|slot; return header; }
+  if(header->identifier) { iterator->datum_index=((int32_t)(unsigned short)header->identifier<<16)|slot; return header; }
  }
  return NULL;
 }
-static void *checked_datum_get(struct data_array *array,long index)
+static void *checked_datum_get(struct data_array *array,int32_t index)
 {
  struct datum_header *header=datum_get(array,index);
- CHECK(header->identifier,"lookup of empty queue slot %ld",index); return header;
+ CHECK(header->identifier,"lookup of empty queue slot %d",index); return header;
 }
 #define datum_get checked_datum_get
 static void update_queues_distributed_reset(void) { distributed_resets++; }
-static long game_time_get(void) { return now; }
+static int32_t game_time_get(void) { return now; }
 #include "under_test.inc"
 
-static void check_reset(int first,int last,boolean server,boolean client,long time)
+static void check_reset(int first,int last,boolean server,boolean client,int32_t time)
 {
  int i; struct data_array *queues;
  memset(&update_server_globals,0,sizeof(update_server_globals)); memset(&update_client_globals,0,sizeof(update_client_globals));
  player_data=game_state_data_new("players",128,sizeof(struct datum_header));
  update_server_globals.queues=game_state_data_new("server",128,sizeof(struct update_server_queue_datum));
  update_client_globals.queues=game_state_data_new("client",128,sizeof(struct datum_header));
- for(i=first;i<=last;i++)datum_new_at_index(player_data,(long)((0x8001UL+i)<<16)|i);
+ for(i=first;i<=last;i++)datum_new_at_index(player_data,(int32_t)((0x8001UL+i)<<16)|i);
  update_server_globals.initialized=server; update_client_globals.initialized=client; now=time; distributed_resets=0;
  update_server_globals.next_update_number_to_build=999; update_client_globals.next_update_number_to_dequeue=999;
  update_queues_reset_and_fill_with_lies();
@@ -65,11 +65,11 @@ static void check_reset(int first,int last,boolean server,boolean client,long ti
  {
   struct update_server_queue_datum *queue=(void *)(queues->data+i*queues->size);
   CHECK(!!queue->identifier==(server&&i>=first&&i<=last),"wrong queue membership at %d",i);
-  if(queue->identifier)CHECK(queue->next_update_number==(client?time:0),"queue %d clock %ld",i,queue->next_update_number);
+  if(queue->identifier)CHECK(queue->next_update_number==(client?time:0),"queue %d clock %d",i,queue->next_update_number);
  }
  if(client)
  {
-  long start=MAX(0,time-MAXIMUM_CLIENT_UPDATES);
+  int32_t start=MAX(0,time-MAXIMUM_CLIENT_UPDATES);
   for(i=0;start<time;i++,start++)CHECK(update_client_globals.updates[i].update_number==start && update_client_globals.updates[i].update.action_count==1,"bad synthetic client update");
  }
  free(player_data->data);free(player_data);free(queues->data);free(queues);

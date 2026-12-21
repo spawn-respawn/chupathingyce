@@ -9,7 +9,7 @@
 #define HALO_PORT_MAXIMUM_NETWORK_PLAYERS 16
 #define MAXIMUM_LOCAL_PLAYERS 4
 #define HALO_PORT_CHAT
-#define NUMBEROF(array) ((long)(sizeof(array) / sizeof((array)[0])))
+#define NUMBEROF(array) ((int32_t)(sizeof(array) / sizeof((array)[0])))
 #define csmemset memset
 #define csmemcpy memcpy
 #define csmemcmp memcmp
@@ -19,28 +19,28 @@ struct player_datum
 	struct datum_header header;
 	wchar_t name[12];
 	boolean quit_out_of_game;
-	long unit_index;
+	int32_t unit_index;
 	short local_player_index;
 	struct { short deaths; } statistics;
 	struct { char machine_index; } network_player_data;
 };
-struct data_iterator { struct data_array *array; long next; long datum_index; };
+struct data_iterator { struct data_array *array; int32_t next; int32_t datum_index; };
 struct network_game_server { int unused; };
 
 static struct data_array *player_data;
 static struct network_game_server host_server;
-static long now_ticks;
+static int32_t now_ticks;
 static int told;
 
 static struct network_game_server *global_network_game_server_get(void) { return &host_server; }
 static boolean game_engine_running(void) { return TRUE; }
 static boolean game_engine_showing_postgame(void) { return FALSE; }
-static long game_time_get(void) { return now_ticks; }
+static int32_t game_time_get(void) { return now_ticks; }
 static boolean host_rules_host_late_join_hold(void) { return TRUE; }
 static boolean host_rules_late_join_hold(void) { return TRUE; }
 static int chat_host_notice_to_machine(short machine, char const *text) { (void)machine; (void)text; told++; return 1; }
-static struct player_datum *player_get(long index) { return datum_get(player_data, index); }
-static struct player_datum *player_try_and_get(long index) { return datum_get(player_data, index); }
+static struct player_datum *player_get(int32_t index) { return datum_get(player_data, index); }
+static struct player_datum *player_try_and_get(int32_t index) { return datum_get(player_data, index); }
 static void data_iterator_new(struct data_iterator *iterator, struct data_array *array)
 {
 	iterator->array = array;
@@ -55,7 +55,7 @@ static void *data_iterator_next(struct data_iterator *iterator)
 
 		if (header->identifier)
 		{
-			iterator->datum_index = ((long)(unsigned short)header->identifier << 16) | iterator->next;
+			iterator->datum_index = ((int32_t)(unsigned short)header->identifier << 16) | iterator->next;
 			iterator->next++;
 			return header;
 		}
@@ -65,9 +65,9 @@ static void *data_iterator_next(struct data_iterator *iterator)
 
 #include "under_test.inc"
 
-static long add_player(const wchar_t *name, int machine)
+static int32_t add_player(const wchar_t *name, int machine)
 {
-	long index = datum_new(player_data);
+	int32_t index = datum_new(player_data);
 	struct player_datum *player = player_get(index);
 
 	wcsncpy(player->name, name, 11);
@@ -80,7 +80,7 @@ static long add_player(const wchar_t *name, int machine)
 int main(int argc, char **argv)
 {
 	const char *case_name = argc > 1 ? argv[1] : "";
-	long first, joiner, back;
+	int32_t first, joiner, back;
 
 	player_data = game_state_data_new("players", HALO_PORT_MAXIMUM_NETWORK_PLAYERS, sizeof(struct player_datum));
 	now_ticks = 0;

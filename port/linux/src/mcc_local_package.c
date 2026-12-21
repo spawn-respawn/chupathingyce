@@ -27,7 +27,7 @@ static int component(const char *name)
     return 1;
 }
 
-int mcc_local_package_path(const char *request, const char *data_root, char *path, unsigned long size)
+int mcc_local_package_path(const char *request, const char *data_root, char *path, uint32_t size)
 {
     char relative[128], root[1024], package[1024], folder[1024], candidate[1024];
     char *separator, *leaf, *extension;

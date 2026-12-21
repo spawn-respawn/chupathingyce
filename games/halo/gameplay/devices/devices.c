@@ -167,7 +167,7 @@ enum
 
 struct animation_graph_device_animations
 {
-	long unused[21];
+	int32_t unused[21];
 	struct tag_block animations;
 };
 
@@ -206,7 +206,7 @@ static boolean device_group_change(
 	real desired_value);
 static short device_group_new(
 	real initial_value,
-	unsigned long flags);
+	uint32_t flags);
 static void create_initial_device_groups(
 	void);
 static void device_group_delete(
@@ -268,7 +268,7 @@ void devices_initialize_for_new_map(
 }
 
 void device_delete(
-	long device_index)
+	int32_t device_index)
 {
 	struct device_datum *device;
 
@@ -297,7 +297,7 @@ void devices_dispose_from_old_map(
 }
 
 boolean device_new(
-	long device_index)
+	int32_t device_index)
 {
 	struct device_datum *device;
 
@@ -311,7 +311,7 @@ boolean device_new(
 }
 
 void device_export_function_values(
-	long device_index)
+	int32_t device_index)
 {
 	short i;
 	struct device_datum *device = device_get(device_index);
@@ -409,7 +409,7 @@ static boolean device_animation_fits(
 }
 
 void device_preprocess_node_orientations(
-	long device_index,
+	int32_t device_index,
 	struct real_orientation *node_orientations)
 {
 	struct device_datum *device = device_get(device_index);
@@ -494,7 +494,7 @@ void device_preprocess_node_orientations(
 }
 
 boolean device_update(
-	long device_index)
+	int32_t device_index)
 {
 	struct device_datum *device = device_get(device_index);
 	struct device_definition *definition = device_definition_get(device->definition_index);
@@ -572,7 +572,7 @@ boolean device_update(
 					1.0f,
 					TEST_FLAG(definition->device.flags, _device_position_loops_bit)))
 				{
-					long effect_index = moving_forward
+					int32_t effect_index = moving_forward
 						? definition->device.positive_stop_effect.index
 						: definition->device.negative_stop_effect.index;
 
@@ -583,7 +583,7 @@ boolean device_update(
 					if (device->device.position_velocity != 0.0f &&
 						old_velocity * device->device.position_velocity <= 0.0f)
 					{
-						long effect_index = device->device.position_velocity > old_velocity
+						int32_t effect_index = device->device.position_velocity > old_velocity
 							? definition->device.positive_start_effect.index
 							: definition->device.negative_start_effect.index;
 
@@ -606,7 +606,7 @@ boolean device_update(
 }
 
 real device_get_position(
-	long device_index)
+	int32_t device_index)
 {
 	/* port: a device deleted since the script had it is none (#1861) */
 	if (object_try_and_get(device_index))
@@ -620,7 +620,7 @@ real device_get_position(
 }
 
 real device_get_power(
-	long device_index)
+	int32_t device_index)
 {
 	/* port: a device deleted since the script had it is none (#1861) */
 	if (object_try_and_get(device_index))
@@ -634,7 +634,7 @@ real device_get_power(
 }
 
 void device_set_never_appears_locked(
-	long device_index,
+	int32_t device_index,
 	boolean never_appears_locked)
 {
 	if (device_index != NONE)
@@ -696,7 +696,7 @@ void device_group_set_actual_value(
 }
 
 void device_render_debug(
-	long device_index)
+	int32_t device_index)
 {
 	struct device_datum *device = device_get(device_index);
 
@@ -801,7 +801,7 @@ void device_group_network_set(
 }
 
 void device_port_set_state(
-	long device_index,
+	int32_t device_index,
 	real power,
 	boolean move_to_position,
 	real position)
@@ -851,7 +851,7 @@ static boolean device_group_change(
 
 				if (device->device.power_group_index == group_index)
 				{
-					long effect_index = desired_value > 0.0f
+					int32_t effect_index = desired_value > 0.0f
 						? definition->device.repowered_effect.index
 						: definition->device.depowered_effect.index;
 
@@ -865,7 +865,7 @@ static boolean device_group_change(
 }
 
 void device_one_sided_set(
-	long device_index,
+	int32_t device_index,
 	boolean one_sided)
 {
 	struct machine_datum *machine = machine_try_and_get(device_index);
@@ -896,7 +896,7 @@ real device_group_get_value(
 }
 
 void device_group_change_only_once_more_set(
-	long group_index,
+	int32_t group_index,
 	boolean change_only_once_more)
 {
 	if (group_index != NONE)
@@ -920,7 +920,7 @@ void device_group_change_only_once_more_set(
 }
 
 void device_operates_automatically_set(
-	long device_index,
+	int32_t device_index,
 	boolean operates_automatically)
 {
 	struct machine_datum *machine = machine_try_and_get(device_index);
@@ -937,8 +937,8 @@ void device_operates_automatically_set(
 }
 
 void device_touched(
-	long device_index,
-	long unit_index)
+	int32_t device_index,
+	int32_t unit_index)
 {
 	struct device_datum *device = device_get(device_index);
 
@@ -957,7 +957,7 @@ void device_touched(
 }
 
 boolean device_can_change_position(
-	long device_index)
+	int32_t device_index)
 {
 	struct device_datum *device = device_get(device_index);
 	boolean can_change = FALSE;
@@ -987,13 +987,13 @@ boolean device_can_change_position(
 }
 
 void device_effect_new(
-	long device_index,
-	long effect_index)
+	int32_t device_index,
+	int32_t effect_index)
 {
 	if (effect_index != NONE)
 	{
 		struct device_datum *device = device_get(device_index);
-		long group_tag = tag_get_group_tag(effect_index);
+		int32_t group_tag = tag_get_group_tag(effect_index);
 
 		if (group_tag != EFFECT_DEFINITION_TAG)
 		{
@@ -1032,7 +1032,7 @@ void device_effect_new(
 }
 
 void device_set_actual_position(
-	long device_index,
+	int32_t device_index,
 	real position)
 {
 	/* port: a device deleted since the script had it is none (#1861) */
@@ -1052,7 +1052,7 @@ void device_set_actual_position(
 }
 
 boolean device_set_desired_position(
-	long device_index,
+	int32_t device_index,
 	real position)
 {
 	/* port: a device deleted since the script had it is none (#1861) */
@@ -1072,7 +1072,7 @@ boolean device_set_desired_position(
 }
 
 void device_set_power(
-	long device_index,
+	int32_t device_index,
 	real power)
 {
 	/* port: a device deleted since the script had it is none (#1861) */
@@ -1089,7 +1089,7 @@ void device_set_power(
 }
 
 void device_add_scenario_information(
-	long device_index,
+	int32_t device_index,
 	struct scenario_device_datum *scenario_device)
 {
 	struct device_datum *device = device_get(device_index);
@@ -1141,7 +1141,7 @@ void device_add_scenario_information(
 }
 
 boolean device_frontfacing(
-	long device_index,
+	int32_t device_index,
 	real_point3d const *position,
 	real_vector3d const *facing)
 {
@@ -1165,7 +1165,7 @@ boolean device_frontfacing(
 
 static short device_group_new(
 	real initial_value,
-	unsigned long flags)
+	uint32_t flags)
 {
 #ifdef CHUPA_SHELL
 	short group_index = (short)chupa_datum_new(&groups.pool);

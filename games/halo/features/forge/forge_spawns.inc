@@ -66,7 +66,7 @@ static struct
 /* ---------- private code */
 
 static struct forge_spawn *forge_spawn_of_id(
-	long id)
+	int32_t id)
 {
 	short index;
 
@@ -184,14 +184,14 @@ static void forge_spawn_log(
 	}
 	if (forge_spawn_is_objective(spawn))
 	{
-		platform_log("forge: %s the %s #%ld (index %d) at %.2f %.2f %.2f facing %.2f %.2f", what,
+		platform_log("forge: %s the %s #%d (index %d) at %.2f %.2f %.2f facing %.2f %.2f", what,
 			forge_spawn_kind_log_names[spawn->kind % NUMBER_OF_FORGE_MARKER_KINDS], spawn->id, spawn->channel,
 			spawn->home.position.x, spawn->home.position.y, spawn->home.position.z, spawn->home.forward.i, spawn->home.forward.j);
 		return;
 	}
 	if (spawn->kind == _forge_spawn_ai_route || spawn->kind == _forge_spawn_ai_area)
 	{
-		platform_log("forge: %s the %s #%ld (route %d, %s %d) at %.2f %.2f %.2f facing %.2f %.2f", what,
+		platform_log("forge: %s the %s #%d (route %d, %s %d) at %.2f %.2f %.2f facing %.2f %.2f", what,
 			forge_spawn_kind_log_names[spawn->kind % NUMBER_OF_FORGE_MARKER_KINDS], spawn->id, spawn->channel + 1,
 			spawn->kind == _forge_spawn_ai_route ? "stop" : "size", spawn->option, spawn->home.position.x,
 			spawn->home.position.y, spawn->home.position.z, spawn->home.forward.i, spawn->home.forward.j);
@@ -199,12 +199,12 @@ static void forge_spawn_log(
 	}
 	if (forge_spawn_is_teleporter(spawn))
 	{
-		platform_log("forge: %s the %s #%ld (channel %d) at %.2f %.2f %.2f facing %.2f %.2f", what,
+		platform_log("forge: %s the %s #%d (channel %d) at %.2f %.2f %.2f facing %.2f %.2f", what,
 			forge_spawn_kind_log_names[spawn->kind % NUMBER_OF_FORGE_MARKER_KINDS], spawn->id, spawn->channel,
 			spawn->home.position.x, spawn->home.position.y, spawn->home.position.z, spawn->home.forward.i, spawn->home.forward.j);
 		return;
 	}
-	platform_log("forge: %s the %s #%ld (team %s, game type %s) at %.2f %.2f %.2f facing %.2f %.2f", what,
+	platform_log("forge: %s the %s #%d (team %s, game type %s) at %.2f %.2f %.2f facing %.2f %.2f", what,
 		forge_spawn_kind_log_names[spawn->kind % NUMBER_OF_FORGE_MARKER_KINDS], spawn->id,
 		forge_spawn_team_log_name(spawn->team), forge_spawn_game_type_log_name(spawn->game_types), spawn->home.position.x,
 		spawn->home.position.y, spawn->home.position.z, spawn->home.forward.i, spawn->home.forward.j);
@@ -322,7 +322,7 @@ static short forge_marker_new_index(
 too) added to the layout (id 0: a new id; a network game's client takes the
 host's): NULL when there are the most (forge_marker_kind_room) */
 static struct forge_spawn *forge_spawn_add(
-	long id,
+	int32_t id,
 	short kind,
 	signed char team,
 	unsigned short game_types,
@@ -963,7 +963,7 @@ static void forge_spawn_choose(
 
 /* a marker deleted (Y on it) */
 static void forge_spawn_delete(
-	long id)
+	int32_t id)
 {
 	struct forge_spawn *spawn = forge_spawn_of_id(id);
 	char name[FORGE_NAME_SIZE];
@@ -1003,7 +1003,7 @@ static unsigned short forge_spawn_game_bit(
 /* ---------- public code */
 
 short forge_spawn_location(
-	long player_index,
+	int32_t player_index,
 	struct player_starting_location *location)
 {
 	struct player_datum *player;
@@ -1013,8 +1013,8 @@ short forge_spawn_location(
 	boolean first;
 	short pass;
 	short fitting = 0;
-	long now = game_time_get();
-	unsigned long spawn_seed;
+	int32_t now = game_time_get();
+	uint32_t spawn_seed;
 
 	/* (a local game's only, as forge_netgame_wanted) */
 	if (!forge_globals.game_active || player_index == NONE || game_connection() != _game_connection_local)
@@ -1034,8 +1034,8 @@ short forge_spawn_location(
 	draws, so the same spawn came up each time. This is the global seed mixed
 	with the game time and the player - the same on every machine, so the pick
 	is as deterministic as before - and a respawn's time varies it) */
-	spawn_seed = *get_global_random_seed_address() ^ ((unsigned long)now * 2654435761UL) ^
-		((unsigned long)(absolute + 1) * 40503UL);
+	spawn_seed = *get_global_random_seed_address() ^ ((uint32_t)now * 2654435761UL) ^
+		((uint32_t)(absolute + 1) * 40503UL);
 	spawn_seed = spawn_seed * 1664525UL + 1013904223UL;
 	/* (a round's first spawn: its initial spawns, else its respawn points) */
 	for (pass = first ? 0 : 1; pass < 2; pass++)
@@ -1086,7 +1086,7 @@ short forge_spawn_location(
 			location->game_types[0] = (short)(game_engine_running() ? game_engine_get_variant()->game_engine_index : 0);
 			forge_globals.spawns_spawned |= 1UL << absolute;
 			forge_globals.spawn_wait_since[absolute] = 0;
-			platform_log("forge: player %d (team %d) spawns at the %s #%ld (team %s, game type %s), %d of %d fitting, at %.2f %.2f "
+			platform_log("forge: player %d (team %d) spawns at the %s #%d (team %s, game type %s), %d of %d fitting, at %.2f %.2f "
 				"%.2f", absolute, (int)player->team_index, forge_spawn_kind_log_names[spawn->kind], spawn->id,
 				forge_spawn_team_log_name(spawn->team), forge_spawn_game_type_log_name(spawn->game_types), pass_fitting,
 				forge_globals.spawn_count, spawn->home.position.x, spawn->home.position.y, spawn->home.position.z);

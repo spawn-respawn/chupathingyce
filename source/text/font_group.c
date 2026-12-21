@@ -38,7 +38,7 @@ struct font_character
 	short bitmap_origin_y;
 	short hardware_character_index;
 	word pad;
-	long pixels_offset;
+	int32_t pixels_offset;
 };
 
 /* port: the verified mark drawn for fonts that have no Delta (the maps'

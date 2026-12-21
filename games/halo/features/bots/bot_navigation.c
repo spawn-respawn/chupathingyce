@@ -73,11 +73,11 @@ against a wall or on a seam may move this far toward a usable polygon. */
 static real bot_nav_abs(real value);
 static real bot_nav_horizontal_distance(struct sn_point a, struct sn_point b);
 static real bot_nav_distance(struct sn_point a, struct sn_point b);
-static struct sn_point bot_nav_position(long unit_index);
+static struct sn_point bot_nav_position(int32_t unit_index);
 static boolean bot_nav_client(struct bot_navigation_agent const *agent, uint32_t *client);
 static boolean bot_nav_refresh(struct bot_navigation_agent *agent, struct sn_point start,
 	struct sn_point goal);
-static boolean bot_nav_lane_axis(long team_index, real_point3d *home,
+static boolean bot_nav_lane_axis(int32_t team_index, real_point3d *home,
 	real *forward_x, real *forward_y, real *length);
 static uint32_t bot_nav_start_component(struct bot_navigation_agent *agent,
 	struct sn_resource const *resource, struct sn_point start);
@@ -89,20 +89,20 @@ static boolean bot_nav_random_goal(struct bot_navigation_agent *agent,
 	struct sn_resource const *resource, struct sn_point start,
 	struct engine_ai_rng32_state *rng, struct sn_point *goal);
 static enum bot_navigation_result bot_nav_route_step(struct bot_navigation_agent *agent,
-	long unit_index, struct sn_point goal, real speed, real arrival_distance,
+	int32_t unit_index, struct sn_point goal, real speed, real arrival_distance,
 	boolean patrol, struct bot_navigation_command *command);
 static void bot_nav_log_failure(struct bot_navigation_agent *agent,
 	struct sn_resource const *resource, enum sn_status status,
 	struct sn_jobs_diagnostics const *query);
 static boolean bot_nav_install(struct bot_navigation_agent *agent,
-	long unit_index, struct sn_resource const *resource, struct sn_point origin);
+	int32_t unit_index, struct sn_resource const *resource, struct sn_point origin);
 static enum bot_navigation_result bot_nav_search(struct bot_navigation_agent *agent,
-	long unit_index, struct sn_resource const *resource, struct sn_point start);
+	int32_t unit_index, struct sn_resource const *resource, struct sn_point start);
 static enum bot_navigation_result bot_nav_stuck(struct bot_navigation_agent *agent,
 	struct sn_resource const *resource, struct sn_point origin, boolean patrol,
 	char const *reason);
 static enum bot_navigation_result bot_nav_follow(struct bot_navigation_agent *agent,
-	long unit_index, struct sn_resource const *resource, struct sn_point origin,
+	int32_t unit_index, struct sn_resource const *resource, struct sn_point origin,
 	real speed, real arrival_distance, boolean patrol, struct bot_navigation_command *command);
 
 /* ---------- public code */
@@ -120,10 +120,10 @@ void bot_navigation_update(void)
 void bot_navigation_agent_initialize(
 	struct bot_navigation_agent *agent,
 	short bot_number,
-	long team_index,
-	long team_rank)
+	int32_t team_index,
+	int32_t team_rank)
 {
-	long squad;
+	int32_t squad;
 
 	if (!agent)
 		return;
@@ -163,7 +163,7 @@ void bot_navigation_agent_reset_path(
 	}
 	if (agent->searching)
 	{
-		platform_log("bots: bot %d surface %s search abandoned after %ld ticks",
+		platform_log("bots: bot %d surface %s search abandoned after %d ticks",
 			agent->bot_number, agent->patrol_goal ? "patrol" : "tactical",
 			game_time_get() - agent->search_tick);
 	}
@@ -178,7 +178,7 @@ void bot_navigation_agent_reset_path(
 
 enum bot_navigation_result bot_navigation_agent_move_to(
 	struct bot_navigation_agent *agent,
-	long unit_index,
+	int32_t unit_index,
 	struct sn_point goal,
 	real speed,
 	real arrival_distance,
@@ -193,7 +193,7 @@ enum bot_navigation_result bot_navigation_agent_move_to(
 
 enum bot_navigation_result bot_navigation_agent_roam(
 	struct bot_navigation_agent *agent,
-	long unit_index,
+	int32_t unit_index,
 	struct engine_ai_rng32_state *rng,
 	struct bot_navigation_command *command)
 {
@@ -286,7 +286,7 @@ static boolean bot_nav_refresh(
 /* Surface-navigation points use the ground-foot coordinate, not the pill's
 centered origin. This is the same adjustment as the verified Bot 1 probe. */
 static struct sn_point bot_nav_position(
-	long unit_index)
+	int32_t unit_index)
 {
 	struct unit_datum *unit = unit_get(unit_index);
 	struct biped_definition *definition = biped_definition_get(unit->definition_index);
@@ -308,15 +308,15 @@ no flags falls back to the average team start locations, which on a map like
 Blood Gulch are spread far from the bases (a 22.6 m axis between flags 97.6 m
 apart), so the flags come first. */
 boolean bot_navigation_team_bases(
-	long team_index,
+	int32_t team_index,
 	real_point3d *home,
 	real_point3d *enemy)
 {
 	short count = player_get_starting_location_count();
 	short index;
-	long enemy_team = team_index == 0 ? 1 : 0;
-	long home_count = 0;
-	long enemy_count = 0;
+	int32_t enemy_team = team_index == 0 ? 1 : 0;
+	int32_t home_count = 0;
+	int32_t enemy_count = 0;
 
 	if (!home || !enemy || (team_index != 0 && team_index != 1))
 		return FALSE;
@@ -360,7 +360,7 @@ boolean bot_navigation_team_bases(
 }
 
 static boolean bot_nav_lane_axis(
-	long team_index,
+	int32_t team_index,
 	real_point3d *home,
 	real *forward_x,
 	real *forward_y,
@@ -495,15 +495,15 @@ static boolean bot_nav_lane_goal(
 	}
 	if (best == SN_NONE)
 	{
-		platform_log("bots: bot %d lane target team %ld lane %d: no reachable polygon in component %lu",
-			agent->bot_number, agent->team_index, agent->lane_index, (unsigned long)component);
+		platform_log("bots: bot %d lane target team %d lane %d: no reachable polygon in component %u",
+			agent->bot_number, agent->team_index, agent->lane_index, (uint32_t)component);
 		return FALSE;
 	}
 	if (unfiltered != best)
 	{
 		/* Record why the geometrically preferred polygon was not used. */
-		platform_log("bots: bot %d lane target team %ld lane %d rejected polygon %lu (%.1f %.1f %.1f): %s",
-			agent->bot_number, agent->team_index, agent->lane_index, (unsigned long)unfiltered,
+		platform_log("bots: bot %d lane target team %d lane %d rejected polygon %u (%.1f %.1f %.1f): %s",
+			agent->bot_number, agent->team_index, agent->lane_index, (uint32_t)unfiltered,
 			resource->polygons[unfiltered].center.x, resource->polygons[unfiltered].center.y,
 			resource->polygons[unfiltered].center.z,
 			sn_component(resource, unfiltered) == SN_NONE ? "center-unusable" : "disconnected");
@@ -511,13 +511,13 @@ static boolean bot_nav_lane_goal(
 	*goal = resource->polygons[best].center;
 	actual_progress = (goal->x - home.x) * forward_x + (goal->y - home.y) * forward_y;
 	actual_lateral = -(goal->x - home.x) * forward_y + (goal->y - home.y) * forward_x;
-	platform_log("bots: bot %d lane target team %ld lane %d phase %d home (%.1f %.1f) "
+	platform_log("bots: bot %d lane target team %d lane %d phase %d home (%.1f %.1f) "
 		"axis (%.2f %.2f) length %.1f cross %.1f..%.1f want %.1f/%.1f "
-		"got %.1f/%.1f goal (%.1f %.1f %.1f) polygon %lu component %lu", agent->bot_number,
+		"got %.1f/%.1f goal (%.1f %.1f %.1f) polygon %u component %u", agent->bot_number,
 		agent->team_index, agent->lane_index, agent->lane_phase, home.x, home.y, forward_x, forward_y,
 		length, lateral_min, lateral_max, desired_progress, desired_lateral,
-		actual_progress, actual_lateral, goal->x, goal->y, goal->z, (unsigned long)best,
-		(unsigned long)component);
+		actual_progress, actual_lateral, goal->x, goal->y, goal->z, (uint32_t)best,
+		(uint32_t)component);
 	return TRUE;
 }
 
@@ -557,7 +557,7 @@ static boolean bot_nav_random_goal(
 
 static enum bot_navigation_result bot_nav_route_step(
 	struct bot_navigation_agent *agent,
-	long unit_index,
+	int32_t unit_index,
 	struct sn_point goal,
 	real speed,
 	real arrival_distance,
@@ -640,15 +640,15 @@ static void bot_nav_log_failure(
 			query->start_rejected ? "clearance-start" :
 			query->goal_rejected ? "clearance-goal" : "clearance-edges";
 	platform_log("bots: bot %d surface %s search failed: %s kind %s start (%.1f %.1f %.1f) "
-		"polygon %ld component %ld goal (%.1f %.1f %.1f) polygon %ld component %ld "
-		"rejected-edges %lu slices %lu", agent->bot_number, agent->patrol_goal ? "patrol" : "tactical",
+		"polygon %d component %d goal (%.1f %.1f %.1f) polygon %d component %d "
+		"rejected-edges %u slices %u", agent->bot_number, agent->patrol_goal ? "patrol" : "tactical",
 		sn_status_name(status), kind, query->start_point.x, query->start_point.y, query->start_point.z,
-		query->start == SN_NONE ? -1L : (long)query->start,
-		query->start == SN_NONE ? -1L : (long)sn_component(resource, query->start),
+		query->start == SN_NONE ? -1L : (int32_t)query->start,
+		query->start == SN_NONE ? -1L : (int32_t)sn_component(resource, query->start),
 		query->goal_point.x, query->goal_point.y, query->goal_point.z,
-		query->goal == SN_NONE ? -1L : (long)query->goal,
-		query->goal == SN_NONE ? -1L : (long)sn_component(resource, query->goal),
-		(unsigned long)query->rejected_edges, (unsigned long)query->steps);
+		query->goal == SN_NONE ? -1L : (int32_t)query->goal,
+		query->goal == SN_NONE ? -1L : (int32_t)sn_component(resource, query->goal),
+		(uint32_t)query->rejected_edges, (uint32_t)query->steps);
 }
 
 /* Ask the shared scheduler for a route from start to agent->goal, or collect
@@ -656,21 +656,21 @@ its answer. A request waits its turn for a workspace (WAITING); its route
 comes back string-pulled with the same collision checks as the search. */
 static enum bot_navigation_result bot_nav_search(
 	struct bot_navigation_agent *agent,
-	long unit_index,
+	int32_t unit_index,
 	struct sn_resource const *resource,
 	struct sn_point start)
 {
 	struct sn_jobs_diagnostics diagnostics = {0};
 	enum sn_status status;
 	uint32_t client;
-	long now = game_time_get();
+	int32_t now = game_time_get();
 
 	if (!bot_nav_client(agent, &client))
 		return BOT_NAVIGATION_FAILED;
 	if (agent->searching && !bot_route_solver_ce_active(client, agent->search_token))
 	{
 		/* (dropped by a reset of the scheduler: ask again, at the back) */
-		platform_log("bots: bot %d surface %s search request lost after %ld ticks; asking again",
+		platform_log("bots: bot %d surface %s search request lost after %d ticks; asking again",
 			agent->bot_number, agent->patrol_goal ? "patrol" : "tactical", now - agent->search_tick);
 		agent->searching = FALSE;
 	}
@@ -720,14 +720,14 @@ static enum bot_navigation_result bot_nav_search(
 	agent->progress_tick = now;
 	agent->progress_position = start;
 	agent->stuck_count = 0;
-	platform_log("bots: bot %d team %ld lane %d squad %ld surface %s route goal "
-		"(%.1f %.1f %.1f) waypoints %lu search %ld ticks, %lu slices", agent->bot_number,
+	platform_log("bots: bot %d team %d lane %d squad %d surface %s route goal "
+		"(%.1f %.1f %.1f) waypoints %u search %d ticks, %u slices", agent->bot_number,
 		agent->team_index, agent->lane_index, agent->squad_index,
 		agent->patrol_goal ? "patrol" : "tactical",
 		agent->route.points[agent->route.count - 1].x,
 		agent->route.points[agent->route.count - 1].y,
-		agent->route.points[agent->route.count - 1].z, (unsigned long)agent->route.count,
-		agent->search_tick, (unsigned long)diagnostics.steps);
+		agent->route.points[agent->route.count - 1].z, (uint32_t)agent->route.count,
+		agent->search_tick, (uint32_t)diagnostics.steps);
 	return BOT_NAVIGATION_MOVING;
 }
 
@@ -737,7 +737,7 @@ clear ray alone does not establish floor support across a gap. The six-segment
 cap is CE policy, not a recovered Infinite constant. */
 static boolean bot_nav_install(
 	struct bot_navigation_agent *agent,
-	long unit_index,
+	int32_t unit_index,
 	struct sn_resource const *resource,
 	struct sn_point origin)
 {
@@ -790,7 +790,7 @@ static boolean bot_nav_install(
 
 static enum bot_navigation_result bot_nav_follow(
 	struct bot_navigation_agent *agent,
-	long unit_index,
+	int32_t unit_index,
 	struct sn_resource const *resource,
 	struct sn_point origin,
 	real speed,
@@ -802,8 +802,8 @@ static enum bot_navigation_result bot_nav_follow(
 	uint32_t polygon;
 	uint32_t index;
 	struct sn_point direction;
-	long now = game_time_get();
-	long ignored_unit = unit_index;
+	int32_t now = game_time_get();
+	int32_t ignored_unit = unit_index;
 
 	if (!agent->following || !sn_route_current(&agent->route, resource,
 		BOT_NAVIGATION_ROUTE_OBSTACLES))
@@ -819,9 +819,9 @@ static enum bot_navigation_result bot_nav_follow(
 		else if (agent->jump_airborne || now - agent->jump_tick > 3)
 		{
 			struct sn_point landing = agent->route.points[agent->jump_waypoint];
-			platform_log("bots: bot %d short jump %s waypoint %lu horizontal %.2f vertical %.2f",
+			platform_log("bots: bot %d short jump %s waypoint %u horizontal %.2f vertical %.2f",
 				agent->bot_number, agent->jump_airborne ? "landed" : "not-started",
-				(unsigned long)agent->jump_waypoint, bot_nav_horizontal_distance(origin, landing),
+				(uint32_t)agent->jump_waypoint, bot_nav_horizontal_distance(origin, landing),
 				bot_nav_abs(origin.z - landing.z));
 			agent->jump_active = FALSE;
 		}
@@ -842,11 +842,11 @@ static enum bot_navigation_result bot_nav_follow(
 	{
 		struct sn_point end = agent->route.points[agent->route.count - 1];
 
-		platform_log("bots: bot %d team %ld lane %d surface %s arrived goal (%.1f %.1f %.1f) "
-			"at (%.1f %.1f %.1f) error %.2f waypoints %lu", agent->bot_number, agent->team_index,
+		platform_log("bots: bot %d team %d lane %d surface %s arrived goal (%.1f %.1f %.1f) "
+			"at (%.1f %.1f %.1f) error %.2f waypoints %u", agent->bot_number, agent->team_index,
 			agent->lane_index, patrol ? "patrol" : "tactical", end.x, end.y, end.z,
 			origin.x, origin.y, origin.z, bot_nav_horizontal_distance(origin, end),
-			(unsigned long)agent->route.count);
+			(uint32_t)agent->route.count);
 		bot_navigation_agent_reset_path(agent);
 		if (patrol && agent->lane_assigned)
 			agent->lane_phase = (short)(1 - agent->lane_phase);
@@ -863,8 +863,8 @@ static enum bot_navigation_result bot_nav_follow(
 	{
 		if (navigation_world_polygon_blocked(agent->route.corridor[index]))
 		{
-			platform_log("bots: bot %d surface route crosses blocked polygon %lu; replanning",
-				agent->bot_number, (unsigned long)agent->route.corridor[index]);
+			platform_log("bots: bot %d surface route crosses blocked polygon %u; replanning",
+				agent->bot_number, (uint32_t)agent->route.corridor[index]);
 			bot_navigation_agent_reset_path(agent);
 			return BOT_NAVIGATION_FAILED;
 		}
@@ -895,13 +895,13 @@ static enum bot_navigation_result bot_nav_follow(
 		agent->deadline_waypoint = agent->waypoint;
 		agent->occupant_wait_ticks = 0;
 		agent->waypoint_deadline = now + 2 * TICKS_PER_SECOND +
-			(long)(bot_nav_distance(origin, target) * BOT_NAVIGATION_TICKS_PER_METRE);
+			(int32_t)(bot_nav_distance(origin, target) * BOT_NAVIGATION_TICKS_PER_METRE);
 	}
 	else if (now > agent->waypoint_deadline)
 	{
-		platform_log("bots: bot %d waypoint %lu/%lu not reached: at (%.1f %.1f %.1f) "
-			"waypoint (%.1f %.1f %.1f) horizontal %.2f vertical %.2f occupant-wait %ld ticks", agent->bot_number,
-			(unsigned long)agent->waypoint, (unsigned long)agent->route.count,
+		platform_log("bots: bot %d waypoint %u/%u not reached: at (%.1f %.1f %.1f) "
+			"waypoint (%.1f %.1f %.1f) horizontal %.2f vertical %.2f occupant-wait %d ticks", agent->bot_number,
+			(uint32_t)agent->waypoint, (uint32_t)agent->route.count,
 			origin.x, origin.y, origin.z, target.x, target.y, target.z,
 			bot_nav_horizontal_distance(origin, target), bot_nav_abs(origin.z - target.z),
 			agent->occupant_wait_ticks);
@@ -927,8 +927,8 @@ static enum bot_navigation_result bot_nav_follow(
 		agent->jump_airborne = FALSE;
 		agent->jump_tick = now;
 		command->jump = TRUE;
-		platform_log("bots: bot %d validated short jump to waypoint %lu at (%.2f %.2f %.2f)",
-			agent->bot_number, (unsigned long)agent->waypoint, target.x, target.y, target.z);
+		platform_log("bots: bot %d validated short jump to waypoint %u at (%.2f %.2f %.2f)",
+			agent->bot_number, (uint32_t)agent->waypoint, target.x, target.y, target.z);
 	}
 	/* Map normalized planar route control into CE's world-yaw intent. This
 	is input, not velocity; CE remains responsible for acceleration/physics. */
@@ -968,9 +968,9 @@ static enum bot_navigation_result bot_nav_stuck(
 		polygon = agent->route.polygons[agent->waypoint];
 	if (polygon != SN_NONE)
 		navigation_world_block(polygon);
-	platform_log("bots: bot %d surface route blocked at polygon %ld (standing on %ld, %s); "
-		"replanning", agent->bot_number, polygon == SN_NONE ? -1L : (long)polygon,
-		current_polygon == SN_NONE ? -1L : (long)current_polygon, reason);
+	platform_log("bots: bot %d surface route blocked at polygon %d (standing on %d, %s); "
+		"replanning", agent->bot_number, polygon == SN_NONE ? -1L : (int32_t)polygon,
+		current_polygon == SN_NONE ? -1L : (int32_t)current_polygon, reason);
 	bot_navigation_agent_reset_path(agent);
 	if (patrol && agent->lane_assigned)
 		agent->lane_phase = (short)(1 - agent->lane_phase);

@@ -1,4 +1,4 @@
-"""Tests that a player profile or a game variant read from a file (source/
+"""Tests that a player profile or a game variant read from a file (games/halo/campaign/
 saved games/player_profile.c, playlist_profile.c) has its name ended within
 it: a file whose checksum is right may come from anyone (the checksum is
 not a secret), and a name with all twelve characters set ran on into the
@@ -13,17 +13,18 @@ from pathlib import Path
 import pytest
 
 ROOT = Path(__file__).resolve().parent.parent
-SAVED = ROOT / "source" / "saved games"
+SAVED = ROOT / "games/halo/campaign/saved games"
 PLAYER = (SAVED / "player_profile.c").read_text(encoding="utf-8")
 PLAYLIST = (SAVED / "playlist_profile.c").read_text(encoding="utf-8")
 
 TEST = r"""
+#include <stdint.h>
 #include <stdio.h>
 #include <string.h>
 #include <wchar.h>
 enum { MAXIMUM_PLAYER_PROFILE_NAME_LENGTH = 12, MAXIMUM_GAME_VARIANT_NAME_LENGTH = 12 };
 struct player_profile { wchar_t player_name[MAXIMUM_PLAYER_PROFILE_NAME_LENGTH]; short primary_color_index; };
-struct game_variant { wchar_t human_readable_game_description[12]; long game_engine_index; };
+struct game_variant { wchar_t human_readable_game_description[12]; int32_t game_engine_index; };
 
 %s
 

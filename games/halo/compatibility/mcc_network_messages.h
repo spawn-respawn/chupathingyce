@@ -41,7 +41,7 @@ NONE) OpenCE's MCC package sharing messages, 103 and 104, which this build
 never sends (mcc_share_rules.h): a host declines a 103 (104, "off") when its
 game's layout carries MCC's messages, a client notes a 104 and drops it.
 TRUE when the message was one of them (taken here, whatever was done) */
-boolean network_distributed_mcc_share_message(long machine_index, void const *message, word size);
+boolean network_distributed_mcc_share_message(int32_t machine_index, void const *message, word size);
 /* OpenCE's admission hold, 105 (the host: network_server_message_handler.c,
 a joined machine's stream): a client checking its files against the MCC
 identity in the host's settings asks to be kept meanwhile; the host answers
@@ -49,11 +49,11 @@ identity in the host's settings asks to be kept meanwhile; the host answers
 (network_server_manager.c). Its 204 bytes: op, generation, then the identity
 (the 128-byte map name field, two 32-byte digests, the map checksum). TRUE
 when the message was one (taken here, whatever was done) */
-boolean network_distributed_mcc_admission_message(long machine_index, void const *message, word size);
+boolean network_distributed_mcc_admission_message(int32_t machine_index, void const *message, word size);
 /* whether the machine is in an admission hold, or its short grace after
 "ready": not removed for having no player (a game's start doesn't wait on
 it; the machine joins the game in progress) */
-boolean network_distributed_mcc_admission_holding(long machine_index);
+boolean network_distributed_mcc_admission_holding(int32_t machine_index);
 /* (a client, network_test.c's probe alone) a 103 manifest request for the
 level to the host, as OpenCE's client sends one: FALSE when the game's layout
 has no MCC messages */

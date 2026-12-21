@@ -39,7 +39,7 @@ SPDX-License-Identifier: GPL-3.0-or-later
 
 const char *config_string(const char *name);
 int config_boolean(const char *name);
-unsigned long system_milliseconds(void);
+uint32_t system_milliseconds(void);
 void platform_open_url(const char *url);
 void platform_clipboard_set(const char *text);
 int config_write_boolean(const char *name, int value);
@@ -125,11 +125,11 @@ static struct
 	/* the main thread's */
 	int status;
 	int asked;
-	unsigned long asked_time;
+	uint32_t asked_time;
 	int count;
 	struct workshop_browser_item items[WORKSHOP_BROWSER_MAXIMUM_ITEMS];
 	int libraries_looked;
-	unsigned long libraries_time;
+	uint32_t libraries_time;
 	int library_count;
 	char libraries[MAXIMUM_LIBRARIES][STEAM_WORKSHOP_PATH_SIZE];
 	/* what the list shows: WORKSHOP_FILTER_*, WORKSHOP_SORT_*, the search's
@@ -162,7 +162,7 @@ static struct
 	struct
 	{
 		char url[512];
-		unsigned long time;
+		uint32_t time;
 		int count;
 		int page_count;
 		struct workshop_browser_item items[BROWSE_PAGE_ITEMS];
@@ -171,15 +171,15 @@ static struct
 	/* the browse page: when its list came (0 never); asked again after a
 	failure only as retry_backoff.h says (Steam's 429 and Retry-After
 	honored), the thread's last status and Retry-After */
-	unsigned long web_time;
+	uint32_t web_time;
 	struct retry_backoff web_retry;
 	int web_status;
-	long web_retry_after;
+	int32_t web_retry_after;
 	int web_answer;
 	/* Steam's details the same way */
 	struct retry_backoff details_retry;
 	int details_status;
-	long details_retry_after;
+	int32_t details_retry_after;
 	/* Steam's details: the thread's, then the cache (the main thread's) */
 	int details_fetching;
 	int details_answered;
@@ -205,8 +205,8 @@ static struct
 	char profile_creator[WORKSHOP_BROWSER_ID_SIZE];
 	char profile_name[WORKSHOP_BROWSER_AUTHOR_SIZE];
 	int profile_status;
-	long profile_retry_after;
-	unsigned long profile_time;
+	int32_t profile_retry_after;
+	uint32_t profile_time;
 	struct retry_backoff profile_retry;
 	/* the section shows (workshop_browser_open until _close) */
 	int tab_open;
@@ -215,7 +215,7 @@ static struct
 	/* the libraries holding MCC: from the Steam client (its app manifest), or its Halo CE files at all */
 	int client_mcc_count;
 	int mcc_count;
-	unsigned long watch_time;
+	uint32_t watch_time;
 } workshop;
 
 /* ---------- files */
@@ -244,7 +244,7 @@ static int is_file(const char *path)
 /* the libraries again when they are old; MCC's ones first */
 static void libraries_look(int force)
 {
-	unsigned long now = system_milliseconds();
+	uint32_t now = system_milliseconds();
 	char (*found)[STEAM_WORKSHOP_PATH_SIZE];
 	int count, index;
 
@@ -317,7 +317,7 @@ static void local_item_add(const char *item_folder, const char *id)
 	char path[STEAM_WORKSHOP_PATH_SIZE], found[256];
 	char *document;
 	FILE *file;
-	long length;
+	int32_t length;
 	int halo1;
 
 	if (workshop.count >= WORKSHOP_BROWSER_MAXIMUM_ITEMS ||
@@ -327,7 +327,7 @@ static void local_item_add(const char *item_folder, const char *id)
 		return;
 	}
 	document = malloc(STEAM_WORKSHOP_MAXIMUM_JSON + 1);
-	length = document ? (long)fread(document, 1, STEAM_WORKSHOP_MAXIMUM_JSON + 1, file) : 0;
+	length = document ? (int32_t)fread(document, 1, STEAM_WORKSHOP_MAXIMUM_JSON + 1, file) : 0;
 	fclose(file);
 	halo1 = length > 0 && length <= STEAM_WORKSHOP_MAXIMUM_JSON &&
 		steam_workshop_read_item(document, (int)length, &text) && text.halo1;
@@ -769,11 +769,11 @@ static struct
 {
 	char id[WORKSHOP_BROWSER_ID_SIZE];
 	char *text;
-	unsigned long kept;
+	uint32_t kept;
 } descriptions[DESCRIPTION_STORE];
 
 #ifdef HALO_GAME_BROWSER
-static unsigned long descriptions_kept;
+static uint32_t descriptions_kept;
 
 /* items' whole descriptions kept, under workshop_lock: each of full taken
 (left NULL), the caller frees what is left */
@@ -1075,7 +1075,7 @@ struct preview_failure
 {
 	char why[64];
 	int transient, status;
-	long retry_after;
+	int32_t retry_after;
 };
 
 static struct
@@ -1092,7 +1092,7 @@ static struct
 	struct preview_cache cache;
 	/* counted up each time the list or Steam's details change (an item
 	waiting on them for its picture's address looked at again then) */
-	unsigned long changes;
+	uint32_t changes;
 } preview;
 
 struct preview_job
@@ -1109,13 +1109,13 @@ static unsigned char *file_read(const char *path, int *size)
 {
 	FILE *file = fopen(path, "rb");
 	unsigned char *data;
-	long length;
+	int32_t length;
 
 	*size = 0;
 	if (!file)
 		return NULL;
 	data = malloc(PREVIEW_FILE_LARGEST + 1);
-	length = data ? (long)fread(data, 1, PREVIEW_FILE_LARGEST + 1, file) : 0;
+	length = data ? (int32_t)fread(data, 1, PREVIEW_FILE_LARGEST + 1, file) : 0;
 	fclose(file);
 	if (length <= 0 || length > PREVIEW_FILE_LARGEST)
 	{
@@ -1137,7 +1137,7 @@ static int picture_bytes(const unsigned char *data, int size)
 Steam's are Steam's to give), and whether to ask again after a wait (no
 answer, a busy host: retry_backoff.h's, its Retry-After honored) or never
 this run (404, too large, not a picture) */
-static void failure_say(struct preview_failure *failure, int transient, int status, long retry_after,
+static void failure_say(struct preview_failure *failure, int transient, int status, int32_t retry_after,
 	const char *format, ...)
 {
 	va_list arguments;
@@ -1172,7 +1172,7 @@ static unsigned char *download(const char *url, int *size, struct preview_failur
 {
 	unsigned char *data;
 	int status = 0, length = -1, handle, got, ended;
-	unsigned long started;
+	uint32_t started;
 	char error[128];
 
 	*size = 0;
@@ -1180,7 +1180,7 @@ static unsigned char *download(const char *url, int *size, struct preview_failur
 	handle = posix_browser_download_open(url, build_identity_user_agent(), &status, &length, error, sizeof(error));
 	if (!handle)
 	{
-		long after = retry_backoff_after(error);
+		int32_t after = retry_backoff_after(error);
 
 		if (status)
 			failure_say(failure, preview_cache_transient(status), status, after,
@@ -1832,7 +1832,7 @@ static void shown_again(void)
 and not while Steam holds us off */
 static void web_ask(void)
 {
-	unsigned long now = system_milliseconds();
+	uint32_t now = system_milliseconds();
 
 #ifdef HALO_GAME_BROWSER
 	pthread_t thread;
@@ -2026,7 +2026,7 @@ static void list_take(void)
 		else
 		{
 			/* (Steam's 429 without a Retry-After: left alone ten minutes, as before) */
-			long after = workshop.web_retry_after;
+			int32_t after = workshop.web_retry_after;
 
 			if (workshop.answer_count == -2 && !after)
 				after = BROWSE_BACKOFF / 1000;
@@ -2264,7 +2264,7 @@ static void pending_run(void);
 
 int workshop_browser_poll(void)
 {
-	unsigned long now = system_milliseconds();
+	uint32_t now = system_milliseconds();
 	int index, installed = 0;
 
 	/* (the bridge's connect timed out here: steam_bridge_status) */
@@ -2502,7 +2502,7 @@ static void list_again(void);
 
 int workshop_browser_busy_seconds(void)
 {
-	unsigned long left = retry_backoff_left(&workshop.web_retry, system_milliseconds());
+	uint32_t left = retry_backoff_left(&workshop.web_retry, system_milliseconds());
 
 	if (!left || !(workshop.web_retry.status == 429 || workshop.web_retry.status >= 500))
 		return 0;
@@ -2985,8 +2985,8 @@ static struct
 	int asked;
 	char id[WORKSHOP_BROWSER_ID_SIZE];
 	char why[64];
-	unsigned long time;
-	unsigned long started;
+	uint32_t time;
+	uint32_t started;
 } joining;
 
 enum { JOIN_LOOK_INTERVAL = 1000, JOIN_TIMEOUT = 45 * 60 * 1000 };
@@ -3208,7 +3208,7 @@ int workshop_join_poll(unsigned long long *done, unsigned long long *total, char
 
 static int join_poll(unsigned long long *done, unsigned long long *total)
 {
-	unsigned long now = system_milliseconds();
+	uint32_t now = system_milliseconds();
 	struct steam_bridge_item known;
 	int status;
 

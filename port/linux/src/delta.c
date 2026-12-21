@@ -162,7 +162,7 @@ struct delta_table
 	("requires": how many, and the first one's name, for the log) */
 	int requires_missing;
 	char requires_missing_name[32];
-	unsigned long disabled;
+	uint32_t disabled;
 	/* ... and the row's layouts, oldest first */
 	int layout_count;
 	struct delta_layout_fact layouts[DELTA_LAYOUT_FACTS];
@@ -184,7 +184,7 @@ static struct
 {
 	int announce, minimum, maximum;
 	char follows[DELTA_FOLLOWS_SIZE];
-	unsigned long disabled;
+	uint32_t disabled;
 	int layout_count;
 	struct delta_layout_fact layouts[DELTA_LAYOUT_FACTS];
 	/* the signed table in use (malloc'd), and its serial; none: 0 */
@@ -1197,7 +1197,7 @@ else 0 and said */
 static int delta_read_pin(void)
 {
 	const char *text = config_string("network.announce");
-	long value = 0;
+	int32_t value = 0;
 	int index;
 
 	if (!text[0] || !strcmp(text, "latest"))
@@ -1625,7 +1625,7 @@ static void *delta_thread(void *unused)
 			DELTA_SERVER_REFRESH_INTERVAL : DELTA_REFRESH_INTERVAL;
 		clock_gettime(CLOCK_REALTIME, &deadline);
 		deadline.tv_sec += interval / 1000;
-		deadline.tv_nsec += (long)(interval % 1000) * 1000000L;
+		deadline.tv_nsec += (int32_t)(interval % 1000) * 1000000L;
 		if (deadline.tv_nsec >= 1000000000L)
 		{
 			deadline.tv_sec++;

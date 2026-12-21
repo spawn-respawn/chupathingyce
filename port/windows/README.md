@@ -54,9 +54,7 @@ x64 MSVC libraries of Visual Studio instead of the x86 ones.
 It is the 64-bit build of the other systems (`HALO_64BIT`: see
 [port/macos/README.md](../macos/README.md)), with these differences:
 
-- Windows keeps `long` 32 bits wide on x64, as the Xbox compiler did. The
-  game sources need none of the `long` rewrite of the Linux and macOS
-  64-bit builds (`tools/lp64_rewrite.py`).
+- The game uses the same fixed-width Xbox fields on Windows, Linux and macOS.
 - The platform layer reserves the 4 GB Xbox address space at 1 TB with
   `VirtualAlloc`, through the `mmap` of `src/win32_posix.c`. The game stops
   if it cannot get that address. The executable does not use high-entropy

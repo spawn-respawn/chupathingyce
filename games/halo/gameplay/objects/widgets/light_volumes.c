@@ -56,7 +56,7 @@ symbols in this file:
 static struct chupa_datum_pool volumes;
 static struct light_volume_datum volume_rows[HALO_PORT_MAXIMUM_LIGHT_VOLUMES];
 
-static struct light_volume_datum *light_volume_get(long index)
+static struct light_volume_datum *light_volume_get(int32_t index)
 {
 	return chupa_datum_get(&volumes, (uint32_t)index);
 }
@@ -69,7 +69,7 @@ static struct light_volume_datum *light_volume_get(long index)
 
 static struct light_volume_frame *light_volume_interpolate_frames(
 	struct light_volume_definition *definition,
-	long object_index);
+	int32_t object_index);
 static real pow1(
 	real value,
 	real exponent);
@@ -146,13 +146,13 @@ void light_volumes_dispose_from_old_map(
 	return;
 }
 
-long light_volume_new(
-	long definition_index)
+int32_t light_volume_new(
+	int32_t definition_index)
 {
 #ifdef CHUPA_SHELL
-	long light_volume_index = (int32_t)chupa_datum_new(&volumes);
+	int32_t light_volume_index = (int32_t)chupa_datum_new(&volumes);
 #else
-	long light_volume_index = datum_new(light_volume_globals.light_volume_data);
+	int32_t light_volume_index = datum_new(light_volume_globals.light_volume_data);
 #endif
 
 	if (light_volume_index != NONE)
@@ -162,7 +162,7 @@ long light_volume_new(
 }
 
 void light_volume_delete(
-	long light_volume_index)
+	int32_t light_volume_index)
 {
 	if (light_volume_index != NONE)
 #ifdef CHUPA_SHELL
@@ -178,7 +178,7 @@ void light_volume_delete(
 
 static struct light_volume_frame *light_volume_interpolate_frames(
 	struct light_volume_definition *definition,
-	long object_index)
+	int32_t object_index)
 {
 	real function_value;
 	struct light_volume_frame *result;
@@ -269,8 +269,8 @@ static real pow1(
 }
 
 void light_volume_render(
-	long object_index,
-	long light_volume_index)
+	int32_t object_index,
+	int32_t light_volume_index)
 {
 	if (object_index != NONE && light_volume_index != NONE)
 	{
@@ -372,8 +372,8 @@ void light_volume_render(
 }
 
 void light_volume_submit(
-	long object_index,
-	long light_volume_index,
+	int32_t object_index,
+	int32_t light_volume_index,
 	struct render_lighting const *lighting,
 	struct render_animation const *animation)
 {

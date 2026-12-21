@@ -304,8 +304,8 @@ struct input_blob
 	boolean accept;
 	boolean back;
 	byte pad16[2];
-	unsigned long unit_control_flags;
-	unsigned long player_control_flags;
+	uint32_t unit_control_flags;
+	uint32_t player_control_flags;
 };
 
 struct game_input_state
@@ -319,9 +319,9 @@ struct game_input_state
 
 struct mouse_state
 {
-	long x;
-	long y;
-	long wheel;
+	int32_t x;
+	int32_t y;
+	int32_t wheel;
 	byte buttons[NUMBER_OF_MOUSE_BUTTONS];
 };
 
@@ -336,10 +336,10 @@ typedef char mouse_state_buttons_offset_assert[
 
 struct player_control_globals_data
 {
-	unsigned long action_flags;
-	unsigned long action_test_flags;
-	unsigned long suppressed_action_flags;
-	unsigned long flags;
+	uint32_t action_flags;
+	uint32_t action_test_flags;
+	uint32_t suppressed_action_flags;
+	uint32_t flags;
 	struct player_control players[MAXIMUM_NUMBER_OF_LOCAL_PLAYERS];
 };
 
@@ -375,9 +375,9 @@ static void get_local_player_input_blob(
 static void handle_one_player_input(
 	short local_player_index,
 	real time_delta_sec);
-long player_control_get_desired_weapon(
+int32_t player_control_get_desired_weapon(
 	short local_player_index,
-	long unit_index);
+	int32_t unit_index);
 static boolean player_control_camera_control_is_active(
 	void);
 
@@ -396,8 +396,8 @@ static real player_control_zoom_sensitivity(
 	boolean mouse)
 {
 	extern double config_real(char const *name);
-	extern unsigned long config_changes(void);
-	static unsigned long read_at = (unsigned long)-1;
+	extern uint32_t config_changes(void);
+	static uint32_t read_at = (uint32_t)-1;
 	static real sensitivities[2] = { 1.f, 1.f };
 
 	if (read_at != config_changes())
@@ -440,9 +440,9 @@ static real_euler_angles2d player_control_debug_camera_facing[MAXIMUM_NUMBER_OF_
 /* ---------- public code */
 
 short unit_get_local_player_index(
-	long unit_index)
+	int32_t unit_index)
 {
-	long player_index = unit_get(unit_index)->unit.player_index;
+	int32_t player_index = unit_get(unit_index)->unit.player_index;
 
 	if (player_index!=NONE)
 		return player_get(player_index)->local_player_index;
@@ -515,7 +515,7 @@ void player_control_inhibit_buttons(
 	return;
 }
 
-long player_control_get_target_object_index(
+int32_t player_control_get_target_object_index(
 	short local_player_index)
 {
 	struct player_control *control = player_control_get(local_player_index);
@@ -537,7 +537,7 @@ real player_control_get_field_of_view(
 	{
 		struct unit_datum *unit = unit_get(control->unit_index);
 		struct unit_definition *definition = unit_definition_get(unit->definition_index);
-		long weapon_index = unit_inventory_get_weapon(
+		int32_t weapon_index = unit_inventory_get_weapon(
 			control->unit_index,
 			unit->unit.current_weapon_index);
 
@@ -651,7 +651,7 @@ buttons still held as it closes are let go of first (ui_widget_delete). */
 static boolean player_control_port_menu_has_controller(
 	short local_player_index)
 {
-	long player_index = local_player_get_player_index(local_player_index);
+	int32_t player_index = local_player_get_player_index(local_player_index);
 	struct player_datum *player;
 	short gamepad_index;
 
@@ -686,7 +686,7 @@ static void handle_one_player_input(
 		0,
 		struct game_globals_player_control);
 	struct input_blob input;
-	long current_weapon_index;
+	int32_t current_weapon_index;
 
 	csmemset(
 		&input,
@@ -726,7 +726,7 @@ static void handle_one_player_input(
 		if (TEST_FLAG(input.player_control_flags, _player_control_debug_rotate_units_bit) ||
 			TEST_FLAG(input.player_control_flags, _player_control_debug_rotate_all_units_bit))
 		{
-			long unit_index = TEST_FLAG(
+			int32_t unit_index = TEST_FLAG(
 				input.player_control_flags,
 				_player_control_debug_rotate_all_units_bit)
 				? units_debug_get_next_unit(player->unit_index)
@@ -837,10 +837,10 @@ static void handle_one_player_input(
 				player->magnetism_level < 0.0001f)
 			{
 				/* count ticks, not frames (see player_control_angle_step_ticks) */
-				long ticks;
+				int32_t ticks;
 
 				player_control_autolevel_time[local_player_index] += time_delta_sec * TICKS_PER_SECOND;
-				ticks = (long)player_control_autolevel_time[local_player_index];
+				ticks = (int32_t)player_control_autolevel_time[local_player_index];
 				player_control_autolevel_time[local_player_index] -= (real)ticks;
 				player->autolevel_ticks = (char)PIN(
 					player->autolevel_ticks + ticks,
@@ -949,7 +949,7 @@ boolean player_control_update(
 	return FALSE;
 }
 
-long player_control_get_aiming_unit_index(
+int32_t player_control_get_aiming_unit_index(
 	short local_player_index)
 {
 	struct player_control *control = player_control_get(local_player_index);
@@ -957,7 +957,7 @@ long player_control_get_aiming_unit_index(
 	return unit_get_aiming_unit_index(control->unit_index);
 }
 
-long player_control_get_unit_index(
+int32_t player_control_get_unit_index(
 	short local_player_index)
 {
 	match_assert("c:\\halo\\SOURCE\\game\\player_control.c", 0xB1,
@@ -985,12 +985,12 @@ real player_control_get_autoaim_level(
 	return player_control_globals->players[local_player_index].autoaim_level;
 }
 
-long player_control_get_desired_weapon(
+int32_t player_control_get_desired_weapon(
 	short local_player_index,
-	long unit_index)
+	int32_t unit_index)
 {
 	struct player_control *control = player_control_get(local_player_index);
-	long weapon_index = NONE;
+	int32_t weapon_index = NONE;
 
 	if (control->unit_index != unit_index ||
 		(weapon_index = unit_inventory_get_weapon(
@@ -1019,10 +1019,10 @@ void players_unzoom_all(
 }
 
 void player_control_unzoom(
-	long unit_index)
+	int32_t unit_index)
 {
 	struct unit_datum *unit = unit_get(unit_index);
-	long player_index = unit->unit.player_index;
+	int32_t player_index = unit->unit.player_index;
 
 	if (player_index != NONE)
 	{
@@ -1037,7 +1037,7 @@ void player_control_unzoom(
 		player's are here (server/src/server_ce.c) */
 		else
 		{
-			void server_ce_unzoom(long player_index);
+			void server_ce_unzoom(int32_t player_index);
 
 			server_ce_unzoom(player_index);
 		}
@@ -1070,7 +1070,7 @@ real_vector3d *player_control_get_facing_direction(
 }
 
 void player_control_set_desired_weapon(
-	long unit_index,
+	int32_t unit_index,
 	short desired_weapon_index)
 {
 	struct unit_datum *unit = unit_get(unit_index);
@@ -1088,7 +1088,7 @@ void player_control_set_desired_weapon(
 		/* port: (as player_control_unzoom's) */
 		else
 		{
-			void server_ce_set_desired_weapon(long player_index, short desired_weapon_index);
+			void server_ce_set_desired_weapon(int32_t player_index, short desired_weapon_index);
 
 			server_ce_set_desired_weapon(unit->unit.player_index, desired_weapon_index);
 		}
@@ -1142,7 +1142,7 @@ void player_control_set_facing(
 
 void player_control_new_unit(
 	short local_player_index,
-	long unit_index)
+	int32_t unit_index)
 {
 	struct player_control *control = player_control_get(local_player_index);
 
@@ -1181,7 +1181,7 @@ static void get_local_player_input_blob(
 	real time_delta_sec,
 	struct input_blob *input)
 {
-	long player_index = local_player_get_player_index(local_player_index);
+	int32_t player_index = local_player_get_player_index(local_player_index);
 
 	player_action_clear(input);
 	if (player_index != NONE)
@@ -1267,7 +1267,7 @@ static void get_local_player_input_blob(
 
 				if (player_control_camera_control_is_active())
 				{
-					long doubled_spin;
+					int32_t doubled_spin;
 					real yaw_spin_scale;
 					real pitch_spin_scale;
 					real_euler_angles2d look_delta;
@@ -1489,7 +1489,7 @@ static void get_local_player_input_blob(
 				word buttons_to_reset =
 					control->inhibited_button_bit_vector &
 					control->reset_button_when_released_bit_vector;
-				long button_index;
+				int32_t button_index;
 
 				if (buttons_to_reset)
 				{
@@ -1880,7 +1880,7 @@ come from its input blob; in network co-op the host's scripts count a
 client's too (port/linux/game/network_distributed.c), so Pillar of
 Autumn's tutorial goes on for whichever player does what it asks. */
 void player_control_action_test_note(
-	unsigned long unit_control_flags,
+	uint32_t unit_control_flags,
 	real_euler_angles2d const *facing_delta,
 	real_vector2d const *throttle,
 	real primary_trigger)
@@ -1947,7 +1947,7 @@ down. A press skips only once the button has been let go since the last
 revert. (Let go is read from the controllers and the keyboard themselves:
 the player's input has no accept on some frames while the button is still
 down) */
-static unsigned long player_control_skip_up_reverts;
+static uint32_t player_control_skip_up_reverts;
 
 static boolean player_control_skip_button_down(
 	void)
@@ -1971,7 +1971,7 @@ static boolean player_control_skip_button_down(
 static boolean player_control_skip_press_new(
 	boolean accept)
 {
-	unsigned long reverts = game_state_port_revert_count();
+	uint32_t reverts = game_state_port_revert_count();
 
 	if (!accept && !player_control_skip_button_down())
 	{

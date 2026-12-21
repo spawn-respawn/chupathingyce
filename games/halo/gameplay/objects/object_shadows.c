@@ -36,13 +36,13 @@ struct object_shadow
 /* ---------- public code */
 
 static void *object_shadow_get_object(
-	long object_index)
+	int32_t object_index)
 {
 	return object_get_and_verify_type(object_index, _object_mask_all);
 }
 
 static void object_build_shadow_recursive(
-	long object_index,
+	int32_t object_index,
 	void const *context,
 	struct object_shadow *shadow)
 {
@@ -57,7 +57,7 @@ static void object_build_shadow_recursive(
 }
 
 boolean object_build_shadow(
-	long object_index,
+	int32_t object_index,
 	void const *context,
 	struct object_shadow *shadow)
 {

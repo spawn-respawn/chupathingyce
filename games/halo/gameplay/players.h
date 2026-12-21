@@ -6,6 +6,7 @@ header included in hcex build.
 
 #ifndef __PLAYERS_H
 #define __PLAYERS_H
+#include <stdint.h>
 #pragma once
 
 /* ---------- headers */
@@ -51,7 +52,7 @@ enum player_action_result
 
 struct player_action
 {
-	unsigned long control_flags;
+	uint32_t control_flags;
 	real_euler_angles2d desired_facing;
 	real_vector2d throttle;
 	real primary_trigger;
@@ -84,37 +85,37 @@ struct player_datum
 	short identifier;
 	short local_player_index;
 	wchar_t name[12];
-	long squad_index;
-	long team_index;
-	long action_object_index;
+	int32_t squad_index;
+	int32_t team_index;
+	int32_t action_object_index;
 	short action_result;
 	short action_seat_index;
-	long respawn_timer;
-	long respawn_penalty;
-	long unit_index;
-	long dead_unit_index;
+	int32_t respawn_timer;
+	int32_t respawn_penalty;
+	int32_t unit_index;
+	int32_t dead_unit_index;
 	short cluster_index;
 	boolean swapped_weapons;
 	byte pad0;
-	long aim_assist_unit_index;
-	long aim_assist_timestamp;
+	int32_t aim_assist_unit_index;
+	int32_t aim_assist_timestamp;
 	struct network_player network_player_data;
 	short powerup_durations[NUMBER_OF_PLAYER_POWERUPS];
 	real speed_multiplier;
-	long teleporter_index;
-	long state_message;
-	long state_message_player_index;
-	long player_display_index;
+	int32_t teleporter_index;
+	int32_t state_message;
+	int32_t state_message_player_index;
+	int32_t player_display_index;
 	union
 	{
 		byte unknown80[4];
-		long player_display_count;
+		int32_t player_display_count;
 	};
-	long death_time;
-	long multiplayer_special;
+	int32_t death_time;
+	int32_t multiplayer_special;
 	struct game_statistics statistics;
-	long telefrag_timeout;
-	long quit_out_of_game_time;
+	int32_t telefrag_timeout;
+	int32_t quit_out_of_game_time;
 	boolean is_blocking_teleporter;
 	boolean quit_out_of_game;
 	byte pad_d2[2];
@@ -122,9 +123,9 @@ struct player_datum
 
 struct players_globals
 {
-	long unknown0;
-	long local_players[MAXIMUM_LOCAL_PLAYERS];
-	long dead_units[MAXIMUM_LOCAL_PLAYERS];
+	int32_t unknown0;
+	int32_t local_players[MAXIMUM_LOCAL_PLAYERS];
+	int32_t dead_units[MAXIMUM_LOCAL_PLAYERS];
 	short local_player_count;
 	short double_speed_ticks;
 	boolean all_dead;
@@ -141,8 +142,8 @@ struct players_globals
 			byte bsp_check_recursive_switch_ticks : 4;
 		};
 	};
-	unsigned long combined_pvs[16];
-	unsigned long combined_pvs_local[16];
+	uint32_t combined_pvs[16];
+	uint32_t combined_pvs_local[16];
 };
 
 typedef char players_globals_local_player_count_offset_assert[
@@ -181,7 +182,7 @@ struct unit_camera;
 
 struct player_control_unit_camera_info
 {
-	long unit_index;
+	int32_t unit_index;
 	short seat_index;
 	short pad6;
 	struct unit_camera const *camera;
@@ -190,8 +191,8 @@ struct player_control_unit_camera_info
 
 struct player_control
 {
-	long unit_index;
-	unsigned long control_flags;
+	int32_t unit_index;
+	uint32_t control_flags;
 	word inhibited_button_bit_vector;
 	word reset_button_when_released_bit_vector;
 	real_euler_angles2d desired_angles;
@@ -202,7 +203,7 @@ struct player_control
 	short zoom_level;
 	boolean use_autolevel;
 	char autolevel_ticks;
-	long target_object_index;
+	int32_t target_object_index;
 	real autoaim_level;
 	real magnetism_level;
 	real look_acceleration_time;
@@ -252,7 +253,7 @@ boolean player_input_enabled(
 	void);
 
 short unit_get_local_player_index(
-	long unit_index);
+	int32_t unit_index);
 void player_control_initialize(
 	void);
 void player_control_dispose(
@@ -263,16 +264,16 @@ void player_control_inhibit_buttons(
 	short local_player_index,
 	word action_flags,
 	boolean persistent);
-long player_control_get_target_object_index(
+int32_t player_control_get_target_object_index(
 	short local_player_index);
 real player_control_get_field_of_view(
 	short local_player_index);
 void player_control_get_unit_camera_info(
 	short local_player_index,
 	struct player_control_unit_camera_info *camera_info);
-long player_control_get_aiming_unit_index(
+int32_t player_control_get_aiming_unit_index(
 	short local_player_index);
-long player_control_get_unit_index(
+int32_t player_control_get_unit_index(
 	short local_player_index);
 short player_control_get_zoom_level(
 	short local_player_index);
@@ -280,7 +281,7 @@ real player_control_get_autoaim_level(
 	short local_player_index);
 void players_unzoom_all(
 	void);
-void player_control_unzoom(long unit_index);
+void player_control_unzoom(int32_t unit_index);
 real_euler_angles2d const *player_control_get_facing_angles(
 	short local_player_index);
 void player_control_get_debug_camera_input(
@@ -291,18 +292,18 @@ real_vector3d *player_control_get_facing_direction(
 	short local_player_index,
 	real_vector3d *facing_direction);
 void player_control_set_desired_weapon(
-	long unit_index,
+	int32_t unit_index,
 	short desired_weapon_index);
 void player_control_set_facing(
 	short local_player_index,
 	real_vector3d const *facing_direction);
 void player_control_new_unit(
 	short local_player_index,
-	long unit_index);
+	int32_t unit_index);
 void player_control_action_test_reset(
 	void);
 void player_control_action_test_note(
-	unsigned long unit_control_flags,
+	uint32_t unit_control_flags,
 	real_euler_angles2d const *facing_delta,
 	real_vector2d const *throttle,
 	real primary_trigger);
@@ -349,29 +350,29 @@ void players_dispose_from_old_map(
 void players_dispose(
 	void);
 
-long *machine_get_player_list(
-	long machine_index);
+int32_t *machine_get_player_list(
+	int32_t machine_index);
 /* port: the player (its datum index) is no longer any machine's */
 void machine_remove_player(
-	long player_index);
+	int32_t player_index);
 
-long player_new(
-	long machine_index,
-	long player_index,
+int32_t player_new(
+	int32_t machine_index,
+	int32_t player_index,
 	short local_player_index,
 	struct network_player const *network_player);
 boolean player_teleport(
-	long player_index,
-	long source_unit_index,
+	int32_t player_index,
+	int32_t source_unit_index,
 	real_point3d const *position);
 
 boolean local_player_exists(
-	long local_player_index);
-long local_player_get_player_index(
+	int32_t local_player_index);
+int32_t local_player_get_player_index(
 	short local_player_index);
 void players_set_local_player_unit(
 	short local_player_index,
-	long unit_index);
+	int32_t unit_index);
 
 short local_player_get_next(
 	short local_player_index);
@@ -390,7 +391,7 @@ the first are held back from spawning on a new level: until its opening
 cutscene ends and a teammate has been free on foot a few seconds (not
 riding a vehicle, nor held by the scripts). */
 boolean players_coop_waiting_to_start(
-	long player_index);
+	int32_t player_index);
 /* port: the co-op host's bringto command: everyone comes to the host */
 boolean players_coop_bring_to_host(
 	void);
@@ -412,30 +413,30 @@ boolean any_player_is_in_the_air(
 boolean any_player_is_dead(
 	void);
 
-long player_index_from_unit_index(long unit_index);
+int32_t player_index_from_unit_index(int32_t unit_index);
 void player_died(
-	long player_index);
+	int32_t player_index);
 
-unsigned long const *players_get_combined_pvs_local(
+uint32_t const *players_get_combined_pvs_local(
 	void);
 
-unsigned long const *players_get_combined_pvs(
+uint32_t const *players_get_combined_pvs(
 	void);
 
 void player_control_fix_for_loaded_game_state(void);
 
 void player_handle_powerup_minor(
-	long player_index,
+	int32_t player_index,
 	short powerup_index,
 	short duration);
-void players_handle_deleted_object(long deleted_object_index);
+void players_handle_deleted_object(int32_t deleted_object_index);
 
 void player_add_equipment(
-	long unit_index,
+	int32_t unit_index,
 	short starting_profile_index,
 	boolean reset_equipment);
 void player_aiming_vector_from_facing(
-	long player_index,
+	int32_t player_index,
 	real_vector3d *facing_direction,
 	real_euler_angles2d const *facing_angles);
 
@@ -444,7 +445,7 @@ void players_update_before_game(
 void players_update_after_game(
 	void);
 void players_show_telefragged(
-	long player_index);
+	int32_t player_index);
 void players_debug_render(
 	void);
 void debug_player_teleport(
@@ -455,10 +456,10 @@ char player_name_character_ascii(
 	wchar_t character);
 boolean player_name_clean(
 	wchar_t *name,
-	long count);
+	int32_t count);
 boolean player_name_valid(
 	wchar_t const *name,
-	long count);
+	int32_t count);
 
 /* ---------- globals */
 

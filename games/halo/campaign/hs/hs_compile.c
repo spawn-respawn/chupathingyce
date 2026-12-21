@@ -490,15 +490,15 @@ struct hs_compile_globals
 {
 	boolean initialized;
 	byte pad001[3];
-	long compiled_source_size;
+	int32_t compiled_source_size;
 	char *compiled_source;
 	char *string_constant_buffer;
-	long string_constant_buffer_offset;
-	long string_constant_buffer_size;
+	int32_t string_constant_buffer_offset;
+	int32_t string_constant_buffer_size;
 	boolean error_since_initialize;
 	byte pad019[3];
 	char const *error;
-	long error_offset;
+	int32_t error_offset;
 	char error_buffer[256];
 	boolean malloced;
 	boolean compiling_scenario;
@@ -523,7 +523,7 @@ struct hud_message_text_definition
 };
 
 typedef boolean (*hs_primitive_parser)(
-	long expression_index);
+	int32_t expression_index);
 
 typedef char verify_hs_compile_initialized_offset[
 	offsetof(struct hs_compile_globals, initialized) == 0x00 ? 1 : -1];
@@ -547,100 +547,100 @@ typedef char verify_hs_compile_globals_size[
 /* ---------- prototypes */
 
 static boolean hs_parse_scenario_datum(
-	long expression_index,
+	int32_t expression_index,
 	short offset,
 	struct tag_block *block,
-	long element_size);
+	int32_t element_size);
 static boolean hs_parse_trigger_volume(
-	long expression_index);
+	int32_t expression_index);
 static boolean hs_parse_cutscene_flag(
-	long expression_index);
+	int32_t expression_index);
 static boolean hs_parse_cutscene_camera_point(
-	long expression_index);
+	int32_t expression_index);
 static boolean hs_parse_cutscene_title(
-	long expression_index);
+	int32_t expression_index);
 static boolean hs_parse_cutscene_recording(
-	long expression_index);
+	int32_t expression_index);
 static boolean hs_parse_device_group(
-	long expression_index);
+	int32_t expression_index);
 static boolean hs_parse_ai_command_list(
-	long expression_index);
+	int32_t expression_index);
 static boolean hs_parse_starting_profile(
-	long expression_index);
+	int32_t expression_index);
 static boolean hs_parse_conversation(
-	long expression_index);
+	int32_t expression_index);
 static boolean hs_parse_boolean(
-	long expression_index);
+	int32_t expression_index);
 static boolean hs_parse_real(
-	long expression_index);
+	int32_t expression_index);
 static boolean hs_parse_integer(
-	long expression_index);
+	int32_t expression_index);
 static boolean hs_parse_string(
-	long expression_index);
+	int32_t expression_index);
 static boolean hs_parse_script(
-	long expression_index);
+	int32_t expression_index);
 static boolean hs_parse_tag_reference(
-	long expression_index);
+	int32_t expression_index);
 static boolean hs_parse_enum(
-	long expression_index);
+	int32_t expression_index);
 static boolean hs_parse_ai(
-	long expression_index);
+	int32_t expression_index);
 static boolean hs_parse_object_name(
-	long expression_index);
+	int32_t expression_index);
 static boolean hs_parse_object(
-	long expression_index);
+	int32_t expression_index);
 static boolean hs_parse_navpoint(
-	long expression_index);
+	int32_t expression_index);
 static boolean hs_parse_hud_message(
-	long expression_index);
+	int32_t expression_index);
 static boolean hs_parse_object_list(
-	long expression_index);
+	int32_t expression_index);
 static char *hs_compile_add_source(
-	long source_size,
+	int32_t source_size,
 	char const *source);
 static boolean hs_get_parameter_indices(
 	char const *function_name,
 	short parameter_count,
-	long *parameter_indices,
-	long expression_index);
+	int32_t *parameter_indices,
+	int32_t expression_index);
 static void hs_compile_finish(
 	void);
-static long hs_find_string_constant(
+static int32_t hs_find_string_constant(
 	char const *string);
 static boolean character_in_list(
 	char character,
 	short list_count,
 	char const *list);
 static boolean hs_parse_variable(
-	long expression_index);
+	int32_t expression_index);
 static void hs_parse_call_predicate(
-	long expression_index);
+	int32_t expression_index);
 static short string_list_find(
 	char const *string,
 	short list_count,
 	char const **list);
-static long hs_concatenate_string_constant(
+static int32_t hs_concatenate_string_constant(
 	char const *string);
 static boolean hs_add_global(
-	long expression_index);
+	int32_t expression_index);
 static boolean hs_add_script(
-	long expression_index);
+	int32_t expression_index);
 static void hs_tokenize_primitive(
 	struct hs_tokenizer *tokenizer,
-	long expression_index);
+	int32_t expression_index);
 static void skip_whitespace(
 	char **cursor);
 static boolean hs_parse_primitive(
-	long expression_index);
+	int32_t expression_index);
 static boolean hs_parse_nonprimitive(
-	long expression_index);
+	int32_t expression_index);
 static void hs_concatenate_expression(
-	long expression_index);
-static long hs_tokenize(
+	int32_t expression_index);
+static int32_t hs_tokenize(
 	struct hs_tokenizer *tokenizer);
 static void hs_tokenize_nonprimitive(
 	struct hs_tokenizer *tokenizer,
-	long expression_index);
+	int32_t expression_index);
 
 /* ---------- globals */
 
@@ -705,11 +705,11 @@ hs_primitive_parser const hs_type_primitive_parsers[NUMBER_OF_HS_TYPES] =
 
 /* ---------- private code */
 
-static long hs_parse_cond_recursive(
-	long root_expression_index,
-	long expression_index)
+static int32_t hs_parse_cond_recursive(
+	int32_t root_expression_index,
+	int32_t expression_index)
 {
-	long new_expression_index = datum_new(hs_syntax_data);
+	int32_t new_expression_index = datum_new(hs_syntax_data);
 
 	if (new_expression_index != NONE)
 	{
@@ -730,15 +730,15 @@ static long hs_parse_cond_recursive(
 		}
 		else if (!TEST_FLAG(hs_syntax_get(expression_index)->flags, _hs_syntax_node_primitive_bit))
 		{
-			long condition_expression_index = hs_syntax_get(expression_index)->data;
+			int32_t condition_expression_index = hs_syntax_get(expression_index)->data;
 			struct hs_syntax_node *condition_expression = hs_syntax_get(condition_expression_index);
 
 			/* port: a clause without a result is refused (January tested
 			!next_node_index != NONE, always true) */
 			if (condition_expression->next_node_index != NONE)
 			{
-				long if_then_expression_index = datum_new(hs_syntax_data);
-				long then_value_expression_index = datum_new(hs_syntax_data);
+				int32_t if_then_expression_index = datum_new(hs_syntax_data);
+				int32_t then_value_expression_index = datum_new(hs_syntax_data);
 
 				if (if_then_expression_index != NONE && then_value_expression_index != NONE)
 				{
@@ -808,11 +808,11 @@ static long hs_parse_cond_recursive(
 static boolean hs_get_parameter_indices(
 	char const *function_name,
 	short parameter_count,
-	long *parameter_indices,
-	long expression_index)
+	int32_t *parameter_indices,
+	int32_t expression_index)
 {
 	boolean result = TRUE;
-	long parameter_expression_index = hs_syntax_get(hs_syntax_get(expression_index)->data)->next_node_index;
+	int32_t parameter_expression_index = hs_syntax_get(hs_syntax_get(expression_index)->data)->next_node_index;
 	short parameter_index;
 
 	for (parameter_index = 0;
@@ -916,18 +916,18 @@ void hs_compile_dispose(
 	return;
 }
 
-long hs_compile_expression(
-	long source_size,
+int32_t hs_compile_expression(
+	int32_t source_size,
 	char const *source,
 	char const **error_message,
 	char const **error_source)
 {
 	struct hs_tokenizer tokenizer;
-	long expression_index;
-	long begin_expression_index;
-	long root_expression_index;
-	long source_offset;
-	long result = NONE;
+	int32_t expression_index;
+	int32_t begin_expression_index;
+	int32_t root_expression_index;
+	int32_t source_offset;
+	int32_t result = NONE;
 
 	if (source_size < HS_MAXIMUM_DYNAMIC_SOURCE_DATA_BYTES)
 	{
@@ -1021,7 +1021,7 @@ long hs_compile_expression(
 /* ---------- private code */
 
 static char *hs_compile_add_source(
-	long source_size,
+	int32_t source_size,
 	char const *source)
 {
 	char *result = NULL;
@@ -1044,7 +1044,7 @@ static char *hs_compile_add_source(
 }
 
 void hs_compile(
-	long source_file_size,
+	int32_t source_file_size,
 	char const *source,
 	char const **error_message,
 	char const **error_source)
@@ -1063,7 +1063,7 @@ void hs_compile(
 		skip_whitespace(&tokenizer.cursor);
 		do
 		{
-			long expression_index;
+			int32_t expression_index;
 
 			if (!*tokenizer.cursor)
 				break;
@@ -1156,7 +1156,7 @@ static void hs_compile_finish(
 }
 
 boolean hs_verify_source_offset(
-	long source_offset)
+	int32_t source_offset)
 {
 	boolean valid;
 
@@ -1169,10 +1169,10 @@ boolean hs_verify_source_offset(
 	return valid;
 }
 
-static long hs_find_string_constant(
+static int32_t hs_find_string_constant(
 	char const *string)
 {
-	long offset = 0;
+	int32_t offset = 0;
 
 	while (offset < hs_compile_globals.string_constant_buffer_offset)
 	{
@@ -1203,11 +1203,11 @@ static boolean character_in_list(
 }
 
 static boolean hs_parse_variable(
-	long expression_index)
+	int32_t expression_index)
 {
 	struct hs_syntax_node *expression = hs_syntax_get(expression_index);
 	boolean result = FALSE;
-	long global_index;
+	int32_t global_index;
 
 	match_assert(
 		"c:\\halo\\SOURCE\\hs\\hs_compile.c",
@@ -1252,10 +1252,10 @@ static boolean hs_parse_variable(
 }
 
 static void hs_parse_call_predicate(
-	long expression_index)
+	int32_t expression_index)
 {
 	struct hs_syntax_node *expression = hs_syntax_get(expression_index);
-	long predicate_index = hs_syntax_get(expression_index)->data;
+	int32_t predicate_index = hs_syntax_get(expression_index)->data;
 	struct hs_syntax_node *predicate = hs_syntax_get(predicate_index);
 
 	if (predicate->type != _hs_function_name)
@@ -1285,7 +1285,7 @@ static void hs_parse_call_predicate(
 }
 
 static boolean hs_parse_boolean(
-	long expression_index)
+	int32_t expression_index)
 {
 	boolean result = TRUE;
 	boolean value;
@@ -1326,7 +1326,7 @@ static boolean hs_parse_boolean(
 }
 
 static boolean hs_parse_real(
-	long expression_index)
+	int32_t expression_index)
 {
 	boolean result = TRUE;
 	struct hs_syntax_node *expression = hs_syntax_get(expression_index);
@@ -1366,12 +1366,12 @@ static boolean hs_parse_real(
 }
 
 static boolean hs_parse_integer(
-	long expression_index)
+	int32_t expression_index)
 {
 	boolean result = TRUE;
 	struct hs_syntax_node *expression = hs_syntax_get(expression_index);
 	char const *string = hs_compile_globals.compiled_source + expression->source_offset;
-	long value;
+	int32_t value;
 
 	match_assert(
 		"c:\\halo\\SOURCE\\hs\\hs_compile.c",
@@ -1414,7 +1414,7 @@ static boolean hs_parse_integer(
 }
 
 static boolean hs_parse_string(
-	long expression_index)
+	int32_t expression_index)
 {
 	struct hs_syntax_node *expression = hs_syntax_get(expression_index);
 
@@ -1431,14 +1431,14 @@ static boolean hs_parse_string(
 	/* script values are 32 bits: strings are Xbox addresses */
 	expression->data = xbox_address(hs_compile_globals.compiled_source + expression->source_offset);
 #else
-	expression->data = (long)(hs_compile_globals.compiled_source + expression->source_offset);
+	expression->data = (int32_t)(hs_compile_globals.compiled_source + expression->source_offset);
 #endif
 
 	return TRUE;
 }
 
 static boolean hs_parse_script(
-	long expression_index)
+	int32_t expression_index)
 {
 	struct hs_syntax_node *expression = hs_syntax_get(expression_index);
 	short script_index;
@@ -1467,7 +1467,7 @@ static boolean hs_parse_script(
 }
 
 static boolean hs_parse_tag_reference(
-	long expression_index)
+	int32_t expression_index)
 {
 	struct hs_syntax_node *expression = hs_syntax_get(expression_index);
 	struct scenario *scenario = global_scenario_get();
@@ -1502,7 +1502,7 @@ static boolean hs_parse_tag_reference(
 }
 
 static boolean hs_parse_enum(
-	long expression_index)
+	int32_t expression_index)
 {
 	struct hs_syntax_node *expression = hs_syntax_get(expression_index);
 	struct hs_enum_definition *enum_definition = &hs_enum_table[expression->type-_hs_type_enum_game_difficulty];
@@ -1600,10 +1600,10 @@ static boolean hs_parse_enum(
 }
 
 static boolean hs_parse_scenario_datum(
-	long expression_index,
+	int32_t expression_index,
 	short offset,
 	struct tag_block *block,
-	long element_size)
+	int32_t element_size)
 {
 	struct hs_syntax_node *expression = hs_syntax_get(expression_index);
 	boolean result = FALSE;
@@ -1647,7 +1647,7 @@ static boolean hs_parse_scenario_datum(
 }
 
 static boolean hs_parse_trigger_volume(
-	long expression_index)
+	int32_t expression_index)
 {
 	match_assert(
 		"c:\\halo\\SOURCE\\hs\\hs_compile.c",
@@ -1662,7 +1662,7 @@ static boolean hs_parse_trigger_volume(
 }
 
 static boolean hs_parse_cutscene_flag(
-	long expression_index)
+	int32_t expression_index)
 {
 	match_assert(
 		"c:\\halo\\SOURCE\\hs\\hs_compile.c",
@@ -1677,7 +1677,7 @@ static boolean hs_parse_cutscene_flag(
 }
 
 static boolean hs_parse_cutscene_camera_point(
-	long expression_index)
+	int32_t expression_index)
 {
 	match_assert(
 		"c:\\halo\\SOURCE\\hs\\hs_compile.c",
@@ -1692,7 +1692,7 @@ static boolean hs_parse_cutscene_camera_point(
 }
 
 static boolean hs_parse_cutscene_title(
-	long expression_index)
+	int32_t expression_index)
 {
 	match_assert(
 		"c:\\halo\\SOURCE\\hs\\hs_compile.c",
@@ -1707,7 +1707,7 @@ static boolean hs_parse_cutscene_title(
 }
 
 static boolean hs_parse_cutscene_recording(
-	long expression_index)
+	int32_t expression_index)
 {
 	match_assert(
 		"c:\\halo\\SOURCE\\hs\\hs_compile.c",
@@ -1722,7 +1722,7 @@ static boolean hs_parse_cutscene_recording(
 }
 
 static boolean hs_parse_device_group(
-	long expression_index)
+	int32_t expression_index)
 {
 	match_assert(
 		"c:\\halo\\SOURCE\\hs\\hs_compile.c",
@@ -1737,7 +1737,7 @@ static boolean hs_parse_device_group(
 }
 
 static boolean hs_parse_ai(
-	long expression_index)
+	int32_t expression_index)
 {
 	struct hs_syntax_node *expression = hs_syntax_get(expression_index);
 	boolean result;
@@ -1765,7 +1765,7 @@ static boolean hs_parse_ai(
 }
 
 static boolean hs_parse_ai_command_list(
-	long expression_index)
+	int32_t expression_index)
 {
 	match_assert(
 		"c:\\halo\\SOURCE\\hs\\hs_compile.c",
@@ -1780,7 +1780,7 @@ static boolean hs_parse_ai_command_list(
 }
 
 static boolean hs_parse_starting_profile(
-	long expression_index)
+	int32_t expression_index)
 {
 	match_assert(
 		"c:\\halo\\SOURCE\\hs\\hs_compile.c",
@@ -1795,7 +1795,7 @@ static boolean hs_parse_starting_profile(
 }
 
 static boolean hs_parse_conversation(
-	long expression_index)
+	int32_t expression_index)
 {
 	match_assert(
 		"c:\\halo\\SOURCE\\hs\\hs_compile.c",
@@ -1810,7 +1810,7 @@ static boolean hs_parse_conversation(
 }
 
 static boolean hs_parse_object_name(
-	long expression_index)
+	int32_t expression_index)
 {
 	boolean result = FALSE;
 	struct hs_syntax_node *expression = hs_syntax_get(expression_index);
@@ -1874,7 +1874,7 @@ static boolean hs_parse_object_name(
 }
 
 static boolean hs_parse_object(
-	long expression_index)
+	int32_t expression_index)
 {
 	boolean result = TRUE;
 	struct hs_syntax_node *expression = hs_syntax_get(expression_index);
@@ -1902,10 +1902,10 @@ static boolean hs_parse_object(
 }
 
 static boolean hs_parse_navpoint(
-	long expression_index)
+	int32_t expression_index)
 {
 	boolean result = FALSE;
-	long hud_globals_index;
+	int32_t hud_globals_index;
 
 	match_assert(
 		"c:\\halo\\SOURCE\\hs\\hs_compile.c",
@@ -1930,7 +1930,7 @@ static boolean hs_parse_navpoint(
 }
 
 static boolean hs_parse_hud_message(
-	long expression_index)
+	int32_t expression_index)
 {
 	boolean result = FALSE;
 
@@ -1956,7 +1956,7 @@ static boolean hs_parse_hud_message(
 }
 
 static boolean hs_parse_object_list(
-	long expression_index)
+	int32_t expression_index)
 {
 	struct hs_syntax_node *expression = hs_syntax_get(expression_index);
 	boolean result;
@@ -1990,10 +1990,10 @@ static short string_list_find(
 	return NONE;
 }
 
-static long hs_concatenate_string_constant(
+static int32_t hs_concatenate_string_constant(
 	char const *string)
 {
-	long result = hs_find_string_constant(string);
+	int32_t result = hs_find_string_constant(string);
 
 	if (result == NONE)
 	{
@@ -2023,13 +2023,13 @@ static long hs_concatenate_string_constant(
 }
 
 static boolean hs_add_global(
-	long expression_index)
+	int32_t expression_index)
 {
 	boolean result = FALSE;
 	struct hs_syntax_node *expression = hs_syntax_get(expression_index);
-	long type_expression_index = hs_syntax_get(expression->data)->next_node_index;
-	long name_expression_index;
-	long value_expression_index;
+	int32_t type_expression_index = hs_syntax_get(expression->data)->next_node_index;
+	int32_t name_expression_index;
+	int32_t value_expression_index;
 
 	if (type_expression_index != NONE
 		&& (name_expression_index = hs_syntax_get(type_expression_index)->next_node_index) != NONE
@@ -2102,10 +2102,10 @@ static boolean hs_add_global(
 }
 
 static boolean hs_add_script(
-	long expression_index)
+	int32_t expression_index)
 {
 	boolean result = FALSE;
-	long script_type_expression_index = hs_syntax_get(hs_syntax_get(expression_index)->data)->next_node_index;
+	int32_t script_type_expression_index = hs_syntax_get(hs_syntax_get(expression_index)->data)->next_node_index;
 
 	if (script_type_expression_index != NONE)
 	{
@@ -2118,12 +2118,12 @@ static boolean hs_add_script(
 		if (script_type != NONE)
 		{
 			short return_type;
-			long name_expression_index = NONE;
-			long body_expression_index;
+			int32_t name_expression_index = NONE;
+			int32_t body_expression_index;
 
 			if (script_type == _hs_script_static || script_type == _hs_script_stub)
 			{
-				long return_type_expression_index = hs_syntax_get(script_type_expression_index)->next_node_index;
+				int32_t return_type_expression_index = hs_syntax_get(script_type_expression_index)->next_node_index;
 
 				if (return_type_expression_index != NONE)
 				{
@@ -2169,7 +2169,7 @@ static boolean hs_add_script(
 					if (strlen(script_name) > 0 && strlen(script_name) <= TAG_STRING_LENGTH)
 					{
 						struct scenario *scenario = global_scenario_get();
-						long script_index = hs_find_script_by_name(script_name);
+						int32_t script_index = hs_find_script_by_name(script_name);
 
 						if (script_index == NONE)
 						{
@@ -2213,8 +2213,8 @@ static boolean hs_add_script(
 								&scenario->hs_scripts,
 								script_index,
 								struct hs_script);
-							long root_expression_index = datum_new(hs_syntax_data);
-							long begin_expression_index = datum_new(hs_syntax_data);
+							int32_t root_expression_index = datum_new(hs_syntax_data);
+							int32_t begin_expression_index = datum_new(hs_syntax_data);
 
 							if (root_expression_index != NONE && begin_expression_index != NONE)
 							{
@@ -2280,7 +2280,7 @@ static boolean hs_add_script(
 
 static void hs_tokenize_primitive(
 	struct hs_tokenizer *tokenizer,
-	long expression_index)
+	int32_t expression_index)
 {
 	struct hs_syntax_node *expression = hs_syntax_get(expression_index);
 	char *token_start = tokenizer->cursor;
@@ -2324,7 +2324,7 @@ static void hs_tokenize_primitive(
 }
 
 static boolean hs_parse_primitive(
-	long expression_index)
+	int32_t expression_index)
 {
 	struct hs_syntax_node *expression = hs_syntax_get(expression_index);
 	boolean result = FALSE;
@@ -2395,11 +2395,11 @@ static boolean hs_parse_primitive(
 }
 
 static boolean hs_parse_nonprimitive(
-	long expression_index)
+	int32_t expression_index)
 {
 	boolean result = FALSE;
 	struct hs_syntax_node *expression = hs_syntax_get(expression_index);
-	long predicate_index = hs_syntax_get(expression_index)->data;
+	int32_t predicate_index = hs_syntax_get(expression_index)->data;
 	struct hs_syntax_node *predicate = hs_syntax_get(predicate_index);
 
 	match_assert(
@@ -2532,7 +2532,7 @@ static script's callers find it), and a global starts as its type's nothing */
 
 /* an expression of the syntax data, or NULL if the index is no valid one */
 static struct hs_syntax_node *hs_syntax_try_get(
-	long expression_index)
+	int32_t expression_index)
 {
 	short absolute_index = (short)expression_index;
 
@@ -2550,11 +2550,11 @@ static struct hs_syntax_node *hs_syntax_try_get(
 /* whether an expression holds one that did not load (or is not whole);
 *budget bounds the walk, against a corrupt tree's loops */
 static boolean hs_expression_holds_failed(
-	long expression_index,
-	long *budget)
+	int32_t expression_index,
+	int32_t *budget)
 {
 	struct hs_syntax_node *expression = hs_syntax_try_get(expression_index);
-	long child_index;
+	int32_t child_index;
 
 	if (--*budget < 0 || !expression)
 		return TRUE;
@@ -2578,7 +2578,7 @@ static boolean hs_expression_holds_failed(
 /* makes an expression its type's nothing: a constant, NONE (no object, no
 trigger volume, ...), 0, FALSE, 0.0 or "" */
 static boolean hs_expression_make_nothing(
-	long expression_index,
+	int32_t expression_index,
 	short type)
 {
 	struct hs_syntax_node *expression = hs_syntax_try_get(expression_index);
@@ -2598,7 +2598,7 @@ static boolean hs_expression_make_nothing(
 #ifdef HALO_64BIT
 		expression->data = xbox_address(empty);
 #else
-		expression->data = (long)empty;
+		expression->data = (int32_t)empty;
 #endif
 	}
 	else if (type <= _hs_type_long_integer)
@@ -2615,7 +2615,7 @@ static boolean hs_expression_make_nothing(
 
 /* the expression that did not load: logged, and marked */
 static void hs_compile_postprocess_failed(
-	long expression_index)
+	int32_t expression_index)
 {
 	struct hs_syntax_node *expression = hs_syntax_get(expression_index);
 
@@ -2639,8 +2639,8 @@ static boolean hs_compile_postprocess_drop_failed(
 {
 	boolean success = TRUE;
 	struct scenario *scenario = global_scenario_get();
-	long expression_index;
-	long budget;
+	int32_t expression_index;
+	int32_t budget;
 	short dropped_scripts = 0;
 	short dropped_globals = 0;
 	short index;
@@ -2649,7 +2649,7 @@ static boolean hs_compile_postprocess_drop_failed(
 	{
 		struct hs_script *script = TAG_BLOCK_GET_ELEMENT(&scenario->hs_scripts, index, struct hs_script);
 
-		budget = 2 * (long)hs_syntax_data->maximum_count;
+		budget = 2 * (int32_t)hs_syntax_data->maximum_count;
 		if (hs_expression_holds_failed(script->root_expression_index, &budget))
 		{
 			if (!hs_expression_make_nothing(script->root_expression_index, script->return_type))
@@ -2663,7 +2663,7 @@ static boolean hs_compile_postprocess_drop_failed(
 	{
 		struct hs_global *global = TAG_BLOCK_GET_ELEMENT(&scenario->hs_globals, index, struct hs_global);
 
-		budget = 2 * (long)hs_syntax_data->maximum_count;
+		budget = 2 * (int32_t)hs_syntax_data->maximum_count;
 		if (hs_expression_holds_failed(global->initialization_expression_index, &budget))
 		{
 			if (!hs_expression_make_nothing(global->initialization_expression_index, global->type))
@@ -2697,9 +2697,9 @@ static boolean hs_compile_postprocess_drop_failed(
 
 
 /* (hs.c's function table's count) */
-extern long const hs_function_table_count;
+extern int32_t const hs_function_table_count;
 /* port: Halo's functions and Stubbs mode's (hs.c) */
-long hs_function_count(void);
+int32_t hs_function_count(void);
 
 /* port: the argument nodes of a function call node, after its name: the
 first, and the one after `node` */
@@ -2716,7 +2716,7 @@ TRUE for every other node. Every node has been through the checks above:
 its type is valid, its predicate is a node naming its function. A node that
 is not so is left to those checks. */
 static boolean hs_postprocess_passthrough_arguments(
-	long expression_index)
+	int32_t expression_index)
 {
 	struct hs_syntax_node *expression = hs_syntax_get(expression_index);
 	struct hs_syntax_node *predicate;
@@ -2816,8 +2816,8 @@ static void hs_stubbs_types_to_halo(
 	void)
 {
 	struct scenario *scenario = global_scenario_get();
-	long expression_index;
-	long nodes = 0;
+	int32_t expression_index;
+	int32_t nodes = 0;
 	short index;
 
 	for (expression_index = data_next_index(hs_syntax_data, NONE);
@@ -2843,7 +2843,7 @@ static void hs_stubbs_types_to_halo(
 
 		global->type = hs_stubbs_type_to_halo(global->type);
 	}
-	error(_error_silent, "stubbs mode: %ld script nodes' types renumbered as Halo's", nodes);
+	error(_error_silent, "stubbs mode: %d script nodes' types renumbered as Halo's", nodes);
 }
 #endif
 
@@ -2852,13 +2852,13 @@ boolean hs_compile_postprocess(
 	char const **error_source_pointer)
 {
 	boolean success = TRUE;
-	long expression_index;
+	int32_t expression_index;
 	short resolved_type;
 	struct hs_script *script;
 #ifdef HALO_CUSTOM_EDITION
 	/* (and Stubbs the Zombie's, in Stubbs mode: port/linux/game/stubbs_mode.c) */
 	boolean drop_failed = cache_file_tags_are_ce() || stubbs_mode_active();
-	long failed_count = 0;
+	int32_t failed_count = 0;
 
 	/* port: Stubbs the Zombie's value types in Halo's numbering, in Stubbs
 	mode only (port/linux/game/stubbs_mode.c) */
@@ -2951,7 +2951,7 @@ boolean hs_compile_postprocess(
 			}
 			else
 			{
-				long predicate_index = hs_syntax_get(expression_index)->data;
+				int32_t predicate_index = hs_syntax_get(expression_index)->data;
 				struct hs_syntax_node *predicate;
 
 				/* port: a predicate that isn't a node (a map's) is as corrupt
@@ -3071,7 +3071,7 @@ boolean hs_compile_postprocess(
 }
 
 static void hs_concatenate_expression(
-	long expression_index)
+	int32_t expression_index)
 {
 	struct hs_syntax_node *expression = hs_syntax_get(expression_index);
 
@@ -3099,7 +3099,7 @@ static void hs_concatenate_expression(
 	}
 	else
 	{
-		long child_expression_index;
+		int32_t child_expression_index;
 
 		for (child_expression_index = expression->data;
 			child_expression_index != NONE;
@@ -3112,10 +3112,10 @@ static void hs_concatenate_expression(
 	return;
 }
 
-static long hs_tokenize(
+static int32_t hs_tokenize(
 	struct hs_tokenizer *tokenizer)
 {
-	long expression_index = datum_new(hs_syntax_data);
+	int32_t expression_index = datum_new(hs_syntax_data);
 
 	match_assert(
 		"c:\\halo\\SOURCE\\hs\\hs_compile.c",
@@ -3145,10 +3145,10 @@ static long hs_tokenize(
 
 static void hs_tokenize_nonprimitive(
 	struct hs_tokenizer *tokenizer,
-	long expression_index)
+	int32_t expression_index)
 {
 	struct hs_syntax_node *expression = hs_syntax_get(expression_index);
-	long *child_link = &expression->data;
+	int32_t *child_link = &expression->data;
 
 	expression->source_offset = tokenizer->cursor - hs_compile_globals.compiled_source;
 	tokenizer->cursor++;
@@ -3157,7 +3157,7 @@ static void hs_tokenize_nonprimitive(
 		do
 		{
 			char *token_start = tokenizer->cursor;
-			long child_index;
+			int32_t child_index;
 
 			skip_whitespace(&tokenizer->cursor);
 			if (tokenizer->cursor != token_start)
@@ -3265,7 +3265,7 @@ skip_character:
 }
 
 boolean hs_parse(
-	long expression_index,
+	int32_t expression_index,
 	short expected_type)
 {
 	boolean result = TRUE;
@@ -3298,12 +3298,12 @@ boolean hs_parse(
 
 boolean hs_macro_function_parse(
 	short function_index,
-	long expression_index)
+	int32_t expression_index)
 {
 	boolean result = TRUE;
 	struct hs_function_definition *definition = hs_function_get(function_index);
 	struct hs_syntax_node *expression = hs_syntax_get(expression_index);
-	long argument_expression_index = hs_syntax_get(expression->data)->next_node_index;
+	int32_t argument_expression_index = hs_syntax_get(expression->data)->next_node_index;
 	short parameter_index;
 
 	match_assert(
@@ -3348,13 +3348,13 @@ boolean hs_macro_function_parse(
 
 boolean hs_parse_begin(
 	short function_index,
-	long expression_index)
+	int32_t expression_index)
 {
 	boolean result = TRUE;
 	struct hs_syntax_node *expression = hs_syntax_get(expression_index);
-	long argument_expression_index = hs_syntax_get(
+	int32_t argument_expression_index = hs_syntax_get(
 		hs_syntax_get(expression_index)->data)->next_node_index;
-	long next_expression_index;
+	int32_t next_expression_index;
 	short argument_count;
 
 	match_assert(
@@ -3410,12 +3410,12 @@ boolean hs_parse_begin(
 
 boolean hs_parse_if(
 	short function_index,
-	long expression_index)
+	int32_t expression_index)
 {
 	boolean result = FALSE;
 	boolean valid = FALSE;
 	struct hs_syntax_node *expression = hs_syntax_get(expression_index);
-	long condition_expression_index = hs_syntax_get(
+	int32_t condition_expression_index = hs_syntax_get(
 		hs_syntax_get(expression_index)->data)->next_node_index;
 
 	match_assert(
@@ -3424,11 +3424,11 @@ boolean hs_parse_if(
 		function_index==_hs_function_if);
 	if (condition_expression_index != NONE)
 	{
-		long then_expression_index = hs_syntax_get(condition_expression_index)->next_node_index;
+		int32_t then_expression_index = hs_syntax_get(condition_expression_index)->next_node_index;
 
 		if (then_expression_index != NONE)
 		{
-			long else_expression_index = hs_syntax_get(then_expression_index)->next_node_index;
+			int32_t else_expression_index = hs_syntax_get(then_expression_index)->next_node_index;
 
 			if (else_expression_index == NONE ||
 				hs_syntax_get(else_expression_index)->next_node_index == NONE)
@@ -3467,10 +3467,10 @@ boolean hs_parse_if(
 
 boolean hs_parse_cond(
 	short function_index,
-	long expression_index)
+	int32_t expression_index)
 {
 	boolean result = FALSE;
-	long new_expression_index = hs_parse_cond_recursive(
+	int32_t new_expression_index = hs_parse_cond_recursive(
 		expression_index,
 		hs_syntax_get(hs_syntax_get(expression_index)->data)->next_node_index);
 
@@ -3492,16 +3492,16 @@ boolean hs_parse_cond(
 
 boolean hs_parse_set(
 	short function_index,
-	long expression_index)
+	int32_t expression_index)
 {
 	boolean result = FALSE;
-	long variable_expression_index = hs_syntax_get(
+	int32_t variable_expression_index = hs_syntax_get(
 		hs_syntax_get(expression_index)->data)->next_node_index;
 	struct hs_syntax_node *expression = hs_syntax_get(expression_index);
 
 	if (variable_expression_index != NONE)
 	{
-		long value_expression_index = hs_syntax_get(variable_expression_index)->next_node_index;
+		int32_t value_expression_index = hs_syntax_get(variable_expression_index)->next_node_index;
 
 		if (value_expression_index != NONE)
 		{
@@ -3569,10 +3569,10 @@ boolean hs_parse_set(
 
 boolean hs_parse_logical(
 	short function_index,
-	long expression_index)
+	int32_t expression_index)
 {
 	boolean result = TRUE;
-	long argument_expression_index = hs_syntax_get(
+	int32_t argument_expression_index = hs_syntax_get(
 		hs_syntax_get(expression_index)->data)->next_node_index;
 	short argument_count;
 
@@ -3604,10 +3604,10 @@ boolean hs_parse_logical(
 
 boolean hs_parse_arithmetic(
 	short function_index,
-	long expression_index)
+	int32_t expression_index)
 {
 	boolean result = TRUE;
-	long argument_expression_index = hs_syntax_get(
+	int32_t argument_expression_index = hs_syntax_get(
 		hs_syntax_get(expression_index)->data)->next_node_index;
 	short argument_count;
 
@@ -3641,10 +3641,10 @@ boolean hs_parse_arithmetic(
 
 boolean hs_parse_equality(
 	short function_index,
-	long expression_index)
+	int32_t expression_index)
 {
 	boolean result = FALSE;
-	long argument_indices[2];
+	int32_t argument_indices[2];
 
 	match_assert(
 		"c:\\halo\\source\\hs\\hs_library_internal_compile.h",
@@ -3682,10 +3682,10 @@ boolean hs_parse_equality(
 
 boolean hs_parse_inequality(
 	short function_index,
-	long expression_index)
+	int32_t expression_index)
 {
 	boolean result = FALSE;
-	long argument_indices[2];
+	int32_t argument_indices[2];
 
 	match_assert(
 		"c:\\halo\\source\\hs\\hs_library_internal_compile.h",
@@ -3729,10 +3729,10 @@ boolean hs_parse_inequality(
 
 boolean hs_parse_sleep(
 	short function_index,
-	long expression_index)
+	int32_t expression_index)
 {
 	boolean result = FALSE;
-	long ticks_expression_index = hs_syntax_get(
+	int32_t ticks_expression_index = hs_syntax_get(
 		hs_syntax_get(expression_index)->data)->next_node_index;
 
 	match_assert(
@@ -3743,7 +3743,7 @@ boolean hs_parse_sleep(
 	{
 		if (hs_parse(ticks_expression_index, _hs_type_short_integer))
 		{
-			long script_expression_index = hs_syntax_get(ticks_expression_index)->next_node_index;
+			int32_t script_expression_index = hs_syntax_get(ticks_expression_index)->next_node_index;
 
 			if (script_expression_index == NONE || hs_parse(script_expression_index, _hs_type_script))
 				result = TRUE;
@@ -3760,10 +3760,10 @@ boolean hs_parse_sleep(
 
 boolean hs_parse_sleep_until(
 	short function_index,
-	long expression_index)
+	int32_t expression_index)
 {
 	boolean result = FALSE;
-	long condition_expression_index;
+	int32_t condition_expression_index;
 
 	match_assert(
 		"c:\\halo\\source\\hs\\hs_library_internal_compile.h",
@@ -3773,12 +3773,12 @@ boolean hs_parse_sleep_until(
 		hs_syntax_get(expression_index)->data)->next_node_index;
 	if (condition_expression_index != NONE)
 	{
-		long period_expression_index = hs_syntax_get(condition_expression_index)->next_node_index;
+		int32_t period_expression_index = hs_syntax_get(condition_expression_index)->next_node_index;
 
 		result = hs_parse(condition_expression_index, _hs_type_boolean);
 		if (result && period_expression_index != NONE)
 		{
-			long timeout_expression_index = hs_syntax_get(period_expression_index)->next_node_index;
+			int32_t timeout_expression_index = hs_syntax_get(period_expression_index)->next_node_index;
 
 			result = hs_parse(period_expression_index, _hs_type_short_integer);
 			if (result && timeout_expression_index != NONE)
@@ -3796,10 +3796,10 @@ boolean hs_parse_sleep_until(
 
 boolean hs_parse_wake(
 	short function_index,
-	long expression_index)
+	int32_t expression_index)
 {
 	boolean result = FALSE;
-	long script_expression_index;
+	int32_t script_expression_index;
 
 	match_assert(
 		"c:\\halo\\source\\hs\\hs_library_internal_compile.h",
@@ -3837,11 +3837,11 @@ boolean hs_parse_wake(
 
 boolean hs_parse_inspect(
 	short function_index,
-	long expression_index)
+	int32_t expression_index)
 {
 	struct hs_syntax_node *expression = hs_syntax_get(expression_index);
 	boolean result = FALSE;
-	long argument_expression_index;
+	int32_t argument_expression_index;
 
 	match_assert(
 		"c:\\halo\\source\\hs\\hs_library_internal_compile.h",
@@ -3871,10 +3871,10 @@ boolean hs_parse_inspect(
 
 boolean hs_parse_object_cast_up(
 	short function_index,
-	long expression_index)
+	int32_t expression_index)
 {
 	boolean result = FALSE;
-	long argument_indices[1];
+	int32_t argument_indices[1];
 
 	match_assert(
 		"c:\\halo\\source\\hs\\hs_library_internal_compile.h",
@@ -3895,10 +3895,10 @@ boolean hs_parse_object_cast_up(
 
 boolean hs_parse_debug_string(
 	short function_index,
-	long expression_index)
+	int32_t expression_index)
 {
 	boolean result = TRUE;
-	long argument_expression_index = hs_syntax_get(
+	int32_t argument_expression_index = hs_syntax_get(
 		hs_syntax_get(expression_index)->data)->next_node_index;
 
 	match_assert(

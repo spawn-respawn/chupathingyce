@@ -37,17 +37,17 @@ boolean rasterizer_set_texture_non_blocking(
 	short stage,
 	short bitmap_type,
 	short bitmap_usage,
-	long bitmap_definition_index,
+	int32_t bitmap_definition_index,
 	short bitmap_sequence_index);
 boolean rasterizer_set_texture_direct_non_blocking(
 	short stage,
-	long bitmap_group_index,
+	int32_t bitmap_group_index,
 	short bitmap_index);
 
 /* ---------- prototypes/RASTERIZER_XBOX_ERRORS.C */
 
 void rasterizer_error(
-	long error_result,
+	int32_t error_result,
 	char const *format,
 	...);
 
@@ -70,7 +70,7 @@ const char *rasterizer_profile_get_string(
 	short profile);
 real rasterizer_profile_query(
 	short profile);
-long rasterizer_profile_query_pushbuffer(
+int32_t rasterizer_profile_query_pushbuffer(
 	short profile);
 void rasterizer_profile_frame_end(
 	void);
@@ -105,15 +105,15 @@ void rasterizer_set_target_as_texture(
 	short maximum_mipmap_level);
 void SetRenderStateSmart(
 	D3DRENDERSTATETYPE state,
-	unsigned long value);
+	uint32_t value);
 void rasterizer_set_stencil_mode(
-	long stencil_mode);
+	int32_t stencil_mode);
 boolean rasterizer_set_texture_bitmap_data(
 	short stage,
 	struct bitmap_data const *bitmap);
 boolean rasterizer_set_texture_direct(
 	short stage,
-	long bitmap_group_index,
+	int32_t bitmap_group_index,
 	short bitmap_index);
 void rasterizer_set_pixel_shader(
 	struct pixel_shader_definition const *definition);
@@ -126,7 +126,7 @@ union point2d *rasterizer_set_texture(
 	short stage,
 	short bitmap_type,
 	short bitmap_usage,
-	long bitmap_definition_index,
+	int32_t bitmap_definition_index,
 	short bitmap_sequence_index);
 void rasterizer_set_vertex_shader_permutation(
 	short vertex_shader_index,
@@ -140,7 +140,7 @@ void rasterizer_water_set_visibility_for_window(
 void _rasterizer_environment_shadows_begin(
 	void);
 boolean _rasterizer_environment_shadow_begin(
-	long object_index,
+	int32_t object_index,
 	struct real_matrix4x3 const *shadow_matrix,
 	union real_rgb_color const *shadow_color,
 	real object_bounding_radius,
@@ -159,9 +159,9 @@ void _rasterizer_environment_shadow_end(
 void _rasterizer_environment_shadow_draw(
 	struct shader const *shader,
 	short bitmap_index,
-	long dynamic_triangle_buffer_index,
-	long first_triangle_index,
-	long triangle_count,
+	int32_t dynamic_triangle_buffer_index,
+	int32_t first_triangle_index,
+	int32_t triangle_count,
 	struct vertex_buffer const *vertex_buffer);
 void _rasterizer_environment_shadows_end(
 	void);

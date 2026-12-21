@@ -46,9 +46,9 @@ boolean forge_ai_tags_pending(
 tags' pixels or samples, served at once (*read: whether it was kept); FALSE
 if the tag is the map's own */
 boolean forge_ai_tags_read(
-	long tag_index,
-	long offset,
-	long size,
+	int32_t tag_index,
+	int32_t offset,
+	int32_t size,
 	void *buffer,
 	boolean *read);
 
@@ -58,7 +58,7 @@ boolean forge_ai_tags_active(
 
 /* the campaign map a brought-in tag came from ("b30"), NULL for the map's */
 char const *forge_ai_tags_source_map(
-	long tag_index);
+	int32_t tag_index);
 
 /* the factions: how many, each one's name and the campaign map its
 characters came from (NULL: none of its maps is there, or it could not be
@@ -74,18 +74,18 @@ offers a tag (the map's, a character, or a pack's own object) */
 short forge_ai_tags_faction_category(
 	short faction);
 boolean forge_ai_tags_offered(
-	long tag_index);
+	int32_t tag_index);
 /* the faction an actor variant (or a pack's object) is one of, NONE */
 short forge_ai_tags_faction_of(
-	long tag_index);
+	int32_t tag_index);
 
 /* the memory the brought-in tags, pixels and samples hold, and how long
 bringing them in took */
-unsigned long forge_ai_tags_bytes(
+uint32_t forge_ai_tags_bytes(
 	void);
-unsigned long forge_ai_tags_data_bytes(
+uint32_t forge_ai_tags_data_bytes(
 	void);
-unsigned long forge_ai_tags_load_milliseconds(
+uint32_t forge_ai_tags_load_milliseconds(
 	void);
 
 #endif

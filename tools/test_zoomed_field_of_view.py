@@ -46,6 +46,7 @@ def function(source, name):
 
 PRELUDE = r'''
 #include <math.h>
+#include <stdint.h>
 #include <stdio.h>
 #include <stdlib.h>
 typedef float real;
@@ -61,20 +62,20 @@ typedef int boolean;
 enum { _director_perspective_first_person, _director_perspective_third_person,
     _director_perspective_scripted, _director_perspective_neutral };
 struct unit_definition { struct { real camera_field_of_view; } unit; };
-struct unit_datum { long definition_index; struct { short current_weapon_index; } unit; };
+struct unit_datum { int32_t definition_index; struct { short current_weapon_index; } unit; };
 static struct unit_definition cyborg = { { 0 } };
 static struct unit_datum player_unit = { 0, { 0 } };
 static boolean seated, has_unit = TRUE, has_weapon = TRUE;
 static real first_zoom = 2.0f;
 static real setting_scale = 1.0f;
-static long player_control_get_unit_index(short index) { (void)index; return has_unit ? 7 : NONE; }
+static int32_t player_control_get_unit_index(short index) { (void)index; return has_unit ? 7 : NONE; }
 static boolean local_player_seated(short index) { (void)index; return seated; }
-static struct unit_datum *unit_get(long index) { (void)index; return &player_unit; }
+static struct unit_datum *unit_get(int32_t index) { (void)index; return &player_unit; }
 #define unit_definition_get(index) (&cyborg)
-static long unit_inventory_get_weapon(long unit, short index) { (void)unit; (void)index; return has_weapon ? 9 : NONE; }
-static real weapon_get_zoom_magnification(long weapon, short level) { (void)weapon; (void)level; return first_zoom; }
+static int32_t unit_inventory_get_weapon(int32_t unit, short index) { (void)unit; (void)index; return has_weapon ? 9 : NONE; }
+static real weapon_get_zoom_magnification(int32_t weapon, short level) { (void)weapon; (void)level; return first_zoom; }
 static short director_get_perspective(short index) { (void)index; return _director_perspective_first_person; }
-static unsigned long system_milliseconds(void) { return 1000; }
+static uint32_t system_milliseconds(void) { return 1000; }
 static real first_person_field_of_view_scale(void) { return setting_scale; }
 static real vehicle_field_of_view_scale(short perspective) { (void)perspective; return setting_scale; }
 '''
@@ -169,7 +170,7 @@ int main(void) {
 def statics(source):
     """the per-player arrays local_view_field_of_view_update keeps"""
     lines = [line for line in source.splitlines()
-             if re.match(r"static (real|unsigned long) local_view_\w+\[MAXIMUM_NUMBER_OF_LOCAL_PLAYERS\]", line)]
+             if re.match(r"static (real|uint32_t) local_view_\w+\[MAXIMUM_NUMBER_OF_LOCAL_PLAYERS\]", line)]
     assert len(lines) >= 4, lines
     return "\n".join(lines) + "\n"
 

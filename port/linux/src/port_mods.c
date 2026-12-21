@@ -102,7 +102,7 @@ the renderer watches (memory_watch.c) */
 struct mod_names
 {
 	char **names;
-	long count;
+	int32_t count;
 };
 
 struct port_mod
@@ -115,35 +115,35 @@ struct port_mod
 	char description[256];
 	/* NULL: every map */
 	char **maps;
-	long map_count;
+	int32_t map_count;
 	struct mod_names load_after;
 	struct mod_names load_before;
 	struct mod_names incompatible;
 	/* turned off in the Mods menu */
 	int disabled;
 	/* its place in the load order */
-	long position;
+	int32_t position;
 	/* its place in the order its files were listed in (later wins), or -1:
 	not played */
-	long order;
+	int32_t order;
 	/* why it is not played whatever the menu says, or NULL */
 	const char *refusal;
-	long file_count;
+	int32_t file_count;
 	/* a zip archive (.pk3, .zip) in the mods folder, not a folder */
 	int archive;
 };
 
 struct port_mod_file
 {
-	long next;
-	unsigned long hash;
-	long mod;
+	int32_t next;
+	uint32_t hash;
+	int32_t mod;
 	/* lower case, backslashes */
 	char *key;
 	/* the file's path, or its archive's, with the entry's name in it */
 	char *path;
 	char *entry;
-	unsigned long size;
+	uint32_t size;
 };
 
 /* ---------- globals */
@@ -151,16 +151,16 @@ struct port_mod_file
 static struct
 {
 	struct port_mod mods[MAXIMUM_MODS];
-	long mod_count;
+	int32_t mod_count;
 	/* the mods by their places in the load order */
-	long ordered[MAXIMUM_MODS];
-	long played_count;
+	int32_t ordered[MAXIMUM_MODS];
+	int32_t played_count;
 	struct port_mod_file *files;
-	long file_count;
-	long file_capacity;
-	long buckets[FILE_BUCKET_COUNT];
-	long folder_count;
-	unsigned long scans;
+	int32_t file_count;
+	int32_t file_capacity;
+	int32_t buckets[FILE_BUCKET_COUNT];
+	int32_t folder_count;
+	uint32_t scans;
 	int full_reported;
 	/* load_order.toml as it was last kept, when it could not be written:
 	what the mods are ordered by until it can (NULL: the file) */
@@ -174,9 +174,9 @@ static char lower(char character)
 	return character >= 'A' && character <= 'Z' ? (char)(character - 'A' + 'a') : character;
 }
 
-static unsigned long key_hash(const char *key)
+static uint32_t key_hash(const char *key)
 {
-	unsigned long hash = 2166136261UL;
+	uint32_t hash = 2166136261UL;
 
 	for (; *key; key++)
 		hash = (hash ^ (unsigned char)*key) * 16777619UL;
@@ -219,7 +219,7 @@ static int names_equal(const char *first, const char *second)
 
 static void names_dispose(struct mod_names *names)
 {
-	long index;
+	int32_t index;
 
 	for (index = 0; index < names->count; index++)
 		free(names->names[index]);
@@ -230,7 +230,7 @@ static void names_dispose(struct mod_names *names)
 
 static void mod_dispose(struct port_mod *mod)
 {
-	long index;
+	int32_t index;
 
 	for (index = 0; index < mod->map_count; index++)
 		free(mod->maps[index]);
@@ -251,7 +251,7 @@ static int mod_named(const struct port_mod *mod, const char *name)
 /* whether a mod names `other` among `names` */
 static int names_name(const struct mod_names *names, const struct port_mod *other)
 {
-	long index;
+	int32_t index;
 
 	for (index = 0; index < names->count; index++)
 	{
@@ -265,7 +265,7 @@ static int names_name(const struct mod_names *names, const struct port_mod *othe
 static void toml_names(toml_datum_t table, const char *key, const char *path, struct mod_names *names)
 {
 	toml_datum_t value = toml_get(table, key);
-	long index;
+	int32_t index;
 
 	if (value.type == TOML_UNKNOWN)
 		return;
@@ -290,7 +290,7 @@ static void toml_names(toml_datum_t table, const char *key, const char *path, st
 
 static void files_dispose(void)
 {
-	long index;
+	int32_t index;
 
 	for (index = 0; index < port_mods.file_count; index++)
 	{
@@ -417,7 +417,7 @@ static int mod_parse(struct port_mod *mod, const char *path, const char *folder,
 	value = toml_get(result.toptab, "maps");
 	if (value.type == TOML_ARRAY && value.u.arr.size > 0)
 	{
-		long count = value.u.arr.size < MAXIMUM_MAPS_PER_MOD ? value.u.arr.size : MAXIMUM_MAPS_PER_MOD;
+		int32_t count = value.u.arr.size < MAXIMUM_MAPS_PER_MOD ? value.u.arr.size : MAXIMUM_MAPS_PER_MOD;
 
 		if (value.u.arr.size > MAXIMUM_MAPS_PER_MOD)
 			platform_log("mods: %s line %d: more than %d maps: those after them are left out", path, value.lineno,
@@ -504,8 +504,8 @@ struct archive_reader
 #endif
 	/* what an entry unpacks into */
 	unsigned char *out;
-	unsigned long out_size;
-	unsigned long out_capacity;
+	uint32_t out_size;
+	uint32_t out_capacity;
 };
 
 static int archive_read(void *context, unsigned int offset, void *buffer, unsigned int size)
@@ -513,7 +513,7 @@ static int archive_read(void *context, unsigned int offset, void *buffer, unsign
 	struct archive_reader *reader = (struct archive_reader *)context;
 
 #ifdef HALO_ARM64_GUEST
-	return fseek(reader->stream, (long)offset, SEEK_SET) == 0 && fread(buffer, 1, size, reader->stream) == size;
+	return fseek(reader->stream, (int32_t)offset, SEEK_SET) == 0 && fread(buffer, 1, size, reader->stream) == size;
 #else
 	return SDL_SeekIO(reader->stream, (Sint64)offset, SDL_IO_SEEK_SET) >= 0 &&
 		SDL_ReadIO(reader->stream, buffer, size) == size;
@@ -571,8 +571,8 @@ static void archive_close(struct archive_reader *reader)
 /* the entry `entry` of the archive at `path`, whole, in a buffer of
 malloc's (free it), at most `maximum` bytes; NULL when it cannot be read
 (said in the log when `say`) */
-static unsigned char *archive_entry_read(const char *path, const char *entry, unsigned long maximum,
-	unsigned long *size, int say)
+static unsigned char *archive_entry_read(const char *path, const char *entry, uint32_t maximum,
+	uint32_t *size, int say)
 {
 	struct archive_reader reader;
 	struct map_archive_io io;
@@ -622,7 +622,7 @@ static int mod_read_archive(struct port_mod *mod, const char *root, const char *
 {
 	char path[MAXIMUM_PATH_LENGTH];
 	char base[MAXIMUM_MOD_FOLDER_LENGTH];
-	unsigned long size = 0;
+	uint32_t size = 0;
 	unsigned char *text;
 
 	memset(mod, 0, sizeof(*mod));
@@ -658,7 +658,7 @@ static void mods_find(const char *root)
 		char path[MAXIMUM_PATH_LENGTH];
 		struct posix_file_information information;
 		struct port_mod mod;
-		long index;
+		int32_t index;
 
 		snprintf(path, sizeof(path), "%s/%s", root, name);
 		/* (a link is not followed: a mod is what is in the folder) */
@@ -696,9 +696,9 @@ static void mods_find(const char *root)
 }
 
 /* the mod `name` names (its id or folder), or -1 */
-static long mod_find(const char *name)
+static int32_t mod_find(const char *name)
 {
-	long index;
+	int32_t index;
 
 	for (index = 0; index < port_mods.mod_count; index++)
 	{
@@ -710,7 +710,7 @@ static long mod_find(const char *name)
 
 /* whether the mod `first` asks to load before the mod `second`: `first`
 names it in load_before, or `second` names `first` in load_after */
-static int mod_wants_before(long first, long second)
+static int mod_wants_before(int32_t first, int32_t second)
 {
 	const struct port_mod *one = &port_mods.mods[first];
 	const struct port_mod *other = &port_mods.mods[second];
@@ -720,9 +720,9 @@ static int mod_wants_before(long first, long second)
 
 /* places `mod` in the default order (order_default), after the mods it
 must load after, placed first, alphabetically */
-static void order_place(long mod, char *state, long *order, long *count, int *ring_reported)
+static void order_place(int32_t mod, char *state, int32_t *order, int32_t *count, int *ring_reported)
 {
-	long other;
+	int32_t other;
 
 	/* (1 being placed, 2 placed: a mod met again while it is being placed
 	asks in a ring, which is left where it closes) */
@@ -750,11 +750,11 @@ static void order_place(long mod, char *state, long *order, long *count, int *ri
 are found, mods_find), but with the mods each must load after moved up to
 just before it. Mods that ask in a ring load alphabetically where it
 closes. */
-static void order_default(long *order)
+static void order_default(int32_t *order)
 {
 	char state[MAXIMUM_MODS];
-	long count = 0;
-	long mod;
+	int32_t count = 0;
+	int32_t mod;
 	int ring_reported = 0;
 
 	memset(state, 0, sizeof(state));
@@ -775,14 +775,14 @@ no file. */
 static void mods_order(const char *root)
 {
 	char path[MAXIMUM_PATH_LENGTH];
-	long defaults[MAXIMUM_MODS];
+	int32_t defaults[MAXIMUM_MODS];
 	char placed[MAXIMUM_MODS];
 	struct mod_names kept = { NULL, 0 };
 	struct mod_names disabled = { NULL, 0 };
 	size_t size = 0;
 	char *text;
-	long count = 0;
-	long index;
+	int32_t count = 0;
+	int32_t index;
 
 	order_default(defaults);
 	order_file(root, path, sizeof(path));
@@ -808,8 +808,8 @@ static void mods_order(const char *root)
 	memset(placed, 0, sizeof(placed));
 	for (index = 0; index < kept.count; index++)
 	{
-		long mod = -1;
-		long other;
+		int32_t mod = -1;
+		int32_t other;
 
 		for (other = 0; other < port_mods.mod_count && mod < 0; other++)
 		{
@@ -827,10 +827,10 @@ static void mods_order(const char *root)
 	they must load before, nor before one they must load after) */
 	for (index = 0; index < port_mods.mod_count; index++)
 	{
-		long mod = defaults[index];
-		long at = 0;
-		long before;
-		long other;
+		int32_t mod = defaults[index];
+		int32_t at = 0;
+		int32_t before;
+		int32_t other;
 
 		if (placed[mod])
 			continue;
@@ -867,7 +867,7 @@ static void mods_order(const char *root)
 	for (index = 0; index < port_mods.mod_count; index++)
 	{
 		struct port_mod *mod = &port_mods.mods[port_mods.ordered[index]];
-		long other;
+		int32_t other;
 
 		mod->position = index;
 		mod->disabled = 0;
@@ -888,9 +888,9 @@ static int mod_on(const struct port_mod *mod)
 }
 
 /* the first mod that is on and names `mod` as incompatible, or -1 */
-static long mod_incompatible_with(long mod)
+static int32_t mod_incompatible_with(int32_t mod)
 {
-	long index;
+	int32_t index;
 
 	for (index = 0; index < port_mods.mod_count; index++)
 	{
@@ -906,10 +906,10 @@ static long mod_incompatible_with(long mod)
 /* the first mod that is on that `mod` (on) loads on the wrong side of, as
 it asks itself (load_before, load_after), or -1; *before says which side it
 asks for */
-static long mod_out_of_order_with(long mod, int *before)
+static int32_t mod_out_of_order_with(int32_t mod, int *before)
 {
 	const struct port_mod *one = &port_mods.mods[mod];
-	long index;
+	int32_t index;
 
 	if (!mod_on(one))
 		return -1;
@@ -989,7 +989,7 @@ static int text_file_write(const char *path, const char *text)
 	return written;
 }
 
-static long file_add(long mod, const char *key, const char *path, const char *entry, unsigned long size)
+static int32_t file_add(int32_t mod, const char *key, const char *path, const char *entry, uint32_t size)
 {
 	struct port_mod_file *file;
 
@@ -1002,7 +1002,7 @@ static long file_add(long mod, const char *key, const char *path, const char *en
 	}
 	if (port_mods.file_count == port_mods.file_capacity)
 	{
-		long capacity = port_mods.file_capacity ? port_mods.file_capacity * 2 : 1024;
+		int32_t capacity = port_mods.file_capacity ? port_mods.file_capacity * 2 : 1024;
 		struct port_mod_file *grown = realloc(port_mods.files, (size_t)capacity * sizeof(*grown));
 
 		if (!grown)
@@ -1035,7 +1035,7 @@ static long file_add(long mod, const char *key, const char *path, const char *en
 }
 
 /* lists the files of the folder `path`, `key` their tag path's start */
-static void files_list(long mod, const char *path, const char *key, int depth)
+static void files_list(int32_t mod, const char *path, const char *key, int depth)
 {
 	void *directory;
 	char name[256];
@@ -1087,7 +1087,7 @@ static void files_list(long mod, const char *path, const char *key, int depth)
 /* the entries of an archive mod under tags/, listed as a folder's files are */
 struct archive_listing
 {
-	long mod;
+	int32_t mod;
 	const char *path;
 };
 
@@ -1116,9 +1116,9 @@ static int archive_entry_list(void *context, const char *name, unsigned int size
 
 /* the files listed from index `first` on taken back (an archive refused
 partway through its directory lists none of its entries) */
-static void files_truncate(long first)
+static void files_truncate(int32_t first)
 {
-	long index;
+	int32_t index;
 
 	for (index = first; index < port_mods.file_count; index++)
 	{
@@ -1140,13 +1140,13 @@ static void files_truncate(long first)
 	}
 }
 
-static void archive_list(long mod, const char *path)
+static void archive_list(int32_t mod, const char *path)
 {
 	struct archive_reader reader;
 	struct map_archive_io io;
 	struct archive_listing listing;
 	char error[256];
-	long first = port_mods.file_count;
+	int32_t first = port_mods.file_count;
 
 	if (!archive_open(&reader, path, &io))
 	{
@@ -1165,7 +1165,7 @@ static void archive_list(long mod, const char *path)
 
 static int mod_for_map(const struct port_mod *mod, const char *map_name)
 {
-	long index;
+	int32_t index;
 
 	if (!mod->maps)
 		return 1;
@@ -1185,10 +1185,10 @@ static const char *mods_root(char *path, size_t size)
 
 /* ---------- public code */
 
-long port_mods_scan(void)
+int32_t port_mods_scan(void)
 {
 	char root[MAXIMUM_PATH_LENGTH];
-	long mod_index;
+	int32_t mod_index;
 
 	for (mod_index = 0; mod_index < port_mods.mod_count; mod_index++)
 		mod_dispose(&port_mods.mods[mod_index]);
@@ -1220,7 +1220,7 @@ long port_mods_scan(void)
 			snprintf(path, sizeof(path), "%s/%s/tags", root, mod->folder);
 			files_list(mod_index, path, "", 0);
 		}
-		platform_log("mods: %s (%s%s%s) plays %ld tag files%s", mod->folder, mod->name, mod->version[0] ? " " : "",
+		platform_log("mods: %s (%s%s%s) plays %d tag files%s", mod->folder, mod->name, mod->version[0] ? " " : "",
 			mod->version, mod->file_count, mod->maps ? " on the maps it names" : "");
 	}
 	if (port_mods.mod_count)
@@ -1240,12 +1240,12 @@ long port_mods_scan(void)
 	return port_mods.played_count;
 }
 
-long port_mods_file_find(const char *tag_file, const char *map_name)
+int32_t port_mods_file_find(const char *tag_file, const char *map_name)
 {
 	char key[MAXIMUM_PATH_LENGTH];
-	unsigned long hash;
-	long found = -1;
-	long index;
+	uint32_t hash;
+	int32_t found = -1;
+	int32_t index;
 
 	if (!port_mods.file_count || !tag_file || !key_make(tag_file, key, sizeof(key)))
 		return -1;
@@ -1264,7 +1264,7 @@ long port_mods_file_find(const char *tag_file, const char *map_name)
 	return found;
 }
 
-int port_mods_file_stamp(long file, unsigned long *size, unsigned long stamp[2])
+int port_mods_file_stamp(int32_t file, uint32_t *size, uint32_t stamp[2])
 {
 	struct posix_file_information information;
 
@@ -1280,12 +1280,12 @@ int port_mods_file_stamp(long file, unsigned long *size, unsigned long stamp[2])
 	return 1;
 }
 
-int port_mods_file_read(long file, unsigned long offset, void *buffer, unsigned long size)
+int port_mods_file_read(int32_t file, uint32_t offset, void *buffer, uint32_t size)
 {
 	const char *path;
 	int bounce = platform_is_contiguous(buffer);
 	unsigned char *staging = NULL;
-	unsigned long done = 0;
+	uint32_t done = 0;
 	int read = 1;
 #ifdef HALO_ARM64_GUEST
 	FILE *stream;
@@ -1299,7 +1299,7 @@ int port_mods_file_read(long file, unsigned long offset, void *buffer, unsigned 
 	/* (an archive's entry: unpacked whole, then the bytes asked for) */
 	if (port_mods.files[file].entry)
 	{
-		unsigned long unpacked = 0;
+		uint32_t unpacked = 0;
 		unsigned char *whole = archive_entry_read(path, port_mods.files[file].entry, port_mods.files[file].size,
 			&unpacked, 1);
 
@@ -1312,7 +1312,7 @@ int port_mods_file_read(long file, unsigned long offset, void *buffer, unsigned 
 		}
 		while (done < size)
 		{
-			unsigned long wanted = size - done;
+			uint32_t wanted = size - done;
 			unsigned char *destination = (unsigned char *)buffer + done;
 
 			if (bounce && wanted > READ_BOUNCE_SIZE)
@@ -1329,7 +1329,7 @@ int port_mods_file_read(long file, unsigned long offset, void *buffer, unsigned 
 		return 0;
 #ifdef HALO_ARM64_GUEST
 	stream = fopen(path, "rb");
-	if (!stream || fseek(stream, (long)offset, SEEK_SET) != 0)
+	if (!stream || fseek(stream, (int32_t)offset, SEEK_SET) != 0)
 		read = 0;
 #else
 	/* (SDL's, for UTF-8 paths on Windows) */
@@ -1339,7 +1339,7 @@ int port_mods_file_read(long file, unsigned long offset, void *buffer, unsigned 
 #endif
 	while (read && done < size)
 	{
-		unsigned long wanted = size - done;
+		uint32_t wanted = size - done;
 		unsigned char *destination = (unsigned char *)buffer + done;
 
 		if (bounce && wanted > READ_BOUNCE_SIZE)
@@ -1368,32 +1368,32 @@ int port_mods_file_read(long file, unsigned long offset, void *buffer, unsigned 
 	return read;
 }
 
-long port_mods_file_order(long file)
+int32_t port_mods_file_order(int32_t file)
 {
 	return file >= 0 && file < port_mods.file_count ? port_mods.mods[port_mods.files[file].mod].order : -1;
 }
 
-const char *port_mods_file_mod(long file)
+const char *port_mods_file_mod(int32_t file)
 {
 	return file >= 0 && file < port_mods.file_count ? port_mods.mods[port_mods.files[file].mod].folder : "";
 }
 
-const char *port_mods_file_path(long file)
+const char *port_mods_file_path(int32_t file)
 {
 	return file >= 0 && file < port_mods.file_count ? port_mods.files[file].path : "";
 }
 
-long port_mods_count(void)
+int32_t port_mods_count(void)
 {
 	return port_mods.mod_count;
 }
 
-const char *port_mods_folder(long index)
+const char *port_mods_folder(int32_t index)
 {
 	return index >= 0 && index < port_mods.mod_count ? port_mods.mods[index].folder : "";
 }
 
-int port_mods_describe(long index, char *text, unsigned long size, const char *map_name)
+int port_mods_describe(int32_t index, char *text, uint32_t size, const char *map_name)
 {
 	const struct port_mod *mod;
 
@@ -1409,35 +1409,35 @@ int port_mods_describe(long index, char *text, unsigned long size, const char *m
 	return 1;
 }
 
-unsigned long port_mods_scans(void)
+uint32_t port_mods_scans(void)
 {
 	return port_mods.scans;
 }
 
-long port_mods_played(void)
+int32_t port_mods_played(void)
 {
 	return port_mods.played_count;
 }
 
-long port_mods_at(long position)
+int32_t port_mods_at(int32_t position)
 {
 	return position >= 0 && position < port_mods.mod_count ? port_mods.ordered[position] : -1;
 }
 
-const char *port_mods_name(long index)
+const char *port_mods_name(int32_t index)
 {
 	return index >= 0 && index < port_mods.mod_count ? port_mods.mods[index].name : "";
 }
 
-int port_mods_on(long index)
+int port_mods_on(int32_t index)
 {
 	return index >= 0 && index < port_mods.mod_count && mod_on(&port_mods.mods[index]);
 }
 
-int port_mods_status(long index, char *text, unsigned long size)
+int port_mods_status(int32_t index, char *text, uint32_t size)
 {
 	const struct port_mod *mod;
-	long other;
+	int32_t other;
 	int before = 0;
 
 	if (text && size)
@@ -1468,11 +1468,11 @@ int port_mods_status(long index, char *text, unsigned long size)
 	return _port_mod_fine;
 }
 
-int port_mods_details(long index, char *text, unsigned long size)
+int port_mods_details(int32_t index, char *text, uint32_t size)
 {
 	const struct port_mod *mod;
 	size_t length;
-	long map;
+	int32_t map;
 
 	if (!text || !size)
 		return 0;
@@ -1505,12 +1505,12 @@ int port_mods_details(long index, char *text, unsigned long size)
 	return 1;
 }
 
-long port_mods_move(long position, long places)
+int32_t port_mods_move(int32_t position, int32_t places)
 {
-	long count = port_mods.mod_count;
-	long target = position + places;
-	long mod;
-	long index;
+	int32_t count = port_mods.mod_count;
+	int32_t target = position + places;
+	int32_t mod;
+	int32_t index;
 
 	if (position < 0 || position >= count)
 		return position;
@@ -1535,7 +1535,7 @@ long port_mods_move(long position, long places)
 	return target;
 }
 
-void port_mods_turn(long index, int on)
+void port_mods_turn(int32_t index, int on)
 {
 	if (index >= 0 && index < port_mods.mod_count)
 		port_mods.mods[index].disabled = !on;
@@ -1547,7 +1547,7 @@ int port_mods_save(void)
 	char path[MAXIMUM_PATH_LENGTH];
 	size_t size = 256 + (size_t)port_mods.mod_count * 2 * (TOML_CHARACTER_LENGTH * MAXIMUM_MOD_FOLDER_LENGTH + 4);
 	char *text = malloc(size);
-	long index;
+	int32_t index;
 	int first = 1;
 	int written;
 
@@ -1598,10 +1598,10 @@ void port_mods_revert(void)
 	mods_order(mods_root(root, sizeof(root)));
 }
 
-int port_mods_conflicts(char *text, unsigned long size)
+int port_mods_conflicts(char *text, uint32_t size)
 {
-	long index;
-	long count = 0;
+	int32_t index;
+	int32_t count = 0;
 
 	if (!size)
 		text = NULL;
@@ -1609,7 +1609,7 @@ int port_mods_conflicts(char *text, unsigned long size)
 		text[0] = 0;
 	for (index = 0; index < port_mods.mod_count; index++)
 	{
-		long other = mod_on(&port_mods.mods[index]) ? mod_incompatible_with(index) : -1;
+		int32_t other = mod_on(&port_mods.mods[index]) ? mod_incompatible_with(index) : -1;
 
 		if (other < 0)
 			continue;
@@ -1627,10 +1627,10 @@ int port_mods_conflicts(char *text, unsigned long size)
 	return (int)count;
 }
 
-int port_mods_conflicting_names(char *text, unsigned long size)
+int port_mods_conflicting_names(char *text, uint32_t size)
 {
-	long index;
-	long count = 0;
+	int32_t index;
+	int32_t count = 0;
 
 	if (!size)
 		text = NULL;
@@ -1656,7 +1656,7 @@ int port_mods_conflicting_names(char *text, unsigned long size)
 void port_mods_disable_conflicting(void)
 {
 	char marked[MAXIMUM_MODS];
-	long index;
+	int32_t index;
 
 	/* (all of those named at once: turning one off may end what named
 	another) */

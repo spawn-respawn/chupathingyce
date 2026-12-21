@@ -35,13 +35,13 @@ symbols in this file:
 
 struct camera_control
 {
-	long unknown0;
+	int32_t unknown0;
 	real seconds_elapsed;
 };
 
 struct dead_camera_command
 {
-	long flags;
+	int32_t flags;
 	real_point3d position;
 	real_vector3d offset;
 	real depth;
@@ -76,10 +76,10 @@ struct dead_camera_constants
 /* ---------- prototypes */
 
 static boolean player_has_allies(
-	long player_index);
-static long player_get_next_player_with_a_unit(
-	long player_index,
-	long old_player_index,
+	int32_t player_index);
+static int32_t player_get_next_player_with_a_unit(
+	int32_t player_index,
+	int32_t old_player_index,
 	boolean match_team);
 
 /* ---------- globals */
@@ -96,7 +96,7 @@ static struct dead_camera_constants const dead_camera_constants =
 void dead_camera_new(
 	struct dead_camera *camera,
 	short local_player_index,
-	long unit_index)
+	int32_t unit_index)
 {
 	struct observer_result const *observer = observer_get_camera(local_player_index);
 	real pitch;
@@ -165,7 +165,7 @@ void dead_camera_update(
 		}
 		else
 		{
-			static long logged_unit_index = NONE;
+			static int32_t logged_unit_index = NONE;
 
 			if (logged_unit_index != camera->unit_index)
 			{
@@ -201,8 +201,8 @@ void dead_camera_update(
 
 	if (0.f == camera->switch_timer && !game_time_get_paused())
 	{
-		long next_player_index;
-		long next_unit_index;
+		int32_t next_player_index;
+		int32_t next_unit_index;
 		boolean match_team;
 
 		match_team = player_has_allies(camera->player_index);
@@ -250,7 +250,7 @@ void dead_camera_update(
 			valid_real(result->timer) && result->timer>=0.f && result->timer<=3600.f),
 		csprintf(
 			temporary,
-			"Invalid camera command.\nF: (%f, %f, %f) U: (%f, %f, %f)\nP: (%f, %f, %f) O: (%f, %f, %f)\nD: %f V: (%f, %f, %f), FOV: %f, T: %f, FL: %ld",
+			"Invalid camera command.\nF: (%f, %f, %f) U: (%f, %f, %f)\nP: (%f, %f, %f) O: (%f, %f, %f)\nD: %f V: (%f, %f, %f), FOV: %f, T: %f, FL: %d",
 			result->forward.i,
 			result->forward.j,
 			result->forward.k,
@@ -277,11 +277,11 @@ void dead_camera_update(
 /* ---------- private code */
 
 static boolean player_has_allies(
-	long player_index)
+	int32_t player_index)
 {
 	struct data_iterator iterator;
 	struct player_datum *player;
-	long team_index;
+	int32_t team_index;
 	boolean found;
 
 	team_index = player_get(player_index)->team_index;
@@ -299,16 +299,16 @@ static boolean player_has_allies(
 	return found;
 }
 
-static long player_get_next_player_with_a_unit(
-	long player_index,
-	long old_player_index,
+static int32_t player_get_next_player_with_a_unit(
+	int32_t player_index,
+	int32_t old_player_index,
 	boolean match_team)
 {
 	struct data_iterator iterator;
 	struct player_datum *player;
-	long first_player_index;
-	long next_player_index;
-	long team_index;
+	int32_t first_player_index;
+	int32_t next_player_index;
+	int32_t team_index;
 
 	team_index = match_team ? player_get(player_index)->team_index : NONE;
 	first_player_index = NONE;

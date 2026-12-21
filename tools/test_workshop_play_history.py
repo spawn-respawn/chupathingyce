@@ -25,6 +25,7 @@ WIDGET = (ROOT / "games/halo/ui/ui_widget.c").read_text(encoding="latin-1")
 MENUS = (ROOT / "games/halo/ui/native/menu_functions.c").read_text(encoding="latin-1")
 
 PRELUDE = r"""
+#include <stdint.h>
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
@@ -39,19 +40,19 @@ typedef unsigned char boolean;
 #define pool_new_pointer(pool, size, file, line) calloc(1, (size))
 #define dispose_pointer(pool, pointer) free(pointer)
 static int widget_memory_pool;
-struct tag_reference { unsigned long group_tag; char *name; long name_length; long index; };
-struct tag_block { long count; void *address; void *definition; };
+struct tag_reference { uint32_t group_tag; char *name; int32_t name_length; int32_t index; };
+struct tag_block { int32_t count; void *address; void *definition; };
 struct ui_widget_event_handler_reference
 {
-	long flags; short event_type; short function;
+	int32_t flags; short event_type; short function;
 	struct tag_reference widget_tag; struct tag_reference sound_effect; char script[32];
 };
-struct ui_widget_child_reference { struct tag_reference widget_tag; char name[32]; long flags; };
+struct ui_widget_child_reference { struct tag_reference widget_tag; char name[32]; int32_t flags; };
 struct ui_widget_definition { struct tag_block event_handlers; struct tag_block child_widgets; };
-struct widget_instance { long definition_tag_index; short local_player_index; };
+struct widget_instance { int32_t definition_tag_index; short local_player_index; };
 struct widget_stack_data
 {
-	long previous_widget_tag; long focused_child_parent_widget_tag;
+	int32_t previous_widget_tag; int32_t focused_child_parent_widget_tag;
 	short focused_child_index; short local_player_index;
 };
 struct widget_stack_node { struct widget_stack_data data; struct widget_stack_node *next; };
@@ -65,9 +66,9 @@ static struct
 #define TAGS 16
 static char const *names[TAGS];
 static struct ui_widget_definition definitions[TAGS];
-static char const *tag_get_name(long tag) { return tag >= 0 && tag < TAGS ? names[tag] : NULL; }
-static struct ui_widget_definition *ui_widget_definition_get(long tag) { return &definitions[tag]; }
-long ui_widget_port_active_screen_tag(void);
+static char const *tag_get_name(int32_t tag) { return tag >= 0 && tag < TAGS ? names[tag] : NULL; }
+static struct ui_widget_definition *ui_widget_definition_get(int32_t tag) { return &definitions[tag]; }
+int32_t ui_widget_port_active_screen_tag(void);
 """
 
 DRIVER = r"""
@@ -81,12 +82,12 @@ enum
 static struct ui_widget_child_reference children[TAGS][4];
 static struct ui_widget_event_handler_reference handlers[TAGS][2];
 
-static void tag(long index, char const *name)
+static void tag(int32_t index, char const *name)
 {
 	names[index] = name;
 }
 
-static void child(long parent, long index)
+static void child(int32_t parent, int32_t index)
 {
 	struct ui_widget_definition *definition = &definitions[parent];
 
@@ -94,7 +95,7 @@ static void child(long parent, long index)
 	definition->child_widgets.address = children[parent];
 }
 
-static void opens(long item, long screen)
+static void opens(int32_t item, int32_t screen)
 {
 	struct ui_widget_definition *definition = &definitions[item];
 
@@ -102,7 +103,7 @@ static void opens(long item, long screen)
 	definition->event_handlers.address = handlers[item];
 }
 
-static void up(long screen)
+static void up(int32_t screen)
 {
 	static struct widget_instance widget;
 
@@ -117,19 +118,19 @@ static void show(char const *label)
 
 	printf("%s:", label);
 	for (node = widget_globals.widget_stack[0]; node; node = node->next)
-		printf(" %s@%ld:%d", names[node->data.previous_widget_tag], node->data.focused_child_parent_widget_tag,
+		printf(" %s@%d:%d", names[node->data.previous_widget_tag], node->data.focused_child_parent_widget_tag,
 			node->data.focused_child_index);
 	printf("\n");
 }
 
-long ui_widget_port_active_screen_tag(void)
+int32_t ui_widget_port_active_screen_tag(void)
 {
 	return widget_globals.active_widgets[0] ? widget_globals.active_widgets[0]->definition_tag_index : NONE;
 }
 
 int main(void)
 {
-	long screens[2];
+	int32_t screens[2];
 	struct widget_stack_data data = { XBOX_MULTIPLAYER, 99, 3, NONE };
 
 	tag(CHUPA_MAIN, "pc\\chupathingy\\main_menu");

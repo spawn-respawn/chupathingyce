@@ -43,11 +43,11 @@ again. The OpenGL path and the curves are hkmodd's (OpenCE pull request
 text (ending in a NUL), and the lookup textures' bytes compressed with
 zlib; each size 0 where the build had no such file */
 extern const unsigned int xgpu_smaa_shader[];
-extern const unsigned long xgpu_smaa_shader_size;
+extern const uint32_t xgpu_smaa_shader_size;
 extern const unsigned int xgpu_smaa_area_texture[];
-extern const unsigned long xgpu_smaa_area_texture_size;
+extern const uint32_t xgpu_smaa_area_texture_size;
 extern const unsigned int xgpu_smaa_search_texture[];
-extern const unsigned long xgpu_smaa_search_texture_size;
+extern const uint32_t xgpu_smaa_search_texture_size;
 #endif
 
 enum
@@ -82,7 +82,7 @@ static struct
 	/* each set's programs or textures could not be made */
 	BOOL failed[NUMBER_OF_POST_SETS];
 	/* the size of the textures below, and color's internal format */
-	unsigned long width, height;
+	uint32_t width, height;
 	GLenum color_format;
 	/* the target's pixels before the pass, and SMAA's edges and blending
 	weights */
@@ -329,12 +329,12 @@ char *xgpu_post_anti_alias_source(int pass, const char *smaa_language)
 	return NULL;
 }
 
-unsigned char *xgpu_post_smaa_lookup(BOOL search, unsigned long *width, unsigned long *height,
-	unsigned long *texel_size)
+unsigned char *xgpu_post_smaa_lookup(BOOL search, uint32_t *width, uint32_t *height,
+	uint32_t *texel_size)
 {
 #ifndef HALO_GL_ES
 	const unsigned int *stream = search ? xgpu_smaa_search_texture : xgpu_smaa_area_texture;
-	unsigned long stream_size = search ? xgpu_smaa_search_texture_size : xgpu_smaa_area_texture_size;
+	uint32_t stream_size = search ? xgpu_smaa_search_texture_size : xgpu_smaa_area_texture_size;
 	uLongf size;
 	unsigned char *texels;
 	int result;
@@ -377,7 +377,7 @@ static GLuint program_build(int which)
 	};
 	struct xgpu_text text = { 0 };
 	GLuint fragment_shader, program;
-	unsigned long index;
+	uint32_t index;
 
 	if (!post.vertex_shader)
 	{
@@ -437,7 +437,7 @@ static GLuint program_build(int which)
 
 /* ---------- textures */
 
-static GLuint texture_new(GLenum format, unsigned long width, unsigned long height, GLenum data_format,
+static GLuint texture_new(GLenum format, uint32_t width, uint32_t height, GLenum data_format,
 	const void *data)
 {
 	GLuint texture;
@@ -465,7 +465,7 @@ static GLuint framebuffer_new(GLuint texture)
 
 /* the passes' textures, of the target's size (SMAA's only for SMAA); color
 is the target's format, so that the copy is exact */
-static void textures_fit(BOOL smaa, GLenum format, unsigned long width, unsigned long height)
+static void textures_fit(BOOL smaa, GLenum format, uint32_t width, uint32_t height)
 {
 	if (post.width != width || post.height != height || post.color_format != format)
 	{
@@ -495,7 +495,7 @@ static void textures_fit(BOOL smaa, GLenum format, unsigned long width, unsigned
 inflate */
 static GLuint lookup_texture(BOOL search, GLenum format, GLenum data_format)
 {
-	unsigned long width, height, texel_size;
+	uint32_t width, height, texel_size;
 	unsigned char *texels = xgpu_post_smaa_lookup(search, &width, &height, &texel_size);
 	GLuint texture = 0;
 
@@ -634,8 +634,8 @@ BOOL xgpu_post_prepare_hdr(void)
 	return programs_prepare(_post_set_hdr, _post_program_tone_map, _post_program_present);
 }
 
-BOOL xgpu_post_anti_alias(BOOL smaa, GLuint framebuffer, GLenum format, unsigned long width,
-	unsigned long height, const GLint corners[4])
+BOOL xgpu_post_anti_alias(BOOL smaa, GLuint framebuffer, GLenum format, uint32_t width,
+	uint32_t height, const GLint corners[4])
 {
 	/* (made already, as the setting was chosen) */
 	if (!xgpu_post_prepare(smaa))
@@ -697,7 +697,7 @@ void xgpu_tone_map_encoding(float encoding[4], int output, float paper_white,
 	encoding[3] = tone_mapping->peak >= 1.0f ? tone_mapping->peak : 1.0f;
 }
 
-BOOL xgpu_post_tone_map(GLuint source, GLuint destination, unsigned long width, unsigned long height,
+BOOL xgpu_post_tone_map(GLuint source, GLuint destination, uint32_t width, uint32_t height,
 	const GLint corners[4], const struct xgpu_tone_mapping *tone_mapping)
 {
 	float tone[4];

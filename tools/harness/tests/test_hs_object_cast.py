@@ -37,7 +37,7 @@ def generated(fault=None):
         'static ' + function(read('source/memory/data.c'), 'datum_try_and_get'),
         'static ' + function(read('games/halo/gameplay/objects/objects.c'), 'object_try_and_get_and_verify_type'),
         lookup.group(0),
-        'static struct object_datum *object_get(long index);',
+        'static struct object_datum *object_get(int32_t index);',
         function(read('games/halo/campaign/hs/hs_runtime.c'), 'hs_evaluate_object_cast_up'),
     ])
     if fault:

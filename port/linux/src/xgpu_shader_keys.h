@@ -19,6 +19,7 @@ load on.
 
 #ifndef __HALO_LINUX_XGPU_SHADER_KEYS_H
 #define __HALO_LINUX_XGPU_SHADER_KEYS_H
+#include <stdint.h>
 
 #ifdef XGPU_SHADER_KEYS_TEST
 /* (port/linux/tests/shader_keys_test.c: the key's types alone) */
@@ -46,25 +47,25 @@ struct xgpu_program_key
 	/* xgpu_vertex_code_hash of the vertex program's words */
 	unsigned long long vertex_code;
 	/* the declaration's packed attributes (nv2a_vertex_shader_to_glsl) */
-	unsigned long packed_mask;
-	unsigned long flags;
+	uint32_t packed_mask;
+	uint32_t flags;
 	struct nv2a_pixel_shader_key pixel;
 };
 
 struct xgpu_shader_key_list
 {
 	struct xgpu_program_key *keys;
-	unsigned long count, capacity;
+	uint32_t count, capacity;
 };
 
 /* FNV-1a, 64 bits, of the program's words as little-endian bytes (the same
 on every machine: the words are the Xbox's values) */
-unsigned long long xgpu_vertex_code_hash(const DWORD *words, unsigned long count);
+unsigned long long xgpu_vertex_code_hash(const DWORD *words, uint32_t count);
 
 /* adds to list the keys of text (size bytes) for map: those under its "map"
 line, and those before any "map" line (a map's own file has none); FALSE
 for a text that is not a key list of this format */
-BOOL xgpu_shader_keys_parse(const char *text, unsigned long size, const char *map, struct xgpu_shader_key_list *list);
+BOOL xgpu_shader_keys_parse(const char *text, uint32_t size, const char *map, struct xgpu_shader_key_list *list);
 void xgpu_shader_key_list_free(struct xgpu_shader_key_list *list);
 
 /* a map's own list, written as its draws are made (one line a key it has
@@ -79,7 +80,7 @@ void xgpu_shader_key_writer_close(struct xgpu_shader_key_writer *writer);
 #ifndef XGPU_SHADER_KEYS_TEST
 /* the stock maps' list (port/assets/shaders/stock.keys), embedded in the
 game by tools/embed_assets.py: its text, or NULL with *size 0 */
-const char *xgpu_shader_keys_stock(unsigned long *size);
+const char *xgpu_shader_keys_stock(uint32_t *size);
 #endif
 
 #endif

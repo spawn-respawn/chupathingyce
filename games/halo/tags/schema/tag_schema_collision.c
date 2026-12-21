@@ -108,13 +108,13 @@ struct collision_leaf
 {
 	word flags;
 	short bsp2d_reference_count;
-	long first_bsp2d_reference_index;
+	int32_t first_bsp2d_reference_index;
 };
 
 struct bsp2d_reference
 {
-	long plane_designator;
-	long root_index;
+	int32_t plane_designator;
+	int32_t root_index;
 };
 
 typedef char verify_collision_leaf_size[sizeof(struct collision_leaf) == 0x8 ? 1 : -1];
@@ -124,10 +124,10 @@ typedef char verify_bsp2d_reference_size[sizeof(struct bsp2d_reference) == 0x8 ?
 struct damage_region
 {
 	char name[TAG_STRING_LENGTH+1];
-	unsigned long flags;
-	long unused0;
+	uint32_t flags;
+	int32_t unused0;
 	real damage_threshold;
-	long unused1[3];
+	int32_t unused1[3];
 	struct tag_reference destroyed_effect;
 	struct tag_block permutations;
 };
@@ -146,7 +146,7 @@ typedef char verify_damage_permutation_size[sizeof(struct damage_permutation) ==
 struct powered_mass_point_definition
 {
 	char name[32];
-	unsigned long flags;
+	uint32_t flags;
 	real antigrav_strength;
 	real antigrav_offset;
 	real antigrav_height;
@@ -171,7 +171,7 @@ struct structure_cluster_schema
 	short transition_structure_bsp_index;
 	short first_runtime_decal_index;
 	word runtime_decal_count;
-	long unused[6];
+	int32_t unused[6];
 	struct tag_block predicted_resources;
 	struct tag_block subclusters;
 	word first_lens_flare_marker_index;
@@ -191,7 +191,7 @@ struct structure_subcluster
 struct structure_mirror
 {
 	real_plane3d plane;
-	long unused[5];
+	int32_t unused[5];
 	struct tag_reference shader;
 	struct tag_block points;
 };
@@ -206,18 +206,18 @@ struct structure_portal_index
 struct structure_cluster_portal
 {
 	short cluster_indices[2];
-	long plane_index;
+	int32_t plane_index;
 	real_point3d centroid;
 	real bounding_radius;
-	unsigned long flags;
-	long unused[6];
+	uint32_t flags;
+	int32_t unused[6];
 	struct tag_block vertices;
 };
 
 struct structure_surface_reference
 {
-	long surface_index;
-	long bsp3d_node_index;
+	int32_t surface_index;
+	int32_t bsp3d_node_index;
 };
 
 /* structures.c's structure_fog_plane_render, with
@@ -261,21 +261,21 @@ struct structure_weather_palette_entry
 	word pad30;
 	short runtime_particle_system_global_function_index;
 	char particle_system_global_function_name[32];
-	long particle_system_unused[11];
+	int32_t particle_system_unused[11];
 	struct tag_reference wind;
 	real_vector3d wind_direction;
 	real wind_magnitude;
 	word padA0;
 	short wind_global_function_index;
 	char wind_global_function_name[32];
-	long wind_unused[11];
+	int32_t wind_unused[11];
 };
 
 struct structure_weather_polyhedron
 {
 	real_point3d bounding_sphere_center;
 	real bounding_sphere_radius;
-	long unused;
+	int32_t unused;
 	struct tag_block planes;
 };
 
@@ -290,10 +290,10 @@ struct detail_object_cell_definition
 	short cell_y;
 	short cell_z;
 	short offset_z;
-	unsigned long valid_layers;
-	long start_index;
-	long count_index;
-	long unused14[3];
+	uint32_t valid_layers;
+	int32_t start_index;
+	int32_t count_index;
+	int32_t unused14[3];
 };
 
 struct structure_detail_object_data
@@ -304,7 +304,7 @@ struct structure_detail_object_data
 	struct tag_block z_reference_vectors;
 	byte valid;
 	byte pad31[3];
-	long unused34[3];
+	int32_t unused34[3];
 };
 
 struct detail_object
@@ -322,7 +322,7 @@ typedef char verify_detail_object_size[sizeof(struct detail_object) == 0x6 ? 1 :
 /* leaf_map.c */
 struct map_leaf_face
 {
-	long node_index;
+	int32_t node_index;
 	struct tag_block vertices;
 };
 
@@ -336,7 +336,7 @@ typedef char verify_map_leaf_face_size[sizeof(struct map_leaf_face) == 0x10 ? 1 
 typedef char verify_map_leaf_size[sizeof(struct map_leaf) == 0x18 ? 1 : -1];
 
 /* the bsp graph checks' marks: a bit for each node */
-static unsigned long collision_bsp_visited[
+static uint32_t collision_bsp_visited[
 	BIT_VECTOR_SIZE_IN_LONGS(MAXIMUM_BSP3D_NODES_PER_COLLISION_BSP)];
 
 /* ---------- prototypes */
@@ -356,7 +356,7 @@ static struct tag_schema_field const empty_fields[] =
 };
 
 static struct tag_schema_definition const long_schema =
-	TAG_SCHEMA_DEFINITION(long, long, empty_fields);
+	TAG_SCHEMA_DEFINITION(int32_t, int32_t, empty_fields);
 static struct tag_schema_definition const byte_schema =
 	TAG_SCHEMA_DEFINITION(byte, byte, empty_fields);
 static struct tag_schema_definition const real_point2d_schema =
@@ -1000,14 +1000,14 @@ struct tag_schema_group const tag_schema_collision_groups[] =
 /* the bsp graph checks' walk: a node and its depth (the root's is 1) */
 struct bsp_walk_entry
 {
-	long node_index;
-	long depth;
+	int32_t node_index;
+	int32_t depth;
 };
 
 static struct bsp_walk_entry bsp_walk_stack[MAXIMUM_BSP3D_DEPTH + MAXIMUM_BSP2D_DEPTH + 2];
 
 static void bsp_visited_clear(
-	long count)
+	int32_t count)
 {
 	memset(collision_bsp_visited, 0, BIT_VECTOR_SIZE_IN_BYTES(count));
 
@@ -1017,14 +1017,14 @@ static void bsp_visited_clear(
 /* whether a child (of a node at depth) is one the walk may take: a node
 not yet visited (it is marked so and pushed), no deeper than maximum_depth */
 static boolean bsp_walk_push_node(
-	long *stack_count,
-	long node_index,
-	long node_count,
-	long depth,
-	long maximum_depth)
+	int32_t *stack_count,
+	int32_t node_index,
+	int32_t node_count,
+	int32_t depth,
+	int32_t maximum_depth)
 {
 	if (node_index < 0 || node_index >= node_count || depth > maximum_depth ||
-		*stack_count >= (long)NUMBEROF(bsp_walk_stack) ||
+		*stack_count >= (int32_t)NUMBEROF(bsp_walk_stack) ||
 		BIT_VECTOR_TEST_FLAG(collision_bsp_visited, node_index))
 	{
 		return FALSE;
@@ -1043,8 +1043,8 @@ static void bsp3d_check(
 	struct tag_validation *validation,
 	struct collision_bsp *bsp)
 {
-	long node_count = bsp->bsp3d.nodes.count;
-	long stack_count = 0;
+	int32_t node_count = bsp->bsp3d.nodes.count;
+	int32_t stack_count = 0;
 
 	if (!node_count)
 		return;
@@ -1058,7 +1058,7 @@ static void bsp3d_check(
 
 		for (child_index = 0; child_index < NUMBEROF(node->children); child_index++)
 		{
-			long child = node->children[child_index];
+			int32_t child = node->children[child_index];
 
 			if (child & LONG_MIN ?
 				child == NONE || (child & LONG_MAX) < bsp->leaves.count :
@@ -1066,8 +1066,8 @@ static void bsp3d_check(
 			{
 				continue;
 			}
-			tag_validate_correct(validation, "bsp3d node %ld's child %08lx is not a leaf nor a node of the tree"
-				" (at depth %ld): none", entry.node_index, child, entry.depth + 1);
+			tag_validate_correct(validation, "bsp3d node %d's child %08x is not a leaf nor a node of the tree"
+				" (at depth %d): none", entry.node_index, child, entry.depth + 1);
 			node->children[child_index] = NONE;
 		}
 	}
@@ -1078,9 +1078,9 @@ static void bsp3d_check(
 /* a bsp2d child: a surface (LONG_MIN | its index), or a node of the tree */
 static boolean bsp2d_child_valid(
 	struct collision_bsp *bsp,
-	long *stack_count,
-	long child,
-	long depth)
+	int32_t *stack_count,
+	int32_t child,
+	int32_t depth)
 {
 	return child & LONG_MIN ?
 		(child & LONG_MAX) < bsp->surfaces.count :
@@ -1093,11 +1093,11 @@ static void bsp2d_check(
 	struct tag_validation *validation,
 	struct collision_bsp *bsp)
 {
-	long reference_index;
+	int32_t reference_index;
 
 	if (bsp->bsp2d_references.count && !bsp->surfaces.count)
 	{
-		tag_validate_correct(validation, "has %ld bsp2d references and no surfaces: none",
+		tag_validate_correct(validation, "has %d bsp2d references and no surfaces: none",
 			bsp->bsp2d_references.count);
 		bsp->bsp2d_references.count = 0;
 	}
@@ -1105,19 +1105,19 @@ static void bsp2d_check(
 	for (reference_index = 0; reference_index < bsp->bsp2d_references.count; reference_index++)
 	{
 		struct bsp2d_reference *reference = (struct bsp2d_reference *)xbox_pointer(bsp->bsp2d_references.address) + reference_index;
-		long stack_count = 0;
+		int32_t stack_count = 0;
 
 		if ((reference->plane_designator & LONG_MAX) >= bsp->bsp3d.planes.count)
 		{
-			tag_validate_correct(validation, "bsp2d reference %ld's plane %08lx is not one of its %ld: 0",
+			tag_validate_correct(validation, "bsp2d reference %d's plane %08x is not one of its %d: 0",
 				reference_index, reference->plane_designator, bsp->bsp3d.planes.count);
 			reference->plane_designator = 0;
 		}
 		if (!bsp2d_child_valid(bsp, &stack_count, reference->root_index, 1))
 		{
-			tag_validate_correct(validation, "bsp2d reference %ld's root %08lx is not a surface nor a node of a tree:"
+			tag_validate_correct(validation, "bsp2d reference %d's root %08x is not a surface nor a node of a tree:"
 				" surface 0", reference_index, reference->root_index);
-			reference->root_index = (long)LONG_MIN;
+			reference->root_index = (int32_t)LONG_MIN;
 		}
 		while (stack_count > 0)
 		{
@@ -1129,10 +1129,10 @@ static void bsp2d_check(
 			{
 				if (!bsp2d_child_valid(bsp, &stack_count, node->child_indices[child_index], entry.depth + 1))
 				{
-					tag_validate_correct(validation, "bsp2d node %ld's child %08lx is not a surface nor a node of"
-						" the tree (at depth %ld): surface 0",
+					tag_validate_correct(validation, "bsp2d node %d's child %08x is not a surface nor a node of"
+						" the tree (at depth %d): surface 0",
 						entry.node_index, node->child_indices[child_index], entry.depth + 1);
-					node->child_indices[child_index] = (long)LONG_MIN;
+					node->child_indices[child_index] = (int32_t)LONG_MIN;
 				}
 			}
 		}
@@ -1146,7 +1146,7 @@ static void collision_leaves_check(
 	struct tag_validation *validation,
 	struct collision_bsp *bsp)
 {
-	long leaf_index;
+	int32_t leaf_index;
 
 	for (leaf_index = 0; leaf_index < bsp->leaves.count; leaf_index++)
 	{
@@ -1158,7 +1158,7 @@ static void collision_leaves_check(
 				(leaf->first_bsp2d_reference_index < 0 ||
 					leaf->first_bsp2d_reference_index > bsp->bsp2d_references.count - leaf->bsp2d_reference_count)))
 		{
-			tag_validate_correct(validation, "leaf %ld's %d bsp2d references from %ld are not the bsp's %ld: none",
+			tag_validate_correct(validation, "leaf %d's %d bsp2d references from %d are not the bsp's %d: none",
 				leaf_index, leaf->bsp2d_reference_count, leaf->first_bsp2d_reference_index,
 				bsp->bsp2d_references.count);
 			leaf->bsp2d_reference_count = 0;
@@ -1178,17 +1178,17 @@ static boolean collision_surfaces_check(
 	struct tag_validation *validation,
 	struct collision_bsp *bsp)
 {
-	long surface_index;
+	int32_t surface_index;
 
 	for (surface_index = 0; surface_index < bsp->surfaces.count; surface_index++)
 	{
 		struct collision_surface *surface = (struct collision_surface *)xbox_pointer(bsp->surfaces.address) + surface_index;
-		long edge_index = surface->first_edge_index;
+		int32_t edge_index = surface->first_edge_index;
 		short edge_count = 0;
 
 		if ((surface->plane_designator & LONG_MAX) >= bsp->bsp3d.planes.count)
 		{
-			tag_validate_correct(validation, "surface %ld's plane %08lx is not one of its %ld: 0",
+			tag_validate_correct(validation, "surface %d's plane %08x is not one of its %d: 0",
 				surface_index, surface->plane_designator, bsp->bsp3d.planes.count);
 			surface->plane_designator = 0;
 		}
@@ -1199,14 +1199,14 @@ static boolean collision_surfaces_check(
 			/* (the edges' indices are the bsp's: the schema checked them) */
 			if (edge_index < 0 || edge_index >= bsp->edges.count || edge_count >= MAXIMUM_EDGES_PER_COLLISION_SURFACE)
 			{
-				tag_validate_refuse(validation, "has surface %ld whose edges do not close within %d",
+				tag_validate_refuse(validation, "has surface %d whose edges do not close within %d",
 					surface_index, MAXIMUM_EDGES_PER_COLLISION_SURFACE);
 				return FALSE;
 			}
 			edge = (struct collision_edge const *)xbox_pointer(bsp->edges.address) + edge_index;
 			if (edge->surface_indices[0] != surface_index && edge->surface_indices[1] != surface_index)
 			{
-				tag_validate_refuse(validation, "has surface %ld with edge %ld, which is not its", surface_index,
+				tag_validate_refuse(validation, "has surface %d with edge %d, which is not its", surface_index,
 					edge_index);
 				return FALSE;
 			}
@@ -1284,9 +1284,9 @@ static void structure_vertex_buffer_check(
 	/* (its type is one of the environment's and its count no more than
 	MAXIMUM_VERTICES_PER_STRUCTURE_MATERIAL: structure_material_check) */
 	if (!data ||
-		!tag_validate_contains(validation, data, (unsigned long)vertices->count * vertex_sizes[vertices->type]))
+		!tag_validate_contains(validation, data, (uint32_t)vertices->count * vertex_sizes[vertices->type]))
 	{
-		tag_validate_correct(validation, "lightmap %d's material %d's %svertices (%ld) are not in a buffer of the"
+		tag_validate_correct(validation, "lightmap %d's material %d's %svertices (%d) are not in a buffer of the"
 			" bsp's: none", lightmap_index, material_index, lightmap ? "lightmap " : "", vertices->count);
 		vertices->hardware_format = XBOX_NULL;
 	}
@@ -1305,7 +1305,7 @@ static void structure_material_check(
 	struct structure_material *material,
 	short lightmap_index,
 	short material_index,
-	long *previous_surface_end)
+	int32_t *previous_surface_end)
 {
 	struct structure_surface *surfaces = xbox_pointer(structure_bsp->surfaces.address);
 	struct structure_lightmap const *lightmap = (struct structure_lightmap const *)xbox_pointer(structure_bsp->lightmaps.address) +
@@ -1314,19 +1314,19 @@ static void structure_material_check(
 	data, and its buffers are made once it is checked: ce_bsp.c) */
 	boolean uncompressed = TEST_FLAG(tag_validate_layout_flags(validation),
 		_tag_schema_layout_uncompressed_bsp_vertices_bit);
-	long vertex_data_size = uncompressed ? material->uncompressed_vertex_data.size :
+	int32_t vertex_data_size = uncompressed ? material->uncompressed_vertex_data.size :
 		material->compressed_vertex_data.size;
-	long vertex_size = uncompressed ? UNCOMPRESSED_ENVIRONMENT_VERTEX_SIZE : COMPRESSED_ENVIRONMENT_VERTEX_SIZE;
-	long lightmap_vertex_size = uncompressed ? UNCOMPRESSED_ENVIRONMENT_LIGHTMAP_VERTEX_SIZE :
+	int32_t vertex_size = uncompressed ? UNCOMPRESSED_ENVIRONMENT_VERTEX_SIZE : COMPRESSED_ENVIRONMENT_VERTEX_SIZE;
+	int32_t lightmap_vertex_size = uncompressed ? UNCOMPRESSED_ENVIRONMENT_LIGHTMAP_VERTEX_SIZE :
 		COMPRESSED_ENVIRONMENT_LIGHTMAP_VERTEX_SIZE;
-	long vertex_count;
-	long surface_index;
-	long end;
+	int32_t vertex_count;
+	int32_t surface_index;
+	int32_t end;
 
 	if (material->first_surface_index < 0 || material->surface_count < 0 ||
 		material->first_surface_index > structure_bsp->surfaces.count - material->surface_count)
 	{
-		tag_validate_correct(validation, "lightmap %d's material %d's %ld surfaces from %ld are not the bsp's %ld: none",
+		tag_validate_correct(validation, "lightmap %d's material %d's %d surfaces from %d are not the bsp's %d: none",
 			lightmap_index, material_index, material->surface_count, material->first_surface_index,
 			structure_bsp->surfaces.count);
 		material->first_surface_index = 0;
@@ -1361,17 +1361,17 @@ static void structure_material_check(
 		material->vertices.count * vertex_size + material->lightmap_vertices.count * lightmap_vertex_size >
 			vertex_data_size)
 	{
-		long fit_count = PIN(material->vertices.count, 0,
+		int32_t fit_count = PIN(material->vertices.count, 0,
 			MIN(vertex_data_size / vertex_size, MAXIMUM_VERTICES_PER_STRUCTURE_MATERIAL));
 		/* (its lightmap vertices follow its vertices: with fewer of those,
 		they are not where they would be read, and there are none) */
-		long fit_lightmap_count = fit_count != material->vertices.count ? 0 :
+		int32_t fit_lightmap_count = fit_count != material->vertices.count ? 0 :
 			PIN(material->lightmap_vertices.count, 0,
 				MIN((vertex_data_size - fit_count * vertex_size) / lightmap_vertex_size,
 					MAXIMUM_VERTICES_PER_STRUCTURE_MATERIAL));
 
-		tag_validate_correct(validation, "lightmap %d's material %d's %ld vertices and %ld lightmap vertices are not in"
-			" its %ld bytes: %ld and %ld", lightmap_index, material_index, material->vertices.count,
+		tag_validate_correct(validation, "lightmap %d's material %d's %d vertices and %d lightmap vertices are not in"
+			" its %d bytes: %d and %d", lightmap_index, material_index, material->vertices.count,
 			material->lightmap_vertices.count, vertex_data_size, fit_count, fit_lightmap_count);
 		material->vertices.count = fit_count;
 		material->lightmap_vertices.count = fit_lightmap_count;
@@ -1403,7 +1403,7 @@ static void structure_material_check(
 	could name one) */
 	if (!vertex_count && material->surface_count)
 	{
-		tag_validate_correct(validation, "lightmap %d's material %d has %ld surfaces and no vertices: none",
+		tag_validate_correct(validation, "lightmap %d's material %d has %d surfaces and no vertices: none",
 			lightmap_index, material_index, material->surface_count);
 		material->surface_count = 0;
 		return;
@@ -1417,7 +1417,7 @@ static void structure_material_check(
 		{
 			if (surface->vertex_indices[vertex_index] >= vertex_count)
 			{
-				tag_validate_correct(validation, "surface %ld's vertex %d is not lightmap %d's material %d's %ld: 0",
+				tag_validate_correct(validation, "surface %d's vertex %d is not lightmap %d's material %d's %d: 0",
 					surface_index, surface->vertex_indices[vertex_index], lightmap_index, material_index, vertex_count);
 				surface->vertex_indices[vertex_index] = 0;
 			}
@@ -1436,9 +1436,9 @@ static void structure_cluster_check(
 	struct structure_cluster_schema *cluster,
 	short cluster_index)
 {
-	long *surface_indices = xbox_pointer(cluster->surface_indices.address);
-	long count = cluster->surface_indices.count;
-	long index;
+	int32_t *surface_indices = xbox_pointer(cluster->surface_indices.address);
+	int32_t count = cluster->surface_indices.count;
+	int32_t index;
 
 	/* (a fog plane's index and the sign bit, or a fog region's) */
 	if (cluster->fog_designator != NONE &&
@@ -1454,7 +1454,7 @@ static void structure_cluster_check(
 		(cluster->first_runtime_decal_index < 0 ||
 			cluster->first_runtime_decal_index > structure_bsp->runtime_decals.count - cluster->runtime_decal_count))
 	{
-		tag_validate_correct(validation, "cluster %d's %d decals from %d are not the bsp's %ld: none",
+		tag_validate_correct(validation, "cluster %d's %d decals from %d are not the bsp's %d: none",
 			cluster_index, cluster->runtime_decal_count, cluster->first_runtime_decal_index,
 			structure_bsp->runtime_decals.count);
 		cluster->first_runtime_decal_index = NONE;
@@ -1463,7 +1463,7 @@ static void structure_cluster_check(
 	if (cluster->first_lens_flare_marker_index >
 		structure_bsp->lens_flare_markers.count - cluster->lens_flare_marker_count)
 	{
-		tag_validate_correct(validation, "cluster %d's %d lens flare markers from %d are not the bsp's %ld: none",
+		tag_validate_correct(validation, "cluster %d's %d lens flare markers from %d are not the bsp's %d: none",
 			cluster_index, cluster->lens_flare_marker_count, cluster->first_lens_flare_marker_index,
 			structure_bsp->lens_flare_markers.count);
 		cluster->first_lens_flare_marker_index = 0;
@@ -1479,10 +1479,10 @@ static void structure_cluster_check(
 	{
 		struct structure_lightmap *lightmap;
 		struct structure_material *material;
-		long lightmap_index = surface_indices[index];
-		long material_index = surface_indices[index + 1];
-		long group_count = surface_indices[index + 2];
-		long group_end;
+		int32_t lightmap_index = surface_indices[index];
+		int32_t material_index = surface_indices[index + 1];
+		int32_t group_count = surface_indices[index + 2];
+		int32_t group_end;
 
 		if (surface_indices[index] < 0 || surface_indices[index] >= structure_bsp->lightmaps.count)
 			break;
@@ -1494,18 +1494,18 @@ static void structure_cluster_check(
 		group_end = group_count <= 0 ? index : group_count > count - index ? count : index + group_count;
 		for (; index < group_end; index++)
 		{
-			long surface_index = surface_indices[index];
+			int32_t surface_index = surface_indices[index];
 			struct structure_surface const *surface;
 
-			if ((unsigned long)surface_index >= (unsigned long)structure_bsp->surfaces.count)
+			if ((uint32_t)surface_index >= (uint32_t)structure_bsp->surfaces.count)
 				continue;
 			surface = (struct structure_surface const *)xbox_pointer(structure_bsp->surfaces.address) + surface_index;
 			if (surface->vertex_indices[0] >= material->vertices.count ||
 				surface->vertex_indices[1] >= material->vertices.count ||
 				surface->vertex_indices[2] >= material->vertices.count)
 			{
-				tag_validate_correct(validation, "cluster %d's surface %ld is not of its group's material (lightmap %ld's"
-					" %ld): none", cluster_index, surface_index, lightmap_index, material_index);
+				tag_validate_correct(validation, "cluster %d's surface %d is not of its group's material (lightmap %d's"
+					" %d): none", cluster_index, surface_index, lightmap_index, material_index);
 				surface_indices[index] = NONE;
 			}
 		}
@@ -1525,14 +1525,14 @@ static boolean structure_detail_object_data_check(
 	struct structure_detail_object_data *data = base;
 	struct detail_object_cell_definition const *cells = xbox_pointer(data->cells.address);
 	word const *counts = xbox_pointer(data->counts.address);
-	long cell_index;
+	int32_t cell_index;
 
 	for (cell_index = 0; cell_index < data->cells.count; cell_index++)
 	{
 		struct detail_object_cell_definition const *cell = &cells[cell_index];
 		struct detail_object_cell_definition const *previous = cell_index ? &cells[cell_index - 1] : NULL;
-		long layer_count = 0;
-		long object_count = 0;
+		int32_t layer_count = 0;
+		int32_t object_count = 0;
 		short layer_index;
 
 		for (layer_index = 0; layer_index < MAXIMUM_DETAIL_OBJECT_LAYERS; layer_index++)
@@ -1542,7 +1542,7 @@ static boolean structure_detail_object_data_check(
 		}
 		if (cell->count_index >= 0 && cell->count_index <= data->counts.count - layer_count)
 		{
-			long count_index;
+			int32_t count_index;
 
 			for (count_index = 0; count_index < layer_count; count_index++)
 				object_count += counts[cell->count_index + count_index];
@@ -1558,7 +1558,7 @@ static boolean structure_detail_object_data_check(
 		{
 			if (data->valid)
 			{
-				tag_validate_correct(validation, "has detail object cell %ld out of order or past its objects:"
+				tag_validate_correct(validation, "has detail object cell %d out of order or past its objects:"
 					" none drawn", cell_index);
 				data->valid = FALSE;
 			}
@@ -1577,9 +1577,9 @@ static boolean structure_bsp_check(
 {
 	struct structure_bsp *structure_bsp = base;
 	struct collision_bsp *collision_bsp = structure_collision_bsp_get(structure_bsp);
-	long surface_count = collision_bsp ? collision_bsp->surfaces.count : 0;
-	long previous_surface_end = 0;
-	long index;
+	int32_t surface_count = collision_bsp ? collision_bsp->surfaces.count : 0;
+	int32_t previous_surface_end = 0;
+	int32_t index;
 
 	/* (bsp3d_test_point walks it from node 0, which must be one. A bsp
 	with no detail object data draws none, and a surface with no pathfinding
@@ -1600,7 +1600,7 @@ static boolean structure_bsp_check(
 					leaf->first_surface_reference_index >
 						structure_bsp->surface_references.count - leaf->surface_reference_count)))
 		{
-			tag_validate_correct(validation, "leaf %ld's %d surface references from %ld are not the bsp's %ld: none",
+			tag_validate_correct(validation, "leaf %d's %d surface references from %d are not the bsp's %d: none",
 				index, leaf->surface_reference_count, leaf->first_surface_reference_index,
 				structure_bsp->surface_references.count);
 			leaf->surface_reference_count = 0;
@@ -1615,7 +1615,7 @@ static boolean structure_bsp_check(
 		if (reference->bsp3d_node_index != NONE &&
 			(reference->bsp3d_node_index < 0 || reference->bsp3d_node_index >= collision_bsp->bsp3d.nodes.count))
 		{
-			tag_validate_correct(validation, "surface reference %ld's node %ld is not the collision bsp's %ld: none",
+			tag_validate_correct(validation, "surface reference %d's node %d is not the collision bsp's %d: none",
 				index, reference->bsp3d_node_index, collision_bsp->bsp3d.nodes.count);
 			reference->bsp3d_node_index = NONE;
 		}
@@ -1627,7 +1627,7 @@ static boolean structure_bsp_check(
 
 		if (portal->plane_index < 0 || portal->plane_index >= collision_bsp->bsp3d.planes.count)
 		{
-			tag_validate_correct(validation, "cluster portal %ld's plane %ld is not the collision bsp's %ld: 0",
+			tag_validate_correct(validation, "cluster portal %d's plane %d is not the collision bsp's %d: 0",
 				index, portal->plane_index, collision_bsp->bsp3d.planes.count);
 			portal->plane_index = 0;
 		}
@@ -1636,9 +1636,9 @@ static boolean structure_bsp_check(
 	edges are walked as its) */
 	if (structure_bsp->breakable_surfaces.count && !surface_count)
 	{
-		long lightmap_index;
+		int32_t lightmap_index;
 
-		tag_validate_correct(validation, "has %ld breakable surfaces and no surfaces: none",
+		tag_validate_correct(validation, "has %d breakable surfaces and no surfaces: none",
 			structure_bsp->breakable_surfaces.count);
 		structure_bsp->breakable_surfaces.count = 0;
 		structure_bsp->breakable_surfaces.address = XBOX_NULL;
@@ -1648,7 +1648,7 @@ static boolean structure_bsp_check(
 		{
 			struct structure_lightmap *lightmap = (struct structure_lightmap *)xbox_pointer(structure_bsp->lightmaps.address) +
 				lightmap_index;
-			long material_index;
+			int32_t material_index;
 
 			for (material_index = 0; material_index < lightmap->materials.count; material_index++)
 				((struct structure_material *)xbox_pointer(lightmap->materials.address) + material_index)->breakable_surface_index = NONE;
@@ -1661,7 +1661,7 @@ static boolean structure_bsp_check(
 
 		if (breakable_surface->collision_surface_index < 0 || breakable_surface->collision_surface_index >= surface_count)
 		{
-			tag_validate_correct(validation, "breakable surface %ld's surface %ld is not the collision bsp's %ld: 0",
+			tag_validate_correct(validation, "breakable surface %d's surface %d is not the collision bsp's %d: 0",
 				index, breakable_surface->collision_surface_index, surface_count);
 			breakable_surface->collision_surface_index = 0;
 		}
@@ -1672,16 +1672,16 @@ static boolean structure_bsp_check(
 		struct bitmap_group const *bitmap_group = structure_bsp->lightmap_group.index != NONE ?
 			tag_validate_tag_get(validation, structure_bsp->lightmap_group.index, 'bitm') :
 			NULL;
-		long bitmap_count = bitmap_group ? bitmap_group->bitmaps.count : 0;
+		int32_t bitmap_count = bitmap_group ? bitmap_group->bitmaps.count : 0;
 
 		for (index = 0; index < structure_bsp->lightmaps.count; index++)
 		{
 			struct structure_lightmap *lightmap = (struct structure_lightmap *)xbox_pointer(structure_bsp->lightmaps.address) + index;
-			long material_index;
+			int32_t material_index;
 
 			if (lightmap->bitmap_index != NONE && (lightmap->bitmap_index < 0 || lightmap->bitmap_index >= bitmap_count))
 			{
-				tag_validate_correct(validation, "lightmap %ld's bitmap %d is not its bitmaps' %ld: none",
+				tag_validate_correct(validation, "lightmap %d's bitmap %d is not its bitmaps' %d: none",
 					index, lightmap->bitmap_index, bitmap_count);
 				lightmap->bitmap_index = NONE;
 			}

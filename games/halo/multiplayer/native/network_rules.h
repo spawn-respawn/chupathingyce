@@ -568,7 +568,7 @@ the newest version a layout says, if that layout has a version word, which
 such a host needs; 0 for none (a host of an older version answers the
 first) */
 #define NETWORK_RULES_JOIN_RETRY_MS 3000
-unsigned network_rules_join_retry_version(unsigned joined, int hosting, unsigned long waited);
+unsigned network_rules_join_retry_version(unsigned joined, int hosting, uint32_t waited);
 /* (a host announcing the version) whether it refuses a join request whose
 bytes past NETWORK_RULES_JOIN_REQUEST_SIZE are tail (tail_size of them):
 where the version's layout has a version word, any request without it (of
@@ -767,7 +767,7 @@ bytes): its engine (-1 for not known), whether it is a modded one (its
 advertisement's mark) and its advertised flags, and its options' byte (-1:
 not read). Returns text, or NULL when it plays the game (a plain game of an
 engine and option this build has) */
-char const *network_rules_fork_refusal(int fork, long engine, int modded, unsigned flags, int option_value,
+char const *network_rules_fork_refusal(int fork, int32_t engine, int modded, unsigned flags, int option_value,
 	char *text, int size);
 
 /* ---------- a host's budget for a client machine's lobby messages */
@@ -814,7 +814,7 @@ int network_rules_address_is_local(uint32_t address);
 limit maximum (0 or less: no limit), the addresses of the count machines in
 the game already in others: 1 if maximum or more of them have its
 address, it not a local network's */
-int network_rules_address_full(uint32_t address, uint32_t const *others, int count, long maximum);
+int network_rules_address_full(uint32_t address, uint32_t const *others, int count, int32_t maximum);
 
 /* ---------- a game with a password: joins from the internet */
 

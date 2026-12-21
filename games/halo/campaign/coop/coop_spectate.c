@@ -64,14 +64,14 @@ teammate (dead_camera.c's singleplayer switch timer) */
 /* the death a local player's dead camera is showing */
 struct coop_spectate_death
 {
-	long dead_unit_index;
-	long dead_since;
+	int32_t dead_unit_index;
+	int32_t dead_since;
 };
 
 /* ---------- globals */
 
 /* the player each local player is watching, or NONE */
-static long coop_spectate_watched[MAXIMUM_LOCAL_PLAYERS] = { NONE, NONE, NONE, NONE };
+static int32_t coop_spectate_watched[MAXIMUM_LOCAL_PLAYERS] = { NONE, NONE, NONE, NONE };
 
 /* when each local player's latest death started */
 static struct coop_spectate_death coop_spectate_deaths[MAXIMUM_LOCAL_PLAYERS] = {
@@ -84,11 +84,11 @@ byte input_abstraction_port_accept(short controller_index);
 
 /* The next living player after `after` (or the first, if `after` is NONE),
 skipping `self` and wrapping around. NONE if nobody else is alive. */
-static long next_living_player(long self, long after)
+static int32_t next_living_player(int32_t self, int32_t after)
 {
 	struct data_iterator iterator;
 	struct player_datum *player;
-	long first = NONE;
+	int32_t first = NONE;
 	boolean passed = after == NONE;
 
 	data_iterator_new(&iterator, player_data);
@@ -136,8 +136,8 @@ is a new death; with no body (a player who hasn't spawned yet) there is
 nothing to show, so the spectating starts at once. */
 static boolean showing_own_body(
 	struct coop_spectate_death *death,
-	long dead_unit_index,
-	long now)
+	int32_t dead_unit_index,
+	int32_t now)
 {
 	if (dead_unit_index == NONE)
 		return FALSE;
@@ -152,9 +152,9 @@ static boolean showing_own_body(
 
 /* whether the unit rides in a vehicle it isn't driving */
 static boolean unit_is_passenger(
-	long unit_index)
+	int32_t unit_index)
 {
-	long vehicle_index = object_get(unit_index)->object.parent_object_index;
+	int32_t vehicle_index = object_get(unit_index)->object.parent_object_index;
 
 	return vehicle_index != NONE && object_try_and_get_and_verify_type(vehicle_index, _object_mask_unit) &&
 		unit_get(vehicle_index)->unit.driver_object_index != unit_index;
@@ -168,11 +168,11 @@ boolean coop_spectating(
 	return network_coop_active();
 }
 
-long coop_spectate_unit(
+int32_t coop_spectate_unit(
 	short local_player_index)
 {
-	long self = local_player_get_player_index(local_player_index);
-	long *watched = &coop_spectate_watched[local_player_index];
+	int32_t self = local_player_get_player_index(local_player_index);
+	int32_t *watched = &coop_spectate_watched[local_player_index];
 	struct player_datum *player;
 
 	boolean next;
@@ -199,10 +199,10 @@ long coop_spectate_unit(
 boolean coop_spectate_watching_rider(
 	short local_player_index)
 {
-	long self = local_player_get_player_index(local_player_index);
-	long watched = coop_spectate_watched[local_player_index];
-	long unit_index;
-	long driver_index;
+	int32_t self = local_player_get_player_index(local_player_index);
+	int32_t watched = coop_spectate_watched[local_player_index];
+	int32_t unit_index;
+	int32_t driver_index;
 
 	if (self == NONE || player_get(self)->unit_index != NONE)
 		return FALSE;
@@ -220,7 +220,7 @@ boolean coop_spectate_watching_rider(
 boolean coop_spectate_nothing_to_watch(
 	short local_player_index)
 {
-	long self = local_player_get_player_index(local_player_index);
+	int32_t self = local_player_get_player_index(local_player_index);
 
 	return self != NONE && player_get(self)->unit_index == NONE && next_living_player(self, NONE) == NONE;
 }
@@ -266,7 +266,7 @@ void coop_spectate_camera(
 static void draw_bottom_text(
 	wchar_t const *text)
 {
-	long font_index = hud_get_font_index();
+	int32_t font_index = hud_get_font_index();
 	struct font_header *font;
 	real_argb_color color = *global_real_argb_white;
 	rectangle2d bounds;
@@ -287,7 +287,7 @@ static void draw_bottom_text(
 void coop_spectate_draw(
 	short local_player_index)
 {
-	long watched = coop_spectate_watched[local_player_index];
+	int32_t watched = coop_spectate_watched[local_player_index];
 	wchar_t text[96];
 	wchar_t const *hint;
 

@@ -69,18 +69,18 @@ hexadecimal, four digits a character) */
 static void level_base_name(
 	char const *name,
 	char *base,
-	unsigned long size)
+	uint32_t size)
 {
 	char const *last = name;
 	char const *cursor;
-	unsigned long length;
+	uint32_t length;
 
 	for (cursor = name; *cursor; cursor++)
 	{
 		if (*cursor == '\\' || *cursor == '/')
 			last = cursor + 1;
 	}
-	length = (unsigned long)strcspn(last, "@");
+	length = (uint32_t)strcspn(last, "@");
 	if (length >= size)
 		length = size - 1;
 	memcpy(base, last, length);
@@ -135,9 +135,9 @@ boolean stubbs_campaign_map_name_allowed(
 static struct
 {
 	char profile[STUBBS_PROGRESS_KEY_SIZE];
-	unsigned long flags[STUBBS_CAMPAIGN_LEVEL_COUNT];
+	uint32_t flags[STUBBS_CAMPAIGN_LEVEL_COUNT];
 } stubbs_progress[STUBBS_PROGRESS_PROFILES];
-static long stubbs_progress_count;
+static int32_t stubbs_progress_count;
 
 /* a local player's profile, as the file names it: FALSE for none */
 static boolean progress_key(
@@ -145,7 +145,7 @@ static boolean progress_key(
 	char *key)
 {
 	struct player_profile profile;
-	long index;
+	int32_t index;
 
 	key[0] = 0;
 	if (player_ui_get_active_player_profile_index(local_player_index) == NONE)
@@ -157,11 +157,11 @@ static boolean progress_key(
 }
 
 /* a profile's entry, made if need be (NONE if there is no room) */
-static long progress_entry(
+static int32_t progress_entry(
 	char const *key,
 	boolean make)
 {
-	long index;
+	int32_t index;
 
 	for (index = 0; index < stubbs_progress_count; index++)
 	{
@@ -188,10 +188,10 @@ static void progress_read(
 	while (fgets(line, sizeof(line), file))
 	{
 		char key[STUBBS_PROGRESS_KEY_SIZE];
-		long level, index;
-		unsigned long flags;
+		int32_t level, index;
+		uint32_t flags;
 
-		if (sscanf(line, "%48s %ld %lu", key, &level, &flags) != 3 ||
+		if (sscanf(line, "%48s %d %u", key, &level, &flags) != 3 ||
 			level < 0 || level >= STUBBS_CAMPAIGN_LEVEL_COUNT)
 		{
 			continue;
@@ -207,7 +207,7 @@ static void progress_write(
 	void)
 {
 	FILE *file = fopen(STUBBS_PROGRESS_FILE, "w");
-	long index, level;
+	int32_t index, level;
 
 	if (!file)
 	{
@@ -219,7 +219,7 @@ static void progress_write(
 		for (level = 0; level < STUBBS_CAMPAIGN_LEVEL_COUNT; level++)
 		{
 			if (stubbs_progress[index].flags[level])
-				fprintf(file, "%s %ld %lu\n", stubbs_progress[index].profile, level, stubbs_progress[index].flags[level]);
+				fprintf(file, "%s %d %u\n", stubbs_progress[index].profile, level, stubbs_progress[index].flags[level]);
 		}
 	}
 	fclose(file);
@@ -230,7 +230,7 @@ boolean stubbs_campaign_map_completed(
 {
 	short level = stubbs_campaign_level_from_name(cache_file_loaded_map_name(), NONE);
 	char key[STUBBS_PROGRESS_KEY_SIZE];
-	long index;
+	int32_t index;
 
 	if (level == NONE || !progress_key(0, key) || difficulty < 0 || difficulty >= 4)
 		return FALSE;
@@ -240,12 +240,12 @@ boolean stubbs_campaign_map_completed(
 	return index != NONE && (stubbs_progress[index].flags[level] >> difficulty) != 0;
 }
 
-unsigned long stubbs_campaign_level_flags(
+uint32_t stubbs_campaign_level_flags(
 	short local_player_index,
 	short level)
 {
 	char key[STUBBS_PROGRESS_KEY_SIZE];
-	long index;
+	int32_t index;
 
 	if (level < 0 || level >= STUBBS_CAMPAIGN_LEVEL_COUNT || !progress_key(local_player_index, key))
 		return 0;
@@ -281,7 +281,7 @@ char const *stubbs_campaign_level_won(
 		for (local_player_index = 0; local_player_index < local_player_count; local_player_index++)
 		{
 			char key[STUBBS_PROGRESS_KEY_SIZE];
-			long index = progress_key(local_player_index, key) ? progress_entry(key, TRUE) : NONE;
+			int32_t index = progress_key(local_player_index, key) ? progress_entry(key, TRUE) : NONE;
 
 			if (index != NONE)
 				stubbs_progress[index].flags[level] |= 1UL << difficulty;

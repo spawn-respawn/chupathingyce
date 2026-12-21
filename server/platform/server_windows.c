@@ -41,7 +41,7 @@ more, but a name people type stays plain) */
 #define SERVICE_NAME_SIZE 64
 
 /* the platform layer's (xbox_files.c): the logs folder, before the game starts */
-int platform_logs_folder_early(char *path, unsigned long size);
+int platform_logs_folder_early(char *path, uint32_t size);
 
 static void (*stop_function)(void);
 static volatile LONG stop_asked;
@@ -194,7 +194,7 @@ int server_windows_service_start(void (*stop)(void))
 	thread = service_ready && service_finished ? CreateThread(NULL, 0, dispatcher_thread, NULL, 0, NULL) : NULL;
 	if (!thread)
 	{
-		fprintf(stderr, "chupathingyce-server: --service: cannot start (error %lu)\n", GetLastError());
+		fprintf(stderr, "chupathingyce-server: --service: cannot start (error %u)\n", GetLastError());
 		return 0;
 	}
 	handles[0] = service_ready;
@@ -268,7 +268,7 @@ static void print_error(const char *what, DWORD error)
 		fprintf(stderr, "chupathingyce-server: %s: access denied. Run it from a command prompt opened with "
 			"\"Run as administrator\".\n", what);
 	else
-		fprintf(stderr, "chupathingyce-server: %s: error %lu\n", what, error);
+		fprintf(stderr, "chupathingyce-server: %s: error %u\n", what, error);
 }
 
 /* the service's settings: the HALO_* variables set here (start-server.bat's),

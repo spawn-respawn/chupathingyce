@@ -444,17 +444,17 @@ short forge_ai_maximum(
 character's movement on the map's navigation (ai_nav.c): its route, area, pursuit
 or idle spot */
 void forge_ai_move_actor_control(
-	long actor_index);
+	int32_t actor_index);
 /* (actors.c actor_update, before its controls go to its unit) a Forge
 character driving a vehicle the AI has no driving for (a Warthog) steered
 as a player drives */
 void forge_ai_move_actor_output(
-	long actor_index);
+	int32_t actor_index);
 /* (actor_moving.c actor_path_refresh) a Forge character's path search on
 the navigation's copy of the walkable surfaces */
 struct path_state;
 void forge_ai_move_path_structure(
-	long actor_index,
+	int32_t actor_index,
 	struct path_state *state);
 
 /* ---------- prototypes/FORGE_MENU_LINK.INC
@@ -524,7 +524,7 @@ struct forge_menu_view
 	char level[FORGE_NAME_SIZE];
 	/* what the last thing asked came to, and when (system_milliseconds) */
 	char status[160];
-	unsigned long status_time;
+	uint32_t status_time;
 };
 
 void forge_menu_view_get(
@@ -565,7 +565,7 @@ enum
 	_forge_spawn_location_wait,
 };
 short forge_spawn_location(
-	long player_index,
+	int32_t player_index,
 	struct player_starting_location *location);
 
 /* ---------- prototypes/FORGE_AI.INC */
@@ -583,14 +583,14 @@ char const *forge_mission_title(
 in Forge (forge_flyable.inc): its velocity into the level's structure
 this tick taken away */
 void forge_flyable_sweep(
-	long vehicle_index);
+	int32_t vehicle_index);
 /* (following_camera.c) a unit's chase camera distance scale: a flown
 Pelican's or dropship's, else 1 */
 real forge_flyable_camera_scale(
-	long unit_index);
+	int32_t unit_index);
 /* (the same) its hover's lift for the campaign's factor */
 real forge_flyable_lift(
-	long vehicle_index,
+	int32_t vehicle_index,
 	real factor);
 
 /* (the Forge menu, a multiplayer map) a category's packs brought in from
@@ -627,8 +627,8 @@ struct sky_atmospheric_fog;
 /* (scenario.c) the sky a part of the map shows: the layout's in a Forge
 game or a layout played, when it has one (definition_index NONE: none, as
 ever); else definition_index */
-long forge_sky_definition_index(
-	long definition_index);
+int32_t forge_sky_definition_index(
+	int32_t definition_index);
 
 /* (scenario.c) the outdoor fog drawn: the layout's in a Forge game or a
 layout played, when it has one; else fog */
@@ -671,9 +671,9 @@ extern int forge_map_objects_active;
 /* (game_engine.c game_engine_update_item_spawn) whether the session takes
 an item spawn of the map's away, and the item a spawn made */
 boolean forge_map_item_spawn_skipped(
-	long equipment_index);
+	int32_t equipment_index);
 void forge_map_item_spawn_made(
-	long equipment_index,
-	long object_index);
+	int32_t equipment_index,
+	int32_t object_index);
 
 #endif

@@ -10,6 +10,7 @@ Xbox memory window uses. Also the process start-up the Windows build needs.
 #include <windows.h>
 #include <errno.h>
 #include <fcntl.h>
+#include <stdint.h>
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
@@ -38,7 +39,7 @@ void *win32_system_library(const char *name)
 	return (void *)LoadLibraryExW(path, NULL, LOAD_WITH_ALTERED_SEARCH_PATH);
 }
 
-void win32_library_identity(void *module, char *text, unsigned long size)
+void win32_library_identity(void *module, char *text, uint32_t size)
 {
 	typedef const char *(__cdecl *wine_version)(void);
 	wchar_t path[MAX_PATH];
@@ -77,7 +78,7 @@ __declspec(dllexport) int AmdPowerXpressRequestHighPerformance = 1;
 halo.log to the game it reports */
 int crash_reporter_process(void);
 /* xbox_files.c's: the logs folder, before the game knows its data root */
-int platform_logs_folder_early(char *path, unsigned long size);
+int platform_logs_folder_early(char *path, uint32_t size);
 
 /* Windows 11 throttles a process whose windows are minimized or behind
 others: EcoQoS (a slower, more efficient core and clock) and its timer

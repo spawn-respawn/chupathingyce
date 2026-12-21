@@ -123,7 +123,7 @@ void data_packet_verify(
 
 boolean data_packet_encode(
 	struct data_packet_definition *packet_definition,
-	long packet_version,
+	int32_t packet_version,
 	void const *decoded_packet,
 	void *buffer,
 	short *buffer_size,
@@ -261,7 +261,7 @@ static void _data_packet_verify(
 				field_size = field->count * sizeof(short);
 				break;
 			case _data_packet_field_longs:
-				field_size = field->count * sizeof(long);
+				field_size = field->count * sizeof(int32_t);
 				break;
 			case _data_packet_field_int64s:
 				field_size = field->count * sizeof(__int64);
@@ -487,7 +487,7 @@ static void _data_packet_decode(
 			{
 				void *source = data_decode_memory(state, field->count, -4);
 				if (source)
-					csmemcpy(decoded_data, source, field->count * sizeof(long));
+					csmemcpy(decoded_data, source, field->count * sizeof(int32_t));
 				break;
 			}
 			case _data_packet_field_int64s:

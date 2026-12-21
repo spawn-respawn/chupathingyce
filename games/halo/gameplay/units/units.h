@@ -4,6 +4,7 @@ UNITS.H
 
 #ifndef __UNITS_H
 #define __UNITS_H
+#include <stdint.h>
 #pragma once
 
 /* ---------- headers */
@@ -469,7 +470,7 @@ struct unit_animation
 	boolean looking_with_euler_screen;
 	real_rectangle2d aiming_screen_bounds;
 	real_rectangle2d looking_screen_bounds;
-	long external_animation_graph_index;
+	int32_t external_animation_graph_index;
 	struct animation_state external_animation;
 };
 
@@ -486,7 +487,7 @@ struct unit_speech_item
 {
 	short priority;
 	short vocalization_type;
-	long sound_definition_index;
+	int32_t sound_definition_index;
 	short delay_time;
 	short ai_notification_delay;
 	short pause_time;
@@ -502,7 +503,7 @@ struct unit_speech
 	short damage_minor_sounds;
 	short damage_minor_timer;
 	short damage_major_timer;
-	long last_speech_finished_time;
+	int32_t last_speech_finished_time;
 	boolean played;
 	boolean notified_ai;
 	boolean finished;
@@ -511,34 +512,34 @@ struct unit_speech
 	short sound_timer;
 	short ai_delay_timer;
 	short post_delay_timer;
-	long impulse_sound_index;
+	int32_t impulse_sound_index;
 };
 
 struct unit_attacker
 {
-	unsigned long game_time_stamp;
+	uint32_t game_time_stamp;
 	real damage_inflicted;
-	long object_index;
-	long player_index;
+	int32_t object_index;
+	int32_t player_index;
 };
 
 struct _unit_datum
 {
-	long actor_index;
-	long swarm_actor_index;
-	long swarm_next_unit_index;
-	long swarm_prev_unit_index;
-	unsigned long flags;
-	unsigned long control_flags;
+	int32_t actor_index;
+	int32_t swarm_actor_index;
+	int32_t swarm_next_unit_index;
+	int32_t swarm_prev_unit_index;
+	uint32_t flags;
+	uint32_t control_flags;
 	short timer;
 	char shield_sap_timeout;
 	char magic_seat_index;
-	long persistent_control_timer;
-	unsigned long persistent_control_flags;
-	long player_index;
+	int32_t persistent_control_timer;
+	uint32_t persistent_control_flags;
+	int32_t player_index;
 	short last_unit_effect_type;
 	short override_emotion_animation_index;
-	long game_time_at_last_unit_effect;
+	int32_t game_time_at_last_unit_effect;
 	real_vector3d desired_facing_vector;
 	real_vector3d desired_aiming_vector;
 	real_vector3d aiming_vector;
@@ -556,18 +557,18 @@ struct _unit_datum
 	char grenade_throw_state;
 	short grenade_throw_ticks;
 	short grenade_throw_full_power_ticks;
-	long grenade_object_index;
+	int32_t grenade_object_index;
 	struct unit_animation animation;
 	real ambient_illumination;
 	real self_illumination;
 	real mouth_aperture;
-	long last_entrance_attempt;
+	int32_t last_entrance_attempt;
 	short parent_seat_index;
 	short current_weapon_index;
 	short desired_weapon_index;
-	long weapon_object_indices[MAXIMUM_WEAPONS_PER_UNIT];
-	long weapon_last_used_at_game_time[MAXIMUM_WEAPONS_PER_UNIT];
-	long equipment_object_index;
+	int32_t weapon_object_indices[MAXIMUM_WEAPONS_PER_UNIT];
+	int32_t weapon_last_used_at_game_time[MAXIMUM_WEAPONS_PER_UNIT];
+	int32_t equipment_object_index;
 	char current_grenade_index;
 	char desired_grenade_index;
 	char grenade_counts[NUMBER_OF_UNIT_GRENADE_TYPES];
@@ -575,10 +576,10 @@ struct _unit_datum
 	char desired_zoom_level;
 	char gunner_inactive_ticks;
 	byte aiming_change;
-	long driver_object_index;
-	long gunner_object_index;
-	long last_vehicle_index;
-	long game_time_at_last_vehicle_exit;
+	int32_t driver_object_index;
+	int32_t gunner_object_index;
+	int32_t last_vehicle_index;
+	int32_t game_time_at_last_vehicle_exit;
 	short fake_encounter_index;
 	short fake_squad_index;
 	real seat_power[2];
@@ -591,29 +592,29 @@ struct _unit_datum
 	real_vector3d seat_desired_acceleration;
 	real active_camouflage;
 	real active_camouflage_super_amount;
-	long dialogue_index;
+	int32_t dialogue_index;
 	struct unit_speech speech;
 	short last_damage_category;
 	short delayed_damage_timer;
 	real delayed_damage_peak;
-	long delayed_damage_attacker_object_index;
-	long flaming_death_attacker_object_index;
+	int32_t delayed_damage_attacker_object_index;
+	int32_t flaming_death_attacker_object_index;
 	real run_blindly_angle;
 	real run_blindly_angle_delta;
-	long time_of_death;
+	int32_t time_of_death;
 	short feign_death_timer;
 	short cause_for_camo_regrowth;
 	real body_stun;
 	short body_stun_ticks;
 	short killing_spree_count;
-	long killing_spree_last_time;
+	int32_t killing_spree_last_time;
 	struct unit_attacker attackers[MAXIMUM_ATTACKERS_PER_UNIT];
 	short user_animation_indices[NUMBER_OF_UNIT_USER_ANIMATIONS];
 };
 
 struct unit_datum
 {
-	long definition_index;
+	int32_t definition_index;
 	struct _object_datum object;
 	struct _unit_datum unit;
 };
@@ -623,19 +624,19 @@ struct unit_datum
 struct unit_control_data;
 
 void unit_control(
-	long unit_index,
+	int32_t unit_index,
 	struct unit_control_data const *control_data);
 boolean unit_unsuspecting(
-	long unit_index,
+	int32_t unit_index,
 	real_point3d const *point);
 void units_initialize(
 	void);
-long units_debug_get_next_unit(
-	long unit_index);
-long units_debug_get_closest_unit(
-	long unit_index);
+int32_t units_debug_get_next_unit(
+	int32_t unit_index);
+int32_t units_debug_get_closest_unit(
+	int32_t unit_index);
 void unit_debug_ninja_rope(
-	long unit_index);
+	int32_t unit_index);
 void units_initialize_for_new_map(
 	void);
 void units_dispose_from_old_map(
@@ -643,85 +644,85 @@ void units_dispose_from_old_map(
 void units_dispose(
 	void);
 void unit_kill(
-	long unit_index);
+	int32_t unit_index);
 void unit_kill_silent(
-	long unit_index);
+	int32_t unit_index);
 void unit_kill_no_statistics(
-	long unit_index);
+	int32_t unit_index);
 void unit_delete(
-	long unit_index);
+	int32_t unit_index);
 void unit_handle_region_destroyed(
-	long object_index,
+	int32_t object_index,
 	short region_index,
-	unsigned long damage_flags);
+	uint32_t damage_flags);
 void unit_exit_seat_end(
-	long unit_index);
+	int32_t unit_index);
 void units_update(void);
 void unit_export_function_values(
-	long object_index);
+	int32_t object_index);
 
 short unit_get_zoom_level(
-	long unit_index);
+	int32_t unit_index);
 real unit_get_drawn_camouflage(
-	long unit_index,
+	int32_t unit_index,
 	real *super_amount);
 real unit_get_zoom_magnification(
-	long unit_index,
+	int32_t unit_index,
 	short zoom_level);
 short unit_test_spawning(
-	long unit_index);
+	int32_t unit_index);
 void unit_persistent_control(
-	long unit_index,
-	long control_ticks,
-	unsigned long persistent_control_flags);
+	int32_t unit_index,
+	int32_t control_ticks,
+	uint32_t persistent_control_flags);
 boolean unit_get_seat_entrance_point(
-	long unit_index,
-	long parent_unit_index,
+	int32_t unit_index,
+	int32_t parent_unit_index,
 	short seat_index,
 	real_point3d *entrance_point,
 	real_point3d *seat_point,
 	real_point3d *hint_point);
 boolean unit_get_melee_range_and_ticks(
-	long unit_index,
+	int32_t unit_index,
 	boolean secondary,
 	short *melee_tick,
 	real *attack_time,
 	short *frame_count,
 	real *damage_time);
 boolean unit_can_see_point(
-	long unit_index,
+	int32_t unit_index,
 	real_point3d const *point,
 	real field_of_view);
 boolean unit_has_animation_to_enter_seat(
-	long unit_index,
-	long target_unit_index,
+	int32_t unit_index,
+	int32_t target_unit_index,
 	short seat_index);
 void unit_impulse(
-	long unit_index,
-	long impulse_index,
+	int32_t unit_index,
+	int32_t impulse_index,
 	real_vector3d const *impulse,
 	real magnitude);
 boolean unit_set_user_animation(
-	long unit_index,
-	long animation_index,
+	int32_t unit_index,
+	int32_t animation_index,
 	short index);
 boolean unit_has_weapon_with_flag(
-	long unit_index,
-	long flag_index);
-long unit_scripting_unit_riders(
-	long unit_index);
+	int32_t unit_index,
+	int32_t flag_index);
+int32_t unit_scripting_unit_riders(
+	int32_t unit_index);
 boolean unit_scripting_vehicle_test_seat_list(
-	long vehicle_index,
+	int32_t vehicle_index,
 	char const *seat_name,
-	long object_list_index);
+	int32_t object_list_index);
 void unit_scripting_set_seat(
-	long unit_index,
+	int32_t unit_index,
 	char const *seat_label);
 void unit_handle_deleted_object(
-	long object_index,
-	long deleted_object_index);
+	int32_t object_index,
+	int32_t deleted_object_index);
 
-boolean unit_update(long unit_index);
+boolean unit_update(int32_t unit_index);
 
 void unit_euler_aiming_update(
 	real_matrix4x3 const *orientation,
@@ -732,122 +733,122 @@ void unit_euler_aiming_update(
 	real angular_velocity_limit,
 	real angular_acceleration_limit);
 
-void unit_unzoom(long unit_index);
+void unit_unzoom(int32_t unit_index);
 
 void unit_destroy(
-	long unit_index);
-void unit_died(long unit_index, boolean feigned);
-void unit_get_head_position(long unit_index, union real_point3d *head_position);
+	int32_t unit_index);
+void unit_died(int32_t unit_index, boolean feigned);
+void unit_get_head_position(int32_t unit_index, union real_point3d *head_position);
 char const *unit_get_speech_priority_name(
 	short priority);
 char const *unit_describe_speech(
-	long unit_index,
+	int32_t unit_index,
 	boolean abbreviated,
-	long buffer_size,
+	int32_t buffer_size,
 	char *buffer);
-void unit_get_camera_position(long unit_index, real_point3d *camera_position);
+void unit_get_camera_position(int32_t unit_index, real_point3d *camera_position);
 void unit_estimate_position(
-	long unit_index,
+	int32_t unit_index,
 	short estimate_mode, 
 	real_point3d const *body_position,
 	real_vector3d *desired_facing,
 	real_vector3d *desired_gun_offset,
 	real_point3d *estimated_position);
 void unit_get_center_of_mass(
-	long unit_index,
+	int32_t unit_index,
 	real_point3d *center_of_mass);
 boolean unit_test_animation_impulse(
-	long unit_index,
+	int32_t unit_index,
 	short animation_impulse);
 boolean unit_start_animation_impulse(
-	long unit_index,
+	int32_t unit_index,
 	short animation_impulse,
 	real_vector2d *alignment_vector);
-long unit_get_aiming_unit_index(long unit_index);
+int32_t unit_get_aiming_unit_index(int32_t unit_index);
 void unit_get_aiming_vector(
-	long unit_index,
+	int32_t unit_index,
 	real_vector3d *aiming_vector);
 void unit_get_looking_vector(
-	long unit_index,
+	int32_t unit_index,
 	real_vector3d *looking_vector);
 void unit_get_facing_vector(
-	long unit_index,
+	int32_t unit_index,
 	real_vector3d *facing_vector);
 boolean unit_controllable(
-	long unit_index);
+	int32_t unit_index);
 void unit_set_controllable(
-	long unit_index,
+	int32_t unit_index,
 	boolean controllable);
-long unit_scripting_unit_driver(
-	long unit_index);
-long unit_scripting_unit_gunner(
-	long unit_index);
+int32_t unit_scripting_unit_driver(
+	int32_t unit_index);
+int32_t unit_scripting_unit_gunner(
+	int32_t unit_index);
 void unit_detach_from_parent(
-	long unit_index);
+	int32_t unit_index);
 boolean unit_scripting_vehicle_test_seat(
-	long vehicle_index,
+	int32_t vehicle_index,
 	char const *seat_name,
-	long unit_index);
-long unit_get_current_equipment(
-	long unit_index);
+	int32_t unit_index);
+int32_t unit_get_current_equipment(
+	int32_t unit_index);
 void unit_delete_current_equipment(
-	long unit_index);
+	int32_t unit_index);
 void unit_delete_all_weapons(
-	long unit_index);
+	int32_t unit_index);
 boolean unit_add_equipment_to_inventory(
-	long unit_index,
-	long equipment_index,
+	int32_t unit_index,
+	int32_t equipment_index,
 	short replace);
 /* port: the melee damage of a unit with no weapon (units.c) */
-long unit_unarmed_melee_damage(
-	long unit_index);
+int32_t unit_unarmed_melee_damage(
+	int32_t unit_index);
 /* port: an unarmed player's melee's third person swing (units.c) */
 void unit_animation_start_unarmed_melee(
-	long unit_index);
+	int32_t unit_index);
 boolean unit_add_weapon_to_inventory(
-	long unit_index,
-	long weapon_index,
-	long is_starting_weapon);
+	int32_t unit_index,
+	int32_t weapon_index,
+	int32_t is_starting_weapon);
 boolean unit_add_grenade_to_inventory(
-	long unit_index,
-	long equipment_index);
+	int32_t unit_index,
+	int32_t equipment_index);
 short unit_get_weapon_count(
-	long unit_index);
+	int32_t unit_index);
 boolean unit_get_current_flashlight_state(
-	long unit_index);
+	int32_t unit_index);
 void unit_abort_animation(
-	long unit_index);
+	int32_t unit_index);
 void unit_open(
-	long unit_index);
+	int32_t unit_index);
 void unit_close(
-	long unit_index);
+	int32_t unit_index);
 void scripting_set_magic_base_seat(
 	char const *seat_name);
 void unit_start_running_blindly(
-	long unit_index);
+	int32_t unit_index);
 void unit_stop_running_blindly(
-	long unit_index);
+	int32_t unit_index);
 void unit_set_emotion(
-	long unit_index,
+	int32_t unit_index,
 	word emotion_index);
 boolean unit_is_playing_custom_animation(
-	long unit_index);
+	int32_t unit_index);
 boolean unit_flying_through_air(
-	long unit_index);
+	int32_t unit_index);
 /* port: a unit that feigned death gets back up (units.c) */
 void unit_port_resurrect(
-	long unit_index);
+	int32_t unit_index);
 /* port: whether the unit plays a flinch or death animation of the type,
 switched to the host's if it has only just begun
 (port/linux/game/network_objects.c) */
 boolean unit_port_correct_damage_animation(
-	long unit_index,
+	int32_t unit_index,
 	short type,
 	short animation_index);
 /* port: network co-op (port/linux/game/network_coop.c) */
 void unit_port_play_user_animation(
-	long unit_index,
-	long animation_graph_index,
+	int32_t unit_index,
+	int32_t animation_graph_index,
 	short animation_index,
 	boolean interpolate,
 	short frame_index);
@@ -855,21 +856,21 @@ void unit_port_play_user_animation(
 (port/linux/game/opensauce_transforms.c): the unit readies its desired
 weapon at once, and goes back to standing idle */
 void unit_port_ready_desired_weapon(
-	long unit_index);
+	int32_t unit_index);
 void unit_port_animation_set_idle(
-	long unit_index);
+	int32_t unit_index);
 void unit_stop_custom_animation(
-	long unit_index);
+	int32_t unit_index);
 boolean unit_melee_attack_begin(
-	long unit_index,
+	int32_t unit_index,
 	boolean continuous,
 	real_vector2d const *alignment_vector);
 boolean unit_leap_begin(
-	long unit_index,
+	int32_t unit_index,
 	real_vector2d const *alignment_vector);
 void unit_impact_melee_damage(
-	long unit_index,
-	long target_object_index,
+	int32_t unit_index,
+	int32_t target_object_index,
 	short node_index,
 	short region_index,
 	short material_index,
@@ -879,255 +880,255 @@ void unit_impact_melee_damage(
 void scripting_magic_melee_attack(
 	void);
 boolean unit_try_and_exit_seat(
-	long unit_index);
+	int32_t unit_index);
 short vehicle_scripting_unload(
-	long vehicle_index,
+	int32_t vehicle_index,
 	char const *seat_name);
 void unit_scripting_exit_vehicle(
-	long unit_index);
+	int32_t unit_index);
 void unit_adjust_projectile_ray(
-	long unit_index,
+	int32_t unit_index,
 	real_point3d *origin,
 	real_vector3d *direction,
 	real *velocity,
 	boolean adjust_origin,
 	boolean use_aiming_vector);
 void unit_render_debug(
-	long object_index);
-boolean unit_clip_to_aiming_bounds(long unit_index, real_vector3d *vector, boolean use_aiming_screen);
-long unit_inventory_get_weapon(long unit_index, short index);
+	int32_t object_index);
+boolean unit_clip_to_aiming_bounds(int32_t unit_index, real_vector3d *vector, boolean use_aiming_screen);
+int32_t unit_inventory_get_weapon(int32_t unit_index, short index);
 short unit_inventory_next_weapon(
-	long unit_index,
+	int32_t unit_index,
 	short current_index,
 	short delta);
-short unit_inventory_next_grenade(long unit_index, short current_index, short delta);
+short unit_inventory_next_grenade(int32_t unit_index, short current_index, short delta);
 short unit_inventory_get_must_be_readied_weapon(
-	long unit_index);
+	int32_t unit_index);
 boolean unit_has_weapon_definition_index(
-	long unit_index,
-	long weapon_definition_index);
+	int32_t unit_index,
+	int32_t weapon_definition_index);
 short unit_get_grenade_count(
-	long unit_index,
+	int32_t unit_index,
 	short grenade_type);
 short unit_get_current_grenade_type(
-	long unit_index);
+	int32_t unit_index);
 short unit_add_grenade_type_to_inventory(
-	long unit_index,
+	int32_t unit_index,
 	short grenade_type,
 	short grenade_count);
 boolean unit_start_user_animation(
-	long unit_index,
-	long animation_graph_index,
+	int32_t unit_index,
+	int32_t animation_graph_index,
 	char const *animation_name,
 	boolean interpolate);
 short unit_get_custom_animation_time(
-	long unit_index);
+	int32_t unit_index);
 boolean unit_approve_weapon_pickup(
-	long unit_index,
-	long weapon_index);
+	int32_t unit_index,
+	int32_t weapon_index);
 boolean unit_set_seat(
-	long unit_index,
+	int32_t unit_index,
 	char const *seat_label);
 
 
 boolean unit_can_use_weapon(
-	long unit_index,
-	long weapon_index);
+	int32_t unit_index,
+	int32_t weapon_index);
 boolean unit_approve_weapon_swap(
-	long unit_index,
-	long weapon_index);
+	int32_t unit_index,
+	int32_t weapon_index);
 boolean unit_solo_player_integrated_night_vision_is_active(
 	void);
 boolean unit_new(
-	long object_index);
+	int32_t object_index);
 short unit_get_animation_frames_remaining(
-	long unit_index,
+	int32_t unit_index,
 	short *animation_state);
 boolean unit_overcharged(
-	long unit_index);
+	int32_t unit_index);
 /* port: (Halo 2's boarding: units.c) */
-short unit_seat_boarding_target(long vehicle_index, short seat_index);
-boolean unit_seat_boarding_beats(long vehicle_index, short seat_index);
-short unit_seat_boarding_seat(long vehicle_index, short seat_index);
-long unit_seat_occupant(long vehicle_index, short seat_index);
-boolean unit_enter_seat_ignoring_enemies(long unit_index, long target_unit_index, short seat_index);
-boolean unit_boarding_allowed(long unit_index, long occupant_index);
+short unit_seat_boarding_target(int32_t vehicle_index, short seat_index);
+boolean unit_seat_boarding_beats(int32_t vehicle_index, short seat_index);
+short unit_seat_boarding_seat(int32_t vehicle_index, short seat_index);
+int32_t unit_seat_occupant(int32_t vehicle_index, short seat_index);
+boolean unit_enter_seat_ignoring_enemies(int32_t unit_index, int32_t target_unit_index, short seat_index);
+boolean unit_boarding_allowed(int32_t unit_index, int32_t occupant_index);
 void units_boarding_update(void);
-void unit_boarding_face_vehicle(long unit_index, long vehicle_index);
+void unit_boarding_face_vehicle(int32_t unit_index, int32_t vehicle_index);
 
 short unit_find_nearby_seat(
-	long unit_index,
-	long target_unit_index,
+	int32_t unit_index,
+	int32_t target_unit_index,
 	short *seat_index);
 short vehicle_scripting_find_available_seats(
-	long vehicle_index,
+	int32_t vehicle_index,
 	char const *seat_substring_name,
 	short seat_desire_type,
 	short *seat_indices,
 	short maximum_seat_count);
 short vehicle_scripting_load_magic(
-	long vehicle_index,
+	int32_t vehicle_index,
 	char const *seat_name,
-	long object_list_index);
+	int32_t object_list_index);
 boolean unit_can_enter_seat(
-	long unit_index,
-	long target_unit_index,
+	int32_t unit_index,
+	int32_t target_unit_index,
 	short seat_index,
-	long *occupant_unit_index);
+	int32_t *occupant_unit_index);
 boolean unit_enter_seat(
-	long unit_index,
-	long target_unit_index,
+	int32_t unit_index,
+	int32_t target_unit_index,
 	short seat_index);
 boolean unit_has_weapon(
-	long unit_index,
-	long weapon_index);
+	int32_t unit_index,
+	int32_t weapon_index);
 void unit_drop_current_equipment(
-	long unit_index);
+	int32_t unit_index);
 void unit_set_mouth_aperture(
-	long unit_index,
+	int32_t unit_index,
 	real mouth_aperture);
 
 void unit_set_possessed(
-	long unit_index,
+	int32_t unit_index,
 	boolean possessed);
 void unit_set_enterable_by_player(
-	long unit_index,
+	int32_t unit_index,
 	boolean enterable_by_player);
 void unit_aim_without_turning(
-	long unit_index,
+	int32_t unit_index,
 	boolean aim_without_turning);
-void unit_set_actively_controlled(long unit_index, boolean actively_controlled);
+void unit_set_actively_controlled(int32_t unit_index, boolean actively_controlled);
 void unit_scripting_can_blink(
-	long unit_index,
+	int32_t unit_index,
 	boolean can_blink);
 void unit_scripting_doesnt_drop_items(
-	long object_list_index);
+	int32_t object_list_index);
 void unit_set_desired_flashlight_state(
-	long unit_index,
+	int32_t unit_index,
 	boolean desired_state);
 void units_set_desired_flashlight_state(
-	long object_list_index,
+	int32_t object_list_index,
 	boolean desired_state);
 boolean unit_driven_by_ai(
-	long unit_index);
+	int32_t unit_index);
 boolean unit_gunned_by_ai(
-	long unit_index);
+	int32_t unit_index);
 boolean unit_seat_filled(
-	long unit_index,
+	int32_t unit_index,
 	short seat_index);
 boolean unit_seat_is_driver(
-	long unit_index,
+	int32_t unit_index,
 	short seat_index);
 boolean unit_seat_is_gunner(
-	long unit_index,
+	int32_t unit_index,
 	short seat_index);
 boolean unit_seat_allow_noncombatants(
-	long unit_index,
+	int32_t unit_index,
 	short seat_index);
-boolean unit_is_busy(long object_index);
-void unit_scripting_set_emotion_animation(long unit_index, char const *animation_name);
+boolean unit_is_busy(int32_t object_index);
+void unit_scripting_set_emotion_animation(int32_t unit_index, char const *animation_name);
 void unit_scripting_suspended(
-	long unit_index,
+	int32_t unit_index,
 	boolean suspended);
 boolean any_unit_is_dangerous(
 	void);
 boolean unit_custom_animation_at_frame(
-	long unit_index,
-	long animation_graph_index,
+	int32_t unit_index,
+	int32_t animation_graph_index,
 	char const *animation_name,
 	boolean interpolate,
 	short frame_index);
 
-boolean unit_drop_current_weapon(long unit_index, boolean immediate);
-boolean unit_drop_selected_weapon(long unit_index);
+boolean unit_drop_current_weapon(int32_t unit_index, boolean immediate);
+boolean unit_drop_selected_weapon(int32_t unit_index);
 /* port: one weapon out of the unit's hands or inventory, whatever it holds
 (a game type's objective taken back: game_engine_bomb.c) */
-boolean unit_drop_weapon(long unit_index, long weapon_index);
-boolean unit_release_item(long item_index);
+boolean unit_drop_weapon(int32_t unit_index, int32_t weapon_index);
+boolean unit_release_item(int32_t item_index);
 
-boolean unit_throw_grenade_begin(long unit_index, real_vector2d const *alignment_vector);
+boolean unit_throw_grenade_begin(int32_t unit_index, real_vector2d const *alignment_vector);
 
 void unit_damage_aftermath(
-	long unit_index,
+	int32_t unit_index,
 	struct damage_data *damage_data,
-	unsigned long damage_flags,
+	uint32_t damage_flags,
 	real shield_damage,
 	real body_damage,
 	real body_damage_multiplier,
 	short body_part);
 
 void unit_place(
-	long unit_index,
+	int32_t unit_index,
 	struct scenario_unit_datum const *scenario_unit);
 void unit_scripting_enter_vehicle(
-	long unit_index,
-	long vehicle_index,
+	int32_t unit_index,
+	int32_t vehicle_index,
 	char const *seat_name);
 void unit_preprocess_node_orientations(
-	long unit_index,
+	int32_t unit_index,
 	struct real_orientation *node_orientations);
 /* port: the animations a unit (or vehicle) applies to its orientations */
 struct animation;
 struct animation_graph;
 short unit_animation_model_node_count(
-	long unit_index);
+	int32_t unit_index);
 struct animation *unit_animation_get_fitting(
 	struct animation_graph *animation_graph,
 	short animation_index,
 	short model_node_count);
 void unit_postprocess_node_matrices(
-	long object_index,
+	int32_t object_index,
 	struct real_matrix4x3 *node_matrices);
 
 
 /* ---------- prototypes/UNIT_DIALOGUE.C */
 
 short unit_test_speech(
-	long unit_index,
+	int32_t unit_index,
 	short priority,
 	boolean allow_recursive_lookup,
 	boolean allow_queue,
-	long *unit_last_speech_time,
+	int32_t *unit_last_speech_time,
 	short *vocalization_type_reference,
-	long *sound_definition_index_reference);
+	int32_t *sound_definition_index_reference);
 void unit_speak(
-	long unit_index,
+	int32_t unit_index,
 	short play_type,
 	struct unit_speech_item const *speech_item);
 short unit_get_speech_priority_by_name(
 	char const *name);
 void unit_notify_impulse_sound(
-	long unit_index,
-	long sound_definition_index,
-	long impulse_sound_index);
+	int32_t unit_index,
+	int32_t sound_definition_index,
+	int32_t impulse_sound_index);
 boolean unit_is_speaking(
-	long unit_index);
+	int32_t unit_index);
 boolean unit_make_damage_sound(
-	long unit_index,
+	int32_t unit_index,
 	struct damage_data *damage_data,
 	boolean died,
 	boolean died_instantly,
 	real body_damage,
 	real shield_damage);
 boolean unit_scream(
-	long unit_index,
+	int32_t unit_index,
 	short scream_type);
 void unit_animation_start_action(
-	long unit_index,
+	int32_t unit_index,
 	short action);
 void unit_handle_weapon_state_change(
-	long object_index,
+	int32_t object_index,
 	short new_state);
 void unit_cause_player_melee_damage(
-	long unit_index);
+	int32_t unit_index);
 void unit_cause_player_melee_damage_lunge(
-	long unit_index,
+	int32_t unit_index,
 	boolean lunge);
 short unit_update_animation(
-	long unit_index,
+	int32_t unit_index,
 	struct unit_animation_update_data *data);
 void unit_dialogue_update(
-	long unit_index);
+	int32_t unit_index);
 
 
 /* ---------- globals */

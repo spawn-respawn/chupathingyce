@@ -56,8 +56,8 @@ boolean stubbs_mode_active(
 #endif
 }
 
-unsigned long stubbs_mode_tag_cache_base(
-	unsigned long halo_base)
+uint32_t stubbs_mode_tag_cache_base(
+	uint32_t halo_base)
 {
 	return stubbs_mode_active() ? STUBBS_XBOX_TAG_CACHE_BASE : halo_base;
 }
@@ -99,9 +99,9 @@ enum
 
 static struct
 {
-	unsigned long halo_offset;
-	unsigned long stubbs_offset;
-	unsigned long size;
+	uint32_t halo_offset;
+	uint32_t stubbs_offset;
+	uint32_t size;
 } const stubbs_unit_fields[] =
 {
 	/* flags; Stubbs has 32 bytes of its own after them (a string: Sigmmma's
@@ -152,8 +152,8 @@ enum
 layout has it: a weap reference, or none */
 static boolean stubbs_actor_variant_convert(unsigned char *definition)
 {
-	unsigned long group;
-	long index;
+	uint32_t group;
+	int32_t index;
 
 	memcpy(&group, definition + STUBBS_ACTOR_VARIANT_WEAPON_OFFSET, 4);
 	memcpy(&index, definition + STUBBS_ACTOR_VARIANT_WEAPON_OFFSET + 0x0C, 4);
@@ -168,7 +168,7 @@ static boolean stubbs_actor_variant_convert(unsigned char *definition)
 
 /* the tags being converted (stubbs_mode_convert_tags) */
 static unsigned char *stubbs_tags_base;
-static unsigned long stubbs_tags_size;
+static uint32_t stubbs_tags_size;
 
 /* the tag header and the tag index (offsets into the tags, end past the
 last byte), which no tag's data may overlap: a map that has a tag there
@@ -177,13 +177,13 @@ enum
 {
 	STUBBS_TAG_HEADER_SIZE = 0x24,
 };
-static unsigned long stubbs_tags_index_start;
-static unsigned long stubbs_tags_index_end;
+static uint32_t stubbs_tags_index_start;
+static uint32_t stubbs_tags_index_end;
 
-static unsigned char *stubbs_tags_at(unsigned char *base, unsigned long size, unsigned long address,
-	unsigned long length)
+static unsigned char *stubbs_tags_at(unsigned char *base, uint32_t size, uint32_t address,
+	uint32_t length)
 {
-	unsigned long offset = address - STUBBS_XBOX_TAG_CACHE_BASE;
+	uint32_t offset = address - STUBBS_XBOX_TAG_CACHE_BASE;
 
 	if (address < STUBBS_XBOX_TAG_CACHE_BASE || offset > size || length > size - offset)
 		return NULL;
@@ -191,18 +191,18 @@ static unsigned char *stubbs_tags_at(unsigned char *base, unsigned long size, un
 }
 
 /* the tag index's count elements, at instances */
-static unsigned char *stubbs_index(unsigned char *base, unsigned long size, unsigned long instances,
-	unsigned long count)
+static unsigned char *stubbs_index(unsigned char *base, uint32_t size, uint32_t instances,
+	uint32_t count)
 {
 	return stubbs_tags_at(base, size, instances, count * 0x20);
 }
 
 /* a tag's data: in the tags, and clear of their header and index */
-static unsigned char *stubbs_host(unsigned char *base, unsigned long size, unsigned long address,
-	unsigned long length)
+static unsigned char *stubbs_host(unsigned char *base, uint32_t size, uint32_t address,
+	uint32_t length)
 {
 	unsigned char *host = stubbs_tags_at(base, size, address, length);
-	unsigned long offset = address - STUBBS_XBOX_TAG_CACHE_BASE;
+	uint32_t offset = address - STUBBS_XBOX_TAG_CACHE_BASE;
 
 	if (!host || offset < STUBBS_TAG_HEADER_SIZE ||
 		(offset < stubbs_tags_index_end && offset + length > stubbs_tags_index_start))
@@ -229,9 +229,9 @@ typedef char stubbs_unit_melee_damage_offset_assert[
 
 static void stubbs_unit_melee_convert(unsigned char *definition, unsigned char const *stubbs)
 {
-	unsigned long count, address;
+	uint32_t count, address;
 	unsigned char *element;
-	unsigned long group;
+	uint32_t group;
 
 	memcpy(&count, stubbs + STUBBS_UNIT_MELEE_BLOCK_OFFSET, 4);
 	memcpy(&address, stubbs + STUBBS_UNIT_MELEE_BLOCK_OFFSET + 4, 4);
@@ -266,7 +266,7 @@ enum
 
 static void stubbs_unit_seats_convert(unsigned char *definition, unsigned char const *stubbs)
 {
-	unsigned long count, address, index;
+	uint32_t count, address, index;
 	unsigned char *seats;
 
 	memcpy(&count, stubbs + STUBBS_UNIT_SEATS_BLOCK_OFFSET, 4);
@@ -280,7 +280,7 @@ static void stubbs_unit_seats_convert(unsigned char *definition, unsigned char c
 	{
 		unsigned char *seat = seats + index * STUBBS_UNIT_SEAT_ELEMENT_SIZE;
 		unsigned short type, flags;
-		unsigned long halo_flags;
+		uint32_t halo_flags;
 
 		memcpy(&type, seat, 2);
 		memcpy(&flags, seat + 2, 2);
@@ -290,11 +290,11 @@ static void stubbs_unit_seats_convert(unsigned char *definition, unsigned char c
 		memcpy(seat, &halo_flags, 4);
 	}
 	memcpy(definition + HALO_UNIT_SEATS_BLOCK_OFFSET, stubbs + STUBBS_UNIT_SEATS_BLOCK_OFFSET, 12);
-	stubbs_mode_log("unit seats: %lu kept (%s%s)", count, (char const *)seats + 4,
+	stubbs_mode_log("unit seats: %u kept (%s%s)", count, (char const *)seats + 4,
 		count > 1 ? ", ..." : "");
 }
 
-static void stubbs_unit_convert(unsigned char *definition, unsigned long halo_part_size)
+static void stubbs_unit_convert(unsigned char *definition, uint32_t halo_part_size)
 {
 	static unsigned char stubbs[STUBBS_UNIT_SIZE + 0x400];
 	size_t index;
@@ -352,8 +352,8 @@ enum
 };
 
 static void *stubbs_animation_data;
-static unsigned long stubbs_animation_data_bytes;
-static boolean (*stubbs_file_read)(long offset, long size, void *buffer);
+static uint32_t stubbs_animation_data_bytes;
+static boolean (*stubbs_file_read)(int32_t offset, int32_t size, void *buffer);
 
 /* An animation can share another one's frame data (the same frames under
 two names, or in another graph): Halo's unused translation words (Halo's
@@ -370,8 +370,8 @@ enum
 	MAXIMUM_SHARED_ANIMATION_DEPTH = 4,
 };
 
-static unsigned long stubbs_tags_instances;
-static unsigned long stubbs_tags_count;
+static uint32_t stubbs_tags_instances;
+static uint32_t stubbs_tags_count;
 
 static boolean stubbs_animation_shares_data(unsigned char *animation)
 {
@@ -388,7 +388,7 @@ static unsigned char *stubbs_animation_data_owner(unsigned char *animation)
 
 	for (depth = 0; depth < MAXIMUM_SHARED_ANIMATION_DEPTH && stubbs_animation_shares_data(animation); depth++)
 	{
-		unsigned long handle, group, address, animation_count, animations_address;
+		uint32_t handle, group, address, animation_count, animations_address;
 		short index;
 		unsigned char *instance, *graph, *animations;
 
@@ -404,7 +404,7 @@ static unsigned char *stubbs_animation_data_owner(unsigned char *animation)
 			return NULL;
 		memcpy(&animation_count, graph + ANIMATION_GRAPH_ANIMATIONS_OFFSET, 4);
 		memcpy(&animations_address, graph + ANIMATION_GRAPH_ANIMATIONS_OFFSET + 4, 4);
-		if ((unsigned long)index >= animation_count || animation_count > 0x1000 ||
+		if ((uint32_t)index >= animation_count || animation_count > 0x1000 ||
 			!(animations = stubbs_host(stubbs_tags_base, stubbs_tags_size, animations_address,
 				animation_count * HALO_ANIMATION_SIZE)))
 		{
@@ -415,24 +415,24 @@ static unsigned char *stubbs_animation_data_owner(unsigned char *animation)
 	return stubbs_animation_shares_data(animation) ? NULL : animation;
 }
 
-static unsigned long stubbs_animation_data_size(unsigned char *animation)
+static uint32_t stubbs_animation_data_size(unsigned char *animation)
 {
-	long data_size, address;
+	int32_t data_size, address;
 
 	memcpy(&data_size, animation + HALO_ANIMATION_DATA_OFFSET + TAG_DATA_SIZE_OFFSET, 4);
 	memcpy(&address, animation + HALO_ANIMATION_DATA_OFFSET + TAG_DATA_ADDRESS_OFFSET, 4);
-	return data_size > 0 && !address && !stubbs_animation_shares_data(animation) ? (unsigned long)data_size : 0;
+	return data_size > 0 && !address && !stubbs_animation_shares_data(animation) ? (uint32_t)data_size : 0;
 }
 
 /* a sharing animation reads its owner's data (after the owners' are read);
 one whose owner the tags don't have, or whose owner's data wasn't read,
 plays no data, as the Xbox's game does (its size made 0: data with a size
 and no address would refuse the map, tag_validate.c) */
-static unsigned long stubbs_animation_data_share(unsigned char *animation, unsigned char *into)
+static uint32_t stubbs_animation_data_share(unsigned char *animation, unsigned char *into)
 {
 	unsigned char *owner;
-	long data_size, owner_size = 0;
-	unsigned long address = 0;
+	int32_t data_size, owner_size = 0;
+	uint32_t address = 0;
 
 	(void)into;
 	memcpy(&data_size, animation + HALO_ANIMATION_DATA_OFFSET + TAG_DATA_SIZE_OFFSET, 4);
@@ -445,7 +445,7 @@ static unsigned long stubbs_animation_data_share(unsigned char *animation, unsig
 	}
 	if (!address || owner_size < data_size)
 	{
-		long none = 0;
+		int32_t none = 0;
 
 		memcpy(animation + HALO_ANIMATION_DATA_OFFSET + TAG_DATA_SIZE_OFFSET, &none, 4);
 		memcpy(animation + HALO_ANIMATION_DATA_OFFSET + TAG_DATA_ADDRESS_OFFSET, &none, 4);
@@ -458,9 +458,9 @@ static unsigned long stubbs_animation_data_share(unsigned char *animation, unsig
 /* a sharing animation still with a size and no data, its size made 0 as
 stubbs_animation_data_share does: 1 if it was. (Tags that overlap each
 other can have a later rewrite land on an animation already shared) */
-static unsigned long stubbs_animation_data_unshared_clear(unsigned char *animation, unsigned char *into)
+static uint32_t stubbs_animation_data_unshared_clear(unsigned char *animation, unsigned char *into)
 {
-	long data_size, address, none = 0;
+	int32_t data_size, address, none = 0;
 
 	(void)into;
 	memcpy(&data_size, animation + HALO_ANIMATION_DATA_OFFSET + TAG_DATA_SIZE_OFFSET, 4);
@@ -471,24 +471,24 @@ static unsigned long stubbs_animation_data_unshared_clear(unsigned char *animati
 	return 1;
 }
 
-static unsigned long stubbs_animation_data_read(unsigned char *animation, unsigned char *into)
+static uint32_t stubbs_animation_data_read(unsigned char *animation, unsigned char *into)
 {
-	unsigned long data_size = stubbs_animation_data_size(animation);
-	long file_offset;
-	unsigned long address;
+	uint32_t data_size = stubbs_animation_data_size(animation);
+	int32_t file_offset;
+	uint32_t address;
 
 	if (!data_size)
 		return 0;
 	memcpy(&file_offset, animation + HALO_ANIMATION_DATA_OFFSET + TAG_DATA_FILE_OFFSET_OFFSET, 4);
-	if (!stubbs_file_read || !stubbs_file_read(file_offset, (long)data_size, into))
+	if (!stubbs_file_read || !stubbs_file_read(file_offset, (int32_t)data_size, into))
 		return 0;
-	address = (unsigned long)(__UINTPTR_TYPE__)xbox_address(into);
+	address = (uint32_t)(__UINTPTR_TYPE__)xbox_address(into);
 	memcpy(animation + HALO_ANIMATION_DATA_OFFSET + TAG_DATA_ADDRESS_OFFSET, &address, 4);
 	return (data_size + 15) & ~15UL;
 }
 
-static void stubbs_weapon_class_animations_order(unsigned char *base, unsigned long size, unsigned char *block,
-	unsigned char *sets, unsigned long set_count);
+static void stubbs_weapon_class_animations_order(unsigned char *base, uint32_t size, unsigned char *block,
+	unsigned char *sets, uint32_t set_count);
 
 /* an animation graph's sounds: Stubbs's may name an effect instead of a
 sound (390 in the twelve levels: footsteps' dust, the zombies' gore), which
@@ -505,15 +505,15 @@ enum
 typedef char stubbs_animation_sound_references_offset_assert[
 	offsetof(struct animation_graph, sound_references) == ANIMATION_GRAPH_SOUND_REFERENCES_OFFSET ? 1 : -1];
 
-static boolean stubbs_tag_is(unsigned char *base, unsigned long size, long handle, unsigned long group)
+static boolean stubbs_tag_is(unsigned char *base, uint32_t size, int32_t handle, uint32_t group)
 {
 	unsigned char *instance;
-	unsigned long instance_group;
-	long instance_handle;
+	uint32_t instance_group;
+	int32_t instance_handle;
 
-	if (handle == NONE || (unsigned long)(handle & 0xFFFF) >= stubbs_tags_count)
+	if (handle == NONE || (uint32_t)(handle & 0xFFFF) >= stubbs_tags_count)
 		return FALSE;
-	instance = stubbs_tags_at(base, size, stubbs_tags_instances + (unsigned long)(handle & 0xFFFF) * 0x20, 0x20);
+	instance = stubbs_tags_at(base, size, stubbs_tags_instances + (uint32_t)(handle & 0xFFFF) * 0x20, 0x20);
 	if (!instance)
 		return FALSE;
 	memcpy(&instance_group, instance, 4);
@@ -521,11 +521,11 @@ static boolean stubbs_tag_is(unsigned char *base, unsigned long size, long handl
 	return instance_group == group && instance_handle == handle;
 }
 
-static long stubbs_animation_effects_convert(unsigned char *base, unsigned long size, unsigned char *graph)
+static int32_t stubbs_animation_effects_convert(unsigned char *base, uint32_t size, unsigned char *graph)
 {
-	unsigned long count, address, index;
+	uint32_t count, address, index;
 	unsigned char *references;
-	long effects = 0;
+	int32_t effects = 0;
 
 	memcpy(&count, graph + ANIMATION_GRAPH_SOUND_REFERENCES_OFFSET, 4);
 	memcpy(&address, graph + ANIMATION_GRAPH_SOUND_REFERENCES_OFFSET + 4, 4);
@@ -534,15 +534,15 @@ static long stubbs_animation_effects_convert(unsigned char *base, unsigned long 
 	for (index = 0; references && index < count; index++)
 	{
 		unsigned char *reference = references + index * ANIMATION_GRAPH_SOUND_REFERENCE_SIZE;
-		unsigned long group;
-		long handle, effect = NONE;
+		uint32_t group;
+		int32_t handle, effect = NONE;
 
 		memcpy(&group, reference, 4);
 		memcpy(&handle, reference + 0x0C, 4);
 		if (group == 'effe' && stubbs_tag_is(base, size, handle, 'effe'))
 		{
-			unsigned long sound_group = 'snd!';
-			long none = NONE;
+			uint32_t sound_group = 'snd!';
+			int32_t none = NONE;
 
 			effect = handle;
 			memcpy(reference, &sound_group, 4);
@@ -554,7 +554,7 @@ static long stubbs_animation_effects_convert(unsigned char *base, unsigned long 
 	return effects;
 }
 
-static long stubbs_animation_effects;
+static int32_t stubbs_animation_effects;
 
 /* an animation graph's unit damage animations: Halo's are 4 types (soft
 ping, hard ping, soft kill, hard kill) of 4 directions of 11 parts, 176;
@@ -573,10 +573,10 @@ typedef char stubbs_unit_damage_animations_assert[
 	HALO_UNIT_DAMAGE_ANIMATION_COUNT == 4 * UNIT_DAMAGE_ANIMATIONS_PER_TYPE &&
 	STUBBS_UNIT_DAMAGE_ANIMATION_COUNT == 6 * UNIT_DAMAGE_ANIMATIONS_PER_TYPE ? 1 : -1];
 
-static long stubbs_unit_damage_animations_convert(unsigned char *base, unsigned long size, unsigned char *graph)
+static int32_t stubbs_unit_damage_animations_convert(unsigned char *base, uint32_t size, unsigned char *graph)
 {
 	static unsigned char const stubbs_types[4] = { 0, 1, 4, 5 };
-	unsigned long count, address, index;
+	uint32_t count, address, index;
 	unsigned char *list;
 
 	memcpy(&count, graph + ANIMATION_GRAPH_UNIT_DAMAGE_ANIMATIONS_OFFSET, 4);
@@ -595,13 +595,13 @@ static long stubbs_unit_damage_animations_convert(unsigned char *base, unsigned 
 	return 1;
 }
 
-static long stubbs_unit_damage_animations;
+static int32_t stubbs_unit_damage_animations;
 
-static long stubbs_animation_convert(unsigned char *base, unsigned long size, unsigned long address)
+static int32_t stubbs_animation_convert(unsigned char *base, uint32_t size, uint32_t address)
 {
 	unsigned char *graph = stubbs_host(base, size, address, 0x80);
 	unsigned char *seats;
-	unsigned long count, seats_address, index;
+	uint32_t count, seats_address, index;
 
 	if (!graph)
 		return 0;
@@ -610,7 +610,7 @@ static long stubbs_animation_convert(unsigned char *base, unsigned long size, un
 	memcpy(&count, graph + ANIMATION_GRAPH_UNITS_OFFSET, 4);
 	memcpy(&seats_address, graph + ANIMATION_GRAPH_UNITS_OFFSET + 4, 4);
 	{
-		unsigned long animation_count, animations_address;
+		uint32_t animation_count, animations_address;
 		unsigned char *animations;
 
 		memcpy(&animation_count, graph + ANIMATION_GRAPH_ANIMATIONS_OFFSET, 4);
@@ -639,7 +639,7 @@ static long stubbs_animation_convert(unsigned char *base, unsigned long size, un
 	for (index = 0; index < count; index++)
 	{
 		unsigned char *seat = seats + index * HALO_ANIMATION_UNIT_SEAT_SIZE;
-		unsigned long weapon_count, weapons_address, weapon_index;
+		uint32_t weapon_count, weapons_address, weapon_index;
 		unsigned char *weapons;
 
 		memcpy(&weapon_count, seat + ANIMATION_UNIT_SEAT_WEAPONS_OFFSET, 4);
@@ -650,7 +650,7 @@ static long stubbs_animation_convert(unsigned char *base, unsigned long size, un
 		{
 			unsigned char *block = weapons + weapon_index * ANIMATION_UNIT_WEAPON_SIZE +
 				ANIMATION_UNIT_WEAPON_ANIMATIONS_OFFSET;
-			unsigned long set_count, sets_address;
+			uint32_t set_count, sets_address;
 			unsigned char *first_set;
 
 			memcpy(&set_count, block, 4);
@@ -739,12 +739,12 @@ static struct
 	{ 42, STUBBS_SET_STANDING, 34 }, /* melee airborne */
 };
 
-static void stubbs_weapon_class_animations_order(unsigned char *base, unsigned long size, unsigned char *block,
-	unsigned char *sets, unsigned long set_count)
+static void stubbs_weapon_class_animations_order(unsigned char *base, uint32_t size, unsigned char *block,
+	unsigned char *sets, uint32_t set_count)
 {
 	short slots[STUBBS_SET_COUNT_USED][STUBBS_WEAPON_CLASS_ANIMATION_COUNT];
 	short halo[HALO_WEAPON_CLASS_ANIMATION_COUNT];
-	unsigned long set_index, count, address;
+	uint32_t set_index, count, address;
 	unsigned char *list;
 	size_t index;
 
@@ -758,7 +758,7 @@ static void stubbs_weapon_class_animations_order(unsigned char *base, unsigned l
 		return;
 	for (set_index = 0; set_index < STUBBS_SET_COUNT_USED; set_index++)
 	{
-		unsigned long set_animation_count = 0, set_address = 0;
+		uint32_t set_animation_count = 0, set_address = 0;
 		unsigned char *set_list = NULL;
 
 		if (set_index < set_count)
@@ -793,12 +793,12 @@ static void stubbs_weapon_class_animations_order(unsigned char *base, unsigned l
 rotation (8 bytes), translation (12) and scale (4) only where the animation
 does not animate it; some of Stubbs's hold all three for every node. Those
 are packed as Halo's, in place */
-static unsigned long stubbs_animation_defaults_pack(unsigned char *animation, unsigned char *into)
+static uint32_t stubbs_animation_defaults_pack(unsigned char *animation, unsigned char *into)
 {
 	short node_count, node;
 	unsigned short flags;
-	unsigned long translation[2], rotation[2], scale, address;
-	long size, expected = 0;
+	uint32_t translation[2], rotation[2], scale, address;
+	int32_t size, expected = 0;
 	unsigned char *defaults, *from, *to;
 
 	(void)into;
@@ -810,7 +810,7 @@ static unsigned long stubbs_animation_defaults_pack(unsigned char *animation, un
 	memcpy(&size, animation + 0x8C, 4);
 	memcpy(&address, animation + 0x8C + TAG_DATA_ADDRESS_OFFSET, 4);
 	if ((flags & 1) || node_count <= 0 || node_count > 64 || size != node_count * 24 ||
-		!(defaults = stubbs_host(stubbs_tags_base, stubbs_tags_size, address, (unsigned long)size)))
+		!(defaults = stubbs_host(stubbs_tags_base, stubbs_tags_size, address, (uint32_t)size)))
 	{
 		return 0;
 	}
@@ -839,7 +839,7 @@ static unsigned long stubbs_animation_defaults_pack(unsigned char *animation, un
 	return 1;
 }
 
-static unsigned long stubbs_animation_data_measure(unsigned char *animation, unsigned char *into)
+static uint32_t stubbs_animation_data_measure(unsigned char *animation, unsigned char *into)
 {
 	(void)into;
 	return stubbs_animation_data_size(animation);
@@ -847,15 +847,15 @@ static unsigned long stubbs_animation_data_measure(unsigned char *animation, uns
 
 /* each animation of every graph (in Halo's layout by now), passed to visit;
 the sum of what it returns */
-static unsigned long stubbs_animations_each(unsigned char *base, unsigned long size, unsigned long instances,
-	unsigned long count, unsigned long (*visit)(unsigned char *animation, unsigned char *into), unsigned char *into)
+static uint32_t stubbs_animations_each(unsigned char *base, uint32_t size, uint32_t instances,
+	uint32_t count, uint32_t (*visit)(unsigned char *animation, unsigned char *into), unsigned char *into)
 {
-	unsigned long index, total = 0;
+	uint32_t index, total = 0;
 
 	for (index = 0; index < count; index++)
 	{
 		unsigned char *instance = stubbs_index(base, size, instances, count) + index * 0x20;
-		unsigned long group, address, animation_count, animations_address, animation_index;
+		uint32_t group, address, animation_count, animations_address, animation_index;
 		unsigned char *graph, *animations;
 
 		memcpy(&group, instance, 4);
@@ -871,7 +871,7 @@ static unsigned long stubbs_animations_each(unsigned char *base, unsigned long s
 		}
 		for (animation_index = 0; animation_index < animation_count; animation_index++)
 		{
-			unsigned long used = visit(animations + animation_index * HALO_ANIMATION_SIZE, into ? into + total : NULL);
+			uint32_t used = visit(animations + animation_index * HALO_ANIMATION_SIZE, into ? into + total : NULL);
 
 			if (visit == stubbs_animation_data_measure)
 			{
@@ -940,10 +940,10 @@ struct stubbs_element_layout
 /* the block (count, address) at block, its elements repacked: their new
 address (the same) or NULL if it is not in the tags */
 static unsigned char *stubbs_block_repack(unsigned char *block, struct stubbs_element_layout const *layout,
-	unsigned long *count_out)
+	uint32_t *count_out)
 {
 	static unsigned char element[0x1000];
-	unsigned long count, address, index;
+	uint32_t count, address, index;
 	unsigned char *elements;
 	short copy;
 
@@ -1000,23 +1000,23 @@ static struct stubbs_element_layout const stubbs_cutscene_title = { 0x60, 0x104,
 
 static void stubbs_scenario_convert(unsigned char *scenario)
 {
-	unsigned long count;
+	uint32_t count;
 
 	stubbs_block_repack(scenario + offsetof(struct scenario, cutscene_chapter_titles), &stubbs_cutscene_title, &count);
-	stubbs_mode_log("%lu cutscene titles rewritten in Halo's layout", count);
+	stubbs_mode_log("%u cutscene titles rewritten in Halo's layout", count);
 }
 
 static void stubbs_collision_convert(unsigned char *model)
 {
 	unsigned char *regions;
-	unsigned long count, index;
+	uint32_t count, index;
 
 	stubbs_block_repack(model + offsetof(struct collision_model, resistance.materials), &stubbs_collision_material, &count);
 	regions = stubbs_block_repack(model + offsetof(struct collision_model, resistance.regions), &stubbs_collision_region,
 		&count);
 	for (index = 0; regions && index < count; index++)
 	{
-		unsigned long permutations;
+		uint32_t permutations;
 
 		stubbs_block_repack(regions + index * stubbs_collision_region.halo_size + 0x48, &stubbs_collision_permutation,
 			&permutations);
@@ -1037,8 +1037,8 @@ it is for the image effects later */
 
 static boolean stubbs_weapon_hud_convert(unsigned char *definition)
 {
-	unsigned long group;
-	long none = 0;
+	uint32_t group;
+	int32_t none = 0;
 
 	memcpy(&group, definition + WPHI_SCREEN_EFFECTS_OFFSET + 4, 4);
 	if (group != 'imef')
@@ -1048,23 +1048,23 @@ static boolean stubbs_weapon_hud_convert(unsigned char *definition)
 }
 
 void stubbs_mode_set_file_reader(
-	boolean (*read)(long offset, long size, void *buffer))
+	boolean (*read)(int32_t offset, int32_t size, void *buffer))
 {
 	stubbs_file_read = read;
 }
 
 void stubbs_mode_convert_tags(
 	void *tag_cache,
-	unsigned long tag_data_size)
+	uint32_t tag_data_size)
 {
 	unsigned char *base = tag_cache;
-	unsigned long instances, count, index;
-	long converted[2] = { 0, 0 };
-	long converted_animations = 0;
-	long converted_collision = 0;
-	long converted_sounds = 0;
-	long converted_weapon_huds = 0;
-	long converted_actor_variants = 0;
+	uint32_t instances, count, index;
+	int32_t converted[2] = { 0, 0 };
+	int32_t converted_animations = 0;
+	int32_t converted_collision = 0;
+	int32_t converted_sounds = 0;
+	int32_t converted_weapon_huds = 0;
+	int32_t converted_actor_variants = 0;
 
 	stubbs_animation_effects = 0;
 	stubbs_unit_damage_animations = 0;
@@ -1098,8 +1098,8 @@ void stubbs_mode_convert_tags(
 	for (index = 0; index < count; index++)
 	{
 		unsigned char *instance = stubbs_index(base, tag_data_size, instances, count) + index * 0x20;
-		unsigned long group, address;
-		unsigned long halo_part = 0;
+		uint32_t group, address;
+		uint32_t halo_part = 0;
 		unsigned char *definition;
 		int kind;
 
@@ -1167,18 +1167,18 @@ void stubbs_mode_convert_tags(
 		stubbs_unit_convert(definition, halo_part);
 		converted[kind]++;
 	}
-	stubbs_mode_log("%ld bipeds and %ld vehicles rewritten in Halo's unit layout", converted[0], converted[1]);
-	stubbs_mode_log("%ld animation graphs rewritten in Halo's layout", converted_animations);
-	stubbs_mode_log("%ld animation sounds that are effects played as effects", stubbs_animation_effects);
-	stubbs_mode_log("%ld graphs' damage animations rewritten in Halo's order", stubbs_unit_damage_animations);
-	stubbs_mode_log("%ld sounds of classes Halo lacks played as the nearest class before", converted_sounds);
-	stubbs_mode_log("%ld collision models' materials and regions rewritten in Halo's layout", converted_collision);
-	stubbs_mode_log("%ld weapon HUDs' image effects left out of their screen effects", converted_weapon_huds);
-	stubbs_mode_log("%ld actor variants rewritten in Halo's layout", converted_actor_variants);
+	stubbs_mode_log("%d bipeds and %d vehicles rewritten in Halo's unit layout", converted[0], converted[1]);
+	stubbs_mode_log("%d animation graphs rewritten in Halo's layout", converted_animations);
+	stubbs_mode_log("%d animation sounds that are effects played as effects", stubbs_animation_effects);
+	stubbs_mode_log("%d graphs' damage animations rewritten in Halo's order", stubbs_unit_damage_animations);
+	stubbs_mode_log("%d sounds of classes Halo lacks played as the nearest class before", converted_sounds);
+	stubbs_mode_log("%d collision models' materials and regions rewritten in Halo's layout", converted_collision);
+	stubbs_mode_log("%d weapon HUDs' image effects left out of their screen effects", converted_weapon_huds);
+	stubbs_mode_log("%d actor variants rewritten in Halo's layout", converted_actor_variants);
 	{
-		unsigned long needed = stubbs_animations_each(base, tag_data_size, instances, count,
+		uint32_t needed = stubbs_animations_each(base, tag_data_size, instances, count,
 			stubbs_animation_data_measure, NULL);
-		unsigned long read;
+		uint32_t read;
 
 		if (stubbs_animation_data)
 		{
@@ -1187,19 +1187,19 @@ void stubbs_mode_convert_tags(
 		}
 		if (needed > MAXIMUM_STUBBS_ANIMATION_DATA)
 		{
-			stubbs_mode_log("animation frame data: more than %lu bytes, not read", (unsigned long)MAXIMUM_STUBBS_ANIMATION_DATA);
+			stubbs_mode_log("animation frame data: more than %u bytes, not read", (uint32_t)MAXIMUM_STUBBS_ANIMATION_DATA);
 			needed = 0;
 		}
 		if (needed)
-			stubbs_animation_data = system_calloc(1, (long)needed + 16);
+			stubbs_animation_data = system_calloc(1, (int32_t)needed + 16);
 		stubbs_animation_data_bytes = stubbs_animation_data ? needed : 0;
 		read = stubbs_animation_data ? stubbs_animations_each(base, tag_data_size, instances, count,
 			stubbs_animation_data_read, stubbs_animation_data) : 0;
-		stubbs_mode_log("animation frame data: %lu bytes in the map file, %lu read", needed, read);
-		stubbs_mode_log("%lu animations' default data packed as Halo's",
+		stubbs_mode_log("animation frame data: %u bytes in the map file, %u read", needed, read);
+		stubbs_mode_log("%u animations' default data packed as Halo's",
 			stubbs_animations_each(base, tag_data_size, instances, count, stubbs_animation_defaults_pack, NULL));
 		/* (last: nothing after it rewrites an animation) */
-		stubbs_mode_log("%lu animations read the frame data of another they share it with",
+		stubbs_mode_log("%u animations read the frame data of another they share it with",
 			stubbs_animations_each(base, tag_data_size, instances, count, stubbs_animation_data_share, NULL));
 		/* (none left with a size and no data, which would refuse the map:
 		each pass only clears sizes, so it ends; a map's tags need none) */
@@ -1210,13 +1210,13 @@ void stubbs_mode_convert_tags(
 
 boolean stubbs_mode_owns_data(
 	void const *address,
-	long size)
+	int32_t size)
 {
 	unsigned char const *start = stubbs_animation_data;
 
 	return stubbs_mode_active() && start && size >= 0 && (unsigned char const *)address >= start &&
-		(unsigned long)((unsigned char const *)address - start) <= stubbs_animation_data_bytes &&
-		(unsigned long)size <= stubbs_animation_data_bytes - (unsigned long)((unsigned char const *)address - start);
+		(uint32_t)((unsigned char const *)address - start) <= stubbs_animation_data_bytes &&
+		(uint32_t)size <= stubbs_animation_data_bytes - (uint32_t)((unsigned char const *)address - start);
 }
 
 /* ---------- Stubbs's structure BSPs, as Halo's
@@ -1233,15 +1233,15 @@ enum
 
 void stubbs_mode_convert_structure_bsp(
 	void *bsp_base,
-	unsigned long size)
+	uint32_t size)
 {
 	unsigned char *base = bsp_base;
-	unsigned long bsp_address, clusters_count, clusters_address, base_address, index;
+	uint32_t bsp_address, clusters_count, clusters_address, base_address, index;
 	unsigned char *bsp, *clusters;
 
 	if (!stubbs_mode_active() || size < 0x18)
 		return;
-	base_address = (unsigned long)(__UINTPTR_TYPE__)xbox_address(base);
+	base_address = (uint32_t)(__UINTPTR_TYPE__)xbox_address(base);
 	memcpy(&bsp_address, base, 4);
 	if (bsp_address < base_address || bsp_address - base_address > size - sizeof(struct structure_bsp))
 		return;
@@ -1256,5 +1256,5 @@ void stubbs_mode_convert_structure_bsp(
 	clusters = base + (clusters_address - base_address);
 	for (index = 0; index < clusters_count; index++)
 		memset(clusters + index * CLUSTER_SIZE + CLUSTER_SURFACE_INDICES_OFFSET, 0, 12);
-	stubbs_mode_log("structure bsp: %lu clusters' surface indices left empty", clusters_count);
+	stubbs_mode_log("structure bsp: %u clusters' surface indices left empty", clusters_count);
 }

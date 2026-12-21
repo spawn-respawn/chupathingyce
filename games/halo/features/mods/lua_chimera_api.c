@@ -309,7 +309,7 @@ does not give (text, a script) */
 static int lua_get_global(
 	lua_State *state)
 {
-	long *value;
+	int32_t *value;
 	short type;
 
 	if (lua_gettop(state) != 1)
@@ -354,7 +354,7 @@ static int lua_set_global(
 	lua_State *state)
 {
 	char const *name;
-	long *value;
+	int32_t *value;
 	short type;
 
 	if (lua_gettop(state) != 2)
@@ -397,7 +397,7 @@ static int lua_set_global(
 	case _hs_type_long_integer:
 		if (!lua_isnumber(state, 2))
 			return luaL_error(state, "expected number for argument #%d", 2);
-		*value = (long)(int)lua_tointeger(state, 2);
+		*value = (int32_t)(int)lua_tointeger(state, 2);
 		break;
 	default:
 	{
@@ -417,7 +417,7 @@ static int lua_set_global(
 /* a timer by its id, or NULL */
 static struct lua_timer *lua_timer_find(
 	struct lua_script *script,
-	long id)
+	int32_t id)
 {
 	short index;
 
@@ -431,7 +431,7 @@ static struct lua_timer *lua_timer_find(
 
 static void lua_timer_remove(
 	struct lua_script *script,
-	long id)
+	int32_t id)
 {
 	short index;
 
@@ -511,11 +511,11 @@ static int lua_stop_timer(
 	lua_State *state)
 {
 	struct lua_script *script = lua_script_from_state(state);
-	long id;
+	int32_t id;
 
 	if (lua_gettop(state) != 1)
 		return lua_wrong_arguments(state, "stop_timer");
-	id = (long)luaL_checkinteger(state, 1);
+	id = (int32_t)luaL_checkinteger(state, 1);
 	if (!lua_timer_find(script, id))
 		return luaL_error(state, "timer does not exist");
 	lua_timer_remove(script, id);
@@ -550,13 +550,13 @@ static int lua_get_tag(
 		lua_Integer tag_index = luaL_checkinteger(state, 1);
 
 		if ((unsigned int)tag_index != 0xFFFFFFFFu)
-			address = twiddlings_tag_instance_address((long)(unsigned int)tag_index);
+			address = twiddlings_tag_instance_address((int32_t)(unsigned int)tag_index);
 	}
 	else if (arguments == 2)
 	{
 		char const *group = luaL_checkstring(state, 1);
 		char const *path = luaL_checkstring(state, 2);
-		unsigned long group_tag = 0;
+		uint32_t group_tag = 0;
 		short index;
 
 		/* (a group by its four characters; Chimera also takes its names
@@ -600,7 +600,7 @@ static void lua_push_address(
 }
 
 /* the local player (Chimera's client player), as a handle */
-static long lua_local_player(
+static int32_t lua_local_player(
 	void)
 {
 	if (!game_time_initialized() || !local_player_exists(0))
@@ -618,7 +618,7 @@ static int lua_get_object(
 	if (lua_gettop(state) != 1)
 		return lua_wrong_arguments(state, "get_object");
 	id = luaL_checkinteger(state, 1);
-	lua_push_address(state, twiddlings_object_address((long)(unsigned int)id));
+	lua_push_address(state, twiddlings_object_address((int32_t)(unsigned int)id));
 	return 1;
 }
 
@@ -630,7 +630,7 @@ static int lua_get_player(
 	lua_State *state)
 {
 	int arguments = lua_gettop(state);
-	long player_index;
+	int32_t player_index;
 
 	if (arguments > 1)
 		return lua_wrong_arguments(state, "get_player");
@@ -641,7 +641,7 @@ static int lua_get_player(
 	}
 	else
 	{
-		lua_push_address(state, twiddlings_player_slot_address((long)luaL_checkinteger(state, 1)));
+		lua_push_address(state, twiddlings_player_slot_address((int32_t)luaL_checkinteger(state, 1)));
 	}
 	return 1;
 }
@@ -651,7 +651,7 @@ static int lua_get_dynamic_player(
 	lua_State *state)
 {
 	int arguments = lua_gettop(state);
-	long player_index;
+	int32_t player_index;
 	unsigned int address = 0;
 
 	if (arguments > 1)
@@ -659,7 +659,7 @@ static int lua_get_dynamic_player(
 	if (arguments == 0 || lua_isnil(state, 1))
 		player_index = lua_local_player();
 	else
-		player_index = twiddlings_player_by_list_index((long)luaL_checkinteger(state, 1));
+		player_index = twiddlings_player_by_list_index((int32_t)luaL_checkinteger(state, 1));
 	if (player_index != NONE)
 	{
 		struct player_datum *player = (struct player_datum *)datum_try_and_get(player_data, player_index);
@@ -672,7 +672,7 @@ static int lua_get_dynamic_player(
 }
 
 /* the object groups spawn_object takes */
-static unsigned long const lua_object_groups[] =
+static uint32_t const lua_object_groups[] =
 {
 	'bipd', 'vehi', 'weap', 'eqip', 'garb', 'proj', 'scen', 'mach', 'ctrl', 'lifi', 'plac', 'ssce',
 };
@@ -687,21 +687,21 @@ static int lua_spawn_object(
 	int first;
 	unsigned int instance = 0, group = 0, tag_index = 0xFFFFFFFFu;
 	struct object_placement_data data;
-	long object_index;
+	int32_t object_index;
 	short index;
 
 	if (arguments != 4 && arguments != 5)
 		return lua_wrong_arguments(state, "spawn_object");
 	if (lua_isnumber(state, 1))
 	{
-		instance = twiddlings_tag_instance_address((long)(unsigned int)luaL_checkinteger(state, 1));
+		instance = twiddlings_tag_instance_address((int32_t)(unsigned int)luaL_checkinteger(state, 1));
 		first = 2;
 	}
 	else
 	{
 		char const *group_name = luaL_checkstring(state, 1);
 		char const *path = luaL_checkstring(state, 2);
-		unsigned long group_tag = 0;
+		uint32_t group_tag = 0;
 
 		for (index = 0; index < 4; index++)
 			group_tag = (group_tag << 8) | (unsigned char)(index < (short)strlen(group_name) ? group_name[index] : ' ');
@@ -725,7 +725,7 @@ static int lua_spawn_object(
 		lua_pushinteger(state, 0xFFFFFFFFu);
 		return 1;
 	}
-	object_placement_data_new(&data, (long)tag_index, NONE);
+	object_placement_data_new(&data, (int32_t)tag_index, NONE);
 	data.position.x = (real)luaL_checknumber(state, first);
 	data.position.y = (real)luaL_checknumber(state, first + 1);
 	data.position.z = (real)luaL_checknumber(state, first + 2);
@@ -738,11 +738,11 @@ static int lua_spawn_object(
 static int lua_delete_object(
 	lua_State *state)
 {
-	long object_index;
+	int32_t object_index;
 
 	if (lua_gettop(state) != 1)
 		return lua_wrong_arguments(state, "delete_object");
-	object_index = (long)(unsigned int)luaL_checkinteger(state, 1);
+	object_index = (int32_t)(unsigned int)luaL_checkinteger(state, 1);
 	if (object_index == NONE)
 		return luaL_error(state, "invalid object id in delete_object");
 	if (game_time_initialized() && object_try_and_get(object_index))
@@ -1187,10 +1187,10 @@ each tick and each frame) */
 void lua_chimera_api_timers(
 	void)
 {
-	static unsigned long last = 0;
+	static uint32_t last = 0;
 	static boolean started = FALSE;
-	unsigned long now = system_milliseconds();
-	double elapsed = started ? (double)(unsigned long)(now - last) : 0.0;
+	uint32_t now = system_milliseconds();
+	double elapsed = started ? (double)(uint32_t)(now - last) : 0.0;
 	int index;
 
 	last = now;
@@ -1198,7 +1198,7 @@ void lua_chimera_api_timers(
 	for (index = 0; index < lua_script_count; index++)
 	{
 		struct lua_script *script = &lua_scripts[index];
-		long ids[LUA_MAXIMUM_TIMERS];
+		int32_t ids[LUA_MAXIMUM_TIMERS];
 		short count = script->timer_count, timer_index;
 
 		if (!script->loaded)
@@ -1219,7 +1219,7 @@ void lua_chimera_api_timers(
 			{
 				lua_State *state = script->state;
 				char where[LUA_SCRIPT_NAME_LENGTH + LUA_FUNCTION_NAME_LENGTH + 16];
-				long id = timer->id;
+				int32_t id = timer->id;
 				int argument, arguments;
 				boolean stop = FALSE;
 

@@ -15,15 +15,16 @@ ROOT = Path(__file__).resolve().parent.parent
 HEADER = ROOT / "games/halo/compatibility/ce_effect_flags.h"
 
 HARNESS = r"""
+#include <stdint.h>
 #include <stdio.h>
 #include "ce_effect_flags.h"
 int main(void)
 {
-	unsigned long flags;
+	uint32_t flags;
 	for (flags = 0; flags < 16; flags++)
 	{
-		unsigned long once = ce_effect_flags_from_gearbox(flags);
-		printf("%lu %lu %lu\n", flags, once, ce_effect_flags_from_gearbox(once));
+		uint32_t once = ce_effect_flags_from_gearbox(flags);
+		printf("%u %u %u\n", flags, once, ce_effect_flags_from_gearbox(once));
 	}
 	return 0;
 }

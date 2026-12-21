@@ -18,7 +18,7 @@ static int share(byte count)
 {
 	struct effect_datum effect_storage = { { 0 } };
 	struct effect_datum *effect = &effect_storage;
-	long particle_index = 3;
+	int32_t particle_index = 3;
 
 	effect->particle_counts[particle_index] = count;
 	feclearexcept(FE_ALL_EXCEPT);

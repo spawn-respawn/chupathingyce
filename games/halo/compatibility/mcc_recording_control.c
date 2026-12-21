@@ -11,7 +11,7 @@
 #include "units/unit_control_data.h"
 #include "units/units.h"
 
-void mcc_recording_control_begin(long unit_index,
+void mcc_recording_control_begin(int32_t unit_index,
     struct recorded_animation_definition const *animation, struct unit_control_data *control)
 {
     struct unit_datum *unit;

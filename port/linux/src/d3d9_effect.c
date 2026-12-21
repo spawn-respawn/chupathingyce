@@ -75,12 +75,12 @@ static const char *const usage_names[NUMBER_OF_USAGES] =
 struct reader
 {
 	const unsigned char *base;
-	unsigned long size;
-	unsigned long at;
+	uint32_t size;
+	uint32_t at;
 	int failed;
 };
 
-static unsigned long reader_word_at(struct reader *reader, unsigned long offset)
+static uint32_t reader_word_at(struct reader *reader, uint32_t offset)
 {
 	const unsigned char *p;
 
@@ -90,18 +90,18 @@ static unsigned long reader_word_at(struct reader *reader, unsigned long offset)
 		return 0;
 	}
 	p = reader->base + offset;
-	return (unsigned long)p[0] | ((unsigned long)p[1] << 8) | ((unsigned long)p[2] << 16) | ((unsigned long)p[3] << 24);
+	return (uint32_t)p[0] | ((uint32_t)p[1] << 8) | ((uint32_t)p[2] << 16) | ((uint32_t)p[3] << 24);
 }
 
-static unsigned long reader_word(struct reader *reader)
+static uint32_t reader_word(struct reader *reader)
 {
-	unsigned long value = reader_word_at(reader, reader->at);
+	uint32_t value = reader_word_at(reader, reader->at);
 
 	reader->at += 4;
 	return value;
 }
 
-static void copy_name(char *destination, size_t size, const char *source, unsigned long length)
+static void copy_name(char *destination, size_t size, const char *source, uint32_t length)
 {
 	size_t count = length < size - 1 ? (size_t)length : size - 1;
 	size_t index;
@@ -113,9 +113,9 @@ static void copy_name(char *destination, size_t size, const char *source, unsign
 }
 
 /* a string of the effect's (a length, then its characters) */
-static void reader_string(struct reader *reader, unsigned long offset, char *destination, size_t size)
+static void reader_string(struct reader *reader, uint32_t offset, char *destination, size_t size)
 {
-	unsigned long length = reader_word_at(reader, offset);
+	uint32_t length = reader_word_at(reader, offset);
 
 	destination[0] = 0;
 	if (reader->failed || length > reader->size - offset - 4)
@@ -129,15 +129,15 @@ static void reader_string(struct reader *reader, unsigned long offset, char *des
 /* a type's description (the effect's typedef): its kind and size */
 struct fx_type
 {
-	unsigned long type, klass, rows, columns, elements;
+	uint32_t type, klass, rows, columns, elements;
 	char name[D3D9_EFFECT_NAME_SIZE], semantic[D3D9_EFFECT_NAME_SIZE];
 	/* its value's size in words */
-	unsigned long words;
+	uint32_t words;
 };
 
-static unsigned long fx_type_read(struct reader *reader, unsigned long offset, struct fx_type *type, int depth)
+static uint32_t fx_type_read(struct reader *reader, uint32_t offset, struct fx_type *type, int depth)
 {
-	unsigned long name_offset, semantic_offset, member_count, member, words = 0;
+	uint32_t name_offset, semantic_offset, member_count, member, words = 0;
 
 	memset(type, 0, sizeof(*type));
 	if (depth > 4)
@@ -155,7 +155,7 @@ static unsigned long fx_type_read(struct reader *reader, unsigned long offset, s
 	reader_string(reader, semantic_offset, type->semantic, sizeof(type->semantic));
 	if (type->klass <= _d3d9_class_matrix_columns)
 	{
-		unsigned long first = reader_word_at(reader, offset), second = reader_word_at(reader, offset + 4);
+		uint32_t first = reader_word_at(reader, offset), second = reader_word_at(reader, offset + 4);
 
 		offset += 8;
 		/* (a vector's columns come first, a matrix's rows: a vector is one
@@ -201,23 +201,23 @@ static unsigned long fx_type_read(struct reader *reader, unsigned long offset, s
 struct fx_object
 {
 	const unsigned char *data;
-	unsigned long size;
+	uint32_t size;
 };
 
 /* a state of a pass or a sampler: what it sets, and the object or value */
 struct fx_state
 {
-	unsigned long operation, index;
-	unsigned long value_type;
-	unsigned long value;
+	uint32_t operation, index;
+	uint32_t value_type;
+	uint32_t value;
 	/* the value's words in the binary */
-	unsigned long value_offset;
+	uint32_t value_offset;
 };
 
 static void fx_state_read(struct reader *reader, struct fx_state *state)
 {
 	struct fx_type type;
-	unsigned long type_offset;
+	uint32_t type_offset;
 
 	state->operation = reader_word(reader);
 	state->index = reader_word(reader);
@@ -228,7 +228,7 @@ static void fx_state_read(struct reader *reader, struct fx_state *state)
 	state->value = reader_word_at(reader, state->value_offset);
 }
 
-static void fx_annotations_skip(struct reader *reader, unsigned long count)
+static void fx_annotations_skip(struct reader *reader, uint32_t count)
 {
 	if (count > 256)
 	{
@@ -242,20 +242,20 @@ static void fx_annotations_skip(struct reader *reader, unsigned long count)
 
 /* a comment block's words (after its FOURCC) by FOURCC, in tokens from the
 version token on; NULL if there is none */
-static const uint32_t *comment_find(const uint32_t *tokens, unsigned long count, unsigned long fourcc,
-	unsigned long *words)
+static const uint32_t *comment_find(const uint32_t *tokens, uint32_t count, uint32_t fourcc,
+	uint32_t *words)
 {
-	unsigned long at = 1;
+	uint32_t at = 1;
 
 	while (at < count)
 	{
-		unsigned long token = tokens[at];
+		uint32_t token = tokens[at];
 
 		if (token == OP_END)
 			break;
 		if ((token & 0xFFFF) == OP_COMMENT)
 		{
-			unsigned long length = (token >> 16) & 0x7FFF;
+			uint32_t length = (token >> 16) & 0x7FFF;
 
 			if (length > count - at - 1)
 				break;
@@ -270,7 +270,7 @@ static const uint32_t *comment_find(const uint32_t *tokens, unsigned long count,
 		{
 			/* (instructions are skipped by their lengths: SM2's on; an
 			older shader's comments come before its instructions) */
-			unsigned long length = (token >> 24) & 0xF;
+			uint32_t length = (token >> 24) & 0xF;
 
 			if (!length)
 				break;
@@ -281,11 +281,11 @@ static const uint32_t *comment_find(const uint32_t *tokens, unsigned long count,
 }
 
 /* a constant table (CTAB) into constants (malloc'd) */
-static int constant_table_read(const uint32_t *words, unsigned long count, struct d3d9_constant **constants,
-	unsigned long *constant_count)
+static int constant_table_read(const uint32_t *words, uint32_t count, struct d3d9_constant **constants,
+	uint32_t *constant_count)
 {
 	struct reader reader;
-	unsigned long constants_offset, number, index;
+	uint32_t constants_offset, number, index;
 
 	*constants = NULL;
 	*constant_count = 0;
@@ -302,13 +302,13 @@ static int constant_table_read(const uint32_t *words, unsigned long count, struc
 		return 0;
 	for (index = 0; index < number; index++)
 	{
-		unsigned long at = constants_offset + index * 20;
-		unsigned long name_offset = reader_word_at(&reader, at);
-		unsigned long regset_reg = reader_word_at(&reader, at + 4);
-		unsigned long count_reserved = reader_word_at(&reader, at + 8);
-		unsigned long type_offset = reader_word_at(&reader, at + 12);
+		uint32_t at = constants_offset + index * 20;
+		uint32_t name_offset = reader_word_at(&reader, at);
+		uint32_t regset_reg = reader_word_at(&reader, at + 4);
+		uint32_t count_reserved = reader_word_at(&reader, at + 8);
+		uint32_t type_offset = reader_word_at(&reader, at + 12);
 		struct d3d9_constant *constant = &(*constants)[index];
-		unsigned long class_type, rows_columns, elements;
+		uint32_t class_type, rows_columns, elements;
 
 		class_type = reader_word_at(&reader, type_offset);
 		rows_columns = reader_word_at(&reader, type_offset + 4);
@@ -338,14 +338,14 @@ static void shader_dispose(struct d3d9_shader *shader);
 
 /* a shader's tokens: its version, constant table and preshader (what it
 made let go if it is refused: shader_read) */
-static int shader_read_parts(const unsigned char *data, unsigned long size, struct d3d9_shader *shader)
+static int shader_read_parts(const unsigned char *data, uint32_t size, struct d3d9_shader *shader)
 {
 	const uint32_t *tokens;
 	const uint32_t *words;
-	unsigned long count, word_count, version;
+	uint32_t count, word_count, version;
 
 	memset(shader, 0, sizeof(*shader));
-	if (size < 8 || (size & 3) || ((unsigned long)(size_t)data & 3))
+	if (size < 8 || (size & 3) || ((uint32_t)(size_t)data & 3))
 		return 0;
 	tokens = (const uint32_t *)(const void *)data;
 	count = size / 4;
@@ -365,7 +365,7 @@ static int shader_read_parts(const unsigned char *data, unsigned long size, stru
 	{
 		struct d3d9_preshader *preshader = &shader->preshader;
 		const uint32_t *block;
-		unsigned long block_count, index;
+		uint32_t block_count, index;
 
 		/* (its own version token, 'FX' then the version, and its own
 		comment blocks) */
@@ -394,7 +394,7 @@ static int shader_read_parts(const unsigned char *data, unsigned long size, stru
 			return 0;
 		for (index = 0; index < preshader->input_count; index++)
 		{
-			unsigned long end = ((unsigned long)preshader->inputs[index].reg + preshader->inputs[index].count) * 4;
+			uint32_t end = ((uint32_t)preshader->inputs[index].reg + preshader->inputs[index].count) * 4;
 
 			if (end > preshader->input_components)
 				preshader->input_components = end;
@@ -408,7 +408,7 @@ static int shader_read_parts(const unsigned char *data, unsigned long size, stru
 	return 1;
 }
 
-static int shader_read(const unsigned char *data, unsigned long size, struct d3d9_shader *shader)
+static int shader_read(const unsigned char *data, uint32_t size, struct d3d9_shader *shader)
 {
 	if (shader_read_parts(data, size, shader))
 		return 1;
@@ -439,7 +439,7 @@ static void set_error(char *error, size_t size, const char *format, ...)
 
 /* an object's shader added to the effect's list (once per object); its
 index, or -1 */
-static long effect_shader_add(struct d3d9_effect *effect, const struct fx_object *object, long *object_shader)
+static int32_t effect_shader_add(struct d3d9_effect *effect, const struct fx_object *object, int32_t *object_shader)
 {
 	struct d3d9_shader shader;
 
@@ -448,22 +448,22 @@ static long effect_shader_add(struct d3d9_effect *effect, const struct fx_object
 	if (!object->data || !shader_read(object->data, object->size, &shader))
 		return -1;
 	effect->shaders[effect->shader_count] = shader;
-	*object_shader = (long)effect->shader_count++;
+	*object_shader = (int32_t)effect->shader_count++;
 	return *object_shader;
 }
 
-int d3d9_effect_read(const void *data, unsigned long size, struct d3d9_effect *effect, char *error, size_t error_size)
+int d3d9_effect_read(const void *data, uint32_t size, struct d3d9_effect *effect, char *error, size_t error_size)
 {
 	struct reader reader;
-	unsigned long object_count, parameter_index, technique_index, string_count, resource_count, index;
+	uint32_t object_count, parameter_index, technique_index, string_count, resource_count, index;
 	struct fx_object *objects = NULL;
-	long *object_shaders = NULL;
+	int32_t *object_shaders = NULL;
 	/* each state that takes an object: where it is, by state (the pass or
 	sampler's) */
 	struct fx_state **pass_states = NULL;
-	unsigned long **pass_state_counts = NULL;
+	uint32_t **pass_state_counts = NULL;
 	struct fx_state **sampler_states = NULL;
-	unsigned long *sampler_state_counts = NULL;
+	uint32_t *sampler_state_counts = NULL;
 	int result = 0;
 
 	memset(effect, 0, sizeof(*effect));
@@ -510,8 +510,8 @@ int d3d9_effect_read(const void *data, unsigned long size, struct d3d9_effect *e
 	for (parameter_index = 0; parameter_index < effect->parameter_count && !reader.failed; parameter_index++)
 	{
 		struct d3d9_parameter *parameter = &effect->parameters[parameter_index];
-		unsigned long type_offset = reader_word(&reader);
-		unsigned long value_offset = reader_word(&reader);
+		uint32_t type_offset = reader_word(&reader);
+		uint32_t value_offset = reader_word(&reader);
 		struct fx_type type;
 		int state;
 
@@ -541,7 +541,7 @@ int d3d9_effect_read(const void *data, unsigned long size, struct d3d9_effect *e
 		else if (type.type >= _d3d9_type_sampler && type.type <= _d3d9_type_samplercube)
 		{
 			/* (an array of samplers: the first's states) */
-			unsigned long count = reader_word_at(&reader, value_offset), saved = reader.at, state_index;
+			uint32_t count = reader_word_at(&reader, value_offset), saved = reader.at, state_index;
 
 			if (count > 32)
 			{
@@ -576,8 +576,8 @@ int d3d9_effect_read(const void *data, unsigned long size, struct d3d9_effect *e
 	for (technique_index = 0; technique_index < effect->technique_count && !reader.failed; technique_index++)
 	{
 		struct d3d9_technique *technique = &effect->techniques[technique_index];
-		unsigned long name_offset = reader_word(&reader), pass_index;
-		unsigned long annotation_count = reader_word(&reader);
+		uint32_t name_offset = reader_word(&reader), pass_index;
+		uint32_t annotation_count = reader_word(&reader);
 
 		technique->pass_count = reader_word(&reader);
 		fx_annotations_skip(&reader, annotation_count);
@@ -589,7 +589,7 @@ int d3d9_effect_read(const void *data, unsigned long size, struct d3d9_effect *e
 		}
 		technique->passes = calloc(technique->pass_count + 1, sizeof(*technique->passes));
 		pass_states[technique_index] = calloc((technique->pass_count + 1) * 64, sizeof(struct fx_state));
-		pass_state_counts[technique_index] = calloc(technique->pass_count + 1, sizeof(unsigned long));
+		pass_state_counts[technique_index] = calloc(technique->pass_count + 1, sizeof(uint32_t));
 		if (!technique->passes || !pass_states[technique_index] || !pass_state_counts[technique_index])
 		{
 			reader.failed = 1;
@@ -598,8 +598,8 @@ int d3d9_effect_read(const void *data, unsigned long size, struct d3d9_effect *e
 		for (pass_index = 0; pass_index < technique->pass_count && !reader.failed; pass_index++)
 		{
 			struct d3d9_pass *pass = &technique->passes[pass_index];
-			unsigned long pass_name = reader_word(&reader), state_count, state_index;
-			unsigned long annotation_count = reader_word(&reader);
+			uint32_t pass_name = reader_word(&reader), state_count, state_index;
+			uint32_t annotation_count = reader_word(&reader);
 
 			state_count = reader_word(&reader);
 			fx_annotations_skip(&reader, annotation_count);
@@ -626,8 +626,8 @@ int d3d9_effect_read(const void *data, unsigned long size, struct d3d9_effect *e
 	}
 	for (index = 0; index < string_count && !reader.failed; index++)
 	{
-		unsigned long id = reader_word(&reader);
-		unsigned long length = reader_word(&reader);
+		uint32_t id = reader_word(&reader);
+		uint32_t length = reader_word(&reader);
 
 		if (id >= object_count || length > reader.size - reader.at)
 		{
@@ -640,12 +640,12 @@ int d3d9_effect_read(const void *data, unsigned long size, struct d3d9_effect *e
 	}
 	for (index = 0; index < resource_count && !reader.failed; index++)
 	{
-		unsigned long technique = reader_word(&reader);
-		unsigned long item = reader_word(&reader);
-		unsigned long element = reader_word(&reader);
-		unsigned long state_index = reader_word(&reader);
-		unsigned long usage = reader_word(&reader);
-		unsigned long length = reader_word(&reader);
+		uint32_t technique = reader_word(&reader);
+		uint32_t item = reader_word(&reader);
+		uint32_t element = reader_word(&reader);
+		uint32_t state_index = reader_word(&reader);
+		uint32_t usage = reader_word(&reader);
+		uint32_t length = reader_word(&reader);
 		const unsigned char *bytes = reader.base + reader.at;
 		struct fx_state *state = NULL;
 
@@ -679,7 +679,7 @@ int d3d9_effect_read(const void *data, unsigned long size, struct d3d9_effect *e
 		if ((state->operation == FX_STATE_VERTEX_SHADER || state->operation == FX_STATE_PIXEL_SHADER) &&
 			state->value < object_count)
 		{
-			long shader = -1;
+			int32_t shader = -1;
 			struct d3d9_pass *pass = &effect->techniques[technique].passes[item];
 
 			if (usage == 0)
@@ -695,7 +695,7 @@ int d3d9_effect_read(const void *data, unsigned long size, struct d3d9_effect *e
 			{
 				/* (a shader parameter by name: its object) */
 				char name[D3D9_EFFECT_NAME_SIZE];
-				long parameter;
+				int32_t parameter;
 
 				copy_name(name, sizeof(name), (const char *)bytes, length);
 				parameter = d3d9_effect_parameter_find(effect, name);
@@ -738,7 +738,7 @@ done:
 
 void d3d9_effect_dispose(struct d3d9_effect *effect)
 {
-	unsigned long index;
+	uint32_t index;
 
 	for (index = 0; index < effect->shader_count; index++)
 		shader_dispose(&effect->shaders[index]);
@@ -750,14 +750,14 @@ void d3d9_effect_dispose(struct d3d9_effect *effect)
 	memset(effect, 0, sizeof(*effect));
 }
 
-long d3d9_effect_parameter_find(const struct d3d9_effect *effect, const char *name)
+int32_t d3d9_effect_parameter_find(const struct d3d9_effect *effect, const char *name)
 {
-	unsigned long index;
+	uint32_t index;
 
 	for (index = 0; name && index < effect->parameter_count; index++)
 	{
 		if (!strcmp(effect->parameters[index].name, name))
-			return (long)index;
+			return (int32_t)index;
 	}
 	return -1;
 }
@@ -774,26 +774,26 @@ static int same_ignoring_case(const char *a, const char *b)
 	return *a == *b;
 }
 
-long d3d9_effect_parameter_by_semantic(const struct d3d9_effect *effect, const char *semantic)
+int32_t d3d9_effect_parameter_by_semantic(const struct d3d9_effect *effect, const char *semantic)
 {
-	unsigned long index;
+	uint32_t index;
 
 	for (index = 0; semantic && index < effect->parameter_count; index++)
 	{
 		if (effect->parameters[index].semantic[0] && same_ignoring_case(effect->parameters[index].semantic, semantic))
-			return (long)index;
+			return (int32_t)index;
 	}
 	return -1;
 }
 
-long d3d9_effect_technique_find(const struct d3d9_effect *effect, const char *name)
+int32_t d3d9_effect_technique_find(const struct d3d9_effect *effect, const char *name)
 {
-	unsigned long index;
+	uint32_t index;
 
 	for (index = 0; name && index < effect->technique_count; index++)
 	{
 		if (!strcmp(effect->techniques[index].name, name))
-			return (long)index;
+			return (int32_t)index;
 	}
 	return -1;
 }
@@ -818,7 +818,7 @@ struct pres_context
 	double temporaries[PRES_TEMPORARIES];
 };
 
-static int pres_read(struct pres_context *context, unsigned long table, unsigned long offset, double *value)
+static int pres_read(struct pres_context *context, uint32_t table, uint32_t offset, double *value)
 {
 	switch (table)
 	{
@@ -844,7 +844,7 @@ static int pres_read(struct pres_context *context, unsigned long table, unsigned
 	return 0;
 }
 
-static int pres_write(struct pres_context *context, unsigned long table, unsigned long offset, double value)
+static int pres_write(struct pres_context *context, uint32_t table, uint32_t offset, double value)
 {
 	if (table == PRES_TABLE_OUTPUT && offset < D3D9_SHADER_FLOAT_REGISTERS * 4)
 	{
@@ -862,7 +862,7 @@ static int pres_write(struct pres_context *context, unsigned long table, unsigne
 int d3d9_preshader_run(const struct d3d9_preshader *preshader, const float *inputs, float *outputs)
 {
 	struct pres_context *context = calloc(1, sizeof(*context));
-	unsigned long at = 0, instruction, instruction_count;
+	uint32_t at = 0, instruction, instruction_count;
 	const uint32_t *code = preshader->code;
 	int result = 0;
 
@@ -877,8 +877,8 @@ int d3d9_preshader_run(const struct d3d9_preshader *preshader, const float *inpu
 	at = 1;
 	for (instruction = 0; instruction < instruction_count; instruction++)
 	{
-		unsigned long word, opcode, components, operand_count, operand, component;
-		unsigned long tables[4], offsets[4];
+		uint32_t word, opcode, components, operand_count, operand, component;
+		uint32_t tables[4], offsets[4];
 		int scalar;
 
 		if (at + 2 > preshader->code_size)
@@ -1028,16 +1028,16 @@ struct translation
 	size_t error_size;
 	int failed;
 	/* the float constants' count, and each that is def'd */
-	unsigned long float_count;
+	uint32_t float_count;
 	int relative_constants;
 	unsigned char defined[D3D9_SHADER_FLOAT_REGISTERS];
 	float definitions[D3D9_SHADER_FLOAT_REGISTERS][4];
 	unsigned char int_defined[D3D9_SHADER_INT_REGISTERS];
-	long int_definitions[D3D9_SHADER_INT_REGISTERS][4];
+	int32_t int_definitions[D3D9_SHADER_INT_REGISTERS][4];
 	unsigned char bool_defined[D3D9_SHADER_BOOL_REGISTERS];
-	unsigned long bool_definitions[D3D9_SHADER_BOOL_REGISTERS];
+	uint32_t bool_definitions[D3D9_SHADER_BOOL_REGISTERS];
 	/* registers used */
-	unsigned long temporaries_used;
+	uint32_t temporaries_used;
 	unsigned char *sampler_kinds;
 	/* inputs and outputs: their varyings' names by register */
 	char input_names[16][24];
@@ -1045,7 +1045,7 @@ struct translation
 	char output_names[MAXIMUM_OUTPUTS][24];
 	unsigned char output_declared[MAXIMUM_OUTPUTS];
 	unsigned char output_is_position[MAXIMUM_OUTPUTS];
-	unsigned long color_outputs;
+	uint32_t color_outputs;
 	int writes_depth;
 	int uses_position, uses_face;
 	unsigned char labels[MAXIMUM_LABELS];
@@ -1070,7 +1070,7 @@ static void translation_fail(struct translation *t, const char *format, ...)
 
 static void varying_add(struct d3d9_glsl_varyings *varyings, const char *name)
 {
-	unsigned long index;
+	uint32_t index;
 
 	for (index = 0; index < varyings->count; index++)
 	{
@@ -1081,26 +1081,26 @@ static void varying_add(struct d3d9_glsl_varyings *varyings, const char *name)
 		snprintf(varyings->names[varyings->count++], sizeof(varyings->names[0]), "%s", name);
 }
 
-static void usage_name(unsigned long usage, unsigned long index, char *name, size_t size)
+static void usage_name(uint32_t usage, uint32_t index, char *name, size_t size)
 {
-	snprintf(name, size, "%s%lu", usage < NUMBER_OF_USAGES ? usage_names[usage] : "UNKNOWN", index);
+	snprintf(name, size, "%s%u", usage < NUMBER_OF_USAGES ? usage_names[usage] : "UNKNOWN", index);
 }
 
-static unsigned long register_type(unsigned long token)
+static uint32_t register_type(uint32_t token)
 {
 	return ((token >> 28) & 7) | ((token >> 8) & 0x18);
 }
 
-static unsigned long register_number(unsigned long token)
+static uint32_t register_number(uint32_t token)
 {
 	return token & 0x7FF;
 }
 
 /* parameter tokens an instruction has: SM2's on say so; an older shader's
 by its opcode */
-static unsigned long instruction_length(const struct translation *t, unsigned long token)
+static uint32_t instruction_length(const struct translation *t, uint32_t token)
 {
-	unsigned long opcode = token & 0xFFFF;
+	uint32_t opcode = token & 0xFFFF;
 
 	if (t->major >= 2)
 		return (token >> 24) & 0xF;
@@ -1123,7 +1123,7 @@ static unsigned long instruction_length(const struct translation *t, unsigned lo
 	return 0;
 }
 
-static const char *mask_text(unsigned long mask, char *buffer)
+static const char *mask_text(uint32_t mask, char *buffer)
 {
 	static const char components[] = "xyzw";
 	int index, length = 0;
@@ -1145,7 +1145,7 @@ static void varying_name(const char *semantic, char *name, size_t size)
 
 /* the GLSL of a register as a source or destination: its name, with
 index the relative address's text (NULL for none) */
-static void register_text(struct translation *t, unsigned long type, unsigned long number, const char *index,
+static void register_text(struct translation *t, uint32_t type, uint32_t number, const char *index,
 	int destination, char *text, size_t size)
 {
 	switch (type)
@@ -1154,16 +1154,16 @@ static void register_text(struct translation *t, unsigned long type, unsigned lo
 	case REG_TEMPFLOAT16:
 		if (number >= MAXIMUM_TEMPORARIES)
 		{
-			translation_fail(t, "temporary register r%lu", number);
+			translation_fail(t, "temporary register r%u", number);
 			number = 0;
 		}
 		t->temporaries_used |= 1UL << number;
-		snprintf(text, size, "r%lu", number);
+		snprintf(text, size, "r%u", number);
 		return;
 	case REG_INPUT:
 		if (!t->pixel)
 		{
-			snprintf(text, size, "v%lu", number & 15);
+			snprintf(text, size, "v%u", number & 15);
 			return;
 		}
 		if (t->major >= 3)
@@ -1176,12 +1176,12 @@ static void register_text(struct translation *t, unsigned long type, unsigned lo
 				snprintf(text, size, "%s", name);
 				return;
 			}
-			translation_fail(t, "undeclared input v%lu", number);
+			translation_fail(t, "undeclared input v%u", number);
 			snprintf(text, size, "vec4(0.0)");
 			return;
 		}
 		/* (ps_2_0's colors, clamped as the hardware has them) */
-		snprintf(text, size, "in_color%lu", number & 1);
+		snprintf(text, size, "in_color%u", number & 1);
 		return;
 	case REG_CONST:
 	case REG_CONST2:
@@ -1190,15 +1190,15 @@ static void register_text(struct translation *t, unsigned long type, unsigned lo
 		number += (type == REG_CONST2 ? 2048 : type == REG_CONST3 ? 4096 : type == REG_CONST4 ? 6144 : 0);
 		if (number >= D3D9_SHADER_FLOAT_REGISTERS)
 		{
-			translation_fail(t, "float constant c%lu", number);
+			translation_fail(t, "float constant c%u", number);
 			number = 0;
 		}
 		if (index)
-			snprintf(text, size, "%sc[clamp(%lu + %s, 0, %lu)]", t->pixel ? "p" : "v", number, index, t->float_count - 1);
+			snprintf(text, size, "%sc[clamp(%u + %s, 0, %u)]", t->pixel ? "p" : "v", number, index, t->float_count - 1);
 		else if (t->defined[number])
-			snprintf(text, size, "cdef%lu", number);
+			snprintf(text, size, "cdef%u", number);
 		else
-			snprintf(text, size, "%sc[%lu]", t->pixel ? "p" : "v", number);
+			snprintf(text, size, "%sc[%u]", t->pixel ? "p" : "v", number);
 		return;
 	case REG_ADDR_TEXTURE:
 		if (!t->pixel)
@@ -1206,11 +1206,11 @@ static void register_text(struct translation *t, unsigned long type, unsigned lo
 			snprintf(text, size, destination ? "a0" : "vec4(a0)");
 			return;
 		}
-		snprintf(text, size, "vr_TEXCOORD%lu", number & 7);
+		snprintf(text, size, "vr_TEXCOORD%u", number & 7);
 		{
 			char semantic[24];
 
-			snprintf(semantic, sizeof(semantic), "TEXCOORD%lu", number & 7);
+			snprintf(semantic, sizeof(semantic), "TEXCOORD%u", number & 7);
 			varying_add(&t->varyings_in, semantic);
 		}
 		return;
@@ -1218,11 +1218,11 @@ static void register_text(struct translation *t, unsigned long type, unsigned lo
 		snprintf(text, size, number == 0 ? "o_position" : number == 1 ? "o_fog" : "o_point");
 		return;
 	case REG_ATTROUT:
-		snprintf(text, size, "vr_COLOR%lu", number & 1);
+		snprintf(text, size, "vr_COLOR%u", number & 1);
 		{
 			char semantic[24];
 
-			snprintf(semantic, sizeof(semantic), "COLOR%lu", number & 1);
+			snprintf(semantic, sizeof(semantic), "COLOR%u", number & 1);
 			varying_add(&t->varyings_out, semantic);
 		}
 		return;
@@ -1237,43 +1237,43 @@ static void register_text(struct translation *t, unsigned long type, unsigned lo
 					varying_name(t->output_names[number], text, size);
 				return;
 			}
-			translation_fail(t, "undeclared output o%lu", number);
+			translation_fail(t, "undeclared output o%u", number);
 			snprintf(text, size, "o_unused");
 			return;
 		}
-		snprintf(text, size, "vr_TEXCOORD%lu", number & 7);
+		snprintf(text, size, "vr_TEXCOORD%u", number & 7);
 		{
 			char semantic[24];
 
-			snprintf(semantic, sizeof(semantic), "TEXCOORD%lu", number & 7);
+			snprintf(semantic, sizeof(semantic), "TEXCOORD%u", number & 7);
 			varying_add(&t->varyings_out, semantic);
 		}
 		return;
 	case REG_CONSTINT:
 		number &= 15;
 		if (t->int_defined[number])
-			snprintf(text, size, "cidef%lu", number);
+			snprintf(text, size, "cidef%u", number);
 		else
-			snprintf(text, size, "ivec4(%sci[%lu])", t->pixel ? "p" : "v", number);
+			snprintf(text, size, "ivec4(%sci[%u])", t->pixel ? "p" : "v", number);
 		return;
 	case REG_COLOROUT:
 		number &= 3;
 		t->color_outputs |= 1UL << number;
-		snprintf(text, size, "o_color%lu", number);
+		snprintf(text, size, "o_color%u", number);
 		return;
 	case REG_DEPTHOUT:
 		t->writes_depth = 1;
 		snprintf(text, size, "o_depth");
 		return;
 	case REG_SAMPLER:
-		snprintf(text, size, "s%lu", number & 15);
+		snprintf(text, size, "s%u", number & 15);
 		return;
 	case REG_CONSTBOOL:
 		number &= 15;
 		if (t->bool_defined[number])
 			snprintf(text, size, "%s", t->bool_definitions[number] ? "true" : "false");
 		else
-			snprintf(text, size, "(%scb[%lu] != 0)", t->pixel ? "p" : "v", number);
+			snprintf(text, size, "(%scb[%u] != 0)", t->pixel ? "p" : "v", number);
 		return;
 	case REG_LOOP:
 		snprintf(text, size, destination ? "aL" : "vec4(float(aL))");
@@ -1294,17 +1294,17 @@ static void register_text(struct translation *t, unsigned long type, unsigned lo
 		snprintf(text, size, destination ? "p0" : "vec4(p0)");
 		return;
 	}
-	translation_fail(t, "register type %lu", type);
+	translation_fail(t, "register type %u", type);
 	snprintf(text, size, "vec4(0.0)");
 }
 
 /* a source operand as a vec4 expression; extra: the next register's (m4x4's
 rows); *consumed: whether its relative address took a token */
-static void source_text(struct translation *t, const uint32_t *tokens, unsigned long *at, unsigned long end,
-	unsigned long extra, char *text, size_t size)
+static void source_text(struct translation *t, const uint32_t *tokens, uint32_t *at, uint32_t end,
+	uint32_t extra, char *text, size_t size)
 {
 	static const char components[] = "xyzw";
-	unsigned long token, swizzle, modifier, type;
+	uint32_t token, swizzle, modifier, type;
 	char name[160], index[48], swizzled[200];
 	const char *relative = NULL;
 
@@ -1320,7 +1320,7 @@ static void source_text(struct translation *t, const uint32_t *tokens, unsigned 
 	{
 		if (t->major >= 2 && (t->pixel || t->major >= 2))
 		{
-			unsigned long address;
+			uint32_t address;
 
 			if (*at >= end)
 			{
@@ -1383,7 +1383,7 @@ static void source_text(struct translation *t, const uint32_t *tokens, unsigned 
 	case 11: snprintf(text, size, "abs(%s)", swizzled); break;
 	case 12: snprintf(text, size, "(-abs(%s))", swizzled); break;
 	default:
-		translation_fail(t, "source modifier %lu", modifier);
+		translation_fail(t, "source modifier %u", modifier);
 		snprintf(text, size, "%s", swizzled);
 		break;
 	}
@@ -1392,20 +1392,20 @@ static void source_text(struct translation *t, const uint32_t *tokens, unsigned 
 /* the destination of an instruction: its register's text and write mask */
 struct destination
 {
-	unsigned long token;
-	unsigned long type;
+	uint32_t token;
+	uint32_t type;
 	char name[64];
-	unsigned long mask;
+	uint32_t mask;
 	int saturate;
 	int shift;
 	/* the predicate's swizzle text ("" without) */
 	char predicate[64];
 };
 
-static void destination_read(struct translation *t, const uint32_t *tokens, unsigned long *at, unsigned long end,
+static void destination_read(struct translation *t, const uint32_t *tokens, uint32_t *at, uint32_t end,
 	struct destination *destination)
 {
-	unsigned long token, shift;
+	uint32_t token, shift;
 
 	memset(destination, 0, sizeof(*destination));
 	if (*at >= end)
@@ -1471,7 +1471,7 @@ static void destination_write(struct translation *t, const struct destination *d
 	text_append(t->current, "\t%s.%s = vec4(%s).%s;\n", destination->name, mask, value, mask);
 }
 
-static const char *comparison_text(unsigned long control)
+static const char *comparison_text(uint32_t control)
 {
 	switch (control)
 	{
@@ -1485,7 +1485,7 @@ static const char *comparison_text(unsigned long control)
 	return "==";
 }
 
-static const char *comparison_function(unsigned long control)
+static const char *comparison_function(uint32_t control)
 {
 	switch (control)
 	{
@@ -1504,11 +1504,11 @@ knows each register */
 static void declarations_read(struct translation *t)
 {
 	const uint32_t *tokens = t->shader->tokens;
-	unsigned long count = t->shader->token_count, at = 1;
+	uint32_t count = t->shader->token_count, at = 1;
 
 	while (at < count && !t->failed)
 	{
-		unsigned long token = tokens[at], opcode = token & 0xFFFF, length;
+		uint32_t token = tokens[at], opcode = token & 0xFFFF, length;
 
 		if (token == OP_END)
 			break;
@@ -1525,7 +1525,7 @@ static void declarations_read(struct translation *t)
 		}
 		if (opcode == OP_DEF && length >= 5)
 		{
-			unsigned long reg = register_number(tokens[at + 1]);
+			uint32_t reg = register_number(tokens[at + 1]);
 
 			if (reg < D3D9_SHADER_FLOAT_REGISTERS && register_type(tokens[at + 1]) == REG_CONST)
 			{
@@ -1535,29 +1535,29 @@ static void declarations_read(struct translation *t)
 		}
 		else if (opcode == OP_DEFI && length >= 5)
 		{
-			unsigned long reg = register_number(tokens[at + 1]) & 15;
+			uint32_t reg = register_number(tokens[at + 1]) & 15;
 			int component;
 
 			t->int_defined[reg] = 1;
 			for (component = 0; component < 4; component++)
-				t->int_definitions[reg][component] = (long)(int)tokens[at + 2 + component];
+				t->int_definitions[reg][component] = (int32_t)(int)tokens[at + 2 + component];
 		}
 		else if (opcode == OP_DEFB && length >= 2)
 		{
-			unsigned long reg = register_number(tokens[at + 1]) & 15;
+			uint32_t reg = register_number(tokens[at + 1]) & 15;
 
 			t->bool_defined[reg] = 1;
 			t->bool_definitions[reg] = tokens[at + 2];
 		}
 		else if (opcode == OP_DCL && length >= 2)
 		{
-			unsigned long info = tokens[at + 1], destination = tokens[at + 2];
-			unsigned long type = register_type(destination), number = register_number(destination);
-			unsigned long usage = info & 0x1F, usage_index = (info >> 16) & 0xF;
+			uint32_t info = tokens[at + 1], destination = tokens[at + 2];
+			uint32_t type = register_type(destination), number = register_number(destination);
+			uint32_t usage = info & 0x1F, usage_index = (info >> 16) & 0xF;
 
 			if (type == REG_SAMPLER && number < D3D9_SHADER_SAMPLERS)
 			{
-				unsigned long kind = (info >> 27) & 0xF;
+				uint32_t kind = (info >> 27) & 0xF;
 
 				t->sampler_kinds[number] = (unsigned char)(kind >= 2 && kind <= 4 ? kind : 2);
 			}
@@ -1595,11 +1595,11 @@ constant table's, the preshader's outputs */
 static void float_count_find(struct translation *t)
 {
 	const uint32_t *tokens = t->shader->tokens;
-	unsigned long count = t->shader->token_count, at = 1, highest = 0, index;
+	uint32_t count = t->shader->token_count, at = 1, highest = 0, index;
 
 	while (at < count)
 	{
-		unsigned long token = tokens[at], opcode = token & 0xFFFF, length, operand;
+		uint32_t token = tokens[at], opcode = token & 0xFFFF, length, operand;
 
 		if (token == OP_END)
 			break;
@@ -1613,7 +1613,7 @@ static void float_count_find(struct translation *t)
 		{
 			for (operand = 1; operand <= length && at + operand < count; operand++)
 			{
-				unsigned long parameter = tokens[at + operand];
+				uint32_t parameter = tokens[at + operand];
 
 				if (!(parameter & 0x80000000UL))
 					continue;
@@ -1629,8 +1629,8 @@ static void float_count_find(struct translation *t)
 	{
 		const struct d3d9_constant *constant = &t->shader->constants[index];
 
-		if (constant->regset == _d3d9_regset_float4 && (unsigned long)constant->reg + constant->count > highest)
-			highest = (unsigned long)constant->reg + constant->count;
+		if (constant->regset == _d3d9_regset_float4 && (uint32_t)constant->reg + constant->count > highest)
+			highest = (uint32_t)constant->reg + constant->count;
 	}
 	if (t->relative_constants && !t->pixel)
 		highest = D3D9_SHADER_FLOAT_REGISTERS;
@@ -1639,13 +1639,13 @@ static void float_count_find(struct translation *t)
 	t->float_count = highest ? highest : 1;
 }
 
-static void instruction_translate(struct translation *t, const uint32_t *tokens, unsigned long at,
-	unsigned long end)
+static void instruction_translate(struct translation *t, const uint32_t *tokens, uint32_t at,
+	uint32_t end)
 {
-	unsigned long token = tokens[at], opcode = token & 0xFFFF, control = (token >> 16) & 0xFF;
+	uint32_t token = tokens[at], opcode = token & 0xFFFF, control = (token >> 16) & 0xFF;
 	struct destination destination;
 	char a[256], b[256], c[256], d[256], expression[1200];
-	unsigned long cursor = at + 1;
+	uint32_t cursor = at + 1;
 	char predicate[128];
 
 	predicate[0] = 0;
@@ -1660,11 +1660,11 @@ static void instruction_translate(struct translation *t, const uint32_t *tokens,
 		return;
 	case OP_LABEL:
 	{
-		unsigned long label = register_number(tokens[cursor]);
+		uint32_t label = register_number(tokens[cursor]);
 
 		if (label >= MAXIMUM_LABELS)
 		{
-			translation_fail(t, "label %lu", label);
+			translation_fail(t, "label %u", label);
 			return;
 		}
 		if (t->in_label)
@@ -1673,7 +1673,7 @@ static void instruction_translate(struct translation *t, const uint32_t *tokens,
 		t->in_label = 1;
 		t->current = &t->label_text;
 		t->depth = 0;
-		text_append(t->current, "void label%lu()\n{\n", label);
+		text_append(t->current, "void label%u()\n{\n", label);
 		return;
 	}
 	case OP_RET:
@@ -1690,14 +1690,14 @@ static void instruction_translate(struct translation *t, const uint32_t *tokens,
 			text_append(t->current, "\treturn;\n");
 		return;
 	case OP_CALL:
-		text_append(t->current, "\tlabel%lu();\n", register_number(tokens[cursor]) % MAXIMUM_LABELS);
+		text_append(t->current, "\tlabel%u();\n", register_number(tokens[cursor]) % MAXIMUM_LABELS);
 		return;
 	case OP_CALLNZ:
 	{
-		unsigned long label = register_number(tokens[cursor++]) % MAXIMUM_LABELS;
+		uint32_t label = register_number(tokens[cursor++]) % MAXIMUM_LABELS;
 
 		source_text(t, tokens, &cursor, end, 0, a, sizeof(a));
-		text_append(t->current, "\tif (%s%s) label%lu();\n", a, strncmp(a, "bvec4", 5) ? "" : ".x", label);
+		text_append(t->current, "\tif (%s%s) label%u();\n", a, strncmp(a, "bvec4", 5) ? "" : ".x", label);
 		return;
 	}
 	case OP_IF:
@@ -1766,8 +1766,8 @@ static void instruction_translate(struct translation *t, const uint32_t *tokens,
 	case OP_TEXKILL:
 	{
 		char mask[8];
-		unsigned long kill = tokens[cursor];
-		unsigned long kill_mask = (kill >> 16) & 0xF;
+		uint32_t kill = tokens[cursor];
+		uint32_t kill_mask = (kill >> 16) & 0xF;
 		struct destination operand;
 
 		destination_read(t, tokens, &cursor, end, &operand);
@@ -1924,16 +1924,16 @@ static void instruction_translate(struct translation *t, const uint32_t *tokens,
 		int rows = opcode == OP_M4x4 || opcode == OP_M3x4 ? 4 : opcode == OP_M3x2 ? 2 : 3;
 		int four = opcode == OP_M4x4 || opcode == OP_M4x3;
 		char row[4][256];
-		unsigned long matrix_at;
+		uint32_t matrix_at;
 		int index;
 
 		source_text(t, tokens, &cursor, end, 0, a, sizeof(a));
 		matrix_at = cursor;
 		for (index = 0; index < rows; index++)
 		{
-			unsigned long row_cursor = matrix_at;
+			uint32_t row_cursor = matrix_at;
 
-			source_text(t, tokens, &row_cursor, end, (unsigned long)index, row[index], sizeof(row[index]));
+			source_text(t, tokens, &row_cursor, end, (uint32_t)index, row[index], sizeof(row[index]));
 			cursor = row_cursor;
 		}
 		snprintf(expression, sizeof(expression), "vec4(");
@@ -1955,7 +1955,7 @@ static void instruction_translate(struct translation *t, const uint32_t *tokens,
 	case OP_TEXLDL:
 	case OP_TEXLDD:
 	{
-		unsigned long sampler_token, sampler, swizzle;
+		uint32_t sampler_token, sampler, swizzle;
 		int kind;
 		const char *coordinates;
 
@@ -1972,27 +1972,27 @@ static void instruction_translate(struct translation *t, const uint32_t *tokens,
 		t->sampler_kinds[sampler] = (unsigned char)kind;
 		coordinates = kind == 2 ? "xy" : "xyz";
 		if (opcode == OP_TEXLDL)
-			snprintf(expression, sizeof(expression), "textureLod(s%lu, vec4(%s).%s, vec4(%s).w)", sampler, a,
+			snprintf(expression, sizeof(expression), "textureLod(s%u, vec4(%s).%s, vec4(%s).w)", sampler, a,
 				coordinates, a);
 		else if (opcode == OP_TEXLDD)
 		{
 			source_text(t, tokens, &cursor, end, 0, b, sizeof(b));
 			source_text(t, tokens, &cursor, end, 0, c, sizeof(c));
-			snprintf(expression, sizeof(expression), "textureGrad(s%lu, vec4(%s).%s, vec4(%s).%s, vec4(%s).%s)",
+			snprintf(expression, sizeof(expression), "textureGrad(s%u, vec4(%s).%s, vec4(%s).%s, vec4(%s).%s)",
 				sampler, a, coordinates, b, coordinates, c, coordinates);
 		}
 		else if (control == 1)
 		{
 			if (kind == 2)
-				snprintf(expression, sizeof(expression), "textureProj(s%lu, vec4(%s))", sampler, a);
+				snprintf(expression, sizeof(expression), "textureProj(s%u, vec4(%s))", sampler, a);
 			else
-				snprintf(expression, sizeof(expression), "texture(s%lu, vec4(%s).xyz / vec4(%s).w)", sampler, a, a);
+				snprintf(expression, sizeof(expression), "texture(s%u, vec4(%s).xyz / vec4(%s).w)", sampler, a, a);
 		}
 		else if (control == 2)
-			snprintf(expression, sizeof(expression), "texture(s%lu, vec4(%s).%s, vec4(%s).w)", sampler, a, coordinates,
+			snprintf(expression, sizeof(expression), "texture(s%u, vec4(%s).%s, vec4(%s).w)", sampler, a, coordinates,
 				a);
 		else
-			snprintf(expression, sizeof(expression), "texture(s%lu, vec4(%s).%s)", sampler, a, coordinates);
+			snprintf(expression, sizeof(expression), "texture(s%u, vec4(%s).%s)", sampler, a, coordinates);
 		if (swizzle != 0xE4)
 		{
 			static const char components[] = "xyzw";
@@ -2021,7 +2021,7 @@ static void instruction_translate(struct translation *t, const uint32_t *tokens,
 		return;
 	}
 	default:
-		translation_fail(t, "opcode %lu", opcode);
+		translation_fail(t, "opcode %u", opcode);
 		return;
 	}
 	(void)d;
@@ -2031,12 +2031,12 @@ static void instruction_translate(struct translation *t, const uint32_t *tokens,
 static void body_translate(struct translation *t)
 {
 	const uint32_t *tokens = t->shader->tokens;
-	unsigned long count = t->shader->token_count, at = 1;
+	uint32_t count = t->shader->token_count, at = 1;
 
 	t->current = &t->main_text;
 	while (at < count && !t->failed)
 	{
-		unsigned long token = tokens[at], opcode = token & 0xFFFF, length;
+		uint32_t token = tokens[at], opcode = token & 0xFFFF, length;
 
 		if (token == OP_END)
 			break;
@@ -2070,12 +2070,12 @@ static void float_text(float value, char *text, size_t size)
 }
 
 char *d3d9_shader_glsl(const struct d3d9_shader *shader, const struct d3d9_glsl_varyings *want,
-	struct d3d9_glsl_varyings *inputs, unsigned long *float_count, unsigned char sampler_kinds[D3D9_SHADER_SAMPLERS],
+	struct d3d9_glsl_varyings *inputs, uint32_t *float_count, unsigned char sampler_kinds[D3D9_SHADER_SAMPLERS],
 	char *error, size_t error_size)
 {
 	struct translation *t = calloc(1, sizeof(*t));
 	struct text out = { 0 };
-	unsigned long index;
+	uint32_t index;
 	char *result = NULL;
 
 	if (!t)
@@ -2104,7 +2104,7 @@ char *d3d9_shader_glsl(const struct d3d9_shader *shader, const struct d3d9_glsl_
 	}
 
 	/* the declarations */
-	text_append(&out, "uniform vec4 %sc[%lu];\nuniform vec4 %sci[%d];\nuniform int %scb[%d];\n", t->pixel ? "p" : "v",
+	text_append(&out, "uniform vec4 %sc[%u];\nuniform vec4 %sci[%d];\nuniform int %scb[%d];\n", t->pixel ? "p" : "v",
 		t->float_count, t->pixel ? "p" : "v", D3D9_SHADER_INT_REGISTERS, t->pixel ? "p" : "v", D3D9_SHADER_BOOL_REGISTERS);
 	for (index = 0; index < D3D9_SHADER_FLOAT_REGISTERS; index++)
 	{
@@ -2116,25 +2116,25 @@ char *d3d9_shader_glsl(const struct d3d9_shader *shader, const struct d3d9_glsl_
 			float_text(t->definitions[index][1], y, sizeof(y));
 			float_text(t->definitions[index][2], z, sizeof(z));
 			float_text(t->definitions[index][3], w, sizeof(w));
-			text_append(&out, "const vec4 cdef%lu = vec4(%s, %s, %s, %s);\n", index, x, y, z, w);
+			text_append(&out, "const vec4 cdef%u = vec4(%s, %s, %s, %s);\n", index, x, y, z, w);
 		}
 	}
 	for (index = 0; index < D3D9_SHADER_INT_REGISTERS; index++)
 	{
 		if (t->int_defined[index])
-			text_append(&out, "const ivec4 cidef%lu = ivec4(%ld, %ld, %ld, %ld);\n", index, t->int_definitions[index][0],
+			text_append(&out, "const ivec4 cidef%u = ivec4(%d, %d, %d, %d);\n", index, t->int_definitions[index][0],
 				t->int_definitions[index][1], t->int_definitions[index][2], t->int_definitions[index][3]);
 	}
 	for (index = 0; index < D3D9_SHADER_SAMPLERS; index++)
 	{
 		if (sampler_kinds[index])
-			text_append(&out, "uniform %s s%lu;\n", sampler_kinds[index] == 3 ? "samplerCube" :
+			text_append(&out, "uniform %s s%u;\n", sampler_kinds[index] == 3 ? "samplerCube" :
 				sampler_kinds[index] == 4 ? "sampler3D" : "sampler2D", index);
 	}
 	for (index = 0; index < MAXIMUM_TEMPORARIES; index++)
 	{
 		if (t->temporaries_used & (1UL << index))
-			text_append(&out, "vec4 r%lu = vec4(0.0);\n", index);
+			text_append(&out, "vec4 r%u = vec4(0.0);\n", index);
 	}
 	text_append(&out,
 		"ivec4 a0 = ivec4(0);\n"
@@ -2157,7 +2157,7 @@ char *d3d9_shader_glsl(const struct d3d9_shader *shader, const struct d3d9_glsl_
 		for (index = 0; index < 4; index++)
 		{
 			if (t->color_outputs & (1UL << index))
-				text_append(&out, "layout(location = %lu) out vec4 o_color%lu;\n", index, index);
+				text_append(&out, "layout(location = %u) out vec4 o_color%u;\n", index, index);
 		}
 		if (!t->color_outputs)
 			text_append(&out, "layout(location = 0) out vec4 o_color0;\n");
@@ -2171,17 +2171,17 @@ char *d3d9_shader_glsl(const struct d3d9_shader *shader, const struct d3d9_glsl_
 		{
 			if (t->input_declared[index])
 			{
-				unsigned long location = 9;
+				uint32_t location = 9;
 				const char *name = t->input_names[index];
 
 				if (!strcmp(name, "POSITION0"))
 					location = 0;
 				else if (!strncmp(name, "TEXCOORD", 8) && name[8] >= '0' && name[8] <= '7' && !name[9])
-					location = 1 + (unsigned long)(name[8] - '0');
+					location = 1 + (uint32_t)(name[8] - '0');
 				if (location == 9)
-					text_append(&out, "vec4 v%lu = vec4(0.0, 0.0, 0.0, 1.0);\n", index);
+					text_append(&out, "vec4 v%u = vec4(0.0, 0.0, 0.0, 1.0);\n", index);
 				else
-					text_append(&out, "layout(location = %lu) in vec4 v%lu;\n", location, index);
+					text_append(&out, "layout(location = %u) in vec4 v%u;\n", location, index);
 			}
 		}
 		for (index = 0; want && index < want->count; index++)
@@ -2197,7 +2197,7 @@ char *d3d9_shader_glsl(const struct d3d9_shader *shader, const struct d3d9_glsl_
 	for (index = 0; index < MAXIMUM_LABELS; index++)
 	{
 		if (t->labels[index])
-			text_append(&out, "void label%lu();\n", index);
+			text_append(&out, "void label%u();\n", index);
 	}
 	if (t->label_text.buffer)
 		text_append(&out, "%s", t->label_text.buffer);

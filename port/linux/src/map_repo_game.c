@@ -46,10 +46,10 @@ addresses (never a player's) and why a document or a file was refused.
 #include <time.h>
 #ifdef _WIN32
 #include <process.h>
-#define process_id() ((long)_getpid())
+#define process_id() ((int32_t)_getpid())
 #else
 #include <unistd.h>
-#define process_id() ((long)getpid())
+#define process_id() ((int32_t)getpid())
 #endif
 
 #if defined(HALO_GAME_BROWSER)
@@ -220,7 +220,7 @@ static void kept_path(const char *name, char *path, size_t size)
 	snprintf(path, size, "%s/%s", platform_save_root(), name);
 }
 
-static long game_load(void *context, const char *name, char *buffer, long size)
+static int32_t game_load(void *context, const char *name, char *buffer, int32_t size)
 {
 	char path[1024];
 	FILE *file;
@@ -236,12 +236,12 @@ static long game_load(void *context, const char *name, char *buffer, long size)
 	if (count == (size_t)size && fgetc(file) != EOF)
 		count = 0;
 	fclose(file);
-	return count ? (long)count : -1;
+	return count ? (int32_t)count : -1;
 }
 
 /* the index or the mirror list streamed into the save root's file name
 (never more than maximum bytes on disk or in memory), then read back */
-static int game_get_document(void *context, const char *url, const char *name, char *buffer, long maximum, long *size,
+static int game_get_document(void *context, const char *url, const char *name, char *buffer, int32_t maximum, int32_t *size,
 	int *status, char *why, int why_size)
 {
 	char path[1024];
@@ -260,7 +260,7 @@ static int game_get_document(void *context, const char *url, const char *name, c
 		char own[160];
 		const char *dot = strrchr(name, '.');
 
-		snprintf(own, sizeof(own), "%.*s.%ld%s", dot ? (int)(dot - name) : (int)strlen(name), name, process_id(),
+		snprintf(own, sizeof(own), "%.*s.%d%s", dot ? (int)(dot - name) : (int)strlen(name), name, process_id(),
 			dot ? dot : "");
 		kept_path(own, path, sizeof(path));
 	}
@@ -283,7 +283,7 @@ static int game_get_document(void *context, const char *url, const char *name, c
 		if (ok)
 		{
 			buffer[count] = 0;
-			*size = (long)count;
+			*size = (int32_t)count;
 		}
 	}
 	if (!ok && !why[0])
@@ -293,7 +293,7 @@ static int game_get_document(void *context, const char *url, const char *name, c
 }
 
 /* a new file beside it, then moved over it (as Delta's cache is written) */
-static void game_save(void *context, const char *name, const char *data, long size)
+static void game_save(void *context, const char *name, const char *data, int32_t size)
 {
 	char path[1024], temporary[1100];
 	FILE *file;
@@ -484,7 +484,7 @@ void map_repo_game_refresh_wait(int milliseconds)
 	map_repo_game_refresh_soon();
 	clock_gettime(CLOCK_REALTIME, &until);
 	until.tv_sec += milliseconds / 1000;
-	until.tv_nsec += (long)(milliseconds % 1000) * 1000000L;
+	until.tv_nsec += (int32_t)(milliseconds % 1000) * 1000000L;
 	if (until.tv_nsec >= 1000000000L)
 	{
 		until.tv_sec++;

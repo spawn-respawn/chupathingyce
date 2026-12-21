@@ -6,6 +6,7 @@ header included in hcex build.
 
 #ifndef __TAG_FILES_H
 #define __TAG_FILES_H
+#include <stdint.h>
 #pragma once
 
 /* ---------- constants */
@@ -26,7 +27,7 @@ void tag_files_close(void);
 
 const char *tag_name_strip_path(char const *name);
 
-char *tag_get_name(long tag_index);
+char *tag_get_name(int32_t tag_index);
 
 /* ---------- globals */
 

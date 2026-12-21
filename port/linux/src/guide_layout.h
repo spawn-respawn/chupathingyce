@@ -18,6 +18,7 @@ SPDX-License-Identifier: GPL-3.0-or-later
 
 #ifndef GUIDE_LAYOUT_H
 #define GUIDE_LAYOUT_H
+#include <stdint.h>
 
 struct guide_rect
 {
@@ -99,7 +100,7 @@ enum
 	GUIDE_MARQUEE_STEP = 120,
 };
 int guide_layout_marquee(const char *text, float width, float size, guide_layout_measure measure, void *context,
-	unsigned long elapsed, char *out, int out_size);
+	uint32_t elapsed, char *out, int out_size);
 
 /* a scrolled box of count lines, shown of them at once: the first line
 shown, kept in 0..count - shown; and its scroll bar's thumb in track (the

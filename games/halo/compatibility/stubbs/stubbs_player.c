@@ -47,7 +47,7 @@ Halo's death camera. director_desired_perspective asks this for drawing and
 for aiming alike (director_camera_deterministic), so both agree. */
 
 boolean stubbs_player_camera_following(
-	long unit_index,
+	int32_t unit_index,
 	short *perspective)
 {
 	struct unit_datum *unit;
@@ -100,7 +100,7 @@ enum
 };
 
 boolean stubbs_player_melee_begin(
-	long biped_index,
+	int32_t biped_index,
 	short *ticks,
 	short *attack_tick)
 {
@@ -160,8 +160,8 @@ boolean stubbs_player_melee_begin(
 		if (!reported)
 		{
 			reported = TRUE;
-			stubbs_mode_log("the player's punch: %d ticks, the blow at %d, damage effect %08lX",
-				frame_count, key_frame, (unsigned long)definition->unit.melee_damage.index);
+			stubbs_mode_log("the player's punch: %d ticks, the blow at %d, damage effect %08X",
+				frame_count, key_frame, (uint32_t)definition->unit.melee_damage.index);
 		}
 	}
 	return TRUE;
@@ -180,7 +180,7 @@ unit without one (the hand, a possessed body) walks. Crouching itself is
 his sprint button too, so a Stubbs player never crouches. */
 
 boolean stubbs_player_sprint(
-	long biped_index,
+	int32_t biped_index,
 	short *state_desired)
 {
 	struct unit_datum *unit = unit_try_and_get(biped_index);
@@ -218,7 +218,7 @@ boolean stubbs_player_sprint(
 }
 
 boolean stubbs_player_never_crouches(
-	long biped_index)
+	int32_t biped_index)
 {
 	struct unit_datum *unit = unit_try_and_get(biped_index);
 
@@ -315,19 +315,19 @@ static pixel32 stubbs_hud_color(
 		(pixel32)(PIN(blue, 0.0f, 1.0f) * 255.0f);
 }
 
-static unsigned long stubbs_hud_special_attacks_shown;
+static uint32_t stubbs_hud_special_attacks_shown;
 
 void stubbs_player_hud_draw(
 	short local_player_index,
-	long unit_index)
+	int32_t unit_index)
 {
 	struct unit_datum *unit = unit_try_and_get(unit_index);
 	rectangle2d window = render.camera.window_bounds;
 	real width = (real)(window.x1 - window.x0);
 	real height = (real)(window.y1 - window.y0);
 	real scale, x0, y0, bar_width, bar_height, border, health, hurt;
-	long font_index;
-	long script_flags;
+	int32_t font_index;
+	int32_t script_flags;
 
 	/* (not while a script holds the camera, as Halo's own HUD) */
 	{
@@ -391,7 +391,7 @@ void stubbs_player_hud_draw(
 		named, with how many the body has left; one he has none of is dim) */
 		{
 			static char const *const names[] = { "GAS", "GRENADE", "HAND", "HEAD" };
-			long origin_unit_index = unit->unit.player_index != NONE ?
+			int32_t origin_unit_index = unit->unit.player_index != NONE ?
 				stubbs_engine_player_origin_unit(unit->unit.player_index) : unit_index;
 			short index;
 			real x = x0;

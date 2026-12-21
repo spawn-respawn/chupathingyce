@@ -6,6 +6,7 @@ header included in hcex build.
 
 #ifndef __GAME_ENGINE_H
 #define __GAME_ENGINE_H
+#include <stdint.h>
 #pragma once
 
 #include "math/real_math.h"
@@ -72,20 +73,20 @@ struct universal_variant
 	byte pad0;
 	byte pad1;
 	byte pad2;
-	unsigned long flags;
-	long goal_radar;
+	uint32_t flags;
+	int32_t goal_radar;
 	boolean odd_man_out;
 	byte pad4;
 	byte pad5;
 	byte pad6;
-	long respawn_time_growth;
-	long respawn_time;
-	long suicide_penalty;
-	long lives;
+	int32_t respawn_time_growth;
+	int32_t respawn_time;
+	int32_t suicide_penalty;
+	int32_t lives;
 	real health;
-	long score_to_win;
-	long weapon_set;
-	long vehicle_set;
+	int32_t score_to_win;
+	int32_t weapon_set;
+	int32_t vehicle_set;
 };
 
 struct ctf_variant
@@ -94,7 +95,7 @@ struct ctf_variant
 	boolean reset_on_capture;
 	boolean flag_must_reset;
 	boolean flag_at_home_to_score;
-	long single_flag_time;
+	int32_t single_flag_time;
 };
 
 struct slayer_variant
@@ -119,17 +120,17 @@ struct oddball_variant
 {
 	boolean random_start;
 	boolean ball_spawn_delay;
-	long speed_with_ball;
-	long trait_with_ball;
-	long trait_without_ball;
-	long oddball_ball_type;
-	long ball_spawn_count;
+	int32_t speed_with_ball;
+	int32_t trait_with_ball;
+	int32_t trait_without_ball;
+	int32_t oddball_ball_type;
+	int32_t ball_spawn_count;
 };
 
 struct race_variant
 {
-	long race_type;
-	long team_scoring;
+	int32_t race_type;
+	int32_t team_scoring;
 };
 
 /* port: Bomb's rules (game_engine_bomb.c) */
@@ -158,11 +159,11 @@ enum
 struct bomb_variant
 {
 	/* seconds the carrier stands in the goal to score; 0: on contact */
-	long arm_time;
+	int32_t arm_time;
 	/* seconds a dropped bomb lies before it resets; 0: never */
-	long reset_time;
+	int32_t reset_time;
 	/* seconds a round lasts (it ends without a score); 0: no limit */
-	long round_time;
+	int32_t round_time;
 	/* _bomb_*_bit */
 	byte flags;
 	/* _bomb_traits_* */
@@ -185,7 +186,7 @@ typedef char verify_game_engine_variant_size[sizeof(union game_engine_variant) =
 struct game_variant
 {
 	wchar_t human_readable_game_description[12];
-	long game_engine_index;
+	int32_t game_engine_index;
 	struct universal_variant universal_variant;
 	union game_engine_variant game_engine_variant;
 	word flags;
@@ -287,76 +288,76 @@ typedef char verify_game_variant_options_size[sizeof(struct game_variant_options
 struct game_engine
 {
 	char const *name;
-	long type;
+	int32_t type;
 	void (*dispose)(void);
 	boolean (*initialize_for_new_map)(void);
 	void (*dispose_from_old_map)(void);
-	void (*player_added)(long player_index);
+	void (*player_added)(int32_t player_index);
 	void (*game_ending)(void);
 	void (*game_starting)(void);
-	void (*statistics_append)(long statistic);
+	void (*statistics_append)(int32_t statistic);
 	void (*handle_client_message)(void *message);
 	void (*handle_server_message)(void *message);
 	void (*pregame_post_rasterize)(void);
 	void (*post_rasterize_objects)(void);
 	void (*player_update_each_tick)(
-		long player_index);
+		int32_t player_index);
 	void (*objective_weapon_update)(
-		long item_index,
+		int32_t item_index,
 		struct weapon_datum *weapon);
 	boolean (*picking_up)(
-		long weapon_index,
-		long player_index);
+		int32_t weapon_index,
+		int32_t player_index);
 	void (*weapon_dropped)(
-		long weapon_index);
+		int32_t weapon_index);
 	void (*update)(void);
-	long (*get_player_score)(
-		long player_index,
+	int32_t (*get_player_score)(
+		int32_t player_index,
 		enum get_score_type score_type);
 	wchar_t *(*format_player_score)(
-		long player_index,
+		int32_t player_index,
 		wchar_t *string);
 	wchar_t *(*format_score_name)(
 		wchar_t *string);
 	wchar_t *(*format_team_name)(
-		long team_index,
+		int32_t team_index,
 		wchar_t *string);
 	boolean (*allow_pick_up)(
-		long unit_index,
-		long weapon_index);
+		int32_t unit_index,
+		int32_t weapon_index);
 	void (*player_damaged_player)(
-		long damaging_player_index,
-		long dead_player_index,
+		int32_t damaging_player_index,
+		int32_t dead_player_index,
 		boolean damage_type);
 	void (*player_killed_player)(
-		long killing_player_index,
-		long killing_object_index,
-		long dead_player_index,
+		int32_t killing_player_index,
+		int32_t killing_object_index,
+		int32_t dead_player_index,
 		boolean friendly_fire);
 	boolean (*format_message)(
-		long player_index,
-		long message,
-		long message_data,
+		int32_t player_index,
+		int32_t message,
+		int32_t message_data,
 		wchar_t *buffer,
-		long buffer_size);
+		int32_t buffer_size);
 	real (*starting_location_rating)(
-		long player_index,
+		int32_t player_index,
 		struct player_starting_location const *starting_location);
 	void (*prespawn_player_update)(
-		long player_index);
+		int32_t player_index);
 	void (*player_update)(
-		long player_index);
+		int32_t player_index);
 	void (*team_index_override)(void);
 	boolean (*player_can_see_goal)(
-		long player_index,
-		long goal_index);
+		int32_t player_index,
+		int32_t goal_index);
 	boolean (*test_flag)(
-		long flag);
+		int32_t flag);
 	boolean (*test_trait)(
-		long trait,
-		long value);
-	long (*did_player_win)(
-		long player_index);
+		int32_t trait,
+		int32_t value);
+	int32_t (*did_player_win)(
+		int32_t player_index);
 };
 #ifndef HALO_64BIT
 
@@ -447,28 +448,28 @@ void game_engine_traits_clean(struct game_traits *traits);
 boolean game_engine_traits_active(void);
 /* the traits' damage multiplier (1 when none), and whether a player has
 shields by them (NONE: the game type's own rule) */
-real game_engine_traits_damage_multiplier(long damaging_player_index, long damaged_player_index);
-long game_engine_traits_shields(long player_index);
+real game_engine_traits_damage_multiplier(int32_t damaging_player_index, int32_t damaged_player_index);
+int32_t game_engine_traits_shields(int32_t player_index);
 /* the traits' jump, gravity and melee reach multipliers of a player (1 when
 none, or when its machine or the host lacks them: it moves and strikes as
 it always did) */
-real game_engine_traits_jump_multiplier(long player_index);
-real game_engine_traits_gravity_multiplier(long player_index);
-real game_engine_traits_melee_multiplier(long player_index);
+real game_engine_traits_jump_multiplier(int32_t player_index);
+real game_engine_traits_gravity_multiplier(int32_t player_index);
+real game_engine_traits_melee_multiplier(int32_t player_index);
 /* the host's: its game's traits, for Delta Peer to send (none for a game
 that is no Bomb game type) */
 void game_engine_bomb_host_traits(struct game_variant const *variant);
 /* a melee-only Bomb game: and the map's energy sword in the unit's hands,
 if the map has one players can use */
 boolean game_engine_bomb_melee_only(void);
-void game_engine_bomb_give_sword(long unit_index);
+void game_engine_bomb_give_sword(int32_t unit_index);
 /* whether a weapon is a melee-only game's unseen fists (the pistol, given
 where the map has no sword): not drawn, no HUD of its own, can't shoot */
-boolean game_engine_bomb_hides_weapon(long definition_index);
+boolean game_engine_bomb_hides_weapon(int32_t definition_index);
 /* a player's view's Bomb HUD (game_engine.c draws it after the HUD): the
 round's clock and each team's rounds, the planted bomb's countdown, and the
 carrier's arming */
-void game_engine_bomb_rasterize(long player_index);
+void game_engine_bomb_rasterize(int32_t player_index);
 /* whether the map's scripts are off: a Bomb game on a court with a game of
 its own (game_engine_bomb.c, bomb_courts) */
 boolean game_engine_bomb_scripts_off(void);
@@ -479,30 +480,30 @@ boolean game_engine_bomb_weapon_placement_allowed(struct scenario_object_datum c
 	struct tag_block *palette);
 /* whether a weapon's pickup line is not shown (the bomb's: the game's own
 message says who has it) */
-boolean game_engine_bomb_hides_pickup(long weapon_definition_index);
+boolean game_engine_bomb_hides_pickup(int32_t weapon_definition_index);
 /* the game's report's Bomb members (JSON, without braces, into text): a
 player's line's, and the game's; their length, 0 for none (another game
 type) */
-long game_engine_bomb_report_player(long player_index, char *text, long size);
-long game_engine_bomb_report_game(char *text, long size);
+int32_t game_engine_bomb_report_player(int32_t player_index, char *text, int32_t size);
+int32_t game_engine_bomb_report_game(char *text, int32_t size);
 /* a player's carry seconds, carrier kills and kills as carrier (the event
 log's); FALSE when no Bomb game is running */
-boolean game_engine_bomb_player_statistics(long player_index, long *carry_seconds, long *carrier_kills,
-	long *kills_as_carrier);
+boolean game_engine_bomb_player_statistics(int32_t player_index, int32_t *carry_seconds, int32_t *carrier_kills,
+	int32_t *kills_as_carrier);
 /* the network test's (network_test.c): the bomb, a team's goal, a team's
 score, the round, and the goal the bomb is planted in, arming (the host's;
 NONE: none) */
-long game_engine_bomb_weapon(void);
-long game_engine_bomb_planted_goal(void);
-boolean game_engine_bomb_goal(long team_index, union real_point3d *position);
-long game_engine_bomb_team_score(long team_index);
-long game_engine_bomb_round(void);
+int32_t game_engine_bomb_weapon(void);
+int32_t game_engine_bomb_planted_goal(void);
+boolean game_engine_bomb_goal(int32_t team_index, union real_point3d *position);
+int32_t game_engine_bomb_team_score(int32_t team_index);
+int32_t game_engine_bomb_round(void);
 /* a goal's countdown and blast: whether a death counts nothing (the scoring
 team's own in the blast) and when its player respawns, the countdown's
 second now (0: none), and whether no one spawns (the blast's pause) */
-boolean game_engine_bomb_silent_death(long killing_player_index, long dead_player_index, boolean friendly_fire);
-long game_engine_bomb_silent_respawn_ticks(void);
-long game_engine_bomb_countdown(void);
+boolean game_engine_bomb_silent_death(int32_t killing_player_index, int32_t dead_player_index, boolean friendly_fire);
+int32_t game_engine_bomb_silent_respawn_ticks(void);
+int32_t game_engine_bomb_countdown(void);
 boolean game_engine_bomb_holds_spawns(void);
 /* whether the game is played in rounds (a Bomb game type): a team change
 waits for the player's next respawn or the next round (team_change.c) */
@@ -511,7 +512,7 @@ boolean game_engine_bomb_rounds(void);
 be one); falling for too long still kills */
 boolean game_engine_bomb_landing_damage(void);
 /* a unit struck by a melee blow that didn't kill it: a carrier's fumble */
-void game_engine_bomb_unit_struck(long unit_index);
+void game_engine_bomb_unit_struck(int32_t unit_index);
 #endif
 
 /* port: the most a game type's state for the distributed netcode's clients
@@ -548,8 +549,8 @@ enum
 	_friendly_damage_shields
 };
 short game_engine_friendly_damage(
-	long attacker_player_index,
-	long object_index,
+	int32_t attacker_player_index,
+	int32_t object_index,
 	boolean explosive);
 /* port: the PC options of a variant that has none of its own (saved before
 them, or built in): the Xbox game's play */
@@ -559,9 +560,9 @@ void game_variant_options_default(
 void game_engine_playlist_initialize(
 	void);
 
-long game_globals_get_weapon(
+int32_t game_globals_get_weapon(
 	struct game_globals *game_globals,
-	long weapon_list_index);
+	int32_t weapon_list_index);
 
 void game_engine_playlist_begin(
 	void);
@@ -570,41 +571,41 @@ boolean game_engine_get_current_stage(
 	struct game_variant *variant,
 	char *map_name);
 
-long list_index_to_weapon_definition_index(
-	long weapon_list_index);
+int32_t list_index_to_weapon_definition_index(
+	int32_t weapon_list_index);
 
-long weapon_definition_index_to_list_index(
-	long weapon_definition_index);
+int32_t weapon_definition_index_to_list_index(
+	int32_t weapon_definition_index);
 
 void game_engine_state_message(
-	long player_index,
-	long state_message,
-	long state_message_player_index);
+	int32_t player_index,
+	int32_t state_message,
+	int32_t state_message_player_index);
 
 void game_engine_player_depower_active_camo(
-	long player_index);
+	int32_t player_index);
 
-long game_engine_get_team_score(
-	long team_index);
+int32_t game_engine_get_team_score(
+	int32_t team_index);
 
-long players_in_game(
+int32_t players_in_game(
 	void);
 
 real get_blink_alpha(
 	void);
 
-long game_engine_player_get_team_index(
-	long player_index);
+int32_t game_engine_player_get_team_index(
+	int32_t player_index);
 
 void game_engine_update_player_always_invis(
-	long player_index);
+	int32_t player_index);
 
 boolean game_engine_player_has_flag(
-	long player_index);
+	int32_t player_index);
 
 void game_show_score(
-	long player_index,
-	long score);
+	int32_t player_index,
+	int32_t score);
 
 void get_postgame_hilite_colors(
 	union real_argb_color *winner_color,
@@ -617,7 +618,7 @@ boolean game_engine_showing_postgame(
 	void);
 /* port: 0 while the game plays, then 1 to 3 as it ends (game_engine.c's
 game_engine_mode) */
-long game_engine_postgame_mode(
+int32_t game_engine_postgame_mode(
 	void);
 /* port: the carnage report's prompt as last drawn, in the menus'
 coordinates: its line's top and bottom, its ends, and where its second part
@@ -634,9 +635,9 @@ void game_engine_postgame_prompt_press(
 	short part);
 
 boolean game_engine_get_state_message(
-	long player_index,
+	int32_t player_index,
 	wchar_t *message,
-	long maximum_length);
+	int32_t maximum_length);
 
 boolean game_engine_force_single_screen(
 	void);
@@ -654,7 +655,7 @@ void game_engine_game_starting(
 	void);
 
 void game_engine_statistics_append(
-	long statistic);
+	int32_t statistic);
 
 void game_engine_handle_client_message(
 	void *message);
@@ -677,11 +678,11 @@ void game_engine_update_non_deterministic(
 	real delta_seconds);
 
 boolean match_game_type(
-	long game_type,
-	long count,
+	int32_t game_type,
+	int32_t count,
 	short const *game_types);
 void game_engine_flag_reset(
-	long weapon_index,
+	int32_t weapon_index,
 	union real_point3d const *position);
 
 void game_engine_initialize(
@@ -690,10 +691,10 @@ void game_engine_initialize(
 void game_engine_initialize_for_new_map(
 	void);
 void game_engine_player_added(
-	long player_index);
+	int32_t player_index);
 
 real game_engine_get_distance_rating_for_spawn(
-	long player_index,
+	int32_t player_index,
 	union real_point3d const *position);
 
 void game_engine_variant_cleanup(
@@ -706,39 +707,39 @@ boolean game_engine_can_score(
 	void);
 
 real game_engine_get_starting_location_rating(
-	long player_index,
+	int32_t player_index,
 	struct player_starting_location const *starting_location);
 boolean game_engine_should_spawn_player(
-	long player_index);
+	int32_t player_index);
 void game_engine_client_respawn_countdown(
-	long player_index);
+	int32_t player_index);
 void game_engine_client_respawned(
-	long player_index);
+	int32_t player_index);
 void game_engine_postspawn_player_update(
-	long player_index);
+	int32_t player_index);
 
 boolean game_engine_allow_pick_up(
-	long unit_index,
-	long weapon_index);
+	int32_t unit_index,
+	int32_t weapon_index);
 
 boolean game_engine_picking_up(
-	long unit_index,
-	long weapon_index);
+	int32_t unit_index,
+	int32_t weapon_index);
 
 boolean game_engine_test_flag(
-	long flag);
+	int32_t flag);
 
 boolean game_engine_test_trait(
-	long trait,
-	long value);
+	int32_t trait,
+	int32_t value);
 
 void game_engine_prespawn_player_update(
-	long player_index);
+	int32_t player_index);
 
-long game_engine_did_player_win(
-	long player_index);
-long game_engine_did_player_win_default(
-	long player_index);
+int32_t game_engine_did_player_win(
+	int32_t player_index);
+int32_t game_engine_did_player_win_default(
+	int32_t player_index);
 
 struct game_variant *game_engine_get_variant(
 	void);
@@ -758,9 +759,9 @@ void game_engine_set_goal_position(
 	union real_point3d const *position,
 	real height,
 	char const *name,
-	long player_index,
+	int32_t player_index,
 	short team_index,
-	long ignore_player_index);
+	int32_t ignore_player_index);
 
 boolean game_engine_has_teams(
 	void);
@@ -772,25 +773,25 @@ boolean game_engine_allow_dynamic_lighting(
 	void);
 
 boolean game_engine_infinite_grenades(
-	long player_index);
+	int32_t player_index);
 
 boolean game_engine_has_shield(
-	long player_index);
+	int32_t player_index);
 
 boolean game_engine_draw_object_in_motion_sensor(
-	long unit_index);
+	int32_t unit_index);
 
 boolean game_engine_hud_draw_motion_sensor(
-	long player_index);
+	int32_t player_index);
 
 boolean game_engine_player_has_stealth_weapon(
-	long player_index);
+	int32_t player_index);
 
 void game_engine_weapon_fired(
-	long player_index);
+	int32_t player_index);
 
 short game_engine_player_get_custom_motion_sensor_positions(
-	long player_index,
+	int32_t player_index,
 	union real_point2d *positions,
 	byte *goal_indices,
 	short maximum_count);
@@ -800,18 +801,18 @@ void game_engine_render_nav_points(
 
 union real_rgb_color *game_engine_player_get_change_color(
 	union real_rgb_color *change_color,
-	long player_index);
+	int32_t player_index);
 
-long find_netgame_flags(
+int32_t find_netgame_flags(
 	union real_point3d const *position,
 	real radius,
 	real height,
 	short type,
 	short team_index,
-	long maximum_count,
-	long *flag_indices);
+	int32_t maximum_count,
+	int32_t *flag_indices);
 
-long find_netgame_flag(
+int32_t find_netgame_flag(
 	union real_point3d const *position,
 	real radius,
 	real height,
@@ -825,12 +826,12 @@ void game_engine_clear_goal_position(
 	short goal_index);
 
 void game_engine_objective_weapon_deleted(
-	long weapon_index);
+	int32_t weapon_index);
 
-long get_flag_definition_index(
+int32_t get_flag_definition_index(
 	void);
 
-long get_ball_definition_index(
+int32_t get_ball_definition_index(
 	void);
 
 void game_engine_override_map_name(
@@ -856,68 +857,68 @@ terminator */
 Delta name, an impersonation masked, else the game name (in buffer, or the
 player's own) */
 wchar_t const *game_engine_player_shown_name(
-	long player_index,
+	int32_t player_index,
 	wchar_t *buffer,
-	long size);
+	int32_t size);
 
 void ticks_to_unicode_time_string(
-	long ticks,
-	unsigned long character_count,
+	int32_t ticks,
+	uint32_t character_count,
 	wchar_t *string);
 
 void game_engine_player_damaged_player(
-	long damaging_player_index,
-	long dead_player_index,
+	int32_t damaging_player_index,
+	int32_t dead_player_index,
 	boolean damage_type);
 
 boolean game_engine_player_is_out_of_lives(
-	long player_index);
+	int32_t player_index);
 
 boolean game_engine_man_out(
-	long player_index);
+	int32_t player_index);
 
 boolean game_engine_hud_draw_messages(
-	long player_index);
+	int32_t player_index);
 
 boolean game_engine_force_autopickup(
-	long unit_index,
-	long weapon_index);
+	int32_t unit_index,
+	int32_t weapon_index);
 
 void game_engine_play_multiplayer_sound(
-	long sound_index);
+	int32_t sound_index);
 /* port: the hit tone (audio.hit_sounds), where the map's globals have it */
 void game_engine_play_hit_sound(void);
 #ifdef HALO_GAME_BROWSER
 boolean game_engine_multiplayer_sound_exists(
-	long sound_index);
+	int32_t sound_index);
 #endif
 void game_engine_update_multiplayer_sound(
 	void);
 void game_engine_intialize_queued_sounds(
 	void);
 
-long game_engine_remap_object_definition(long definition_index);
+int32_t game_engine_remap_object_definition(int32_t definition_index);
 
-long game_engine_remap_vehicle(long vehicle_definition_index);
-long game_engine_remap_equipment(long equipment_definition_index);
+int32_t game_engine_remap_vehicle(int32_t vehicle_definition_index);
+int32_t game_engine_remap_equipment(int32_t equipment_definition_index);
 void game_show_score_team(
-	long team_index,
-	long score);
+	int32_t team_index,
+	int32_t score);
 void game_show_score_you_ally_enemy(
-	long player_index,
-	long you_score,
-	long ally_score,
-	long enemy_score,
-	long other_player_index);
+	int32_t player_index,
+	int32_t you_score,
+	int32_t ally_score,
+	int32_t enemy_score,
+	int32_t other_player_index);
 void game_show_score_extended(
-	long player_index,
-	long score,
-	long team_index);
-long game_engine_remap_weapon(long weapon_definition_index);
+	int32_t player_index,
+	int32_t score,
+	int32_t team_index);
+int32_t game_engine_remap_weapon(int32_t weapon_definition_index);
 
 
 boolean game_engine_allow_integrated_lights(
-	long object_index);
+	int32_t object_index);
 #ifdef HALO_CONSOLE_MATCH_LIGHT_LIMITS
 /* port: the match's flashlight beams left undrawn (a drawing choice only:
 game_engine_build_lighting, object_lights.c) */
@@ -926,9 +927,9 @@ boolean game_engine_flashlight_beams_hidden(
 #endif
 
 void game_engine_player_killed(
-	long killing_player_index,
-	long killing_object_index,
-	long dead_player_index,
+	int32_t killing_player_index,
+	int32_t killing_object_index,
+	int32_t dead_player_index,
 	boolean friendly_fire);
 
 /* ---------- globals */
@@ -938,17 +939,17 @@ extern struct game_engine *game_engine;
 /* ---------- public code */
 
 real game_engine_get_damage_multiplier(
-	long damaging_player_index,
-	long damaged_player_index);
+	int32_t damaging_player_index,
+	int32_t damaged_player_index);
 
 #ifdef HALO_64BIT
-long game_engine_did_player_win_default(
-	long player_index);
+int32_t game_engine_did_player_win_default(
+	int32_t player_index);
 
 void game_show_score_extended(
-	long player_index,
-	long score,
-	long team_index);
+	int32_t player_index,
+	int32_t score,
+	int32_t team_index);
 
 #endif
 #ifdef HALO_BIG_ENDIAN
@@ -958,18 +959,18 @@ little-endian on the wire, as the PCs and the original Xbox send them. Each
 game type's turns its own between this machine's order and the wire's
 (either way: their layouts are fixed), a state of another size left as it
 is (its read refuses it). */
-void distributed_wire_swap(void *data, long count, long size);
+void distributed_wire_swap(void *data, int32_t count, int32_t size);
 /* the fields from first to last of the state, numbers of size bytes each
 with no padding between them */
 #define GAME_ENGINE_NETWORK_STATE_SWAP(state, first, last, size) \
 	distributed_wire_swap(&(state)->first, \
-		(long)(((byte *)&(state)->last + sizeof((state)->last) - (byte *)&(state)->first) / (size)), (size))
-void game_engine_slayer_network_state_byte_swap(byte *buffer, long size);
-void game_engine_ctf_network_state_byte_swap(byte *buffer, long size);
-void game_engine_oddball_network_state_byte_swap(byte *buffer, long size);
-void game_engine_king_network_state_byte_swap(byte *buffer, long size);
-void game_engine_race_network_state_byte_swap(byte *buffer, long size);
-void game_engine_bomb_network_state_byte_swap(byte *buffer, long size);
+		(int32_t)(((byte *)&(state)->last + sizeof((state)->last) - (byte *)&(state)->first) / (size)), (size))
+void game_engine_slayer_network_state_byte_swap(byte *buffer, int32_t size);
+void game_engine_ctf_network_state_byte_swap(byte *buffer, int32_t size);
+void game_engine_oddball_network_state_byte_swap(byte *buffer, int32_t size);
+void game_engine_king_network_state_byte_swap(byte *buffer, int32_t size);
+void game_engine_race_network_state_byte_swap(byte *buffer, int32_t size);
+void game_engine_bomb_network_state_byte_swap(byte *buffer, int32_t size);
 #endif
 
 #ifdef HALO_PORT_CONSOLE_LIMITS
@@ -991,14 +992,14 @@ struct game_engine_network_state_field
 build's): TRUE when it was a PC host's and is folded, FALSE when it was
 and is not, NONE when it is not a PC host's (the caller reads it as its
 own) */
-long game_engine_network_state_fold(byte const *buffer, long size, void *state, long state_size,
-	struct game_engine_network_state_field const *fields, long field_count, char const *name);
+int32_t game_engine_network_state_fold(byte const *buffer, int32_t size, void *state, int32_t state_size,
+	struct game_engine_network_state_field const *fields, int32_t field_count, char const *name);
 #ifdef HALO_BIG_ENDIAN
 /* a PC host's state (size bytes, not this build's state_size) between the
 wire's byte order and this machine's, by its fields; FALSE for another
 size, left as it is */
-boolean game_engine_network_state_fields_byte_swap(byte *buffer, long size, long state_size,
-	struct game_engine_network_state_field const *fields, long field_count);
+boolean game_engine_network_state_fields_byte_swap(byte *buffer, int32_t size, int32_t state_size,
+	struct game_engine_network_state_field const *fields, int32_t field_count);
 #endif
 #endif
 

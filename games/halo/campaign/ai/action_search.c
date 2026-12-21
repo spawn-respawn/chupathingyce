@@ -58,7 +58,7 @@ symbols in this file:
 /* ---------- public code */
 
 boolean action_search_setup_target(
-	long actor_index,
+	int32_t actor_index,
 	boolean must_charge,
 	struct search_state_data *state_data)
 {
@@ -79,7 +79,7 @@ boolean action_search_setup_target(
 }
 
 boolean action_search_setup_pursuit(
-	long actor_index,
+	int32_t actor_index,
 	short firing_position_index,
 	boolean tenacious,
 	struct search_state_data *state_data)
@@ -120,7 +120,7 @@ boolean action_search_setup_pursuit(
 }
 
 boolean action_search_setup_undirected(
-	long actor_index,
+	int32_t actor_index,
 	boolean tenacious,
 	struct search_state_data *state_data)
 {
@@ -140,7 +140,7 @@ boolean action_search_setup_undirected(
 }
 
 void action_search_update(
-	long actor_index)
+	int32_t actor_index)
 {
 	struct actor_datum *actor = actor_get(actor_index);
 	struct search_state_data *state_data = &actor->state.action_data.search;
@@ -226,7 +226,7 @@ void action_search_update(
 }
 
 void action_search_flush_position_indices(
-	long actor_index)
+	int32_t actor_index)
 {
 	struct actor_datum *actor = actor_get(actor_index);
 	struct search_state_data *state_data = &actor->state.action_data.search;
@@ -240,7 +240,7 @@ void action_search_flush_position_indices(
 }
 
 void action_search_flush_structure_indices(
-	long actor_index)
+	int32_t actor_index)
 {
 	struct actor_datum *actor = actor_get(actor_index);
 	struct search_state_data *state_data = &actor->state.action_data.search;
@@ -251,7 +251,7 @@ void action_search_flush_structure_indices(
 }
 
 void action_search_control(
-	long actor_index)
+	int32_t actor_index)
 {
 	struct actor_datum *actor = actor_get(actor_index);
 	struct actor_definition *definition = actor_definition_get(actor->meta.definition_index);
@@ -264,7 +264,7 @@ void action_search_control(
 	}
 	else
 	{
-		long minimum_search_time = MAX(state_data->search_desired_time/3, 3*TICKS_PER_SECOND);
+		int32_t minimum_search_time = MAX(state_data->search_desired_time/3, 3*TICKS_PER_SECOND);
 
 		if (state_data->search_desired_time - state_data->search_remaining_time <
 			minimum_search_time)
@@ -313,22 +313,22 @@ void action_search_control(
 }
 
 void action_search_begin(
-	long actor_index)
+	int32_t actor_index)
 {
 	struct actor_datum *actor = actor_get(actor_index);
 	struct actor_definition *definition = actor_definition_get(actor->meta.definition_index);
 	struct search_state_data *state_data = &actor->state.action_data.search;
-	long search_time;
+	int32_t search_time;
 
 	if (state_data->pursuit_location.type == 0)
 	{
-		search_time = (long)(real_random_range(
+		search_time = (int32_t)(real_random_range(
 			definition->pursuit.target_location_time_lower_bound,
 			definition->pursuit.target_location_time_upper_bound)*TICKS_PER_SECOND);
 	}
 	else
 	{
-		search_time = (long)(real_random_range(
+		search_time = (int32_t)(real_random_range(
 			definition->pursuit.pursuit_position_time_lower_bound,
 			definition->pursuit.pursuit_position_time_upper_bound)*TICKS_PER_SECOND);
 	}
@@ -338,7 +338,7 @@ void action_search_begin(
 }
 
 boolean action_search_perform(
-	long actor_index)
+	int32_t actor_index)
 {
 	struct actor_datum *actor = actor_get(actor_index);
 	struct search_state_data *state_data = &actor->state.action_data.search;
@@ -435,7 +435,7 @@ boolean action_search_perform(
 				searching_actor_count >=
 					(short)((state_data->pursuit_location.type == 1) ? 2 : 4))
 			{
-				long last_perceived_time;
+				int32_t last_perceived_time;
 
 				state_data->search_done = TRUE;
 				last_perceived_time = NONE;

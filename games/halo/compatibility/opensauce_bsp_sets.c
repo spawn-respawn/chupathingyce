@@ -100,7 +100,7 @@ enum
 
 struct bsp_sets_game_state
 {
-	unsigned long mark;
+	uint32_t mark;
 	signed char lightmap_sets[MAXIMUM_BSPS];
 	signed char sky_sets[MAXIMUM_BSPS];
 };
@@ -112,9 +112,9 @@ struct bsp_modifier
 {
 	short structure_bsp_index;
 	byte const *lightmap_sets;
-	long lightmap_set_count;
+	int32_t lightmap_set_count;
 	byte const *sky_sets;
-	long sky_set_count;
+	int32_t sky_set_count;
 };
 
 /* ---------- globals */
@@ -122,15 +122,15 @@ struct bsp_modifier
 static struct
 {
 	void *tag_instances;
-	long tag_count;
+	int32_t tag_count;
 	struct bsp_modifier modifiers[MAXIMUM_MODIFIERS];
 	short modifier_count;
 	/* the current BSP's, and what stands in for its skies (NONE: the
 	scenario's own) */
 	short structure_bsp_index;
-	long sky_overrides[MAXIMUM_SKIES];
+	int32_t sky_overrides[MAXIMUM_SKIES];
 	/* the current BSP's own lightmap bitmap, while a set's stands in */
-	long stock_lightmap;
+	int32_t stock_lightmap;
 	boolean lightmap_replaced;
 	/* the choices, in the game state's tail, and what was there before */
 	struct bsp_sets_game_state *state;
@@ -166,14 +166,14 @@ static unsigned short bsp_sets_u16(
 /* a tag handle's root, if it is a tag of group in the map (its instance's
 group and handle), else NULL */
 static void *bsp_sets_tag_get(
-	unsigned long tag_index,
-	unsigned long group_tag,
-	unsigned long size)
+	uint32_t tag_index,
+	uint32_t group_tag,
+	uint32_t size)
 {
 	byte const *instance;
-	unsigned long instance_group, instance_index, address;
+	uint32_t instance_group, instance_index, address;
 
-	if (tag_index == 0xFFFFFFFFUL || !bsp_sets.tag_instances || (long)(tag_index & 0xFFFF) >= bsp_sets.tag_count)
+	if (tag_index == 0xFFFFFFFFUL || !bsp_sets.tag_instances || (int32_t)(tag_index & 0xFFFF) >= bsp_sets.tag_count)
 		return NULL;
 	instance = (byte const *)bsp_sets.tag_instances + (tag_index & 0xFFFF) * TAG_INSTANCE_SIZE;
 	memcpy(&instance_group, instance, sizeof(instance_group));
@@ -187,18 +187,18 @@ static void *bsp_sets_tag_get(
 /* a block's elements, all within the map's tags, NULL if none */
 static byte const *bsp_sets_block(
 	byte const *owner,
-	long offset,
-	unsigned long element_size,
-	long maximum,
-	long *count)
+	int32_t offset,
+	uint32_t element_size,
+	int32_t maximum,
+	int32_t *count)
 {
-	long elements = (long)content_u32(owner + offset);
+	int32_t elements = (int32_t)content_u32(owner + offset);
 
 	*count = 0;
 	if (elements <= 0 || elements > maximum)
 		return NULL;
 	*count = elements;
-	return ce_loaded_pointer(content_u32(owner + offset + 4), (unsigned long)elements * element_size);
+	return ce_loaded_pointer(content_u32(owner + offset + 4), (uint32_t)elements * element_size);
 }
 
 static struct bsp_modifier *bsp_sets_modifier(
@@ -217,11 +217,11 @@ static struct bsp_modifier *bsp_sets_modifier(
 /* a set by its name, NONE if there is none */
 static short bsp_sets_find(
 	byte const *sets,
-	long count,
-	unsigned long size,
+	int32_t count,
+	uint32_t size,
 	char const *name)
 {
-	long index;
+	int32_t index;
 
 	for (index = 0; sets && name && index < count; index++)
 	{
@@ -235,7 +235,7 @@ static short bsp_sets_find(
 static void bsp_sets_state_claim(
 	void)
 {
-	unsigned long used = 0, capacity = 0, offset;
+	uint32_t used = 0, capacity = 0, offset;
 	byte *image = game_state_port_cpu_region(&used, &capacity);
 
 	offset = (used + 15) & ~15UL;
@@ -258,7 +258,7 @@ static short bsp_sets_chosen(
 	struct bsp_modifier const *modifier,
 	boolean sky)
 {
-	long index, count;
+	int32_t index, count;
 
 	if (!modifier || !bsp_sets.state)
 		return NONE;
@@ -286,7 +286,7 @@ static void bsp_sets_apply_lightmap(
 	struct bsp_modifier const *modifier)
 {
 	struct structure_bsp *structure_bsp = global_structure_bsp_get();
-	long wanted;
+	int32_t wanted;
 
 	if (!structure_bsp)
 		return;
@@ -296,14 +296,14 @@ static void bsp_sets_apply_lightmap(
 	if (bsp_sets_chosen(modifier, FALSE) != NONE && modifier->lightmap_sets)
 	{
 		byte const *set = modifier->lightmap_sets + bsp_sets_chosen(modifier, FALSE) * LIGHTMAP_SET_SIZE;
-		unsigned long bitmap_index = content_u32(set + LIGHTMAP_SET_STANDARD_OFFSET + 0x0C);
+		uint32_t bitmap_index = content_u32(set + LIGHTMAP_SET_STANDARD_OFFSET + 0x0C);
 		struct bitmap_group const *replacement = bsp_sets_tag_get(bitmap_index, 'bitm', sizeof(struct bitmap_group));
 		struct bitmap_group const *own = bsp_sets.stock_lightmap != NONE ?
-			bsp_sets_tag_get((unsigned long)bsp_sets.stock_lightmap, 'bitm', sizeof(struct bitmap_group)) : NULL;
+			bsp_sets_tag_get((uint32_t)bsp_sets.stock_lightmap, 'bitm', sizeof(struct bitmap_group)) : NULL;
 
 		/* (as many lightmaps as the BSP's own: its surfaces index them) */
 		if (replacement && own && replacement->bitmaps.count >= own->bitmaps.count)
-			wanted = (long)bitmap_index;
+			wanted = (int32_t)bitmap_index;
 		else
 			bsp_sets_log("lightmap set '%.32s' of bsp %d has no lightmap bitmap fit for it: the bsp's own kept",
 				(char const *)set, (int)modifier->structure_bsp_index);
@@ -327,19 +327,19 @@ static void bsp_sets_apply_skies(
 	if (bsp_sets_chosen(modifier, TRUE) != NONE && modifier->sky_sets)
 	{
 		byte const *set = modifier->sky_sets + bsp_sets_chosen(modifier, TRUE) * SKY_SET_SIZE;
-		long count;
+		int32_t count;
 		byte const *skies = bsp_sets_block(set, SKY_SET_SKIES_OFFSET, SKY_SET_SKY_SIZE, MAXIMUM_SET_SKIES, &count);
-		long sky;
+		int32_t sky;
 
 		for (sky = 0; skies && sky < count; sky++)
 		{
 			byte const *entry = skies + sky * SKY_SET_SKY_SIZE;
 			short sky_index = (short)bsp_sets_u16(entry + SKY_SET_SKY_INDEX_OFFSET);
-			unsigned long tag_index = content_u32(entry + SKY_SET_SKY_REFERENCE_OFFSET + 0x0C);
+			uint32_t tag_index = content_u32(entry + SKY_SET_SKY_REFERENCE_OFFSET + 0x0C);
 
 			/* (a sky of the 'sky ' group; anything else passed over) */
 			if (sky_index >= 0 && sky_index < MAXIMUM_SKIES && bsp_sets_tag_get(tag_index, 'sky ', 4))
-				bsp_sets.sky_overrides[sky_index] = (long)tag_index;
+				bsp_sets.sky_overrides[sky_index] = (int32_t)tag_index;
 		}
 	}
 }
@@ -348,11 +348,11 @@ static void bsp_sets_apply_skies(
 
 void opensauce_bsp_sets_tags_loaded(
 	void *tag_instances,
-	long tag_count,
-	unsigned long scenario_tag_index)
+	int32_t tag_count,
+	uint32_t scenario_tag_index)
 {
 	byte const *scenario, *modifiers;
-	long count, index;
+	int32_t count, index;
 
 	opensauce_bsp_sets_map_unloaded();
 	if (!opensauce_map_active() || !tag_instances || tag_count <= 0)
@@ -413,7 +413,7 @@ void opensauce_bsp_sets_structure_bsp_loaded(
 	modifier = bsp_sets_modifier(structure_bsp_index);
 	if (modifier)
 	{
-		bsp_sets_log("bsp %d loaded: lightmap set %d of %ld, sky set %d of %ld (-1: its own)", (int)structure_bsp_index,
+		bsp_sets_log("bsp %d loaded: lightmap set %d of %d, sky set %d of %d (-1: its own)", (int)structure_bsp_index,
 			(int)bsp_sets_chosen(modifier, FALSE), modifier->lightmap_set_count, (int)bsp_sets_chosen(modifier, TRUE),
 			modifier->sky_set_count);
 	}
@@ -440,9 +440,9 @@ void opensauce_bsp_sets_game_state_loaded(
 	bsp_sets_apply_skies(modifier);
 }
 
-long opensauce_bsp_sets_sky(
+int32_t opensauce_bsp_sets_sky(
 	short sky_index,
-	long definition_index)
+	int32_t definition_index)
 {
 	if (!bsp_sets.modifier_count || sky_index < 0 || sky_index >= MAXIMUM_SKIES ||
 		bsp_sets.sky_overrides[sky_index] == NONE)

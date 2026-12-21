@@ -103,7 +103,7 @@ symbols in this file:
 
 #if defined(HALO_GAME_BROWSER) && !defined(HALO_CONSOLE_NO_DELTA_PROFILE)
 /* port: port/linux/game/profile_names.c's */
-boolean profile_names_local_game_name(long local_player, wchar_t *name, long size);
+boolean profile_names_local_game_name(int32_t local_player, wchar_t *name, int32_t size);
 #endif
 
 #include <xtl.h>
@@ -114,7 +114,7 @@ boolean profile_names_local_game_name(long local_player, wchar_t *name, long siz
 #ifdef HALO_64BIT
 /* (declared for the 64-bit build, which takes no implicit declarations; the
 32-bit build calls it as it did) */
-void player_delete(long player_index);
+void player_delete(int32_t player_index);
 #endif
 
 /* ---------- constants */
@@ -145,7 +145,7 @@ static boolean network_game_player_slot_reusable(
 }
 
 static boolean network_game_player_slot_held(
-	long slot)
+	int32_t slot)
 {
 	struct network_game_server *server = global_network_game_server_get();
 	struct player_datum *player;
@@ -176,10 +176,10 @@ enum
 
 struct game_options
 {
-	unsigned long flags;
+	uint32_t flags;
 	short code_version;
 	short difficulty;
-	unsigned long random_seed;
+	uint32_t random_seed;
 	char map_name[256];
 };
 
@@ -198,7 +198,7 @@ boolean network_game_add_machine(
 	struct network_game *game,
 	struct network_machine *machine)
 {
-	long machine_index;
+	int32_t machine_index;
 	boolean result = FALSE;
 
 	match_assert(
@@ -224,7 +224,7 @@ boolean network_game_update_machine(
 	struct network_game *game,
 	struct network_machine *machine)
 {
-	long machine_index;
+	int32_t machine_index;
 	boolean result = FALSE;
 
 	match_assert(
@@ -375,8 +375,8 @@ boolean network_game_add_player(
 	struct network_game *game,
 	struct network_player *player)
 {
-	long player_index;
-	long new_player_index;
+	int32_t player_index;
+	int32_t new_player_index;
 	boolean result = FALSE;
 
 	match_assert(
@@ -447,7 +447,7 @@ game in progress is not the slot of a player who left: network_game_add_player) 
 boolean network_game_has_free_player_slot(
 	struct network_game *game)
 {
-	long player_index;
+	int32_t player_index;
 
 	if (game->player_count >= game->maximum_players)
 		return FALSE;
@@ -496,7 +496,7 @@ boolean network_player_is_valid(
 		player->machine_index >= 0 &&
 		/* the Xbox game checks the machine against the split screen limit,
 		which only works while both are 4 */
-		(long)player->machine_index < MAXIMUM_NETWORK_MACHINE_COUNT)
+		(int32_t)player->machine_index < MAXIMUM_NETWORK_MACHINE_COUNT)
 	{
 		return TRUE;
 	}
@@ -508,7 +508,7 @@ void network_game_invalidate_machine(
 	struct network_game *game,
 	word machine_index)
 {
-	long player_index;
+	int32_t player_index;
 
 	match_assert(
 		"c:\\halo\\SOURCE\\networking\\network_game_manager.c",
@@ -532,7 +532,7 @@ forget him (the units he played, the objects he owns, the damage he did to
 units), so that none refers to the new player by the slot, nor to a datum
 that is gone; their teams and the damage itself stay */
 static void network_game_player_forget(
-	long player_index)
+	int32_t player_index)
 {
 	struct object_iterator iterator;
 	struct object_datum *object;
@@ -561,7 +561,7 @@ static void network_game_player_forget(
 boolean network_game_spawn_player(
 	struct network_player *player)
 {
-	long player_index;
+	int32_t player_index;
 	short controller_index;
 
 	match_assert(
@@ -589,7 +589,7 @@ boolean network_game_spawn_player(
 					quitter->network_player_data.machine_index != player->machine_index ||
 					quitter->network_player_data.controller_index != player->controller_index))
 			{
-				long quitter_index = ((long)(word)((struct datum_header *)quitter)->identifier << 16) |
+				int32_t quitter_index = ((int32_t)(word)((struct datum_header *)quitter)->identifier << 16) |
 					player->player_list_index;
 
 				network_game_player_forget(quitter_index);
@@ -597,7 +597,7 @@ boolean network_game_spawn_player(
 			}
 		}
 		player_index = player_new(player->machine_index,
-			((long)(word)player_data->next_identifier << 16) | player->player_list_index, controller_index, player);
+			((int32_t)(word)player_data->next_identifier << 16) | player->player_list_index, controller_index, player);
 	}
 	else
 	player_index = player_new(player->machine_index, NONE, controller_index, player);
@@ -617,7 +617,7 @@ boolean network_game_player_is_valid(
 	struct network_player *player,
 	struct network_game *game)
 {
-	long player_index;
+	int32_t player_index;
 	struct network_player *current_player;
 	boolean result = FALSE;
 
@@ -673,7 +673,7 @@ void network_game_reset_for_next_round(
 void network_game_invalidate(
 	struct network_game *game)
 {
-	long machine_index;
+	int32_t machine_index;
 
 	match_assert(
 		"c:\\halo\\SOURCE\\networking\\network_game_manager.c",
@@ -733,7 +733,7 @@ boolean network_game_remove_player(
 	struct network_game *game,
 	struct network_player *player)
 {
-	long player_index;
+	int32_t player_index;
 	boolean result = FALSE;
 
 	match_assert(
@@ -776,8 +776,8 @@ boolean network_game_remove_machine(
 	struct network_game *game,
 	struct network_machine *machine)
 {
-	long machine_index;
-	long player_index;
+	int32_t machine_index;
+	int32_t player_index;
 	boolean result = FALSE;
 
 	match_assert(
@@ -855,7 +855,7 @@ static void network_game_map_load_failed(
 boolean network_game_create_game_objects(
 	struct network_game *game)
 {
-	long player_index;
+	int32_t player_index;
 	struct game_options options;
 
 	match_assert(
@@ -979,46 +979,46 @@ boolean network_game_create_game_objects(
 #ifdef HALO_BIG_ENDIAN
 /* port: (network_game_manager.h) the record in the wire's byte order, by
 port/linux/game/network_distributed.c's swap */
-void distributed_wire_swap(void *data, long count, long size);
+void distributed_wire_swap(void *data, int32_t count, int32_t size);
 
 #define NETWORK_GAME_SWAP(structure, first, last, size) \
 	distributed_wire_swap(&(structure)->first, \
-		(long)(((byte *)&(structure)->last + sizeof((structure)->last) - (byte *)&(structure)->first) / (size)), \
+		(int32_t)(((byte *)&(structure)->last + sizeof((structure)->last) - (byte *)&(structure)->first) / (size)), \
 		(size))
 
 void game_variant_byte_swap(
 	struct game_variant *variant,
 	boolean to_host)
 {
-	long engine_index;
+	int32_t engine_index;
 
 	NETWORK_GAME_SWAP(variant, human_readable_game_description, human_readable_game_description, sizeof(wchar_t));
 	if (!to_host)
 		engine_index = variant->game_engine_index;
-	NETWORK_GAME_SWAP(variant, game_engine_index, game_engine_index, sizeof(long));
+	NETWORK_GAME_SWAP(variant, game_engine_index, game_engine_index, sizeof(int32_t));
 	if (to_host)
 		engine_index = variant->game_engine_index;
 	/* (teams and odd man out are booleans) */
-	NETWORK_GAME_SWAP(variant, universal_variant.flags, universal_variant.goal_radar, sizeof(long));
-	NETWORK_GAME_SWAP(variant, universal_variant.respawn_time_growth, universal_variant.vehicle_set, sizeof(long));
+	NETWORK_GAME_SWAP(variant, universal_variant.flags, universal_variant.goal_radar, sizeof(int32_t));
+	NETWORK_GAME_SWAP(variant, universal_variant.respawn_time_growth, universal_variant.vehicle_set, sizeof(int32_t));
 	/* (the game type's rules: their numbers by the game type) */
 	switch (engine_index)
 	{
 	case game_engine_ctf:
 		NETWORK_GAME_SWAP(variant, game_engine_variant.ctf.single_flag_time,
-			game_engine_variant.ctf.single_flag_time, sizeof(long));
+			game_engine_variant.ctf.single_flag_time, sizeof(int32_t));
 		break;
 	case game_engine_oddball:
 		NETWORK_GAME_SWAP(variant, game_engine_variant.oddball.speed_with_ball,
-			game_engine_variant.oddball.ball_spawn_count, sizeof(long));
+			game_engine_variant.oddball.ball_spawn_count, sizeof(int32_t));
 		break;
 	case game_engine_race:
 		NETWORK_GAME_SWAP(variant, game_engine_variant.race.race_type, game_engine_variant.race.team_scoring,
-			sizeof(long));
+			sizeof(int32_t));
 		break;
 	case game_engine_bomb:
 		NETWORK_GAME_SWAP(variant, game_engine_variant.bomb.arm_time, game_engine_variant.bomb.round_time,
-			sizeof(long));
+			sizeof(int32_t));
 		break;
 	}
 	NETWORK_GAME_SWAP(variant, flags, flags, sizeof(word));
@@ -1028,22 +1028,22 @@ void network_game_byte_swap(
 	struct network_game *game,
 	boolean to_host)
 {
-	long index;
+	int32_t index;
 
 	NETWORK_GAME_SWAP(game, name, name, sizeof(wchar_t));
-	NETWORK_GAME_SWAP(game, map.version, map.version, sizeof(long));
+	NETWORK_GAME_SWAP(game, map.version, map.version, sizeof(int32_t));
 	game_variant_byte_swap(&game->variant, to_host);
 	NETWORK_GAME_SWAP(game, difficulty, machine_count, sizeof(short));
-	for (index = 0; index < (long)NUMBEROF(game->machines); index++)
+	for (index = 0; index < (int32_t)NUMBEROF(game->machines); index++)
 		NETWORK_GAME_SWAP(&game->machines[index], name, name, sizeof(wchar_t));
 	NETWORK_GAME_SWAP(game, player_count, player_count, sizeof(short));
-	for (index = 0; index < (long)NUMBEROF(game->players); index++)
+	for (index = 0; index < (int32_t)NUMBEROF(game->players); index++)
 	{
 		NETWORK_GAME_SWAP(&game->players[index], name, name, sizeof(wchar_t));
 		NETWORK_GAME_SWAP(&game->players[index], primary_color_index, icon_index, sizeof(short));
 	}
 	NETWORK_GAME_SWAP(game, __unknown426, __unknown426, sizeof(short));
-	NETWORK_GAME_SWAP(game, random_seed, number_of_games_played, sizeof(long));
+	NETWORK_GAME_SWAP(game, random_seed, number_of_games_played, sizeof(int32_t));
 	/* (the PC options: their times and modes, then bytes) */
 	NETWORK_GAME_SWAP(game, variant_options.time_limit, variant_options.vehicle_respawn_time, sizeof(short));
 }

@@ -13,8 +13,8 @@
 typedef unsigned char boolean;
 typedef float real;
 #define HS_UNION_SLOT(type, name) struct { type name; };
-typedef void (*hs_evaluate_procedure)(short, long, boolean);
-typedef boolean (*hs_function_parse_proc)(short, long);
+typedef void (*hs_evaluate_procedure)(short, int32_t, boolean);
+typedef boolean (*hs_function_parse_proc)(short, int32_t);
 struct data_array;
 #include "types.inc"
 enum { _hs_type_void = 4, _hs_type_boolean = 5, _hs_type_real = 6, _hs_type_script = 3,
@@ -35,7 +35,7 @@ static struct hs_function_definition *mcc_script_function(short index)
 {
     return index == 0x7003 ? &three.definition : NULL;
 }
-static void *datum_try_and_get(struct data_array *array, long handle)
+static void *datum_try_and_get(struct data_array *array, int32_t handle)
 {
     (void)array;
     return handle >= 0 && handle < 8 ? &nodes[handle] : NULL;

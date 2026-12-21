@@ -21,13 +21,13 @@ static struct {
     struct sn_route route;
     struct sn_point goal, progress_origin;
     uint64_t revision;
-    long unit, progress_tick;
+    int32_t unit, progress_tick;
     uint32_t candidate_cursor, waypoint, attempts, replans;
     enum sn_status status;
     boolean finished, explicit_goal;
 } probe;
 
-static struct sn_point position(long unit)
+static struct sn_point position(int32_t unit)
 {
     real_point3d p;
     struct sn_point result;
@@ -64,7 +64,7 @@ static boolean select_goal(const struct sn_resource *r, struct sn_point start)
     }
     return FALSE;
 }
-static void begin_query(const struct sn_resource *r, long unit, struct sn_point start)
+static void begin_query(const struct sn_resource *r, int32_t unit, struct sn_point start)
 {
     probe.status=sn_query_begin(&probe.query,r,start,probe.goal,
         navigation_world_obstacle_revision());
@@ -72,7 +72,7 @@ static void begin_query(const struct sn_resource *r, long unit, struct sn_point 
         start.x,start.y,start.z,probe.goal.x,probe.goal.y,probe.goal.z,sn_status_name(probe.status));
     (void)unit;
 }
-static void query_step(const struct sn_resource *r, long unit, struct sn_point start)
+static void query_step(const struct sn_resource *r, int32_t unit, struct sn_point start)
 {
     if (probe.status!=SN_RUNNING) return;
     probe.status=sn_query_step(&probe.query,r,navigation_world_obstacle_revision(),
@@ -91,7 +91,7 @@ static void failed(void)
     if (probe.explicit_goal || probe.attempts>=8) probe.finished=TRUE;
     else probe.status=SN_INVALID;
 }
-static void follow(const struct sn_resource *r, long unit, struct sn_point origin,
+static void follow(const struct sn_resource *r, int32_t unit, struct sn_point origin,
     struct player_action *action)
 {
     struct sn_point target;
@@ -134,7 +134,7 @@ static void follow(const struct sn_resource *r, long unit, struct sn_point origi
         platform_log("nav-probe: following waypoint %u/%u at (%.3f %.3f %.3f)",
             probe.waypoint,probe.route.count,origin.x,origin.y,origin.z);
 }
-boolean navigation_probe_action(long unit, struct player_action *action)
+boolean navigation_probe_action(int32_t unit, struct player_action *action)
 {
     const struct sn_resource *r;
     struct sn_point origin;

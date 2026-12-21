@@ -6,6 +6,7 @@ file has inline function assertions.
 
 #ifndef __SOUND_DEFINITIONS_H
 #define __SOUND_DEFINITIONS_H
+#include <stdint.h>
 #pragma once
 
 /* ---------- headers */
@@ -89,11 +90,11 @@ struct sound_permutation
 	real gain;
 	short compression;
 	short next_permutation_index;
-	long unknown0;
-	unsigned long unknown1;
-	unsigned long unknown2;
-	unsigned long sample_buffer_size;
-	unsigned long unknown3;
+	int32_t unknown0;
+	uint32_t unknown1;
+	uint32_t unknown2;
+	uint32_t sample_buffer_size;
+	uint32_t unknown3;
 	struct tag_data samples;
 	struct tag_data mouth_data;
 	struct tag_data subtitle_data;
@@ -107,7 +108,7 @@ struct sound_pitch_range
 	short actual_permutation_count;
 	short unused;
 	real playback_rate;
-	unsigned long played_permutation_mask;
+	uint32_t played_permutation_mask;
 	short previous_permutation_index;
 	short forced_permutation_index;
 	struct tag_block permutations;
@@ -115,7 +116,7 @@ struct sound_pitch_range
 
 struct sound_definition
 {
-	unsigned long flags;
+	uint32_t flags;
 	short sound_class;
 	short sample_rate;
 	real minimum_distance;
@@ -141,31 +142,31 @@ struct sound_definition
 	struct tag_reference promotion_sound;
 	short promotion_count;
 	short unknown0;
-	long longest_permutation_length;
-	long promotion_counter;
-	long promotion_time;
-	unsigned long scripting_time;
-	long scripting_sound_index;
+	int32_t longest_permutation_length;
+	int32_t promotion_counter;
+	int32_t promotion_time;
+	uint32_t scripting_time;
+	int32_t scripting_sound_index;
 	struct tag_block pitch_ranges;
 };
 
 struct looping_sound_scale_modifiers
 {
 	real detail_period;
-	long unused0[2];
+	int32_t unused0[2];
 };
 
 struct looping_sound_track
 {
-	unsigned long flags;
+	uint32_t flags;
 	real gain;
 	real fade_in_duration;
 	real fade_out_duration;
-	long unused[8];
+	int32_t unused[8];
 	struct tag_reference start_sound;
 	struct tag_reference loop_sound;
 	struct tag_reference stop_sound;
-	long unused2[8];
+	int32_t unused2[8];
 	struct tag_reference alternate_loop_sound;
 	struct tag_reference alternate_stop_sound;
 };
@@ -175,8 +176,8 @@ struct looping_sound_detail
 	struct tag_reference sound;
 	struct real_bounds period_bounds;
 	real gain;
-	unsigned long flags;
-	long unused0[12];
+	uint32_t flags;
+	int32_t unused0[12];
 	struct real_bounds theta_bounds;
 	struct real_bounds phi_bounds;
 	struct real_bounds distance_bounds;
@@ -184,12 +185,12 @@ struct looping_sound_detail
 
 struct looping_sound_definition
 {
-	unsigned long flags;
+	uint32_t flags;
 	struct looping_sound_scale_modifiers scale_lower_bound;
 	struct looping_sound_scale_modifiers scale_upper_bound;
-	long runtime_scripting_sound_index;
+	int32_t runtime_scripting_sound_index;
 	real runtime_maximum_distance;
-	long unused[2];
+	int32_t unused[2];
 	struct tag_reference continuous_damage_effect;
 	struct tag_block tracks;
 	struct tag_block details;
@@ -213,12 +214,12 @@ typedef char looping_sound_detail_size_assert[
 /* ---------- public code */
 
 real sound_definition_get_maximum_distance(
-	long sound_index);
+	int32_t sound_index);
 real sound_definition_get_minimum_distance(
-	long sound_index);
+	int32_t sound_index);
 real sound_permutation_get_real_mouth_aperture(
 	struct sound_permutation *permutation,
-	long tick_index);
+	int32_t tick_index);
 
 short sound_definition_find_pitch_range_by_pitch(
 	struct sound_definition *definition,

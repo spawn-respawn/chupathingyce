@@ -57,7 +57,7 @@ SPDX-License-Identifier: GPL-3.0-or-later
 
 #include <string.h>
 
-boolean tag_index_is_group(long tag_index, long group_tag);
+boolean tag_index_is_group(int32_t tag_index, int32_t group_tag);
 
 #ifndef HALO_CONSOLE_NO_STUBBS /* (the header's empty ones on a console) */
 
@@ -122,7 +122,7 @@ struct horde_brains
 };
 
 static boolean horde_victim_brains(
-	long victim_index,
+	int32_t victim_index,
 	struct horde_brains *brains)
 {
 	struct unit_datum *victim = unit_try_and_get(victim_index);
@@ -161,27 +161,27 @@ static boolean horde_victim_brains(
 
 struct horde_eat
 {
-	long player_index; /* NONE when free */
-	long eater_unit_index;
-	long victim_unit_index;
-	long started_tick;
+	int32_t player_index; /* NONE when free */
+	int32_t eater_unit_index;
+	int32_t victim_unit_index;
+	int32_t started_tick;
 	boolean bitten;
 };
 
 struct horde_body
 {
-	long unit_index; /* NONE when free */
-	long zombie_variant_index; /* the actor variant it rises as */
-	long rise_tick;
+	int32_t unit_index; /* NONE when free */
+	int32_t zombie_variant_index; /* the actor variant it rises as */
+	int32_t rise_tick;
 };
 
 static struct horde_eat eats[MAXIMUM_EATS];
 static struct horde_body bodies[MAXIMUM_BODIES];
-static long zombies[MAXIMUM_ZOMBIES];
-static long resurrection_ai_reference = NONE;
+static int32_t zombies[MAXIMUM_ZOMBIES];
+static int32_t resurrection_ai_reference = NONE;
 static boolean horde_ready;
 static struct scenario *horde_scenario;
-static long horde_last_tick;
+static int32_t horde_last_tick;
 static boolean logged_no_zombie_encounter;
 
 /* ---------- housekeeping */
@@ -189,7 +189,7 @@ static boolean logged_no_zombie_encounter;
 static void horde_reset(
 	void)
 {
-	long index;
+	int32_t index;
 
 	for (index = 0; index < MAXIMUM_EATS; index++)
 		eats[index].player_index = NONE;
@@ -207,7 +207,7 @@ static boolean horde_begin(
 	void)
 {
 	struct scenario *scenario;
-	long tick;
+	int32_t tick;
 
 	if (!stubbs_mode_active())
 		return FALSE;
@@ -225,7 +225,7 @@ static boolean horde_begin(
 }
 
 static struct biped_datum *horde_living_biped(
-	long unit_index)
+	int32_t unit_index)
 {
 	struct biped_datum *biped = unit_index == NONE ? NULL : biped_try_and_get(unit_index);
 
@@ -243,8 +243,8 @@ static boolean horde_team_is_human(
 
 /* the zombie an actor variant's human rises as: the tag reference the
 retail game keeps where Halo's actor variant has unused bytes */
-static long horde_zombie_variant_of_variant(
-	long actor_variant_index)
+static int32_t horde_zombie_variant_of_variant(
+	int32_t actor_variant_index)
 {
 	struct actor_variant_definition const *variant;
 	struct tag_reference const *zombie;
@@ -265,14 +265,14 @@ static long horde_zombie_variant_of_variant(
 
 /* the zombie a unit rises as: by its actor's variant, else by the first
 actor variant of the map's palette that is of its kind */
-long stubbs_horde_palette_variant_for_unit(
-	long unit_index)
+int32_t stubbs_horde_palette_variant_for_unit(
+	int32_t unit_index)
 {
 	struct unit_datum *unit = unit_try_and_get(unit_index);
 	struct scenario *scenario = global_scenario_try_and_get();
-	long index;
+	int32_t index;
 
-	long same_team = NONE;
+	int32_t same_team = NONE;
 	short team;
 
 	if (!unit || !scenario)
@@ -301,13 +301,13 @@ long stubbs_horde_palette_variant_for_unit(
 	return same_team;
 }
 
-static long horde_zombie_variant_of_unit(
-	long unit_index)
+static int32_t horde_zombie_variant_of_unit(
+	int32_t unit_index)
 {
 	struct unit_datum *unit = unit_try_and_get(unit_index);
 	struct scenario *scenario = global_scenario_try_and_get();
-	long zombie = NONE;
-	long index;
+	int32_t zombie = NONE;
+	int32_t index;
 
 	if (!unit)
 		return NONE;
@@ -334,9 +334,9 @@ static long horde_zombie_variant_of_unit(
 }
 
 boolean stubbs_horde_unit_is_zombie(
-	long unit_index)
+	int32_t unit_index)
 {
-	long index;
+	int32_t index;
 
 	if (unit_index == NONE)
 		return FALSE;
@@ -350,7 +350,7 @@ boolean stubbs_horde_unit_is_zombie(
 
 /* Stubbs's side: a player's unit, or a zombie */
 static boolean horde_unit_is_ours(
-	long unit_index)
+	int32_t unit_index)
 {
 	struct unit_datum *unit = unit_try_and_get(unit_index);
 
@@ -364,10 +364,10 @@ static boolean horde_unit_is_ours(
 /* ---------- bodies */
 
 static void horde_body_add(
-	long unit_index,
-	long zombie_variant_index)
+	int32_t unit_index,
+	int32_t zombie_variant_index)
 {
-	long index, free_index = NONE;
+	int32_t index, free_index = NONE;
 
 	for (index = 0; index < MAXIMUM_BODIES; index++)
 	{
@@ -390,7 +390,7 @@ static void horde_body_add(
 group, else none (a map's own zombie encounter would send him to its
 firing positions instead of after the player) */
 static void horde_choose_squad(
-	long *encounter_index,
+	int32_t *encounter_index,
 	short *squad_index)
 {
 	struct scenario *scenario = global_scenario_try_and_get();
@@ -401,13 +401,13 @@ static void horde_choose_squad(
 		return;
 	if (resurrection_ai_reference != NONE)
 	{
-		long encounter = resurrection_ai_reference & UNSIGNED_SHORT_MAX;
+		int32_t encounter = resurrection_ai_reference & UNSIGNED_SHORT_MAX;
 
 		if (VALID_INDEX(encounter, scenario->ai_encounters.count))
 		{
 			*encounter_index = encounter;
 			/* (a squad reference: type 2 in the top two bits, ai_script.c) */
-			if (((unsigned long)resurrection_ai_reference >> 30) == 2)
+			if (((uint32_t)resurrection_ai_reference >> 30) == 2)
 				*squad_index = (short)((resurrection_ai_reference >> 16) & UNSIGNED_CHAR_MAX);
 			return;
 		}
@@ -420,9 +420,9 @@ static void horde_choose_squad(
 }
 
 static void horde_zombie_add(
-	long unit_index)
+	int32_t unit_index)
 {
-	long index;
+	int32_t index;
 
 	for (index = 0; index < MAXIMUM_ZOMBIES; index++)
 	{
@@ -444,7 +444,7 @@ static void horde_body_rise(
 	struct object_placement_data placement;
 	real_point3d position;
 	real_vector3d forward;
-	long encounter_index, zombie_index, actor_index;
+	int32_t encounter_index, zombie_index, actor_index;
 	short squad_index;
 
 	if (!corpse || body->zombie_variant_index == NONE)
@@ -511,16 +511,16 @@ static void horde_body_rise(
 	/* the zombies and the players are one side */
 	game_allegiance_create(STUBBS_TEAM_PLAYER, FALSE, STUBBS_TEAM_ZOMBIE, FALSE, NONE, NONE, FALSE);
 	horde_zombie_add(zombie_index);
-	stubbs_mode_log("horde: unit 0x%04lX rose as 0x%04lX (%s), actor 0x%04lX, encounter %ld squad %d",
+	stubbs_mode_log("horde: unit 0x%04X rose as 0x%04X (%s), actor 0x%04X, encounter %d squad %d",
 		body->unit_index & UNSIGNED_SHORT_MAX, zombie_index & UNSIGNED_SHORT_MAX,
 		tag_name_strip_path(tag_get_name(body->zombie_variant_index)),
 		actor_index & UNSIGNED_SHORT_MAX, encounter_index, squad_index);
 }
 
 static void horde_bodies_update(
-	long tick)
+	int32_t tick)
 {
-	long index;
+	int32_t index;
 
 	for (index = 0; index < MAXIMUM_BODIES; index++)
 	{
@@ -530,7 +530,7 @@ static void horde_bodies_update(
 			continue;
 		if (!object_try_and_get(body->unit_index))
 		{
-			stubbs_mode_log("horde: the body of unit 0x%04lX is gone before it could rise", body->unit_index & UNSIGNED_SHORT_MAX);
+			stubbs_mode_log("horde: the body of unit 0x%04X is gone before it could rise", body->unit_index & UNSIGNED_SHORT_MAX);
 			body->unit_index = NONE;
 			continue;
 		}
@@ -547,8 +547,8 @@ static void horde_bodies_update(
 /* whether a unit may eat another's brains now: a living human in reach and
 in front, who is stunned, not fighting, or looking away */
 static boolean horde_can_eat(
-	long eater_index,
-	long victim_index)
+	int32_t eater_index,
+	int32_t victim_index)
 {
 	struct biped_datum *eater = horde_living_biped(eater_index);
 	struct biped_datum *victim = horde_living_biped(victim_index);
@@ -597,12 +597,12 @@ static boolean horde_can_eat(
 }
 
 /* the human in reach to eat (NONE) */
-static long horde_find_victim(
-	long eater_index)
+static int32_t horde_find_victim(
+	int32_t eater_index)
 {
 	struct unit_datum *eater = unit_try_and_get(eater_index);
-	long object_indices[16];
-	long best = NONE;
+	int32_t object_indices[16];
+	int32_t best = NONE;
 	real best_distance = 0.f;
 	short count, number;
 
@@ -635,9 +635,9 @@ static long horde_find_victim(
 }
 
 static struct horde_eat *horde_eat_of_unit(
-	long unit_index)
+	int32_t unit_index)
 {
-	long index;
+	int32_t index;
 
 	for (index = 0; index < MAXIMUM_EATS; index++)
 	{
@@ -649,14 +649,14 @@ static struct horde_eat *horde_eat_of_unit(
 
 /* an eat begins: the eater swings; the victim, grabbed, stops thinking */
 static boolean horde_eat_start(
-	long player_index,
-	long eater_index,
-	long victim_index)
+	int32_t player_index,
+	int32_t eater_index,
+	int32_t victim_index)
 {
 	struct horde_eat *eat = NULL;
 	struct unit_datum *eater = unit_try_and_get(eater_index);
 	struct unit_datum *victim = unit_try_and_get(victim_index);
-	long index;
+	int32_t index;
 
 	if (!eater || !victim)
 		return FALSE;
@@ -682,15 +682,15 @@ static boolean horde_eat_start(
 		actor_braindead(victim->unit.actor_index, TRUE);
 	victim->unit.desired_facing_vector = eater->object.forward;
 	scale_vector3d(&victim->unit.desired_facing_vector, -1.f, &victim->unit.desired_facing_vector);
-	stubbs_mode_log("horde: unit 0x%04lX eats the brains of unit 0x%04lX",
+	stubbs_mode_log("horde: unit 0x%04X eats the brains of unit 0x%04X",
 		eater_index & UNSIGNED_SHORT_MAX, victim_index & UNSIGNED_SHORT_MAX);
 	return TRUE;
 }
 
 static void horde_eats_update(
-	long tick)
+	int32_t tick)
 {
-	long index;
+	int32_t index;
 
 	for (index = 0; index < MAXIMUM_EATS; index++)
 	{
@@ -708,7 +708,7 @@ static void horde_eats_update(
 		}
 		if (!eat->bitten && tick >= eat->started_tick + EAT_BITE_TICK)
 		{
-			long zombie = horde_zombie_variant_of_unit(eat->victim_unit_index);
+			int32_t zombie = horde_zombie_variant_of_unit(eat->victim_unit_index);
 
 			eat->bitten = TRUE;
 			if (!TEST_FLAG(victim->object.damage_flags, _object_dead_bit))
@@ -722,7 +722,7 @@ static void horde_eats_update(
 			{
 				struct horde_brains brains;
 				boolean known = horde_victim_brains(eat->victim_unit_index, &brains);
-				long origin = eater->unit.player_index != NONE ?
+				int32_t origin = eater->unit.player_index != NONE ?
 					stubbs_engine_player_origin_unit(eater->unit.player_index) : NONE;
 
 				real maximum = object_get_maximum_body_vitality(eat->eater_unit_index, FALSE);
@@ -740,12 +740,12 @@ static void horde_eats_update(
 					}
 					stubbs_engine_special_attack_credit(origin, brains.credit);
 				}
-				stubbs_mode_log("horde: the brains of unit 0x%04lX: %.0f health of %.0f, attack %d x%d, credit %.1f",
+				stubbs_mode_log("horde: the brains of unit 0x%04X: %.0f health of %.0f, attack %d x%d, credit %.1f",
 					eat->victim_unit_index & UNSIGNED_SHORT_MAX, brains.health, maximum, (int)brains.attack,
 					(int)brains.count, brains.credit);
 			}
 			if (zombie == NONE)
-				stubbs_mode_log("horde: unit 0x%04lX has no zombie to rise as", eat->victim_unit_index & UNSIGNED_SHORT_MAX);
+				stubbs_mode_log("horde: unit 0x%04X has no zombie to rise as", eat->victim_unit_index & UNSIGNED_SHORT_MAX);
 			horde_body_add(eat->victim_unit_index, zombie);
 		}
 		if (tick >= eat->started_tick + EAT_TICKS)
@@ -755,13 +755,13 @@ static void horde_eats_update(
 
 /* ---------- the horde following */
 
-static long horde_nearest_player_unit(
+static int32_t horde_nearest_player_unit(
 	real_point3d const *position,
 	real *distance_squared)
 {
 	struct data_iterator iterator;
 	struct player_datum *player;
-	long best = NONE;
+	int32_t best = NONE;
 
 	data_iterator_new(&iterator, player_data);
 	while ((player = data_iterator_next(&iterator)) != NULL)
@@ -783,15 +783,15 @@ static long horde_nearest_player_unit(
 }
 
 static void horde_zombies_update(
-	long tick)
+	int32_t tick)
 {
-	long index;
+	int32_t index;
 
 	for (index = 0; index < MAXIMUM_ZOMBIES; index++)
 	{
 		struct biped_datum *zombie;
 		struct actor_datum *actor;
-		long player_unit_index;
+		int32_t player_unit_index;
 		real distance_squared = 0.f;
 
 		if (zombies[index] == NONE)
@@ -842,7 +842,7 @@ static void horde_zombies_update(
 void stubbs_horde_update(
 	void)
 {
-	long tick;
+	int32_t tick;
 
 	if (!horde_begin())
 		return;
@@ -853,10 +853,10 @@ void stubbs_horde_update(
 }
 
 boolean stubbs_horde_player_action(
-	long player_index)
+	int32_t player_index)
 {
 	struct player_datum *player;
-	long victim;
+	int32_t victim;
 
 	if (!horde_begin())
 		return FALSE;
@@ -872,11 +872,11 @@ boolean stubbs_horde_player_action(
 }
 
 void stubbs_horde_unit_damaged_to_death(
-	long unit_index,
+	int32_t unit_index,
 	struct damage_data const *damage_data)
 {
 	struct unit_datum *unit;
-	long zombie;
+	int32_t zombie;
 
 	if (!horde_begin() || !damage_data)
 		return;
@@ -898,10 +898,10 @@ void stubbs_horde_unit_damaged_to_death(
 }
 
 boolean stubbs_horde_unit_finishing_move(
-	long unit_index)
+	int32_t unit_index)
 {
 	struct unit_datum *unit;
-	long victim;
+	int32_t victim;
 
 	if (!horde_begin())
 		return FALSE;
@@ -915,7 +915,7 @@ boolean stubbs_horde_unit_finishing_move(
 }
 
 void stubbs_horde_set_resurrection_group(
-	long ai_reference)
+	int32_t ai_reference)
 {
 	if (!horde_begin())
 		return;

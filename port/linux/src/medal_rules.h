@@ -37,6 +37,7 @@ another file to build.
 
 #ifndef MEDAL_RULES_H
 #define MEDAL_RULES_H
+#include <stdint.h>
 
 #include <string.h>
 
@@ -125,7 +126,7 @@ struct medal_player
 	int spree;
 	int best_spree;
 	int chain;
-	long last_kill_tick;
+	int32_t last_kill_tick;
 	/* the slot of the player who killed this one last (-1: none) */
 	int last_killer;
 	int weapon_sprees[NUMBER_OF_MEDAL_WEAPONS];
@@ -218,7 +219,7 @@ the victim's checked for it. The medals the killer earned go in medals (at
 most MEDAL_RULES_MAXIMUM_PER_KILL), in the order they were earned; returns
 their count */
 static inline int medal_rules_kill(struct medal_game *game, struct medal_player *killer, int killer_slot,
-	struct medal_player *victim, int victim_slot, int counts, long tick, unsigned int kinds, int *medals)
+	struct medal_player *victim, int victim_slot, int counts, int32_t tick, unsigned int kinds, int *medals)
 {
 	int count = 0;
 	int victim_spree = victim ? victim->spree : 0;

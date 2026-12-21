@@ -159,7 +159,7 @@ typedef char verify_player_profile_file_block_size[
 
 struct player_profile_write_request
 {
-	long player_profile_index;
+	int32_t player_profile_index;
 	struct player_profile profile;
 };
 
@@ -184,21 +184,21 @@ typedef char verify_player_profile_globals_size[
 
 static void build_default_profile(
 	struct player_profile *profile,
-	long i);
+	int32_t i);
 static boolean player_profile_read(
-	long player_profile_index,
+	int32_t player_profile_index,
 	struct player_profile *profile);
-static unsigned long __stdcall player_profile_write_thread_proc(
+static uint32_t __stdcall player_profile_write_thread_proc(
 	void *input);
 static void player_profile_create_default_profiles_on_disk(
 	void);
 static void player_profile_write(
-	long player_profile_index,
+	int32_t player_profile_index,
 	struct player_profile *profile);
 
 /* ---------- globals */
 
-static long profile_color_table[NUMBER_OF_AVAILABLE_PRIMARY_COLORS] =
+static int32_t profile_color_table[NUMBER_OF_AVAILABLE_PRIMARY_COLORS] =
 {
 	0x00FFFFFF,
 	0x00000000,
@@ -250,7 +250,7 @@ void player_profiles_dispose(
 void player_profiles_enumerate_available_to_local_player_index(
 	short local_player_index,
 	word *number_of_profiles,
-	long *player_profile_indices,
+	int32_t *player_profile_indices,
 	boolean include_default_profiles)
 {
 	saved_game_files_enumerate_available_to_local_player_index(
@@ -264,14 +264,14 @@ void player_profiles_enumerate_available_to_local_player_index(
 }
 
 void player_profile_delete(
-	long player_profile_index)
+	int32_t player_profile_index)
 {
 	if (player_profile_index != NONE &&
 		!delete_enumerated_saved_game_file(player_profile_index))
 	{
 		error(
 			_error_silent,
-			"player_profile_delete() failed (profile index= #0x%lX)",
+			"player_profile_delete() failed (profile index= #0x%X)",
 			player_profile_index);
 	}
 
@@ -338,9 +338,9 @@ word player_profile_number_of_available_primary_colors(
 }
 
 real_rgb_color player_profile_get_rgb_color(
-	long color_index)
+	int32_t color_index)
 {
-	long color;
+	int32_t color;
 	real_rgb_color rgb_color;
 
 	color_index = color_index < NUMBER_OF_AVAILABLE_PRIMARY_COLORS - 1 ?
@@ -359,7 +359,7 @@ void player_profile_get_highest_completed_solo_level(
 	short *level,
 	short *difficulty)
 {
-	long i;
+	int32_t i;
 
 	match_assert("c:\\halo\\SOURCE\\saved games\\player_profile.c", 0x1B8, profile && level && difficulty);
 
@@ -397,7 +397,7 @@ void player_profile_get_highest_completed_solo_level(
 }
 
 boolean player_profile_get_enclosing_directory_path(
-	long profile,
+	int32_t profile,
 	char *full_path)
 {
 	return saved_game_file_get_path_to_enclosing_directory(profile, full_path);
@@ -405,12 +405,12 @@ boolean player_profile_get_enclosing_directory_path(
 
 int config_boolean(char const *name);
 
-long player_profile_new(
+int32_t player_profile_new(
 	short local_player_index,
 	wchar_t *name)
 {
 	struct file_reference profile_file;
-	long player_profile_index = create_enumerated_saved_game_file(
+	int32_t player_profile_index = create_enumerated_saved_game_file(
 		_saved_game_file_type_player_profile,
 		local_player_index,
 		name);
@@ -421,7 +421,7 @@ long player_profile_new(
 		{
 			struct player_profile_file_block block = {0};
 			struct player_profile *profile = &block.profile;
-			long level;
+			int32_t level;
 			boolean succeeded;
 
 			csmemset(profile, 0, sizeof(struct player_profile));
@@ -446,7 +446,7 @@ long player_profile_new(
 			{
 				for (level = 0; level < NUMBER_OF_SINGLE_PLAYER_LEVELS; level++)
 				{
-					long difficulty = 0;
+					int32_t difficulty = 0;
 
 					do
 					{
@@ -495,7 +495,7 @@ long player_profile_new(
 }
 
 boolean player_profile_get(
-	long player_profile_index,
+	int32_t player_profile_index,
 	struct player_profile *profile)
 {
 	boolean succeeded = FALSE;
@@ -518,7 +518,7 @@ boolean player_profile_get(
 }
 
 real_argb_color player_profile_get_argb_color(
-	long color_index)
+	int32_t color_index)
 {
 	real_argb_color argb_color;
 	real_rgb_color rgb_color;
@@ -530,7 +530,7 @@ real_argb_color player_profile_get_argb_color(
 	return argb_color;
 }
 
-long player_profile_get_random_good_color(
+int32_t player_profile_get_random_good_color(
 	void)
 {
 	return seed_random_range(
@@ -539,7 +539,7 @@ long player_profile_get_random_good_color(
 		NUMBER_OF_GOOD_RANDOM_COLORS);
 }
 
-long player_profile_get_random_color(
+int32_t player_profile_get_random_color(
 	void)
 {
 	return seed_random_range(
@@ -562,7 +562,7 @@ void player_profiles_initialize(
 }
 
 void player_profile_save(
-	long player_profile_index,
+	int32_t player_profile_index,
 	struct player_profile *profile)
 {
 	match_vassert("c:\\halo\\SOURCE\\saved games\\player_profile.c", 0x100, profile, "profile");
@@ -580,7 +580,7 @@ void player_profile_save_last_level_played(
 {
 	struct player_profile profile;
 	short level = main_get_current_solo_level();
-	long player_profile_index;
+	int32_t player_profile_index;
 
 	match_assert("c:\\halo\\SOURCE\\saved games\\player_profile.c", 0x17A, (local_player_index>=0) && (local_player_index<MAXIMUM_NUMBER_OF_LOCAL_PLAYERS));
 
@@ -628,7 +628,7 @@ void player_profile_save_level_completed_at(
 	short difficulty)
 {
 	struct player_profile profile;
-	long player_profile_index;
+	int32_t player_profile_index;
 
 	match_assert("c:\\halo\\SOURCE\\saved games\\player_profile.c", 0x197, (local_player_index>=0) && (local_player_index<MAXIMUM_NUMBER_OF_LOCAL_PLAYERS));
 
@@ -674,7 +674,7 @@ void player_profile_save_level_completed_at(
 
 static void build_default_profile(
 	struct player_profile *profile,
-	long i)
+	int32_t i)
 {
 	match_assert("c:\\halo\\SOURCE\\saved games\\player_profile.c", 0x237, (profile != NULL) && (i>=0) && (i<NUMBER_OF_DEFAULT_PROFILES));
 
@@ -711,7 +711,7 @@ static void build_default_profile(
 }
 
 static boolean player_profile_read(
-	long player_profile_index,
+	int32_t player_profile_index,
 	struct player_profile *profile)
 {
 	boolean succeeded = FALSE;
@@ -828,7 +828,7 @@ static boolean player_profile_read(
 	return succeeded;
 }
 
-static unsigned long __stdcall player_profile_write_thread_proc(
+static uint32_t __stdcall player_profile_write_thread_proc(
 	void *input)
 {
 	struct player_profile_write_request *request = input;
@@ -841,7 +841,7 @@ static unsigned long __stdcall player_profile_write_thread_proc(
 
 	if (saved_game_files_take_mutex())
 	{
-		long player_profile_index = request->player_profile_index;
+		int32_t player_profile_index = request->player_profile_index;
 		boolean failed = FALSE;
 		struct player_profile *profile = &request->profile;
 
@@ -911,7 +911,7 @@ static unsigned long __stdcall player_profile_write_thread_proc(
 static void player_profile_create_default_profiles_on_disk(
 	void)
 {
-	long i;
+	int32_t i;
 
 	for (i = 0; i < NUMBER_OF_DEFAULT_PROFILES; i++)
 	{
@@ -958,7 +958,7 @@ static void player_profile_create_default_profiles_on_disk(
 }
 
 static void player_profile_write(
-	long player_profile_index,
+	int32_t player_profile_index,
 	struct player_profile *profile)
 {
 	match_vassert("c:\\halo\\SOURCE\\saved games\\player_profile.c", 0x2C0, profile, "profile");

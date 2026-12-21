@@ -36,11 +36,11 @@ typedef struct { real x0, x1, y0, y1, z0, z1; } real_rectangle3d;
 #define MAXIMUM_SURFACES_PER_STRUCTURE 131072
 #define BIT_VECTOR_SIZE_IN_LONGS(count) (((count)+31)/32)
 #define MAXIMUM_RENDERED_ENVIRONMENT_SURFACES 32768
-static long pairing_visits;
+static int32_t pairing_visits;
 #define BIT_VECTOR_TEST_FLAG(flags, index) ((void)((flags)==render.environment_surface_flags ? ++pairing_visits : 0), (((flags)[(index)/32] >> ((index)%32)) & 1UL))
 #define BIT_VECTOR_SET_FLAG(flags, index, value) ((value) ? ((flags)[(index)/32] |= 1UL << ((index)%32)) : ((flags)[(index)/32] &= ~(1UL << ((index)%32))))
 struct render_frustum { real_plane3d world_planes[6]; real_rectangle3d world_bounds; real_point3d world_vertices[5]; };
-static long profile_entries[2], profile_exits[2];
+static int32_t profile_entries[2], profile_exits[2];
 struct profile_section { short index; };
 static struct profile_section render_structure_visibility_subcluster_traversal = {0};
 static struct profile_section render_structure_visibility_surface_traversal = {1};
@@ -52,9 +52,9 @@ static struct {
     struct render_frustum frustum;
     short cluster_index, rendered_cluster_count;
     struct rendered_cluster rendered_clusters[MAXIMUM_RENDERED_CLUSTERS];
-    unsigned long environment_surface_flags[4096];
-    long environment_surface_count;
-    long frame_index;
+    uint32_t environment_surface_flags[4096];
+    int32_t environment_surface_count;
+    int32_t frame_index;
 } render;
 static struct { real far_clip_distance; } rasterizer_globals;
 static boolean structures_use_pvs_for_vs;
@@ -62,14 +62,14 @@ static boolean structures_use_pvs_for_vs;
 static struct structure_bsp fixture_bsp;
 static struct shader fixture_shader;
 static boolean verify_ok=TRUE, allocation_fails;
-static long log_count, fixture_malloc_calls, fixture_fail_malloc_call;
+static int32_t log_count, fixture_malloc_calls, fixture_fail_malloc_call;
 static size_t fixture_malloc_size;
 static char build_log[512];
-static long debug_triangles, debug_strings;
+static int32_t debug_triangles, debug_strings;
 static char debug_text[256];
 static void render_debug_triangle(boolean immediate, real_point3d const *a, real_point3d const *b, real_point3d const *c, real_argb_color const *color)
 {
-    static long frame=NONE, queued;
+    static int32_t frame=NONE, queued;
     if(frame!=render.frame_index) { frame=render.frame_index; queued=0; }
     CHECK(++queued<=8192,"shared rasterizer debug primitive capacity");
     CHECK(immediate && a->z==6 && b->z==6 && c->z==6 && color->a==0.5f && (color->r==1 || color->b==1),"debug geometry and tint");
@@ -79,7 +79,7 @@ static void render_debug_triangle(boolean immediate, real_point3d const *a, real
 #define _interface_font_terminal 0
 #define _interface_color_table_dialog 0
 static void interface_set_bitmap_text_draw_mode(
-    short font, short style, short justification, unsigned long flags, short color_table, short color)
+    short font, short style, short justification, uint32_t flags, short color_table, short color)
 {
     CHECK(font == _interface_font_terminal && style == NONE && !justification && !flags &&
         color_table == _interface_color_table_dialog && !color, "terminal text mode");
@@ -130,11 +130,11 @@ static struct structure_surface fixture_surfaces[4];
 static struct structure_material fixture_materials[2];
 static struct structure_lightmap fixture_lightmaps[1];
 static struct fixture_vertex fixture_vertices[3];
-static long fixture_indices[7];
+static int32_t fixture_indices[7];
 
 static void fixture_load(boolean subclusters)
 {
-    long i;
+    int32_t i;
     memset(&fixture_bsp,0,sizeof(fixture_bsp)); memset(fixture_clusters,0,sizeof(fixture_clusters));
     memset(fixture_materials,0,sizeof(fixture_materials));
     fixture_shader.base.type=3; verify_ok=TRUE; allocation_fails=FALSE;
@@ -172,7 +172,7 @@ static real_plane3d planes[6] = {
 
 static void fixture_frame(void)
 {
-    long i;
+    int32_t i;
     memset(&render,0,sizeof(render));
     structures_use_pvs_for_vs=TRUE;
     render.camera.forward.k=1; render.camera.z_far=4; render.camera.z_near=1; rasterizer_globals.far_clip_distance=10;
@@ -203,23 +203,23 @@ static real_vector3d cross(real_vector3d a, real_vector3d b)
     return (real_vector3d){a.j*b.k-a.k*b.j, a.k*b.i-a.i*b.k, a.i*b.j-a.j*b.i};
 }
 
-static void check_verdict(real_point3d *points, long count, struct structure_culling_cone *cone, real_point3d camera, long bucket, long sample)
+static void check_verdict(real_point3d *points, int32_t count, struct structure_culling_cone *cone, real_point3d camera, int32_t bucket, int32_t sample)
 {
-    long t;
+    int32_t t;
     short verdict = structure_culling_cone_facing(cone, &camera);
     for (t = 0; t < count; ++t)
     {
         boolean away = structure_culling_triangle_faces_away(&camera, points+3*t, points+3*t+1, points+3*t+2);
         CHECK(verdict != _structure_culling_facing_away || away,
-            "away verdict over-culls bucket %ld camera %ld triangle %ld", bucket, sample, t);
+            "away verdict over-culls bucket %d camera %d triangle %d", bucket, sample, t);
         CHECK(verdict != _structure_culling_facing_toward || !away,
-            "toward verdict contradicts bucket %ld camera %ld triangle %ld", bucket, sample, t);
+            "toward verdict contradicts bucket %d camera %d triangle %d", bucket, sample, t);
     }
 }
 
 static void random_buckets(void)
 {
-    long b, t, s, count;
+    int32_t b, t, s, count;
     real_point3d points[64*3];
     for (b = 0; b < 200; ++b)
     {
@@ -229,7 +229,7 @@ static void random_buckets(void)
         real_vector3d v = cross(axis, u);
         real_point3d center = {random_real(-20, 20), random_real(-20, 20), random_real(-20, 20)};
         real size = random_real(.5f, 5);
-        count = 1 + (long)random_real(0, 64);
+        count = 1 + (int32_t)random_real(0, 64);
         for (t = 0; t < count; ++t)
         {
             real angle = random_real(0, 80) * .01745329252f;
@@ -262,12 +262,12 @@ int main(int argc, char **argv)
     real_point3d camera = {0, 0, 2-STRUCTURE_CULLING_FRONT_SIGN};
     struct structure_culling_cone cone;
     real_rectangle3d box = {-.5f, .5f, -.5f, .5f, 2, 3};
-    long i;
+    int32_t i;
     CHECK(argc == 2, "one named case");
     case_name = argv[1];
     CASE("default-mask")
     {
-        CHECK(structure_culling_tests==31,"all five tests enabled by default, got %ld",structure_culling_tests);
+        CHECK(structure_culling_tests==31,"all five tests enabled by default, got %d",structure_culling_tests);
         return 0;
     }
     CASE("debug-letterbox")
@@ -291,7 +291,7 @@ int main(int argc, char **argv)
     }
     CASE("walk-profile")
     {
-        long mode;
+        int32_t mode;
         for (mode = 0; mode < 2; ++mode) {
             fixture_load(mode == 0); fixture_frame();
             CHECK(structure_culling_traverse(&fixture_bsp), "profiled walk handled");
@@ -307,7 +307,7 @@ int main(int argc, char **argv)
     }
     CASE("missing-subcluster-warning")
     {
-        long before;
+        int32_t before;
         fixture_load(FALSE); fixture_frame(); before = log_count;
         fixture_visibility_surface_walk(&fixture_bsp);
         CHECK(log_count == before + 1 && strstr(build_log, "needs to be reimported"),
@@ -325,7 +325,7 @@ int main(int argc, char **argv)
         fixture_bsp.surfaces=(struct tag_block){6146,surfaces,0}; structure_culling.surface_address=surfaces; structure_culling.surface_count=6146;
         structure_culling.pairings=pairings; structure_culling.pairing_count=6146; structure_culling_debug(TRUE);
         structure_culling_render_debug();
-        CHECK(debug_triangles==6144,"overlay draws exactly reserved cap, got %ld",debug_triangles);
+        CHECK(debug_triangles==6144,"overlay draws exactly reserved cap, got %d",debug_triangles);
         CHECK(strstr(debug_text,"(2 more not drawn)"),"overlay reports truncated count: %s",debug_text);
         return 0;
     }
@@ -353,7 +353,7 @@ int main(int argc, char **argv)
             bucket->bounds=i==1 ? outside : (real_rectangle3d){0,1,0,1,6,6};
             bucket->cone.axis=(real_vector3d){0,0,1}; bucket->cone.cutoff=1; bucket->facing_eligible=i==2;
             structure_culling_debug(FALSE); pairing_visits=0;
-            CHECK(structure_culling_traverse(&fixture_bsp) && pairing_visits==0,"rejected bucket reason %ld visits no pairings while debug off",i);
+            CHECK(structure_culling_traverse(&fixture_bsp) && pairing_visits==0,"rejected bucket reason %d visits no pairings while debug off",i);
             structure_culling_debug(TRUE); pairing_visits=0;
             CHECK(structure_culling_traverse(&fixture_bsp) && pairing_visits==1,"debug still visits rejected member");
         }
@@ -363,7 +363,7 @@ int main(int argc, char **argv)
     {
         static struct structure_visibility_cluster clusters[8];
         static struct structure_visibility_subcluster subclusters[4096];
-        long indices[128]={0}, pass, calls;
+        int32_t indices[128]={0}, pass, calls;
         fixture_load(TRUE); allocation_fails=TRUE; structure_culling_tests=0;
         for(i=0;i<4096;++i) { subclusters[i]=fixture_subclusters[0]; subclusters[i].surface_indices=(struct tag_block){128,indices,0}; }
         fixture_bsp.clusters=(struct tag_block){8,clusters,0};
@@ -376,7 +376,7 @@ int main(int argc, char **argv)
     }
     CASE("mirror-far")
     {
-        long pass;
+        int32_t pass;
         fixture_load(TRUE); fixture_frame(); render.camera.z_near=0;
         for(i=0;i<3;++i) fixture_vertices[i].point.z=12;
         structure_culling_structure_bsp_loaded();
@@ -609,12 +609,12 @@ int main(int argc, char **argv)
     CASE("console-local") { CHECK(hs_expression_changes_no_game("(structure_culling 25)") && hs_expression_changes_no_game("(debug_structure_culling 1)"),"console switches change only local rendering"); return 0; }
     CASE("load-small-group-scratch")
     {
-        long mode;
+        int32_t mode;
         for(mode=0;mode<2;++mode) {
-            long maximum_group_count=99;
+            int32_t maximum_group_count=99;
             struct structure_visibility_subcluster subclusters[3];
-            long indices[4]={0,2,3,0};
-            long groups[16]={0,1,1,0, 0,1,4,0,2,3,0, 0,1,9,2,0};
+            int32_t indices[4]={0,2,3,0};
+            int32_t groups[16]={0,1,1,0, 0,1,4,0,2,3,0, 0,1,9,2,0};
             fixture_load(mode);
             if(mode) {
                 for(i=0;i<3;++i) {
@@ -624,10 +624,10 @@ int main(int argc, char **argv)
                 fixture_clusters[0].subclusters=(struct tag_block){3,subclusters,0};
             } else fixture_clusters[0].surface_indices=(struct tag_block){16,groups,0};
             CHECK(structure_culling_build_lists(&fixture_bsp,NULL,&maximum_group_count)==7,"count pass sums mixed group sizes");
-            CHECK(maximum_group_count==4,"recorded maximum must be four, got %ld",maximum_group_count);
+            CHECK(maximum_group_count==4,"recorded maximum must be four, got %d",maximum_group_count);
             structure_culling_structure_bsp_loaded();
             /* base 76, seven output slots at 80, four scratch slots at 80 */
-            CHECK(fixture_malloc_size==956,"scratch must use largest group: %lu bytes, expected 956",(unsigned long)fixture_malloc_size);
+            CHECK(fixture_malloc_size==956,"scratch must use largest group: %u bytes, expected 956",(uint32_t)fixture_malloc_size);
             CHECK(structure_culling.allocation && structure_culling.pairing_count==7,"all mixed-group pairings retained");
             structure_culling_dispose();
         }
@@ -635,13 +635,13 @@ int main(int argc, char **argv)
     }
     CASE("load-subclusters")
     {
-        long j, found=0;
+        int32_t j, found=0;
         fixture_load(TRUE);
         CHECK(structure_culling.allocation && structure_culling.pairing_count==4,"all subcluster pairings kept");
         CHECK(structure_culling.bucket_count>=2,"eligibility split includes invalid vertices");
         for(j=0;j<structure_culling.bucket_count;++j) {
             struct structure_culling_bucket *bucket=&structure_culling.buckets[j];
-            long k;
+            int32_t k;
             for(k=bucket->first_pairing;k<bucket->first_pairing+bucket->pairing_count;++k) {
                 struct structure_culling_pairing *pairing=&structure_culling.pairings[k];
                 CHECK(bucket->facing_eligible==(pairing->testable && pairing->material_index==0),"bucket eligibility matches pairing");
@@ -685,7 +685,7 @@ int main(int argc, char **argv)
     CASE("split-partition")
     {
         struct structure_culling_split_surface surfaces[1000];
-        long ends[1000], seen[1000] = {0}, count, j;
+        int32_t ends[1000], seen[1000] = {0}, count, j;
         for (i=0;i<1000;++i) {
             surfaces[i].surface_index=i;
             surfaces[i].centroid=(real_point3d){random_real(-20,20),random_real(-20,20),random_real(-20,20)};
@@ -697,13 +697,13 @@ int main(int argc, char **argv)
         CHECK(ends[count-1]==1000,"partition lost final surface");
         for(i=0;i<count;++i) CHECK(ends[i]>(i ? ends[i-1] : 0),"nonempty bucket");
         for(j=0;j<1000;++j) { CHECK(surfaces[j].surface_index>=0 && surfaces[j].surface_index<1000,"invented index"); ++seen[surfaces[j].surface_index]; }
-        for(j=0;j<1000;++j) CHECK(seen[j]==1,"partition index %ld appears %ld times",j,seen[j]);
+        for(j=0;j<1000;++j) CHECK(seen[j]==1,"partition index %d appears %d times",j,seen[j]);
         return 0;
     }
     CASE("split-limits")
     {
         struct structure_culling_split_surface surfaces[130];
-        long ends[130], count, j, first=0;
+        int32_t ends[130], count, j, first=0;
         for(i=0;i<130;++i) { surfaces[i].surface_index=i; surfaces[i].centroid=(real_point3d){0,0,0}; surfaces[i].normal=(real_vector3d){0,0,1}; surfaces[i].facing_eligible=i%2; }
         count=structure_culling_split(surfaces,130,ends,130);
         for(i=0;i<count;++i) { CHECK(ends[i]-first<=64,"bucket too large"); for(j=first;j<ends[i];++j) CHECK(surfaces[j].facing_eligible==surfaces[first].facing_eligible,"mixed eligibility"); first=ends[i]; }
@@ -716,17 +716,17 @@ int main(int argc, char **argv)
     {
         struct structure_culling_split_surface surfaces[12];
         real_vector3d directions[6]={{1,0,0},{-1,0,0},{0,1,0},{0,-1,0},{0,0,1},{0,0,-1}};
-        long ends[12], count, first=0, j;
+        int32_t ends[12], count, first=0, j;
         for(i=0;i<12;++i) { surfaces[i].surface_index=i; surfaces[i].centroid=(real_point3d){0,0,0}; surfaces[i].normal=directions[i/2]; surfaces[i].facing_eligible=TRUE; }
         count=structure_culling_split(surfaces,12,ends,12);
-        CHECK(count==6,"room needs six facing buckets, got %ld",count);
+        CHECK(count==6,"room needs six facing buckets, got %d",count);
         for(i=0;i<count;++i) {
             real_point3d triangles[36];
             for(j=first;j<ends[i];++j) {
                 real_vector3d n=surfaces[j].normal;
                 real_vector3d u=unit(cross(n,fabsf(n.k)<.9f ? (real_vector3d){0,0,1} : (real_vector3d){1,0,0}));
                 real_vector3d v=cross(n,u);
-                long t=3*(j-first);
+                int32_t t=3*(j-first);
                 triangles[t]=(real_point3d){0,0,0}; triangles[t+1]=(real_point3d){u.i,u.j,u.k}; triangles[t+2]=(real_point3d){-v.i,-v.j,-v.k};
             }
             structure_culling_cone_build(&cone,ends[i]-first,triangles);
@@ -737,7 +737,7 @@ int main(int argc, char **argv)
     CASE("split-loose")
     {
         struct structure_culling_split_surface surfaces[16];
-        long ends[16], count, first=0, j;
+        int32_t ends[16], count, first=0, j;
         for(i=0;i<16;++i) { surfaces[i].surface_index=i; surfaces[i].centroid=(real_point3d){i<8 ? 0 : 100,0,0}; surfaces[i].normal=(real_vector3d){0,0,1}; surfaces[i].facing_eligible=TRUE; }
         count=structure_culling_split(surfaces,16,ends,16);
         CHECK(count>=2,"loose bucket not split");
@@ -746,7 +746,7 @@ int main(int argc, char **argv)
     }
     CASE("out-of-range-surfaces")
     {
-        long list[5]={-1,0,1,2,3}, counts[1]={3}, count;
+        int32_t list[5]={-1,0,1,2,3}, counts[1]={3}, count;
         short owners[3]={0,0,0}; word vertices[9]={0,1,2,0,1,3,0,1,2};
         struct structure_culling_pairing pairings[5];
         count=structure_culling_gather_pairings(list,5,TRUE,0,3,owners,counts,vertices,pairings);
@@ -757,7 +757,7 @@ int main(int argc, char **argv)
     }
     CASE("group-material")
     {
-        long list[1]={0}, counts[2]={3,2}, count;
+        int32_t list[1]={0}, counts[2]={3,2}, count;
         short owners[1]={0}; word vertices[3]={0,1,2}; struct structure_culling_pairing pairing;
         count=structure_culling_gather_pairings(list,1,TRUE,1,1,owners,counts,vertices,&pairing);
         CHECK(count==0,"group material, not owner, rejects vertex");
@@ -768,7 +768,7 @@ int main(int argc, char **argv)
     }
     CASE("missing-owner")
     {
-        long list[1]={0}, counts[1]={3}, count;
+        int32_t list[1]={0}, counts[1]={3}, count;
         short owners[1]={-1}; word vertices[3]={0,1,2}; struct structure_culling_pairing pairing;
         count=structure_culling_gather_pairings(list,1,FALSE,0,1,owners,counts,vertices,&pairing);
         CHECK(count==1 && pairing.material_index==-1 && !pairing.testable,"ownerless subcluster pairing kept untestable");

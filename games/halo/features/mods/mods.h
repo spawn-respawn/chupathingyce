@@ -35,19 +35,19 @@ struct vertex_buffer;
 
 /* ---------- prototypes/PORT_MODS.C (the platform layer's: port_mods.h) */
 
-long port_mods_scan(void);
-unsigned long port_mods_scans(void);
-long port_mods_played(void);
-long port_mods_file_find(char const *tag_file, char const *map_name);
-int port_mods_file_stamp(long file, unsigned long *size, unsigned long stamp[2]);
-int port_mods_file_read(long file, unsigned long offset, void *buffer, unsigned long size);
-long port_mods_file_order(long file);
-char const *port_mods_file_mod(long file);
-char const *port_mods_file_path(long file);
-long port_mods_count(void);
-long port_mods_at(long position);
-char const *port_mods_folder(long index);
-int port_mods_describe(long index, char *text, unsigned long size, char const *map_name);
+int32_t port_mods_scan(void);
+uint32_t port_mods_scans(void);
+int32_t port_mods_played(void);
+int32_t port_mods_file_find(char const *tag_file, char const *map_name);
+int port_mods_file_stamp(int32_t file, uint32_t *size, uint32_t stamp[2]);
+int port_mods_file_read(int32_t file, uint32_t offset, void *buffer, uint32_t size);
+int32_t port_mods_file_order(int32_t file);
+char const *port_mods_file_mod(int32_t file);
+char const *port_mods_file_path(int32_t file);
+int32_t port_mods_count(void);
+int32_t port_mods_at(int32_t position);
+char const *port_mods_folder(int32_t index);
+int port_mods_describe(int32_t index, char *text, uint32_t size, char const *map_name);
 
 /* ---------- prototypes/MODS.C */
 
@@ -65,26 +65,26 @@ there */
 boolean mods_say(void);
 
 /* for each group's: a tag file's bytes */
-unsigned long mods_read_be16(byte const *bytes);
-unsigned long mods_read_be32(byte const *bytes);
+uint32_t mods_read_be16(byte const *bytes);
+uint32_t mods_read_be32(byte const *bytes);
 short mods_read_short(byte const *bytes);
 real mods_read_real(byte const *bytes);
-boolean mods_in_file(unsigned long offset, unsigned long size, unsigned long file_size);
+boolean mods_in_file(uint32_t offset, uint32_t size, uint32_t file_size);
 boolean mods_finite_real(real value);
 /* whether the first bytes of a tag file are a header of the group's, of
 its version */
-boolean mods_tag_file_header_valid(byte const *file, unsigned long group_tag, short version);
+boolean mods_tag_file_header_valid(byte const *file, uint32_t group_tag, short version);
 /* the file of the mods played that is the tag `tag_index`'s with its
 group's `extension` (".sound"), or NONE */
-long mods_tag_file_find(long tag_index, char const *extension);
+int32_t mods_tag_file_find(int32_t tag_index, char const *extension);
 /* the whole file, in a buffer of the game's allocator (free() it); NULL
 with *reason saying why not */
-byte *mods_tag_file_read(long file, unsigned long *size, char const **reason);
+byte *mods_tag_file_read(int32_t file, uint32_t *size, char const **reason);
 /* what the mods' tags keep in memory, of all their groups: FALSE when
 `size` more would be too much */
-boolean mods_memory_take(unsigned long size);
-void mods_memory_give(unsigned long size);
-unsigned long mods_memory_left(void);
+boolean mods_memory_take(uint32_t size);
+void mods_memory_give(uint32_t size);
+uint32_t mods_memory_left(void);
 /* the map loaded's name ("a10"), and whether its tags are loaded */
 char const *mods_map_name(void);
 boolean mods_map_loaded(void);
@@ -94,7 +94,7 @@ boolean mods_map_loaded(void);
 /* every one of a group's: the map's tags played from the mods' files (or,
 remove_all, none); as the map loads (at_load) nothing plays yet, and
 nothing is said at the console. How many of its tags the mods play */
-long mod_sounds_update(boolean remove_all, boolean at_load);
+int32_t mod_sounds_update(boolean remove_all, boolean at_load);
 void mod_sounds_tags_unloaded(void);
 /* (sound_cache_start_loading_sound) whether a permutation is a mod's,
 read at once into buffer */

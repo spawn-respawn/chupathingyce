@@ -151,7 +151,7 @@ void delete_transport_address(
 	return;
 }
 
-long transport_address_equivalent(
+int32_t transport_address_equivalent(
 	struct transport_address const *a,
 	struct transport_address const *b)
 {
@@ -193,7 +193,7 @@ char const *transport_address_to_string(
 	else if (addr->address_length == IPV6_ADDRESS_LENGTH)
 	{
 		unsigned char bytes[16];
-		long index;
+		int32_t index;
 
 		for (index = 0; index < 8; index++)
 		{

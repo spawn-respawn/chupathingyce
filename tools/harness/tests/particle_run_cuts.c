@@ -26,7 +26,7 @@ typedef struct { real_vector3d n; real d; } real_plane3d;
 
 static struct transparent_geometry_group storage[MAXIMUM_GROUPS];
 static struct transparent_geometry_group *transparent_geometry_groups = storage;
-static long transparent_geometry_group_count;
+static int32_t transparent_geometry_group_count;
 static struct { struct { real_point3d position; real_vector3d forward; } camera; } global_window_parameters;
 static struct shader_transparent_generic_definition generic, chicago, water_decal, water;
 /* a particle's shader: shader_effect_definition's first fields */
@@ -61,7 +61,7 @@ static short counts[MAXIMUM_GROUPS + 1];
 static real depths[MAXIMUM_GROUPS];
 static short particle_part[MAXIMUM_PARTICLES], part_group[MAXIMUM_PARTICLES];
 static short sorted[MAXIMUM_GROUPS], sorted_position[MAXIMUM_GROUPS];
-static long depth_count;
+static int32_t depth_count;
 static short particle_count, part_count, object_count;
 
 static void reset(void)
@@ -81,7 +81,7 @@ static void reset(void)
 }
 
 /* a group queued before the particles: an object's part, the structure's */
-static short queue(void *shader, real distance, unsigned long flags)
+static short queue(void *shader, real distance, uint32_t flags)
 {
     struct transparent_geometry_group *group = storage + transparent_geometry_group_count;
     CHECK(transparent_geometry_group_count < MAXIMUM_GROUPS, "room in the queue");
@@ -183,7 +183,7 @@ static void expect_each_particle_as_alone(void)
     }
 }
 
-static unsigned long random_state = 677;
+static uint32_t random_state = 677;
 
 static real random_real(real low, real high)
 {
@@ -213,7 +213,7 @@ int main(int argc, char **argv)
             particle(distances[i], (real)(i - 4));
         }
         cut(SHORT_MAX_FOR_TEST);
-        CHECK(depth_count == 2 && depths[0] == -20.0f && depths[1] == -10.0f, "the pickup's and the light's depths (%ld)", depth_count);
+        CHECK(depth_count == 2 && depths[0] == -20.0f && depths[1] == -10.0f, "the pickup's and the light's depths (%d)", depth_count);
         CHECK(part_count == 2, "the mist cut once, at the pickup (%d parts)", part_count);
         CHECK(part_ends[0] == 5 && part_ends[1] == 8, "five particles past the pickup, three before it");
         {
@@ -243,7 +243,7 @@ int main(int argc, char **argv)
         queue(&generic, 9.0f, 0);
         queue(NULL, 4.0f, 0);
         depth_count = rasterizer_transparent_geometry_sort_depths(depths, MAXIMUM_GROUPS);
-        CHECK(depth_count == 3, "three depths, not %ld", depth_count);
+        CHECK(depth_count == 3, "three depths, not %d", depth_count);
         CHECK(depths[0] == -9.0f && depths[1] == -4.0f && depths[2] == -3.0f, "ascending and once: %g %g %g",
             depths[0], depths[1], depths[2]);
         return 0;

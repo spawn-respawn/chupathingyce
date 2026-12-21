@@ -322,7 +322,7 @@ void interface_dispose(
 	return;
 }
 
-long interface_get_tag_index(
+int32_t interface_get_tag_index(
 	short interface_tag_index)
 {
 	match_assert(
@@ -338,7 +338,7 @@ real_argb_color *interface_get_real_argb_color(
 	short color_index,
 	real_argb_color *color)
 {
-	long color_table_tag_index = interface_get_tag_index(interface_color_table_index);
+	int32_t color_table_tag_index = interface_get_tag_index(interface_color_table_index);
 
 	color->alpha = color->red = color->green = color->blue = 1.0f;
 
@@ -364,11 +364,11 @@ void interface_set_bitmap_text_draw_mode(
 	short interface_font_index,
 	short style,
 	short justification,
-	unsigned long flags,
+	uint32_t flags,
 	short color_table_index,
 	short color_index)
 {
-	long font_tag_index;
+	int32_t font_tag_index;
 	real_argb_color color;
 
 	font_tag_index = interface_get_tag_index(interface_font_index);
@@ -437,7 +437,7 @@ void interface_draw_bitmap(
 	if (!clip)
 		clip = &entire_bitmap;
 
-	color = (((pixel32)(long)(fade*255.0f))<<24) | 0x00FFFFFF;
+	color = (((pixel32)(int32_t)(fade*255.0f))<<24) | 0x00FFFFFF;
 
 	for (vertex_index = 0; vertex_index < NUMBER_OF_POINTS_PER_RECTANGLE; vertex_index++)
 	{
@@ -467,14 +467,14 @@ void interface_draw_bitmap(
 }
 
 #ifdef HALO_64BIT
-long interface_get_weapon_hud_index(
+int32_t interface_get_weapon_hud_index(
 #else
-static long interface_get_weapon_hud_index(
+static int32_t interface_get_weapon_hud_index(
 #endif
 	real *flashlight_power)
 {
-	long player_index = local_player_get_player_index(render.local_player_index);
-	long weapon_hud_index = NONE;
+	int32_t player_index = local_player_get_player_index(render.local_player_index);
+	int32_t weapon_hud_index = NONE;
 	real flashlight = 0.0f;
 
 	if (player_index != NONE)
@@ -488,7 +488,7 @@ static long interface_get_weapon_hud_index(
 			perspective != _director_perspective_scripted &&
 			player->unit_index != NONE)
 		{
-			long weapon_index = unit_inventory_get_weapon(
+			int32_t weapon_index = unit_inventory_get_weapon(
 				player->unit_index,
 				unit_get(player->unit_index)->unit.current_weapon_index);
 
@@ -520,7 +520,7 @@ static long interface_get_weapon_hud_index(
 
 			if (weapon_index != NONE)
 			{
-				long hud_index = weapon_definition_get(
+				int32_t hud_index = weapon_definition_get(
 					weapon_get(weapon_index)->definition_index)->
 					weapon.interface_definition.hud_interface.index;
 
@@ -563,10 +563,10 @@ void interface_draw_bitmap_modulated(
 		clip = &entire_bitmap;
 
 	color =
-		(((pixel32)(long)(modulated_color->alpha*255.0f))<<24) |
-		(((pixel32)(long)(modulated_color->red*255.0f))<<16) |
-		(((pixel32)(long)(modulated_color->green*255.0f))<<8) |
-		((pixel32)(long)(modulated_color->blue*255.0f));
+		(((pixel32)(int32_t)(modulated_color->alpha*255.0f))<<24) |
+		(((pixel32)(int32_t)(modulated_color->red*255.0f))<<16) |
+		(((pixel32)(int32_t)(modulated_color->green*255.0f))<<8) |
+		((pixel32)(int32_t)(modulated_color->blue*255.0f));
 
 	for (vertex_index = 0; vertex_index < NUMBER_OF_POINTS_PER_RECTANGLE; vertex_index++)
 	{
@@ -599,7 +599,7 @@ void interface_draw_screen(
 	void)
 {
 	real flashlight_power;
-	long weapon_hud_index;
+	int32_t weapon_hud_index;
 
 	if (render.local_player_index == NONE)
 		return;
@@ -628,7 +628,7 @@ void interface_draw_screen(
 				!TEST_FLAG(screen_effect->mask_flags,
 					_hud_screen_effect_mask_only_when_zoomed_bit))
 			{
-				long mask_tag_index = main_get_window_count() <= 1 ?
+				int32_t mask_tag_index = main_get_window_count() <= 1 ?
 					screen_effect->mask_fullscreen.index :
 					screen_effect->mask_splitscreen.index;
 
@@ -1194,7 +1194,7 @@ static void render_debug_profile(
 					short message_count;
 					short largest_stall_type;
 					real largest_stall_msec;
-					long stall_count;
+					int32_t stall_count;
 					short message_index;
 					real graph_x = graph_bounds.x0 +
 						(graph_bounds.x1 - graph_bounds.x0)*frame_seconds*0.1f;

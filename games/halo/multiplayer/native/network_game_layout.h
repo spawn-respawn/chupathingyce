@@ -23,6 +23,7 @@ game_engine.c's game_engine_network_state_fold).
 
 #ifndef __NETWORK_GAME_LAYOUT_H
 #define __NETWORK_GAME_LAYOUT_H
+#include <stdint.h>
 
 #define NETWORK_GAME_LAYOUT_PC_SLOTS 128
 #define NETWORK_GAME_LAYOUT_CONSOLE_SLOTS 16
@@ -65,7 +66,7 @@ struct network_game_layout_machine_map
 };
 
 /* the record's size for these slot counts */
-unsigned long network_game_layout_size(int machines, int players);
+uint32_t network_game_layout_size(int machines, int players);
 
 /* the record from (from_machines and from_players slots) into to (to_
 machines and to_players), each buffer of its layout's size. Folding: the
@@ -111,15 +112,15 @@ struct network_game_layout_field
 };
 
 /* the state's size with this many slots */
-unsigned long network_game_layout_fields_size(const struct network_game_layout_field *fields, int field_count,
+uint32_t network_game_layout_fields_size(const struct network_game_layout_field *fields, int field_count,
 	int slots);
 
 /* the state from (from_size bytes, which must be its size at from_slots)
 into to (to_size bytes, which must be its size at to_slots); slots past
 to_slots are dropped, and *dropped (if given) counts the elements dropped
 that were not empty. Returns NETWORK_GAME_LAYOUT_OK or _BAD_SIZE. */
-int network_game_layout_fold_fields(const unsigned char *from, unsigned long from_size, int from_slots,
-	unsigned char *to, unsigned long to_size, int to_slots, const struct network_game_layout_field *fields,
+int network_game_layout_fold_fields(const unsigned char *from, uint32_t from_size, int from_slots,
+	unsigned char *to, uint32_t to_size, int to_slots, const struct network_game_layout_field *fields,
 	int field_count, int *dropped);
 
 #endif /* __NETWORK_GAME_LAYOUT_H */

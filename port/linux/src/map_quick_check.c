@@ -75,14 +75,14 @@ static int within(unsigned int offset, unsigned int size, unsigned int limit)
 
 /* an address in the tag data (loaded at MAP_QUICK_CHECK_TAG_CACHE_BASE,
 size bytes) with size bytes after it there: its offset in it, else -1 */
-static long tag_offset(unsigned int address, unsigned int bytes, unsigned int size)
+static int32_t tag_offset(unsigned int address, unsigned int bytes, unsigned int size)
 {
 	unsigned int offset;
 
 	if (address < MAP_QUICK_CHECK_TAG_CACHE_BASE)
 		return -1;
 	offset = address - MAP_QUICK_CHECK_TAG_CACHE_BASE;
-	return within(offset, bytes, size) ? (long)offset : -1;
+	return within(offset, bytes, size) ? (int32_t)offset : -1;
 }
 
 /* the tag data (size bytes) checked: 1, else 0 with why in error */
@@ -90,7 +90,7 @@ static int check_tags(const unsigned char *tags, unsigned int size, unsigned int
 	int error_size)
 {
 	unsigned int count, scenario, index;
-	long instances;
+	int32_t instances;
 
 	if (content_u32le(tags + TAG_HEADER_SIGNATURE) != TAG_SIGNATURE)
 		return refuse(error, error_size, "its tag data has no tag header");
@@ -102,9 +102,9 @@ static int check_tags(const unsigned char *tags, unsigned int size, unsigned int
 		return refuse(error, error_size, "its list of tags is not in its tag data");
 	for (index = 0; index < count; index++)
 	{
-		const unsigned char *instance = tags + instances + (unsigned long)index * INSTANCE_SIZE;
+		const unsigned char *instance = tags + instances + (uint32_t)index * INSTANCE_SIZE;
 		unsigned int group = content_u32le(instance + INSTANCE_GROUP);
-		long name = tag_offset(content_u32le(instance + INSTANCE_NAME), 1, size);
+		int32_t name = tag_offset(content_u32le(instance + INSTANCE_NAME), 1, size);
 		unsigned int room;
 
 		if ((content_u32le(instance + INSTANCE_HANDLE) & 0xffff) != index)
@@ -133,8 +133,8 @@ static int check_tags(const unsigned char *tags, unsigned int size, unsigned int
 	}
 	scenario = content_u32le(tags + TAG_HEADER_SCENARIO);
 	if ((scenario & 0xffff) >= count ||
-		content_u32le(tags + instances + (unsigned long)(scenario & 0xffff) * INSTANCE_SIZE + INSTANCE_HANDLE) != scenario ||
-		content_u32le(tags + instances + (unsigned long)(scenario & 0xffff) * INSTANCE_SIZE + INSTANCE_GROUP) !=
+		content_u32le(tags + instances + (uint32_t)(scenario & 0xffff) * INSTANCE_SIZE + INSTANCE_HANDLE) != scenario ||
+		content_u32le(tags + instances + (uint32_t)(scenario & 0xffff) * INSTANCE_SIZE + INSTANCE_GROUP) !=
 			GROUP_SCENARIO)
 	{
 		return refuse(error, error_size, "its scenario is not one of its tags");
@@ -154,7 +154,7 @@ int map_quick_check_name(const char *name)
 	return name && map_archive_name_valid(name) && !map_archive_stock_name(name);
 }
 
-unsigned int map_quick_check_limit(long megabytes)
+unsigned int map_quick_check_limit(int32_t megabytes)
 {
 	if (megabytes <= 0)
 		megabytes = MAP_QUICK_CHECK_DEFAULT_LIMIT_MB;

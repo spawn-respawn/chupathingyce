@@ -20,11 +20,11 @@ void mcc_campaign_snapshot(void *out);
 real mcc_campaign_effects_gain(void);
 boolean mcc_campaign_unlimited_ammo(void);
 real mcc_campaign_mix_gain(boolean music);
-int mcc_campaign_validate(void const *in, unsigned long bytes);
-int mcc_campaign_restore(void const *in, unsigned long bytes);
+int mcc_campaign_validate(void const *in, uint32_t bytes);
+int mcc_campaign_restore(void const *in, uint32_t bytes);
 /* Implemented beside the native interpreter's private stack declarations. */
-void mcc_sleep_forever_evaluate(short function, long thread, boolean initialize);
-void mcc_script_finished_evaluate(short function, long thread, boolean initialize);
+void mcc_sleep_forever_evaluate(short function, int32_t thread, boolean initialize);
+void mcc_script_finished_evaluate(short function, int32_t thread, boolean initialize);
 #if defined(HALO_MCC) && !HALO_MCC
 /* no MCC maps in this build (HALO_MCC, halo_port_features.h): the hooks
 the shared code calls do nothing, their arguments unevaluated */

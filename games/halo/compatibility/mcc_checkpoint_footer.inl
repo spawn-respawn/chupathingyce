@@ -22,7 +22,7 @@ typedef char mcc_checkpoint_footer_holds_the_snapshot[
     MCC_CAMPAIGN_SNAPSHOT_BYTES == MCC_CAMPAIGN_SNAPSHOT_V5_BYTES + 8u ? 1 : -1];
 
 /* the footer's room for the map name, by footer version */
-static unsigned long mcc_checkpoint_footer_name_bytes(uint32_t version)
+static uint32_t mcc_checkpoint_footer_name_bytes(uint32_t version)
 {
     return version >= 4u ? MCC_CHECKPOINT_FOOTER_NAME : MCC_CHECKPOINT_FOOTER_NAME_V3;
 }
@@ -30,7 +30,7 @@ static unsigned long mcc_checkpoint_footer_name_bytes(uint32_t version)
 /* writes the name (its first 59 characters when it is longer) at +24 */
 static void mcc_checkpoint_footer_name_write(unsigned char *footer, char const *name)
 {
-    unsigned long length = strlen(name);
+    uint32_t length = strlen(name);
     if (length >= MCC_CHECKPOINT_FOOTER_NAME) length = MCC_CHECKPOINT_FOOTER_NAME - 1;
     memset(footer + 24, 0, MCC_CHECKPOINT_FOOTER_NAME);
     memcpy(footer + 24, name, length);
@@ -40,7 +40,7 @@ static void mcc_checkpoint_footer_name_write(unsigned char *footer, char const *
  * characters from version 4 */
 static int mcc_checkpoint_footer_name_matches(uint32_t version, unsigned char const *footer, char const *name)
 {
-    unsigned long room = mcc_checkpoint_footer_name_bytes(version);
+    uint32_t room = mcc_checkpoint_footer_name_bytes(version);
     if (!memchr(footer + 24, 0, room)) return 0;
     return version >= 4u ? !strncmp((char const *)footer + 24, name, room - 1) :
         !strcmp((char const *)footer + 24, name);
@@ -48,7 +48,7 @@ static int mcc_checkpoint_footer_name_matches(uint32_t version, unsigned char co
 
 /* a whole current snapshot into the payload (MCC_CAMPAIGN_SNAPSHOT_V5_BYTES)
  * and the footer's two words; 0 for a snapshot of another size */
-static int mcc_checkpoint_campaign_pack(unsigned char const *snapshot, unsigned long bytes,
+static int mcc_checkpoint_campaign_pack(unsigned char const *snapshot, uint32_t bytes,
     unsigned char *payload, unsigned char *footer)
 {
     if (bytes != MCC_CAMPAIGN_SNAPSHOT_BYTES) return 0;
@@ -61,8 +61,8 @@ static int mcc_checkpoint_campaign_pack(unsigned char const *snapshot, unsigned 
 /* the snapshot a footer version stored, rebuilt into out (room for
  * MCC_CAMPAIGN_SNAPSHOT_BYTES): its size, or 0 when the version and the
  * payload's size don't go together */
-static unsigned long mcc_checkpoint_campaign_unpack(uint32_t version, unsigned char const *payload,
-    unsigned long bytes, unsigned char const *footer, unsigned char *out)
+static uint32_t mcc_checkpoint_campaign_unpack(uint32_t version, unsigned char const *payload,
+    uint32_t bytes, unsigned char const *footer, unsigned char *out)
 {
     if (version == 3u || version == 4u) {
         if (bytes != MCC_CAMPAIGN_SNAPSHOT_V5_BYTES) return 0;

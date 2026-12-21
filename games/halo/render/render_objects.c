@@ -170,23 +170,23 @@ enum
 
 struct object_render_data
 {
-	long object_index;
+	int32_t object_index;
 	struct render_lighting *lighting;
 	boolean shadow;
 	boolean no_planar_fog;
 	word pad;
 	real_matrix4x3 shadow_matrix;
 	real shadow_bounding_radius;
-	long unused44;
+	int32_t unused44;
 };
 
 struct object_render_state
 {
 	struct datum_header header;
-	long object_index;
-	long refresh_frame_index;
-	long render_scene_index;
-	long render_frame_index;
+	int32_t object_index;
+	int32_t refresh_frame_index;
+	int32_t render_scene_index;
+	int32_t render_frame_index;
 	struct render_lighting lighting;
 	struct render_lighting desired_lighting;
 	real level_of_detail_pixels;
@@ -196,7 +196,7 @@ struct render_object_globals
 {
 	short rendered_object_count;
 	word pad;
-	long rendered_object_indices[MAXIMUM_RENDERED_OBJECTS];
+	int32_t rendered_object_indices[MAXIMUM_RENDERED_OBJECTS];
 };
 
 #ifndef HALO_64BIT
@@ -210,7 +210,7 @@ typedef char object_render_state_size_assert[
 #ifndef HALO_XBOX_CONSOLE
 /* the native builds render up to MAXIMUM_RENDERED_OBJECTS (objects.h) */
 typedef char render_object_globals_size_assert[
-	sizeof(struct render_object_globals) == 4 + MAXIMUM_RENDERED_OBJECTS * sizeof(long) ? 1 : -1];
+	sizeof(struct render_object_globals) == 4 + MAXIMUM_RENDERED_OBJECTS * sizeof(int32_t) ? 1 : -1];
 #else
 typedef char render_object_globals_size_assert[
 	sizeof(struct render_object_globals) == 0x404 ? 1 : -1];
@@ -219,15 +219,15 @@ typedef char render_object_globals_size_assert[
 /* ---------- prototypes */
 
 static boolean object_is_first_person_camera(
-	long object_index);
+	int32_t object_index);
 static void find_rendered_objects(
 	void);
 static real object_get_level_of_detail_pixels(
-	long object_index);
+	int32_t object_index);
 static void render_object_list(
 	struct object_render_data *data,
 	struct render_model_effect const *parent_model_effect,
-	long object_index);
+	int32_t object_index);
 static void interpolate_real_rgb_color(
 	union real_rgb_color *color,
 	union real_rgb_color const *desired_color,
@@ -251,12 +251,12 @@ static void shadow_volume_plane_pair(
 static void render_object_shadow_end(
 	struct object_render_data *data);
 static void object_render_state_refresh(
-	long render_state_index,
-	long object_index,
+	int32_t render_state_index,
+	int32_t object_index,
 	real level_of_detail_pixels,
 	boolean rebuild);
-static long object_get_cached_render_state(
-	long object_index,
+static int32_t object_get_cached_render_state(
+	int32_t object_index,
 	real level_of_detail_pixels);
 static void render_object(
 	struct object_render_data *data);
@@ -264,13 +264,13 @@ static void process_rendered_objects(
 	struct object_render_data *data);
 
 short structure_visibility_find_objects(
-	long *object_indices,
+	int32_t *object_indices,
 	short maximum_object_count,
-	long (*get_first_object_function)(long *reference_index, short cluster_index),
-	long (*get_next_object_function)(long *reference_index),
-	void (*get_bounding_sphere_function)(long object_index, real_point3d *center, real *radius),
-	boolean (*unmarked_function)(long object_index),
-	boolean (*mark_function)(long object_index));
+	int32_t (*get_first_object_function)(int32_t *reference_index, short cluster_index),
+	int32_t (*get_next_object_function)(int32_t *reference_index),
+	void (*get_bounding_sphere_function)(int32_t object_index, real_point3d *center, real *radius),
+	boolean (*unmarked_function)(int32_t object_index),
+	boolean (*mark_function)(int32_t object_index));
 
 extern boolean debug_objects;
 extern short debug_rasterizer_light_count;
@@ -342,11 +342,11 @@ void render_objects_dispose(
 }
 
 struct render_lighting *object_get_cached_render_lighting(
-	long object_index,
+	int32_t object_index,
 	real level_of_detail_pixels)
 {
 	static struct render_lighting lighting_storage;
-	long render_state_index = object_get_cached_render_state(
+	int32_t render_state_index = object_get_cached_render_state(
 		object_index,
 		level_of_detail_pixels);
 
@@ -436,9 +436,9 @@ void render_object_shadows(
 /* ---------- private code */
 
 static boolean object_is_first_person_camera(
-	long object_index)
+	int32_t object_index)
 {
-	long unit_index = (local_player_get_player_index(render.local_player_index) == NONE)
+	int32_t unit_index = (local_player_get_player_index(render.local_player_index) == NONE)
 		? NONE
 		: player_get(local_player_get_player_index(render.local_player_index))->unit_index;
 
@@ -502,7 +502,7 @@ static void find_rendered_objects(
 
 			for (i = 0; i < render_object_globals.rendered_object_count; i++)
 			{
-				long object_index = render_object_globals.rendered_object_indices[i];
+				int32_t object_index = render_object_globals.rendered_object_indices[i];
 				struct object_datum *object = object_get(object_index);
 
 				if (!TEST_FLAG(_object_mask_scenery, object->object.type) ||
@@ -533,7 +533,7 @@ static void find_rendered_objects(
 
 			for (i = 0; i < render_object_globals.rendered_object_count; i++)
 			{
-				long object_index = render_object_globals.rendered_object_indices[i];
+				int32_t object_index = render_object_globals.rendered_object_indices[i];
 				struct object_datum *object = object_get(object_index);
 
 				if (object->object.first_child_object_index != NONE ||
@@ -555,7 +555,7 @@ static void find_rendered_objects(
 }
 
 static real object_get_level_of_detail_pixels(
-	long object_index)
+	int32_t object_index)
 {
 	real_point3d center;
 	real radius;
@@ -574,7 +574,7 @@ static real object_get_level_of_detail_pixels(
 static void render_object_list(
 	struct object_render_data *data,
 	struct render_model_effect const *parent_model_effect,
-	long object_index)
+	int32_t object_index)
 {
 	while (object_index != NONE)
 	{
@@ -998,22 +998,22 @@ static void render_object_shadow_end(
 }
 
 static void object_render_state_refresh(
-	long render_state_index,
-	long object_index,
+	int32_t render_state_index,
+	int32_t object_index,
 	real level_of_detail_pixels,
 	boolean rebuild)
 {
 	struct object_render_state *state = object_render_state_get(render_state_index);
-	long scene_age = render.scene_index - state->render_scene_index;
-	long render_age = render.frame_index - state->render_frame_index;
+	int32_t scene_age = render.scene_index - state->render_scene_index;
+	int32_t render_age = render.frame_index - state->render_frame_index;
 #ifdef HALO_PORT_FRAMES_BETWEEN_TICKS
 	/* The native builds draw several frames per tick
 	(port/linux/game/render_interpolation.c), and a refresh moves the lighting
 	a fixed step toward its target: refresh at the intervals in ticks the
 	Xbox refreshed at in frames, so lighting changes as fast as it did. */
-	long refresh_age = game_time_get() - state->refresh_frame_index;
+	int32_t refresh_age = game_time_get() - state->refresh_frame_index;
 #else
-	long refresh_age = render.frame_index - state->refresh_frame_index;
+	int32_t refresh_age = render.frame_index - state->refresh_frame_index;
 #endif
 	boolean refresh = FALSE;
 
@@ -1167,12 +1167,12 @@ static void object_render_state_refresh(
 	return;
 }
 
-static long object_get_cached_render_state(
-	long object_index,
+static int32_t object_get_cached_render_state(
+	int32_t object_index,
 	real level_of_detail_pixels)
 {
 	struct object_datum *object = object_get(object_index);
-	long render_state_index = NONE;
+	int32_t render_state_index = NONE;
 
 	if (object->object.cached_render_state_index != NONE &&
 		object_render_state_get(object->object.cached_render_state_index)->object_index ==
@@ -1187,7 +1187,7 @@ static long object_get_cached_render_state(
 		if (render_state_index == NONE)
 		{
 			real oldest_age = REAL_MIN;
-			long index;
+			int32_t index;
 
 			for (index = data_next_index(cached_object_render_states, NONE);
 				index != NONE;

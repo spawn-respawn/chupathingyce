@@ -20,12 +20,12 @@ struct gamepad_state { byte buttons[NUMBER_OF_GAMEPAD_BUTTONS]; };
 static struct gamepad_state gamepads[MAXIMUM_GAMEPADS];
 static boolean gamepad_present[MAXIMUM_GAMEPADS];
 static byte keyboard_accept[MAXIMUM_GAMEPADS];
-static unsigned long reverts;
+static uint32_t reverts;
 
 static boolean input_has_gamepad(short gamepad_index) { return gamepad_present[gamepad_index]; }
 static struct gamepad_state const *input_get_gamepad_state(short gamepad_index) { return &gamepads[gamepad_index]; }
 static byte input_abstraction_port_accept(short gamepad_index) { return keyboard_accept[gamepad_index]; }
-static unsigned long game_state_port_revert_count(void) { return reverts; }
+static uint32_t game_state_port_revert_count(void) { return reverts; }
 
 #include "under_test.inc"
 

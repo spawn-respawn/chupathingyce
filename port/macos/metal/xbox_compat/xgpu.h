@@ -9,6 +9,7 @@ guest memory write tracking (memory_watch.c) and the device itself
 
 #ifndef __HALO_LINUX_XGPU_H
 #define __HALO_LINUX_XGPU_H
+#include <stdint.h>
 
 #include "platform.h"
 #include "gpu.h"
@@ -21,8 +22,8 @@ extern struct gpu_capabilities device_capabilities;
 struct xgpu_text
 {
 	char *buffer;
-	unsigned long length;
-	unsigned long capacity;
+	uint32_t length;
+	uint32_t capacity;
 };
 
 void xgpu_text_append(struct xgpu_text *text, const char *format, ...) __attribute__((format(printf, 2, 3)));
@@ -77,13 +78,13 @@ _Static_assert(GPU_STAGE_COUNT == D3DTSS_MAXSTAGES && GPU_ATTRIBUTE_COUNT == XGP
 struct nv2a_vertex_lighting
 {
 	int lights; /* 1: distant, 2: distant and point */
-	unsigned long normal_instruction, normal_register;
-	unsigned long position_instruction, position_register;
+	uint32_t normal_instruction, normal_register;
+	uint32_t position_instruction, position_register;
 };
-BOOL nv2a_vertex_shader_lighting(const DWORD *instructions, unsigned long instruction_count,
+BOOL nv2a_vertex_shader_lighting(const DWORD *instructions, uint32_t instruction_count,
 	struct nv2a_vertex_lighting *lighting);
 char *nv2a_vertex_shader_translate_lit(const struct nv2a_dialect *dialect, const DWORD *instructions,
-	unsigned long instruction_count, unsigned long packed_attribute_mask, const struct nv2a_vertex_lighting *lighting);
+	uint32_t instruction_count, uint32_t packed_attribute_mask, const struct nv2a_vertex_lighting *lighting);
 #define XGPU_MODEL_LIGHT_COUNT 12
 
 /* GLSL for an NV2A vertex program (the instruction words after the program
@@ -91,14 +92,14 @@ header). Attributes whose bit is set in packed_attribute_mask are fed as
 NORMPACKED3 32-bit integers and unpacked in the shader. Returns a malloc'd
 string. */
 char *nv2a_vertex_shader_translate(const struct nv2a_dialect *dialect, const DWORD *instructions,
-	unsigned long instruction_count, unsigned long packed_attribute_mask);
+	uint32_t instruction_count, uint32_t packed_attribute_mask);
 /* The same program run on the CPU for one vertex, for its position alone
 (oPos: the screen position the program ends with, before the translated
 shader undoes the screen-space conversion). inputs are the vertex's
 attributes as float4s (v0 to v15), constants the c[] registers
 (XGPU_VERTEX_CONSTANT_COUNT of them, biased as the shaders read them).
 xbox_device.c measures the HUD's draws with it (stereo's HUD groups) */
-void nv2a_vertex_program_position(const DWORD *instructions, unsigned long instruction_count,
+void nv2a_vertex_program_position(const DWORD *instructions, uint32_t instruction_count,
 	const float (*constants)[4], const float (*inputs)[4], float position[4]);
 
 /* ---------- pixel shaders */
@@ -129,7 +130,7 @@ struct nv2a_pixel_shader_key
 	D3DTSIGN_*) that hold signed data in an unsigned texture format */
 	unsigned char color_sign[4];
 	/* D3DCMP_* function for the alpha test, or 0 when disabled */
-	unsigned long alpha_test_function;
+	uint32_t alpha_test_function;
 	unsigned char fog_enable;
 	unsigned char fog_table_mode;
 	/* inside a visibility test: count the samples that pass (iOS) */
@@ -170,7 +171,7 @@ opening */
 void nv2a_msl_prelude(struct xgpu_text *text, int stage);
 void nv2a_msl_vertex_outputs(struct xgpu_text *text);
 void nv2a_msl_vertex_main(struct xgpu_text *text, const struct nv2a_dialect *dialect,
-	unsigned long packed_attribute_mask);
+	uint32_t packed_attribute_mask);
 void nv2a_msl_vertex_return(struct xgpu_text *text);
 void nv2a_msl_fragment_inputs(struct xgpu_text *text);
 void nv2a_msl_fragment_main(struct xgpu_text *text, const struct nv2a_dialect *dialect,
@@ -181,11 +182,11 @@ void nv2a_msl_fragment_main(struct xgpu_text *text, const struct nv2a_dialect *d
 struct xgpu_texture_description
 {
 	DWORD format;       /* D3DFMT_* */
-	unsigned long width, height, depth, levels;
+	uint32_t width, height, depth, levels;
 	BOOL cube_map;
 	BOOL linear;        /* not swizzled; addressed with texel coordinates */
 	BOOL compressed;
-	unsigned long pitch; /* linear textures */
+	uint32_t pitch; /* linear textures */
 	BOOL pc_layout;     /* laid out as Halo PC's bitmaps (D3DCOMMON_PORT_PC_LAYOUT) */
 	BOOL pc_meter;      /* a Halo PC HUD meter's channels (D3DCOMMON_PORT_PC_METER) */
 	BOOL pc_multipurpose; /* a Halo PC multipurpose map's channels (D3DCOMMON_PORT_PC_MULTIPURPOSE) */
@@ -196,9 +197,9 @@ struct xgpu_texture_description
 
 void xgpu_texture_describe(DWORD format_word, DWORD size_word, struct xgpu_texture_description *description);
 /* bytes of one face, mip levels included (cube faces are padded) */
-unsigned long xgpu_texture_face_size(const struct xgpu_texture_description *description);
-unsigned long xgpu_texture_level_offset(const struct xgpu_texture_description *description, unsigned long level);
-unsigned long xgpu_texture_level_pitch(const struct xgpu_texture_description *description, unsigned long level);
+uint32_t xgpu_texture_face_size(const struct xgpu_texture_description *description);
+uint32_t xgpu_texture_level_offset(const struct xgpu_texture_description *description, uint32_t level);
+uint32_t xgpu_texture_level_pitch(const struct xgpu_texture_description *description, uint32_t level);
 
 /* the texture for an Xbox texture header, uploading or refreshing it from
 guest memory as needed; *type receives a GPU_TEXTURE_* */
@@ -217,10 +218,10 @@ int xgpu_texture_mean_alpha(const DWORD *resource, float *alpha);
 BOOL xgpu_mcc_texture_get(const DWORD *resource, const D3DCOLOR *palette, gpu_texture *texture,
 	uint32_t *type, struct xgpu_texture_description *description);
 BOOL xgpu_mcc_texture_source(const DWORD *resource, struct xgpu_texture_description *description,
-	const void **pixels, unsigned long *bytes, long *hud_asset);
+	const void **pixels, uint32_t *bytes, int32_t *hud_asset);
 BOOL xgpu_mcc_native_bc7(void);
 gpu_texture xgpu_mcc_texture_upload(uint32_t type, const struct xgpu_texture_description *description,
-	const void *pixels, unsigned long bytes, const D3DCOLOR *palette);
+	const void *pixels, uint32_t bytes, const D3DCOLOR *palette);
 void xgpu_mcc_texture_unbind(const DWORD *resource);
 void xgpu_mcc_texture_failed(const struct xgpu_texture_description *description, const char *reason);
 #endif
@@ -229,8 +230,8 @@ void xgpu_mcc_texture_failed(const struct xgpu_texture_description *description,
 
 struct xgpu_render_target
 {
-	unsigned long data;  /* physical address */
-	unsigned long width, height;
+	uint32_t data;  /* physical address */
+	uint32_t width, height;
 	BOOL depth;
 	gpu_texture texture;
 	uint8_t sample_count; /* requested MSAA, also part of the target cache key */
@@ -238,20 +239,20 @@ struct xgpu_render_target
 	targets when the game draws at the display's resolution (xbox_device.c) */
 	float scale[2];
 	/* the logical size: width and height times scale */
-	unsigned long gl_width, gl_height;
+	uint32_t gl_width, gl_height;
 	/* changes whenever the target is drawn into or cleared (xbox_device.c,
 	bind_targets) */
-	unsigned long written;
+	uint32_t written;
 	/* a foveated eye's target (gpu_texture_description.foveated_eye): the
 	eye, 1 or 2, and the texture's allocated size, of which the eye's rate
 	map fills the top left; gl_width by gl_height is its screen size. 0 for
 	any other target, allocated at gl_width by gl_height */
 	unsigned char foveated_eye;
-	unsigned long allocated_width, allocated_height;
+	uint32_t allocated_width, allocated_height;
 };
 
 /* the GL texture holding a render target with this physical address, or 0 */
-struct xgpu_render_target *xgpu_render_target_find(unsigned long data);
+struct xgpu_render_target *xgpu_render_target_find(uint32_t data);
 
 /* Resolve the bound full-window targets after the shadow-map pass. */
 BOOL xgpu_shadow_receiver_targets(gpu_texture *color, gpu_texture *depth,

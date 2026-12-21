@@ -45,29 +45,29 @@ struct cr_texture
 {
 	struct cr_texture *next;
 	DWORD data, format_word, size_word;
-	unsigned long palette_hash;
-	unsigned long address, size, generation;
+	uint32_t palette_hash;
+	uint32_t address, size, generation;
 	struct xgpu_texture_description description;
 	struct console_texture *texture;
 	BOOL failed;
-	unsigned long used_frame;
+	uint32_t used_frame;
 };
 
 struct cr_target
 {
 	struct cr_target *next;
 	DWORD data;
-	unsigned long width, height, pixel_width, pixel_height;
+	uint32_t width, height, pixel_width, pixel_height;
 	float scale[2];
 	BOOL depth, fresh;
 	struct console_target *target;
-	unsigned long last_rendered;
+	uint32_t last_rendered;
 };
 
 struct cr_fragment
 {
 	struct cr_fragment *next;
-	unsigned long hash;
+	uint32_t hash;
 	struct nv2a_pixel_shader_key key;
 	struct console_shader *shader;
 	BOOL failed;
@@ -81,14 +81,14 @@ static struct
 {
 	unsigned char state[MIRROR_PAGE_COUNT];
 	unsigned char rewrites[MIRROR_PAGE_COUNT];
-	unsigned long generation[MIRROR_PAGE_COUNT];
-	unsigned long rewritten_frame[MIRROR_PAGE_COUNT];
+	uint32_t generation[MIRROR_PAGE_COUNT];
+	uint32_t rewritten_frame[MIRROR_PAGE_COUNT];
 } cr_pages;
 
 static struct
 {
 	BOOL ready;
-	unsigned long frame;
+	uint32_t frame;
 	struct cr_texture *textures[CR_TEXTURE_BUCKETS];
 	struct cr_target *targets[CR_TARGET_BUCKETS];
 	struct cr_fragment *fragments[CR_FRAGMENT_BUCKETS];
@@ -96,7 +96,7 @@ static struct
 	/* the bound targets */
 	struct cr_target *target_color, *target_depth;
 	float target_scale[2];
-	unsigned long target_width, target_height;
+	uint32_t target_width, target_height;
 	/* the vertex constants the console has (constants_serial when sent) */
 	unsigned long long constants_serial;
 	BOOL constants_sent;
@@ -110,13 +110,13 @@ static struct
 	UINT test_known[VISIBILITY_TEST_SLOTS];
 	/* each slot's latest test's number, and the number given with its
 	known count (0: none yet) */
-	unsigned long test_number[VISIBILITY_TEST_SLOTS];
-	unsigned long test_known_number[VISIBILITY_TEST_SLOTS];
-	unsigned long drawn, skipped_program, skipped_target, skipped_shader, skipped_copy, copied_bytes, in_place_bytes;
+	uint32_t test_number[VISIBILITY_TEST_SLOTS];
+	uint32_t test_known_number[VISIBILITY_TEST_SLOTS];
+	uint32_t drawn, skipped_program, skipped_target, skipped_shader, skipped_copy, copied_bytes, in_place_bytes;
 	/* attributes copied to a stream of their own (not on a word) */
-	unsigned long split_attributes;
+	uint32_t split_attributes;
 	/* textures freed for not being drawn */
-	unsigned long textures_freed;
+	uint32_t textures_freed;
 	/* console.native_in_place: the map's vertices read where they are */
 	BOOL in_place;
 } cr;
@@ -226,14 +226,14 @@ static struct cr_target **cr_target_bucket(DWORD data)
 static struct cr_target *cr_target_get(const D3DSurface *surface)
 {
 	struct cr_target *entry;
-	unsigned long width, height;
+	uint32_t width, height;
 	float scale[2] = { 1.0f, 1.0f };
 	BOOL depth;
 
 	if (!surface || !surface->Data)
 		return NULL;
 	surface_dimensions(surface, &width, &height, &depth);
-	if (width == (unsigned long)halo_screen_width() && height == SCREEN_HEIGHT)
+	if (width == (uint32_t)halo_screen_width() && height == SCREEN_HEIGHT)
 	{
 		scale[0] = screen_scale[0];
 		scale[1] = screen_scale[1];
@@ -258,8 +258,8 @@ static struct cr_target *cr_target_get(const D3DSurface *surface)
 	entry->depth = depth;
 	entry->scale[0] = scale[0];
 	entry->scale[1] = scale[1];
-	entry->pixel_width = (unsigned long)(width * scale[0] + 0.5f);
-	entry->pixel_height = (unsigned long)(height * scale[1] + 0.5f);
+	entry->pixel_width = (uint32_t)(width * scale[0] + 0.5f);
+	entry->pixel_height = (uint32_t)(height * scale[1] + 0.5f);
 	entry->target = console_target_create(entry->pixel_width, entry->pixel_height, depth);
 	if (!entry->target)
 	{
@@ -301,23 +301,23 @@ static struct cr_target *cr_target_find(DWORD data)
 }
 
 /* a rectangle of the bound targets' units in their pixels, clipped to them */
-static BOOL cr_target_rect(float x, float y, float width, float height, unsigned long rect[4])
+static BOOL cr_target_rect(float x, float y, float width, float height, uint32_t rect[4])
 {
-	long x0 = scaled_pixel(x, cr.target_scale[0]);
-	long y0 = scaled_pixel(y, cr.target_scale[1]);
-	long x1 = scaled_pixel(x + width, cr.target_scale[0]);
-	long y1 = scaled_pixel(y + height, cr.target_scale[1]);
+	int32_t x0 = scaled_pixel(x, cr.target_scale[0]);
+	int32_t y0 = scaled_pixel(y, cr.target_scale[1]);
+	int32_t x1 = scaled_pixel(x + width, cr.target_scale[0]);
+	int32_t y1 = scaled_pixel(y + height, cr.target_scale[1]);
 
 	x0 = x0 < 0 ? 0 : x0;
 	y0 = y0 < 0 ? 0 : y0;
-	x1 = x1 > (long)cr.target_width ? (long)cr.target_width : x1;
-	y1 = y1 > (long)cr.target_height ? (long)cr.target_height : y1;
+	x1 = x1 > (int32_t)cr.target_width ? (int32_t)cr.target_width : x1;
+	y1 = y1 > (int32_t)cr.target_height ? (int32_t)cr.target_height : y1;
 	if (x1 <= x0 || y1 <= y0)
 		return FALSE;
-	rect[0] = (unsigned long)x0;
-	rect[1] = (unsigned long)y0;
-	rect[2] = (unsigned long)(x1 - x0);
-	rect[3] = (unsigned long)(y1 - y0);
+	rect[0] = (uint32_t)x0;
+	rect[1] = (uint32_t)y0;
+	rect[2] = (uint32_t)(x1 - x0);
+	rect[3] = (uint32_t)(y1 - y0);
 	return TRUE;
 }
 
@@ -344,13 +344,13 @@ static BOOL cr_bind_targets(BOOL *has_depth)
 		if (said < 8)
 		{
 			said++;
-			platform_log("native renderer: a draw without targets at frame %lu: color surface %08lx (data %08lx, format %08lx, "
-				"size %08lx), depth surface %08lx (data %08lx)", cr.frame, (unsigned long)(uintptr_t)device.render_target,
-				device.render_target ? (unsigned long)device.render_target->Data : 0UL,
-				device.render_target ? (unsigned long)device.render_target->Format : 0UL,
-				device.render_target ? (unsigned long)device.render_target->Size : 0UL,
-				(unsigned long)(uintptr_t)device.depth_stencil,
-				device.depth_stencil ? (unsigned long)device.depth_stencil->Data : 0UL);
+			platform_log("native renderer: a draw without targets at frame %u: color surface %08x (data %08x, format %08x, "
+				"size %08x), depth surface %08x (data %08x)", cr.frame, (uint32_t)(uintptr_t)device.render_target,
+				device.render_target ? (uint32_t)device.render_target->Data : 0UL,
+				device.render_target ? (uint32_t)device.render_target->Format : 0UL,
+				device.render_target ? (uint32_t)device.render_target->Size : 0UL,
+				(uint32_t)(uintptr_t)device.depth_stencil,
+				device.depth_stencil ? (uint32_t)device.depth_stencil->Data : 0UL);
 		}
 		return FALSE;
 	}
@@ -365,7 +365,7 @@ static BOOL cr_bind_targets(BOOL *has_depth)
 	console_targets_set(color ? color->target : NULL, depth ? depth->target : NULL);
 	if ((color && color->fresh) || (depth && depth->fresh))
 	{
-		unsigned long rect[4] = { 0, 0, cr.target_width, cr.target_height };
+		uint32_t rect[4] = { 0, 0, cr.target_width, cr.target_height };
 
 		console_clear((color && color->fresh ? 1UL : 0UL) | (depth && depth->fresh ? 6UL : 0UL), rect, 1, 0xff000000UL,
 			1.0f, 0);
@@ -380,10 +380,10 @@ static BOOL cr_bind_targets(BOOL *has_depth)
 
 /* ---------- textures (bg_texture_get's) */
 
-static unsigned long cr_hash(const void *data, unsigned long size, unsigned long hash)
+static uint32_t cr_hash(const void *data, uint32_t size, uint32_t hash)
 {
 	const unsigned char *bytes = data;
-	unsigned long index;
+	uint32_t index;
 
 	for (index = 0; index < size; index++)
 		hash = (hash ^ bytes[index]) * 16777619UL;
@@ -394,9 +394,9 @@ static void cr_texture_upload(struct cr_texture *entry, const unsigned char *bas
 {
 	struct xgpu_texture_description *description = &entry->description;
 	int dxt = description->compressed ? xgpu_texture_dxt(description) : 0;
-	unsigned long levels = description->levels ? description->levels : 1, level, face;
+	uint32_t levels = description->levels ? description->levels : 1, level, face;
 	BOOL volume = description->depth > 1;
-	unsigned long *decoded = NULL;
+	uint32_t *decoded = NULL;
 
 	if (description->compressed && !dxt)
 	{
@@ -451,11 +451,11 @@ static struct console_texture *cr_texture_get(const DWORD *resource, const D3DCO
 	struct xgpu_texture_description *description)
 {
 	DWORD data = resource[1], format_word = resource[3], size_word = resource[4];
-	unsigned long hash = palette ? cr_hash(palette, 256 * sizeof(D3DCOLOR), 2166136261UL) | 1 : 0;
-	unsigned long bucket = cr_hash(&data, sizeof(data), cr_hash(&format_word, sizeof(format_word),
+	uint32_t hash = palette ? cr_hash(palette, 256 * sizeof(D3DCOLOR), 2166136261UL) | 1 : 0;
+	uint32_t bucket = cr_hash(&data, sizeof(data), cr_hash(&format_word, sizeof(format_word),
 		cr_hash(&size_word, sizeof(size_word), 2166136261UL))) % CR_TEXTURE_BUCKETS;
 	struct cr_texture *entry;
-	unsigned long generation;
+	uint32_t generation;
 
 	for (entry = cr.textures[bucket]; entry; entry = entry->next)
 	{
@@ -476,7 +476,7 @@ static struct console_texture *cr_texture_get(const DWORD *resource, const D3DCO
 #ifdef HALO_64BIT
 		entry->address = (unsigned int)data | PLATFORM_CONTIGUOUS_BASE;
 #else
-		entry->address = (unsigned long)PLATFORM_PHYSICAL_TO_VIRTUAL(data);
+		entry->address = (uint32_t)PLATFORM_PHYSICAL_TO_VIRTUAL(data);
 #endif
 		entry->size = xgpu_texture_face_size(&entry->description) * (entry->description.cube_map ? 6 : 1);
 		entry->next = cr.textures[bucket];
@@ -509,7 +509,7 @@ static struct console_texture *cr_texture_get(const DWORD *resource, const D3DCO
 
 /* the stages' textures and samplers, and the pixel shader key's part of
 them (bind_textures') */
-static unsigned long cr_bind_textures(struct nv2a_pixel_shader_key *key, float texture_scale[4][4],
+static uint32_t cr_bind_textures(struct nv2a_pixel_shader_key *key, float texture_scale[4][4],
 	struct console_sampler samplers[D3DTSS_MAXSTAGES])
 {
 	int stage;
@@ -517,7 +517,7 @@ static unsigned long cr_bind_textures(struct nv2a_pixel_shader_key *key, float t
 	for (stage = 0; stage < D3DTSS_MAXSTAGES; stage++)
 	{
 		D3DBaseTexture *texture = device.textures[stage];
-		unsigned long mode = stage_texture_mode(stage);
+		uint32_t mode = stage_texture_mode(stage);
 		struct console_sampler *sampler = &samplers[stage];
 		DWORD *state = D3D__TextureState[stage];
 		struct xgpu_texture_description description;
@@ -614,7 +614,7 @@ static struct console_shader *cr_vertex_shader(struct vertex_shader_object *prog
 		{
 			program->console_shader[variant] = console_shader_create(1, source);
 			if (!program->console_shader[variant])
-				platform_log("native renderer: vertex shader %lu does not compile; its draws are left out", program->id);
+				platform_log("native renderer: vertex shader %u does not compile; its draws are left out", program->id);
 			free(source);
 		}
 	}
@@ -624,8 +624,8 @@ static struct console_shader *cr_vertex_shader(struct vertex_shader_object *prog
 static struct console_shader *cr_pixel_shader(const struct nv2a_pixel_shader_key *key)
 {
 	static struct cr_fragment *recent[4];
-	static unsigned long recent_next;
-	unsigned long hash, index;
+	static uint32_t recent_next;
+	uint32_t hash, index;
 	struct cr_fragment **bucket;
 	struct cr_fragment *entry;
 	char *source;
@@ -663,7 +663,7 @@ static struct console_shader *cr_pixel_shader(const struct nv2a_pixel_shader_key
 
 /* ---------- uniforms: only what changed since the console last had it */
 
-static void cr_uniform_changed(int uniform, float *shadow, const float *value, unsigned long count)
+static void cr_uniform_changed(int uniform, float *shadow, const float *value, uint32_t count)
 {
 	if (cr.uniforms_sent && !memcmp(shadow, value, count * 4 * sizeof(float)))
 		return;
@@ -683,7 +683,7 @@ static void cr_uniform_float(int uniform, float *shadow, float value)
 
 static void cr_constants_update(void)
 {
-	unsigned long first = XGPU_VERTEX_CONSTANT_COUNT, last = 0, index;
+	uint32_t first = XGPU_VERTEX_CONSTANT_COUNT, last = 0, index;
 
 	if (cr.constants_sent && cr.constants_serial == constants_serial)
 		return;
@@ -775,7 +775,7 @@ static void cr_state(BOOL has_depth, struct console_state *state)
 {
 	DWORD *rs = D3D__RenderState;
 	DWORD write = rs[D3DRS_COLORWRITEENABLE];
-	unsigned long rect[4];
+	uint32_t rect[4];
 
 	memset(state, 0, sizeof(*state));
 	state->color_write = (unsigned char)(((write & D3DCOLORWRITEENABLE_RED) ? 1 : 0) |
@@ -826,9 +826,9 @@ static void cr_state(BOOL has_depth, struct console_state *state)
 /* whether [address, address + size) of the window can be read by the GPU
 in place, its pages written back from the CPU's cache when the game has
 written them; FALSE if one of them is rewritten too often (it is copied) */
-static BOOL cr_resident(unsigned long address, unsigned long size)
+static BOOL cr_resident(uint32_t address, uint32_t size)
 {
-	unsigned long start = address - PLATFORM_CONTIGUOUS_BASE, first, last, page;
+	uint32_t start = address - PLATFORM_CONTIGUOUS_BASE, first, last, page;
 
 	if (!size || address < PLATFORM_CONTIGUOUS_BASE || start + size > PLATFORM_CONTIGUOUS_SIZE)
 		return FALSE;
@@ -845,8 +845,8 @@ static BOOL cr_resident(unsigned long address, unsigned long size)
 	}
 	for (page = first; page < last; page++)
 	{
-		unsigned long page_address = PLATFORM_CONTIGUOUS_BASE + page * MIRROR_PAGE_SIZE;
-		unsigned long generation;
+		uint32_t page_address = PLATFORM_CONTIGUOUS_BASE + page * MIRROR_PAGE_SIZE;
+		uint32_t generation;
 
 		if (cr_pages.state[page] == _mirror_page_present)
 		{
@@ -898,7 +898,7 @@ static int cr_vertex_format(const struct vertex_element *element)
 
 /* the bytes the console's fetch of an element's format reads (some read
 more than the Xbox type has: a NORMSHORT1 is fetched as two) */
-static unsigned long cr_fetch_bytes(int format)
+static uint32_t cr_fetch_bytes(int format)
 {
 	switch (format)
 	{
@@ -915,18 +915,18 @@ vertex's node weight, at byte 30 of 32), in a stream whose stride is not
 whole words, or whose fetch runs past its vertex, is copied for the frame
 to a stream of its own, a slot of whole words a vertex, as x360_gl.c's
 setup_vertices does. Its bytes keep their order. */
-static const void *cr_split_element(const unsigned char *vertices, unsigned long stride, unsigned long count,
-	const struct vertex_element *element, unsigned long slot)
+static const void *cr_split_element(const unsigned char *vertices, uint32_t stride, uint32_t count,
+	const struct vertex_element *element, uint32_t slot)
 {
-	unsigned long *copy = console_frame_copy(NULL, slot * count);
-	unsigned long index, bytes = element->bytes < slot ? element->bytes : slot;
+	uint32_t *copy = console_frame_copy(NULL, slot * count);
+	uint32_t index, bytes = element->bytes < slot ? element->bytes : slot;
 
 	if (!copy)
 		return NULL;
 	for (index = 0; index < count; index++)
 	{
-		unsigned long words[4] = { 0, 0, 0, 0 };
-		unsigned long word;
+		uint32_t words[4] = { 0, 0, 0, 0 };
+		uint32_t word;
 
 		memcpy(words, vertices + index * stride + element->offset, bytes);
 		for (word = 0; word < slot / 4; word++)
@@ -955,8 +955,8 @@ static int cr_primitive(D3DPRIMITIVETYPE type)
 
 /* ---------- draws (bg_draw's) */
 
-static void cr_draw(D3DPRIMITIVETYPE type, BOOL immediate, unsigned long first, unsigned long vertex_count,
-	const WORD *indices, unsigned long index_count, unsigned long lowest)
+static void cr_draw(D3DPRIMITIVETYPE type, BOOL immediate, uint32_t first, uint32_t vertex_count,
+	const WORD *indices, uint32_t index_count, uint32_t lowest)
 {
 	struct vertex_shader_object *program = current_program();
 	struct vertex_shader_object *declaration = device.vertex_shader;
@@ -1014,7 +1014,7 @@ static void cr_draw(D3DPRIMITIVETYPE type, BOOL immediate, unsigned long first, 
 	the frame), or the immediate vertices, every register four floats */
 	if (immediate)
 	{
-		unsigned long index;
+		uint32_t index;
 
 		streams[0].data = console_frame_copy(device.immediate_vertices, vertex_count * CR_IMMEDIATE_STRIDE);
 		if (!streams[0].data)
@@ -1040,20 +1040,20 @@ static void cr_draw(D3DPRIMITIVETYPE type, BOOL immediate, unsigned long first, 
 	}
 	else
 	{
-		unsigned long index, stream;
+		uint32_t index, stream;
 		BOOL placed[CONSOLE_VERTEX_STREAMS] = { FALSE };
 		/* the elements copied to streams of their own, placed after the rest */
 		struct
 		{
 			const struct vertex_element *element;
-			unsigned long element_index, slot;
+			uint32_t element_index, slot;
 		} split[CONSOLE_VERTEX_REGISTERS];
-		unsigned long split_count = 0, element_count = 0;
+		uint32_t split_count = 0, element_count = 0;
 
 		for (index = 0; index < declaration->element_count; index++)
 		{
 			const struct vertex_element *element = &declaration->elements[index];
-			unsigned long stride;
+			uint32_t stride;
 			int format;
 
 			stream = element->stream;
@@ -1063,8 +1063,8 @@ static void cr_draw(D3DPRIMITIVETYPE type, BOOL immediate, unsigned long first, 
 			stride = device.streams[stream].stride;
 			if (!placed[stream])
 			{
-				unsigned long bytes = stride ? stride * vertex_count : 64;
-				unsigned long address = PLATFORM_WINDOW_ADDRESS(PLATFORM_PHYSICAL_TO_VIRTUAL(device.streams[stream].data)) +
+				uint32_t bytes = stride ? stride * vertex_count : 64;
+				uint32_t address = PLATFORM_WINDOW_ADDRESS(PLATFORM_PHYSICAL_TO_VIRTUAL(device.streams[stream].data)) +
 					first * stride;
 				/* (the map's own vertices: little-endian, as loaded; the GPU reads
 				them where they are when they are on words, or a copy of them,
@@ -1115,8 +1115,8 @@ static void cr_draw(D3DPRIMITIVETYPE type, BOOL immediate, unsigned long first, 
 		for (index = 0; index < split_count; index++)
 		{
 			const struct vertex_element *element = split[index].element;
-			unsigned long source = element->stream, slot = split[index].slot;
-			unsigned long target = draw.stream_count;
+			uint32_t source = element->stream, slot = split[index].slot;
+			uint32_t target = draw.stream_count;
 			const unsigned char *vertices = PLATFORM_PHYSICAL_TO_VIRTUAL(device.streams[source].data);
 
 			if (target >= CONSOLE_VERTEX_STREAMS)
@@ -1157,7 +1157,7 @@ static void cr_draw(D3DPRIMITIVETYPE type, BOOL immediate, unsigned long first, 
 		BOOL in_place = FALSE;
 #else
 		BOOL in_place = cr.in_place && !((uintptr_t)indices & 3) &&
-			cr_resident((unsigned long)XBOX_ADDRESS(indices), index_count * sizeof(WORD));
+			cr_resident((uint32_t)XBOX_ADDRESS(indices), index_count * sizeof(WORD));
 #endif
 
 		draw.index_count = index_count;
@@ -1180,7 +1180,7 @@ static void cr_draw(D3DPRIMITIVETYPE type, BOOL immediate, unsigned long first, 
 	{
 		/* (a strip back to its first vertex) */
 		unsigned short *loop = console_frame_copy(NULL, ((vertex_count + 1) * sizeof(WORD) + 3) & ~3UL);
-		unsigned long index;
+		uint32_t index;
 
 		if (!loop)
 			return;
@@ -1197,14 +1197,14 @@ static void cr_draw(D3DPRIMITIVETYPE type, BOOL immediate, unsigned long first, 
 	cr.drawn++;
 }
 
-static void cr_draw_vertices(D3DPRIMITIVETYPE type, unsigned long start, unsigned long count)
+static void cr_draw_vertices(D3DPRIMITIVETYPE type, uint32_t start, uint32_t count)
 {
 	cr_draw(type, FALSE, start, count, NULL, 0, 0);
 }
 
-static void cr_draw_indexed(D3DPRIMITIVETYPE type, unsigned long count, const WORD *indices)
+static void cr_draw_indexed(D3DPRIMITIVETYPE type, uint32_t count, const WORD *indices)
 {
-	unsigned long minimum, maximum, address;
+	uint32_t minimum, maximum, address;
 	BOOL watched;
 
 	if (!count || !indices)
@@ -1214,7 +1214,7 @@ static void cr_draw_indexed(D3DPRIMITIVETYPE type, unsigned long count, const WO
 	are drawn as they are, from it) */
 	/* (kept by write generation only where there is one: in the window;
 	indices elsewhere are read again each time) */
-	address = (unsigned long)XBOX_ADDRESS(indices);
+	address = (uint32_t)XBOX_ADDRESS(indices);
 	watched = address >= PLATFORM_CONTIGUOUS_BASE &&
 		address - PLATFORM_CONTIGUOUS_BASE + count * sizeof(WORD) <= PLATFORM_CONTIGUOUS_SIZE;
 	index_extent(indices, count, watched ? memory_watch_generation(address, count * sizeof(WORD)) : 0, watched,
@@ -1222,15 +1222,15 @@ static void cr_draw_indexed(D3DPRIMITIVETYPE type, unsigned long count, const WO
 	cr_draw(type, FALSE, device.base_vertex_index, maximum + 1, indices, count, minimum);
 }
 
-static void cr_draw_immediate(D3DPRIMITIVETYPE type, unsigned long count)
+static void cr_draw_immediate(D3DPRIMITIVETYPE type, uint32_t count)
 {
 	cr_draw(type, TRUE, 0, count, NULL, 0, 0);
 }
 
 static void cr_clear(DWORD count, const D3DRECT *rectangles, DWORD flags, D3DCOLOR color, float z, DWORD stencil)
 {
-	unsigned long rects[16][4];
-	unsigned long rect_count = 0, clear = 0;
+	uint32_t rects[16][4];
+	uint32_t rect_count = 0, clear = 0;
 	BOOL has_depth;
 
 	if (!cr_bind_targets(&has_depth))
@@ -1273,7 +1273,7 @@ static void cr_visibility_begin(void)
 	console_query_begin();
 }
 
-static BOOL cr_visibility_end(DWORD index, unsigned long number)
+static BOOL cr_visibility_end(DWORD index, uint32_t number)
 {
 	if (!cr.test_active)
 		return FALSE;
@@ -1290,9 +1290,9 @@ static BOOL cr_visibility_end(DWORD index, unsigned long number)
 slot's latest finished count, not which test it was, so it is taken to be of
 the slot's latest test: a slot given to another lens flare can show the old
 flare's last count once */
-static UINT cr_visibility_result(DWORD index, unsigned long *number)
+static UINT cr_visibility_result(DWORD index, uint32_t *number)
 {
-	unsigned long samples;
+	uint32_t samples;
 
 	index %= VISIBILITY_TEST_SLOTS;
 	if (console_query_result(index, &samples))
@@ -1320,8 +1320,8 @@ the console's memory a few MB at a time. A few buckets a frame are looked
 through, every one in about two seconds. */
 static void cr_texture_sweep(void)
 {
-	static unsigned long next;
-	unsigned long count;
+	static uint32_t next;
+	uint32_t count;
 
 	for (count = 0; count < CR_TEXTURE_SWEEP_BUCKETS; count++, next++)
 	{
@@ -1348,15 +1348,15 @@ static void cr_present(void)
 	renderer left out and what it read in place) */
 	if (cr.frame % 300 == 299)
 	{
-		platform_log("native renderer: in 300 frames, %lu draws; left out %lu without a program, %lu without targets, %lu without shaders, "
-			"%lu without copy space; %lu KB read in place, %lu KB copied (%lu attributes off a word)", cr.drawn,
+		platform_log("native renderer: in 300 frames, %u draws; left out %u without a program, %u without targets, %u without shaders, "
+			"%u without copy space; %u KB read in place, %u KB copied (%u attributes off a word)", cr.drawn,
 			cr.skipped_program, cr.skipped_target, cr.skipped_shader, cr.skipped_copy, cr.in_place_bytes >> 10,
 			cr.copied_bytes >> 10, cr.split_attributes);
 		cr.drawn = cr.skipped_program = cr.skipped_target = cr.skipped_shader = cr.skipped_copy = cr.copied_bytes = cr.in_place_bytes = 0;
 		cr.split_attributes = 0;
 		if (cr.textures_freed)
 		{
-			platform_log("native renderer: %lu textures not drawn for %d frames freed", cr.textures_freed,
+			platform_log("native renderer: %u textures not drawn for %d frames freed", cr.textures_freed,
 				CR_TEXTURE_IDLE_FRAMES);
 			cr.textures_freed = 0;
 		}
@@ -1372,7 +1372,7 @@ static void cr_present(void)
 
 static BOOL cr_initialize(void)
 {
-	static const unsigned long white = 0xffffffffUL;
+	static const uint32_t white = 0xffffffffUL;
 
 	if (!console_renderer_initialize())
 	{

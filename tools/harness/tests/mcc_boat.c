@@ -1,3 +1,4 @@
+#include <stdint.h>
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
@@ -13,10 +14,10 @@ struct mass_point_datum { int unused; };
 struct vehicle_datum {
     struct { real_vector3d translational_velocity, angular_velocity, forward, up; } object;
     struct { real speed, turn; } vehicle;
-    long definition_index;
+    int32_t definition_index;
 };
-struct vehicle_definition { struct { struct { struct { long index; } physics; } object; } unit; };
-struct physics_definition { struct { long count; } powered_mass_points; real xx_moment; };
+struct vehicle_definition { struct { struct { struct { int32_t index; } physics; } object; } unit; };
+struct physics_definition { struct { int32_t count; } powered_mass_points; real xx_moment; };
 static struct vehicle_datum test_vehicle;
 static struct vehicle_definition test_definition;
 static struct physics_definition test_physics;
@@ -45,7 +46,7 @@ static int mcc_cache_tags_loaded(void) { return loaded; }
 #define vehicle_dot_product3d_target(a,b) 0.0f
 #define scale_vector3d(a,b,c) ((void)(b))
 static void set_real_vector2d(real_vector2d *v, real a, real b) { v->i=a; v->j=b; }
-static void physics_update(long index, struct powered_mass_point_datum *state,
+static void physics_update(int32_t index, struct powered_mass_point_datum *state,
     struct mass_point_datum *points, real_vector3d const *force, real_vector3d const *torque)
 { received=state; ++calls; }
 #include "under_test.inc"

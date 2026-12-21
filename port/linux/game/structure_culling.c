@@ -58,7 +58,7 @@ struct structure_visibility_cluster
 	short transition_structure_bsp_index;
 	short first_runtime_decal_index;
 	word runtime_decal_count;
-	long unused[6];
+	int32_t unused[6];
 	struct tag_block predicted_resources;
 	struct tag_block subclusters;
 	word first_lens_flare_marker_index;
@@ -82,7 +82,7 @@ typedef char structure_visibility_subcluster_size_assert[
 struct structure_culling_material
 {
 	byte const *vertices;
-	long vertex_count;
+	int32_t vertex_count;
 	boolean facing_eligible;
 };
 
@@ -91,16 +91,16 @@ struct structure_culling_bucket
 	struct structure_culling_cone cone;
 	real_rectangle3d bounds;
 	real_rectangle3d const *source_bounds;
-	long first_pairing;
-	long pairing_count;
+	int32_t first_pairing;
+	int32_t pairing_count;
 	boolean facing_eligible;
 };
 
 struct structure_culling_cluster
 {
 	real_rectangle3d bounds;
-	long first_bucket;
-	long bucket_count;
+	int32_t first_bucket;
+	int32_t bucket_count;
 };
 
 struct structure_culling_data
@@ -108,30 +108,30 @@ struct structure_culling_data
 	void *allocation;
 	struct structure_bsp *structure;
 	void *surface_address;
-	long surface_count;
+	int32_t surface_count;
 	struct structure_culling_material *materials;
 	struct structure_culling_cluster *clusters;
 	struct structure_culling_bucket *buckets;
 	struct structure_culling_pairing *pairings;
-	long material_count;
-	long bucket_count;
-	long pairing_count;
-	long bytes;
-	long split_count;
-	long disagree_count;
-	long triangle_count;
-	unsigned long build_milliseconds;
+	int32_t material_count;
+	int32_t bucket_count;
+	int32_t pairing_count;
+	int32_t bytes;
+	int32_t split_count;
+	int32_t disagree_count;
+	int32_t triangle_count;
+	uint32_t build_milliseconds;
 	boolean from_subclusters;
 };
 
 struct structure_culling_workspace
 {
 	short *owners;
-	long *vertex_counts;
-	long *lightmap_first;
+	int32_t *vertex_counts;
+	int32_t *lightmap_first;
 	struct structure_culling_split_surface *surfaces;
 	struct structure_culling_pairing *pairings;
-	long *ends;
+	int32_t *ends;
 	real_point3d *points;
 };
 
@@ -139,18 +139,18 @@ struct structure_culling_workspace
 
 static short structure_culling_split_axis;
 static struct structure_culling_data structure_culling;
-static long structure_culling_tests = FLAG(_structure_culling_triangle_frustum_bit) |
+static int32_t structure_culling_tests = FLAG(_structure_culling_triangle_frustum_bit) |
 	FLAG(_structure_culling_bucket_facing_bit) | FLAG(_structure_culling_triangle_facing_bit) |
 	FLAG(_structure_culling_finer_buckets_bit) | FLAG(_structure_culling_near_first_bit);
-static long structure_culling_submitted;
-static long structure_culling_outside;
-static long structure_culling_facing;
+static int32_t structure_culling_submitted;
+static int32_t structure_culling_outside;
+static int32_t structure_culling_facing;
 static boolean structure_culling_debug_enabled;
-static unsigned long structure_culling_recorded[2][BIT_VECTOR_SIZE_IN_LONGS(MAXIMUM_SURFACES_PER_STRUCTURE)];
+static uint32_t structure_culling_recorded[2][BIT_VECTOR_SIZE_IN_LONGS(MAXIMUM_SURFACES_PER_STRUCTURE)];
 
 /* ---------- prototypes */
 
-boolean tag_index_is_group(long tag_index, long group_tag);
+boolean tag_index_is_group(int32_t tag_index, int32_t group_tag);
 int config_boolean(char const *name);
 static void structure_culling_pairing_points(
 	struct structure_bsp *structure, struct structure_culling_pairing const *pairing, real_point3d *points);
@@ -183,12 +183,12 @@ static int structure_culling_split_compare(void const *a, void const *b)
 	return (x > y) - (x < y);
 }
 
-static void structure_culling_split_range(struct structure_culling_split_surface *surfaces, long first, long count,
-	long *ends, long *bucket_count, boolean allow_facing)
+static void structure_culling_split_range(struct structure_culling_split_surface *surfaces, int32_t first, int32_t count,
+	int32_t *ends, int32_t *bucket_count, boolean allow_facing)
 {
-	long i;
-	long j;
-	long eligible_count = 0;
+	int32_t i;
+	int32_t j;
+	int32_t eligible_count = 0;
 	real_point3d low;
 	real_point3d high;
 	real_vector3d sum = {0, 0, 0};
@@ -249,7 +249,7 @@ static void structure_culling_split_range(struct structure_culling_split_surface
 		j = first;
 		for (facing_class = 0; facing_class < 6; ++facing_class)
 		{
-			long start = j;
+			int32_t start = j;
 
 			for (i = j; i < first + count; ++i)
 			{
@@ -294,7 +294,7 @@ static boolean structure_culling_data_matches(struct structure_bsp const *struct
 }
 
 /* a surface drawn through another cluster wins over either rejection reason */
-static void structure_culling_record(long surface_index, short reason)
+static void structure_culling_record(int32_t surface_index, short reason)
 {
 	short i;
 	boolean counted;
@@ -307,7 +307,7 @@ static void structure_culling_record(long surface_index, short reason)
 		BIT_VECTOR_TEST_FLAG(structure_culling_recorded[1], surface_index);
 	for (i = 0; i < 2; ++i)
 	{
-		long *count = i ? &structure_culling_facing : &structure_culling_outside;
+		int32_t *count = i ? &structure_culling_facing : &structure_culling_outside;
 		boolean old = BIT_VECTOR_TEST_FLAG(structure_culling_recorded[i], surface_index);
 		boolean keep = reason && (old || (!counted && reason == i + 1));
 
@@ -343,15 +343,15 @@ static void structure_culling_bounds_add(real_rectangle3d *bounds, real_point3d 
 }
 
 static void structure_culling_build_group(struct structure_bsp *structure, struct structure_culling_workspace *work,
-	long const *list, long list_count, boolean from_surface_list, short group_material,
+	int32_t const *list, int32_t list_count, boolean from_surface_list, short group_material,
 	real_rectangle3d const *parent_bounds)
 {
-	long count;
-	long i;
-	long j;
-	long bucket_count;
-	long first;
-	long eligible_count = 0;
+	int32_t count;
+	int32_t i;
+	int32_t j;
+	int32_t bucket_count;
+	int32_t first;
+	int32_t eligible_count = 0;
 
 	count = structure_culling_gather_pairings(list, list_count, from_surface_list, group_material,
 		structure->surfaces.count, work->owners, work->vertex_counts, XBOX_POINTER(word const, structure->surfaces.address),
@@ -454,7 +454,7 @@ static void structure_culling_build_group(struct structure_bsp *structure, struc
 		struct structure_culling_bucket *bucket = &structure_culling.buckets[structure_culling.bucket_count++];
 		boolean invalid = FALSE;
 		boolean have_bounds = FALSE;
-		long point_count = 0;
+		int32_t point_count = 0;
 
 		bucket->first_pairing = structure_culling.pairing_count;
 		bucket->pairing_count = work->ends[i] - first;
@@ -496,12 +496,12 @@ static void structure_culling_build_group(struct structure_bsp *structure, struc
 	}
 }
 
-static long structure_culling_build_lists(
-	struct structure_bsp *structure, struct structure_culling_workspace *work, long *maximum_group_count)
+static int32_t structure_culling_build_lists(
+	struct structure_bsp *structure, struct structure_culling_workspace *work, int32_t *maximum_group_count)
 {
-	long c;
-	long s;
-	long total = 0;
+	int32_t c;
+	int32_t s;
+	int32_t total = 0;
 	boolean subclusters =
 		TAG_BLOCK_GET_ELEMENT(&structure->clusters, 0, struct structure_visibility_cluster)->subclusters.count != 0;
 
@@ -513,29 +513,29 @@ static long structure_culling_build_lists(
 	{
 		struct structure_visibility_cluster *cluster =
 			TAG_BLOCK_GET_ELEMENT(&structure->clusters, c, struct structure_visibility_cluster);
-		long position = 0;
+		int32_t position = 0;
 		if (work)
 		{
 			structure_culling.clusters[c].first_bucket = structure_culling.bucket_count;
 		}
 		for (s = 0; subclusters ? s < cluster->subclusters.count : position < cluster->surface_indices.count; ++s)
 		{
-			long const *list;
-			long count;
+			int32_t const *list;
+			int32_t count;
 			short material_index = NONE;
 			real_rectangle3d const *bounds = &structure->world_bounds;
 			if (subclusters)
 			{
 				struct structure_visibility_subcluster *subcluster =
 					TAG_BLOCK_GET_ELEMENT(&cluster->subclusters, s, struct structure_visibility_subcluster);
-				list = XBOX_POINTER(long const, subcluster->surface_indices.address);
+				list = XBOX_POINTER(int32_t const, subcluster->surface_indices.address);
 				count = subcluster->surface_indices.count;
 				bounds = &subcluster->world_bounds;
 			}
 			else
 			{
 				struct tag_block *materials;
-				long const *header = XBOX_POINTER(long const, cluster->surface_indices.address) + position;
+				int32_t const *header = XBOX_POINTER(int32_t const, cluster->surface_indices.address) + position;
 				/* malformed headers end this cluster, just as in the original walk */
 				if (position > cluster->surface_indices.count - 3 || header[0] < 0 ||
 					header[0] >= structure->lightmaps.count)
@@ -574,7 +574,7 @@ static long structure_culling_build_lists(
 		if (work)
 		{
 			struct structure_culling_cluster *built = &structure_culling.clusters[c];
-			long b;
+			int32_t b;
 			built->bucket_count = structure_culling.bucket_count - built->first_bucket;
 			for (b = built->first_bucket; b < structure_culling.bucket_count; ++b)
 			{
@@ -639,15 +639,15 @@ boolean structure_culling_triangle_faces_away(
 	return STRUCTURE_CULLING_FRONT_SIGN * dot_product3d(&normal, &view) < 0.0f;
 }
 
-void structure_culling_cone_build(struct structure_culling_cone *cone, long triangle_count, real_point3d const *points)
+void structure_culling_cone_build(struct structure_culling_cone *cone, int32_t triangle_count, real_point3d const *points)
 {
 	real_point3d low;
 	real_point3d high;
 	real_vector3d sum = {0, 0, 0};
 	real squared;
 	real maximum_squared = 0.0f;
-	long point_index;
-	long triangle_index;
+	int32_t point_index;
+	int32_t triangle_index;
 
 	cone->center.x = cone->center.y = cone->center.z = 0.0f;
 	cone->axis = sum;
@@ -791,10 +791,10 @@ short structure_culling_box_test(real_plane3d const planes[6], real_rectangle3d 
 	return partly ? 1 : 2;
 }
 
-long structure_culling_split(
-	struct structure_culling_split_surface *surfaces, long surface_count, long *bucket_ends, long maximum_buckets)
+int32_t structure_culling_split(
+	struct structure_culling_split_surface *surfaces, int32_t surface_count, int32_t *bucket_ends, int32_t maximum_buckets)
 {
-	long bucket_count = 0;
+	int32_t bucket_count = 0;
 
 	/* one slot per surface bounds the output even for a completely scattered bucket */
 	if (surface_count <= 0 || maximum_buckets < surface_count)
@@ -805,21 +805,21 @@ long structure_culling_split(
 	return bucket_count;
 }
 
-long structure_culling_gather_pairings(long const *list, long list_count, boolean from_surface_list,
-	short group_material, long surface_count, short const *surface_materials, long const *material_vertex_counts,
+int32_t structure_culling_gather_pairings(int32_t const *list, int32_t list_count, boolean from_surface_list,
+	short group_material, int32_t surface_count, short const *surface_materials, int32_t const *material_vertex_counts,
 	word const *surface_vertex_indices, struct structure_culling_pairing *pairings)
 {
-	long i;
-	long count = 0;
+	int32_t i;
+	int32_t count = 0;
 
 	for (i = 0; i < list_count; ++i)
 	{
-		long surface_index = list[i];
+		int32_t surface_index = list[i];
 		short material_index;
 		boolean testable;
 		word const *vertices;
 
-		if ((unsigned long)surface_index >= (unsigned long)surface_count)
+		if ((uint32_t)surface_index >= (uint32_t)surface_count)
 		{
 			continue;
 		}
@@ -874,12 +874,12 @@ void structure_culling_debug(boolean enable)
 void structure_culling_render_debug(void)
 {
 	static real_argb_color const colors[2] = {{0.5, 1, 0, 0}, {0.5, 0, 0, 1}};
-	static long frame = NONE;
-	static long count;
-	static unsigned long emitted[BIT_VECTOR_SIZE_IN_LONGS(MAXIMUM_SURFACES_PER_STRUCTURE)];
+	static int32_t frame = NONE;
+	static int32_t count;
+	static uint32_t emitted[BIT_VECTOR_SIZE_IN_LONGS(MAXIMUM_SURFACES_PER_STRUCTURE)];
 	struct structure_bsp *structure;
-	long p;
-	long truncated = 0;
+	int32_t p;
+	int32_t truncated = 0;
 	char text[256];
 	rectangle2d bounds;
 
@@ -901,7 +901,7 @@ void structure_culling_render_debug(void)
 	for (p = 0; p < structure_culling.pairing_count; ++p)
 	{
 		struct structure_culling_pairing const *pairing = &structure_culling.pairings[p];
-		long s = pairing->surface_index;
+		int32_t s = pairing->surface_index;
 		short reason = NONE;
 
 		if (BIT_VECTOR_TEST_FLAG(structure_culling_recorded[0], s))
@@ -918,7 +918,7 @@ void structure_culling_render_debug(void)
 			real_point3d points[3];
 			struct structure_surface const *surface =
 				TAG_BLOCK_GET_ELEMENT(&structure->surfaces, s, struct structure_surface);
-			long vertices = structure_culling.materials[pairing->material_index].vertex_count;
+			int32_t vertices = structure_culling.materials[pairing->material_index].vertex_count;
 
 			if (surface->vertex_indices[0] >= vertices || surface->vertex_indices[1] >= vertices ||
 				surface->vertex_indices[2] >= vertices)
@@ -937,13 +937,13 @@ void structure_culling_render_debug(void)
 		}
 	}
 	snprintf(text, sizeof(text),
-		"structure culling: %ld drawn, %ld outside, %ld facing away; %ld buckets (%s); built in %lu ms",
+		"structure culling: %d drawn, %d outside, %d facing away; %d buckets (%s); built in %u ms",
 		structure_culling_submitted, structure_culling_outside, structure_culling_facing,
 		structure_culling.bucket_count, structure_culling.from_subclusters ? "subclusters" : "surface lists",
 		structure_culling.build_milliseconds);
 	if (truncated)
 	{
-		snprintf(text + strlen(text), sizeof(text) - strlen(text), " (%ld more not drawn)", truncated);
+		snprintf(text + strlen(text), sizeof(text) - strlen(text), " (%d more not drawn)", truncated);
 	}
 	/* keep the counters below the cinematic letterbox at its largest height */
 	bounds.y0 = (render.camera.viewport_bounds.y1 - render.camera.viewport_bounds.y0) / 8 + 2;
@@ -954,9 +954,9 @@ void structure_culling_render_debug(void)
 	rasterizer_draw_string(&bounds, NULL, NULL, 0, text);
 }
 
-void structure_culling_set_tests(long tests)
+void structure_culling_set_tests(int32_t tests)
 {
-	long changed = structure_culling_tests ^ tests;
+	int32_t changed = structure_culling_tests ^ tests;
 
 	structure_culling_tests = tests;
 	/* (with no bsp loaded the next load builds with these tests) */
@@ -968,7 +968,7 @@ void structure_culling_set_tests(long tests)
 
 void structure_culling_load_settings(void)
 {
-	static long enabled_tests = NONE;
+	static int32_t enabled_tests = NONE;
 
 	/* (debug.structure_culling off: the original walk draws every surface it
 	picks, to check a missing wall against it; read as each map loads) */
@@ -1042,7 +1042,7 @@ boolean structure_culling_traverse(struct structure_bsp *structure)
 		struct structure_culling_cluster const *cluster = &structure_culling.clusters[rendered_cluster->cluster_index];
 		struct render_frustum const *frustum =
 			structures_use_pvs_for_vs || render.cluster_index == NONE ? &render.frustum : &rendered_cluster->frustum;
-		long b;
+		int32_t b;
 		if (render.environment_surface_count >= MAXIMUM_RENDERED_ENVIRONMENT_SURFACES)
 		{
 			break;
@@ -1059,7 +1059,7 @@ boolean structure_culling_traverse(struct structure_bsp *structure)
 			short facing = _structure_culling_facing_mixed;
 			short bucket_reason = 0;
 			boolean triangle_facing;
-			long p;
+			int32_t p;
 			if (render.environment_surface_count >= MAXIMUM_RENDERED_ENVIRONMENT_SURFACES)
 			{
 				break;
@@ -1097,9 +1097,9 @@ boolean structure_culling_traverse(struct structure_bsp *structure)
 			for (p = bucket->first_pairing; p < bucket->first_pairing + bucket->pairing_count; ++p)
 			{
 				struct structure_culling_pairing const *pairing = &structure_culling.pairings[p];
-				long surface_index = pairing->surface_index;
+				int32_t surface_index = pairing->surface_index;
 				short reason = bucket_reason;
-				if ((unsigned long)surface_index >= (unsigned long)structure->surfaces.count ||
+				if ((uint32_t)surface_index >= (uint32_t)structure->surfaces.count ||
 					BIT_VECTOR_TEST_FLAG(render.environment_surface_flags, surface_index))
 				{
 					continue;
@@ -1151,16 +1151,16 @@ boolean structure_culling_traverse(struct structure_bsp *structure)
 
 void structure_culling_structure_bsp_loaded(void)
 {
-	unsigned long started = system_milliseconds();
+	uint32_t started = system_milliseconds();
 	struct structure_bsp *structure;
 	struct structure_culling_workspace work;
-	long l;
-	long m;
-	long i;
-	long material_count = 0;
-	long material_index = 0;
-	long capacity;
-	long largest_group_count;
+	int32_t l;
+	int32_t m;
+	int32_t i;
+	int32_t material_count = 0;
+	int32_t material_index = 0;
+	int32_t capacity;
+	int32_t largest_group_count;
 	size_t base_size;
 	size_t unit_size;
 	size_t scratch_unit_size;
@@ -1177,7 +1177,7 @@ void structure_culling_structure_bsp_loaded(void)
 	}
 	for (l = 0; l < structure->lightmaps.count; ++l)
 	{
-		long count = TAG_BLOCK_GET_ELEMENT(&structure->lightmaps, l, struct structure_lightmap)->materials.count;
+		int32_t count = TAG_BLOCK_GET_ELEMENT(&structure->lightmaps, l, struct structure_lightmap)->materials.count;
 		/* short material indices reserve NONE and must never wrap */
 		if (count < 0 || count > SHRT_MAX - material_count)
 		{
@@ -1190,12 +1190,12 @@ void structure_culling_structure_bsp_loaded(void)
 	{
 		return;
 	}
-	base_size = material_count * (sizeof(struct structure_culling_material) + sizeof(long)) +
+	base_size = material_count * (sizeof(struct structure_culling_material) + sizeof(int32_t)) +
 		structure->clusters.count * sizeof(struct structure_culling_cluster) +
-		structure->lightmaps.count * sizeof(long) + ((structure->surfaces.count + 1) & ~1) * sizeof(short);
+		structure->lightmaps.count * sizeof(int32_t) + ((structure->surfaces.count + 1) & ~1) * sizeof(short);
 	unit_size = sizeof(struct structure_culling_bucket) + sizeof(struct structure_culling_pairing);
 	scratch_unit_size = sizeof(struct structure_culling_split_surface) + sizeof(struct structure_culling_pairing) +
-		sizeof(long) + 3 * sizeof(real_point3d);
+		sizeof(int32_t) + 3 * sizeof(real_point3d);
 	if (base_size >= LONG_MAX || (size_t)capacity > (LONG_MAX - base_size) / unit_size)
 	{
 		return;
@@ -1225,10 +1225,10 @@ void structure_culling_structure_bsp_loaded(void)
 	cursor += capacity * sizeof(*structure_culling.buckets);
 	structure_culling.pairings = (struct structure_culling_pairing *)cursor;
 	cursor += capacity * sizeof(*structure_culling.pairings);
-	work.vertex_counts = (long *)cursor;
-	cursor += material_count * sizeof(long);
-	work.lightmap_first = (long *)cursor;
-	cursor += structure->lightmaps.count * sizeof(long);
+	work.vertex_counts = (int32_t *)cursor;
+	cursor += material_count * sizeof(int32_t);
+	work.lightmap_first = (int32_t *)cursor;
+	cursor += structure->lightmaps.count * sizeof(int32_t);
 	work.owners = (short *)cursor;
 	cursor += ((structure->surfaces.count + 1) & ~1) * sizeof(short);
 	/* the same parser bounds every build_group call by the counted maximum */
@@ -1236,8 +1236,8 @@ void structure_culling_structure_bsp_loaded(void)
 	cursor += largest_group_count * sizeof(*work.surfaces);
 	work.pairings = (struct structure_culling_pairing *)cursor;
 	cursor += largest_group_count * sizeof(*work.pairings);
-	work.ends = (long *)cursor;
-	cursor += largest_group_count * sizeof(long);
+	work.ends = (int32_t *)cursor;
+	cursor += largest_group_count * sizeof(int32_t);
 	work.points = (real_point3d *)cursor;
 	for (i = 0; i < structure->surfaces.count; ++i)
 	{
@@ -1261,8 +1261,8 @@ void structure_culling_structure_bsp_loaded(void)
 			for (i = MAX(material->first_surface_index, 0); i < structure->surfaces.count; ++i)
 			{
 				if (material->surface_count <= 0 ||
-					(unsigned long)i - (unsigned long)material->first_surface_index >=
-						(unsigned long)material->surface_count)
+					(uint32_t)i - (uint32_t)material->first_surface_index >=
+						(uint32_t)material->surface_count)
 				{
 					break;
 				}
@@ -1305,12 +1305,12 @@ void structure_culling_structure_bsp_loaded(void)
 	structure_culling.structure = structure;
 	structure_culling.surface_address = XBOX_POINTER(void, structure->surfaces.address);
 	structure_culling.surface_count = structure->surfaces.count;
-	structure_culling.bytes = (long)final_size;
+	structure_culling.bytes = (int32_t)final_size;
 	structure_culling.from_subclusters =
 		TAG_BLOCK_GET_ELEMENT(&structure->clusters, 0, struct structure_visibility_cluster)->subclusters.count != 0;
 	structure_culling.build_milliseconds = system_milliseconds() - started;
 	error(_error_silent,
-		"structure culling: %ld buckets (%s, %ld split) for %ld surfaces, %ld bytes, %lu ms, %ld of %ld triangles "
+		"structure culling: %d buckets (%s, %d split) for %d surfaces, %d bytes, %u ms, %d of %d triangles "
 		"disagree with their vertex normals",
 		structure_culling.bucket_count, structure_culling.from_subclusters ? "subclusters" : "surface lists",
 		structure_culling.split_count, structure_culling.surface_count, structure_culling.bytes,

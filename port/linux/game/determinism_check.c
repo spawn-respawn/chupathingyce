@@ -64,7 +64,7 @@ every path under the data root) */
 
 /* the platform layer's (port/linux/src/port_config.c) */
 const char *config_string(char const *name);
-long config_integer(char const *name);
+int32_t config_integer(char const *name);
 void platform_log(char const *format, ...);
 
 #define DETERMINISM_MAGIC "HDET2"
@@ -88,27 +88,27 @@ enum
 the actions of the players there were */
 struct determinism_tick_header
 {
-	long tick;
-	long dequeued;
-	long action_count;
+	int32_t tick;
+	int32_t dequeued;
+	int32_t action_count;
 };
 
 struct determinism_action
 {
-	long player_absolute_index;
+	int32_t player_absolute_index;
 	struct player_action action;
 };
 
 static struct
 {
 	boolean read;
-	long mode;
+	int32_t mode;
 	FILE *inputs;
 	FILE *hashes;
 	FILE *positions;
-	unsigned long seed;
-	long ticks_limit;
-	long ticks_done;
+	uint32_t seed;
+	int32_t ticks_limit;
+	int32_t ticks_done;
 	boolean started;
 	boolean finished;
 	/* a replay's next tick, read ahead */
@@ -130,7 +130,7 @@ static void determinism_finish(
 	determinism_globals.hashes = NULL;
 	determinism_globals.positions = NULL;
 	determinism_globals.finished = TRUE;
-	platform_log("determinism: %s after %ld ticks", reason, determinism_globals.ticks_done);
+	platform_log("determinism: %s after %d ticks", reason, determinism_globals.ticks_done);
 	exit(EXIT_SUCCESS);
 }
 
@@ -138,7 +138,7 @@ static boolean determinism_read_next(
 	void)
 {
 	FILE *file = determinism_globals.inputs;
-	long index;
+	int32_t index;
 
 	determinism_globals.have_next = FALSE;
 	if (!file ||
@@ -170,12 +170,12 @@ static void determinism_read_settings(
 	setting = config_string("debug.determinism");
 	if (!setting || !setting[0])
 		return;
-	determinism_globals.seed = (unsigned long)config_integer("debug.determinism_seed");
+	determinism_globals.seed = (uint32_t)config_integer("debug.determinism_seed");
 	determinism_globals.ticks_limit = config_integer("debug.determinism_ticks");
 	if (!strncmp(setting, "record:", 7))
 	{
 		char header[8] = DETERMINISM_MAGIC;
-		unsigned long sizes[2] = { (unsigned long)sizeof(struct player_action), HALO_PORT_MAXIMUM_NETWORK_PLAYERS };
+		uint32_t sizes[2] = { (uint32_t)sizeof(struct player_action), HALO_PORT_MAXIMUM_NETWORK_PLAYERS };
 
 		determinism_globals.inputs = fopen(setting + 7, "wb");
 		if (!determinism_globals.inputs)
@@ -187,7 +187,7 @@ static void determinism_read_settings(
 		fwrite(sizes, sizeof(sizes), 1, determinism_globals.inputs);
 		fwrite(&determinism_globals.seed, sizeof(determinism_globals.seed), 1, determinism_globals.inputs);
 		{
-			long rules = host_rules_host_air_turn_aim() ? FLAG(_determinism_rule_air_turn_aim_bit) : 0;
+			int32_t rules = host_rules_host_air_turn_aim() ? FLAG(_determinism_rule_air_turn_aim_bit) : 0;
 
 			fwrite(&rules, sizeof(rules), 1, determinism_globals.inputs);
 		}
@@ -196,8 +196,8 @@ static void determinism_read_settings(
 	else if (!strncmp(setting, "replay:", 7))
 	{
 		char header[8];
-		unsigned long sizes[2];
-		long rules = 0;
+		uint32_t sizes[2];
+		int32_t rules = 0;
 		boolean first_version = FALSE;
 
 		determinism_globals.inputs = fopen(setting + 7, "rb");
@@ -243,7 +243,7 @@ static void determinism_read_settings(
 		if (!determinism_globals.positions)
 			platform_log("determinism: can't write %s", positions);
 	}
-	platform_log("determinism: %s, seed %lu, air_turn_aim %s",
+	platform_log("determinism: %s, seed %u, air_turn_aim %s",
 		determinism_globals.mode == _determinism_record ? "recording" : "replaying",
 		determinism_globals.seed, host_rules_host_air_turn_aim() ? "on" : "off");
 }
@@ -257,7 +257,7 @@ static boolean determinism_active(
 
 /* game_load: every game of the check plays from the same seed */
 void determinism_check_game_load(
-	unsigned long *random_seed)
+	uint32_t *random_seed)
 {
 	if (determinism_active())
 		*random_seed = determinism_globals.seed;
@@ -269,7 +269,7 @@ boolean determinism_check_actions(
 	boolean dequeued,
 	struct player_action *actions)
 {
-	long tick;
+	int32_t tick;
 
 	if (!determinism_active() || main_menu_is_active())
 		return dequeued;
@@ -290,7 +290,7 @@ boolean determinism_check_actions(
 			data_iterator_new(&iterator, player_data);
 			while ((player = (struct player_datum *)data_iterator_next(&iterator)) != NULL)
 			{
-				long absolute_index = DATUM_INDEX_TO_ABSOLUTE_INDEX(iterator.datum_index);
+				int32_t absolute_index = DATUM_INDEX_TO_ABSOLUTE_INDEX(iterator.datum_index);
 
 				if (absolute_index < 0 || absolute_index >= HALO_PORT_MAXIMUM_NETWORK_PLAYERS)
 					continue;
@@ -312,18 +312,18 @@ boolean determinism_check_actions(
 	}
 	if (determinism_globals.next.tick != tick)
 	{
-		platform_log("determinism: the recording's tick %ld is not the game's %ld", determinism_globals.next.tick, tick);
+		platform_log("determinism: the recording's tick %d is not the game's %d", determinism_globals.next.tick, tick);
 		if (determinism_globals.hashes)
-			fprintf(determinism_globals.hashes, "# tick mismatch: recording %ld, game %ld\n", determinism_globals.next.tick, tick);
+			fprintf(determinism_globals.hashes, "# tick mismatch: recording %d, game %d\n", determinism_globals.next.tick, tick);
 		determinism_finish("stopped");
 		return dequeued;
 	}
 	{
-		long index;
+		int32_t index;
 
 		for (index = 0; index < determinism_globals.next.action_count; index++)
 		{
-			long absolute_index = determinism_globals.next_actions[index].player_absolute_index;
+			int32_t absolute_index = determinism_globals.next_actions[index].player_absolute_index;
 
 			if (absolute_index >= 0 && absolute_index < HALO_PORT_MAXIMUM_NETWORK_PLAYERS)
 				actions[absolute_index] = determinism_globals.next_actions[index].action;
@@ -362,9 +362,9 @@ void determinism_check_tick_end(
 	unsigned long long objects_hash = DETERMINISM_HASH_START;
 	unsigned long long scores_hash = DETERMINISM_HASH_START;
 	unsigned long long all_hash;
-	unsigned long seed;
-	long object_count = 0;
-	long tick;
+	uint32_t seed;
+	int32_t object_count = 0;
+	int32_t tick;
 
 	if (!determinism_active() || !determinism_globals.started || main_menu_is_active())
 		return;
@@ -378,7 +378,7 @@ void determinism_check_tick_end(
 		data_iterator_new(&iterator, player_data);
 		while ((player = (struct player_datum *)data_iterator_next(&iterator)) != NULL)
 		{
-			long score = game_engine_running() && game_engine && game_engine->get_player_score ?
+			int32_t score = game_engine_running() && game_engine && game_engine->get_player_score ?
 				game_engine->get_player_score(iterator.datum_index, _get_score_individual) : 0;
 
 			HASH_FIELD(players_hash, iterator.datum_index);
@@ -393,8 +393,8 @@ void determinism_check_tick_end(
 			{
 				struct unit_datum *unit = unit_get(player->unit_index);
 
-				fprintf(determinism_globals.positions, "%ld %ld %ld %.6f %.6f %.6f %.6f %.6f %.6f %.6f %.6f %d %d\n",
-					tick, (long)DATUM_INDEX_TO_ABSOLUTE_INDEX(iterator.datum_index), (long)player->unit_index,
+				fprintf(determinism_globals.positions, "%d %d %d %.6f %.6f %.6f %.6f %.6f %.6f %.6f %.6f %d %d\n",
+					tick, (int32_t)DATUM_INDEX_TO_ABSOLUTE_INDEX(iterator.datum_index), (int32_t)player->unit_index,
 					unit->object.position.x, unit->object.position.y, unit->object.position.z,
 					unit->object.translational_velocity.i, unit->object.translational_velocity.j,
 					unit->object.translational_velocity.k, unit->object.body_vitality, unit->object.shield_vitality,
@@ -435,7 +435,7 @@ void determinism_check_tick_end(
 	HASH_FIELD(all_hash, scores_hash);
 	if (determinism_globals.hashes)
 	{
-		fprintf(determinism_globals.hashes, "%ld %016llx rng=%08lx players=%016llx objects=%016llx scores=%016llx count=%ld\n",
+		fprintf(determinism_globals.hashes, "%d %016llx rng=%08x players=%016llx objects=%016llx scores=%016llx count=%d\n",
 			tick, all_hash, seed, players_hash, objects_hash, scores_hash, object_count);
 	}
 	determinism_globals.ticks_done++;
@@ -446,7 +446,7 @@ void determinism_check_tick_end(
 /* the ticks the check's game has run, -1 before it starts or without the
 check (debug.frame_log's: the benchmark's frames counted from the same
 tick on every build) */
-long determinism_check_ticks_done(
+int32_t determinism_check_ticks_done(
 	void)
 {
 	if (determinism_globals.mode == _determinism_off || !determinism_globals.started)
@@ -465,7 +465,7 @@ boolean determinism_check_replaying(
 
 #else
 
-long determinism_check_ticks_done(
+int32_t determinism_check_ticks_done(
 	void)
 {
 	return -1;
@@ -478,7 +478,7 @@ boolean determinism_check_replaying(
 }
 
 void determinism_check_game_load(
-	unsigned long *random_seed)
+	uint32_t *random_seed)
 {
 	(void)random_seed;
 }

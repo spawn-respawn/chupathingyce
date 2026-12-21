@@ -12,7 +12,7 @@ its results (config.inc) and the code (under_test.inc).
 #include "harness.h"
 
 typedef unsigned short word;
-typedef unsigned long pixel32;
+typedef uint32_t pixel32;
 struct font_header;
 
 #include "config.inc"

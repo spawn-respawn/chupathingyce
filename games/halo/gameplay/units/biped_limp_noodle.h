@@ -21,8 +21,8 @@ header included in hcex build.
 
 /* ---------- prototypes/BIPED_LIMP_NOODLE.C */
 
-long biped_limp_noodle_get_max_relaxation_iterations(
-	long biped_index);
+int32_t biped_limp_noodle_get_max_relaxation_iterations(
+	int32_t biped_index);
 
 void validate_real_vector3d_axes3(
 	real_vector3d *forward,
@@ -30,7 +30,7 @@ void validate_real_vector3d_axes3(
 	real_vector3d *up);
 
 boolean biped_limp_noodle_relax_nodes_onto_environment(
-	long biped_index);
+	int32_t biped_index);
 
 /* ---------- globals */
 

@@ -232,7 +232,7 @@ struct family
 	int missing;
 	char missing_names[160];
 	/* the Xbox's ui.map's cache version (0: none) */
-	long ui_version;
+	int32_t ui_version;
 };
 
 struct row
@@ -348,7 +348,7 @@ static struct
 	maps folder") */
 	int welcome;
 	char *destination;
-	unsigned long destination_size;
+	uint32_t destination_size;
 
 	/* the data root, whole */
 	char root[PATH_SIZE];
@@ -553,7 +553,7 @@ static void logs_folder(char *path, size_t size)
 {
 	if (launcher.welcome)
 	{
-		if (!platform_logs_folder_early(path, (unsigned long)size))
+		if (!platform_logs_folder_early(path, (uint32_t)size))
 			snprintf(path, size, "%s/logs", launcher.root);
 		return;
 	}
@@ -598,17 +598,17 @@ are damaged */
 
 /* a map file's cache version by its header (a compressed map's as its own);
 0 when it is not a cache file */
-static long map_version(const char *path)
+static int32_t map_version(const char *path)
 {
 	unsigned char header[8];
 	FILE *file = fopen(path, "rb");
 	struct content_map_info map;
-	long version = 0;
+	int32_t version = 0;
 
 	if (!file)
 		return 0;
 	if (fread(header, 1, sizeof(header), file) == sizeof(header) && content_map_probe(header, sizeof(header), &map))
-		version = (long)map.cache_version;
+		version = (int32_t)map.cache_version;
 	fclose(file);
 	return version;
 }
@@ -645,7 +645,7 @@ struct xbox_mod_pack
 
 struct xbox_mod_map
 {
-	unsigned long fingerprint;
+	uint32_t fingerprint;
 	char const *pack;
 	char const *file;
 	char const *name;
@@ -693,7 +693,7 @@ static int resource_map(const char *name)
 }
 
 /* the version a family's maps have */
-static int family_version_good(const struct family *family, long version)
+static int family_version_good(const struct family *family, int32_t version)
 {
 	switch (family->kind)
 	{
@@ -755,7 +755,7 @@ static int resource_map_is_custom_edition(const char *path, uint32_t type, const
 
 		if (!ending)
 			result = 1;
-		else if (paths && fseek(file, (long)header[1], SEEK_SET) == 0 && fread(paths, 1, size, file) == size)
+		else if (paths && fseek(file, (int32_t)header[1], SEEK_SET) == 0 && fread(paths, 1, size, file) == size)
 		{
 			size_t ending_length = strlen(ending);
 			uint32_t start = 0, at;
@@ -843,7 +843,7 @@ static void family_scan(struct family *family, int list)
 	while (posix_directory_next(directory, name, sizeof(name)))
 	{
 		char path[PATH_SIZE + 256];
-		long version;
+		int32_t version;
 
 		if (!ends_with(name, ".map"))
 			continue;
@@ -887,7 +887,7 @@ static void family_scan(struct family *family, int list)
 			if (list)
 			{
 				map_entry_add(name, MCC_MAP_STATE, COLOR_AMBER);
-				platform_log("maps: %s/%s is a Halo MCC map (header version %ld): %s", family->folder, name,
+				platform_log("maps: %s/%s is a Halo MCC map (header version %d): %s", family->folder, name,
 					version, MCC_MAP_STATE);
 			}
 		}
@@ -907,11 +907,11 @@ static void family_scan(struct family *family, int list)
 			else if (version == MAP_VERSION_HALO_PC)
 				snprintf(state, sizeof(state), "Halo PC map: goes in maps_pc");
 			else
-				snprintf(state, sizeof(state), "Unknown format (v%ld)", version);
+				snprintf(state, sizeof(state), "Unknown format (v%d)", version);
 			if (list)
 			{
 				map_entry_add(name, state, COLOR_RED);
-				platform_log("maps: %s/%s can't be played here: %s (header version %ld)", family->folder, name, state,
+				platform_log("maps: %s/%s can't be played here: %s (header version %d)", family->folder, name, state,
 					version);
 			}
 		}
@@ -2796,7 +2796,7 @@ when the player picked the maps folder itself */
 static void folder_picked(const char *picked)
 {
 	char root[PATH_SIZE], maps[PATH_SIZE + 8], on_disk[256], ui[PATH_SIZE + 300];
-	long version;
+	int32_t version;
 
 	snprintf(root, sizeof(root), "%s", picked);
 	while (strlen(root) > 1 && (root[strlen(root) - 1] == '/' || root[strlen(root) - 1] == '\\'))
@@ -3942,11 +3942,11 @@ static void screenshot(const char *name)
 {
 	const char *directory = config_string("debug.screenshot_directory");
 	unsigned char header[54] = { 'B', 'M' };
-	unsigned long size = (unsigned long)launcher.window_width * (unsigned long)launcher.window_height * 4;
+	uint32_t size = (uint32_t)launcher.window_width * (uint32_t)launcher.window_height * 4;
 	unsigned char *pixels;
 	char path[PATH_SIZE];
 	FILE *file;
-	unsigned long index;
+	uint32_t index;
 
 	if (!*directory || !size)
 		return;
@@ -4153,7 +4153,7 @@ static int drawable(int early)
 #endif
 }
 
-int launcher_welcome(char *destination, unsigned long size)
+int launcher_welcome(char *destination, uint32_t size)
 {
 	/* (the window's own launcher_at_start: not again) */
 	launcher.shown = 1;

@@ -21,7 +21,7 @@ extern boolean debug_collision_skip_vectors, debug_collision_skip_objects;
 enum { TRACE_OBJECTS = 512, TRACE_REFERENCES = 4096 };
 struct trace_object
 {
-	long index, next, child;
+	int32_t index, next, child;
 	real_point3d center;
 	real radius;
 	real_point3d relative;
@@ -33,20 +33,20 @@ struct trace_object
 static struct
 {
 	int active, failed, count, references, defer_models;
-	unsigned long flags, ray;
-	long ignore;
+	uint32_t flags, ray;
+	int32_t ignore;
 	real_point3d const *point;
 	struct structure_bsp const *structure;
 	struct collision_bsp const *bsp;
 	real extent;
 	real vector_squared;
-	struct { int ready; long node; short depth; } prefixes[8];
+	struct { int ready; int32_t node; short depth; } prefixes[8];
 	struct collision_bsp_vector_cache cache[8];
 	struct trace_object objects[TRACE_OBJECTS];
 	unsigned short lookup[MAXIMUM_OBJECTS_PER_MAP];
-	unsigned long visited[MAXIMUM_OBJECTS_PER_MAP];
-	struct { int ready, first, count; unsigned long visited; } clusters[MAXIMUM_CLUSTERS_PER_STRUCTURE];
-	long roots[TRACE_REFERENCES];
+	uint32_t visited[MAXIMUM_OBJECTS_PER_MAP];
+	struct { int ready, first, count; uint32_t visited; } clusters[MAXIMUM_CLUSTERS_PER_STRUCTURE];
+	int32_t roots[TRACE_REFERENCES];
 } batch;
 
 /* All endpoints, and the origin, must lie strictly on the same side.
@@ -75,12 +75,12 @@ static int trace_side(real_plane3d const *plane, real distance, int octant)
    One-sided chains below branches are just as invariant as the common root
    prefix. Keep exact engine traversal at intersecting/borderline planes.
    The bounded cache may evict entries; a miss only loses the optimisation. */
-static void trace_prepare(long index, short depth, int octant, int *work, long *target, short *skipped)
+static void trace_prepare(int32_t index, short depth, int octant, int *work, int32_t *target, short *skipped)
 {
 	struct bsp3d_node const *node;
 	real_plane3d const *plane;
 	real distance;
-	long child_target, slot;
+	int32_t child_target, slot;
 	short child_skipped;
 	int side;
 	*target = index;
@@ -104,7 +104,7 @@ static void trace_prepare(long index, short depth, int octant, int *work, long *
 		trace_prepare(node->children[0], depth + 1, octant, work, &child_target, &child_skipped);
 		trace_prepare(node->children[1], depth + 1, octant, work, &child_target, &child_skipped);
 	}
-	slot = (unsigned long)index % COLLISION_VECTOR_CACHE_NODES;
+	slot = (uint32_t)index % COLLISION_VECTOR_CACHE_NODES;
 	batch.cache[octant].nodes[slot].index_plus_one = index + 1;
 	batch.cache[octant].nodes[slot].node = node;
 	batch.cache[octant].nodes[slot].plane = plane;
@@ -120,7 +120,7 @@ static void trace_prepare(long index, short depth, int octant, int *work, long *
    to the stock arithmetic. Malformed trees keep the original root entry. */
 static void trace_start(int octant)
 {
-	long node_index = 0;
+	int32_t node_index = 0;
 	short depth = 0;
 	real extent = batch.extent;
 	if (!(extent > 0 && extent < 1000)) return;
@@ -147,9 +147,9 @@ static void trace_start(int octant)
 	batch.prefixes[octant].depth = depth;
 }
 
-static struct trace_object *trace_object(long index)
+static struct trace_object *trace_object(int32_t index)
 {
-	unsigned long slot = DATUM_INDEX_TO_ABSOLUTE_INDEX(index);
+	uint32_t slot = DATUM_INDEX_TO_ABSOLUTE_INDEX(index);
 	struct trace_object *cached;
 	struct object_datum const *object;
 	real bound, margin;
@@ -207,7 +207,7 @@ static int trace_sphere(struct trace_object const *object, real_vector3d const *
 	return neg_a_minus_b < 0.f || neg_a_minus_b * neg_a_minus_b < disc;
 }
 
-static void trace_objects(long index, real_vector3d const *vector, real *depth, int nesting)
+static void trace_objects(int32_t index, real_vector3d const *vector, real *depth, int nesting)
 {
 	int siblings = 0;
 	if (nesting >= TRACE_OBJECTS) { batch.failed = 1; return; }
@@ -238,14 +238,14 @@ static void trace_objects(long index, real_vector3d const *vector, real *depth, 
 	}
 }
 
-static void trace_cluster(long cluster, real_vector3d const *vector, real *depth)
+static void trace_cluster(int32_t cluster, real_vector3d const *vector, real *depth)
 {
 	int i;
 	if (batch.clusters[cluster].visited == batch.ray) return;
 	batch.clusters[cluster].visited = batch.ray;
 	if (!batch.clusters[cluster].ready)
 	{
-		long reference, index;
+		int32_t reference, index;
 		batch.clusters[cluster].first = batch.references;
 		for (index = cluster_get_first_collideable_object(&reference, (short)cluster); index != NONE;
 			index = cluster_get_next_collideable_object(&reference))
@@ -261,8 +261,8 @@ static void trace_cluster(long cluster, real_vector3d const *vector, real *depth
 	}
 	for (i = 0; i < batch.clusters[cluster].count && !batch.failed; i++)
 	{
-		long index = batch.roots[batch.clusters[cluster].first+i];
-		unsigned long slot = DATUM_INDEX_TO_ABSOLUTE_INDEX(index);
+		int32_t index = batch.roots[batch.clusters[cluster].first+i];
+		uint32_t slot = DATUM_INDEX_TO_ABSOLUTE_INDEX(index);
 		if (batch.visited[slot] != batch.ray)
 		{
 			batch.visited[slot] = batch.ray;
@@ -271,9 +271,9 @@ static void trace_cluster(long cluster, real_vector3d const *vector, real *depth
 	}
 }
 
-void plasma_collision_begin(unsigned long flags, real_point3d const *point, long ignore)
+void plasma_collision_begin(uint32_t flags, real_point3d const *point, int32_t ignore)
 {
-	unsigned long supported = FLAG(_collision_test_structure_bit) | FLAG(_collision_test_objects_bit) |
+	uint32_t supported = FLAG(_collision_test_structure_bit) | FLAG(_collision_test_objects_bit) |
 		FLAG(_collision_test_front_facing_surfaces_bit) | FLAG(_collision_test_back_facing_surfaces_bit) |
 		FLAG(_collision_test_objects_scenery_bit) | FLAG(_collision_test_objects_machines_bit);
 	memset(&batch, 0, sizeof(batch));
@@ -288,7 +288,7 @@ void plasma_collision_begin(unsigned long flags, real_point3d const *point, long
 	}
 }
 
-float plasma_collision_depth(unsigned long flags, real_point3d const *point, real_vector3d const *vector, long ignore)
+float plasma_collision_depth(uint32_t flags, real_point3d const *point, real_vector3d const *vector, int32_t ignore)
 {
 	struct collision_result fallback;
 	struct collision_bsp_test_vector_result result;
@@ -305,7 +305,7 @@ float plasma_collision_depth(unsigned long flags, real_point3d const *point, rea
 	octant = (vector->i >= 0) | ((vector->j >= 0) << 1) | ((vector->k >= 0) << 2);
 	if (!batch.prefixes[octant].ready)
 	{
-		long target;
+		int32_t target;
 		short skipped;
 		int work = COLLISION_VECTOR_CACHE_NODES;
 		batch.prefixes[octant].ready = 1;
@@ -323,7 +323,7 @@ float plasma_collision_depth(unsigned long flags, real_point3d const *point, rea
 	if (!debug_collision_skip_objects)
 		for (i = 0; i < result.leaf_count && !batch.failed; i++)
 		{
-			long leaf = result.leaf_indices[i], cluster;
+			int32_t leaf = result.leaf_indices[i], cluster;
 			if (leaf == NONE) continue;
 			if ((leaf & LONG_MAX) >= batch.structure->leaves.count) goto stock;
 			cluster = TAG_BLOCK_GET_ELEMENT(&batch.structure->leaves, leaf & LONG_MAX, struct structure_leaf)->cluster_index;
@@ -337,8 +337,8 @@ stock:
 	return collision_test_vector(flags, point, vector, ignore, &fallback) ? fallback.t : 2.0f;
 }
 
-void plasma_collision_depths(unsigned long flags, real_point3d const *point,
-	real_vector3d const *vectors, int count, long ignore, float *depths)
+void plasma_collision_depths(uint32_t flags, real_point3d const *point,
+	real_vector3d const *vectors, int count, int32_t ignore, float *depths)
 {
 	int ray, object_index, word;
 	plasma_collision_begin(flags, point, ignore);

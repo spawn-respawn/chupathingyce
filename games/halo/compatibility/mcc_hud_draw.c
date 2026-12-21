@@ -26,21 +26,21 @@ MCC prompts draw the stock style (2) and no controller glyphs */
 #define controller_glyph_draw(style, entry, icon, cursor, color, unbind) FALSE
 #include <string.h>
 
-long halo_screen_width(void);
+int32_t halo_screen_width(void);
 int config_boolean(char const *name);
-long hud_hires_asset_count(void);
-char const *hud_hires_asset_tag(long asset);
+int32_t hud_hires_asset_count(void);
+char const *hud_hires_asset_tag(int32_t asset);
 /* port: GulchCE's high-res HUD registers these buttons as placeholders,
 which ours does not do yet: MCC maps keep their own button art here */
-static void hud_hires_register_placeholder(long asset, unsigned long const *texture)
+static void hud_hires_register_placeholder(int32_t asset, uint32_t const *texture)
 {
     (void)asset; (void)texture;
 }
-void xgpu_mcc_texture_unbind(unsigned long const *resource);
+void xgpu_mcc_texture_unbind(uint32_t const *resource);
 
 static struct {
     struct bitmap_data *bitmap;
-    long asset;
+    int32_t asset;
     boolean attempted;
 } mcc_buttons[14];
 static short mcc_buttons_style;
@@ -50,7 +50,7 @@ static short mcc_weapon_frame=NONE;
  * replace its ammunition artwork without relocating that parent's counter.
  * Empty/crosshair-only parents cannot override an authored child layout.
  * Scope the choice to this draw, never to the shared tag or another player. */
-void mcc_hud_weapon_frame_begin(long hud_index)
+void mcc_hud_weapon_frame_begin(int32_t hud_index)
 {
     struct weapon_hud_interface_definition const *hud;
     short depth,frame=FALSE,corner=NONE;
@@ -79,7 +79,7 @@ void mcc_hud_weapon_frame_end(void)
 
 void mcc_hud_glyphs_dispose(void)
 {
-    long i;
+    int32_t i;
     for (i=0;i<14;i++) if (mcc_buttons[i].bitmap) {
         hud_hires_register_placeholder(mcc_buttons[i].asset,NULL);
         xgpu_mcc_texture_unbind(xbox_pointer(mcc_buttons[i].bitmap->hardware_format));
@@ -176,7 +176,7 @@ real mcc_hud_canvas_scale(void)
     return mcc_cache_tags_loaded() ? 0.5f : 1.0f;
 }
 
-real mcc_hud_bitmap_scale(long bitmap_group_index)
+real mcc_hud_bitmap_scale(int32_t bitmap_group_index)
 {
     struct bitmap_group const *group;
     if (!mcc_cache_tags_loaded() || bitmap_group_index==NONE) return 1.0f;
@@ -184,7 +184,7 @@ real mcc_hud_bitmap_scale(long bitmap_group_index)
     return group->flags&(0x10|0x80) ? 0.25f : 0.5f;
 }
 
-boolean mcc_hud_icon_draw(long bitmap_group_index, struct bitmap_data const *bitmap,
+boolean mcc_hud_icon_draw(int32_t bitmap_group_index, struct bitmap_data const *bitmap,
     real_rectangle2d const *clip, rectangle2d *cursor, pixel32 color,
     struct icon_hud_element_definition const *icon, boolean menu)
 {
@@ -263,7 +263,7 @@ static boolean mcc_hud_edge(short anchor)
     return mcc_cache_tags_loaded() && anchor>=5 && anchor<=8;
 }
 
-static short mcc_hud_frame_inset(short gap,long maximum)
+static short mcc_hud_frame_inset(short gap,int32_t maximum)
 {
     return gap>4 ? (short)MIN(gap-gap/3,maximum) : 0;
 }
@@ -274,7 +274,7 @@ boolean mcc_hud_anchor_point(short anchor, struct hud_placement_definition const
 {
     real x,y;
     rectangle2d frame;
-    long horizontal_inset;
+    int32_t horizontal_inset;
     if (!mcc_cache_tags_loaded() || anchor<0 || anchor>8 || anchor==4) return FALSE;
     if (anchor<4 && (mcc_weapon_frame!=NONE ? mcc_weapon_frame :
         placement->pad==MCC_HUD_NATIVE_FRAME)) return FALSE;
@@ -338,9 +338,9 @@ boolean mcc_hud_anchor_number(short anchor, real width, real origin, short *curs
  * including trophy messages wider than that box. Keep the authored anchor
  * but give these lines room to reach the screen edge. Wrapping titles keep
  * their authored layout (text flag bit 0); only temporary draw bounds change. */
-void mcc_hud_title_bounds(rectangle2d *bounds, short justification, unsigned long flags)
+void mcc_hud_title_bounds(rectangle2d *bounds, short justification, uint32_t flags)
 {
-    long width, margin;
+    int32_t width, margin;
     if (!mcc_cache_tags_loaded() || (flags&1)) return;
     width=MIN(halo_screen_width(),SHORT_MAX);
     if (bounds->x0<0 || bounds->x1>width || bounds->x0>=bounds->x1) return;
@@ -362,12 +362,12 @@ void mcc_hud_title_bounds(rectangle2d *bounds, short justification, unsigned lon
 void mcc_hud_title_fit(rectangle2d *bounds, wchar_t const *text)
 {
     rectangle2d layout, text_bounds, cursor_bounds;
-    long overflow;
+    int32_t overflow;
     if (!mcc_cache_tags_loaded() || !bounds || !text) return;
     layout = *bounds;
     layout.y1 = SHORT_MAX;
     draw_unicode_string_compute_bounds(&layout, text, &text_bounds, &cursor_bounds);
-    overflow = (long)text_bounds.y1 - 480;
+    overflow = (int32_t)text_bounds.y1 - 480;
     if (overflow <= 0) return;
     if (overflow > bounds->y0) overflow = bounds->y0;
     if (overflow <= 0) return;

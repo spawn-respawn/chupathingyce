@@ -49,9 +49,9 @@ typedef struct { real i, j, k; } real_vector3d;
 
 /* data arrays (memory/data.h) of a fixed capacity */
 struct datum_header { short identifier; };
-struct data_array { const char *name; long maximum_count, size, count; short next_identifier; unsigned char *data; };
+struct data_array { const char *name; int32_t maximum_count, size, count; short next_identifier; unsigned char *data; };
 
-static struct data_array *game_state_data_new(const char *name, long maximum_count, long size)
+static struct data_array *game_state_data_new(const char *name, int32_t maximum_count, int32_t size)
 {
 	struct data_array *array = calloc(1, sizeof(*array));
 
@@ -63,9 +63,9 @@ static struct data_array *game_state_data_new(const char *name, long maximum_cou
 	return array;
 }
 
-static long datum_new(struct data_array *array)
+static int32_t datum_new(struct data_array *array)
 {
-	long index;
+	int32_t index;
 
 	for (index = 0; index < array->maximum_count; index++)
 	{
@@ -76,18 +76,18 @@ static long datum_new(struct data_array *array)
 			memset(header, 0, (size_t)array->size);
 			header->identifier = (short)(array->next_identifier++ | 0x8000);
 			array->count++;
-			return ((long)(unsigned short)header->identifier << 16) | index;
+			return ((int32_t)(unsigned short)header->identifier << 16) | index;
 		}
 	}
 	return NONE;
 }
 
-static void *datum_get(struct data_array *array, long datum_index)
+static void *datum_get(struct data_array *array, int32_t datum_index)
 {
 	return array->data + DATUM_INDEX_TO_ABSOLUTE_INDEX(datum_index) * array->size;
 }
 
-static void datum_delete(struct data_array *array, long datum_index)
+static void datum_delete(struct data_array *array, int32_t datum_index)
 {
 	struct datum_header *header = datum_get(array, datum_index);
 

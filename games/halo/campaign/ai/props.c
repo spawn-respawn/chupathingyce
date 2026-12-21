@@ -88,7 +88,7 @@ symbols in this file:
 
 /* ---------- globals */
 
-static long last_prop_data_full_warn_time = NONE;
+static int32_t last_prop_data_full_warn_time = NONE;
 
 /* ---------- public code */
 
@@ -128,13 +128,13 @@ void props_dispose_from_old_map(
 /* ---------- private code */
 
 static void prop_add(
-	long actor_index,
-	long unit_index,
-	long prop_index)
+	int32_t actor_index,
+	int32_t unit_index,
+	int32_t prop_index)
 {
 	if (prop_index == NONE)
 	{
-		long game_time = game_time_get();
+		int32_t game_time = game_time_get();
 
 		if (last_prop_data_full_warn_time == NONE ||
 			game_time >= last_prop_data_full_warn_time + TICKS_PER_SECOND * 30)
@@ -232,10 +232,10 @@ static void prop_add(
 	return;
 }
 
-static long prop_new_blank(
-	long actor_index)
+static int32_t prop_new_blank(
+	int32_t actor_index)
 {
-	long prop_index = datum_new(prop_data);
+	int32_t prop_index = datum_new(prop_data);
 
 	prop_add(actor_index, NONE, prop_index);
 
@@ -243,8 +243,8 @@ static long prop_new_blank(
 }
 
 static void prop_remove(
-	long actor_index,
-	long prop_index)
+	int32_t actor_index,
+	int32_t prop_index)
 {
 	struct actor_datum *actor = actor_get(actor_index);
 	struct prop_datum *prop;
@@ -275,7 +275,7 @@ static void prop_remove(
 	prop = prop_get(actor->meta.first_prop_index);
 	if (actor->meta.first_prop_index != prop_index)
 	{
-		long *previous_next_prop_index;
+		int32_t *previous_next_prop_index;
 
 		do
 		{
@@ -296,7 +296,7 @@ static void prop_remove(
 
 void prop_iterator_new(
 	struct prop_iterator *iterator,
-	long actor_index)
+	int32_t actor_index)
 {
 	struct actor_datum *actor = actor_get(actor_index);
 
@@ -320,14 +320,14 @@ struct prop_datum *prop_iterator_next(
 	return prop;
 }
 
-long prop_new_unacknowledged(
-	long actor_index,
-	long unit_index,
+int32_t prop_new_unacknowledged(
+	int32_t actor_index,
+	int32_t unit_index,
 	boolean enemy)
 {
-	long prop_index;
-	long worst_prop_index = NONE;
-	long worst_required_prop_index = NONE;
+	int32_t prop_index;
+	int32_t worst_prop_index = NONE;
+	int32_t worst_required_prop_index = NONE;
 	real worst_distance = REAL_MAX;
 	real worst_required_distance = REAL_MAX;
 	short required_prop_count = 0;
@@ -433,16 +433,16 @@ long prop_new_unacknowledged(
 }
 
 static void prop_setup_orphan(
-	long actor_index,
-	long orphan_prop_index,
-	long source_prop_index)
+	int32_t actor_index,
+	int32_t orphan_prop_index,
+	int32_t source_prop_index)
 {
 	struct prop_datum *source_prop = prop_get(source_prop_index);
 	struct prop_datum *prop = prop_get(orphan_prop_index);
 	short identifier;
-	long owner_actor_index;
-	long next_prop_index;
-	long preserved_parent_prop_index;
+	int32_t owner_actor_index;
+	int32_t next_prop_index;
+	int32_t preserved_parent_prop_index;
 
 	identifier = prop->identifier;
 	owner_actor_index = prop->owner_actor_index;
@@ -470,11 +470,11 @@ static void prop_setup_orphan(
 	return;
 }
 
-long prop_orphan_transition(
-	long actor_index,
-	long parent_prop_index)
+int32_t prop_orphan_transition(
+	int32_t actor_index,
+	int32_t parent_prop_index)
 {
-	long prop_index = prop_new_blank(actor_index);
+	int32_t prop_index = prop_new_blank(actor_index);
 
 	if (prop_index != NONE)
 	{
@@ -498,12 +498,12 @@ long prop_orphan_transition(
 	return prop_index;
 }
 
-long prop_orphan_from_friend(
-	long actor_index,
-	long unacknowledged_prop_index,
-	long friend_acknowledged_prop_index)
+int32_t prop_orphan_from_friend(
+	int32_t actor_index,
+	int32_t unacknowledged_prop_index,
+	int32_t friend_acknowledged_prop_index)
 {
-	long prop_index = prop_new_blank(actor_index);
+	int32_t prop_index = prop_new_blank(actor_index);
 
 	if (prop_index != NONE)
 	{
@@ -535,9 +535,9 @@ long prop_orphan_from_friend(
 }
 
 void prop_orphan_update_information(
-	long actor_index,
-	long orphan_prop_index,
-	long friend_acknowledged_prop_index)
+	int32_t actor_index,
+	int32_t orphan_prop_index,
+	int32_t friend_acknowledged_prop_index)
 {
 	prop_setup_orphan(actor_index, orphan_prop_index, friend_acknowledged_prop_index);
 
@@ -545,8 +545,8 @@ void prop_orphan_update_information(
 }
 
 void prop_delete(
-	long actor_index,
-	long prop_index)
+	int32_t actor_index,
+	int32_t prop_index)
 {
 	prop_remove(actor_index, prop_index);
 	datum_delete(prop_data, prop_index);
@@ -554,17 +554,17 @@ void prop_delete(
 	return;
 }
 
-long prop_get_active_by_unit_index(
-	long actor_index,
-	long unit_index)
+int32_t prop_get_active_by_unit_index(
+	int32_t actor_index,
+	int32_t unit_index)
 {
 	struct unit_datum *unit = unit_get(unit_index);
-	long target_actor_index = unit->unit.swarm_actor_index != NONE ?
+	int32_t target_actor_index = unit->unit.swarm_actor_index != NONE ?
 		unit->unit.swarm_actor_index :
 		unit->unit.actor_index;
 	struct prop_iterator iterator;
 	struct prop_datum *prop;
-	long result = NONE;
+	int32_t result = NONE;
 
 	prop_iterator_new(&iterator, actor_index);
 	while ((prop = prop_iterator_next(&iterator)) != NULL)
@@ -591,19 +591,19 @@ long prop_get_active_by_unit_index(
 	return result;
 }
 
-long prop_get_base_by_unit_index(
-	long actor_index,
-	long unit_index,
+int32_t prop_get_base_by_unit_index(
+	int32_t actor_index,
+	int32_t unit_index,
 	boolean create_if_missing,
 	boolean update_status)
 {
-	long result = NONE;
+	int32_t result = NONE;
 
 	if (unit_index != NONE)
 	{
 		struct actor_datum *actor = actor_get(actor_index);
 		struct unit_datum *unit = unit_get(unit_index);
-		long target_actor_index;
+		int32_t target_actor_index;
 
 		if (unit->unit.swarm_actor_index != NONE)
 		{

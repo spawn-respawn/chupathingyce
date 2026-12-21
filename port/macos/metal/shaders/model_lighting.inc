@@ -3,7 +3,7 @@
    replace programs with these register/constant and single-writer contracts. */
 struct operand_fields
 {
-	unsigned long negate, swizzle[4], index, mux;
+	uint32_t negate, swizzle[4], index, mux;
 };
 
 static void operand_fields(const DWORD *instruction, char which, struct operand_fields *operand)
@@ -42,7 +42,7 @@ static BOOL xyz_unswizzled(const struct operand_fields *operand)
 static BOOL light_constant(const DWORD *instruction, const struct operand_fields *operand, int reg, BOOL negated)
 {
 	return operand->mux == _mux_constant && !field(instruction, 3, 1, 1) &&
-		field(instruction, 1, 13, 8) == (unsigned long)(XGPU_VERTEX_CONSTANT_BIAS + reg) &&
+		field(instruction, 1, 13, 8) == (uint32_t)(XGPU_VERTEX_CONSTANT_BIAS + reg) &&
 		operand->negate == (negated ? 1UL : 0UL) && xyz_unswizzled(operand);
 }
 
@@ -52,16 +52,16 @@ static BOOL light_temporary(const struct operand_fields *operand, BOOL negated)
 		operand->negate == (negated ? 1UL : 0UL) && xyz_unswizzled(operand);
 }
 
-static BOOL temporary_written(const DWORD *instructions, unsigned long first, unsigned long last, unsigned long reg)
+static BOOL temporary_written(const DWORD *instructions, uint32_t first, uint32_t last, uint32_t reg)
 {
-	unsigned long index;
+	uint32_t index;
 
 	for (index = first; index < last; index++)
 	{
 		const DWORD *instruction = instructions + index * 4;
-		unsigned long mac = field(instruction, 1, 21, 4);
-		unsigned long ilu = field(instruction, 1, 25, 3);
-		unsigned long temporary = field(instruction, 3, 20, 4);
+		uint32_t mac = field(instruction, 1, 21, 4);
+		uint32_t ilu = field(instruction, 1, 25, 3);
+		uint32_t temporary = field(instruction, 3, 20, 4);
 
 		if (mac != _mac_nop && mac != _mac_arl && temporary == reg && (field(instruction, 3, 24, 4) & 0xe))
 			return TRUE;
@@ -72,11 +72,11 @@ static BOOL temporary_written(const DWORD *instructions, unsigned long first, un
 	return FALSE;
 }
 
-BOOL nv2a_vertex_shader_lighting(const DWORD *instructions, unsigned long instruction_count,
+BOOL nv2a_vertex_shader_lighting(const DWORD *instructions, uint32_t instruction_count,
 	struct nv2a_vertex_lighting *lighting)
 {
-	unsigned long count, index, diffuse;
-	unsigned long distant[2], distant_register[2] = { 0, 0 }, point[2], point_register[2] = { 0, 0 };
+	uint32_t count, index, diffuse;
+	uint32_t distant[2], distant_register[2] = { 0, 0 }, point[2], point_register[2] = { 0, 0 };
 	BOOL cone[2] = { FALSE, FALSE }, translucency = FALSE, point_lights = FALSE;
 	int light;
 
@@ -93,9 +93,9 @@ BOOL nv2a_vertex_shader_lighting(const DWORD *instructions, unsigned long instru
 	for (index = 0; index < count; index++)
 	{
 		const DWORD *instruction = instructions + index * 4;
-		unsigned long mac = field(instruction, 1, 21, 4);
-		unsigned long output_mask = field(instruction, 3, 12, 4);
-		unsigned long constant = field(instruction, 1, 13, 8);
+		uint32_t mac = field(instruction, 1, 21, 4);
+		uint32_t output_mask = field(instruction, 3, 12, 4);
+		uint32_t constant = field(instruction, 1, 13, 8);
 		struct operand_fields a, b, c;
 
 		operand_fields(instruction, 'A', &a);
@@ -128,7 +128,7 @@ BOOL nv2a_vertex_shader_lighting(const DWORD *instructions, unsigned long instru
 				point_register[light] = c.index;
 			}
 			if (mac == _mac_dp3 && b.mux == _mux_constant && !field(instruction, 3, 1, 1) &&
-				constant == (unsigned long)(XGPU_VERTEX_CONSTANT_BIAS + (light ? -75 : -78)))
+				constant == (uint32_t)(XGPU_VERTEX_CONSTANT_BIAS + (light ? -75 : -78)))
 			{
 				if (!light_constant(instruction, &b, light ? -75 : -78, TRUE))
 					return FALSE;
@@ -150,8 +150,8 @@ BOOL nv2a_vertex_shader_lighting(const DWORD *instructions, unsigned long instru
 		return FALSE;
 	if (point_lights)
 	{
-		unsigned long last = point[0] > point[1] ? point[0] : point[1];
-		unsigned long first = point[0] < point[1] ? point[0] : point[1];
+		uint32_t last = point[0] > point[1] ? point[0] : point[1];
+		uint32_t first = point[0] < point[1] ? point[0] : point[1];
 		if (point[0] >= diffuse || point[1] >= diffuse || point_register[0] != point_register[1] ||
 			!cone[0] || !cone[1] || temporary_written(instructions, first, last, point_register[0]))
 			return FALSE;

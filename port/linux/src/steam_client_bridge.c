@@ -20,7 +20,7 @@ SPDX-License-Identifier: MIT
 #include <string.h>
 
 int config_boolean(const char *name);
-unsigned long system_milliseconds(void);
+uint32_t system_milliseconds(void);
 void platform_log(const char *format, ...);
 
 enum
@@ -36,7 +36,7 @@ struct watched_item
 	/* the tab's ask: 1 subscribe, 2 unsubscribe, 3 remove, 4 update, 5 cancel; taken by the thread */
 	int want;
 	/* when the tab last asked about it (system_milliseconds) */
-	unsigned long seen;
+	uint32_t seen;
 	struct steam_bridge_item state;
 };
 
@@ -58,7 +58,7 @@ static struct
 	/* CLIENT_BIT, STEAMCMD_BIT */
 	int connected;
 	int sign_in;
-	unsigned long connect_time;
+	uint32_t connect_time;
 	int count;
 	struct watched_item items[STEAM_BRIDGE_MAXIMUM_ITEMS];
 	int install_wanted;
@@ -146,7 +146,7 @@ asked about longest ago; NULL if every one is busy (the lock held) */
 static struct watched_item *idle_oldest(void)
 {
 	struct watched_item *oldest = NULL;
-	unsigned long now = system_milliseconds();
+	uint32_t now = system_milliseconds();
 	int index;
 
 	for (index = 0; index < bridge.count; index++)

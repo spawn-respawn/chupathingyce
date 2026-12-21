@@ -40,10 +40,10 @@ struct overhead_map_globals
 	rectangle2d render_bounds;
 	real_point2d viewport_size;
 	volatile point2d bitmap_origin;
-	long last_render_bounds_update_time;
-	long reserved24;
+	int32_t last_render_bounds_update_time;
+	int32_t reserved24;
 	struct bitmap_data *bitmap;
-	long reserved2c;
+	int32_t reserved2c;
 };
 
 #ifndef HALO_64BIT
@@ -95,8 +95,8 @@ void overhead_map_post_rasterize(
 
 		overhead_map_globals.viewport_size = *viewport_size;
 		bitmap = overhead_map_globals.bitmap;
-		render_bounds.x0 = ((short)(long)viewport_size->x >> 1) - bitmap->registration_point.x;
-		render_bounds.y0 = ((short)(long)viewport_size->y >> 1) - bitmap->registration_point.y;
+		render_bounds.x0 = ((short)(int32_t)viewport_size->x >> 1) - bitmap->registration_point.x;
+		render_bounds.y0 = ((short)(int32_t)viewport_size->y >> 1) - bitmap->registration_point.y;
 
 		render_bounds.x1 = overhead_map_globals.bitmap_bounds.x1 + render_bounds.x0;
 		render_bounds.y1 = overhead_map_globals.bitmap_bounds.y1 + render_bounds.y0;

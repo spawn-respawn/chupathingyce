@@ -93,13 +93,13 @@ enum
 
 struct queued_multiplayer_sound
 {
-	long sound_index;
-	long delay_ticks;
+	int32_t sound_index;
+	int32_t delay_ticks;
 };
 
 struct multiplayer_sound_queue
 {
-	long count;
+	int32_t count;
 	struct queued_multiplayer_sound sounds[MAXIMUM_QUEUED_MULTIPLAYER_SOUNDS];
 };
 
@@ -117,7 +117,7 @@ typedef char verify_game_globals_multiplayer_information_offset[
 
 /* game_engine_play_multiplayer_sound_immediate */
 static void _game_engine_play_multiplayer_sound(
-	long sound_index);
+	int32_t sound_index);
 #if defined(HALO_PORT_VOICE_AUDIO) && defined(HALO_CUSTOM_EDITION)
 /* port: the hit tone where the map has no ting (port/linux/game/hit_sound.c):
 read as the map loads and after a settings change, never at a hit */
@@ -127,11 +127,11 @@ void hit_sound_play(void);
 #endif
 /* game_engine_queue_multiplayer_sound */
 static void push_queued_sound(
-	long sound_index,
-	long delay_ticks);
+	int32_t sound_index,
+	int32_t delay_ticks);
 /* game_engine_get_multiplayer_sound_duration */
-static long get_sound_length_in_ticks(
-	long sound_index);
+static int32_t get_sound_length_in_ticks(
+	int32_t sound_index);
 
 /* ---------- globals */
 
@@ -146,14 +146,14 @@ static boolean sound_is_queueable[_multiplayer_sound_ting] =
 	TRUE, TRUE, FALSE,
 };
 
-static long mp_sound_queue_count = 0;
+static int32_t mp_sound_queue_count = 0;
 static struct queued_multiplayer_sound mp_sound_queue[
 	MAXIMUM_QUEUED_MULTIPLAYER_SOUNDS] = { 0 };
 
 /* ---------- public code */
 
 static void _game_engine_play_multiplayer_sound(
-	long sound_index)
+	int32_t sound_index)
 {
 	struct game_globals_multiplayer_sound_view *game_globals;
 	struct game_globals_multiplayer_information *multiplayer_information;
@@ -185,8 +185,8 @@ static void _game_engine_play_multiplayer_sound(
 }
 
 static void push_queued_sound(
-	long sound_index,
-	long delay_ticks)
+	int32_t sound_index,
+	int32_t delay_ticks)
 {
 	if (mp_sound_queue_count < MAXIMUM_QUEUED_MULTIPLAYER_SOUNDS)
 	{
@@ -201,7 +201,7 @@ static void push_queued_sound(
 void game_engine_update_multiplayer_sound(
 	void)
 {
-	long i;
+	int32_t i;
 
 #if defined(HALO_PORT_VOICE_AUDIO) && defined(HALO_CUSTOM_EDITION)
 	hit_sound_update();
@@ -218,8 +218,8 @@ void game_engine_update_multiplayer_sound(
 	return;
 }
 
-static long get_sound_length_in_ticks(
-	long sound_index)
+static int32_t get_sound_length_in_ticks(
+	int32_t sound_index)
 {
 	struct game_globals_multiplayer_sound_view *game_globals;
 	struct game_globals_multiplayer_information *multiplayer_information;
@@ -250,16 +250,16 @@ static long get_sound_length_in_ticks(
 	if (sound->index == NONE)
 		return 0;
 
-	return (long)(sound_definition_get(sound->index)->longest_permutation_length * TICKS_PER_SECOND) / 1000;
+	return (int32_t)(sound_definition_get(sound->index)->longest_permutation_length * TICKS_PER_SECOND) / 1000;
 }
 
 void game_engine_play_multiplayer_sound(
-	long sound_index)
+	int32_t sound_index)
 {
 #ifdef HALO_SERVER
 	/* port: Custom Edition players' clients hear the game's sounds as
 	Custom Edition's own server sends them (server/src/server_ce.c) */
-	void server_ce_multiplayer_sound(long sound_index);
+	void server_ce_multiplayer_sound(int32_t sound_index);
 
 	server_ce_multiplayer_sound(sound_index);
 #endif
@@ -283,7 +283,7 @@ void game_engine_play_multiplayer_sound(
 /* port: whether the map's globals have a multiplayer sound (not all have
 the last ones: a game type's fallback) */
 boolean game_engine_multiplayer_sound_exists(
-	long sound_index)
+	int32_t sound_index)
 {
 	struct game_globals_multiplayer_sound_view *game_globals =
 		(struct game_globals_multiplayer_sound_view *)scenario_get_game_globals();

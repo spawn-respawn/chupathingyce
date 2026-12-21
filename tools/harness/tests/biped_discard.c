@@ -4,22 +4,22 @@
 enum { MAXIMUM_TRACKED_OBJECTS = 16, _error_silent = 0 };
 struct biped_datum
 {
-	struct { unsigned long flags; struct { short cluster_index; } location; real_point3d position; } object;
-	struct { long swarm_actor_index, actor_index; } unit;
-	long definition_index;
+	struct { uint32_t flags; struct { short cluster_index; } location; real_point3d position; } object;
+	struct { int32_t swarm_actor_index, actor_index; } unit;
+	int32_t definition_index;
 };
 static struct biped_datum biped;
 static boolean engine_running, client;
 static int errors, deletes;
 char temporary[256];
-static struct biped_datum *biped_get(long index) { CHECK(index == 3, "wrong biped"); return &biped; }
+static struct biped_datum *biped_get(int32_t index) { CHECK(index == 3, "wrong biped"); return &biped; }
 static boolean game_engine_running(void) { return engine_running; }
 static boolean network_game_distributed_client(void) { return client; }
-static const char *tag_get_name(long index) { return "characters\\floodcarrier\\floodcarrier"; }
+static const char *tag_get_name(int32_t index) { return "characters\\floodcarrier\\floodcarrier"; }
 static const char *tag_name_strip_path(const char *name) { return name; }
-static const char *ai_debug_describe_actor(long actor, long object, boolean full, char *buffer, int size) { return ""; }
+static const char *ai_debug_describe_actor(int32_t actor, int32_t object, boolean full, char *buffer, int size) { return ""; }
 static void error(int priority, const char *format, ...) { errors++; }
-static void object_delete(long index) { CHECK(index == 3, "wrong object deleted"); deletes++; }
+static void object_delete(int32_t index) { CHECK(index == 3, "wrong object deleted"); deletes++; }
 #include "under_test.inc"
 
 int main(int argc, char **argv)

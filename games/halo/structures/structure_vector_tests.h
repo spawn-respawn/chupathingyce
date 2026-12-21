@@ -25,7 +25,7 @@ boolean structure_test_vector(
 	union real_point3d *collision_point,
 	short *lightmap_index,
 	short *material_index,
-	long *surface_index,
+	int32_t *surface_index,
 	real *s,
 	real *t);
 

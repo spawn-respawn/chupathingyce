@@ -213,8 +213,8 @@ int delta_peer_game_host_agreed_mcc_maps(void); /* port/linux/src/delta_peer_gam
 #include "mcc_identity.h" /* port: the host's MCC content digest in a 43 record */
 
 /* port/linux/game/network_distributed.c's */
-void network_distributed_handle_message(long machine_index, word const *message, word size);
-boolean network_distributed_mcc_share_message(long machine_index, void const *message, word size);
+void network_distributed_handle_message(int32_t machine_index, word const *message, word size);
+boolean network_distributed_mcc_share_message(int32_t machine_index, void const *message, word size);
 
 /* ---------- constants */
 
@@ -309,12 +309,12 @@ static void message_server_game_advertise_byte_swap(struct message_server_game_a
 
 struct message_server_pong
 {
-	long timestamp;
+	int32_t timestamp;
 };
 
 struct message_server_machine_accepted
 {
-	long random_seed;
+	int32_t random_seed;
 	short machine_index;
 	byte padding6[2];
 };
@@ -332,7 +332,7 @@ struct message_server_pregame_countdown
 struct message_server_pregame_keep_alive
 {
 	/* (a short on the Xbox, a long on the wire: network_messages.c) */
-	long unused;
+	int32_t unused;
 };
 
 struct message_server_postgame_keep_alive
@@ -342,19 +342,19 @@ struct message_server_postgame_keep_alive
 
 struct message_server_begin_game
 {
-	long unused;
+	int32_t unused;
 };
 
 struct message_server_graceful_game_exit_pregame
 {
-	long unused;
+	int32_t unused;
 };
 
 struct message_server_game_update
 {
-	unsigned long update_number;
-	long random_seed;
-	long game_time;
+	uint32_t update_number;
+	int32_t random_seed;
+	int32_t game_time;
 	byte padding0C[2];
 	short local_player_count;
 	struct player_action player_actions[MAXIMUM_NUMBER_OF_PLAYERS];
@@ -363,22 +363,22 @@ struct message_server_game_update
 struct message_server_remove_player_ingame
 {
 	struct network_player player;
-	long reason;
+	int32_t reason;
 };
 
 struct message_server_game_over
 {
-	long unused;
+	int32_t unused;
 };
 
 struct message_server_switch_to_pregame
 {
-	long unused;
+	int32_t unused;
 };
 
 struct message_server_graceful_game_exit_postgame
 {
-	long unused;
+	int32_t unused;
 };
 
 /* ---------- prototypes */
@@ -390,8 +390,8 @@ in 100.64.0.0/10 */
 int xbox_trace_enabled(void);
 
 /* (port/xbox/game/xbox_coop.c; interface/ui_widget.c) */
-boolean xbox_coop_game(long engine_type);
-boolean xbox_coop_variant(long engine_type, wchar_t const *description);
+boolean xbox_coop_game(int32_t engine_type);
+boolean xbox_coop_variant(int32_t engine_type, wchar_t const *description);
 void display_error_text_deferred(wchar_t const *text, short local_player_index);
 
 static boolean network_game_client_from_tunnel(
@@ -532,9 +532,9 @@ boolean network_game_client_handle_message(
 		((byte *)message)[message_size - 1] != _message_server_game_advertise &&
 		((byte *)message)[message_size - 1] != _message_server_pong)
 	{
-		static unsigned long last_logged_time;
+		static uint32_t last_logged_time;
 		static boolean logged;
-		unsigned long now = system_milliseconds();
+		uint32_t now = system_milliseconds();
 
 		if (!logged || now - last_logged_time >= 1000)
 		{
@@ -775,9 +775,9 @@ boolean network_game_client_handle_message(
 				{
 					/* (port: once a second at most: anyone can send them,
 					one a tick) */
-					static unsigned long last_logged_time;
+					static uint32_t last_logged_time;
 					static boolean logged;
-					unsigned long now = system_milliseconds();
+					uint32_t now = system_milliseconds();
 
 					if (!logged || now - last_logged_time >= 1000)
 					{
@@ -798,7 +798,7 @@ boolean network_game_client_handle_message(
 					/* (port: printable ASCII only, so that it forges no line
 					of the log) */
 					char text[TRANSPORT_ERROR_MESSAGE_TEXT_LENGTH + 1];
-					long index;
+					int32_t index;
 
 					for (index = 0; index < TRANSPORT_ERROR_MESSAGE_TEXT_LENGTH && error_message[index]; index++)
 						text[index] = error_message[index] >= 0x20 && error_message[index] < 0x7F ? (char)error_message[index] : '?';
@@ -857,9 +857,9 @@ static boolean network_game_client_handle_message_server_game_advertise(
 			if (xbox_trace_enabled())
 			{
 				extern void platform_log(char const *format, ...);
-				static unsigned long logged_time;
-				static long logged;
-				unsigned long now = system_milliseconds();
+				static uint32_t logged_time;
+				static int32_t logged;
+				uint32_t now = system_milliseconds();
 
 				if (logged < 4 || now - logged_time >= 10000)
 				{
@@ -940,8 +940,8 @@ static boolean network_game_client_handle_message_server_game_advertise(
 	{
 		/* port: once a minute at most (every host on the network
 		advertises every few seconds, all game long) */
-		static unsigned long ignored_time = 0;
-		unsigned long now = system_milliseconds();
+		static uint32_t ignored_time = 0;
+		uint32_t now = system_milliseconds();
 
 		if (!ignored_time || now - ignored_time >= 60000)
 		{
@@ -1126,7 +1126,7 @@ static struct
 	byte further[16 + 128];
 } network_game_client_settings_staging;
 #endif
-static long network_game_client_settings_staging_size = 0;
+static int32_t network_game_client_settings_staging_size = 0;
 
 /* port: OpenCE's network versions 35 on (port/linux/game/network_rules.c):
 the gametype's options grow from 0x1C to 0x2C bytes, and the record with
@@ -1157,7 +1157,7 @@ int network_rules_fork_settings(unsigned version, unsigned total_size);
 int network_rules_fork_options_size(int fork);
 int network_rules_fork_option_at(int fork);
 char const *network_rules_fork_name(int fork);
-char const *network_rules_fork_refusal(int fork, long engine, int modded, unsigned flags, int option_value,
+char const *network_rules_fork_refusal(int fork, int32_t engine, int modded, unsigned flags, int option_value,
 	char *text, int size);
 
 enum
@@ -1209,15 +1209,15 @@ static wchar_t const *network_game_client_unsupported_game_type(
 	unsigned needed = network_rules_modes_needed(network_game_client_extended_options,
 		game->variant.game_engine_index, game->variant.universal_variant.teams != 0);
 	char const *unplayed = network_rules_modes_unplayed(needed);
-	long length = 0;
+	int32_t length = 0;
 	char const *character;
 
 	if (!unplayed)
 		return NULL;
 	*name = unplayed;
-	for (character = NULL; length < (long)NUMBEROF(head) - 1; length++)
+	for (character = NULL; length < (int32_t)NUMBEROF(head) - 1; length++)
 		text[length] = head[length];
-	for (character = unplayed; *character && length < (long)NUMBEROF(text) - 2; character++)
+	for (character = unplayed; *character && length < (int32_t)NUMBEROF(text) - 2; character++)
 		text[length++] = (wchar_t)*character;
 	text[length++] = L'.';
 	text[length] = 0;
@@ -1245,9 +1245,9 @@ static boolean network_game_client_leave_unsupported_game_type(
 		if (network_rules_fork_refusal(network_game_client_host_fork, game->variant.game_engine_index, FALSE, 0,
 			network_game_client_host_fork_option, reason, (int)sizeof(reason)))
 		{
-			long length;
+			int32_t length;
 
-			for (length = 0; reason[length] && length < (long)NUMBEROF(wide) - 1; length++)
+			for (length = 0; reason[length] && length < (int32_t)NUMBEROF(wide) - 1; length++)
 				wide[length] = (wchar_t)(unsigned char)reason[length];
 			wide[length] = 0;
 			network_event("cross-play: leaving the %s host's game (engine %d, option %d): %s",
@@ -1337,7 +1337,7 @@ static boolean network_game_client_receive_game_settings_piece(
 				/* port: the host's MCC content digest, at the end of a 43 record
 				or of another project's recognized row (mcc_identity.c) */
 				mcc_identity_wire_record((unsigned char const *)&network_game_client_settings_staging,
-					(long)piece->total_size, fork >= 0);
+					(int32_t)piece->total_size, fork >= 0);
 				/* port: a record of 35 on made the older layout, its further
 				options kept; an older one's are the defaults. A host not
 				known that sends the newer is taken for one of 35. */
@@ -1435,7 +1435,7 @@ static boolean network_game_client_receive_game_settings_piece(
 				}
 				{
 					extern void platform_log(char const *format, ...);
-					static long folds;
+					static int32_t folds;
 
 					if (folds++ < 3)
 						platform_log("cross-play: the host's settings record folded (%d machines, %d players)",
@@ -1693,7 +1693,7 @@ static boolean network_game_client_handle_message_server_begin_game(
 				/* (a game in progress: the host's time, network_client_manager.c;
 				the message carries 16 bits of it: the rest from the first
 				game update, network_game_client_handle_game_update) */
-				network_game_client_late_join_time = (long)((unsigned long)begin_game.unused & 0xFFFF);
+				network_game_client_late_join_time = (int32_t)((uint32_t)begin_game.unused & 0xFFFF);
 #ifdef HALO_GAME_BROWSER
 				/* port: a map fetch's machine never loads the game: it stays
 				in the lobby until it leaves (port/linux/game/map_share_client.c) */
@@ -1858,8 +1858,8 @@ static boolean network_game_client_handle_message_server_add_player_ingame(
 				{
 					struct network_game *game = network_game_client_get_game(client);
 					unsigned char used[MAXIMUM_NETWORK_MACHINE_COUNT];
-					long own = network_game_client_machine_map.machine[(unsigned char)player.machine_index];
-					long index;
+					int32_t own = network_game_client_machine_map.machine[(unsigned char)player.machine_index];
+					int32_t index;
 					int given;
 
 					csmemset(used, 0, sizeof(used));
@@ -2118,14 +2118,14 @@ structure (message_server_game_advertise_packet), little-endian as the PCs
 and the original Xbox lay it out; between this machine's order and the
 wire's, either way. Its nonces, keys and address are bytes (the address and
 its port in network order, as the transport has them) */
-void distributed_wire_swap(void *data, long count, long size);
+void distributed_wire_swap(void *data, int32_t count, int32_t size);
 
 static void message_server_game_advertise_byte_swap(
 	struct message_server_game_advertise *advertisement)
 {
 	distributed_wire_swap(&advertisement->port, 3, sizeof(word));
 	distributed_wire_swap(advertisement->game_name, NUMBEROF(advertisement->game_name), sizeof(wchar_t));
-	distributed_wire_swap(&advertisement->map.version, 1, sizeof(long));
+	distributed_wire_swap(&advertisement->map.version, 1, sizeof(int32_t));
 	/* (the engine type, the counts, the variant's setting and the flags) */
 	distributed_wire_swap(&advertisement->engine_type, 6, sizeof(short));
 }

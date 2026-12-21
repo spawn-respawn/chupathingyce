@@ -291,8 +291,8 @@ enum
 /* ---------- structures */
 
 typedef void (*action_obey_individual_iterator_proc)(
-	long actor_index,
-	long unit_index,
+	int32_t actor_index,
+	int32_t unit_index,
 	short command_list_index,
 	struct obey_individual_simple_control *simple_control,
 	struct obey_individual_complex_control *complex_control,
@@ -301,7 +301,7 @@ typedef void (*action_obey_individual_iterator_proc)(
 struct vehicle_possibility
 {
 	real distance_squared;
-	long vehicle_index;
+	int32_t vehicle_index;
 };
 
 /* actor fire-target types and combat-status levels (actors.h does not yet
@@ -366,79 +366,79 @@ static int vehicle_possibility_qsort(
 	void const *a,
 	void const *b);
 static void action_obey_command_end(
-	long actor_index,
-	long unit_index,
+	int32_t actor_index,
+	int32_t unit_index,
 	short command_list_index,
 	struct obey_individual_simple_control *simple_control,
 	struct obey_individual_complex_control *complex_control,
 	byte *next_command_index);
 static void action_obey_individual_setup(
-	long actor_index,
-	long unit_index,
+	int32_t actor_index,
+	int32_t unit_index,
 	short command_list_index,
 	struct obey_individual_simple_control *simple_control,
 	struct obey_individual_complex_control *complex_control,
 	void *user_data);
 static void action_obey_individual_flush_command_indices(
-	long actor_index,
-	long unit_index,
+	int32_t actor_index,
+	int32_t unit_index,
 	short command_list_index,
 	struct obey_individual_simple_control *simple_control,
 	struct obey_individual_complex_control *complex_control,
 	void *user_data);
 static void action_obey_individual_begin(
-	long actor_index,
-	long unit_index,
+	int32_t actor_index,
+	int32_t unit_index,
 	short command_list_index,
 	struct obey_individual_simple_control *simple_control,
 	struct obey_individual_complex_control *complex_control,
 	void *user_data);
 static void action_obey_individual_advance(
-	long actor_index,
-	long unit_index,
+	int32_t actor_index,
+	int32_t unit_index,
 	short command_list_index,
 	struct obey_individual_simple_control *simple_control,
 	struct obey_individual_complex_control *complex_control,
 	void *user_data);
 static void action_obey_individual_end(
-	long actor_index,
-	long unit_index,
+	int32_t actor_index,
+	int32_t unit_index,
 	short command_list_index,
 	struct obey_individual_simple_control *simple_control,
 	struct obey_individual_complex_control *complex_control,
 	void *user_data);
 static void action_obey_individuals_iterate(
-	long actor_index,
+	int32_t actor_index,
 	boolean initialize_structures,
 	struct obey_state_data *state_data,
 	action_obey_individual_iterator_proc iterator,
 	void *user_data);
 static void action_obey_directmovement_update_facing(
-	long actor_index,
-	long unit_index,
+	int32_t actor_index,
+	int32_t unit_index,
 	struct obey_individual_simple_control *simple_control);
 static boolean action_obey_command_begin(
-	long actor_index,
-	long unit_index,
+	int32_t actor_index,
+	int32_t unit_index,
 	short command_list_index,
 	struct obey_individual_simple_control *simple_control,
 	struct obey_individual_complex_control *complex_control);
 static boolean action_obey_command_perform(
-	long actor_index,
-	long unit_index,
+	int32_t actor_index,
+	int32_t unit_index,
 	short command_list_index,
 	struct obey_individual_simple_control *simple_control,
 	struct obey_individual_complex_control *complex_control);
 static void action_obey_individual_perform(
-	long actor_index,
-	long unit_index,
+	int32_t actor_index,
+	int32_t unit_index,
 	short command_list_index,
 	struct obey_individual_simple_control *simple_control,
 	struct obey_individual_complex_control *complex_control,
 	void *user_data);
 static void action_obey_individual_update(
-	long actor_index,
-	long unit_index,
+	int32_t actor_index,
+	int32_t unit_index,
 	short command_list_index,
 	struct obey_individual_simple_control *simple_control,
 	struct obey_individual_complex_control *complex_control,
@@ -449,7 +449,7 @@ static void action_obey_individual_update(
 /* ---------- public code */
 
 boolean action_obey_command_list_setup(
-	long actor_index,
+	int32_t actor_index,
 	short command_list_index,
 	struct obey_state_data *state_data)
 {
@@ -527,7 +527,7 @@ boolean action_obey_command_list_setup(
 }
 
 void action_obey_flush_command_indices(
-	long actor_index)
+	int32_t actor_index)
 {
 	struct actor_datum *actor = actor_get(actor_index);
 	struct obey_state_data *state_data = &actor->state.action_data.obey;
@@ -554,7 +554,7 @@ void action_obey_flush_command_indices(
 }
 
 void action_obey_flush_structure_indices(
-	long actor_index)
+	int32_t actor_index)
 {
 	struct actor_datum *actor = actor_get(actor_index);
 	struct obey_state_data *state_data = &actor->state.action_data.obey;
@@ -568,7 +568,7 @@ void action_obey_flush_structure_indices(
 }
 
 void action_obey_advance_command_list(
-	long actor_index)
+	int32_t actor_index)
 {
 	struct actor_datum *actor = actor_get(actor_index);
 	struct obey_state_data *state_data = &actor->state.action_data.obey;
@@ -584,7 +584,7 @@ void action_obey_advance_command_list(
 }
 
 void action_obey_begin(
-	long actor_index)
+	int32_t actor_index)
 {
 	struct actor_datum *actor = actor_get(actor_index);
 	struct obey_state_data *state_data = &actor->state.action_data.obey;
@@ -600,7 +600,7 @@ void action_obey_begin(
 }
 
 void action_obey_end(
-	long actor_index)
+	int32_t actor_index)
 {
 	struct actor_datum *actor = actor_get(actor_index);
 	struct obey_state_data *state_data = &actor->state.action_data.obey;
@@ -617,13 +617,13 @@ void action_obey_end(
 
 /* port: a command's modifier's name, if it has one (a map's command may
 have any modifier; the game plays it by comparing) */
-#define ACTION_OBEY_COMMAND_NAME(names, index) 	(VALID_INDEX((index), (long)NUMBEROF(names)) ? (names)[(index)] : "<bad modifier>")
+#define ACTION_OBEY_COMMAND_NAME(names, index) 	(VALID_INDEX((index), (int32_t)NUMBEROF(names)) ? (names)[(index)] : "<bad modifier>")
 
 void action_obey_describe_command(
 	struct scenario *scenario,
 	struct ai_command_definition *command,
 	char *string,
-	long string_size)
+	int32_t string_size)
 {
 	char *look_modifier_names[] =
 	{
@@ -1076,7 +1076,7 @@ void action_obey_describe_command(
 }
 
 void action_obey_update(
-	long actor_index)
+	int32_t actor_index)
 {
 	struct actor_datum *actor = actor_get(actor_index);
 	struct obey_state_data *state_data = &actor->state.action_data.obey;
@@ -1092,7 +1092,7 @@ void action_obey_update(
 }
 
 boolean action_obey_perform(
-	long actor_index)
+	int32_t actor_index)
 {
 	struct actor_datum *actor = actor_get(actor_index);
 	struct obey_state_data *state_data = &actor->state.action_data.obey;
@@ -1125,7 +1125,7 @@ boolean action_obey_perform(
 }
 
 void action_obey_control(
-	long actor_index)
+	int32_t actor_index)
 {
 	struct actor_datum *actor = actor_get(actor_index);
 	struct obey_state_data *state_data = &actor->state.action_data.obey;
@@ -1323,8 +1323,8 @@ static int vehicle_possibility_qsort(
 }
 
 static void action_obey_command_end(
-	long actor_index,
-	long unit_index,
+	int32_t actor_index,
+	int32_t unit_index,
 	short command_list_index,
 	struct obey_individual_simple_control *simple_control,
 	struct obey_individual_complex_control *complex_control,
@@ -1451,8 +1451,8 @@ static void action_obey_command_end(
 }
 
 static void action_obey_individual_setup(
-	long actor_index,
-	long unit_index,
+	int32_t actor_index,
+	int32_t unit_index,
 	short command_list_index,
 	struct obey_individual_simple_control *simple_control,
 	struct obey_individual_complex_control *complex_control,
@@ -1475,8 +1475,8 @@ static void action_obey_individual_setup(
 }
 
 static void action_obey_individual_flush_command_indices(
-	long actor_index,
-	long unit_index,
+	int32_t actor_index,
+	int32_t unit_index,
 	short command_list_index,
 	struct obey_individual_simple_control *simple_control,
 	struct obey_individual_complex_control *complex_control,
@@ -1496,8 +1496,8 @@ static void action_obey_individual_flush_command_indices(
 }
 
 static void action_obey_individual_begin(
-	long actor_index,
-	long unit_index,
+	int32_t actor_index,
+	int32_t unit_index,
 	short command_list_index,
 	struct obey_individual_simple_control *simple_control,
 	struct obey_individual_complex_control *complex_control,
@@ -1519,8 +1519,8 @@ static void action_obey_individual_begin(
 }
 
 static void action_obey_individual_advance(
-	long actor_index,
-	long unit_index,
+	int32_t actor_index,
+	int32_t unit_index,
 	short command_list_index,
 	struct obey_individual_simple_control *simple_control,
 	struct obey_individual_complex_control *complex_control,
@@ -1533,8 +1533,8 @@ static void action_obey_individual_advance(
 }
 
 static void action_obey_individual_end(
-	long actor_index,
-	long unit_index,
+	int32_t actor_index,
+	int32_t unit_index,
 	short command_list_index,
 	struct obey_individual_simple_control *simple_control,
 	struct obey_individual_complex_control *complex_control,
@@ -1560,7 +1560,7 @@ static void action_obey_individual_end(
 }
 
 static void action_obey_individuals_iterate(
-	long actor_index,
+	int32_t actor_index,
 	boolean initialize_structures,
 	struct obey_state_data *state_data,
 	action_obey_individual_iterator_proc iterator,
@@ -1617,8 +1617,8 @@ static void action_obey_individuals_iterate(
 }
 
 static void action_obey_directmovement_update_facing(
-	long actor_index,
-	long unit_index,
+	int32_t actor_index,
+	int32_t unit_index,
 	struct obey_individual_simple_control *simple_control)
 {
 	struct actor_datum *actor = actor_get(actor_index);
@@ -1672,8 +1672,8 @@ static void action_obey_directmovement_update_facing(
 }
 
 static boolean action_obey_command_begin(
-	long actor_index,
-	long unit_index,
+	int32_t actor_index,
+	int32_t unit_index,
 	short command_list_index,
 	struct obey_individual_simple_control *simple_control,
 	struct obey_individual_complex_control *complex_control)
@@ -1754,8 +1754,8 @@ static boolean action_obey_command_begin(
 			if (complex_control)
 			{
 				short look_point_index = NONE;
-				long look_prop_index = NONE;
-				long look_unit_index = NONE;
+				int32_t look_prop_index = NONE;
+				int32_t look_unit_index = NONE;
 				real look_duration = command->parameter1;
 
 				if (command->atom_type == _ai_atom_look)
@@ -1841,7 +1841,7 @@ static boolean action_obey_command_begin(
 					if (command->object_name_index >= 0 &&
 						command->object_name_index < scenario->object_names.count)
 					{
-						long object_index = object_index_from_name_index(command->object_name_index);
+						int32_t object_index = object_index_from_name_index(command->object_name_index);
 
 						if (unit_try_and_get(object_index))
 						{
@@ -2248,7 +2248,7 @@ static boolean action_obey_command_begin(
 					&global_scenario_get()->ai_animation_references,
 					command->animation_reference_index,
 					struct ai_animation_reference_definition);
-				long animation_graph_index = animation_reference->animation_graph.index;
+				int32_t animation_graph_index = animation_reference->animation_graph.index;
 				boolean absolute_movement = FALSE;
 				boolean no_collision = FALSE;
 				boolean interpolate = TRUE;
@@ -2366,7 +2366,7 @@ static boolean action_obey_command_begin(
 				VALID_INDEX(command->atom_modifier, NUMBER_OF_DIALOGUE_VOCALIZATION_TYPES))
 			{
 				short vocalization_type = command->atom_modifier;
-				long sound_definition_index = NONE;
+				int32_t sound_definition_index = NONE;
 				short speech_type = unit_test_speech(
 					unit_index,
 					_unit_speech_scripted,
@@ -2500,8 +2500,8 @@ static boolean action_obey_command_begin(
 }
 
 static boolean action_obey_command_perform(
-	long actor_index,
-	long unit_index,
+	int32_t actor_index,
+	int32_t unit_index,
 	short command_list_index,
 	struct obey_individual_simple_control *simple_control,
 	struct obey_individual_complex_control *complex_control)
@@ -2800,8 +2800,8 @@ static boolean action_obey_command_perform(
 }
 
 static void action_obey_individual_perform(
-	long actor_index,
-	long unit_index,
+	int32_t actor_index,
+	int32_t unit_index,
 	short command_list_index,
 	struct obey_individual_simple_control *simple_control,
 	struct obey_individual_complex_control *complex_control,
@@ -2879,8 +2879,8 @@ static void action_obey_individual_perform(
 }
 
 static void action_obey_individual_update(
-	long actor_index,
-	long unit_index,
+	int32_t actor_index,
+	int32_t unit_index,
 	short command_list_index,
 	struct obey_individual_simple_control *simple_control,
 	struct obey_individual_complex_control *complex_control,

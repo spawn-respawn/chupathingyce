@@ -10,13 +10,13 @@ from harness import CHECK_FAILED, build, constant, function, mutated, read, run 
 CASES = ['sort', 'walk']
 CONTROLS = [
     # an off-by-one in the radix sort's digits
-    ('counts[((unsigned long)from[index] >> shift) & 2047]++;\n', 'counts[((unsigned long)from[index] >> shift) & 1023]++;\n',
+    ('counts[((uint32_t)from[index] >> shift) & 2047]++;\n', 'counts[((uint32_t)from[index] >> shift) & 1023]++;\n',
      'sort'),
     # an ascending check that takes a list with one out of place as sorted
     ('if (index && surface_indices[index] < surface_indices[index - 1])', 'if (index == 1 && surface_indices[1] < surface_indices[0])',
      'sort'),
     # the last word not masked to the surfaces the structure has
-    ('bits &= ((unsigned long)1 << (structure_bsp->surfaces.count % LONG_BITS)) - 1;', ';', 'walk'),
+    ('bits &= ((uint32_t)1 << (structure_bsp->surfaces.count % LONG_BITS)) - 1;', ';', 'walk'),
 ]
 
 

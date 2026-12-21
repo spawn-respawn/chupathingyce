@@ -12,6 +12,7 @@ Plain types only. Everything is called on the game's thread.
 
 #ifndef HALO_VOICE_H
 #define HALO_VOICE_H
+#include <stdint.h>
 
 /* audio.voice_chat */
 enum voice_mode
@@ -57,13 +58,13 @@ talk, whether they may talk now (the host's rules and the channel allow
 it), and the size the host's quality allows a frame (bytes; its kbps).
 Reads the settings again when they change, takes the microphone's sound,
 and decodes and plays what was heard */
-void voice_update(unsigned long now, int push_held, int may_talk, int kbps);
+void voice_update(uint32_t now, int push_held, int may_talk, int kbps);
 /* the next frame said, oldest first: 1 if there was one */
 int voice_take_frame(struct voice_frame *frame);
 /* a frame heard: its speaker (machine; player for the log), how it is played
 (enum delta_voice_route), the channel it was said on (enum
 delta_voice_channel) and its bytes */
-void voice_heard(unsigned long now, int speaker_machine, int speaker_player, int route, int channel,
+void voice_heard(uint32_t now, int speaker_machine, int speaker_player, int route, int channel,
 	unsigned short sequence, const unsigned char *packet, int length);
 /* where a speaker's player is (the game's world units; position NULL: not
 known, played in the middle) and how far the host's proximity reaches */
@@ -77,8 +78,8 @@ int voice_mode(void);
 int voice_microphone(void);
 /* whether this copy's player is being sent now (a frame within
 VOICE_TALKING_TIME), and a speaker heard now */
-int voice_talking(unsigned long now);
-int voice_speaker_talking(unsigned long now, int speaker_machine);
+int voice_talking(uint32_t now);
+int voice_speaker_talking(uint32_t now, int speaker_machine);
 /* the input's level now, 0 to 1 (for Settings' meter) */
 float voice_input_level(void);
 /* the channels this copy hears (DELTA_VOICE_*: those whose volume isn't 0,

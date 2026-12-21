@@ -47,12 +47,12 @@ def stream_types():
     backend = read("port/linux/src/dsound_sdl.c")
     game = read("games/halo/sound/sound_dsound_xbox.c")
     xdk = read("port/include/xdk/xdk_pdb.h")
-    text = """typedef unsigned long DWORD, ULONG;
-typedef long LONG, HRESULT;
+    text = """typedef uint32_t DWORD, ULONG;
+typedef int32_t LONG, HRESULT;
 typedef int BOOL;
 typedef void *LPVOID, *LPDIRECTSOUND, *LPDIRECTSOUNDBUFFER;
 typedef long long __int64;
-typedef void (*LPFNXMEDIAOBJECTCALLBACK)(void *, void *, unsigned long);
+typedef void (*LPFNXMEDIAOBJECTCALLBACK)(void *, void *, uint32_t);
 #define CALLBACK
 #define STDMETHODCALLTYPE
 #define S_OK 0

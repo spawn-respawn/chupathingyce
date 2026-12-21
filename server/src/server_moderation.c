@@ -50,7 +50,7 @@ enum
 void chat_set_moderator_check(int (*check)(int machine_index));
 /* (network_distributed.c's: whether a machine's verified account or device
 is banned in bans.txt) */
-boolean network_distributed_identity_banned(long machine_index);
+boolean network_distributed_identity_banned(int32_t machine_index);
 /* (delta_peer_game.c's: a machine's verified accounts, device and handles as
 a ban line's fields; 0 when it has none) */
 int delta_peer_game_machine_identity_text(int machine_index, char *text, int size);
@@ -82,7 +82,7 @@ or one of its verified accounts' that may moderate (the moderators file's
 account lines, the site's list by handle), whichever is higher; who and
 where it comes from (source: may be NULL) */
 static int machine_role(
-	long machine_index,
+	int32_t machine_index,
 	unsigned char const *key,
 	unsigned int *permissions,
 	char *who,
@@ -92,7 +92,7 @@ static int machine_role(
 {
 	char found[64];
 	int best = 0;
-	long local;
+	int32_t local;
 
 	if (who && who_size > 0)
 		who[0] = 0;
@@ -238,9 +238,9 @@ static void hook_machine_identity(
 static void quoted(
 	char const *text,
 	char *out,
-	long size)
+	int32_t size)
 {
-	long length = 0;
+	int32_t length = 0;
 
 	if (size < 3)
 		return;
@@ -277,7 +277,7 @@ static int hook_action(
 	char who[64];
 	char key_text[9];
 	unsigned int permissions = 0;
-	long target = 0;
+	int32_t target = 0;
 	int role = machine_role(machine_index, key, &permissions, who, sizeof(who), NULL, 0);
 
 	(void)context;
@@ -299,26 +299,26 @@ static int hook_action(
 	case _delta_moderation_action_warn:
 		/* (the game has no keyboard to type a reason with: a moderator's
 		warning, then) */
-		snprintf(line, sizeof(line), "sv_warn %ld %s", target, reason_word[0] ? reason_word :
+		snprintf(line, sizeof(line), "sv_warn %d %s", target, reason_word[0] ? reason_word :
 			"\"a moderator warns you\"");
 		break;
 	case _delta_moderation_action_kick:
-		snprintf(line, sizeof(line), "sv_kick %ld %s", target, reason_word);
+		snprintf(line, sizeof(line), "sv_kick %d %s", target, reason_word);
 		break;
 	case _delta_moderation_action_ban:
 		if (minutes > 0)
-			snprintf(line, sizeof(line), "sv_ban %ld %dm %s", target, minutes, reason_word);
+			snprintf(line, sizeof(line), "sv_ban %d %dm %s", target, minutes, reason_word);
 		else
-			snprintf(line, sizeof(line), "sv_ban %ld forever %s", target, reason_word);
+			snprintf(line, sizeof(line), "sv_ban %d forever %s", target, reason_word);
 		break;
 	case _delta_moderation_action_mute:
 		if (minutes > 0)
-			snprintf(line, sizeof(line), "sv_mute %ld %d", target, minutes > 24 * 60 ? 24 * 60 : minutes);
+			snprintf(line, sizeof(line), "sv_mute %d %d", target, minutes > 24 * 60 ? 24 * 60 : minutes);
 		else
-			snprintf(line, sizeof(line), "sv_mute %ld", target);
+			snprintf(line, sizeof(line), "sv_mute %d", target);
 		break;
 	case _delta_moderation_action_unmute:
-		snprintf(line, sizeof(line), "sv_unmute %ld", target);
+		snprintf(line, sizeof(line), "sv_unmute %d", target);
 		break;
 	case _delta_moderation_action_end_game:
 		snprintf(line, sizeof(line), "sv_end_game");
@@ -385,7 +385,7 @@ moderators file, a panel account, their site profile), if it changed since
 they were last told: an info notice to their machine alone, which the
 Moderation screen shows under the role */
 static void tell_role(
-	long machine_index)
+	int32_t machine_index)
 {
 	unsigned char key[32];
 	char source[96];
@@ -443,14 +443,14 @@ void server_moderation_update(
 	the moderators' games told again */
 	if (server_roles_take_changed())
 	{
-		long machine;
+		int32_t machine;
 
 		delta_peer_game_moderation_roles_changed();
 		for (machine = 0; machine < HALO_PORT_MAXIMUM_NETWORK_MACHINES; machine++)
 			moderation.tell[machine] = moderation.has_key[machine];
 	}
 	{
-		long machine;
+		int32_t machine;
 
 		for (machine = 0; machine < HALO_PORT_MAXIMUM_NETWORK_MACHINES; machine++)
 		{
@@ -467,8 +467,8 @@ void server_moderation_update(
 	machine that proved someone is checked again */
 	if (server_bans_take_changed())
 	{
-		long machine;
-		long local;
+		int32_t machine;
+		int32_t local;
 
 		for (machine = 0; machine < HALO_PORT_MAXIMUM_NETWORK_MACHINES; machine++)
 		{
@@ -483,11 +483,11 @@ void server_moderation_update(
 	accounts, or the device, is banned (bans.txt's account= and device=, or
 	a shared list's entry this server takes) */
 	{
-		long machine;
+		int32_t machine;
 
 		for (machine = 0; machine < HALO_PORT_MAXIMUM_NETWORK_MACHINES; machine++)
 		{
-			long number;
+			int32_t number;
 			char line[192], result[160];
 
 			if (!moderation.check_bans[machine])
@@ -507,7 +507,7 @@ void server_moderation_update(
 				number = server_commands_machine_player(machine, NULL, 0);
 				if (!number)
 					continue;
-				error(_error_silent, "dedicated: machine %ld's verified account or device is on the shared list %s: "
+				error(_error_silent, "dedicated: machine %d's verified account or device is on the shared list %s: "
 					"dropped", machine, list_name);
 				/* (the list's name kept to what a command's reason takes) */
 				{
@@ -523,16 +523,16 @@ void server_moderation_update(
 						}
 					}
 				}
-				snprintf(line, sizeof(line), "sv_kick %ld \"%s\"", number, reason);
+				snprintf(line, sizeof(line), "sv_kick %d \"%s\"", number, reason);
 				server_commands_run_as(line, "game", "shared ban list", 3, 0xFFFFFFFFu, result, sizeof(result));
 				continue;
 			}
 			number = server_commands_machine_player(machine, NULL, 0);
 			if (!number)
 				continue;
-			error(_error_silent, "dedicated: machine %ld's verified account or device is banned here: dropped",
+			error(_error_silent, "dedicated: machine %d's verified account or device is banned here: dropped",
 				machine);
-			snprintf(line, sizeof(line), "sv_kick %ld \"banned on this server\"", number);
+			snprintf(line, sizeof(line), "sv_kick %d \"banned on this server\"", number);
 			server_commands_run_as(line, "game", "bans.txt", 3, 0xFFFFFFFFu, result, sizeof(result));
 		}
 	}
@@ -541,7 +541,7 @@ void server_moderation_update(
 	while (server_roles_bind_take(&request_id, &player_number, account, sizeof(account)))
 	{
 		struct dedicated_status status;
-		long machine = server_commands_player_machine(player_number);
+		int32_t machine = server_commands_player_machine(player_number);
 
 		dedicated_server_get_status(&status);
 		if (machine < 0)
@@ -557,7 +557,7 @@ void server_moderation_update(
 }
 
 boolean server_moderation_machine_key(
-	long machine_index,
+	int32_t machine_index,
 	unsigned char *key)
 {
 	if (machine_index < 0 || machine_index >= HALO_PORT_MAXIMUM_NETWORK_MACHINES ||
@@ -575,7 +575,7 @@ boolean server_moderation_machine_key(
 }
 
 boolean server_moderation_notice(
-	long machine_index,
+	int32_t machine_index,
 	boolean warning,
 	char const *title,
 	char const *text)
@@ -593,8 +593,8 @@ boolean server_moderation_notice(
 }
 
 boolean server_moderation_machine_profile(
-	long machine_index,
-	long local_player,
+	int32_t machine_index,
+	int32_t local_player,
 	char *handle,
 	int handle_size,
 	char const **platform,
@@ -621,8 +621,8 @@ boolean server_moderation_machine_profile(
 }
 
 boolean server_moderation_machine_account(
-	long machine_index,
-	long local_player,
+	int32_t machine_index,
+	int32_t local_player,
 	unsigned char *account,
 	char *handle,
 	int handle_size)
@@ -640,7 +640,7 @@ boolean server_moderation_machine_account(
 void server_moderation_roles_changed(
 	void)
 {
-	long machine;
+	int32_t machine;
 
 	delta_peer_game_moderation_roles_changed();
 	for (machine = 0; machine < HALO_PORT_MAXIMUM_NETWORK_MACHINES; machine++)

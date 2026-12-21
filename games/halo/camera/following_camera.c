@@ -87,20 +87,20 @@ struct camera_track_control_point
 {
 	real_vector3d position;
 	real_quaternion orientation;
-	long unused[8];
+	int32_t unused[8];
 };
 
 struct camera_track_definition
 {
-	unsigned long flags;
+	uint32_t flags;
 	struct tag_block control_points;
-	long unused[8];
+	int32_t unused[8];
 };
 
 struct unit_camera_track
 {
 	struct tag_reference track;
-	long unused[3];
+	int32_t unused[3];
 };
 
 typedef char camera_track_control_point_size_assert[
@@ -114,7 +114,7 @@ typedef char unit_camera_track_size_assert[
 /* ---------- prototypes */
 
 static struct unit_camera const *unit_camera_get(
-	long unit_index);
+	int32_t unit_index);
 static void camera_track_splut(
 	struct unit_camera const *camera,
 	real pitch,
@@ -150,7 +150,7 @@ void following_camera_new(
 }
 
 void following_camera_deterministic(
-	long unit_index,
+	int32_t unit_index,
 	real_point3d *position,
 	real_vector3d *forward)
 {
@@ -219,7 +219,7 @@ void following_camera_update(
 	/* (port: a Pelican or dropship a player flies in Forge: the chase
 	camera kept behind its hull, not in it; port/linux/game/forge_flyable.inc) */
 	{
-		real forge_flyable_camera_scale(long unit_index);
+		real forge_flyable_camera_scale(int32_t unit_index);
 
 		camera->distance_scale = forge_flyable_camera_scale(camera_info.unit_index);
 	}
@@ -305,7 +305,7 @@ void following_camera_update(
 			valid_real(command->timer) && command->timer>=0.f && command->timer<=3600.f),
 		csprintf(
 			temporary,
-			"Invalid camera command.\nF: (%f, %f, %f) U: (%f, %f, %f)\nP: (%f, %f, %f) O: (%f, %f, %f)\nD: %f V: (%f, %f, %f), FOV: %f, T: %f, FL: %ld",
+			"Invalid camera command.\nF: (%f, %f, %f) U: (%f, %f, %f)\nP: (%f, %f, %f) O: (%f, %f, %f)\nD: %f V: (%f, %f, %f), FOV: %f, T: %f, FL: %d",
 			command->forward.i,
 			command->forward.j,
 			command->forward.k,
@@ -333,7 +333,7 @@ void following_camera_update(
 /* ---------- private code */
 
 static struct unit_camera const *unit_camera_get(
-	long unit_index)
+	int32_t unit_index)
 {
 	struct unit_datum *unit;
 	struct unit_camera const *camera;
@@ -376,10 +376,10 @@ static void camera_track_splut(
 	real pitch,
 	real_vector3d *offset)
 {
-	long camera_track_index;
+	int32_t camera_track_index;
 	struct camera_track_definition *camera_track;
-	long control_point_count;
-	long frame_index;
+	int32_t control_point_count;
+	int32_t frame_index;
 	real h;
 	real t;
 	short control_point_index;
@@ -388,7 +388,7 @@ static void camera_track_splut(
 	if (camera->unit_camera_tracks.count)
 	{
 		struct unit_camera_track *track;
-		long track_index;
+		int32_t track_index;
 
 		track_index = MIN(0, camera->unit_camera_tracks.count - 1);
 		track = TAG_BLOCK_GET_ELEMENT(
@@ -424,12 +424,12 @@ static void camera_track_splut(
 		struct camera_track_control_point *end_point;
 		real span;
 		real fraction;
-		long sample_index;
+		int32_t sample_index;
 
 		if (!short_track_reported)
 		{
 			error(_error_silent,
-				"following camera: a camera track has %ld control points, and the curve wants four, so the camera uses the points it has",
+				"following camera: a camera track has %d control points, and the curve wants four, so the camera uses the points it has",
 				control_point_count);
 			short_track_reported = TRUE;
 		}
@@ -445,7 +445,7 @@ static void camera_track_splut(
 		else if (t > 1.0f)
 			t = 1.0f;
 		span = (real)(control_point_count - 1) * t;
-		sample_index = (long)span;
+		sample_index = (int32_t)span;
 		if (sample_index >= control_point_count - 1)
 		{
 			sample_index = control_point_count - 1;
@@ -471,7 +471,7 @@ static void camera_track_splut(
 		offset->k = start_point->position.k + (end_point->position.k - start_point->position.k) * fraction;
 		return;
 	}
-	frame_index = (long)((control_point_count - 1) * t);
+	frame_index = (int32_t)((control_point_count - 1) * t);
 	control_point_index = (short)frame_index;
 	h = 1.f / (control_point_count - 1);
 

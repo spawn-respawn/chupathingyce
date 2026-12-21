@@ -128,7 +128,7 @@ enum
 struct structure_render_globals
 {
 	boolean environment_geometry_valid;
-	long environment_triangles_index;
+	int32_t environment_triangles_index;
 	boolean fog_offset_valid;
 	real_vector3d fog_offset_vector;
 };
@@ -155,54 +155,54 @@ typedef char verify_structure_render_globals_size[
 /* ---------- prototypes */
 
 static void structure_render_sort_surface_indices(
-	long *surface_indices,
-	long count);
+	int32_t *surface_indices,
+	int32_t count);
 static void structure_render_dynamic_triangles_from_bitvector(
 	short surface_count,
-	long *surface_indices,
-	unsigned long *surface_flags,
+	int32_t *surface_indices,
+	uint32_t *surface_flags,
 	short *triangles);
 static void structure_render_dynamic_triangles_from_indices(
 	short surface_count,
-	long *surface_indices,
+	int32_t *surface_indices,
 	short *triangles);
-static long structure_render_build_dynamic_triangles(
-	long *surface_indices,
+static int32_t structure_render_build_dynamic_triangles(
+	int32_t *surface_indices,
 	short surface_count,
-	unsigned long *surface_flags);
+	uint32_t *surface_flags);
 static void structure_render_pass(
-	long *surface_indices,
+	int32_t *surface_indices,
 	short surface_count,
-	long dynamic_triangles_index,
+	int32_t dynamic_triangles_index,
 	void (*begin_lightmap)(struct bitmap_data const *lightmap_bitmap),
 	void (*draw_triangles)(
 		struct shader const *shader,
 		short shader_permutation_index,
-		long dynamic_triangle_buffer_index,
-		long first_triangle_index,
-		long triangle_count,
+		int32_t dynamic_triangle_buffer_index,
+		int32_t first_triangle_index,
+		int32_t triangle_count,
 		struct vertex_buffer const *vertex_buffer),
 	void (*end_lightmap)(void),
 	void (*draw_transparent_triangles)(
 		struct shader const *shader,
 		short shader_permutation_index,
 		struct bitmap_data const *lightmap,
-		long dynamic_triangle_buffer_index,
-		long first_triangle_index,
-		long triangle_count,
+		int32_t dynamic_triangle_buffer_index,
+		int32_t first_triangle_index,
+		int32_t triangle_count,
 		struct vertex_buffer const *vertex_buffers,
 		real_point3d const *centroid,
 		real_plane3d const *plane,
 		real_vector3d const *offset,
 		void const *lighting,
-		unsigned long geometry_flags));
+		uint32_t geometry_flags));
 
 /* ---------- globals */
 
 static struct structure_render_globals structure_render_globals;
 
-long debug_leaf_index = NONE;
-long debug_leaf_portal_index = NONE;
+int32_t debug_leaf_index = NONE;
+int32_t debug_leaf_portal_index = NONE;
 
 static struct profile_section render_structure_build_triangle_arrays_section =
 	{ "render_structure_build_triangle_arrays", NONE, TRUE };
@@ -261,35 +261,35 @@ more is checked first (one already ascending is left as it is) and sorted
 by its digits, 11 bits a pass, as many passes as its largest index needs;
 a shorter one by a quicksort with the comparison inline. */
 static void structure_render_radix_sort_surface_indices(
-	long *surface_indices,
-	long count,
-	unsigned long largest)
+	int32_t *surface_indices,
+	int32_t count,
+	uint32_t largest)
 {
-	static long scratch[MAXIMUM_LOCALLY_RENDERED_SURFACES];
-	long *from = surface_indices;
-	long *to = scratch;
-	unsigned long shift;
+	static int32_t scratch[MAXIMUM_LOCALLY_RENDERED_SURFACES];
+	int32_t *from = surface_indices;
+	int32_t *to = scratch;
+	uint32_t shift;
 
 	for (shift = 0; shift < LONG_BITS && (largest >> shift); shift += 11)
 	{
-		unsigned long counts[2048];
-		unsigned long total = 0;
-		unsigned long digit;
-		long index;
-		long *swap;
+		uint32_t counts[2048];
+		uint32_t total = 0;
+		uint32_t digit;
+		int32_t index;
+		int32_t *swap;
 
 		csmemset(counts, 0, sizeof(counts));
 		for (index = 0; index < count; index++)
-			counts[((unsigned long)from[index] >> shift) & 2047]++;
+			counts[((uint32_t)from[index] >> shift) & 2047]++;
 		for (digit = 0; digit < 2048; digit++)
 		{
-			unsigned long here = counts[digit];
+			uint32_t here = counts[digit];
 
 			counts[digit] = total;
 			total += here;
 		}
 		for (index = 0; index < count; index++)
-			to[counts[((unsigned long)from[index] >> shift) & 2047]++] = from[index];
+			to[counts[((uint32_t)from[index] >> shift) & 2047]++] = from[index];
 		swap = from;
 		from = to;
 		to = swap;
@@ -301,31 +301,31 @@ static void structure_render_radix_sort_surface_indices(
 }
 
 static void structure_render_sort_surface_indices(
-	long *surface_indices,
-	long count)
+	int32_t *surface_indices,
+	int32_t count)
 {
-	long *lo_stack[64];
-	long *hi_stack[64];
-	long depth = 0;
-	long *lo = surface_indices;
-	long *hi = surface_indices + count - 1;
+	int32_t *lo_stack[64];
+	int32_t *hi_stack[64];
+	int32_t depth = 0;
+	int32_t *lo = surface_indices;
+	int32_t *hi = surface_indices + count - 1;
 
 	if (count < 2)
 		return;
 
 	if (count >= 64 && count <= MAXIMUM_LOCALLY_RENDERED_SURFACES)
 	{
-		unsigned long largest = 0;
+		uint32_t largest = 0;
 		boolean ascending = TRUE;
 		boolean negative = FALSE;
-		long index;
+		int32_t index;
 
 		for (index = 0; index < count; index++)
 		{
 			if (surface_indices[index] < 0)
 				negative = TRUE;
-			if ((unsigned long)surface_indices[index] > largest)
-				largest = (unsigned long)surface_indices[index];
+			if ((uint32_t)surface_indices[index] > largest)
+				largest = (uint32_t)surface_indices[index];
 			if (index && surface_indices[index] < surface_indices[index - 1])
 				ascending = FALSE;
 		}
@@ -342,12 +342,12 @@ static void structure_render_sort_surface_indices(
 	{
 		if (hi - lo < 16)
 		{
-			long *scan;
+			int32_t *scan;
 
 			for (scan = lo + 1; scan <= hi; scan++)
 			{
-				long value = *scan;
-				long *place = scan;
+				int32_t value = *scan;
+				int32_t *place = scan;
 
 				while (place > lo && place[-1] > value)
 				{
@@ -359,11 +359,11 @@ static void structure_render_sort_surface_indices(
 		}
 		else
 		{
-			long *middle = lo + ((hi - lo) >> 1);
-			long *i = lo;
-			long *j = hi;
-			long pivot;
-			long temporary;
+			int32_t *middle = lo + ((hi - lo) >> 1);
+			int32_t *i = lo;
+			int32_t *j = hi;
+			int32_t pivot;
+			int32_t temporary;
 
 			/* (the median of three for the pivot) */
 			if (*middle < *lo)
@@ -433,14 +433,14 @@ static void structure_render_sort_surface_indices(
 
 static void structure_render_dynamic_triangles_from_bitvector(
 	short surface_count,
-	long *surface_indices,
-	unsigned long *surface_flags,
+	int32_t *surface_indices,
+	uint32_t *surface_flags,
 	short *triangles)
 {
 	struct structure_bsp *structure_bsp = global_structure_bsp_get();
 	short surface_index_index = 0;
-	long word_count = (structure_bsp->surfaces.count + LONG_BITS - 1) / LONG_BITS;
-	long word_index;
+	int32_t word_count = (structure_bsp->surfaces.count + LONG_BITS - 1) / LONG_BITS;
+	int32_t word_index;
 
 	/* port: the set bits taken lowest first, by counting the zeros below
 	them, rather than testing all 32 bits of every word that has one (the
@@ -450,13 +450,13 @@ static void structure_render_dynamic_triangles_from_bitvector(
 	stopped: the same surfaces in the same order. */
 	for (word_index = 0; word_index < word_count; word_index++)
 	{
-		unsigned long bits = surface_flags[word_index];
+		uint32_t bits = surface_flags[word_index];
 
 		if (word_index == word_count - 1 && (structure_bsp->surfaces.count % LONG_BITS))
-			bits &= ((unsigned long)1 << (structure_bsp->surfaces.count % LONG_BITS)) - 1;
+			bits &= ((uint32_t)1 << (structure_bsp->surfaces.count % LONG_BITS)) - 1;
 		while (bits)
 		{
-			long surface_index = word_index * LONG_BITS + __builtin_ctz((unsigned int)bits);
+			int32_t surface_index = word_index * LONG_BITS + __builtin_ctz((unsigned int)bits);
 			struct structure_surface *surface = TAG_BLOCK_GET_ELEMENT(
 				&structure_bsp->surfaces,
 				surface_index,
@@ -484,7 +484,7 @@ static void structure_render_dynamic_triangles_from_bitvector(
 
 static void structure_render_dynamic_triangles_from_indices(
 	short surface_count,
-	long *surface_indices,
+	int32_t *surface_indices,
 	short *triangles)
 {
 	struct structure_bsp *structure_bsp = global_structure_bsp_get();
@@ -512,13 +512,13 @@ static void structure_render_dynamic_triangles_from_indices(
 	return;
 }
 
-static long structure_render_build_dynamic_triangles(
-	long *surface_indices,
+static int32_t structure_render_build_dynamic_triangles(
+	int32_t *surface_indices,
 	short surface_count,
-	unsigned long *surface_flags)
+	uint32_t *surface_flags)
 {
 	struct structure_bsp *structure_bsp = global_structure_bsp_get();
-	long dynamic_triangles_index = NONE;
+	int32_t dynamic_triangles_index = NONE;
 
 	if (surface_count > 0)
 	{
@@ -566,36 +566,36 @@ static uint32_t native_fog_prefix;
 #endif
 
 static void structure_render_pass(
-	long *surface_indices,
+	int32_t *surface_indices,
 	short surface_count,
-	long dynamic_triangles_index,
+	int32_t dynamic_triangles_index,
 	void (*begin_lightmap)(struct bitmap_data const *lightmap_bitmap),
 	void (*draw_triangles)(
 		struct shader const *shader,
 		short shader_permutation_index,
-		long dynamic_triangle_buffer_index,
-		long first_triangle_index,
-		long triangle_count,
+		int32_t dynamic_triangle_buffer_index,
+		int32_t first_triangle_index,
+		int32_t triangle_count,
 		struct vertex_buffer const *vertex_buffer),
 	void (*end_lightmap)(void),
 	void (*draw_transparent_triangles)(
 		struct shader const *shader,
 		short shader_permutation_index,
 		struct bitmap_data const *lightmap,
-		long dynamic_triangle_buffer_index,
-		long first_triangle_index,
-		long triangle_count,
+		int32_t dynamic_triangle_buffer_index,
+		int32_t first_triangle_index,
+		int32_t triangle_count,
 		struct vertex_buffer const *vertex_buffers,
 		real_point3d const *centroid,
 		real_plane3d const *plane,
 		real_vector3d const *offset,
 		void const *lighting,
-		unsigned long geometry_flags))
+		uint32_t geometry_flags))
 {
 	struct structure_bsp *structure_bsp = global_structure_bsp_get();
-	long *surface_index_cursor = surface_indices;
-	long *surface_index_end = surface_indices + surface_count;
-	long first_triangle_index = 0;
+	int32_t *surface_index_cursor = surface_indices;
+	int32_t *surface_index_end = surface_indices + surface_count;
+	int32_t first_triangle_index = 0;
 	short lightmap_index;
 #ifdef HALO_MACOS_METAL_EXPERIMENTAL
 	enum native_bsp_pass native_pass = NATIVE_BSP_PASS_COUNT;
@@ -688,7 +688,7 @@ static void structure_render_pass(
 		{
 			struct structure_material *material;
 			struct shader *shader;
-			long *chunk_start;
+			int32_t *chunk_start;
 			short chunk_count;
 
 			if (surface_index_cursor >= surface_index_end)
@@ -925,7 +925,7 @@ void structure_render_preprocess(
 
 	if (debug_leaf_portals)
 	{
-		long portal_designator_index;
+		int32_t portal_designator_index;
 
 		for (portal_designator_index = 0;
 			portal_designator_index < structure_bsp->leaf_map.portals.count;
@@ -1232,16 +1232,16 @@ void structure_render_fog_screen(
 }
 
 void structure_render_specular_light(
-	long rasterizer_light_index,
+	int32_t rasterizer_light_index,
 	real_point3d const *bounding_sphere_center,
 	real bounding_sphere_radius,
 	short cluster_count,
 	short *cluster_indices)
 {
-	long surface_indices[MAXIMUM_LOCALLY_RENDERED_SURFACES];
-	long *environment_surface_indices = surface_indices;
-	long environment_surface_count;
-	long environment_triangles_index;
+	int32_t surface_indices[MAXIMUM_LOCALLY_RENDERED_SURFACES];
+	int32_t *environment_surface_indices = surface_indices;
+	int32_t environment_surface_count;
+	int32_t environment_triangles_index;
 
 	profile_enter(render_structure_specular_lights_section);
 
@@ -1300,16 +1300,16 @@ void structure_render_specular_light(
 }
 
 void structure_render_diffuse_light(
-	long rasterizer_light_index,
+	int32_t rasterizer_light_index,
 	real_point3d const *bounding_sphere_center,
 	real bounding_sphere_radius,
 	short cluster_count,
 	short *cluster_indices)
 {
-	long surface_indices[MAXIMUM_LOCALLY_RENDERED_SURFACES];
-	long *environment_surface_indices = surface_indices;
-	long environment_surface_count;
-	long environment_triangles_index;
+	int32_t surface_indices[MAXIMUM_LOCALLY_RENDERED_SURFACES];
+	int32_t *environment_surface_indices = surface_indices;
+	int32_t environment_surface_count;
+	int32_t environment_triangles_index;
 
 	profile_enter(render_structure_diffuse_lights_section);
 
@@ -1374,9 +1374,9 @@ void structure_render_shadow(
 	short bounding_surface_count,
 	real_plane3d const *bounding_surfaces)
 {
-	long surface_indices[MAXIMUM_LOCALLY_RENDERED_SURFACES];
-	long surface_count;
-	long dynamic_triangles_index;
+	int32_t surface_indices[MAXIMUM_LOCALLY_RENDERED_SURFACES];
+	int32_t surface_count;
+	int32_t dynamic_triangles_index;
 
 	profile_enter(render_structure_shadows_section);
 

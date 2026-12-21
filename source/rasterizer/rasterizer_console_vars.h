@@ -98,7 +98,7 @@ struct rasterizer_debug_options
 	boolean profile_log_enabled; /* 0x4C */
 	byte pad4D[3]; /* 0x4D */
 	real detail_object_screen_facing_offset_multiplier; /* 0x50 */
-	long zbias; /* 0x54 */
+	int32_t zbias; /* 0x54 */
 	real zoffset; /* 0x58 */
 	boolean force_all_player_views_to_default_player; /* 0x5C */
 	boolean safe_frame_bounds_adjust_enabled; /* 0x5D */

@@ -105,11 +105,11 @@ enum mcc_admission_state {
 };
 /* one machine slot's hold, on the host */
 struct mcc_admission {
-    unsigned long address;
+    uint32_t address;
     int state;
     uint32_t generation;
-    unsigned long started;
-    unsigned long heard;
+    uint32_t started;
+    uint32_t heard;
     /* the host's identity when the hold opened (MCC_ADMISSION_COMPARED) */
     unsigned char identity[MCC_ADMISSION_COMPARED];
 };
@@ -120,9 +120,9 @@ struct mcc_admission {
  * identity opens or keeps a hold, so a machine naming others can't hold its
  * slot past the limits; another machine on the slot, or another identity of
  * the host's, starts it anew. A closed hold stays closed. */
-int mcc_admission_take(struct mcc_admission *hold, unsigned long address, unsigned char const *body, size_t size,
-    unsigned char const *host, unsigned long now);
+int mcc_admission_take(struct mcc_admission *hold, uint32_t address, unsigned char const *body, size_t size,
+    unsigned char const *host, uint32_t now);
 /* whether the machine at address is held (pending, or in its grace after
  * "ready"): not removed for having no player */
-int mcc_admission_holding(struct mcc_admission const *hold, unsigned long address, unsigned long now);
+int mcc_admission_holding(struct mcc_admission const *hold, uint32_t address, uint32_t now);
 #endif

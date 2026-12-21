@@ -9,7 +9,7 @@ import subprocess
 
 import pytest
 
-from test_ce_resource_maps import STUB_CSERIES, STUB_WINDOWS, rewrite
+from test_ce_resource_maps import STUB_CSERIES, STUB_WINDOWS, copy_source
 from test_spv3_survey import ROOT, STUB_ERRORS, STUB_PACKS
 
 HARNESS = r"""#include <stdarg.h>
@@ -34,8 +34,8 @@ void error(int priority, char const *format, ...)
 	putchar('\n');
 	va_end(arguments);
 }
-HANDLE CreateFileA(char const *path, unsigned long access, unsigned long share, void *security, unsigned long how,
-	unsigned long flags, void *template_file)
+HANDLE CreateFileA(char const *path, uint32_t access, uint32_t share, void *security, uint32_t how,
+	uint32_t flags, void *template_file)
 {
 	size_t index;
 
@@ -92,11 +92,11 @@ def run(tmp_path_factory):
     (stubs / "halo_map_packs.h").write_text(STUB_PACKS)
     (stubs / "harness.c").write_text(HARNESS)
     for name in ("cseries.h", "cseries/cseries_windows.h", "errors.h", "halo_map_packs.h", "harness.c"):
-        rewrite(stubs / name, work / name)
-    rewrite(ROOT / "port/linux/include/spv3_mode.h", work / "spv3_mode.h")
+        copy_source(stubs / name, work / name)
+    copy_source(ROOT / "port/linux/include/spv3_mode.h", work / "spv3_mode.h")
     # (OpenSauce's map log, which SPV3 mode's corrections go to: empty here)
-    rewrite(ROOT / "port/linux/include/opensauce_survey.h", work / "opensauce_survey.h")
-    rewrite(ROOT / "games/halo/compatibility/spv3_mode.c", work / "spv3_mode.c")
+    copy_source(ROOT / "port/linux/include/opensauce_survey.h", work / "opensauce_survey.h")
+    copy_source(ROOT / "games/halo/compatibility/spv3_mode.c", work / "spv3_mode.c")
     binary = work / "levels"
     command = [cc, "-std=gnu99", "-Wall", "-Werror", "-Wno-unused-variable", "-Wno-unused-function", "-Wno-format",
                "-DHALO_MAP_LIST", "-DHALO_64BIT", "-g", "-I", str(work), str(work / "harness.c"), str(work / "spv3_mode.c"),

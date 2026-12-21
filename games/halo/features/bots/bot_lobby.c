@@ -26,7 +26,7 @@
 /* main.c's local-player count and map transition. */
 extern short player_spawn_count;
 void game_connection_set(short connection);
-long config_integer(char const *name);
+int32_t config_integer(char const *name);
 int config_boolean(char const *name);
 char const *config_string(char const *name);
 
@@ -70,8 +70,8 @@ static struct {
     boolean active;
     short row;
     short values[ROWS];
-    unsigned long opened;
-    unsigned long direction_time[4];
+    uint32_t opened;
+    uint32_t direction_time[4];
     char status[96];
 } lobby;
 
@@ -132,10 +132,10 @@ static void change(short direction)
 static void select_profile(void)
 {
     struct player_profile profile;
-    long index = player_ui_get_player1_last_used_profile_index();
+    int32_t index = player_ui_get_player1_last_used_profile_index();
     if (index == NONE || !TEST_FLAG(index, _saved_game_file_index_valid_bit))
     {
-        long indices[100];
+        int32_t indices[100];
         word count = NUMBEROF(indices);
         player_profiles_enumerate_available_to_local_player_index(0, &count, indices, FALSE);
         index = count ? indices[0] : NONE;
@@ -223,7 +223,7 @@ static void press(short button)
 static void button_event(struct event_record const *event)
 {
     short button = event->data.button.index;
-    unsigned long now = system_milliseconds();
+    uint32_t now = system_milliseconds();
     if (event->data.button.value == 1)
     {
         if (button >= _gamepad_binary_button_dpad_up && button <= _gamepad_binary_button_dpad_right)
@@ -375,7 +375,7 @@ static void draw_rows(void)
 /* The same map artwork/cutout as Online Games, from the player's ui.map. */
 static void draw_map(void)
 {
-    long tag = tag_loaded('bitm', "ui\\shell\\bitmaps\\mp_map_grafix");
+    int32_t tag = tag_loaded('bitm', "ui\\shell\\bitmaps\\mp_map_grafix");
     struct bitmap_data *bitmap = tag != NONE ?
         bitmap_group_get_bitmap_from_sequence(tag, 0, map_frames[lobby.values[0]]) : NULL;
     rectangle2d bounds = { DETAIL_Y + 9, 46, DETAIL_Y + 88, 142 };

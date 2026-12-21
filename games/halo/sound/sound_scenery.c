@@ -28,7 +28,7 @@ symbols in this file:
 /* ---------- public code */
 
 boolean sound_scenery_new(
-	long object_index)
+	int32_t object_index)
 {
 	struct object_datum *object;
 
@@ -39,7 +39,7 @@ boolean sound_scenery_new(
 }
 
 void sound_scenery_delete(
-	long object_index)
+	int32_t object_index)
 {
 	return;
 }

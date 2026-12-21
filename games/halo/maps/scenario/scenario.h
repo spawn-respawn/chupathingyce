@@ -6,6 +6,7 @@ header included in hcex build.
 
 #ifndef __SCENARIO_H
 #define __SCENARIO_H
+#include <stdint.h>
 #pragma once
 
 
@@ -105,27 +106,27 @@ struct structure_bsp *global_structure_bsp_try_and_get(void);
 struct collision_bsp *global_collision_bsp_get(void);
 struct bsp3d *global_bsp3d_get(void);
 struct game_globals *scenario_get_game_globals(void);
-long global_structure_bsp_tag_index_get(void);
+int32_t global_structure_bsp_tag_index_get(void);
 void scenario_location_award_bonus(struct location *location);
 struct material_definition *default_material_definition_get(void);
 struct material_definition *scenario_material_definition_get(short material_type);
 boolean scenario_location_deafening(const struct location *location);
 real scenario_fog_at_point(const struct location *viewer_location, const real_point3d *viewer_point, const real_point3d *point);
 boolean scenario_illumination_at_point(const real_point3d *point, real_vector3d *surface_normal, real_vector3d *radiosity_vector, real_rgb_color *radiosity_color, real_rgb_color *diffuse_color);
-long scenario_leaf_index_from_point(const real_point3d *point);
-long scenario_get_sky_definition_index(short sky_index);
+int32_t scenario_leaf_index_from_point(const real_point3d *point);
+int32_t scenario_get_sky_definition_index(short sky_index);
 struct sky *scenario_get_sky(short sky_index);
 boolean scenario_test_pvs(short cluster_index0, short cluster_index1);
 boolean scenario_test_pas(short cluster_index0, short cluster_index1);
 boolean scenario_location_potentially_visible_local(const struct location *location);
 boolean scenario_location_potentially_visible(const struct location *location);
 short scenario_object_name_index_from_string(struct scenario *scenario, const char *name);
-long scenario_fog_region_get_fog_index(short fog_region_index);
+int32_t scenario_fog_region_get_fog_index(short fog_region_index);
 boolean scenario_switch_structure_bsp(short structure_bsp_index);
 void scenario_reload_structure_bsp_if_necessary(void);
-short scenario_get_structure_reference_index_from_tag_index(struct scenario *scenario, long structure_bsp_index);
+short scenario_get_structure_reference_index_from_tag_index(struct scenario *scenario, int32_t structure_bsp_index);
 boolean scenario_trigger_volume_test_point(short trigger_volume_index, const real_point3d *position);
-boolean scenario_trigger_volume_test_object(short trigger_volume_index, long object_index);
+boolean scenario_trigger_volume_test_object(short trigger_volume_index, int32_t object_index);
 void scenario_debug_to_file(FILE *stream);
 short global_structure_bsp_index_get(void);
 boolean scenario_load(const char *name);
@@ -136,7 +137,7 @@ short scenario_get_fog_region_index(const struct location *location, const real_
 boolean scenario_location_underwater(const struct location *location, const real_point3d *position, short *optional_weather_palette_index);
 real scenario_location_water_depth(const struct location *location, const real_point3d *position);
 void scenario_get_sound_environment(
-	long *background_sound_index,
+	int32_t *background_sound_index,
 	struct sound_environment_definition const **sound_environment,
 	boolean *crossed_water_boundary);
 void scenario_get_atmospheric_fog(
@@ -149,20 +150,20 @@ boolean scenario_get_current(
 	struct location const *location,
 	real_point3d const *position,
 	real_vector3d *wind_vector,
-	long flags);
+	int32_t flags);
 void scenario_get_current_from_weather_palette(
 	real_point3d const *position,
 	real_vector3d *wind_vector,
-	long flags,
+	int32_t flags,
 	short weather_palette_index);
 
 /* ---------- globals */
 
-extern long global_scenario_index;
+extern int32_t global_scenario_index;
 extern short global_structure_bsp_index;
 #ifdef HALO_CONSOLE_COLLISION_CACHES
 /* port: one more each time the structure bsp is loaded or let go of (scenario.c) */
-extern unsigned long scenario_structure_bsp_generation;
+extern uint32_t scenario_structure_bsp_generation;
 #endif
 extern struct scenario_globals *scenario_globals;
 

@@ -4,6 +4,7 @@ GAME_ENGINE_PLAYLIST.H
 
 #ifndef __GAME_ENGINE_PLAYLIST_H
 #define __GAME_ENGINE_PLAYLIST_H
+#include <stdint.h>
 #pragma once
 
 /* ---------- headers */
@@ -13,9 +14,9 @@ GAME_ENGINE_PLAYLIST.H
 /* ---------- prototypes/GAME_ENGINE.C */
 
 void game_engine_playlist_next(
-	long parameter0,
-	long parameter1,
-	long playlist_type);
+	int32_t parameter0,
+	int32_t parameter1,
+	int32_t playlist_type);
 
 struct game_variant *build_game_variant_slayer(
 	struct game_variant *variant);

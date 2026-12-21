@@ -13,6 +13,7 @@ before. No SDL or game types.
 
 #ifndef THREAD_STOP_H
 #define THREAD_STOP_H
+#include <stdint.h>
 
 /* a thread of the platform layer's own, started detached and counted by
 name until it returns (the name is copied). 0 when it started; nonzero when
@@ -32,11 +33,11 @@ int thread_stop_requested(void);
 
 /* sleeps up to milliseconds, and returns at once when the end is asked for;
 nonzero once it has been */
-int thread_stop_sleep(unsigned long milliseconds);
+int thread_stop_sleep(uint32_t milliseconds);
 
 /* the end: asked for, then each counted thread waited for, all together,
 up to milliseconds; each logged ("exit: <name> stopped", "exit: <name>
 still running after N ms"). Once; later calls return at once */
-void thread_stop_all(unsigned long milliseconds);
+void thread_stop_all(uint32_t milliseconds);
 
 #endif

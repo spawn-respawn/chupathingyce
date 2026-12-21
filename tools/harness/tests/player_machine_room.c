@@ -8,17 +8,17 @@ NONE, which its callers already take as a player that could not be added. */
 #include "config.inc"
 #include <wchar.h>
 enum { _player_action_result_reload = 3, _error_silent = 0 };
-struct network_player { wchar_t name[12]; long machine_index; long controller_index; };
+struct network_player { wchar_t name[12]; int32_t machine_index; int32_t controller_index; };
 struct player_datum
 {
 	short identifier;
 	wchar_t name[12];
 	short local_player_index;
-	long unit_index, dead_unit_index, squad_index, cluster_index, aim_assist_unit_index;
+	int32_t unit_index, dead_unit_index, squad_index, cluster_index, aim_assist_unit_index;
 	real speed_multiplier;
 	short team_index;
-	long action_result, action_object_index;
-	long quit_out_of_game_time;
+	int32_t action_result, action_object_index;
+	int32_t quit_out_of_game_time;
 	boolean quit_out_of_game;
 	struct network_player network_player_data;
 };
@@ -26,11 +26,11 @@ struct player_datum
 static struct data_array *player_data;
 /* (the table, and after it a row nobody may write: a machine past the table
 would index it) */
-static struct { long table[MAXIMUM_NETWORK_MACHINE_COUNT][MAXIMUM_LOCAL_PLAYERS]; long past[2][MAXIMUM_LOCAL_PLAYERS]; } machines;
+static struct { int32_t table[MAXIMUM_NETWORK_MACHINE_COUNT][MAXIMUM_LOCAL_PLAYERS]; int32_t past[2][MAXIMUM_LOCAL_PLAYERS]; } machines;
 #define machine_to_player_table machines.table
 static int errors;
 
-static long datum_new_at_index(struct data_array *array, long index)
+static int32_t datum_new_at_index(struct data_array *array, int32_t index)
 {
 	struct datum_header *header = datum_get(array, index);
 	if (header->identifier) return NONE;
@@ -39,16 +39,16 @@ static long datum_new_at_index(struct data_array *array, long index)
 	array->count++;
 	return index;
 }
-static struct player_datum *player_get(long index)
+static struct player_datum *player_get(int32_t index)
 {
 	struct player_datum *player = datum_get(player_data, index);
-	CHECK(index != NONE && player->identifier == (short)(index >> 16), "player 0x%lx is unused or changed", (unsigned long)index);
+	CHECK(index != NONE && player->identifier == (short)(index >> 16), "player 0x%x is unused or changed", (uint32_t)index);
 	return player;
 }
-static void player_delete(long index) { player_get(index); datum_delete(player_data, index); }
-static wchar_t *ustrncpy(wchar_t *destination, wchar_t const *source, unsigned long count)
+static void player_delete(int32_t index) { player_get(index); datum_delete(player_data, index); }
+static wchar_t *ustrncpy(wchar_t *destination, wchar_t const *source, uint32_t count)
 {
-	unsigned long index;
+	uint32_t index;
 	for (index = 0; index < count && source[index]; index++) destination[index] = source[index];
 	for (; index < count; index++) destination[index] = 0;
 	return destination;
@@ -64,14 +64,14 @@ static void display_assert(char const *message, char const *file, int line, bool
 static void system_exit(int code) { (void)code; CHECK(FALSE, "system_exit: the process ended"); }
 #include "under_test.inc"
 
-static long players(void) { return player_data->count; }
+static int32_t players(void) { return player_data->count; }
 
 int main(int argc, char **argv)
 {
 	char const *case_name = argc > 1 ? argv[1] : "";
 	struct network_player network_player;
-	long made[MAXIMUM_LOCAL_PLAYERS];
-	long index, extra;
+	int32_t made[MAXIMUM_LOCAL_PLAYERS];
+	int32_t index, extra;
 
 	player_data = game_state_data_new("players", 16, sizeof(struct player_datum));
 	memset(&machines, 0xFF, sizeof(machines));
@@ -81,7 +81,7 @@ int main(int argc, char **argv)
 	{
 		network_player.controller_index = index;
 		made[index] = player_new(7, NONE, NONE, &network_player);
-		CHECK(made[index] != NONE, "a machine's player %ld is made", index);
+		CHECK(made[index] != NONE, "a machine's player %d is made", index);
 	}
 	CHECK(players() == MAXIMUM_LOCAL_PLAYERS && !errors, "four players");
 
@@ -99,7 +99,7 @@ int main(int argc, char **argv)
 	}
 	CASE("fifth-at-slot")
 	{
-		extra = player_new(7, ((long)0x9000 << 16) | 10, NONE, &network_player);
+		extra = player_new(7, ((int32_t)0x9000 << 16) | 10, NONE, &network_player);
 		CHECK(extra == NONE && players() == MAXIMUM_LOCAL_PLAYERS, "... also at a slot of its own");
 		return 0;
 	}

@@ -167,13 +167,13 @@ struct chupa_datum_pool *chupa_widgets(void)
 	return &widgets;
 }
 
-static struct widget_datum *widget_get(long index)
+static struct widget_datum *widget_get(int32_t index)
 {
 	return chupa_datum_get(&widgets, (uint32_t)index);
 }
 #endif
 
-static void widget_release(long index)
+static void widget_release(int32_t index)
 {
 #ifdef CHUPA_SHELL
 	chupa_datum_delete(&widgets, (uint32_t)index);
@@ -185,7 +185,7 @@ static void widget_release(long index)
 /* ---------- public code */
 
 short tag_group_to_widget_type(
-	unsigned long group_tag)
+	uint32_t group_tag)
 {
 	short result = NONE;
 	short type;
@@ -290,7 +290,7 @@ void widgets_dispose(
 }
 
 void widgets_new(
-	long object_index)
+	int32_t object_index)
 {
 	struct object_datum *object = object_get(object_index);
 	struct object_definition *object_definition = object_definition_get(object->definition_index);
@@ -312,9 +312,9 @@ void widgets_new(
 			{
 				struct widget_type_definition *type_definition = widget_type_definition_get(type);
 #ifdef CHUPA_SHELL
-				long widget_index = (int32_t)chupa_datum_new(&widgets);
+				int32_t widget_index = (int32_t)chupa_datum_new(&widgets);
 #else
-				long widget_index = datum_new(widget_data);
+				int32_t widget_index = datum_new(widget_data);
 #endif
 
 				if (widget_index != NONE)
@@ -351,16 +351,16 @@ void widgets_new(
 }
 
 void widgets_delete(
-	long object_index)
+	int32_t object_index)
 {
 	struct object_datum *object = object_get(object_index);
-	long widget_index = object->object.first_widget_index;
+	int32_t widget_index = object->object.first_widget_index;
 
 	while (widget_index != NONE)
 	{
 		struct widget_datum *widget = widget_get(widget_index);
 		struct widget_type_definition *type_definition = widget_type_definition_get(widget->type);
-		long next_widget_index = widget->next_widget_index;
+		int32_t next_widget_index = widget->next_widget_index;
 
 		if (widget->type_datum_index != NONE)
 		{
@@ -379,7 +379,7 @@ void widgets_delete(
 }
 
 boolean widgets_need_lighting(
-	long widget_index)
+	int32_t widget_index)
 {
 	boolean result = FALSE;
 
@@ -399,12 +399,12 @@ boolean widgets_need_lighting(
 }
 
 void widgets_render(
-	long object_index,
+	int32_t object_index,
 	struct render_lighting const *lighting,
 	struct render_animation const *animation)
 {
 	struct object_datum *object = object_get(object_index);
-	long widget_index = object->object.first_widget_index;
+	int32_t widget_index = object->object.first_widget_index;
 
 	while (widget_index != NONE)
 	{

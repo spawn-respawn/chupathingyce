@@ -1,5 +1,6 @@
 #ifndef MCC_SCRIPT_PARAMETERS_H
 #define MCC_SCRIPT_PARAMETERS_H
+#include <stdint.h>
 struct mcc_runtime;
 struct scenario;
 struct data_array;
@@ -12,7 +13,7 @@ struct mcc_script_signature const *mcc_parameters_signature(short script);
 int mcc_parameter_type(struct hs_syntax_node const *node, short *owner);
 int mcc_parameter_compile(struct hs_syntax_node const *node);
 int mcc_parameter_set_valid(struct hs_syntax_node const *node, struct hs_syntax_node const *value);
-void mcc_parameter_compile_skipped(struct hs_syntax_node const *node, long expression_index);
+void mcc_parameter_compile_skipped(struct hs_syntax_node const *node, int32_t expression_index);
 #if defined(HALO_MCC) && !HALO_MCC
 /* no MCC maps in this build (HALO_MCC, halo_port_features.h): the hooks
 the shared code calls do nothing, their arguments unevaluated */

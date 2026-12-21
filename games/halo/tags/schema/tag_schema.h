@@ -29,6 +29,7 @@ Each correction is logged. The retail maps need none (tools/map_validate.c).
 
 #ifndef __TAG_SCHEMA_H
 #define __TAG_SCHEMA_H
+#include <stdint.h>
 #pragma once
 
 /* ---------- headers */
@@ -146,7 +147,7 @@ and Halo PC's engine read as long as it was, to its own limit */
 		TAG_SCHEMA_OFFSET(type, field, struct tag_data), (maximum), 0, 0, NULL, NULL, #field }
 
 /* groups: a list of group tags ending with 0, e.g. TAG_SCHEMA_GROUPS('obje') */
-#define TAG_SCHEMA_GROUPS(...) ((unsigned long const []){ __VA_ARGS__, 0 })
+#define TAG_SCHEMA_GROUPS(...) ((uint32_t const []){ __VA_ARGS__, 0 })
 
 /* a reference may always be NONE */
 #define TAG_SCHEMA_REFERENCE(type, field, groups) \
@@ -160,7 +161,7 @@ and Halo PC's engine read as long as it was, to its own limit */
 
 #define TAG_SCHEMA_TAG_INDEX(type, field, groups) \
 	{ _tag_schema_tag_index, 4, 1, FLAG(_tag_schema_none_bit), \
-		TAG_SCHEMA_OFFSET(type, field, long), 0, 0, 0, (groups), NULL, #field }
+		TAG_SCHEMA_OFFSET(type, field, int32_t), 0, 0, 0, (groups), NULL, #field }
 
 /* an index into the block at target_offset in the element or structure
 target_level names; flags are _tag_schema_none_bit's or 0 */
@@ -238,16 +239,16 @@ struct tag_schema_field
 	/* how many there are, one after another (an array) */
 	short count;
 	short flags;
-	long offset;
+	int32_t offset;
 	/* a block's most elements, data's most bytes, an enum's values */
-	long maximum;
+	int32_t maximum;
 	/* a block index's block: where it is (TAG_SCHEMA_ROOT,
 	TAG_SCHEMA_STRUCTURE, or how many elements up) and its offset there */
-	long target_level;
+	int32_t target_level;
 	/* a block index's block's offset; a reset's value; an enum's values or
 	a block's most elements in Halo PC's layout (TAG_SCHEMA_PC_ENUM,
 	TAG_SCHEMA_PC_BLOCK), or 0 */
-	long target_offset;
+	int32_t target_offset;
 	/* a block's or structure's definition; a reference's or tag index's
 	groups */
 	void const *definition;
@@ -258,14 +259,14 @@ struct tag_schema_field
 struct tag_schema_definition
 {
 	char const *name;
-	long size;
+	int32_t size;
 	struct tag_schema_field const *fields;
 };
 
 struct tag_schema_group
 {
-	unsigned long group_tag;
-	unsigned long parent_group_tags[2];
+	uint32_t group_tag;
+	uint32_t parent_group_tags[2];
 	struct tag_schema_definition const *definition;
 };
 
@@ -313,14 +314,14 @@ struct tag_schema_layout
 	one of the first is asked for (a reference, a tag index, a check's
 	tag_validate_tag_get), as the layout's loader makes it one (Halo PC's
 	gbxmodels, models once port/linux/game/ce_models.c converts them) */
-	unsigned long const (*group_aliases)[2];
+	uint32_t const (*group_aliases)[2];
 	/* the tag cache the tags (and their structure bsps) are in */
-	unsigned long tag_cache_size;
-	unsigned long flags;
+	uint32_t tag_cache_size;
+	uint32_t flags;
 	/* a block's most elements or a data's most bytes in this layout, given
 	the one the checks would take otherwise (the field's): its own where it
 	has one (OpenSauce's memory upgrades), else that one; NULL: that one */
-	long (*field_maximum)(struct tag_schema_field const *field, long maximum);
+	int32_t (*field_maximum)(struct tag_schema_field const *field, int32_t maximum);
 };
 
 /* ---------- prototypes/TAG_SCHEMA_*.C */
@@ -367,15 +368,15 @@ another's in a way the walk could not keep shared is copied there, its own,
 rather than walked where it is, made none or refused: what the game or the
 walk writes in one then never changes what another reads. NULL (the
 Xbox's maps, tools/map_validate.c): they are not */
-extern unsigned long (*tag_validate_room_proc)(unsigned long size);
+extern uint32_t (*tag_validate_room_proc)(uint32_t size);
 
 /* the tags at tag_header (tag_data_size bytes read from a map file of
 file_length bytes): FALSE if they cannot be used. Before anything else
 reads them; corrections are made in place */
 boolean tag_validate_tags(
 	void *tag_header,
-	long tag_data_size,
-	long file_length,
+	int32_t tag_data_size,
+	int32_t file_length,
 	char const *map_name);
 
 /* the same for tags of another layout than the Xbox's (tag_validate_tags
@@ -385,8 +386,8 @@ after them (port/linux/game/ce_resources.c) */
 boolean tag_validate_tags_layout(
 	struct tag_schema_layout const *layout,
 	void *tag_header,
-	long tag_data_size,
-	long file_length,
+	int32_t tag_data_size,
+	int32_t file_length,
 	char const *map_name);
 
 /* (port/linux/game/forge_ai_tags.c, desktop builds) another map's tags, of
@@ -395,8 +396,8 @@ moved there), checked as tag_validate_tags checks a map's, with the loaded
 map's check state (for its structure bsps) kept as it was */
 boolean tag_validate_other_tags(
 	void *tag_header,
-	long tag_data_size,
-	long file_length,
+	int32_t tag_data_size,
+	int32_t file_length,
 	char const *map_name);
 /* the room tag_validate_other_tags keeps the loaded map's check state in,
 made (wanted) before the other tags are read, let go (not wanted) after:
@@ -406,18 +407,18 @@ boolean tag_validate_other_tags_room(
 
 /* the layout of the tags being checked (for checks: what differs between
 them, tag_schema_layout_flags) */
-unsigned long tag_validate_layout_flags(
+uint32_t tag_validate_layout_flags(
 	struct tag_validation *validation);
 
 /* a structure bsp just read (size bytes at base, its header there) as tag
 tag_index: FALSE if it cannot be used */
 boolean tag_validate_structure_bsp(
-	long tag_index,
+	int32_t tag_index,
 	void *base,
-	long size);
+	int32_t size);
 
 /* how many corrections the last validation made (none for a retail map) */
-long tag_validate_corrections(
+int32_t tag_validate_corrections(
 	void);
 /* whether the last validation found address to be in a tag's root, block or
 data (tools/map_validate.c) */
@@ -428,7 +429,7 @@ data (TRUE too when they are not all in the tag cache): what the game draws
 from must not be bytes it writes to as it runs */
 boolean tag_validate_any_claimed(
 	void const *address,
-	unsigned long size);
+	uint32_t size);
 
 /* for checks: */
 
@@ -451,19 +452,19 @@ void tag_validate_non_negative(
 	real *value);
 /* the map file's length, which data in the file (_tag_schema_file_data)
 lies within */
-long tag_validate_file_length(
+int32_t tag_validate_file_length(
 	struct tag_validation *validation);
 /* whether size bytes at address are in the tags (or the bsp) being checked */
 boolean tag_validate_contains(
 	struct tag_validation *validation,
 	void const *address,
-	unsigned long size);
+	uint32_t size);
 /* the root of tag tag_index if it is a tag of group (or inherits from it),
 otherwise NULL */
 void *tag_validate_tag_get(
 	struct tag_validation *validation,
-	long tag_index,
-	unsigned long group_tag);
+	int32_t tag_index,
+	uint32_t group_tag);
 /* the vertex or index buffer (D3DVertexBuffer, D3DIndexBuffer) a model's or
 bsp's buffer points at, if it is one of its header's: its data's address,
 otherwise NULL. A bsp's "index buffers" are its lightmaps' vertex buffers

@@ -4476,7 +4476,7 @@ static int node_identity_prove(void *context, int local_player, const unsigned c
 }
 
 static int node_identity_check(void *context, const struct delta_wire_id_proof *proof, const unsigned char *nonce,
-	const char *binding, int binding_length, int machine_index, unsigned long age, struct delta_peer_identity *identity)
+	const char *binding, int binding_length, int machine_index, uint32_t age, struct delta_peer_identity *identity)
 {
 	struct node *node = (struct node *)context;
 	unsigned char mark[4];

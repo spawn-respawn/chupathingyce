@@ -69,7 +69,7 @@ symbols in this file:
 
 short default_hash_function(
 	const void *key,
-	unsigned long key_size);
+	uint32_t key_size);
 static enum chupa_hash_result hashtable_search(
 	struct hashtable *table,
 	const void *key,
@@ -136,7 +136,7 @@ void hashtable_delete(
 
 short default_hash_function(
 	const void *key,
-	unsigned long key_size)
+	uint32_t key_size)
 {
 	short hash = 0;
 	short polynomial_index = 0;
@@ -189,7 +189,7 @@ void hashtable_remove(
 	short empty_index;
 	short element_index;
 	short home_index;
-	long hash;
+	int32_t hash;
 	void *element;
 	short visited;
 
@@ -256,7 +256,7 @@ boolean hashtable_grow(
 {
 	short old_capacity_bits = table->capacity_bits;
 	short old_count = table->count;
-	unsigned long *old_used_slots = table->used_slots;
+	uint32_t *old_used_slots = table->used_slots;
 	struct dynamic_array old_elements = table->elements;
 	short old_element_index;
 	short new_count;
@@ -368,7 +368,7 @@ static enum chupa_hash_result hashtable_search(
 	short *element_index_reference)
 {
 	struct hashtable_probe_context probe = {table, key};
-	long hash = table->hash_function ?
+	int32_t hash = table->hash_function ?
 		table->hash_function(table->user_data, key) : default_hash_function(key, table->key_size);
 	size_t index = 0;
 	enum chupa_hash_result result = chupa_hash_probe((size_t)table->elements.count,

@@ -1,15 +1,16 @@
 /* MCC-only data carried in the checked, otherwise unused CPU arena tail. */
 #ifndef MCC_CHECKPOINT_H
 #define MCC_CHECKPOINT_H
-int mcc_checkpoint_capture(void *image, unsigned long total_bytes,
-    unsigned long cpu_used, unsigned long cpu_capacity);
-int mcc_checkpoint_validate(void const *image, unsigned long total_bytes,
-    unsigned long cpu_used, unsigned long cpu_capacity, void const *current_image);
-int mcc_checkpoint_restore(void const *image, unsigned long total_bytes,
-    unsigned long cpu_used, unsigned long cpu_capacity);
+#include <stdint.h>
+int mcc_checkpoint_capture(void *image, uint32_t total_bytes,
+    uint32_t cpu_used, uint32_t cpu_capacity);
+int mcc_checkpoint_validate(void const *image, uint32_t total_bytes,
+    uint32_t cpu_used, uint32_t cpu_capacity, void const *current_image);
+int mcc_checkpoint_restore(void const *image, uint32_t total_bytes,
+    uint32_t cpu_used, uint32_t cpu_capacity);
 void mcc_checkpoint_dispose(void);
-void *mcc_checkpoint_script_storage(void *image, unsigned long used,
-    unsigned long capacity, unsigned long bytes);
+void *mcc_checkpoint_script_storage(void *image, uint32_t used,
+    uint32_t capacity, uint32_t bytes);
 #if defined(HALO_MCC) && !HALO_MCC
 /* no MCC maps in this build (HALO_MCC, halo_port_features.h): the hooks
 the shared code calls do nothing, their arguments unevaluated */

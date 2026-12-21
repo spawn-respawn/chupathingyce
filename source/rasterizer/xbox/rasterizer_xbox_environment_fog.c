@@ -336,19 +336,19 @@ struct shader_transparent_chicago_definition
 #ifndef HALO_64BIT
 struct transparent_geometry_group
 {
-	unsigned long geometry_flags;
-	long object_index;
-	long source_object_index;
+	uint32_t geometry_flags;
+	int32_t object_index;
+	int32_t source_object_index;
 	struct shader *shader;
 	short shader_permutation_index;
 	word pad12;
 	struct render_model_effect effect;
 	real_vector2d model_base_map_scale;
-	long dynamic_triangle_buffer_index;
+	int32_t dynamic_triangle_buffer_index;
 	struct triangle_buffer const *triangle_buffer;
-	long first_triangle_index;
-	long triangle_count;
-	long dynamic_vertex_buffer_index;
+	int32_t first_triangle_index;
+	int32_t triangle_count;
+	int32_t dynamic_vertex_buffer_index;
 	struct vertex_buffer const *vertex_buffer;
 	struct bitmap_data const *lightmap;
 	real_matrix4x3 const *node_matrices;
@@ -359,10 +359,10 @@ struct transparent_geometry_group
 	real z_sort;
 	real_point3d centroid;
 	real_plane3d plane;
-	long sorted_index;
+	int32_t sorted_index;
 	short previous_group_presorted_index;
 	short next_group_presorted_index;
-	long active_camouflage_transparent_source_object_index;
+	int32_t active_camouflage_transparent_source_object_index;
 	boolean sort_last;
 	boolean cortana_hack;
 	byte pad9E[2];
@@ -436,7 +436,7 @@ static boolean native_fog_screen_equal_depth;
 #endif
 static struct rasterizer_environment_fog_screen_window windows[MAXIMUM_WINDOWS] = {0};
 static struct transparent_geometry_group *opaque_model_submit_parameters = NULL;
-static long opaque_model_count = 0;
+static int32_t opaque_model_count = 0;
 /* port: which of them are the first-person weapon's, drawn at its own view
 width (display.viewmodel_field_of_view) */
 static boolean opaque_model_first_person[MAXIMUM_ENVIRONMENT_FOG_SCREEN_OPAQUE_MODELS] = {0};
@@ -563,10 +563,10 @@ void rasterizer_environment_fog_screen_model_submit(
 	struct shader *shader,
 	short shader_permutation_index,
 	struct triangle_buffer const *triangle_buffer,
-	long dynamic_triangle_buffer_index,
-	long triangle_count,
+	int32_t dynamic_triangle_buffer_index,
+	int32_t triangle_count,
 	struct vertex_buffer const *vertex_buffer,
-	long dynamic_vertex_buffer_index)
+	int32_t dynamic_vertex_buffer_index)
 {
 	if (rasterizer_debug_options.draw_environment_fog_screen &&
 		rasterizer_debug_options.drawing_mode == _rasterizer_drawing_mode_normal)
@@ -749,9 +749,9 @@ void _rasterizer_environment_fog_begin(
 void _rasterizer_environment_fog_draw(
 	struct shader const *shader,
 	short shader_permutation_index,
-	long dynamic_triangle_buffer_index,
-	long first_triangle_index,
-	long triangle_count,
+	int32_t dynamic_triangle_buffer_index,
+	int32_t first_triangle_index,
+	int32_t triangle_count,
 	struct vertex_buffer const *vertex_buffer)
 {
 	match_assert(
@@ -1180,7 +1180,7 @@ void _rasterizer_environment_fog_screen_begin(
 
 			if (screen->far_distance - screen->near_distance > 0.01f)
 			{
-				long offset;
+				int32_t offset;
 
 				window->base_z -= screen->zoom_multiplier / layer_spacing * matrix.position.z;
 				offset = fast_ftol((real)floor(window->base_z));
@@ -1261,11 +1261,11 @@ void _rasterizer_environment_fog_screen_begin(
 					{
 						if (!reported_bad_animation_index)
 						{
-							long game_time_bits;
-							long animation_period_bits;
-							long phase_bits;
-							long time_bits;
-							long animation_time_bits;
+							int32_t game_time_bits;
+							int32_t animation_period_bits;
+							int32_t phase_bits;
+							int32_t time_bits;
+							int32_t animation_time_bits;
 
 							csmemcpy(
 								&game_time_bits,
@@ -1683,9 +1683,9 @@ void _rasterizer_environment_fog_screen_begin(
 void _rasterizer_environment_fog_screen_draw(
 	struct shader const *shader,
 	short shader_permutation_index,
-	long dynamic_triangle_buffer_index,
-	long first_triangle_index,
-	long triangle_count,
+	int32_t dynamic_triangle_buffer_index,
+	int32_t first_triangle_index,
+	int32_t triangle_count,
 	struct vertex_buffer const *vertex_buffer)
 {
 	match_assert(

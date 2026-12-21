@@ -28,7 +28,7 @@
 #ifdef HALO_FEATURE_BOTS
 
 int config_boolean(char const *name);
-long config_integer(char const *name);
+int32_t config_integer(char const *name);
 char const *config_string(char const *name);
 void platform_log(char const *format, ...);
 boolean network_game_distributed_client(void);
@@ -38,7 +38,7 @@ boolean network_game_distributed_client(void);
    up to 32 s), so a parked vehicle or an unclimbable lip is learned rather
    than retried every two seconds. */
 enum { NAV_BLOCKS = 64, NAV_BLOCK_MEMORY_TICKS = 30*TICKS_PER_SECOND, NAV_BLOCK_STRIKES_MAX = 4 };
-struct nav_block { uint32_t polygon; long until, forget; short strikes; };
+struct nav_block { uint32_t polygon; int32_t until, forget; short strikes; };
 
 /* port: two layers of the same walkable surfaces. Bipeds walk the first, built
    for the spawned biped's capsule. Bots driving ground vehicles use the second,
@@ -63,7 +63,7 @@ struct nav_layer {
        portal->center (next two bits) halves of each polygon edge, for the
        active resource: 0 unknown, 1 clear, 2 blocked. */
     uint8_t edge_cache[SN_POLYGONS_MAX][SN_VERTICES_MAX];
-    unsigned long sweeps, cache_hits, stats_sweeps, stats_hits;
+    uint32_t sweeps, cache_hits, stats_sweeps, stats_hits;
     /* the pill routes are checked with: its radius, center-to-center height
        and how far its lower sphere is raised above the ground */
     float sweep_radius, sweep_height, sweep_lift;
@@ -72,11 +72,11 @@ static struct sn_resource foot_resources[2], vehicle_resource;
 static struct {
     struct nav_layer layers[NAV_LAYERS];
     uint64_t revision;
-    long last_tick;
+    int32_t last_tick;
     FILE *dump;
     uint32_t dump_cursor;
     char dump_path[512], temporary_path[528];
-    long stats_tick;
+    int32_t stats_tick;
     /* the vehicle layer's body, from the map's drivable vehicles */
     boolean vehicle_body_valid;
     float vehicle_half_width, vehicle_half_length, vehicle_height;
@@ -206,7 +206,7 @@ static int read_surface(void *context, uint32_t index, struct sn_polygon *out)
     struct collision_surface *surface;
     byte const *flags;
     real_plane3d plane;
-    long edge_index;
+    int32_t edge_index;
     uint32_t count;
     (void)context;
     if (!structure || structure->collision_bsp.count!=1) return -1;
@@ -233,11 +233,11 @@ static int read_surface(void *context, uint32_t index, struct sn_polygon *out)
         struct collision_edge *edge;
         struct collision_vertex *vertex;
         short side;
-        long neighbor;
+        int32_t neighbor;
         if (edge_index<0 || edge_index>=bsp->edges.count) return -1;
         edge=TAG_BLOCK_GET_ELEMENT(&bsp->edges,edge_index,struct collision_edge);
-        side=edge->surface_indices[1]==(long)index;
-        if (edge->surface_indices[side]!=(long)index ||
+        side=edge->surface_indices[1]==(int32_t)index;
+        if (edge->surface_indices[side]!=(int32_t)index ||
             edge->vertex_indices[side]<0 || edge->vertex_indices[side]>=bsp->vertices.count) return -1;
         neighbor=edge->surface_indices[!side];
         if (neighbor!=NONE && (neighbor<0 || neighbor>=bsp->surfaces.count)) return -1;
@@ -334,7 +334,7 @@ static void layer_build(struct nav_layer *l, char const *name, struct sn_agent a
             if (extra<=SN_SOURCE_MAX-sources) sources+=extra;
             l->status=sn_build_begin(&l->build,l->resources[l->staging],sources,key,++world.revision,agent);
         }
-        platform_log("nav: build %s BSP %d, radius %.3f height %.3f normal-k %.3f, source surfaces %ld",
+        platform_log("nav: build %s BSP %d, radius %.3f height %.3f normal-k %.3f, source surfaces %d",
             name,global_structure_bsp_index,agent.radius,agent.height,agent.minimum_normal_z,
             structure->pathfinding_surfaces.count);
     }
@@ -359,16 +359,16 @@ static void layer_build(struct nav_layer *l, char const *name, struct sn_agent a
                 if (size>largest) largest=size;
             }
             platform_log("nav: published %s %u walkable polygons (%u usable, %u connected sets, largest %u), "
-                "BSP %d, CPU %.2f ms, resource %lu bytes",name,r->polygon_count,usable,count,largest,
+                "BSP %d, CPU %.2f ms, resource %u bytes",name,r->polygon_count,usable,count,largest,
                 global_structure_bsp_index,1000.0*(double)l->cpu_time/CLOCKS_PER_SEC,
-                (unsigned long)sizeof(struct sn_resource));
+                (uint32_t)sizeof(struct sn_resource));
             if (l==layer(NAV_LAYER_FOOT)) dump_begin(r);
             else { world.open_sky_cursor=0; world.open_sky_roofed=0; }
         } else if (l->status!=SN_RUNNING)
             platform_log("nav: %s build failed (%s), no partial publication",name,sn_status_name(l->status));
     }
 }
-static void update_resource(long unit_index)
+static void update_resource(int32_t unit_index)
 {
     struct unit_datum *unit=unit_get(unit_index);
     struct biped_definition *definition=biped_definition_get(unit->definition_index);
@@ -386,13 +386,13 @@ static void update_resource(long unit_index)
    forward, y left, z up): the widest side, the longer end and the height they
    span. FALSE for a vehicle without usable physics. Untrusted tag values:
    counts and extents are checked. */
-static boolean vehicle_body(long vehicle_index, float *half_width, float *half_length, float *height)
+static boolean vehicle_body(int32_t vehicle_index, float *half_width, float *half_length, float *height)
 {
     struct object_datum *object=object_try_and_get(vehicle_index);
     struct object_definition *definition;
     struct physics_definition *physics;
     float width=0.f,length=0.f,low=0.f,high=0.f;
-    long i;
+    int32_t i;
     if (!object) return FALSE;
     definition=object_definition_get(object->definition_index);
     if (definition->object.physics.index==NONE) return FALSE;
@@ -491,7 +491,7 @@ void navigation_world_update_for_players(void)
 {
     struct data_iterator iterator;
     struct player_datum *player;
-    long now=game_time_get();
+    int32_t now=game_time_get();
     short i,j;
     char const *dump=config_string("debug.nav_dump");
     /* The ordinary bots now use this BSP resource too. Keep it dormant when
@@ -514,7 +514,7 @@ void navigation_world_update_for_players(void)
         for (j=0;j<NAV_LAYERS;j++) {
             struct nav_layer *l=layer(j);
             if (l->sweeps!=l->stats_sweeps || l->cache_hits!=l->stats_hits)
-                platform_log("nav: %s search sweeps %lu, cached edge verdicts %lu (last 10 s)",
+                platform_log("nav: %s search sweeps %u, cached edge verdicts %u (last 10 s)",
                     j==NAV_LAYER_FOOT ? "foot" : "vehicle",l->sweeps-l->stats_sweeps,l->cache_hits-l->stats_hits);
             l->stats_sweeps=l->sweeps; l->stats_hits=l->cache_hits;
         }
@@ -533,7 +533,7 @@ void navigation_world_update_for_players(void)
 static void layer_block(struct nav_layer *l, const struct sn_resource *r, uint32_t polygon)
 {
     short i,slot=NONE;
-    long now=game_time_get();
+    int32_t now=game_time_get();
     struct nav_block *block;
     if (!r || polygon>=r->polygon_count) return;
     for (i=0;i<NAV_BLOCKS;i++) {
@@ -554,7 +554,7 @@ static void layer_block(struct nav_layer *l, const struct sn_resource *r, uint32
     block->forget=block->until+NAV_BLOCK_MEMORY_TICKS;
     l->obstacles++;
     if (block->strikes)
-        platform_log("nav: polygon %lu blocked again; %ld s",(unsigned long)polygon,2L<<block->strikes);
+        platform_log("nav: polygon %u blocked again; %d s",(uint32_t)polygon,2L<<block->strikes);
 }
 void navigation_world_block(uint32_t polygon)
 {
@@ -582,7 +582,7 @@ bool navigation_world_vehicle_polygon_blocked(uint32_t polygon)
    CENTER; its height is the distance between sphere centers, not total
    standing height (biped_get_physics_pill). Raised by radius/normal-k to stay
    tangent to sloping ground, and by the layer's lift. */
-static bool sweep_clear(const struct nav_layer *l, const struct sn_resource *r, long flags, long ignore,
+static bool sweep_clear(const struct nav_layer *l, const struct sn_resource *r, int32_t flags, int32_t ignore,
     struct sn_point a, uint32_t ap, struct sn_point b, uint32_t bp)
 {
     real_point3d from,clipped;
@@ -612,7 +612,7 @@ bool navigation_world_segment_clear(void *context, struct sn_point a, uint32_t a
     const struct sn_resource *r=navigation_world_resource();
     if (!context || !r || ap>=r->polygon_count || bp>=r->polygon_count) return false;
     if (blocked_pair(l,ap,bp)) return false;
-    return sweep_clear(l,r,_collision_test_for_bipeds_living_flags,*(long *)context,a,ap,b,bp);
+    return sweep_clear(l,r,_collision_test_for_bipeds_living_flags,*(int32_t *)context,a,ap,b,bp);
 }
 /* Following: vehicles and machines only. The ground was checked by the route
    search, and a straight sweep from the bot to its waypoint across uneven
@@ -622,11 +622,11 @@ static bool layer_occupant_clear(int index, const struct sn_resource *r, void *c
     struct sn_point a, uint32_t ap, struct sn_point b, uint32_t bp)
 {
     const struct nav_layer *l=layer(index);
-    long const flags=FLAG(_collision_test_objects_bit)|FLAG(_collision_test_objects_vehicles_bit)|
+    int32_t const flags=FLAG(_collision_test_objects_bit)|FLAG(_collision_test_objects_vehicles_bit)|
         FLAG(_collision_test_objects_machines_bit);
     if (!context || !r || ap>=r->polygon_count || bp>=r->polygon_count) return false;
     if (blocked_pair(l,ap,bp)) return false;
-    return sweep_clear(l,r,flags,*(long *)context,a,ap,b,bp);
+    return sweep_clear(l,r,flags,*(int32_t *)context,a,ap,b,bp);
 }
 bool navigation_world_occupant_clear(void *context, struct sn_point a, uint32_t ap,
     struct sn_point b, uint32_t bp)
@@ -640,7 +640,7 @@ bool navigation_world_vehicle_occupant_clear(void *context, struct sn_point a, u
 }
 /* A short ascent on an existing corridor, never an inferred island link.
    Use the body's current momentum rather than assuming immediate run speed. */
-bool navigation_world_jump_clear(long unit_index, struct sn_point start, struct sn_point goal)
+bool navigation_world_jump_clear(int32_t unit_index, struct sn_point start, struct sn_point goal)
 {
     const struct sn_resource *r=navigation_world_resource();
     struct biped_datum *biped=biped_get(unit_index);
@@ -697,7 +697,7 @@ static bool layer_search_clear(int index, const struct sn_resource *r, void *con
     struct sn_point a, uint32_t ap, struct sn_point b, uint32_t bp)
 {
     struct nav_layer *l=layer(index);
-    long const flags=_collision_test_for_bipeds_living_flags &
+    int32_t const flags=_collision_test_for_bipeds_living_flags &
         ~(FLAG(_collision_test_objects_bipeds_bit)|FLAG(_collision_test_objects_vehicles_bit)|
         FLAG(_collision_test_objects_machines_bit));
     const struct sn_polygon *p;
@@ -722,7 +722,7 @@ static bool layer_search_clear(int index, const struct sn_resource *r, void *con
         if (state) { l->cache_hits++; return state==1; }
     }
     l->sweeps++;
-    clear=sweep_clear(l,r,flags,*(long *)context,a,ap,b,bp);
+    clear=sweep_clear(l,r,flags,*(int32_t *)context,a,ap,b,bp);
     if (edge<SN_VERTICES_MAX)
         l->edge_cache[polygon][edge]|=(uint8_t)((clear ? 1 : 2)<<shift);
     return clear;

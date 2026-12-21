@@ -21,6 +21,7 @@ for the game's own includes */
 
 #ifndef __HALO_LINUX_WCHAR_H
 #define __HALO_LINUX_WCHAR_H
+#include <stdint.h>
 
 #include <stddef.h>
 #include <stdarg.h>
@@ -139,8 +140,8 @@ size_t msvc_wcsspn(const wchar_t *string, const wchar_t *characters);
 size_t msvc_wcscspn(const wchar_t *string, const wchar_t *characters);
 wchar_t *msvc_wcspbrk(const wchar_t *string, const wchar_t *characters);
 wchar_t *msvc_wcstok(wchar_t *string, const wchar_t *delimiters);
-long msvc_wcstol(const wchar_t *string, wchar_t **end, int base);
-unsigned long msvc_wcstoul(const wchar_t *string, wchar_t **end, int base);
+int32_t msvc_wcstol(const wchar_t *string, wchar_t **end, int base);
+uint32_t msvc_wcstoul(const wchar_t *string, wchar_t **end, int base);
 double msvc_wcstod(const wchar_t *string, wchar_t **end);
 wchar_t *msvc_wcsdup(const wchar_t *string);
 int msvc_wcsicmp(const wchar_t *string1, const wchar_t *string2);
@@ -148,7 +149,7 @@ int msvc_wcsnicmp(const wchar_t *string1, const wchar_t *string2, size_t count);
 wchar_t *msvc_wcslwr(wchar_t *string);
 wchar_t *msvc_wcsupr(wchar_t *string);
 int msvc_wtoi(const wchar_t *string);
-long msvc_wtol(const wchar_t *string);
+int32_t msvc_wtol(const wchar_t *string);
 wchar_t *msvc_wmemchr(const wchar_t *buffer, wchar_t character, size_t count);
 int msvc_wmemcmp(const wchar_t *buffer1, const wchar_t *buffer2, size_t count);
 wchar_t *msvc_wmemcpy(wchar_t *destination, const wchar_t *source, size_t count);

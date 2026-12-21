@@ -104,33 +104,33 @@ struct terminal_globals
 {
 	boolean initialized;
 	struct data_array *output_lines;
-	long newest_output_line_index;
-	long oldest_output_line_index;
+	int32_t newest_output_line_index;
+	int32_t oldest_output_line_index;
 	struct terminal_gets_state *input_state;
 	boolean insertion_point_visible;
-	long last_insertion_point_toggle;
+	int32_t last_insertion_point_toggle;
 };
 
 struct output_line_datum
 {
 	short identifier;
-	long newer_line_index;
-	long older_line_index;
+	int32_t newer_line_index;
+	int32_t older_line_index;
 	boolean tabstop;
 	char buffer[256];
 	real_argb_color color;
-	long timer;
+	int32_t timer;
 };
 
 /* ---------- prototypes */
 
 static short terminal_font_line_height(short line_height);
-static void terminal_draw_line(long font_tag_index, rectangle2d const *bounds, char const *text);
+static void terminal_draw_line(int32_t font_tag_index, rectangle2d const *bounds, char const *text);
 #ifdef TERMINAL_DROPDOWN
-static void terminal_scroll(long rows);
+static void terminal_scroll(int32_t rows);
 int halo_console_wheel_steps(void);
 static void terminal_scrollback_add(struct output_line_datum const *line);
-static boolean terminal_dropdown_draw(long font_tag_index, short line_height);
+static boolean terminal_dropdown_draw(int32_t font_tag_index, short line_height);
 #endif
 #ifndef HALO_XBOX_CONSOLE
 static boolean terminal_edit_key(struct edit_text *edit, struct key_stroke const *key);
@@ -138,10 +138,10 @@ static boolean terminal_edit_key(struct edit_text *edit, struct key_stroke const
 static boolean terminal_shell_key(struct edit_text *edit, struct key_stroke const *key);
 #endif
 #endif
-static void terminal_remove_line(long line_index);
+static void terminal_remove_line(int32_t line_index);
 static boolean terminal_update_input(void);
 static void terminal_update_output(void);
-static long terminal_new_line(void);
+static int32_t terminal_new_line(void);
 
 /* ---------- globals */
 
@@ -245,7 +245,7 @@ void terminal_draw(
 	rectangle2d line_bounds;
 	real_argb_color color;
 
-	long font_tag_index = interface_get_tag_index(_interface_font_terminal);
+	int32_t font_tag_index = interface_get_tag_index(_interface_font_terminal);
 
 	if (terminal_globals.initialized)
 	{
@@ -300,7 +300,7 @@ void terminal_draw(
 		if (terminal_render_enable == 1 || (terminal_render_enable >= 2 && terminal_globals.input_state))
 		{
 			struct output_line_datum *line;
-			long line_index;
+			int32_t line_index;
 			short height = render.camera.window_bounds.y1 - line_height;
 
 			for (line_index = terminal_globals.newest_output_line_index;
@@ -357,7 +357,7 @@ boolean terminal_update(
 		/* port: the wheel scrolls the drop-down console's scrollback (the
 		desktop's mouse) */
 		{
-			long steps = halo_console_wheel_steps();
+			int32_t steps = halo_console_wheel_steps();
 
 			if (terminal_globals.input_state && steps)
 				terminal_scroll(steps * 3);
@@ -417,7 +417,7 @@ void terminal_printf(
 
 	if (terminal_globals.initialized)
 	{
-		long line_index = terminal_new_line();
+		int32_t line_index = terminal_new_line();
 		match_assert("c:\\halo\\SOURCE\\interface\\terminal.c", 397, format);
 
 		if (line_index!=NONE)
@@ -448,7 +448,7 @@ void terminal_printf(
 #ifdef HALO_CONSOLE_STATUS_LINE
 /* port: the status line, while it is on screen (terminal_status_printf):
 a console's shader cache says how its compile is going (the Switch's) */
-static long terminal_status_line_index = NONE;
+static int32_t terminal_status_line_index = NONE;
 
 void terminal_status_printf(
 	real_argb_color const *color,
@@ -528,7 +528,7 @@ scaled down (mcc_terminal_draw), else with the high-res text on in the
 console's own font, terminal_font_scale times as large (laid out over the
 bounds made as much wider, so that a line still reaches across the screen) */
 static void terminal_draw_line(
-	long font_tag_index,
+	int32_t font_tag_index,
 	rectangle2d const *bounds,
 	char const *text)
 {
@@ -618,7 +618,7 @@ static real_argb_color const terminal_color_note = { 1.f, 0.541f, 0.608f, 0.69f 
 
 /* port/linux/src/port_config.c's */
 double config_real(const char *name);
-unsigned long config_changes(void);
+uint32_t config_changes(void);
 #if !defined(HALO_CONSOLE)
 /* port/linux/src/xinput_sdl.c's: whether the keyboard or mouse was used
 last (else a controller) */
@@ -639,16 +639,16 @@ static struct
 	boolean noisy;
 } terminal_scrollback[TERMINAL_SCROLLBACK_LINES];
 /* the lines kept, and where the next goes */
-static long terminal_scrollback_count;
-static long terminal_scrollback_next;
+static int32_t terminal_scrollback_count;
+static int32_t terminal_scrollback_next;
 /* the rows scrolled back from the newest (terminal_scroll) */
-static long terminal_scrollback_offset;
+static int32_t terminal_scrollback_offset;
 
 static struct
 {
 	/* how far it is down, 0 shut to 1 open, and when that was */
 	real openness;
-	unsigned long time;
+	uint32_t time;
 	/* the input as it was last drawn, for the slide up after it closed */
 	char input[TERMINAL_GETS_MAXIMUM_LINE_LENGTH + 1];
 	short insertion_point;
@@ -669,7 +669,7 @@ static struct
 static boolean terminal_dropdown_enabled(
 	void)
 {
-	static unsigned long read_at = (unsigned long)-1;
+	static uint32_t read_at = (uint32_t)-1;
 	static boolean enabled = TRUE;
 
 	if (read_at != config_changes())
@@ -686,7 +686,7 @@ static boolean terminal_dropdown_enabled(
 static real terminal_dropdown_height(
 	void)
 {
-	static unsigned long read_at = (unsigned long)-1;
+	static uint32_t read_at = (uint32_t)-1;
 	static real height = 0.45f;
 
 	if (read_at != config_changes())
@@ -747,9 +747,9 @@ quotes trimmed, and only its first word */
 static void terminal_reword_subject(
 	char const *source,
 	char *subject,
-	long size)
+	int32_t size)
 {
-	long length = 0;
+	int32_t length = 0;
 
 	while (*source == ' ' || *source == '(' || *source == '"')
 		source++;
@@ -765,7 +765,7 @@ static void terminal_reword_subject(
 /* a type's name as the drop-down console says it */
 static char const *terminal_type_word(
 	char const *type,
-	long length)
+	int32_t length)
 {
 	static struct
 	{
@@ -780,7 +780,7 @@ static char const *terminal_type_word(
 
 	for (index = 0; index < (short)NUMBEROF(words); index++)
 	{
-		if ((long)strlen(words[index].type) == length && !strncmp(words[index].type, type, length))
+		if ((int32_t)strlen(words[index].type) == length && !strncmp(words[index].type, type, length))
 			return words[index].word;
 	}
 	return NULL;
@@ -791,14 +791,14 @@ static char const *terminal_type_word(
 static void terminal_usage_words(
 	char const *usage,
 	char *words,
-	long size)
+	int32_t size)
 {
-	long length = 0;
+	int32_t length = 0;
 
 	while (*usage && length < size - 1)
 	{
 		char const *close = *usage == '<' ? strchr(usage, '>') : NULL;
-		char const *word = close ? terminal_type_word(usage + 1, (long)(close - usage - 1)) : NULL;
+		char const *word = close ? terminal_type_word(usage + 1, (int32_t)(close - usage - 1)) : NULL;
 
 		if (word)
 		{
@@ -819,7 +819,7 @@ found: sv_ (did you mean sv_say?)", the others from terminal_wording after
 static void terminal_reword(
 	char const *text,
 	char *plain,
-	long size)
+	int32_t size)
 {
 	char subject[64];
 	char hint[128];
@@ -833,8 +833,8 @@ static void terminal_reword(
 		char usage[256];
 		char words[256];
 		char const *quote = strchr(text + 5, '"');
-		long count = atol(strstr(text, "requires exactly ") + 17);
-		long length = MIN((long)(quote - (text + 5)), (long)sizeof(name) - 1);
+		int32_t count = atol(strstr(text, "requires exactly ") + 17);
+		int32_t length = MIN((int32_t)(quote - (text + 5)), (int32_t)sizeof(name) - 1);
 
 		csstrncpy(name, text + 5, length);
 		name[length] = 0;
@@ -843,15 +843,15 @@ static void terminal_reword(
 		else if (hs_function_usage(name, usage, sizeof(usage)))
 		{
 			terminal_usage_words(usage, words, sizeof(words));
-			snprintf(plain, size, "%s: needs %ld value%s (usage: %s)", name, count, count == 1 ? "" : "s", words);
+			snprintf(plain, size, "%s: needs %d value%s (usage: %s)", name, count, count == 1 ? "" : "s", words);
 		}
 		else
-			snprintf(plain, size, "%s: needs %ld value%s", name, count, count == 1 ? "" : "s");
+			snprintf(plain, size, "%s: needs %d value%s", name, count, count == 1 ? "" : "s");
 		return;
 	}
 	for (index = 0; index < (short)NUMBEROF(terminal_wording); index++)
 	{
-		long length = (long)strlen(terminal_wording[index].retail);
+		int32_t length = (int32_t)strlen(terminal_wording[index].retail);
 		char const *source;
 		char message[192];
 
@@ -882,7 +882,7 @@ static void terminal_reword(
 	/* (another: ".: " made ": ", a final period dropped) */
 	{
 		char const *from = text;
-		long length = 0;
+		int32_t length = 0;
 
 		while (*from && length < size - 1)
 		{
@@ -917,9 +917,9 @@ static boolean terminal_line_has(
 	char const *const *words)
 {
 	char lower[TERMINAL_PRINTF_MAXIMUM_LINE_LENGTH + 1];
-	long index;
+	int32_t index;
 
-	for (index = 0; text[index] && index < (long)sizeof(lower) - 1; index++)
+	for (index = 0; text[index] && index < (int32_t)sizeof(lower) - 1; index++)
 		lower[index] = (char)tolower((unsigned char)text[index]);
 	lower[index] = 0;
 	for (index = 0; words[index]; index++)
@@ -956,9 +956,9 @@ static struct
 static boolean terminal_filter_matches(
 	char const *text)
 {
-	long length = (long)strlen(terminal_filter.text);
-	long at;
-	long index;
+	int32_t length = (int32_t)strlen(terminal_filter.text);
+	int32_t at;
+	int32_t index;
 
 	if (!length)
 		return TRUE;
@@ -976,7 +976,7 @@ static boolean terminal_filter_matches(
 
 /* whether a slot of the scrollback is shown, as the filter and quiet say */
 static boolean terminal_scrollback_shown(
-	long slot)
+	int32_t slot)
 {
 	if (terminal_filter.quiet && terminal_scrollback[slot].noisy)
 		return FALSE;
@@ -987,25 +987,25 @@ static boolean terminal_scrollback_shown(
 columns, as help and Tab print them, two spaces or more apart) keeps only
 the entries that match, so that a row is not shown for its other column */
 static char const *terminal_scrollback_text(
-	long slot,
+	int32_t slot,
 	char *filtered,
-	long size)
+	int32_t size)
 {
 	char const *text = terminal_scrollback[slot].text;
 	char const *cursor = text;
-	long length = 0;
+	int32_t length = 0;
 
 	if (!terminal_filter.text[0] || terminal_scrollback[slot].marks[3] || !strstr(text, "  "))
 		return text;
 	while (*cursor)
 	{
 		char entry[TERMINAL_PRINTF_MAXIMUM_LINE_LENGTH + 1];
-		long entry_length = 0;
+		int32_t entry_length = 0;
 
 		while (*cursor == ' ')
 			cursor++;
 		/* (an entry ends at two spaces, or the line's end) */
-		while (*cursor && !(cursor[0] == ' ' && cursor[1] == ' ') && entry_length < (long)sizeof(entry) - 1)
+		while (*cursor && !(cursor[0] == ' ' && cursor[1] == ' ') && entry_length < (int32_t)sizeof(entry) - 1)
 			entry[entry_length++] = *cursor++;
 		while (entry_length && entry[entry_length - 1] == ' ')
 			entry_length--;
@@ -1031,7 +1031,7 @@ static void terminal_scrollback_put(
 	real_argb_color const *color,
 	boolean tabstop)
 {
-	long slot = terminal_scrollback_next;
+	int32_t slot = terminal_scrollback_next;
 
 	csstrncpy(terminal_scrollback[slot].text, text, NUMBEROF(terminal_scrollback[slot].text) - 1);
 	terminal_scrollback[slot].text[NUMBEROF(terminal_scrollback[slot].text) - 1] = 0;
@@ -1059,12 +1059,12 @@ static void terminal_scrollback_add(
 	char worded[TERMINAL_PRINTF_MAXIMUM_LINE_LENGTH + 1];
 	real_argb_color const *color = &line->color;
 	char const *start;
-	long length;
+	int32_t length;
 
 	csstrncpy(text, line->buffer, NUMBEROF(text) - 1);
 	text[NUMBEROF(text) - 1] = 0;
 	/* (an error()'s line ends in its own line break) */
-	length = (long)strlen(text);
+	length = (int32_t)strlen(text);
 	while (length && (text[length - 1] == '\r' || text[length - 1] == '\n'))
 		text[--length] = 0;
 	start = text;
@@ -1124,11 +1124,11 @@ where the first character sits past its bounds' left, and the columns of
 the screen with padding at each side, as they are now (help and Tab's
 columns ask before the panel is first drawn) */
 static void terminal_dropdown_measure(
-	long font_tag_index,
+	int32_t font_tag_index,
 	short padding,
 	real *width,
 	real *lead,
-	long *columns)
+	int32_t *columns)
 {
 	rectangle2d window = render.camera.viewport_bounds;
 	rectangle2d measured, cursor;
@@ -1144,18 +1144,18 @@ static void terminal_dropdown_measure(
 	if (*width <= 0.f)
 		*width = 8.f;
 	*width *= terminal_font_scale();
-	*columns = window.x1 > window.x0 ? (long)((window.x1 - window.x0 - 2 * padding) / *width) : 100;
+	*columns = window.x1 > window.x0 ? (int32_t)((window.x1 - window.x0 - 2 * padding) / *width) : 100;
 }
 
 static void terminal_prompt(
 	char *prompt,
-	long size,
+	int32_t size,
 	short *marks)
 {
 	char user[32] = "player";
 	char map[64] = "menu";
 	char const *loaded = cache_file_loaded_map_name();
-	long length;
+	int32_t length;
 
 	if (player_ui_get_active_player_profile_index(0) != NONE)
 	{
@@ -1207,7 +1207,7 @@ void terminal_echo_command(
 {
 	char text[TERMINAL_PRINTF_MAXIMUM_LINE_LENGTH + 1];
 	short marks[4];
-	long slot = terminal_scrollback_next;
+	int32_t slot = terminal_scrollback_next;
 
 	terminal_prompt(text, sizeof(text), marks);
 	csstrncpy(text + marks[3], command, sizeof(text) - marks[3] - 1);
@@ -1277,9 +1277,9 @@ void terminal_scrollback_clear(
 short terminal_columns(
 	void)
 {
-	long font_tag_index = interface_get_tag_index(_interface_font_terminal);
+	int32_t font_tag_index = interface_get_tag_index(_interface_font_terminal);
 	real width, lead;
-	long columns = 100;
+	int32_t columns = 100;
 
 	if (font_tag_index != NONE)
 		terminal_dropdown_measure(font_tag_index, 8, &width, &lead, &columns);
@@ -1393,35 +1393,35 @@ static void terminal_scrollback_copy(
 {
 #if !defined(HALO_CONSOLE)
 	static char text[64 * 1024];
-	long length = 0;
-	long first;
-	long line;
+	int32_t length = 0;
+	int32_t first;
+	int32_t line;
 
 	/* (the newest lines shown, as many as fit, whatever the view's scroll:
 	counted back from the newest, then written oldest first) */
 	for (first = 0; first < terminal_scrollback_count; first++)
 	{
-		long slot = (terminal_scrollback_next - 1 - first + 2 * TERMINAL_SCROLLBACK_LINES) % TERMINAL_SCROLLBACK_LINES;
+		int32_t slot = (terminal_scrollback_next - 1 - first + 2 * TERMINAL_SCROLLBACK_LINES) % TERMINAL_SCROLLBACK_LINES;
 
 		if (!terminal_scrollback_shown(slot))
 			continue;
-		length += (long)strlen(terminal_scrollback[slot].text) + 1;
-		if (length >= (long)sizeof(text))
+		length += (int32_t)strlen(terminal_scrollback[slot].text) + 1;
+		if (length >= (int32_t)sizeof(text))
 			break;
 	}
 	length = 0;
 	for (line = first - 1; line >= 0; line--)
 	{
-		long slot = (terminal_scrollback_next - 1 - line + 2 * TERMINAL_SCROLLBACK_LINES) % TERMINAL_SCROLLBACK_LINES;
+		int32_t slot = (terminal_scrollback_next - 1 - line + 2 * TERMINAL_SCROLLBACK_LINES) % TERMINAL_SCROLLBACK_LINES;
 		char filtered[TERMINAL_PRINTF_MAXIMUM_LINE_LENGTH + 1];
 		char const *shown;
-		long size;
+		int32_t size;
 
 		if (!terminal_scrollback_shown(slot))
 			continue;
 		shown = terminal_scrollback_text(slot, filtered, sizeof(filtered));
-		size = (long)strlen(shown);
-		if (length + size + 2 > (long)sizeof(text))
+		size = (int32_t)strlen(shown);
+		if (length + size + 2 > (int32_t)sizeof(text))
 			break;
 		memcpy(text + length, shown, (size_t)size);
 		length += size;
@@ -1454,7 +1454,7 @@ static boolean terminal_shell_key(
 	}
 	if (terminal_filter.editing)
 	{
-		long length = (long)strlen(terminal_filter.text);
+		int32_t length = (int32_t)strlen(terminal_filter.text);
 
 		/* (~ closes the console, as ever: the filter kept as typed) */
 		if (key->key_code == _key_backquote)
@@ -1507,7 +1507,7 @@ static boolean terminal_shell_key(
 	}
 	if (terminal_search.active)
 	{
-		long length = (long)strlen(terminal_search.query);
+		int32_t length = (int32_t)strlen(terminal_search.query);
 
 		if (control && key->key_code == _key_r)
 		{
@@ -1533,7 +1533,7 @@ static boolean terminal_shell_key(
 			terminal_search.active = FALSE;
 			return FALSE;
 		}
-		if (!control && key->ascii_code >= ' ' && key->ascii_code < 127 && length < (long)sizeof(terminal_search.query) - 1)
+		if (!control && key->ascii_code >= ' ' && key->ascii_code < 127 && length < (int32_t)sizeof(terminal_search.query) - 1)
 		{
 			terminal_search.query[length] = key->ascii_code;
 			terminal_search.query[length + 1] = 0;
@@ -1593,7 +1593,7 @@ else where it must), and the start of each, at most maximum of them */
 static short terminal_wrap(
 	char const *text,
 	boolean tabstop,
-	long columns,
+	int32_t columns,
 	short *starts,
 	short maximum)
 {
@@ -1629,7 +1629,7 @@ static short terminal_wrap(
 
 /* draws a string of up to length characters */
 static void terminal_dropdown_text(
-	long font_tag_index,
+	int32_t font_tag_index,
 	rectangle2d const *bounds,
 	char const *text,
 	short length,
@@ -1671,7 +1671,7 @@ static void terminal_dropdown_fill(
 end), each part in its color, the rest in color: monospaced, so each part
 starts width a character after the last */
 static void terminal_dropdown_prompt_text(
-	long font_tag_index,
+	int32_t font_tag_index,
 	rectangle2d const *row,
 	char const *text,
 	short length,
@@ -1709,7 +1709,7 @@ static void terminal_dropdown_prompt_text(
 /* Tab's candidates, under the panel at the word's column: the one chosen
 lit, and how many more there are beyond the rows shown */
 static void terminal_completion_draw(
-	long font_tag_index,
+	int32_t font_tag_index,
 	short line_height,
 	short left,
 	short top,
@@ -1766,10 +1766,10 @@ static void terminal_completion_draw(
 /* the drop-down console, while it is open or sliding: FALSE when it is
 shut (or display.console_style is "classic"), for retail's drawing */
 static boolean terminal_dropdown_draw(
-	long font_tag_index,
+	int32_t font_tag_index,
 	short line_height)
 {
-	unsigned long now = system_milliseconds();
+	uint32_t now = system_milliseconds();
 	real step = (real)(now - terminal_dropdown.time) / (real)TERMINAL_DROPDOWN_SLIDE_TIME;
 	boolean open = terminal_globals.input_state != NULL;
 	/* (across the whole screen, not the HUD's safe area retail's console
@@ -1779,7 +1779,7 @@ static boolean terminal_dropdown_draw(
 	real eased, full_height, shift, width, lead;
 	short padding = (short)MAX(line_height / 2, 2);
 	short panel_top, panel_bottom, header_bottom, prompt_top, rows_bottom, text_left;
-	long columns;
+	int32_t columns;
 
 	terminal_dropdown.time = now;
 	if (!terminal_dropdown_enabled())
@@ -1825,7 +1825,7 @@ static boolean terminal_dropdown_draw(
 		char const *hints;
 		boolean hi_res = terminal_font_scale() != 1.f;
 		boolean keyboard = TRUE;
-		long state_columns = 0;
+		int32_t state_columns = 0;
 
 #if !defined(HALO_CONSOLE)
 		keyboard = halo_keyboard_prompts() != 0;
@@ -1859,7 +1859,7 @@ static boolean terminal_dropdown_draw(
 				terminal_filter.quiet ? (terminal_filter.text[0] || terminal_filter.editing ? "  quiet" : "quiet") : "");
 			bounds.x0 = (short)(text_left + 9 * width);
 			terminal_dropdown_text(font_tag_index, &bounds, state, (short)strlen(state), &terminal_color_warning, FALSE);
-			state_columns = (long)strlen(state) + 2;
+			state_columns = (int32_t)strlen(state) + 2;
 		}
 		/* (the keys at the right, where they fit beside the rest) */
 		bounds.x0 = (short)MAX(text_left + (10 + state_columns) * width, window.x1 - padding - (real)strlen(hints) * width);
@@ -1884,9 +1884,9 @@ static boolean terminal_dropdown_draw(
 		char prompt[160];
 		short marks[4];
 		short input_left;
-		long input_columns;
-		long input_length = (long)strlen(terminal_dropdown.input);
-		long first;
+		int32_t input_columns;
+		int32_t input_length = (int32_t)strlen(terminal_dropdown.input);
+		int32_t first;
 
 		/* (the shell's prompt, or Ctrl+R's search) */
 		if (open && terminal_search.active)
@@ -1939,8 +1939,8 @@ static boolean terminal_dropdown_draw(
 	/* the scrollback, newest at the bottom, wrapped to the panel's width,
 	between the header and the prompt */
 	{
-		long rows_to_skip = terminal_scrollback_offset;
-		long line;
+		int32_t rows_to_skip = terminal_scrollback_offset;
+		int32_t line;
 		short y;
 		short top = (short)MAX(header_bottom + padding / 2, window.y0);
 
@@ -1962,7 +1962,7 @@ static boolean terminal_dropdown_draw(
 		bounds.x1 = window.x1;
 		for (line = 0; line < terminal_scrollback_count && y - line_height >= top; line++)
 		{
-			long slot = (terminal_scrollback_next - 1 - line + 2 * TERMINAL_SCROLLBACK_LINES) % TERMINAL_SCROLLBACK_LINES;
+			int32_t slot = (terminal_scrollback_next - 1 - line + 2 * TERMINAL_SCROLLBACK_LINES) % TERMINAL_SCROLLBACK_LINES;
 			short starts[TERMINAL_PRINTF_MAXIMUM_LINE_LENGTH / 8 + 2];
 			short count;
 			short row;
@@ -2011,7 +2011,7 @@ static boolean terminal_dropdown_draw(
 /* port: scrolls the drop-down console's scrollback rows back (positive) or
 forward; a page is what fits */
 static void terminal_scroll(
-	long rows)
+	int32_t rows)
 {
 	terminal_scrollback_offset = MAX(terminal_scrollback_offset + rows, 0);
 }
@@ -2208,7 +2208,7 @@ static boolean terminal_edit_key(
 #endif
 
 static void terminal_remove_line(
-	long line_index)
+	int32_t line_index)
 {
 	struct output_line_datum *output_line = output_line_get(line_index);
 
@@ -2244,7 +2244,7 @@ static boolean terminal_update_input(
 
 	if (terminal_globals.input_state)
 	{
-		long time = local_time_get();
+		int32_t time = local_time_get();
 		
 		for (terminal_globals.input_state->key_count = 0;
 			input_get_key(&key);
@@ -2299,22 +2299,22 @@ static void terminal_update_output(
 	void)
 {
 	struct output_line_datum *line;
-	long line_index = terminal_globals.newest_output_line_index;
+	int32_t line_index = terminal_globals.newest_output_line_index;
 #ifdef HALO_PORT_FRAMES_BETWEEN_TICKS
 	/* This runs once a frame, several frames per tick on the native builds
 	(port/linux/game/render_interpolation.c): count the line timers in 30 Hz
 	ticks of real time, as they counted on the Xbox, not in frames. */
 	static real leftover_ticks = 0.f;
-	long ticks;
+	int32_t ticks;
 
 	leftover_ticks += main_get_seconds_elapsed() * TICKS_PER_SECOND;
-	ticks = (long)leftover_ticks;
+	ticks = (int32_t)leftover_ticks;
 	leftover_ticks -= (real)ticks;
 #endif
 
 	while (line_index!=NONE)
 	{
-		long older_line_index;
+		int32_t older_line_index;
 		
 		line = output_line_get(line_index);
 		older_line_index = line->older_line_index;
@@ -2334,10 +2334,10 @@ static void terminal_update_output(
 	return;
 }
 
-static long terminal_new_line(
+static int32_t terminal_new_line(
 	void)
 {
-	long new_line_index;
+	int32_t new_line_index;
 	struct output_line_datum *line;
 
 	if (terminal_globals.output_lines->count==OUTPUT_MAXIMUM_LINES)

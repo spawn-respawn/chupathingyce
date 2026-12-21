@@ -105,35 +105,35 @@ int delta_peer_game_machine_identity_text(int machine_index, char *text, int siz
 boolean network_distributed_client_send(void *message, word size);
 boolean network_distributed_client_send_reliably(void *message, word size);
 boolean network_distributed_server_send_to_all_reliably(void *message, word size);
-boolean network_distributed_server_send_to_machine(long machine_index, void *message, word size);
-boolean network_distributed_server_send_to_machine_reliably(long machine_index, void *message, word size);
-short network_distributed_server_machines(long *machine_indices, short maximum);
+boolean network_distributed_server_send_to_machine(int32_t machine_index, void *message, word size);
+boolean network_distributed_server_send_to_machine_reliably(int32_t machine_index, void *message, word size);
+short network_distributed_server_machines(int32_t *machine_indices, short maximum);
 /* players.c's */
-void network_player_attach_unit(long player_index, long unit_index);
-void network_player_detach_unit(long player_index);
-void network_player_show_pickup(long player_index, short kind, long definition_index, short count);
+void network_player_attach_unit(int32_t player_index, int32_t unit_index);
+void network_player_detach_unit(int32_t player_index);
+void network_player_show_pickup(int32_t player_index, short kind, int32_t definition_index, short count);
 /* game_engine.c's */
-long game_engine_write_network_state(byte *buffer, long size);
-void game_engine_read_network_state(byte const *buffer, long size);
+int32_t game_engine_write_network_state(byte *buffer, int32_t size);
+void game_engine_read_network_state(byte const *buffer, int32_t size);
 /* physics.c's (world units a tick, each tick) */
 extern real global_gravity;
 /* network_server_manager.c's, cseries_windows.c's, console.c's, p2p.c's */
-void network_game_server_kick_machine(long machine_index, boolean kept_out);
-unsigned long network_game_server_machine_address(long machine_index);
-char const *network_game_server_machine_hardware_id(long machine_index);
+void network_game_server_kick_machine(int32_t machine_index, boolean kept_out);
+uint32_t network_game_server_machine_address(int32_t machine_index);
+char const *network_game_server_machine_hardware_id(int32_t machine_index);
 void p2p_hardware_id_sanitize(char *destination, int size, const char *source);
 void p2p_discord_sanitize(char *destination, int size, const char *source, int name);
 void p2p_discord_identity(char *id, int id_size, char *name, int name_size);
-unsigned long p2p_peer_endpoint_address(unsigned long virtual_address);
+uint32_t p2p_peer_endpoint_address(uint32_t virtual_address);
 /* network_connection.c's, ui_widget.c's, port_config.c's, network_client_manager.c's */
 boolean network_connection_last_read_was_unreliable(void);
 boolean main_menu_is_active(void);
 int config_boolean(char const *name);
-long config_integer(char const *name);
+int32_t config_integer(char const *name);
 unsigned int network_game_client_host_network_version(void);
 /* (network_client_message_handler.c's: the project whose plain game the host plays, -1 none) */
 int network_game_client_host_fork_get(void);
-unsigned long system_milliseconds(void);
+uint32_t system_milliseconds(void);
 void console_warning(const char *format, ...);
 
 /* the host: a client's game run faster than its clock (a speed hack, which
@@ -330,9 +330,9 @@ struct distributed_unit_state
 	byte killing_player_index;
 	byte unit_flags;
 	/* the player's unit (the host's), NONE for none */
-	long unit_index;
+	int32_t unit_index;
 	/* the vehicle it rides and its seat, NONE for none */
-	long vehicle_index;
+	int32_t vehicle_index;
 	short seat_index;
 	/* how camouflaged the unit is, of 255 */
 	byte active_camouflage;
@@ -367,10 +367,10 @@ struct distributed_player_input
 	byte coop_no_friendly_fire;
 	byte pad;
 	/* the client's tick */
-	long tick;
+	int32_t tick;
 	/* the latest host tick the client has had a message of (the host
 	measures the round trip by it) */
-	long host_time;
+	int32_t host_time;
 	struct player_action action;
 	unsigned short control_flags[DISTRIBUTED_INPUT_HISTORY];
 };
@@ -427,7 +427,7 @@ struct distributed_pickup
 	byte player_index;
 	byte kind;
 	short count;
-	long definition_index;
+	int32_t definition_index;
 };
 
 typedef char distributed_pickup_size_assert[sizeof(struct distributed_pickup) == 8 ? 1 : -1];
@@ -502,7 +502,7 @@ struct distributed_packer
 
 /* ---------- globals */
 
-static long distributed_last_sent_time = NONE;
+static int32_t distributed_last_sent_time = NONE;
 
 /* the layout of the network version this game is played by (the host's
 number, or the one this host announces: network_rules.h), for chupa-43a's
@@ -524,7 +524,7 @@ typedef char distributed_unit_bits_assert[_distributed_unit_alive_bit == 0 && _d
 	_distributed_unit_part_up_bit == 1 && _distributed_unit_part_damage_bit == 2 &&
 	_distributed_unit_part_powerups_bit == 3 && _distributed_unit_part_camouflage_bit == 4 &&
 	_distributed_unit_part_killer_bit == 5 && NUMBER_OF_PLAYER_POWERUPS == 2 ? 1 : -1];
-static void distributed_send_boundary(long machine_index);
+static void distributed_send_boundary(int32_t machine_index);
 static boolean distributed_held_back(byte type);
 static void distributed_checkpoint_reset(boolean keep_receive_times);
 /* the checkpoint epoch: a host's own (counted up at each map and co-op
@@ -545,7 +545,7 @@ static struct distributed_death
 	/* a client: when the host's states first said the player's living unit
 	here was dead (NONE: not), to wait for the killing blow
 	(DEATH_BLOW_WAIT_TICKS) */
-	long dead_since;
+	int32_t dead_since;
 } distributed_deaths[MAXIMUM_TRACKED_PLAYERS];
 /* the host: a kill this tick, whose statistics the clients should have
 with it */
@@ -562,10 +562,10 @@ tick, and the client's tick of the one taken last and when */
 static struct
 {
 	boolean valid;
-	long time;
+	int32_t time;
 	struct distributed_unit_state state;
-	long taken_time;
-	long taken_host_time;
+	int32_t taken_time;
+	int32_t taken_host_time;
 } distributed_predictions[MAXIMUM_TRACKED_PLAYERS];
 /* the host: the anchor, where it took each client's player to be (one
 taken, a newer once a second: the next may be no further from it than the
@@ -574,11 +574,11 @@ and its own; and when it last took one, and where that left its unit */
 static struct
 {
 	boolean valid;
-	long unit_index;
-	long time;
-	long host_time;
+	int32_t unit_index;
+	int32_t time;
+	int32_t host_time;
 	real_point3d position;
-	long taken_host_time;
+	int32_t taken_host_time;
 	real_point3d taken_host_position;
 } distributed_accepted[MAXIMUM_TRACKED_PLAYERS];
 /* ... what its own ticks did to its copy of each client's player's unit on
@@ -592,33 +592,33 @@ highest it has had it since; and those speeds kept through a flight begun
 while it had them (a throw's flight outlasting the span) */
 static struct distributed_host_speed
 {
-	long time;
+	int32_t time;
 	real speeds[2];
 	real rises[2];
 	real flight_speed;
 	real flight_rise;
-	long unit_index;
+	int32_t unit_index;
 	real_vector3d velocity;
 	boolean grounded;
 	real ground_height;
 	real top_height;
 	/* the last tick it had the unit on the ground (or where it started) */
-	long ground_time;
+	int32_t ground_time;
 } distributed_host_speeds[MAXIMUM_TRACKED_PLAYERS];
 /* a client: where each of its own players' units was at its last ticks,
 and how long the host takes to have them (ticks) */
 static struct distributed_own_position
 {
-	long time;
-	long unit_index;
+	int32_t time;
+	int32_t unit_index;
 	real_point3d position;
 	/* the elevator the unit was in floor contact with (NONE: none) */
-	long elevator_index;
+	int32_t elevator_index;
 } distributed_own_positions[MAXIMUM_LOCAL_PLAYERS][OWN_POSITION_TICKS];
 static real distributed_own_round_trip;
 /* the host: the players each machine had when it last told the host that it
 had loaded (a machine new at its index has none of the old one's state) */
-static long distributed_machine_players[HALO_PORT_MAXIMUM_NETWORK_MACHINES][MAXIMUM_LOCAL_PLAYERS];
+static int32_t distributed_machine_players[HALO_PORT_MAXIMUM_NETWORK_MACHINES][MAXIMUM_LOCAL_PLAYERS];
 /* (the host) the client machines that have said their ready this game: a
 co-op revert's checkpoint boundary goes to each */
 static boolean distributed_machine_ready[HALO_PORT_MAXIMUM_NETWORK_MACHINES];
@@ -627,8 +627,8 @@ every client at once) */
 static struct
 {
 	byte flags;
-	long unit_index;
-	long vehicle_index;
+	int32_t unit_index;
+	int32_t vehicle_index;
 	short seat_index;
 } distributed_sent_units[MAXIMUM_TRACKED_PLAYERS];
 
@@ -658,22 +658,22 @@ enum
 };
 static struct distributed_unit_state distributed_host_states[MAXIMUM_TRACKED_PLAYERS];
 static struct distributed_relayed_action distributed_host_actions[MAXIMUM_TRACKED_PLAYERS];
-static long distributed_host_update_number;
+static int32_t distributed_host_update_number;
 static byte distributed_sends[HALO_PORT_MAXIMUM_NETWORK_MACHINES][MAXIMUM_TRACKED_PLAYERS];
-static long distributed_player_machines[MAXIMUM_TRACKED_PLAYERS];
+static int32_t distributed_player_machines[MAXIMUM_TRACKED_PLAYERS];
 /* the host: each player's statistics as last sent (only a change is sent,
 and once a second a few players' whatever they are, round them all) */
-static unsigned long distributed_sent_statistics[MAXIMUM_TRACKED_PLAYERS];
+static uint32_t distributed_sent_statistics[MAXIMUM_TRACKED_PLAYERS];
 static short distributed_statistics_cursor;
 /* the host: the game type's state as last sent (its checksum and its
 leading postgame state), and when */
-static unsigned long distributed_game_state_checksum;
-static long distributed_game_state_postgame;
-static long distributed_game_state_time;
+static uint32_t distributed_game_state_checksum;
+static int32_t distributed_game_state_postgame;
+static int32_t distributed_game_state_time;
 
 /* the latest tick of each kind of unreliable message had from each sender
 (a machine, or the host), NONE for none */
-static long distributed_received_times[MAXIMUM_SENDERS][NUMBER_OF_DISTRIBUTED_MESSAGES];
+static int32_t distributed_received_times[MAXIMUM_SENDERS][NUMBER_OF_DISTRIBUTED_MESSAGES];
 /* the latest tick of any message had from each sender, NONE for none: a
 datagram, which anyone can send as from another machine, is dropped when
 its tick is further from it than DISTRIBUTED_TIME_WINDOW_TICKS (one stamped
@@ -681,7 +681,7 @@ far ahead would have every newer one of the sender's taken for stale, and
 its clock for fast); a message over the sender's stream, which only it can
 send, is taken whatever its tick, and moves it
 (distributed_message_time_bounded) */
-static long distributed_sender_times[MAXIMUM_SENDERS];
+static int32_t distributed_sender_times[MAXIMUM_SENDERS];
 /* the host: each client machine's clock, measured (CLIENT_CLOCK_WINDOW_MILLISECONDS):
 its latest tick, and its tick and the host's time as the window began
 (NONE: none begun); how many windows in a row it went fast, and whether
@@ -697,9 +697,9 @@ static struct distributed_client_identity distributed_sent_identity;
 static boolean distributed_identity_sent;
 static struct distributed_client_clock
 {
-	long latest_tick;
-	long window_tick;
-	unsigned long window_time;
+	int32_t latest_tick;
+	int32_t window_tick;
+	uint32_t window_time;
 	short fast_windows;
 	boolean fast;
 	boolean ahead_on_stream;
@@ -710,13 +710,13 @@ static struct distributed_client_clock
 stream (network_distributed_handle_stream_message) */
 static boolean distributed_handling_stream_message;
 /* a client: the host's latest tick it has had a message of */
-static long distributed_host_time = NONE;
+static int32_t distributed_host_time = NONE;
 /* ... and when (system_milliseconds) it last had one, for the ping meter;
 heard is FALSE before the first of a game */
 static struct
 {
 	boolean heard;
-	unsigned long time;
+	uint32_t time;
 } distributed_host_heard;
 /* the host: each client's round trip, in ticks, and its jitter */
 static struct
@@ -735,7 +735,7 @@ static struct
 	boolean in_tick;
 	boolean valid;
 	short count;
-	long indices[HALO_PORT_MAXIMUM_NETWORK_MACHINES];
+	int32_t indices[HALO_PORT_MAXIMUM_NETWORK_MACHINES];
 } distributed_machines;
 
 /* the unreliable messages of this tick, a batch for each machine and one
@@ -747,20 +747,20 @@ static struct distributed_packer distributed_packer;
 /* for the automated tests' reports (network_test.c) */
 static struct
 {
-	long sent;
-	long received;
-	long corrections;
+	int32_t sent;
+	int32_t received;
+	int32_t corrections;
 	/* (of them, this machine's own players': the host pulling a prediction
 	back) */
-	long own_corrections;
+	int32_t own_corrections;
 } distributed_statistics;
 
 /* ---------- shared (network_distributed.h) */
 
 void network_distributed_statistics(
-	long *sent,
-	long *received,
-	long *corrections)
+	int32_t *sent,
+	int32_t *received,
+	int32_t *corrections)
 {
 	*sent = distributed_statistics.sent;
 	*received = distributed_statistics.received;
@@ -794,11 +794,11 @@ boolean distributed_point_valid(
 
 /* whether a tag index from the host really is a tag of that group */
 boolean distributed_tag_of_group(
-	long tag_index,
-	unsigned long group_tag)
+	int32_t tag_index,
+	uint32_t group_tag)
 {
 	struct tag_iterator iterator;
-	long index;
+	int32_t index;
 
 	tag_iterator_new(&iterator, group_tag);
 	while ((index = tag_iterator_next(&iterator)) != NONE)
@@ -812,7 +812,7 @@ boolean distributed_tag_of_group(
 
 /* the graph's animation, if the graph tag and index are valid */
 struct animation *distributed_graph_animation(
-	long animation_graph_index,
+	int32_t animation_graph_index,
 	short animation_index)
 {
 	struct animation_graph *graph;
@@ -827,7 +827,7 @@ struct animation *distributed_graph_animation(
 }
 
 boolean distributed_object_index_valid(
-	long object_index)
+	int32_t object_index)
 {
 	return object_index != NONE && DATUM_INDEX_TO_IDENTIFIER(object_index) != 0;
 }
@@ -898,7 +898,7 @@ word distributed_vitality_pack(
 {
 	value *= VITALITY_SCALE;
 	value = value > 65535.0f ? 65535.0f : value < 0.0f ? 0.0f : value;
-	return (word)(long)floor(value + 0.5f);
+	return (word)(int32_t)floor(value + 0.5f);
 }
 
 real distributed_vitality_unpack(
@@ -913,7 +913,7 @@ short distributed_angle_pack(
 	real turns = angle / (2.0f * _pi);
 
 	turns -= (real)floor(turns);
-	return (short)(word)((long)floor(turns * 65536.0f + 0.5f) & 0xFFFF);
+	return (short)(word)((int32_t)floor(turns * 65536.0f + 0.5f) & 0xFFFF);
 }
 
 real distributed_angle_unpack(
@@ -982,7 +982,7 @@ boolean network_distributed_mcc_session(
 /* (an MCC message in an MCC game: chester's handlers, their checks as 43's
 record says: mcc_network.c, mcc_object_names_network.c, mcc_game_speed.c) */
 static void distributed_mcc_message(
-	long machine_index,
+	int32_t machine_index,
 	struct distributed_message_header const *header,
 	void const *entries,
 	word size)
@@ -1026,8 +1026,8 @@ never does: a host's decline, a client's note (mcc_network_messages.h) */
 #if defined(HALO_MCC) && HALO_MCC
 #include "mcc_share_rules.h"
 #include "mcc_identity.h"
-boolean network_distributed_server_send_to_machine_reliably(long machine_index, void *message, word size);
-boolean network_game_server_map_share_machine(long machine_index, unsigned long *address);
+boolean network_distributed_server_send_to_machine_reliably(int32_t machine_index, void *message, word size);
+boolean network_game_server_map_share_machine(int32_t machine_index, uint32_t *address);
 boolean network_distributed_client_send_reliably(void *message, word size);
 
 /* the game's layout for these, in the lobby too (where game_connection says
@@ -1045,7 +1045,7 @@ static void distributed_mcc_share_layout(
 has it (the header's further bytes, the epoch) to the machine, or the host
 (NONE), reliably: the size sent, 0 for none */
 static int distributed_mcc_share_send(
-	long machine_index,
+	int32_t machine_index,
 	byte type,
 	byte const *body,
 	int body_size)
@@ -1054,7 +1054,7 @@ static int distributed_mcc_share_send(
 	byte message[sizeof(struct distributed_message_header) + MCC_ADMISSION_SIZE];
 	byte wide[sizeof(message) + NETWORK_RULES_HEADER_EXTRA_LIMIT];
 	int size = (int)sizeof(struct distributed_message_header) + body_size, wide_size;
-	long game_time = game_in_progress() ? game_time_get() : 0;
+	int32_t game_time = game_in_progress() ? game_time_get() : 0;
 	word header = 0;
 
 	if (body_size < 0 || body_size > MCC_ADMISSION_SIZE)
@@ -1084,7 +1084,7 @@ static int distributed_mcc_share_send(
 }
 
 boolean network_distributed_mcc_share_message(
-	long machine_index,
+	int32_t machine_index,
 	void const *message,
 	word size)
 {
@@ -1131,24 +1131,24 @@ boolean network_distributed_mcc_share_message(
 	/* (the host: declined, said once a machine; so is one it can't read) */
 	if (!mcc_share_decline(narrow + sizeof(struct distributed_message_header), (size_t)body_size, reply))
 	{
-		static long said_unread_machine = NONE;
+		static int32_t said_unread_machine = NONE;
 
 		if (said_unread_machine != machine_index)
 		{
 			said_unread_machine = machine_index;
-			error(_error_silent, "mcc: machine %ld sent an MCC package request (OpenCE's 103) this build can't read "
+			error(_error_silent, "mcc: machine %d sent an MCC package request (OpenCE's 103) this build can't read "
 				"(#%d bytes): dropped", machine_index, body_size);
 		}
 		return TRUE;
 	}
 	if (distributed_mcc_share_send(machine_index, MCC_SHARE_RESPONSE_KIND, reply, MCC_SHARE_RESPONSE_SIZE))
 	{
-		static long said_machine = NONE;
+		static int32_t said_machine = NONE;
 
 		if (said_machine != machine_index)
 		{
 			said_machine = machine_index;
-			error(_error_silent, "mcc: machine %ld asked for the MCC map package (OpenCE's 103, op %d): declined (104, "
+			error(_error_silent, "mcc: machine %d asked for the MCC map package (OpenCE's 103, op %d): declined (104, "
 				"sharing off); this build shares no MCC packages, its joiners get the Workshop", machine_index,
 				reply[0]);
 		}
@@ -1166,15 +1166,15 @@ map */
 #define ADMISSION_ANSWER_GAP 1000UL
 
 static struct mcc_admission distributed_admissions[HALO_PORT_MAXIMUM_NETWORK_MACHINES];
-static unsigned long distributed_admission_answered[HALO_PORT_MAXIMUM_NETWORK_MACHINES];
+static uint32_t distributed_admission_answered[HALO_PORT_MAXIMUM_NETWORK_MACHINES];
 
 static void distributed_admission_answer(
-	long machine_index,
+	int32_t machine_index,
 	uint32_t op,
 	byte const *body)
 {
 	byte answer[MCC_ADMISSION_SIZE];
-	unsigned long now = system_milliseconds();
+	uint32_t now = system_milliseconds();
 	int index;
 
 	if (distributed_admission_answered[machine_index] &&
@@ -1191,7 +1191,7 @@ static void distributed_admission_answer(
 }
 
 boolean network_distributed_mcc_admission_message(
-	long machine_index,
+	int32_t machine_index,
 	void const *message,
 	word size)
 {
@@ -1200,7 +1200,7 @@ boolean network_distributed_mcc_admission_message(
 	byte narrow[sizeof(struct distributed_message_header) + MCC_ADMISSION_SIZE + NETWORK_RULES_HEADER_EXTRA_LIMIT];
 	byte host[MCC_ADMISSION_IDENTITY_SIZE];
 	uint32_t epoch;
-	unsigned long address = 0, now = system_milliseconds();
+	uint32_t address = 0, now = system_milliseconds();
 	int narrow_size, answer;
 	boolean opened;
 
@@ -1227,7 +1227,7 @@ boolean network_distributed_mcc_admission_message(
 		return TRUE;
 	if (!opened && distributed_admissions[machine_index].state == MCC_ADMISSION_PENDING)
 	{
-		error(_error_silent, "mcc: machine %ld checks its files for this game's MCC map (OpenCE's admission hold, "
+		error(_error_silent, "mcc: machine %d checks its files for this game's MCC map (OpenCE's admission hold, "
 			"105): kept while it does", machine_index);
 	}
 	if (answer)
@@ -1236,9 +1236,9 @@ boolean network_distributed_mcc_admission_message(
 }
 
 boolean network_distributed_mcc_admission_holding(
-	long machine_index)
+	int32_t machine_index)
 {
-	unsigned long address = 0;
+	uint32_t address = 0;
 
 	if (machine_index < 0 || machine_index >= HALO_PORT_MAXIMUM_NETWORK_MACHINES ||
 		!network_game_server_map_share_machine(machine_index, &address))
@@ -1273,7 +1273,7 @@ boolean network_distributed_mcc_share_request(
 	return distributed_mcc_share_send(NONE, MCC_SHARE_REQUEST_KIND, request, (int)sizeof(request)) != 0;
 }
 #else
-boolean network_distributed_mcc_share_message(long machine_index, void const *message, word size)
+boolean network_distributed_mcc_share_message(int32_t machine_index, void const *message, word size)
 {
 	(void)machine_index;
 	(void)message;
@@ -1287,7 +1287,7 @@ boolean network_distributed_mcc_share_request(char const *level)
 	return FALSE;
 }
 
-boolean network_distributed_mcc_admission_message(long machine_index, void const *message, word size)
+boolean network_distributed_mcc_admission_message(int32_t machine_index, void const *message, word size)
 {
 	(void)machine_index;
 	(void)message;
@@ -1295,7 +1295,7 @@ boolean network_distributed_mcc_admission_message(long machine_index, void const
 	return FALSE;
 }
 
-boolean network_distributed_mcc_admission_holding(long machine_index)
+boolean network_distributed_mcc_admission_holding(int32_t machine_index)
 {
 	(void)machine_index;
 	return FALSE;
@@ -1379,7 +1379,7 @@ enum
 
 static void distributed_wire_write(
 	short route,
-	long machine_index,
+	int32_t machine_index,
 	void *message,
 	word size)
 {
@@ -1401,7 +1401,7 @@ epoch first) when the layout has them, else as it is. A reliable message
 of alike entries that the further bytes make too long goes as two */
 static void distributed_wire_send(
 	short route,
-	long machine_index,
+	int32_t machine_index,
 	void *message,
 	word size)
 {
@@ -1588,7 +1588,7 @@ none always last) */
 static void distributed_batches_flush(
 	void)
 {
-	short first = (short)((unsigned long)game_time_get() % MAXIMUM_SENDERS);
+	short first = (short)((uint32_t)game_time_get() % MAXIMUM_SENDERS);
 	short step;
 
 	for (step = 0; step < MAXIMUM_SENDERS; step++)
@@ -1638,7 +1638,7 @@ void distributed_send(
 	{
 	case _distributed_to_clients:
 	{
-		long machine_indices[HALO_PORT_MAXIMUM_NETWORK_MACHINES];
+		int32_t machine_indices[HALO_PORT_MAXIMUM_NETWORK_MACHINES];
 		short machine_count = distributed_client_machines(machine_indices, HALO_PORT_MAXIMUM_NETWORK_MACHINES);
 		short index;
 
@@ -1655,7 +1655,7 @@ void distributed_send(
 }
 
 void distributed_send_to_machine(
-	long machine_index,
+	int32_t machine_index,
 	void *message,
 	byte type,
 	short count,
@@ -1668,7 +1668,7 @@ void distributed_send_to_machine(
 }
 
 void distributed_send_to_machine_reliably(
-	long machine_index,
+	int32_t machine_index,
 	void *message,
 	byte type,
 	short count,
@@ -1772,12 +1772,12 @@ struct player_datum *distributed_player(
 }
 
 byte distributed_player_to_byte(
-	long player_index)
+	int32_t player_index)
 {
 	return player_index != NONE ? (byte)DATUM_INDEX_TO_ABSOLUTE_INDEX(player_index) : NO_PLAYER;
 }
 
-long distributed_player_from_byte(
+int32_t distributed_player_from_byte(
 	byte player_index)
 {
 	struct player_datum *player = player_index != NO_PLAYER ? distributed_player(player_index) : NULL;
@@ -1786,14 +1786,14 @@ long distributed_player_from_byte(
 }
 
 boolean distributed_player_is_local(
-	long player_index)
+	int32_t player_index)
 {
 	struct player_datum *player = player_index != NONE ? player_try_and_get(player_index) : NULL;
 
 	return player && player->local_player_index != NONE;
 }
 
-long distributed_living_unit(
+int32_t distributed_living_unit(
 	struct player_datum const *player)
 {
 	if (!player || player->unit_index == NONE || !object_try_and_get(player->unit_index) ||
@@ -1805,10 +1805,10 @@ long distributed_living_unit(
 }
 
 boolean distributed_machine_has_player(
-	long machine_index,
+	int32_t machine_index,
 	short player_index)
 {
-	long *player_list = machine_get_player_list(machine_index);
+	int32_t *player_list = machine_get_player_list(machine_index);
 	short local_player_index;
 
 	for (local_player_index = 0; local_player_index < MAXIMUM_LOCAL_PLAYERS; local_player_index++)
@@ -1825,9 +1825,9 @@ boolean distributed_machine_has_player(
 /* whether the machine's players are this machine's (the host's own machine
 is in the game as its clients are) */
 static boolean distributed_machine_is_local(
-	long machine_index)
+	int32_t machine_index)
 {
-	long *player_list = machine_get_player_list(machine_index);
+	int32_t *player_list = machine_get_player_list(machine_index);
 	short local_player_index;
 
 	for (local_player_index = 0; local_player_index < MAXIMUM_LOCAL_PLAYERS; local_player_index++)
@@ -1842,7 +1842,7 @@ static boolean distributed_machine_is_local(
 }
 
 short distributed_client_machines(
-	long *machine_indices,
+	int32_t *machine_indices,
 	short maximum)
 {
 	short index;
@@ -1874,9 +1874,9 @@ short distributed_client_machines(
 players are not those the index had), none of the old machine's state, and
 TRUE (it has none of the game's either); FALSE for one that asks again */
 static boolean distributed_machine_loaded(
-	long machine_index)
+	int32_t machine_index)
 {
-	long *player_list;
+	int32_t *player_list;
 	short type;
 	short player_index;
 
@@ -1905,7 +1905,7 @@ static boolean distributed_machine_loaded(
 	return TRUE;
 }
 
-long distributed_latest_host_time(
+int32_t distributed_latest_host_time(
 	void)
 {
 	return distributed_host_time;
@@ -1917,17 +1917,17 @@ real distributed_own_round_trip_ticks(
 	return distributed_own_round_trip;
 }
 
-long distributed_host_silent_milliseconds(
+int32_t distributed_host_silent_milliseconds(
 	void)
 {
 	if (!distributed_host_heard.heard)
 		return NONE;
 	/* (a difference, which the millisecond clock's wrap leaves right; at
 	most an hour) */
-	return (long)MIN(system_milliseconds() - distributed_host_heard.time, 3600000UL);
+	return (int32_t)MIN(system_milliseconds() - distributed_host_heard.time, 3600000UL);
 }
 
-long distributed_player_machine(
+int32_t distributed_player_machine(
 	short player_index)
 {
 	return player_index >= 0 && player_index < MAXIMUM_TRACKED_PLAYERS ?
@@ -1935,7 +1935,7 @@ long distributed_player_machine(
 }
 
 boolean distributed_machine_sees_player(
-	long machine_index,
+	int32_t machine_index,
 	short player_index)
 {
 	return machine_index >= 0 && machine_index < HALO_PORT_MAXIMUM_NETWORK_MACHINES &&
@@ -1943,15 +1943,15 @@ boolean distributed_machine_sees_player(
 		TEST_FLAG(distributed_sends[machine_index][player_index], _distributed_send_sees_bit);
 }
 
-long distributed_player_ping(
+int32_t distributed_player_ping(
 	short player_index)
 {
-	long machine_index;
+	int32_t machine_index;
 
 	if (player_index < 0 || player_index >= MAXIMUM_TRACKED_PLAYERS || !distributed_player(player_index))
 		return NONE;
 	if (game_connection() == _game_connection_network_client)
-		return distributed_player_pings[player_index] == UNKNOWN_PING ? NONE : (long)distributed_player_pings[player_index];
+		return distributed_player_pings[player_index] == UNKNOWN_PING ? NONE : (int32_t)distributed_player_pings[player_index];
 	if (game_connection() != _game_connection_network_server)
 		return NONE;
 	/* (the host: its own players' none, a client's its machine's) */
@@ -1963,11 +1963,11 @@ long distributed_player_ping(
 	{
 		return NONE;
 	}
-	return (long)(distributed_round_trips[machine_index].average * 1000.0f / TICKS_PER_SECOND + 0.5f);
+	return (int32_t)(distributed_round_trips[machine_index].average * 1000.0f / TICKS_PER_SECOND + 0.5f);
 }
 
 real distributed_machine_round_trip_ticks(
-	long machine_index)
+	int32_t machine_index)
 {
 	if (machine_index < 0 || machine_index >= HALO_PORT_MAXIMUM_NETWORK_MACHINES ||
 		!distributed_round_trips[machine_index].valid)
@@ -1984,7 +1984,7 @@ static void distributed_state_from_player(
 	struct distributed_unit_state *state)
 {
 	struct player_datum *player = distributed_player(player_index);
-	long unit_index = distributed_living_unit(player);
+	int32_t unit_index = distributed_living_unit(player);
 
 	csmemset(state, 0, sizeof(*state));
 	state->player_index = (byte)player_index;
@@ -2025,7 +2025,7 @@ static void distributed_state_from_player(
 		SET_FLAG(state->unit_flags, _distributed_unit_super_camouflaged_bit,
 			TEST_FLAG(unit->unit.flags, _unit_super_camouflaged_bit));
 		camouflage = camouflage > 1.0f ? 1.0f : camouflage < 0.0f ? 0.0f : camouflage;
-		state->active_camouflage = (byte)(long)floor(camouflage * 255.0f + 0.5f);
+		state->active_camouflage = (byte)(int32_t)floor(camouflage * 255.0f + 0.5f);
 		/* (the host) a client's player where the client had them: at which of
 		its ticks (with the ticks run since) */
 		if (game_connection() == _game_connection_network_server && player_index < MAXIMUM_TRACKED_PLAYERS &&
@@ -2265,7 +2265,7 @@ no faster than maximum_speed across and up and maximum_fall_speed down (0
 for any); FALSE for a state that cannot be */
 static boolean distributed_apply_state(
 	int correction_kind,
-	long unit_index,
+	int32_t unit_index,
 	struct distributed_unit_state const *state,
 	real_point3d const *position,
 	real tolerance,
@@ -2316,8 +2316,8 @@ static boolean distributed_apply_state(
 /* the elevator (a machine of an elevator's definition) a biped is in floor
 contact with, NONE for none: one it remembers after a jump or a step off
 is not (bipeds.c keeps it a moment) */
-static long distributed_floor_elevator(
-	long unit_index)
+static int32_t distributed_floor_elevator(
+	int32_t unit_index)
 {
 	struct biped_datum *biped = (struct biped_datum *)object_try_and_get_and_verify_type(unit_index,
 		_object_mask_biped);
@@ -2340,9 +2340,9 @@ static void distributed_note_own_positions(
 
 	for (local_player_index = 0; local_player_index < MAXIMUM_LOCAL_PLAYERS; local_player_index++)
 	{
-		long player_index = local_player_get_player_index(local_player_index);
+		int32_t player_index = local_player_get_player_index(local_player_index);
 		struct player_datum *player = player_index != NONE ? player_try_and_get(player_index) : NULL;
-		long unit_index = distributed_living_unit(player);
+		int32_t unit_index = distributed_living_unit(player);
 		struct distributed_own_position *own =
 			&distributed_own_positions[local_player_index][game_time_get() & (OWN_POSITION_TICKS - 1)];
 
@@ -2367,7 +2367,7 @@ keeping what it has done since (no rubber band a round trip long); without
 that tick, from where it is */
 static void distributed_correct_own_unit(
 	struct player_datum const *player,
-	long unit_index,
+	int32_t unit_index,
 	struct distributed_unit_state const *state)
 {
 	short local_player_index = player->local_player_index;
@@ -2384,8 +2384,8 @@ static void distributed_correct_own_unit(
 	if (TEST_FLAG(state->flags, _distributed_unit_predicted_bit) &&
 		local_player_index >= 0 && local_player_index < MAXIMUM_LOCAL_PLAYERS)
 	{
-		long now = game_time_get();
-		long time = now - (long)(word)((word)now - (word)state->predicted_time);
+		int32_t now = game_time_get();
+		int32_t time = now - (int32_t)(word)((word)now - (word)state->predicted_time);
 		struct distributed_own_position *own =
 			&distributed_own_positions[local_player_index][time & (OWN_POSITION_TICKS - 1)];
 
@@ -2454,7 +2454,7 @@ static void distributed_client_send_predictions(
 	data_iterator_new(&iterator, player_data);
 	while ((player = (struct player_datum *)data_iterator_next(&iterator)) != NULL)
 	{
-		long unit_index = distributed_living_unit(player);
+		int32_t unit_index = distributed_living_unit(player);
 		struct distributed_unit_state state;
 		byte entry[DISTRIBUTED_UNIT_STATE_MAXIMUM_SIZE];
 
@@ -2473,8 +2473,8 @@ static void distributed_client_send_predictions(
 /* (the host) a client's own players: the latest of each, taken at the next
 tick */
 static void distributed_handle_predictions(
-	long machine_index,
-	long time,
+	int32_t machine_index,
+	int32_t time,
 	byte const *data,
 	byte const *end,
 	short count)
@@ -2518,7 +2518,7 @@ struct distributed_on_foot_bound
 	since (distributed_on_foot_ceiling) */
 	real rise_speed;
 	real rise_base;
-	long airborne_ticks;
+	int32_t airborne_ticks;
 	/* gravity on it in the air (a Bomb game type's trait: world units a
 	tick, each tick) */
 	real gravity;
@@ -2540,7 +2540,7 @@ a jump's: a client that says it goes faster than that gains nothing by it
 any height. */
 static void distributed_on_foot_bound(
 	short player_index,
-	long unit_index,
+	int32_t unit_index,
 	struct distributed_on_foot_bound *bound)
 {
 	struct distributed_host_speed *noted = &distributed_host_speeds[player_index];
@@ -2549,7 +2549,7 @@ static void distributed_on_foot_bound(
 		_object_mask_biped);
 	struct player_datum *player = distributed_player(player_index);
 	struct game_globals *globals = scenario_get_game_globals();
-	long now = game_time_get();
+	int32_t now = game_time_get();
 	real_vector3d const *velocity = &object->object.translational_velocity;
 	real host_speed = (real)sqrt(velocity->i * velocity->i + velocity->j * velocity->j + velocity->k * velocity->k);
 	real taken_speed = (real)sqrt(noted->velocity.i * noted->velocity.i + noted->velocity.j * noted->velocity.j +
@@ -2738,7 +2738,7 @@ static boolean distributed_on_foot_move_valid(
 	struct distributed_on_foot_bound const *bound,
 	real_point3d const *from,
 	real_point3d const *to,
-	long ticks)
+	int32_t ticks)
 {
 	real dx = to->x - from->x;
 	real dy = to->y - from->y;
@@ -2758,7 +2758,7 @@ keeps a moment after the unit leaves its floor, as in a jump): one that is
 moving, or that the unit stands on at rest. A stopped elevator remembered
 alone, after a jump, is not riding it. */
 static boolean distributed_riding_elevator(
-	long unit_index)
+	int32_t unit_index)
 {
 	struct biped_datum *biped = (struct biped_datum *)object_try_and_get_and_verify_type(unit_index,
 		_object_mask_biped);
@@ -2783,12 +2783,12 @@ elevator's floor going up, to fall through it, and the client's after it
 unit up and down as it moves, and they meet where it stops. */
 static void distributed_take_prediction(
 	short player_index,
-	long unit_index,
+	int32_t unit_index,
 	struct distributed_on_foot_bound const *bound)
 {
 	struct distributed_unit_state const *state = &distributed_predictions[player_index].state;
 	struct object_datum *object = object_get(unit_index);
-	long now = game_time_get();
+	int32_t now = game_time_get();
 	real_point3d position = state->position;
 	real dx, dy, dz;
 
@@ -2809,7 +2809,7 @@ static void distributed_take_prediction(
 	}
 	if (distributed_accepted[player_index].valid)
 	{
-		long ticks = MIN(distributed_predictions[player_index].time - distributed_accepted[player_index].time,
+		int32_t ticks = MIN(distributed_predictions[player_index].time - distributed_accepted[player_index].time,
 			now - distributed_accepted[player_index].host_time + PREDICTION_JITTER_TICKS);
 
 		/* (the host's own unit moved further than a unit moves since the
@@ -2881,7 +2881,7 @@ static void distributed_apply_predictions(
 	{
 		struct distributed_unit_state const *state = &distributed_predictions[player_index].state;
 		struct distributed_on_foot_bound bound;
-		long unit_index;
+		int32_t unit_index;
 
 		if (!distributed_predictions[player_index].valid && !distributed_accepted[player_index].valid &&
 			distributed_host_speeds[player_index].unit_index == NONE)
@@ -2931,8 +2931,8 @@ static void distributed_apply_predictions(
 that has it here first: a unit is one player's, and a player left holding
 a unit given to another kept it after it was gone */
 static void distributed_unit_release_others(
-	long player_index,
-	long unit_index)
+	int32_t player_index,
+	int32_t unit_index)
 {
 	struct data_iterator iterator;
 	struct player_datum *other;
@@ -2949,8 +2949,8 @@ static void distributed_handle_unit_state(
 	struct distributed_unit_state const *state)
 {
 	struct player_datum *player = distributed_player(state->player_index);
-	long player_index;
-	long unit_index;
+	int32_t player_index;
+	int32_t unit_index;
 	boolean alive = TEST_FLAG(state->flags, _distributed_unit_alive_bit);
 	boolean local;
 
@@ -2978,7 +2978,7 @@ static void distributed_handle_unit_state(
 		to come before the unit dies without one, as it falls. */
 		if (unit_index != NONE && state->player_index < MAXIMUM_TRACKED_PLAYERS)
 		{
-			long *dead_since = &distributed_deaths[state->player_index].dead_since;
+			int32_t *dead_since = &distributed_deaths[state->player_index].dead_since;
 
 			if (*dead_since == NONE)
 				*dead_since = game_time_get();
@@ -3019,7 +3019,7 @@ static void distributed_handle_unit_state(
 	if (state->player_index < MAXIMUM_TRACKED_PLAYERS)
 	{
 		struct unit_datum *unit = unit_get(unit_index);
-		long vehicle_index = unit->object.parent_object_index != NONE && unit->unit.parent_seat_index != NONE ?
+		int32_t vehicle_index = unit->object.parent_object_index != NONE && unit->unit.parent_seat_index != NONE ?
 			unit->object.parent_object_index : NONE;
 		boolean same = vehicle_index == state->vehicle_index &&
 			(vehicle_index == NONE || unit->unit.parent_seat_index == state->seat_index);
@@ -3123,7 +3123,7 @@ static void distributed_client_send_inputs(
 
 	for (local_player_index = 0; local_player_index < MAXIMUM_LOCAL_PLAYERS; local_player_index++)
 	{
-		long player_index = local_player_get_player_index(local_player_index);
+		int32_t player_index = local_player_get_player_index(local_player_index);
 		struct distributed_player_input *input = &message.inputs[count];
 
 		if (player_index == NONE)
@@ -3164,12 +3164,12 @@ static struct
 {
 	boolean valid;
 	struct conduct_input input;
-	unsigned long time;
+	uint32_t time;
 } distributed_input_activity[MAXIMUM_TRACKED_PLAYERS];
 
 /* (the host) when a client's player's input last was input (conduct_rules.h),
 system_milliseconds; 0 if it sent none this game */
-unsigned long network_distributed_player_input_time(
+uint32_t network_distributed_player_input_time(
 	short player_index)
 {
 	if (player_index < 0 || player_index >= MAXIMUM_TRACKED_PLAYERS || !distributed_input_activity[player_index].valid)
@@ -3229,11 +3229,11 @@ static void distributed_note_input_actions(
 /* (the host) a client's players' input, and from it (once a message) how
 long a message takes that client and back */
 static void distributed_handle_inputs(
-	long machine_index,
+	int32_t machine_index,
 	struct distributed_player_input const *inputs,
 	short count)
 {
-	long host_time = NONE;
+	int32_t host_time = NONE;
 	short index;
 
 	for (index = 0; index < count; index++)
@@ -3270,7 +3270,7 @@ static void distributed_handle_inputs(
 	}
 	if (host_time != NONE && machine_index >= 0 && machine_index < HALO_PORT_MAXIMUM_NETWORK_MACHINES)
 	{
-		long sample = game_time_get() - host_time;
+		int32_t sample = game_time_get() - host_time;
 
 		/* (a longer one as the longest taken) */
 		if (sample >= 0)
@@ -3297,7 +3297,7 @@ static void distributed_handle_inputs(
 
 /* the cluster the object (or what it rides) is in, NONE for none */
 static short distributed_object_cluster(
-	long object_index)
+	int32_t object_index)
 {
 	struct object_datum *object = object_get(object_index);
 
@@ -3343,9 +3343,9 @@ static boolean distributed_relayed_action_from(
 	}
 	relayed->yaw = distributed_angle_pack(action->desired_facing.yaw);
 	relayed->pitch = distributed_angle_pack(action->desired_facing.pitch);
-	relayed->throttle_i = (signed char)(long)floor(throttle_i * 127.0f + 0.5f);
-	relayed->throttle_j = (signed char)(long)floor(throttle_j * 127.0f + 0.5f);
-	relayed->primary_trigger = (byte)(long)floor(trigger * 255.0f + 0.5f);
+	relayed->throttle_i = (signed char)(int32_t)floor(throttle_i * 127.0f + 0.5f);
+	relayed->throttle_j = (signed char)(int32_t)floor(throttle_j * 127.0f + 0.5f);
+	relayed->primary_trigger = (byte)(int32_t)floor(trigger * 255.0f + 0.5f);
 	return changed;
 }
 
@@ -3446,11 +3446,11 @@ static void distributed_host_plan_players(
 	static real_point3d origins[MAXIMUM_TRACKED_PLAYERS];
 	static short clusters[MAXIMUM_TRACKED_PLAYERS];
 	static boolean placed[MAXIMUM_TRACKED_PLAYERS];
-	long machine_indices[HALO_PORT_MAXIMUM_NETWORK_MACHINES];
+	int32_t machine_indices[HALO_PORT_MAXIMUM_NETWORK_MACHINES];
 	short machine_count = distributed_client_machines(machine_indices, HALO_PORT_MAXIMUM_NETWORK_MACHINES);
 	struct structure_bsp *structure_bsp = global_structure_bsp_get();
 	short cluster_count = structure_bsp ? (short)structure_bsp->clusters.count : 0;
-	long now = game_time_get();
+	int32_t now = game_time_get();
 	struct player_action const *recent[DISTRIBUTED_INPUT_HISTORY];
 	short recent_counts[DISTRIBUTED_INPUT_HISTORY];
 	short player_index;
@@ -3469,7 +3469,7 @@ static void distributed_host_plan_players(
 		distributed_player_machines[player_index] = NONE;
 	for (machine_number = 0; machine_number < machine_count; machine_number++)
 	{
-		long *player_list = machine_get_player_list(machine_indices[machine_number]);
+		int32_t *player_list = machine_get_player_list(machine_indices[machine_number]);
 		short local_player_index;
 
 		for (local_player_index = 0; local_player_index < MAXIMUM_LOCAL_PLAYERS; local_player_index++)
@@ -3485,7 +3485,7 @@ static void distributed_host_plan_players(
 	{
 		struct player_datum *player = distributed_player(player_index);
 		struct distributed_unit_state *state = &distributed_host_states[player_index];
-		long unit_index;
+		int32_t unit_index;
 
 		present[player_index] = player != NULL;
 		placed[player_index] = FALSE;
@@ -3520,10 +3520,10 @@ static void distributed_host_plan_players(
 	}
 	for (machine_number = 0; machine_number < machine_count; machine_number++)
 	{
-		long machine_index = machine_indices[machine_number];
-		long *player_list = machine_get_player_list(machine_index);
+		int32_t machine_index = machine_indices[machine_number];
+		int32_t *player_list = machine_get_player_list(machine_index);
 		real_point3d viewers[MAXIMUM_LOCAL_PLAYERS];
-		unsigned long *viewer_pvs[MAXIMUM_LOCAL_PLAYERS];
+		uint32_t *viewer_pvs[MAXIMUM_LOCAL_PLAYERS];
 		real_vector3d viewer_aims[MAXIMUM_LOCAL_PLAYERS];
 		boolean viewer_scoped[MAXIMUM_LOCAL_PLAYERS];
 		short viewer_count = 0;
@@ -3656,13 +3656,13 @@ input before the units, as the host's tick had them */
 static void distributed_host_send_players(
 	void)
 {
-	long machine_indices[HALO_PORT_MAXIMUM_NETWORK_MACHINES];
+	int32_t machine_indices[HALO_PORT_MAXIMUM_NETWORK_MACHINES];
 	short machine_count = distributed_client_machines(machine_indices, HALO_PORT_MAXIMUM_NETWORK_MACHINES);
 	short machine_number;
 
 	for (machine_number = 0; machine_number < machine_count; machine_number++)
 	{
-		long machine_index = machine_indices[machine_number];
+		int32_t machine_index = machine_indices[machine_number];
 		short player_index;
 
 		distributed_packer_begin(&distributed_packer, (short)machine_index, _distributed_message_relayed_actions,
@@ -3701,7 +3701,7 @@ static void distributed_handle_actions(
 	byte const *end,
 	short count)
 {
-	long update_number;
+	int32_t update_number;
 	short index;
 
 	if (!distributed_take(&data, end, &update_number, sizeof(update_number)))
@@ -3737,9 +3737,9 @@ whom): the host notes who killed them for its clients; on a client, whose
 copy of the death knows nothing of the killer, the host's killer, as this
 machine has them */
 void network_distributed_player_killed(
-	long *killing_player_index,
-	long *killing_object_index,
-	long dead_player_index,
+	int32_t *killing_player_index,
+	int32_t *killing_object_index,
+	int32_t dead_player_index,
 	boolean *friendly_fire)
 {
 	short dead_absolute_index = (short)DATUM_INDEX_TO_ABSOLUTE_INDEX(dead_player_index);
@@ -3793,7 +3793,7 @@ void network_distributed_player_killed(
 /* (a client) whether the host's word on a player's death is that it counts
 nothing (network_distributed_player_killed) */
 boolean network_distributed_death_silent(
-	long dead_player_index)
+	int32_t dead_player_index)
 {
 	short dead_absolute_index = (short)DATUM_INDEX_TO_ABSOLUTE_INDEX(dead_player_index);
 	struct distributed_death const *death;
@@ -3846,9 +3846,9 @@ boolean distributed_get_death(
 /* (the host) a player on another machine picked something up (players.c),
 for that machine to show */
 void network_distributed_player_picked_up(
-	long player_index,
+	int32_t player_index,
 	short kind,
-	long definition_index,
+	int32_t definition_index,
 	short count)
 {
 	struct distributed_pickup *pickup;
@@ -3879,7 +3879,7 @@ static void distributed_send_pickups(
 
 	for (index = 0; index < distributed_pickup_count; index++)
 	{
-		long machine_index = distributed_player_machine(distributed_pickups[index].player_index);
+		int32_t machine_index = distributed_player_machine(distributed_pickups[index].player_index);
 		short other;
 		short count = 0;
 
@@ -3905,13 +3905,13 @@ static void distributed_send_pickups(
 /* ---------- statistics */
 
 /* the bytes' checksum (FNV-1a) */
-static unsigned long distributed_checksum(
+static uint32_t distributed_checksum(
 	void const *data,
-	long size)
+	int32_t size)
 {
 	byte const *bytes = (byte const *)data;
-	unsigned long checksum = 2166136261UL;
-	long index;
+	uint32_t checksum = 2166136261UL;
+	int32_t index;
 
 	for (index = 0; index < size; index++)
 		checksum = (checksum ^ bytes[index]) * 16777619UL;
@@ -3930,7 +3930,7 @@ static void distributed_send_pings(
 
 	for (player_index = 0; player_index < MAXIMUM_TRACKED_PLAYERS; player_index++)
 	{
-		long ping = distributed_player_ping(player_index);
+		int32_t ping = distributed_player_ping(player_index);
 
 		if (!distributed_player(player_index))
 			continue;
@@ -3978,7 +3978,7 @@ in before it does; a host of a version before the policy cannot speak, so its
 games allow what the player's own setting does. */
 static boolean distributed_aim_assist_blocked_by_host = TRUE;
 /* the host: the value last sent (NONE: none this game) */
-static long distributed_aim_assist_sent = NONE;
+static int32_t distributed_aim_assist_sent = NONE;
 
 static boolean distributed_aim_assist_setting(
 	void)
@@ -4045,7 +4045,7 @@ static byte distributed_vote_machines_told[(HALO_PORT_MAXIMUM_NETWORK_MACHINES +
 game is logged (its kind, nothing of what it says) and the machine's player
 told, over OpenCE's chat, that this host has no votes */
 static void distributed_vote_dropped(
-	long machine_index,
+	int32_t machine_index,
 	byte type)
 {
 	if (machine_index < 0 || machine_index >= HALO_PORT_MAXIMUM_NETWORK_MACHINES ||
@@ -4054,7 +4054,7 @@ static void distributed_vote_dropped(
 		return;
 	}
 	distributed_vote_machines_told[machine_index >> 3] |= (byte)(1 << (machine_index & 7));
-	error(_error_log, "network: machine %ld sent an OpenCE vote (kind %d), dropped: this host has no votes",
+	error(_error_log, "network: machine %d sent an OpenCE vote (kind %d), dropped: this host has no votes",
 		machine_index, (int)type);
 #ifdef HALO_PORT_CHAT
 	chat_host_notice_to_machine((short)machine_index, "Voting isn't supported on this server; ask a moderator.");
@@ -4077,7 +4077,7 @@ is one such a machine sends that a machine without it drops; another is said
 in the log, once a game, as the sign of a newer host's change this build and
 its table do not know. */
 static void distributed_unknown_kind(
-	long machine_index,
+	int32_t machine_index,
 	byte type)
 {
 	struct network_rules_layout layout;
@@ -4126,7 +4126,7 @@ static void distributed_unknown_kind(
 
 /* (the host) the setting to one client machine, or to every client (NONE) */
 static void distributed_send_aim_assist(
-	long machine_index)
+	int32_t machine_index)
 {
 	union
 	{
@@ -4150,9 +4150,9 @@ static void distributed_send_aim_assist(
 /* (the host) a client has loaded: it is told the policy. If the setting is not what the
 clients were last told, they all are, once (and the next tick need not). */
 static void distributed_tell_aim_assist(
-	long machine_index)
+	int32_t machine_index)
 {
-	long wanted = distributed_aim_assist_setting() ? 1 : 0;
+	int32_t wanted = distributed_aim_assist_setting() ? 1 : 0;
 
 	if (wanted != distributed_aim_assist_sent)
 	{
@@ -4185,13 +4185,13 @@ typedef char distributed_shield_effects_message_size_assert[
 #define SHIELD_EFFECTS_PLAYERS 6
 
 /* the host: the value last sent to every client (NONE: none this game) */
-static long distributed_shield_effects_sent = NONE;
+static int32_t distributed_shield_effects_sent = NONE;
 
 /* (the host) its shield effects: this build draws no glow, light show or
 overshield of its own, so stock (0), or from version 38 "players" (6), which
 leaves each machine its own player's look, as offline. None before 36, whose
 machines do not know the message. */
-static long distributed_shield_effects_setting(
+static int32_t distributed_shield_effects_setting(
 	void)
 {
 	if (!network_rules_of_version(NETWORK_RULES_SHIELD_EFFECTS_VERSION))
@@ -4203,8 +4203,8 @@ static long distributed_shield_effects_setting(
 /* (the host) the shield effects to one client machine, or to every client
 (NONE), as the aim assist policy is sent */
 static void distributed_send_shield_effects(
-	long machine_index,
-	long effects)
+	int32_t machine_index,
+	int32_t effects)
 {
 	union
 	{
@@ -4229,9 +4229,9 @@ static void distributed_send_shield_effects(
 not what the clients were last told this game (the first tick of a game, or
 a legacy table's newer number), they all are, once. */
 static void distributed_tell_shield_effects(
-	long machine_index)
+	int32_t machine_index)
 {
-	long wanted = distributed_shield_effects_setting();
+	int32_t wanted = distributed_shield_effects_setting();
 
 	if (wanted == NONE)
 		return;
@@ -4311,7 +4311,7 @@ static void distributed_send_statistics(
 	{
 		short player_index = (short)((first + step) % MAXIMUM_TRACKED_PLAYERS);
 		struct player_datum *player = distributed_player(player_index);
-		unsigned long checksum;
+		uint32_t checksum;
 
 		if (!player)
 			continue;
@@ -4347,7 +4347,7 @@ static void distributed_send_statistics(
 /* every player's statistics, to a machine that has loaded (the others', and
 what was last sent them, as they are) */
 static void distributed_send_all_statistics(
-	long machine_index)
+	int32_t machine_index)
 {
 	struct distributed_statistics_message message;
 	short limit = MIN(MAXIMUM_STATISTICS_PER_MESSAGE, RELIABLE_ENTRIES(struct distributed_player_statistics));
@@ -4384,15 +4384,15 @@ static void distributed_send_all_statistics(
 that has loaded, or (NONE) to every client when it changed (at most every
 other look, unless the game ended) */
 static void distributed_send_game_state(
-	long machine_index)
+	int32_t machine_index)
 {
 	struct
 	{
 		struct distributed_message_header header;
 		byte data[MAXIMUM_GAME_STATE_SIZE];
 	} message;
-	long size = game_engine_write_network_state(message.data, sizeof(message.data));
-	unsigned long checksum;
+	int32_t size = game_engine_write_network_state(message.data, sizeof(message.data));
+	uint32_t checksum;
 
 	if (size <= 0)
 		return;
@@ -4406,13 +4406,13 @@ static void distributed_send_game_state(
 	if (distributed_game_state_time != NONE &&
 		(checksum == distributed_game_state_checksum ||
 			(game_time_get() - distributed_game_state_time < GAME_STATE_MINIMUM_TICKS &&
-				(size < (long)sizeof(long) ||
-					csmemcmp(message.data, &distributed_game_state_postgame, sizeof(long)) == 0))))
+				(size < (int32_t)sizeof(int32_t) ||
+					csmemcmp(message.data, &distributed_game_state_postgame, sizeof(int32_t)) == 0))))
 	{
 		return;
 	}
-	if (size >= (long)sizeof(long))
-		csmemcpy(&distributed_game_state_postgame, message.data, sizeof(long));
+	if (size >= (int32_t)sizeof(int32_t))
+		csmemcpy(&distributed_game_state_postgame, message.data, sizeof(int32_t));
 	distributed_game_state_checksum = checksum;
 	distributed_game_state_time = game_time_get();
 	distributed_send(&message, _distributed_message_game_state, 0, (word)(sizeof(message.header) + size),
@@ -4541,9 +4541,9 @@ rubber band), and the messages sent and received */
 static void distributed_log_health(
 	void)
 {
-	static long last_tick = -1;
-	static long last_corrections = 0;
-	static long last_own_corrections = 0;
+	static int32_t last_tick = -1;
+	static int32_t last_corrections = 0;
+	static int32_t last_own_corrections = 0;
 	short player_index;
 	char line[1024];
 	int length = 0;
@@ -4554,8 +4554,8 @@ static void distributed_log_health(
 		return;
 	last_tick = game_time_get();
 	length = snprintf(line, sizeof(line),
-		"net health: %s tick %ld corrections +%ld (own +%ld) sent %ld received %ld |",
-		game_connection() == _game_connection_network_server ? "host" : "client", (long)game_time_get(),
+		"net health: %s tick %d corrections +%d (own +%d) sent %d received %d |",
+		game_connection() == _game_connection_network_server ? "host" : "client", (int32_t)game_time_get(),
 		distributed_statistics.corrections - last_corrections,
 		distributed_statistics.own_corrections - last_own_corrections, distributed_statistics.sent,
 		distributed_statistics.received);
@@ -4564,19 +4564,19 @@ static void distributed_log_health(
 	for (player_index = 0; player_index < MAXIMUM_TRACKED_PLAYERS && length > 0 && length < (int)sizeof(line) - 64;
 		player_index++)
 	{
-		long machine_index;
-		long ping;
+		int32_t machine_index;
+		int32_t ping;
 
 		if (!distributed_player(player_index))
 			continue;
 		ping = distributed_player_ping(player_index);
 		machine_index = distributed_player_machines[player_index];
-		length += snprintf(line + length, sizeof(line) - (size_t)length, " player %d ping %ld", (int)player_index, ping);
+		length += snprintf(line + length, sizeof(line) - (size_t)length, " player %d ping %d", (int)player_index, ping);
 		if (game_connection() == _game_connection_network_server && machine_index >= 0 &&
 			machine_index < HALO_PORT_MAXIMUM_NETWORK_MACHINES && distributed_round_trips[machine_index].valid)
 		{
-			length += snprintf(line + length, sizeof(line) - (size_t)length, " jitter %ld",
-				(long)(distributed_round_trips[machine_index].deviation * 1000.0f / TICKS_PER_SECOND + 0.5f));
+			length += snprintf(line + length, sizeof(line) - (size_t)length, " jitter %d",
+				(int32_t)(distributed_round_trips[machine_index].deviation * 1000.0f / TICKS_PER_SECOND + 0.5f));
 		}
 	}
 	error(_error_log, "%s", line);
@@ -4659,12 +4659,12 @@ void network_distributed_tick(
 to be taken (distributed_sender_times); from_stream: it came over the
 sender's stream (or a client's connection to the host), not in a datagram */
 static boolean distributed_message_time_bounded(
-	long machine_index,
-	long game_time,
+	int32_t machine_index,
+	int32_t game_time,
 	boolean from_stream)
 {
 	short sender = machine_index == NONE ? HOST_SENDER : (short)machine_index;
-	long *latest;
+	int32_t *latest;
 	short type;
 	int taken;
 	int32_t latest_tick;
@@ -4676,13 +4676,13 @@ static boolean distributed_message_time_bounded(
 	taken = network_rules_stamp_window(&latest_tick, (int32_t)game_time, from_stream, DISTRIBUTED_TIME_WINDOW_TICKS);
 	if (taken == 0)
 	{
-		static unsigned long last_logged_time;
+		static uint32_t last_logged_time;
 		static boolean logged;
-		unsigned long now = system_milliseconds();
+		uint32_t now = system_milliseconds();
 
 		if (!logged || now - last_logged_time >= 1000)
 		{
-			error(_error_silent, "distributed message stamped %ld ticks from its sender's latest in a datagram; dropped",
+			error(_error_silent, "distributed message stamped %d ticks from its sender's latest in a datagram; dropped",
 				game_time - *latest);
 			last_logged_time = now;
 			logged = TRUE;
@@ -4703,11 +4703,11 @@ static boolean distributed_message_time_bounded(
 /* whether an unreliable message of the kind is older than one had already
 (then it is dropped: the newer has overtaken it) */
 static boolean distributed_message_stale(
-	long machine_index,
+	int32_t machine_index,
 	struct distributed_message_header const *header)
 {
 	short sender = machine_index == NONE ? HOST_SENDER : (short)machine_index;
-	long *latest;
+	int32_t *latest;
 
 	switch (header->type)
 	{
@@ -4758,7 +4758,7 @@ static void distributed_send_notice(
 		struct distributed_message_header header;
 		char text[MAXIMUM_NOTICE_LENGTH];
 	} message;
-	long length = csstrlen(text);
+	int32_t length = csstrlen(text);
 
 	if (length > MAXIMUM_NOTICE_LENGTH - 1)
 		length = MAXIMUM_NOTICE_LENGTH - 1;
@@ -4771,7 +4771,7 @@ static void distributed_send_notice(
 }
 
 void distributed_send_notice_to_machine(
-	long machine_index,
+	int32_t machine_index,
 	char const *text)
 {
 	struct
@@ -4779,7 +4779,7 @@ void distributed_send_notice_to_machine(
 		struct distributed_message_header header;
 		char text[MAXIMUM_NOTICE_LENGTH];
 	} message;
-	long length = csstrlen(text);
+	int32_t length = csstrlen(text);
 
 	if (length > MAXIMUM_NOTICE_LENGTH - 1)
 		length = MAXIMUM_NOTICE_LENGTH - 1;
@@ -4792,13 +4792,13 @@ void distributed_send_notice_to_machine(
 /* (the host) the names of a client machine's players, in ASCII, for a
 notice ("?" for what is not ASCII) */
 static void distributed_machine_player_names(
-	long machine_index,
+	int32_t machine_index,
 	char *names,
-	long size)
+	int32_t size)
 {
 	struct data_iterator iterator;
 	struct player_datum *player;
-	long length = 0;
+	int32_t length = 0;
 
 	names[0] = 0;
 	data_iterator_new(&iterator, player_data);
@@ -4818,7 +4818,7 @@ static void distributed_machine_player_names(
 		names[length] = 0;
 	}
 	if (!length)
-		snprintf(names, size, "machine #%ld", machine_index);
+		snprintf(names, size, "machine #%d", machine_index);
 }
 
 /* (a client) its Discord user, as its Discord told it (none without one:
@@ -4854,16 +4854,16 @@ void distributed_client_send_identity(
 has it: an internet play peer's stand-in (100.64.0.0/10, p2p.c) its real
 one, the address the peer's tunnel is heard from, when that is known; any
 other as it is */
-static unsigned long distributed_real_address(
-	unsigned long address)
+static uint32_t distributed_real_address(
+	uint32_t address)
 {
 	/* (network byte order for p2p.c: its first number the lowest byte) */
 	if ((address & 0xFFC00000) == 0x64400000)
 	{
 		/* (32 bits, also where a long has 64) */
-		unsigned long network = ((address >> 24) & 0xFF) | ((address >> 8) & 0xFF00) | ((address << 8) & 0xFF0000) |
+		uint32_t network = ((address >> 24) & 0xFF) | ((address >> 8) & 0xFF00) | ((address << 8) & 0xFF0000) |
 			((address << 24) & 0xFF000000UL);
-		unsigned long real = p2p_peer_endpoint_address(network) & 0xFFFFFFFFUL;
+		uint32_t real = p2p_peer_endpoint_address(network) & 0xFFFFFFFFUL;
 
 		if (real)
 			return (real >> 24) | ((real >> 8) & 0xFF00) | ((real << 8) & 0xFF0000) | ((real << 24) & 0xFF000000UL);
@@ -4876,14 +4876,14 @@ internet play peer's stand-in (distributed_real_address). Whole, for the
 host's own CHEATERS_FILE and BANS_FILE, which match on it: never for the log
 (log_address.h) */
 static void distributed_address_text(
-	unsigned long address,
+	uint32_t address,
 	char *text,
-	long size)
+	int32_t size)
 {
 	if (address)
 	{
 		address = distributed_real_address(address);
-		snprintf(text, size, "%lu.%lu.%lu.%lu", (address >> 24) & 255, (address >> 16) & 255, (address >> 8) & 255,
+		snprintf(text, size, "%u.%u.%u.%u", (address >> 24) & 255, (address >> 16) & 255, (address >> 8) & 255,
 			address & 255);
 	}
 	else
@@ -4896,20 +4896,20 @@ static void distributed_address_text(
 dedicated server's setting's once it is set (network_distributed_set_
 address_limit), else network.max_machines_per_address; 0 for no limit */
 static boolean distributed_address_limit_set;
-static long distributed_address_limit;
+static int32_t distributed_address_limit;
 
 void network_distributed_set_address_limit(
-	long maximum)
+	int32_t maximum)
 {
 	distributed_address_limit_set = TRUE;
 	distributed_address_limit = maximum < 0 ? 0 : maximum > NETWORK_RULES_ADDRESS_LIMIT_MAXIMUM ?
 		NETWORK_RULES_ADDRESS_LIMIT_MAXIMUM : maximum;
 }
 
-long network_distributed_address_limit(
+int32_t network_distributed_address_limit(
 	void)
 {
-	long maximum;
+	int32_t maximum;
 
 	if (distributed_address_limit_set)
 		return distributed_address_limit;
@@ -4925,12 +4925,12 @@ each counted by its real address (distributed_real_address), so the
 machines behind one public address are counted together, and a local
 network's left alone (network_rules_address_is_local) */
 boolean network_distributed_address_full(
-	unsigned long address,
-	unsigned long const *others,
+	uint32_t address,
+	uint32_t const *others,
 	short count)
 {
 	uint32_t real_others[HALO_PORT_MAXIMUM_NETWORK_MACHINES];
-	long maximum = network_distributed_address_limit();
+	int32_t maximum = network_distributed_address_limit();
 	short index;
 
 	if (maximum <= 0 || !address)
@@ -4945,9 +4945,9 @@ boolean network_distributed_address_full(
 
 /* (the host) a client machine's address as text (distributed_address_text) */
 static void distributed_machine_address_text(
-	long machine_index,
+	int32_t machine_index,
 	char *text,
-	long size)
+	int32_t size)
 {
 	distributed_address_text(network_game_server_machine_address(machine_index), text, size);
 }
@@ -4956,10 +4956,10 @@ static void distributed_machine_address_text(
 than the size: no line of theirs breaks or runs on */
 static void distributed_printable(
 	char *destination,
-	long size,
+	int32_t size,
 	char const *source)
 {
-	long length = 0;
+	int32_t length = 0;
 
 	for (; source && *source && length < size - 1; source++)
 		destination[length++] = *source >= 32 && *source < 127 ? *source : '?';
@@ -4976,10 +4976,10 @@ ever */
 static void distributed_write_player_record(
 	char const *file_name,
 	char const *address,
-	long machine_index,
+	int32_t machine_index,
 	char const *names,
 	char const *reason,
-	unsigned long until)
+	uint32_t until)
 {
 	char discord_id[DISCORD_ID_SIZE] = "";
 	char discord_name[DISCORD_NAME_SIZE] = "";
@@ -5019,7 +5019,7 @@ static void distributed_write_player_record(
 		discord_id[0] ? discord_id : "none", discord_id[0] ? " (self-reported)" : "",
 		kept_names, kept_reason);
 	if (until)
-		fprintf(file, "\tuntil=%lu", until);
+		fprintf(file, "\tuntil=%u", until);
 #ifdef HALO_GAME_BROWSER
 	/* (a machine whose players proved who they are over Delta Peer, bound
 	to this host: their accounts and device, so the ban follows the account
@@ -5039,7 +5039,7 @@ static void distributed_write_player_record(
 /* (the host) a player dropped for cheating: in CHEATERS_FILE, and banned
 (BANS_FILE) */
 static void distributed_log_cheater(
-	long machine_index,
+	int32_t machine_index,
 	char const *names,
 	char const *reason)
 {
@@ -5056,11 +5056,11 @@ static boolean distributed_ban_field(
 	char const *line,
 	char const *name,
 	char *text,
-	long size)
+	int32_t size)
 {
 	char const *field = line;
-	long name_length = (long)strlen(name);
-	long length = 0;
+	int32_t name_length = (int32_t)strlen(name);
+	int32_t length = 0;
 
 	if (size > 0)
 		text[0] = 0;
@@ -5087,7 +5087,7 @@ static boolean distributed_ban_field(
 
 /* when a line of BANS_FILE's ban ends (its "until=", seconds since 1970); 0
 if it is for ever */
-static unsigned long distributed_ban_until(
+static uint32_t distributed_ban_until(
 	char const *line)
 {
 	char text[24];
@@ -5120,7 +5120,7 @@ boolean network_distributed_name_banned(
 	unsigned int const *name,
 	int count,
 	char *rule,
-	long rule_size)
+	int32_t rule_size)
 {
 	char line[512];
 	char text[96];
@@ -5136,14 +5136,14 @@ boolean network_distributed_name_banned(
 		return FALSE;
 	while (!banned && fgets(line, sizeof(line), file))
 	{
-		unsigned long until;
+		uint32_t until;
 		char const *start;
 		char const *end;
 
 		if (line[0] == '#' || !distributed_ban_field(line, "name=", text, sizeof(text)))
 			continue;
 		until = distributed_ban_until(line);
-		if (until && (unsigned long)time(NULL) >= until)
+		if (until && (uint32_t)time(NULL) >= until)
 			continue;
 		/* (the rule's own text, as it is in the file: UTF-8 kept for its
 		key, unlike distributed_ban_field's printable copy) */
@@ -5201,14 +5201,14 @@ static struct
 /* (the host: network_server_manager.c) a machine joined the game, or came
 back to its lobby from the carnage report: its budget full again */
 void network_distributed_machine_gone(
-	long machine_index)
+	int32_t machine_index)
 {
 	if (machine_index >= 0 && machine_index < HALO_PORT_MAXIMUM_NETWORK_MACHINES)
 		distributed_machine_ready[machine_index] = FALSE;
 }
 
 void network_distributed_lobby_budget_reset(
-	long machine_index)
+	int32_t machine_index)
 {
 	if (machine_index < 0 || machine_index >= HALO_PORT_MAXIMUM_NETWORK_MACHINES)
 		return;
@@ -5222,12 +5222,12 @@ address). The one place a refused message of a machine's is counted: a
 count of each player's refusals, as evidence for the host, is fed from
 here (not yet) */
 static void distributed_lobby_message_refused(
-	long machine_index)
+	int32_t machine_index)
 {
 	if (!distributed_lobby_budgets[machine_index].logged)
 	{
 		distributed_lobby_budgets[machine_index].logged = TRUE;
-		error(_error_silent, "machine #%ld sends lobby messages faster than %d a second: the ones past that dropped",
+		error(_error_silent, "machine #%d sends lobby messages faster than %d a second: the ones past that dropped",
 			machine_index, NETWORK_RULES_LOBBY_PER_SECOND);
 	}
 }
@@ -5236,7 +5236,7 @@ static void distributed_lobby_message_refused(
 lobby message (its settings, a player's settings, a player added or
 removed) is in its budget: FALSE to drop it */
 boolean network_distributed_lobby_message_allowed(
-	long machine_index)
+	int32_t machine_index)
 {
 	if (machine_index < 0 || machine_index >= HALO_PORT_MAXIMUM_NETWORK_MACHINES)
 		return TRUE;
@@ -5254,7 +5254,7 @@ boolean network_distributed_lobby_message_allowed(
 address one of BANS_FILE's (each line's "ip=", which a host may add or
 take out by hand), and the ban not over (its "until=") */
 boolean network_distributed_banned(
-	unsigned long address,
+	uint32_t address,
 	char const *hardware_id)
 {
 	char text[32];
@@ -5273,14 +5273,14 @@ boolean network_distributed_banned(
 		return FALSE;
 	while (!banned && fgets(line, sizeof(line), file))
 	{
-		unsigned long until = distributed_ban_until(line);
+		uint32_t until = distributed_ban_until(line);
 		char const *ip = strstr(line, "ip=");
 		char const *hwid = strstr(line, "hwid=");
 		size_t length = csstrlen(text);
 		size_t hardware_id_length = csstrlen(kept_hardware_id);
 
 		/* (not a comment, nor a ban for a while that is over) */
-		if (!distributed_ban_line(line) || (until && (unsigned long)time(NULL) >= until))
+		if (!distributed_ban_line(line) || (until && (uint32_t)time(NULL) >= until))
 			continue;
 
 		/* (the whole address: 1.2.3.4 is not 1.2.3.45) */
@@ -5328,7 +5328,7 @@ proved who they are) whether one of its verified accounts, or its device,
 is banned in BANS_FILE (a line's "account=" or "device=", the ban not
 over) */
 boolean network_distributed_identity_banned(
-	long machine_index)
+	int32_t machine_index)
 {
 	char identity[256], accounts[160], device[40], line[768], field[160];
 	FILE *file;
@@ -5343,10 +5343,10 @@ boolean network_distributed_identity_banned(
 		return FALSE;
 	while (!banned && fgets(line, sizeof(line), file))
 	{
-		unsigned long until = distributed_ban_until(line);
+		uint32_t until = distributed_ban_until(line);
 		char const *cursor;
 
-		if (!distributed_ban_line(line) || (until && (unsigned long)time(NULL) >= until))
+		if (!distributed_ban_line(line) || (until && (uint32_t)time(NULL) >= until))
 			continue;
 		if (device[0] && distributed_ban_field(line, "device=", field, sizeof(field)) && !strcmp(field, device))
 			banned = TRUE;
@@ -5382,7 +5382,7 @@ boolean network_distributed_ban_account(
 	char const *account,
 	char const *handle,
 	char const *reason,
-	unsigned long until)
+	uint32_t until)
 {
 	char kept_handle[64];
 	char kept_reason[96];
@@ -5390,7 +5390,7 @@ boolean network_distributed_ban_account(
 	time_t now = time(NULL);
 	struct tm *local = localtime(&now);
 	FILE *file;
-	long index;
+	int32_t index;
 
 	for (index = 0; index < 32; index++)
 	{
@@ -5411,7 +5411,7 @@ boolean network_distributed_ban_account(
 		return FALSE;
 	fprintf(file, "%s\tip=none\thwid=none\tplayers=%s\treason=%s", when, kept_handle, kept_reason);
 	if (until)
-		fprintf(file, "\tuntil=%lu", until);
+		fprintf(file, "\tuntil=%u", until);
 	fprintf(file, "\taccount=%s\n", account);
 	fclose(file);
 	return TRUE;
@@ -5423,11 +5423,11 @@ in BANS_FILE, for ever (until 0) or until then (seconds since 1970), and
 every machine told, "<names> <reason>" (the Discord user of the machine at
 the index, if it is one in the game; its address, host byte order) */
 void network_distributed_ban_until(
-	long machine_index,
-	unsigned long address,
+	int32_t machine_index,
+	uint32_t address,
 	char const *names,
 	char const *reason,
-	unsigned long until)
+	uint32_t until)
 {
 	char text[32];
 	char kept_names[64];
@@ -5465,8 +5465,8 @@ void network_distributed_ban_until(
 }
 
 void network_distributed_ban(
-	long machine_index,
-	unsigned long address,
+	int32_t machine_index,
+	uint32_t address,
 	char const *names)
 {
 	network_distributed_ban_until(machine_index, address, names, "banned by the host", 0);
@@ -5477,20 +5477,20 @@ comments and other lines not counted): when it was made, the hardware id
 banned ("none"), the players' names (a name rule's line: "name=" and its
 name), why, and when it ends (0: never); no address. FALSE past the last */
 boolean network_distributed_ban_entry(
-	long index,
+	int32_t index,
 	char *when,
-	long when_size,
+	int32_t when_size,
 	char *hardware_id,
-	long hardware_id_size,
+	int32_t hardware_id_size,
 	char *players,
-	long players_size,
+	int32_t players_size,
 	char *reason,
-	long reason_size,
-	unsigned long *until)
+	int32_t reason_size,
+	uint32_t *until)
 {
 	char line[512];
 	FILE *file = fopen(BANS_FILE, "r");
-	long count = 0;
+	int32_t count = 0;
 	boolean found = FALSE;
 
 	if (!file)
@@ -5504,7 +5504,7 @@ boolean network_distributed_ban_entry(
 		found = TRUE;
 		/* (the first field, its date and time) */
 		{
-			long length = 0;
+			int32_t length = 0;
 
 			while (line[length] && line[length] != '\t' && line[length] != '\n' && length < when_size - 1)
 			{
@@ -5536,7 +5536,7 @@ boolean network_distributed_ban_entry(
 network_distributed_ban_entry counts) taken out, every other line kept as
 it was; FALSE if there is none, or the file could not be written */
 boolean network_distributed_unban(
-	long index)
+	int32_t index)
 {
 	enum
 	{
@@ -5548,8 +5548,8 @@ boolean network_distributed_unban(
 	too) */
 	char *contents;
 	char line[512];
-	long size = 0;
-	long count = 0;
+	int32_t size = 0;
+	int32_t count = 0;
 	boolean found = FALSE;
 	FILE *file = fopen(BANS_FILE, "r");
 
@@ -5564,7 +5564,7 @@ boolean network_distributed_unban(
 	}
 	while (fgets(line, sizeof(line), file))
 	{
-		long length = (long)strlen(line);
+		int32_t length = (int32_t)strlen(line);
 
 		if (distributed_ban_line(line) && count++ == index)
 		{
@@ -5660,12 +5660,12 @@ stamped with: its clock measured, each window, against the host's; one
 whose game runs fast (distributed_client_clock) has its players'
 predictions refused, and if it goes on, is dropped */
 static void distributed_note_client_clock(
-	long machine_index,
-	long tick)
+	int32_t machine_index,
+	int32_t tick)
 {
 	struct distributed_client_clock *clock;
-	unsigned long now = system_milliseconds();
-	unsigned long elapsed;
+	uint32_t now = system_milliseconds();
+	uint32_t elapsed;
 
 	/* MCC clocks include only host-approved speed changes. Other maps use wall time. */
 	now = mcc_game_speed_clock(now);
@@ -5689,7 +5689,7 @@ static void distributed_note_client_clock(
 	{
 		real rate = (real)(clock->latest_tick - clock->window_tick) /
 			((real)elapsed * (real)TICKS_PER_SECOND / 1000.0f);
-		long ahead = clock->latest_tick - game_time_get();
+		int32_t ahead = clock->latest_tick - game_time_get();
 
 		clock->fast = rate > CLIENT_CLOCK_FAST_RATE && ahead > CLIENT_CLOCK_AHEAD_TICKS;
 		/* (each window it ran fast, counted for the server's moderators) */
@@ -5703,13 +5703,13 @@ static void distributed_note_client_clock(
 		}
 		else if (++clock->fast_windows == 1)
 		{
-			error(_error_log, "machine #%ld's game runs %.2f times as fast as this host's (%ld ticks ahead): "
+			error(_error_log, "machine #%d's game runs %.2f times as fast as this host's (%d ticks ahead): "
 				"its players' predictions refused", machine_index, rate, ahead);
 		}
 		else if (clock->fast_windows >= CLIENT_CLOCK_FAST_WINDOWS && clock->ahead_on_stream)
 		{
-			error(_error_log, "machine #%ld's game ran %.2f times as fast as this host's for %d seconds "
-				"(%ld ticks ahead): dropped", machine_index, rate,
+			error(_error_log, "machine #%d's game ran %.2f times as fast as this host's for %d seconds "
+				"(%d ticks ahead): dropped", machine_index, rate,
 				CLIENT_CLOCK_FAST_WINDOWS * CLIENT_CLOCK_WINDOW_MILLISECONDS / 1000, ahead);
 			{
 				char names[64];
@@ -5730,7 +5730,7 @@ static void distributed_note_client_clock(
 				if (discord_id[0] || discord_name[0])
 				{
 					snprintf(discord, sizeof(discord), " (Discord: %s, %s)", discord_name, discord_id);
-					error(_error_log, "machine #%ld kicked for a speed hack%s", machine_index, discord);
+					error(_error_log, "machine #%d kicked for a speed hack%s", machine_index, discord);
 				}
 				snprintf(reason, sizeof(reason), "speed hack (game ran %.2f times as fast)", rate);
 				snprintf(text, sizeof(text), "%s kicked by the host: their game ran %.2f times as fast (a speed hack)",
@@ -5756,8 +5756,8 @@ static void distributed_note_client_clock(
 				char reason[96];
 				char address[32];
 
-				error(_error_log, "machine #%ld's datagrams said its game ran %.2f times as fast as this host's "
-					"for %d seconds (%ld ticks ahead), its stream not: not dropped (unverified)", machine_index, rate,
+				error(_error_log, "machine #%d's datagrams said its game ran %.2f times as fast as this host's "
+					"for %d seconds (%d ticks ahead), its stream not: not dropped (unverified)", machine_index, rate,
 					CLIENT_CLOCK_FAST_WINDOWS * CLIENT_CLOCK_WINDOW_MILLISECONDS / 1000, ahead);
 				distributed_machine_player_names(machine_index, names, sizeof(names));
 				snprintf(reason, sizeof(reason), "unverified speed hack (its datagrams only, not dropped: "
@@ -5775,7 +5775,7 @@ static void distributed_note_client_clock(
 /* whether a client machine's game runs fast (distributed_note_client_clock):
 its players' predictions not taken */
 boolean distributed_machine_clock_fast(
-	long machine_index)
+	int32_t machine_index)
 {
 	return machine_index >= 0 && machine_index < HALO_PORT_MAXIMUM_NETWORK_MACHINES &&
 		distributed_client_clocks[machine_index].fast;
@@ -5844,7 +5844,7 @@ static word distributed_kind_entry_size(
 }
 
 static void distributed_handle_message(
-	long machine_index,
+	int32_t machine_index,
 	word const *message,
 	word size)
 {
@@ -6188,8 +6188,8 @@ static void distributed_handle_message(
 	{
 		/* the host's text, in red on the console: printable, and ended */
 		char text[MAXIMUM_NOTICE_LENGTH];
-		long length = size - sizeof(header);
-		long index;
+		int32_t length = size - sizeof(header);
+		int32_t index;
 
 		if (length > MAXIMUM_NOTICE_LENGTH - 1)
 			length = MAXIMUM_NOTICE_LENGTH - 1;
@@ -6214,9 +6214,9 @@ static void distributed_handle_message(
 		blank lines are not written, and at most three a second, the rest
 		counted on the next one that is) */
 		{
-			static unsigned long second_start;
-			static long logged_this_second, left_out;
-			unsigned long now = system_milliseconds();
+			static uint32_t second_start;
+			static int32_t logged_this_second, left_out;
+			uint32_t now = system_milliseconds();
 
 			for (index = 0; text[index] == ' '; index++)
 			{
@@ -6236,7 +6236,7 @@ static void distributed_handle_message(
 			logged_this_second++;
 			if (left_out)
 			{
-				error(_error_log, "the host: (%ld more lines not written here)", left_out);
+				error(_error_log, "the host: (%d more lines not written here)", left_out);
 				left_out = 0;
 			}
 		}
@@ -6349,7 +6349,7 @@ static void distributed_handle_message(
 
 		for (index = 0; index < header.count; index++)
 		{
-			long player_index = distributed_player_from_byte(pickups[index].player_index);
+			int32_t player_index = distributed_player_from_byte(pickups[index].player_index);
 
 			if (distributed_player_is_local(player_index))
 			{
@@ -6421,7 +6421,7 @@ static boolean distributed_held_back(
 machine, over its stream: the header alone, of the layout's kind, before
 anything of the epoch it says */
 static void distributed_send_boundary(
-	long machine_index)
+	int32_t machine_index)
 {
 	struct network_rules_layout const *layout = distributed_wire_layout();
 	struct distributed_message_header message;
@@ -6429,14 +6429,14 @@ static void distributed_send_boundary(
 	if (!layout->epoch_kind || game_connection() != _game_connection_network_server)
 		return;
 	distributed_send_to_machine_reliably(machine_index, &message, (byte)layout->epoch_kind, 0, (word)sizeof(message));
-	error(_error_log, "network: checkpoint boundary (message %d, epoch %lu) to machine %ld", layout->epoch_kind,
-		(unsigned long)distributed_epoch, machine_index);
+	error(_error_log, "network: checkpoint boundary (message %d, epoch %u) to machine %d", layout->epoch_kind,
+		(uint32_t)distributed_epoch, machine_index);
 }
 
 void network_distributed_checkpoint_boundary(
 	void)
 {
-	long machine_indices[HALO_PORT_MAXIMUM_NETWORK_MACHINES];
+	int32_t machine_indices[HALO_PORT_MAXIMUM_NETWORK_MACHINES];
 	short machine_count;
 	short index;
 
@@ -6445,13 +6445,13 @@ void network_distributed_checkpoint_boundary(
 	/* (what is queued goes first, of the epoch it was made in) */
 	distributed_batches_flush();
 	distributed_epoch = network_rules_epoch_next(distributed_epoch);
-	error(_error_log, "network: the checkpoint epoch is now %lu (a co-op revert)", (unsigned long)distributed_epoch);
+	error(_error_log, "network: the checkpoint epoch is now %u (a co-op revert)", (uint32_t)distributed_epoch);
 	/* (every client machine in the game that has said its ready: one that
 	has not takes it at its ready) */
 	machine_count = distributed_client_machines(machine_indices, HALO_PORT_MAXIMUM_NETWORK_MACHINES);
 	for (index = 0; index < machine_count; index++)
 	{
-		long machine_index = machine_indices[index];
+		int32_t machine_index = machine_indices[index];
 
 		if (machine_index >= 0 && machine_index < HALO_PORT_MAXIMUM_NETWORK_MACHINES &&
 			network_rules_revert_boundary_to(TRUE, distributed_machine_is_local(machine_index),
@@ -6468,7 +6468,7 @@ takes the epoch (and from then the host's messages of it alone, its own
 stamped with it) and tells the host its identity again, which the host
 dropped as of no epoch */
 static void distributed_handle_boundary(
-	long machine_index,
+	int32_t machine_index,
 	word const *message,
 	word size,
 	uint32_t epoch)
@@ -6482,8 +6482,8 @@ static void distributed_handle_boundary(
 		return;
 	}
 	distributed_epoch = epoch;
-	error(_error_log, "network: the host's checkpoint epoch %lu (was %lu)", (unsigned long)epoch,
-		(unsigned long)previous);
+	error(_error_log, "network: the host's checkpoint epoch %u (was %u)", (uint32_t)epoch,
+		(uint32_t)previous);
 	/* (not synchronized: everything replicated is let go and taken again
 	from the host's snapshot, which the client's next ready asks for; until
 	its end only that ready is sent. Its identity goes again after it; this
@@ -6501,7 +6501,7 @@ static void distributed_handle_boundary(
 }
 
 void network_distributed_handle_message(
-	long machine_index,
+	int32_t machine_index,
 	word const *message,
 	word size)
 {
@@ -6585,7 +6585,7 @@ real network_distributed_rider_ejection_up(
 of the distributed kind that came over its stream, which no other machine
 can send as it: as network_distributed_handle_message */
 void network_distributed_handle_stream_message(
-	long machine_index,
+	int32_t machine_index,
 	word const *message,
 	word size)
 {
@@ -6599,11 +6599,11 @@ void network_distributed_handle_stream_message(
 
 void distributed_wire_swap(
 	void *data,
-	long count,
-	long size)
+	int32_t count,
+	int32_t size)
 {
 	byte *cursor = (byte *)data;
-	long index;
+	int32_t index;
 
 	if (size != 2 && size != 4)
 		return;
@@ -6629,7 +6629,7 @@ static boolean distributed_wire_entries(
 	byte type,
 	byte *entries,
 	short count,
-	long size)
+	int32_t size)
 {
 	short index;
 
@@ -6639,13 +6639,13 @@ static boolean distributed_wire_entries(
 	{
 		struct distributed_player_statistics *players = (struct distributed_player_statistics *)entries;
 
-		for (index = 0; index < count && (index + 1) * (long)sizeof(*players) <= size; index++)
+		for (index = 0; index < count && (index + 1) * (int32_t)sizeof(*players) <= size; index++)
 		{
 			WIRE_SWAP_FIELD(&players[index], struct distributed_player_statistics, player_index, sizeof(short));
 			WIRE_SWAP_FIELDS(&players[index], struct distributed_player_statistics, statistics.sort_key,
 				statistics.suicides, sizeof(short));
 			WIRE_SWAP_FIELDS(&players[index], struct distributed_player_statistics, statistics.shots_fired,
-				statistics.seconds_online, sizeof(long));
+				statistics.seconds_online, sizeof(int32_t));
 			WIRE_SWAP_FIELDS(&players[index], struct distributed_player_statistics,
 				statistics.killed_teammate_since_last_death, statistics.custom_data_size, sizeof(short));
 			/* (every game type's statistics are shorts) */
@@ -6658,7 +6658,7 @@ static boolean distributed_wire_entries(
 	{
 		struct distributed_player_ping *pings = (struct distributed_player_ping *)entries;
 
-		for (index = 0; index < count && (index + 1) * (long)sizeof(*pings) <= size; index++)
+		for (index = 0; index < count && (index + 1) * (int32_t)sizeof(*pings) <= size; index++)
 			WIRE_SWAP_FIELD(&pings[index], struct distributed_player_ping, milliseconds, sizeof(word));
 		return TRUE;
 	}
@@ -6666,7 +6666,7 @@ static boolean distributed_wire_entries(
 	{
 		struct distributed_structure_bsp *structure_bsps = (struct distributed_structure_bsp *)entries;
 
-		for (index = 0; index < count && (index + 1) * (long)sizeof(*structure_bsps) <= size; index++)
+		for (index = 0; index < count && (index + 1) * (int32_t)sizeof(*structure_bsps) <= size; index++)
 		{
 			WIRE_SWAP_FIELD(&structure_bsps[index], struct distributed_structure_bsp, structure_bsp_index,
 				sizeof(short));
@@ -6677,10 +6677,10 @@ static boolean distributed_wire_entries(
 	{
 		struct distributed_pickup *pickups = (struct distributed_pickup *)entries;
 
-		for (index = 0; index < count && (index + 1) * (long)sizeof(*pickups) <= size; index++)
+		for (index = 0; index < count && (index + 1) * (int32_t)sizeof(*pickups) <= size; index++)
 		{
 			WIRE_SWAP_FIELD(&pickups[index], struct distributed_pickup, count, sizeof(short));
-			WIRE_SWAP_FIELD(&pickups[index], struct distributed_pickup, definition_index, sizeof(long));
+			WIRE_SWAP_FIELD(&pickups[index], struct distributed_pickup, definition_index, sizeof(int32_t));
 		}
 		return TRUE;
 	}
@@ -6688,13 +6688,13 @@ static boolean distributed_wire_entries(
 	{
 		struct distributed_player_input *inputs = (struct distributed_player_input *)entries;
 
-		for (index = 0; index < count && (index + 1) * (long)sizeof(*inputs) <= size; index++)
+		for (index = 0; index < count && (index + 1) * (int32_t)sizeof(*inputs) <= size; index++)
 		{
-			WIRE_SWAP_FIELDS(&inputs[index], struct distributed_player_input, tick, host_time, sizeof(long));
+			WIRE_SWAP_FIELDS(&inputs[index], struct distributed_player_input, tick, host_time, sizeof(int32_t));
 			/* (the action: its buttons, facing, sticks and trigger, then its
 			choices) */
 			WIRE_SWAP_FIELDS(&inputs[index], struct distributed_player_input, action.control_flags,
-				action.primary_trigger, sizeof(long));
+				action.primary_trigger, sizeof(int32_t));
 			WIRE_SWAP_FIELDS(&inputs[index], struct distributed_player_input, action.desired_weapon_index,
 				action.pad, sizeof(short));
 			WIRE_SWAP_FIELD(&inputs[index], struct distributed_player_input, control_flags, sizeof(short));
@@ -6766,12 +6766,12 @@ void *distributed_wire_copy(
 	byte *copy = buffers[received ? 1 : 0].bytes;
 	struct distributed_message_header *header = (struct distributed_message_header *)copy;
 	byte *entries = copy + sizeof(*header);
-	long entries_size = (long)size - (long)sizeof(*header);
+	int32_t entries_size = (int32_t)size - (int32_t)sizeof(*header);
 
 	if (size < sizeof(*header) || size > sizeof(buffers[0].bytes))
 		return (void *)message;
 	csmemcpy(copy, message, size);
-	WIRE_SWAP_FIELD(header, struct distributed_message_header, game_time, sizeof(long));
+	WIRE_SWAP_FIELD(header, struct distributed_message_header, game_time, sizeof(int32_t));
 	/* (a kind no module knows, which the handler drops: its header alone) */
 	if (!distributed_wire_entries(header->type, entries, header->count, entries_size) &&
 		!network_objects_wire_entries(header->type, entries, header->count, entries_size) &&
@@ -6839,34 +6839,34 @@ static byte const wire_sample_kinds[] =
 	WIRE_SAMPLE_RECORD,
 };
 
-static unsigned long wire_sample_next;
+static uint32_t wire_sample_next;
 
 void wire_sample_set(
 	void *field,
-	long size)
+	int32_t size)
 {
 	/* (each number's bytes all different, lowest first: 0x01, 0x02, ...
 	then the next number's, so a byte out of place shows) */
-	unsigned long value = 0;
-	long index;
+	uint32_t value = 0;
+	int32_t index;
 
 	for (index = size - 1; index >= 0; index--)
-		value = (value << 8) | ((wire_sample_next * 4 + (unsigned long)index) % 251 + 1);
+		value = (value << 8) | ((wire_sample_next * 4 + (uint32_t)index) % 251 + 1);
 	wire_sample_next++;
 	switch (size)
 	{
 	case 1: { byte number = (byte)value; csmemcpy(field, &number, 1); break; }
 	case 2: { word number = (word)value; csmemcpy(field, &number, 2); break; }
-	case 4: { unsigned long number = value; csmemcpy(field, &number, 4); break; }
+	case 4: { uint32_t number = value; csmemcpy(field, &number, 4); break; }
 	}
 }
 
 void wire_sample_array(
 	void *array,
-	long count,
-	long size)
+	int32_t count,
+	int32_t size)
 {
-	long index;
+	int32_t index;
 
 	for (index = 0; index < count; index++)
 		wire_sample_set((byte *)array + index * size, size);
@@ -7027,7 +7027,7 @@ static word distributed_wire_sample(
 	{
 		/* (packed, after the update, as distributed_packer_begin puts it) */
 		struct distributed_relayed_action relayed;
-		long update;
+		int32_t update;
 		word size = sizeof(update);
 
 		WIRE_SAMPLE(update);
@@ -7142,19 +7142,19 @@ static void wire_sample_record(
 /* the parts of a record the sample has, into bytes (the header and the
 first machine, the first player, the tail: the same on every layout) or
 back; their size */
-static long wire_sample_record_parts(
+static int32_t wire_sample_record_parts(
 	struct network_game *game,
 	byte *bytes,
 	boolean into_bytes)
 {
-	long const parts[3][2] =
+	int32_t const parts[3][2] =
 	{
-		{ 0, (long)(offsetof(struct network_game, machines) + sizeof(game->machines[0])) },
-		{ (long)offsetof(struct network_game, players), (long)sizeof(game->players[0]) },
-		{ (long)offsetof(struct network_game, __unknown426),
-			(long)(sizeof(*game) - offsetof(struct network_game, __unknown426)) },
+		{ 0, (int32_t)(offsetof(struct network_game, machines) + sizeof(game->machines[0])) },
+		{ (int32_t)offsetof(struct network_game, players), (int32_t)sizeof(game->players[0]) },
+		{ (int32_t)offsetof(struct network_game, __unknown426),
+			(int32_t)(sizeof(*game) - offsetof(struct network_game, __unknown426)) },
 	};
-	long size = 0;
+	int32_t size = 0;
 	short part;
 
 	for (part = 0; part < 3; part++)
@@ -7190,8 +7190,8 @@ __attribute__((constructor)) static void wire_samples_capture(
 	{
 		byte type = wire_sample_kinds[kind];
 		byte *bytes;
-		long size;
-		long index;
+		int32_t size;
+		int32_t index;
 
 		if (type == WIRE_SAMPLE_RECORD)
 		{
@@ -7201,10 +7201,10 @@ __attribute__((constructor)) static void wire_samples_capture(
 		}
 		else
 		{
-			size = (long)wire_sample_message(type, message) - (long)sizeof(message_header);
+			size = (int32_t)wire_sample_message(type, message) - (int32_t)sizeof(message_header);
 			bytes = message + sizeof(message_header);
 		}
-		fprintf(file, "\t%d, %ld, %ld,", (int)type, size & 0xFF, size >> 8);
+		fprintf(file, "\t%d, %d, %d,", (int)type, size & 0xFF, size >> 8);
 		for (index = 0; index < size; index++)
 			fprintf(file, "%s0x%02x,", index % 16 ? " " : "\n\t\t", bytes[index]);
 		fprintf(file, "\n");
@@ -7221,28 +7221,28 @@ __attribute__((constructor)) static void wire_samples_capture(
 /* the samples, turned to the wire's order and compared with the PC's bytes
 (wire_samples.h), and those turned back and compared with this machine's;
 the count that differ, and a line saying so in report */
-long network_wire_self_test(
+int32_t network_wire_self_test(
 	char *report,
-	long report_size)
+	int32_t report_size)
 {
 	static byte message[sizeof(message_header) + MAXIMUM_MESSAGE_SIZE];
 	static byte expected[sizeof(message_header) + MAXIMUM_MESSAGE_SIZE];
 	static struct network_game turned;
 	byte const *sample = wire_samples;
-	long samples = 0;
-	long failed = 0;
-	long written = 0;
+	int32_t samples = 0;
+	int32_t failed = 0;
+	int32_t written = 0;
 
 	report[0] = 0;
 	while (*sample)
 	{
 		byte type = sample[0];
-		long size = sample[1] | (sample[2] << 8);
+		int32_t size = sample[1] | (sample[2] << 8);
 		byte const *bytes = sample + 3;
-		long mismatch = NONE;
+		int32_t mismatch = NONE;
 		char const *which = "sent";
-		long ours;
-		long index;
+		int32_t ours;
+		int32_t index;
 
 		sample += 3 + size;
 		samples++;
@@ -7276,7 +7276,7 @@ long network_wire_self_test(
 		{
 			byte *wire;
 
-			ours = (long)wire_sample_message(type, expected) - (long)sizeof(message_header);
+			ours = (int32_t)wire_sample_message(type, expected) - (int32_t)sizeof(message_header);
 			wire = (byte *)distributed_wire_copy(expected, (word)(ours + sizeof(message_header)), FALSE);
 			for (index = 0; index < size && index < ours && mismatch == NONE; index++)
 			{
@@ -7296,7 +7296,7 @@ long network_wire_self_test(
 					byte const *cursor = wire + sizeof(struct distributed_message_header);
 					byte const *end = wire + sizeof(message_header) + size;
 					byte *repacked = message + sizeof(struct distributed_message_header);
-					long update;
+					int32_t update;
 					short entry;
 
 					if (type == _distributed_message_relayed_actions)
@@ -7351,9 +7351,9 @@ long network_wire_self_test(
 			if (written < report_size - 1)
 			{
 				int length = ours != size ?
-					snprintf(report + written, (size_t)(report_size - written), "%s%d: %ld bytes, the PC's %ld",
+					snprintf(report + written, (size_t)(report_size - written), "%s%d: %d bytes, the PC's %d",
 						failed > 1 ? "; " : "", (int)type, ours, size) :
-					snprintf(report + written, (size_t)(report_size - written), "%s%d %s: byte %ld",
+					snprintf(report + written, (size_t)(report_size - written), "%s%d %s: byte %d",
 						failed > 1 ? "; " : "", (int)type, which, mismatch);
 
 				if (length > 0)
@@ -7362,7 +7362,7 @@ long network_wire_self_test(
 		}
 	}
 	if (!failed)
-		snprintf(report, (size_t)report_size, "all %ld samples as the PC's bytes, both ways", samples);
+		snprintf(report, (size_t)report_size, "all %d samples as the PC's bytes, both ways", samples);
 	return failed;
 }
 #endif
@@ -7371,9 +7371,9 @@ long network_wire_self_test(
 #if defined(HALO_BIG_ENDIAN) && !defined(HALO_NETWORK_WIRE_SAMPLES)
 /* the self-test without its samples, which are a developer tool on a
 big-endian build (--console-debug-tools): none compared, none failed */
-long network_wire_self_test(
+int32_t network_wire_self_test(
 	char *report,
-	long report_size)
+	int32_t report_size)
 {
 	if (report_size > 0)
 		snprintf(report, (size_t)report_size, "not checked (debug tools only)");

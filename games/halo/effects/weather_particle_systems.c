@@ -132,7 +132,7 @@ enum
 struct weather_particle_type_definition
 {
 	char name[32];
-	unsigned long flags;
+	uint32_t flags;
 	real distance_fadein_start;
 	real distance_fadein_end;
 	real distance_fadeout_start;
@@ -141,27 +141,27 @@ struct weather_particle_type_definition
 	real height_fadein_end;
 	real height_fadeout_start;
 	real height_fadeout_end;
-	long unused[24];
+	int32_t unused[24];
 	real particle_count_lower_bound;
 	real particle_count_upper_bound;
 	struct tag_reference physics;
-	long unused2[4];
+	int32_t unused2[4];
 	real acceleration_lower_bound;
 	real acceleration_upper_bound;
 	real acceleration_turning_rate;
 	real acceleration_change_rate;
-	long unused3[8];
+	int32_t unused3[8];
 	real radius_lower_bound;
 	real radius_upper_bound;
 	real animation_rate_lower_bound;
 	real animation_rate_upper_bound;
 	real rotation_rate_lower_bound;
 	real rotation_rate_upper_bound;
-	long unused4[8];
+	int32_t unused4[8];
 	real_argb_color color_lower_bound;
 	real_argb_color color_upper_bound;
 	real runtime_one_over_sprite_width;
-	long unused5[15];
+	int32_t unused5[15];
 	struct tag_reference bitmap;
 	short render_mode;
 	short render_direction_source;
@@ -177,12 +177,12 @@ struct weather_particle_type
 	real box_width;
 	short particle_count;
 	word pad0A;
-	long first_particle_index;
+	int32_t first_particle_index;
 };
 
 struct weather_particle_system
 {
-	long definition_index;
+	int32_t definition_index;
 	real time;
 	real time_delta_sec;
 	real scale;
@@ -208,7 +208,7 @@ struct weather_particle
 	real radius;
 	real rotation_rate;
 	real animation_rate;
-	long next_particle_index;
+	int32_t next_particle_index;
 };
 
 struct weather_particle_system_globals
@@ -239,21 +239,21 @@ struct structure_weather_palette_entry
 	word pad30;
 	short runtime_particle_system_global_function_index;
 	char particle_system_global_function_name[32];
-	long particle_system_unused[11];
+	int32_t particle_system_unused[11];
 	struct tag_reference wind;
 	real_vector3d wind_direction;
 	real wind_magnitude;
 	word padA0;
 	short wind_global_function_index;
 	char wind_global_function_name[32];
-	long wind_unused[11];
+	int32_t wind_unused[11];
 };
 
 struct structure_weather_polyhedron
 {
 	real_point3d bounding_sphere_center;
 	real bounding_sphere_radius;
-	long unused;
+	int32_t unused;
 	struct tag_block planes;
 };
 
@@ -276,7 +276,7 @@ static void weather_particle_system_wrap_point(
 	real box_width,
 	real_point3d const *point,
 	real_point3d *result);
-static long weather_particle_system_new_particle(
+static int32_t weather_particle_system_new_particle(
 	short local_player_index,
 	short type_index);
 static void weather_particle_system_box_offset_from_point3d(
@@ -288,7 +288,7 @@ static void weather_particle_system_box_offset_from_point3d(
 tick (port/linux/game/render_interpolation.c). Weather particles turn their
 acceleration and drift once an update: turn once per 30 Hz tick, and drift by
 the frame's share of a tick. This is the ticks the current update crosses. */
-static long weather_particle_update_ticks = 1;
+static int32_t weather_particle_update_ticks = 1;
 
 #endif
 static void weather_particle_update_physics(
@@ -375,7 +375,7 @@ void weather_particle_systems_dispose(
 
 void weather_particle_system_new(
 	short local_player_index,
-	long definition_index,
+	int32_t definition_index,
 	real scale)
 {
 	struct weather_particle_system *system = weather_particle_system_get(local_player_index);
@@ -488,7 +488,7 @@ static void weather_particle_system_update_particle_count(
 	struct weather_particle_system *system = weather_particle_system_get(local_player_index);
 	struct weather_particle_system_definition *definition = weather_particle_system_definition_get(system->definition_index);
 	struct weather_particle_type *type = weather_particle_system_get_type(system, type_index);
-	long target_particle_count = (long)(type->density*type->box_width*type->box_width*type->box_width*scale/weather_particle_system_globals.active_system_count);
+	int32_t target_particle_count = (int32_t)(type->density*type->box_width*type->box_width*type->box_width*scale/weather_particle_system_globals.active_system_count);
 
 	target_particle_count = MAX(0, target_particle_count);
 
@@ -522,7 +522,7 @@ static void weather_particle_system_update(
 		static real leftover_ticks[MAXIMUM_NUMBER_OF_LOCAL_PLAYERS];
 
 		leftover_ticks[local_player_index]+= system->time_delta_sec*TICKS_PER_SECOND;
-		weather_particle_update_ticks = (long)leftover_ticks[local_player_index];
+		weather_particle_update_ticks = (int32_t)leftover_ticks[local_player_index];
 		leftover_ticks[local_player_index]-= (real)weather_particle_update_ticks;
 	}
 #endif
@@ -538,7 +538,7 @@ static void weather_particle_system_update(
 		struct weather_particle *particle;
 		real height = render.camera.position.z;
 		real scale = system->scale;
-		long particle_index;
+		int32_t particle_index;
 
 		scale*= PIN(
 			(height - type_definition->height_fadein_start)/(type_definition->height_fadein_end - type_definition->height_fadein_start),
@@ -605,7 +605,7 @@ static void weather_particle_system_render(
 			real_rectangle3d bounds;
 			short box_count;
 			short i, j, k;
-			long particle_index;
+			int32_t particle_index;
 
 			weather_particle_system_build_clipping_planes(clip_planes, type->box_width);
 			weather_particle_system_box_offset_from_point3d(type->box_width, &render.camera.position, &box_positions[0]);
@@ -774,7 +774,7 @@ void weather_particle_systems_render(
 		if (render.local_player_index!=NONE)
 		{
 			struct weather_particle_system *system = weather_particle_system_get(render.local_player_index);
-			long definition_index = NONE;
+			int32_t definition_index = NONE;
 
 			system->location.cluster_index = render.cluster_index;
 			system->location.leaf_index = render.leaf_index;
@@ -884,7 +884,7 @@ static void weather_particle_system_type_delete_particle(
 	struct weather_particle_type *type)
 {
 	struct weather_particle *particle = datum_get(weather_particle_data, type->first_particle_index);
-	long next_particle_index = particle->next_particle_index;
+	int32_t next_particle_index = particle->next_particle_index;
 
 	datum_delete(weather_particle_data, type->first_particle_index);
 	type->particle_count-= 1;
@@ -910,11 +910,11 @@ static void weather_particle_system_wrap_point(
 	return;
 }
 
-static long weather_particle_system_new_particle(
+static int32_t weather_particle_system_new_particle(
 	short local_player_index,
 	short type_index)
 {
-	long particle_index = datum_new(weather_particle_data);
+	int32_t particle_index = datum_new(weather_particle_data);
 
 	if (particle_index!=NONE)
 	{
@@ -996,7 +996,7 @@ static void weather_particle_update_physics(
 		type_index,
 		struct weather_particle_type_definition);
 	struct weather_particle *particle = datum_get(weather_particle_data, particle_index);
-	unsigned long flags;
+	uint32_t flags;
 	real_vector3d random_direction;
 
 #ifdef HALO_PORT_FRAMES_BETWEEN_TICKS
@@ -1023,7 +1023,7 @@ static void weather_particle_update_physics(
 	}
 
 	{
-		unsigned long seed = particle_index;
+		uint32_t seed = particle_index;
 
 		flags = system->under_water ?
 			FLAG(_point_physics_ignore_position_bit)|FLAG(_point_physics_ignore_position_under_water_bit)|FLAG(_point_physics_force_no_collisions_bit) :

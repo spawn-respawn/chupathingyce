@@ -6,6 +6,7 @@ header included in hcex build.
 
 #ifndef __BSP2D_H
 #define __BSP2D_H
+#include <stdint.h>
 #pragma once
 
 /* ---------- headers */
@@ -30,7 +31,7 @@ enum
 struct bsp2d_node
 {
 	real_plane2d plane;
-	long child_indices[2];
+	int32_t child_indices[2];
 };
 
 struct bsp2d
@@ -44,6 +45,6 @@ struct bsp2d
 
 /* ---------- public code */
 
-long bsp2d_test_point(struct tag_block const *nodes, real_point2d const *point, long node_index);
+int32_t bsp2d_test_point(struct tag_block const *nodes, real_point2d const *point, int32_t node_index);
 
 #endif // __BSP2D_H

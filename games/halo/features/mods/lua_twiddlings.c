@@ -58,7 +58,7 @@ SPDX-License-Identifier: GPL-3.0-or-later
 /* (port/linux/src/port_config.c) */
 
 /* (hs_compile.c) */
-boolean hs_macro_function_parse(short function_index, long expression_index);
+boolean hs_macro_function_parse(short function_index, int32_t expression_index);
 int config_boolean(char const *name);
 
 /* ---------- constants */
@@ -116,9 +116,9 @@ static boolean twiddlings_save_hash(enum twiddlings_access access, short index, 
 	unsigned int size);
 static boolean twiddlings_digital_forward_throttle(enum twiddlings_access access, short index, unsigned int offset,
 	void *value, unsigned int size);
-static void twiddlings_set_digital_forward_throttle_evaluate(short function_index, long thread_index,
+static void twiddlings_set_digital_forward_throttle_evaluate(short function_index, int32_t thread_index,
 	boolean initialize);
-static void twiddlings_get_digital_forward_throttle_evaluate(short function_index, long thread_index,
+static void twiddlings_get_digital_forward_throttle_evaluate(short function_index, int32_t thread_index,
 	boolean initialize);
 
 /* ---------- globals */
@@ -210,7 +210,7 @@ static boolean twiddlings_tag_cache(
 	unsigned int *end)
 {
 #ifdef HALO_CUSTOM_EDITION
-	unsigned long size = 0;
+	uint32_t size = 0;
 	void *cache;
 
 	if (!cache_file_tags_are_ce())
@@ -442,7 +442,7 @@ static boolean twiddlings_digital_forward_throttle(
 /* a local player's index as a script gives it: FALSE (logged) when none */
 static boolean twiddlings_local_player_index(
 	char const *function,
-	long value,
+	int32_t value,
 	short *index)
 {
 	char key[96];
@@ -452,22 +452,22 @@ static boolean twiddlings_local_player_index(
 		*index = (short)value;
 		return TRUE;
 	}
-	snprintf(key, sizeof(key), "twiddlings %s %ld", function, value);
-	lua_log_once(key, "execute_script: %s: there is no local player %ld", function, value);
+	snprintf(key, sizeof(key), "twiddlings %s %d", function, value);
+	lua_log_once(key, "execute_script: %s: there is no local player %d", function, value);
 	return FALSE;
 }
 
 static void twiddlings_set_digital_forward_throttle_evaluate(
 	short function_index,
-	long thread_index,
+	int32_t thread_index,
 	boolean initialize)
 {
-	long *arguments = hs_macro_function_evaluate(function_index, thread_index, initialize);
+	int32_t *arguments = hs_macro_function_evaluate(function_index, thread_index, initialize);
 	short index;
 
 	if (!arguments)
 		return;
-	if (twiddlings_local_player_index("set_digital_forward_throttle", (long)(short)arguments[0], &index))
+	if (twiddlings_local_player_index("set_digital_forward_throttle", (int32_t)(short)arguments[0], &index))
 	{
 		memcpy(&twiddlings_digital_forward_throttles[index], &arguments[1], sizeof(real));
 		lua_log_once("twiddlings set_digital_forward_throttle", "execute_script: set_digital_forward_throttle is "
@@ -478,18 +478,18 @@ static void twiddlings_set_digital_forward_throttle_evaluate(
 
 static void twiddlings_get_digital_forward_throttle_evaluate(
 	short function_index,
-	long thread_index,
+	int32_t thread_index,
 	boolean initialize)
 {
-	long *arguments = hs_macro_function_evaluate(function_index, thread_index, initialize);
-	union { real value; long bits; } result;
+	int32_t *arguments = hs_macro_function_evaluate(function_index, thread_index, initialize);
+	union { real value; int32_t bits; } result;
 	short index;
 
 	if (!arguments)
 		return;
 	result.bits = 0;
 	result.value = 0.f;
-	if (twiddlings_local_player_index("get_digital_forward_throttle", (long)(short)arguments[0], &index))
+	if (twiddlings_local_player_index("get_digital_forward_throttle", (int32_t)(short)arguments[0], &index))
 		result.value = twiddlings_digital_forward_throttles[index];
 	hs_return(thread_index, result.bits);
 }
@@ -649,7 +649,7 @@ boolean twiddlings_write_string(
 }
 
 unsigned int twiddlings_tag_instance_address(
-	long tag_index)
+	int32_t tag_index)
 {
 	unsigned int base, end, instances, count, absolute_index, instance;
 
@@ -670,7 +670,7 @@ unsigned int twiddlings_tag_instance_address(
 }
 
 unsigned int twiddlings_tag_instance_address_by_name(
-	unsigned long group_tag,
+	uint32_t group_tag,
 	char const *path)
 {
 	unsigned int base, end, instances, count, index;

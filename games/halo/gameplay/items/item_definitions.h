@@ -6,6 +6,7 @@ header included in hcex build.
 
 #ifndef __ITEM_DEFINITIONS_H
 #define __ITEM_DEFINITIONS_H
+#include <stdint.h>
 #pragma once
 
 /* ---------- headers */
@@ -31,18 +32,18 @@ enum
 
 struct _item_definition
 {
-	unsigned long flags;
+	uint32_t flags;
 	short hud_message_index;
 	short inventory_sort_order;
 	real scale;
 	short hud_message_value_scale;
 	short padd;
-	long unused[4];
+	int32_t unused[4];
 	short function_modes[4];
-	long inventory_unused[41];
+	int32_t inventory_unused[41];
 	struct tag_reference material_effects;
 	struct tag_reference collision_sound;
-	long unused2[30];
+	int32_t unused2[30];
 	real detonation_delay_timer_lower_bound;
 	real detonation_delay_timer_upper_bound;
 	struct tag_reference detonating_effect;
@@ -57,10 +58,10 @@ struct item_definition
 
 struct item_permutation_definition
 {
-	long unused1[8];
+	int32_t unused1[8];
 	real weight;
 	struct tag_reference item;
-	long unused2[8];
+	int32_t unused2[8];
 };
 
 struct item_collection_definition
@@ -68,7 +69,7 @@ struct item_collection_definition
 	struct tag_block permutations;
 	short spawn_time;
 	short pad;
-	long unused[19];
+	int32_t unused[19];
 };
 
 /* ---------- prototypes/EXAMPLE.C */

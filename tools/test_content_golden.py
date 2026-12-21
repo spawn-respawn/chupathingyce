@@ -382,11 +382,10 @@ def test_bungie_adpcm_framing_and_resume():
     retail = ROOT / "games/halo/sound"
     shim = folder() / "bungie_shim"
     (shim / "memory").mkdir(parents=True, exist_ok=True)
-    # Match Halo's 32-bit long fields even when running on an LP64 host.
     (shim / "cseries.h").write_text(
         "#include <limits.h>\n#include <stddef.h>\n#include <stdint.h>\n"
         "#undef LONG_MAX\n#define LONG_MAX INT32_MAX\n"
-        "#define long int\ntypedef unsigned char byte;\n#define FALSE 0\n"
+        "typedef unsigned char byte;\n#define FALSE 0\n"
     )
     # The adapter's unrelated tag byte swapping is not exercised here.
     (shim / "memory/byte_swapping.h").write_text(

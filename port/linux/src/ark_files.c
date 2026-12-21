@@ -39,10 +39,10 @@ static int searched;
 static int found_local;
 static char found[ARK_FILES_PATH_SIZE];
 
-static unsigned long read_le32(const unsigned char *bytes)
+static uint32_t read_le32(const unsigned char *bytes)
 {
-	return (unsigned long)bytes[0] | ((unsigned long)bytes[1] << 8) | ((unsigned long)bytes[2] << 16) |
-		((unsigned long)bytes[3] << 24);
+	return (uint32_t)bytes[0] | ((uint32_t)bytes[1] << 8) | ((uint32_t)bytes[2] << 16) |
+		((uint32_t)bytes[3] << 24);
 }
 
 static int holds_ark(const char *folder)
@@ -139,7 +139,7 @@ static void search(void)
 		platform_log("ark: the player's files are in %s", found_local ? ARK_FILES_FOLDER : "MCC's install");
 }
 
-int ark_files_folder(char *path, unsigned long size)
+int ark_files_folder(char *path, uint32_t size)
 {
 	if (!searched)
 		search();
@@ -159,7 +159,7 @@ int ark_files_local(void)
 
 #else
 
-int ark_files_folder(char *path, unsigned long size)
+int ark_files_folder(char *path, uint32_t size)
 {
 	(void)path;
 	(void)size;

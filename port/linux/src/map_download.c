@@ -898,8 +898,8 @@ static const char *put_in_place(const char *name, const char *asked, int hashed,
 	last_error = GetLastError();
 	if (last_error != ERROR_ALREADY_EXISTS)
 	{
-		snprintf(error, (size_t)error_size, "maps_ce/%s.map could not be put in place (error %lu)", installed,
-			(unsigned long)last_error);
+		snprintf(error, (size_t)error_size, "maps_ce/%s.map could not be put in place (error %u)", installed,
+			(uint32_t)last_error);
 		platform_log("map download: %s", error);
 		return NULL;
 	}
@@ -946,8 +946,8 @@ static const char *put_in_place(const char *name, const char *asked, int hashed,
 		}
 		else
 		{
-			snprintf(error, (size_t)error_size, "maps_ce/%s.map could not be put in place (error %lu)", beside,
-				(unsigned long)last_error);
+			snprintf(error, (size_t)error_size, "maps_ce/%s.map could not be put in place (error %u)", beside,
+				(uint32_t)last_error);
 		}
 		platform_log("map download: %s", error);
 		return NULL;

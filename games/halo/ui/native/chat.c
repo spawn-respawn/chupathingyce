@@ -103,7 +103,7 @@ keeps fewer lines. HALO_CONSOLE_NO_CHAT leaves all of it out.
 
 int config_boolean(char const *name);
 char const *config_string(char const *name);
-unsigned long config_changes(void);
+uint32_t config_changes(void);
 void platform_log(char const *format, ...);
 
 /* ---------- constants */
@@ -165,7 +165,7 @@ enum
 
 struct chat_entry
 {
-	unsigned long time;
+	uint32_t time;
 	short kind;
 	short scope;
 	short team;
@@ -191,7 +191,7 @@ static struct
 	boolean ready;
 	/* the log */
 	struct chat_entry log[LOG_LINES];
-	unsigned long log_count;
+	uint32_t log_count;
 	/* the client's: the host's lines read so far, its refusals, the
 	server's notices (moderation's banner) */
 	unsigned int received_read;
@@ -204,13 +204,13 @@ static struct
 	char input[INPUT_SIZE];
 	short input_length;
 	short sent_scope;
-	unsigned long actions_held;
+	uint32_t actions_held;
 	/* the log open, and the player chosen in it */
 	boolean log_open;
 	short log_choice;
 	/* the controller's quick lines: picked, and since when */
 	short quick_index;
-	unsigned long quick_time;
+	uint32_t quick_time;
 	boolean quick_shown;
 	byte dpad_up, dpad_down;
 	/* mutes of this copy's (the game's machine and the name) */
@@ -220,7 +220,7 @@ static struct
 	read again when config.toml changes */
 	struct delta_chat_filter filter;
 	boolean filter_loaded;
-	unsigned long filter_read_at;
+	uint32_t filter_read_at;
 	/* the host's */
 	boolean host_registered;
 	boolean host_set;
@@ -252,7 +252,7 @@ static struct
 	int role;
 	/* debug.chat_test: where its script is, and when it started */
 	char const *test_next;
-	unsigned long test_start;
+	uint32_t test_start;
 	/* OpenCE's chat (delta_chat_bridge.h). A client's: its host's settings
 	as last sent (none till they come, in each game). The host's: the
 	settings each OpenCE machine was last sent, and when, and its budget.
@@ -262,14 +262,14 @@ static struct
 #ifdef CHAT_HOST
 	boolean bridge_sent[MACHINES];
 	int bridge_sent_flags[MACHINES];
-	unsigned long bridge_sent_time[MACHINES];
+	uint32_t bridge_sent_time[MACHINES];
 	struct delta_chat_bridge_budget bridge_budgets[MACHINES];
 #endif
 	boolean bridge_logged;
 	/* the server's lines put in the chat lately (their fingerprints, and
 	when) */
 	delta_u32 notice_fingerprints[NOTICE_RECENT];
-	unsigned long notice_times[NOTICE_RECENT];
+	uint32_t notice_times[NOTICE_RECENT];
 	short notice_next;
 } chat;
 
@@ -283,7 +283,7 @@ static void utf8_to_wide(char const *text, int length, wchar_t *out, int size)
 
 	while (index < length && count < size - 1)
 	{
-		unsigned long code = bytes[index];
+		uint32_t code = bytes[index];
 		int more = code >= 0xF0 ? 3 : code >= 0xE0 ? 2 : code >= 0xC0 ? 1 : 0;
 		int step;
 
@@ -304,7 +304,7 @@ static int wide_to_utf8(wchar_t const *text, int maximum_characters, char *out, 
 
 	for (index = 0; index < maximum_characters && text[index]; index++)
 	{
-		unsigned long code = (unsigned short)text[index];
+		uint32_t code = (unsigned short)text[index];
 
 		if (code < 0x80)
 		{
@@ -384,9 +384,9 @@ static boolean game_teams(struct network_game const *game)
 }
 
 /* a machine's first player (its index in the game's list), or NONE */
-static long machine_player(struct network_game const *game, long machine_index)
+static int32_t machine_player(struct network_game const *game, int32_t machine_index)
 {
-	long index;
+	int32_t index;
 
 	if (!game || machine_index < 0)
 		return NONE;
@@ -401,7 +401,7 @@ static long machine_player(struct network_game const *game, long machine_index)
 	return NONE;
 }
 
-static short player_team(struct network_game const *game, long player_index)
+static short player_team(struct network_game const *game, int32_t player_index)
 {
 	if (network_coop_active())
 		return 0;
@@ -490,7 +490,7 @@ static void filter_read(void)
 now */
 static boolean server_line_repeated(char const *text, int length)
 {
-	unsigned long now = system_milliseconds();
+	uint32_t now = system_milliseconds();
 	delta_u32 fingerprint;
 	int index;
 
@@ -541,7 +541,7 @@ static void line_heard(struct delta_wire_chat_line const *line)
 	}
 	else
 	{
-		long local = local_player_get_player_index(local_player_get_next(NONE));
+		int32_t local = local_player_get_player_index(local_player_get_next(NONE));
 		short own_team = NO_TEAM;
 
 		if (!config_boolean("chat.enabled") || !strcmp(show, "off"))
@@ -656,7 +656,7 @@ static void bridge_notice(short machine, char const *text)
 
 /* (the host) a player's line (the game's player list's index) as OpenCE's:
 the player's absolute index, NONE for none */
-static short bridge_player(long list_index)
+static short bridge_player(int32_t list_index)
 {
 	struct data_iterator iterator;
 	struct player_datum *player;
@@ -705,11 +705,11 @@ as they change and each BRIDGE_CONFIG_TIME; a machine gone forgotten, its
 budget too */
 static void bridge_host_frame(void)
 {
-	long machines[MACHINES];
+	int32_t machines[MACHINES];
 	short count = bridge_hosting() ? distributed_client_machines(machines, MACHINES) : 0;
 	boolean present[MACHINES];
 	int flags = bridge_host_flags();
-	unsigned long now = system_milliseconds();
+	uint32_t now = system_milliseconds();
 	short index;
 
 	csmemset(present, 0, sizeof(present));
@@ -754,7 +754,7 @@ static int route(struct delta_wire_chat_line const *line, short speaker_team, bo
 	short local = network_game_client_get_local_machine_index();
 	boolean seen[MACHINES];
 	int sent = 0;
-	long index;
+	int32_t index;
 
 	if (!game)
 		return 0;
@@ -788,7 +788,7 @@ static int route(struct delta_wire_chat_line const *line, short speaker_team, bo
 static int host_line(int machine_index, int scope, char const *text, int length)
 {
 	struct network_game *game = chat_game();
-	long player = machine_player(game, machine_index);
+	int32_t player = machine_player(game, machine_index);
 	boolean teams = game_teams(game);
 	struct delta_wire_chat_line line;
 	int blocked = 0, reason;
@@ -852,7 +852,7 @@ static void host_welcome(void)
 	short local = network_game_client_get_local_machine_index();
 	boolean present[MACHINES];
 	struct delta_wire_chat_line line;
-	long index;
+	int32_t index;
 
 	csmemset(present, 0, sizeof(present));
 	if (game)
@@ -907,10 +907,10 @@ static void host_opence_welcome(void)
 	short local = network_game_client_get_local_machine_index();
 	boolean present[MACHINES], spawned[MACHINES];
 	boolean on = (boolean)chat_host_opence_welcome();
-	unsigned long now = system_milliseconds();
+	uint32_t now = system_milliseconds();
 	struct data_iterator iterator;
 	struct player_datum *player;
-	long index;
+	int32_t index;
 
 	csmemset(present, 0, sizeof(present));
 	csmemset(spawned, 0, sizeof(spawned));
@@ -947,7 +947,7 @@ static void host_opence_welcome(void)
 		if (opence_welcome_due(&chat.opence_welcome, (int)index, present[index], kind, spawned[index], now))
 		{
 			distributed_send_notice_to_machine(index, chat_host_opence_welcome_text());
-			platform_log("chat: the OpenCE welcome sent to machine %ld", index);
+			platform_log("chat: the OpenCE welcome sent to machine %d", index);
 		}
 	}
 }
@@ -1170,23 +1170,23 @@ static char const *refusal_text(int reason, int scope, int paused_seconds)
 
 /* a malformed message (or one from a machine that could not send it), said
 in the log once (no address: the machine's index alone) */
-static void bridge_malformed(long machine_index, int type)
+static void bridge_malformed(int32_t machine_index, int type)
 {
 	if (chat.bridge_logged)
 		return;
 	chat.bridge_logged = TRUE;
-	platform_log("chat: OpenCE chat message %d from machine %ld dropped (malformed); further ones are not logged",
+	platform_log("chat: OpenCE chat message %d from machine %d dropped (malformed); further ones are not logged",
 		type, machine_index);
 }
 
 #ifdef CHAT_HOST
 /* (the host) an OpenCE machine's line: checked as a Delta machine's is,
 then routed as the host's own lines are; a refusal told it as a notice */
-static void bridge_up(long machine_index, void const *entry, int size)
+static void bridge_up(int32_t machine_index, void const *entry, int size)
 {
 	struct network_game *game = chat_game();
 	struct delta_chat_bridge_line line;
-	unsigned long now = system_milliseconds();
+	uint32_t now = system_milliseconds();
 	short machine = (short)machine_index;
 	int length, scope, reason, paused = 0;
 
@@ -1258,7 +1258,7 @@ static void bridge_down(void const *entry, int size)
 		line.kind = _delta_chat_kind_system;
 	else
 	{
-		long player_index = distributed_player_from_byte(in.player);
+		int32_t player_index = distributed_player_from_byte(in.player);
 		struct player_datum *player = player_index != NONE ? player_get(player_index) : NULL;
 
 		if (!player)
@@ -1276,7 +1276,7 @@ static void bridge_down(void const *entry, int size)
 	line_heard(&line);
 }
 
-void chat_bridge_message(long machine_index, int type, void const *entry, int size, int from_stream)
+void chat_bridge_message(int32_t machine_index, int type, void const *entry, int size, int from_stream)
 {
 	if (!entry || !size)
 	{
@@ -1355,7 +1355,7 @@ static boolean bridge_say(short scope, char const *text, int length)
 {
 	struct bridge_message message;
 	struct delta_chat_bridge_line line;
-	long player = local_player_get_player_index(local_player_get_next(NONE));
+	int32_t player = local_player_get_player_index(local_player_get_next(NONE));
 
 	if (player == NONE)
 		return FALSE;
@@ -1407,7 +1407,7 @@ static short command_machine(char const *name, int length, char *found, int foun
 	short local = network_game_client_get_local_machine_index();
 	short exact = NONE, prefix = NONE;
 	int prefixes = 0;
-	long index;
+	int32_t index;
 
 	if (!game || length <= 0)
 		return NONE;
@@ -1645,7 +1645,7 @@ static short log_players(short *machines, wchar_t (*names)[NAME_LENGTH], short m
 	struct network_game *game = chat_game();
 	short local = network_game_client_get_local_machine_index();
 	short count = 0;
-	long index;
+	int32_t index;
 
 	if (!game)
 		return 0;
@@ -1656,8 +1656,8 @@ static short log_players(short *machines, wchar_t (*names)[NAME_LENGTH], short m
 		if (!network_player_is_valid((struct network_player *)player) || player->machine_index == local)
 			continue;
 		machines[count] = player->machine_index;
-		ustrncpy(names[count], player->name, MIN(NAME_LENGTH - 1, (long)NUMBEROF(player->name)));
-		names[count][MIN(NAME_LENGTH - 1, (long)NUMBEROF(player->name))] = 0;
+		ustrncpy(names[count], player->name, MIN(NAME_LENGTH - 1, (int32_t)NUMBEROF(player->name)));
+		names[count][MIN(NAME_LENGTH - 1, (int32_t)NUMBEROF(player->name))] = 0;
 		count++;
 	}
 	return count;
@@ -1806,7 +1806,7 @@ static void test_step(void)
 	char const *script = config_string("debug.chat_test");
 	char step[256];
 	char const *end;
-	unsigned long at;
+	uint32_t at;
 	char *what, *text;
 
 	if (!script || !script[0])
@@ -1818,11 +1818,11 @@ static void test_step(void)
 	}
 	if (!*chat.test_next)
 		return;
-	at = (unsigned long)(atof(chat.test_next) * 1000.0);
+	at = (uint32_t)(atof(chat.test_next) * 1000.0);
 	if (system_milliseconds() - chat.test_start < at)
 		return;
 	end = strchr(chat.test_next, ';');
-	snprintf(step, sizeof(step), "%.*s", (int)(end ? end - chat.test_next : (long)strlen(chat.test_next)),
+	snprintf(step, sizeof(step), "%.*s", (int)(end ? end - chat.test_next : (int32_t)strlen(chat.test_next)),
 		chat.test_next);
 	chat.test_next = end ? end + 1 : chat.test_next + strlen(chat.test_next);
 	what = strchr(step, ':');
@@ -1849,7 +1849,7 @@ static void test_step(void)
 	else if (!strcmp(what, "localmute"))
 	{
 		struct network_game *game = chat_game();
-		long player = machine_player(game, atoi(text));
+		int32_t player = machine_player(game, atoi(text));
 
 		if (player != NONE)
 			mute_toggle((short)atoi(text), game->players[player].name);
@@ -1983,8 +1983,8 @@ void chat_update(void)
 	}
 	if (role && local_player_get_next(NONE) != NONE)
 	{
-		unsigned long held = halo_keyboard_actions(0);
-		unsigned long pressed = held & ~chat.actions_held;
+		uint32_t held = halo_keyboard_actions(0);
+		uint32_t pressed = held & ~chat.actions_held;
 
 		chat.actions_held = held;
 		/* (escape always closes the line or the log) */
@@ -2195,12 +2195,12 @@ enum
 
 /* the width of a line's characters from first, count of them, in the font
 set (the game's Unicode strings never wrap: the lines are broken here) */
-static short text_width(wchar_t const *text, long first, long count)
+static short text_width(wchar_t const *text, int32_t first, int32_t count)
 {
 	wchar_t buffer[WHOLE_LENGTH];
 	rectangle2d bounds, text_bounds, cursor;
 
-	count = MIN(count, (long)NUMBEROF(buffer) - 1);
+	count = MIN(count, (int32_t)NUMBEROF(buffer) - 1);
 	csmemcpy(buffer, text + first, count * sizeof(wchar_t));
 	buffer[count] = 0;
 	if (!count)
@@ -2216,13 +2216,13 @@ static short text_width(wchar_t const *text, long first, long count)
 
 /* where the line from first breaks to fit width: past its last whole word
 that fits (a word too long for a line alone, where it reaches the edge) */
-static long line_break(wchar_t const *text, long first, long length, short width)
+static int32_t line_break(wchar_t const *text, int32_t first, int32_t length, short width)
 {
-	long end = first, fits = first;
+	int32_t end = first, fits = first;
 
 	while (end < length)
 	{
-		long next = end;
+		int32_t next = end;
 
 		while (next < length && text[next] == L' ')
 			next++;
@@ -2244,17 +2244,17 @@ static long line_break(wchar_t const *text, long first, long length, short width
 /* one entry, its bottom at bottom: its top. Its name part in the name's
 color, its text in the text's (a masked line's stars dimmer), broken into
 lines that fit the area; the caret, when typing, after the text. */
-static short draw_entry(long font_index, short line_height, struct chat_entry const *entry, rectangle2d const *area,
+static short draw_entry(int32_t font_index, short line_height, struct chat_entry const *entry, rectangle2d const *area,
 	short bottom, real alpha, boolean caret)
 {
 	wchar_t name[NAME_LENGTH + 16];
 	wchar_t whole[WHOLE_LENGTH];
 	byte part[WHOLE_LENGTH];
-	long breaks[16];
+	int32_t breaks[16];
 	real_argb_color colors[NUMBER_OF_PARTS];
 	short width = (short)(area->x1 - area->x0);
 	short line_count = 0, line, top, pass;
-	long index, length = 0;
+	int32_t index, length = 0;
 
 	entry_words(entry, name, NUMBEROF(name));
 	for (index = 0; name[index] && length < WHOLE_LENGTH - 2; index++)
@@ -2299,8 +2299,8 @@ static short draw_entry(long font_index, short line_height, struct chat_entry co
 	for (pass = 0; pass < 2; pass++)
 	for (line = 0; line < line_count; line++)
 	{
-		long end = line + 1 < line_count ? breaks[line + 1] : length;
-		long run;
+		int32_t end = line + 1 < line_count ? breaks[line + 1] : length;
+		int32_t run;
 
 		for (index = breaks[line]; index < end; index = run)
 		{
@@ -2337,13 +2337,13 @@ static short draw_entry(long font_index, short line_height, struct chat_entry co
 
 void chat_draw(short local_player_index)
 {
-	long font_index = hud_get_font_index();
+	int32_t font_index = hud_get_font_index();
 	struct font_header *font;
 	rectangle2d const window = render.camera.window_bounds;
 	rectangle2d area = window;
-	unsigned long now = system_milliseconds();
+	uint32_t now = system_milliseconds();
 	short line_height, bottom;
-	long shown = 0, index;
+	int32_t shown = 0, index;
 	real anchor_x, anchor_y;
 
 	/* (not over a menu: the pause menu, the pregame's; nor under the
@@ -2433,7 +2433,7 @@ void chat_draw(short local_player_index)
 			if (muted(machines[player], names[player]))
 			{
 				wchar_t const *suffix = L"   (muted)";
-				long end = ustrlen(text);
+				int32_t end = ustrlen(text);
 
 				ustrncpy(text + end, suffix, TEXT_LENGTH - end - 1);
 			}
@@ -2450,11 +2450,11 @@ void chat_draw(short local_player_index)
 		bottom = (short)(bottom - line_height / 2);
 	}
 
-	for (index = (long)chat.log_count - 1; index >= 0 && index >= (long)chat.log_count - LOG_LINES; index--)
+	for (index = (int32_t)chat.log_count - 1; index >= 0 && index >= (int32_t)chat.log_count - LOG_LINES; index--)
 	{
 		struct chat_entry const *entry = &chat.log[index % LOG_LINES];
-		unsigned long age = now - entry->time;
-		unsigned long time = entry->kind == _entry_note ? NOTE_TIME : LINE_TIME;
+		uint32_t age = now - entry->time;
+		uint32_t time = entry->kind == _entry_note ? NOTE_TIME : LINE_TIME;
 		real alpha = 1.0f;
 
 		if (chat.log_open || chat.typing)
@@ -2639,8 +2639,8 @@ static float overlay_entry(struct chat_entry const *entry, float left, float rig
 
 void chat_draw_overlay(float left, float top, float right, float bottom)
 {
-	unsigned long now = system_milliseconds();
-	long shown = 0, index;
+	uint32_t now = system_milliseconds();
+	int32_t shown = 0, index;
 
 	if (!chat_role() || right - left < 4 * OVERLAY_PADDING || bottom - top < OVERLAY_LINE_HEIGHT)
 		return;
@@ -2676,11 +2676,11 @@ void chat_draw_overlay(float left, float top, float right, float bottom)
 		bottom = entry_top - OVERLAY_ENTRY_GAP * 2;
 	}
 	/* the recent lines, as chat_draw shows them */
-	for (index = (long)chat.log_count - 1; index >= 0 && index >= (long)chat.log_count - LOG_LINES; index--)
+	for (index = (int32_t)chat.log_count - 1; index >= 0 && index >= (int32_t)chat.log_count - LOG_LINES; index--)
 	{
 		struct chat_entry const *entry = &chat.log[index % LOG_LINES];
-		unsigned long age = now - entry->time;
-		unsigned long time = entry->kind == _entry_note ? NOTE_TIME : LINE_TIME;
+		uint32_t age = now - entry->time;
+		uint32_t time = entry->kind == _entry_note ? NOTE_TIME : LINE_TIME;
 		real alpha = 1.0f;
 		float entry_top;
 

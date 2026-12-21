@@ -119,7 +119,7 @@ int p2p_hosting_status(char *text, int size);
 /* (browser_screen.c) the map's picture in a box, and its name as players
 know it */
 void browser_screen_map_picture(char const *map, float x, float y, float width, float height);
-char const *browser_screen_map_name(char const *map, char *text, long size);
+char const *browser_screen_map_name(char const *map, char *text, int32_t size);
 boolean browser_screen_active(void);
 #ifndef HALO_CONSOLE_NO_CONTROLS
 boolean controls_screen_active(void);
@@ -337,9 +337,9 @@ static struct
 	/* the lobby covers the pregame screen now; when its widget was last
 	seen, and the widget (B leaves through it); when it opened */
 	boolean covering;
-	unsigned long seen_time;
+	uint32_t seen_time;
 	struct widget_instance *widget;
-	unsigned long opened_time;
+	uint32_t opened_time;
 	short state;
 	/* the game as last read */
 	struct lobby_row rows[MAXIMUM_ROWS];
@@ -382,7 +382,7 @@ static struct
 	/* (each of this machine's players: a split screen's guests ready up
 	on their own controllers) */
 	boolean my_ready[LOCAL_PLAYERS];
-	unsigned long ready_said_time[LOCAL_PLAYERS];
+	uint32_t ready_said_time[LOCAL_PLAYERS];
 	struct delta_wire_lobby_state host_state;
 	unsigned int host_state_generation;
 	/* a dialog over the screen, its row and its selected line */
@@ -405,14 +405,14 @@ static struct
 	Multiplayer menu's ONLINE GAMES (the list opens again over it), when */
 	boolean from_list;
 	boolean back_to_list;
-	unsigned long back_time;
+	uint32_t back_time;
 	/* the party's and the friends' names, for the rows' lines */
 	char party_names[PARTY_NAMES][SOCIAL_HANDLE_SIZE];
 	short party_count;
 	int party_serial;
 	struct social_state social;
 	int social_serial;
-	unsigned long social_time;
+	uint32_t social_time;
 	/* a gamepad here may join with START: the first open slot says so */
 	boolean join_hint;
 } lobby;
@@ -581,7 +581,7 @@ static struct network_game *current_game(void)
 static void social_read(void)
 {
 #ifndef HALO_CONSOLE_NO_GUIDE
-	unsigned long now = system_milliseconds();
+	uint32_t now = system_milliseconds();
 	struct social_party party;
 	int serial;
 
@@ -670,9 +670,9 @@ static boolean host_player_ready(struct network_game const *game, short player_i
 	lobby up, the Xbox menus' or display.lobby off, counts as ready, as one
 	without Delta's READY does; a lobby says its state as it opens) */
 	{
-		long index;
+		int32_t index;
 
-		for (index = 0; index < (long)NUMBEROF(game->players); index++)
+		for (index = 0; index < (int32_t)NUMBEROF(game->players); index++)
 		{
 			if (lobby.said[index] && network_player_is_valid(&game->players[index]) &&
 				(short)game->players[index].machine_index == (short)machine)
@@ -688,12 +688,12 @@ static boolean host_player_ready(struct network_game const *game, short player_i
 static void host_state_send(struct network_game const *game)
 {
 	struct delta_wire_lobby_state state;
-	long index;
+	int32_t index;
 
 	memset(&state, 0, sizeof(state));
 	state.flags = (unsigned char)(DELTA_WIRE_LOBBY_WAITS | (lobby.started ? DELTA_WIRE_LOBBY_STARTED : 0));
 	state.generation = 1;
-	for (index = 0; game && index < (long)NUMBEROF(game->players) && index < DELTA_WIRE_LOBBY_PLAYERS; index++)
+	for (index = 0; game && index < (int32_t)NUMBEROF(game->players) && index < DELTA_WIRE_LOBBY_PLAYERS; index++)
 	{
 		if (network_player_is_valid(&game->players[index]) && host_player_ready(game, (short)index))
 			delta_wire_lobby_state_set(&state, (int)index, 1);
@@ -715,9 +715,9 @@ index), or NONE */
 static short local_player_of(struct network_game const *game, short controller)
 {
 	short local = network_game_client_get_local_machine_index();
-	long index;
+	int32_t index;
 
-	for (index = 0; game && local != NONE && index < (long)NUMBEROF(game->players); index++)
+	for (index = 0; game && local != NONE && index < (int32_t)NUMBEROF(game->players); index++)
 	{
 		if (network_player_is_valid(&game->players[index]) && (short)game->players[index].machine_index == local &&
 			game->players[index].controller_index == controller)
@@ -780,7 +780,7 @@ static boolean controller_can_join(struct network_game const *game)
 doesn't show it */
 static void client_ready_frame(struct network_game const *game)
 {
-	unsigned long now = system_milliseconds();
+	uint32_t now = system_milliseconds();
 	short controller;
 
 	lobby.host_state_generation = delta_peer_game_lobby_state(&lobby.host_state);
@@ -888,9 +888,9 @@ static void read_type(struct network_game const *game)
 	if (!lobby.type_name[0])
 	{
 		static char const *const engines[] = { "", "CTF", "Slayer", "Oddball", "King of the Hill", "Race", "Bomb" };
-		long engine = game->variant.game_engine_index;
+		int32_t engine = game->variant.game_engine_index;
 
-		copy_text(lobby.type_name, sizeof(lobby.type_name), engine > 0 && engine < (long)NUMBEROF(engines) ?
+		copy_text(lobby.type_name, sizeof(lobby.type_name), engine > 0 && engine < (int32_t)NUMBEROF(engines) ?
 			engines[engine] : !engine ? "Co-op" : "New game type");
 		if (engine == 2 && game->variant.universal_variant.teams)
 			copy_text(lobby.type_name, sizeof(lobby.type_name), "Team Slayer");
@@ -910,16 +910,16 @@ static void fact_set(char const *key, char const *value)
 }
 
 /* a co-op game's difficulty (the game's 0 Easy to 3 Legendary), or NULL */
-static char const *coop_difficulty_name(long difficulty)
+static char const *coop_difficulty_name(int32_t difficulty)
 {
 	static char const *const difficulties[] = { "Easy", "Normal", "Heroic", "Legendary" };
 
-	return difficulty >= 0 && difficulty < (long)NUMBEROF(difficulties) ? difficulties[difficulty] : NULL;
+	return difficulty >= 0 && difficulty < (int32_t)NUMBEROF(difficulties) ? difficulties[difficulty] : NULL;
 }
 
 /* a co-op game's facts: its level and difficulty (it has no score, time
 limit or teams) */
-static void coop_facts(char const *map, long difficulty)
+static void coop_facts(char const *map, int32_t difficulty)
 {
 	char value[64];
 
@@ -932,7 +932,7 @@ static void coop_facts(char const *map, long difficulty)
 static void read_facts(struct network_game const *game)
 {
 	char value[40];
-	long score = game->variant.universal_variant.score_to_win;
+	int32_t score = game->variant.universal_variant.score_to_win;
 	short minutes = game->variant_options.time_limit;
 
 	/* (engine 0: a co-op game, on a campaign level) */
@@ -944,7 +944,7 @@ static void read_facts(struct network_game const *game)
 	lobby.fact_count = 0;
 	if (score > 0)
 	{
-		snprintf(value, sizeof(value), "%ld%s", score, game->variant.game_engine_index == 2 ? " kills" :
+		snprintf(value, sizeof(value), "%d%s", score, game->variant.game_engine_index == 2 ? " kills" :
 			game->variant.game_engine_index == 1 ? " captures" : "");
 	}
 	else
@@ -963,9 +963,9 @@ machine's first controller's, not a split-screen guest's; NONE with none */
 static short host_player_controller(struct network_game const *game, short host_machine)
 {
 	short controller = NONE;
-	long index;
+	int32_t index;
 
-	for (index = 0; index < (long)NUMBEROF(game->players); index++)
+	for (index = 0; index < (int32_t)NUMBEROF(game->players); index++)
 	{
 		struct network_player const *player = &game->players[index];
 
@@ -981,11 +981,11 @@ static short host_player_controller(struct network_game const *game, short host_
 /* the rows from the game's player list */
 static void read_players(struct network_game const *game, short local_machine, short host_machine, boolean hosting)
 {
-	long index;
+	int32_t index;
 	short host_controller = host_player_controller(game, host_machine);
 
 	lobby.count = 0;
-	for (index = 0; index < (long)NUMBEROF(game->players) && lobby.count < MAXIMUM_ROWS; index++)
+	for (index = 0; index < (int32_t)NUMBEROF(game->players) && lobby.count < MAXIMUM_ROWS; index++)
 	{
 		struct network_player const *player = &game->players[index];
 		struct lobby_row *row;
@@ -1019,7 +1019,7 @@ static void read_players(struct network_game const *game, short local_machine, s
 				ui_overlay_name_shown(UI_FONT_MENU, text, row->name, sizeof(row->name));
 			}
 			if (!row->name[0])
-				snprintf(row->name, sizeof(row->name), "Player %ld", index + 1);
+				snprintf(row->name, sizeof(row->name), "Player %d", index + 1);
 		}
 		row->platform = (short)delta_peer_player_platform((int)index);
 		row->delta = row->platform != _delta_platform_unknown ||
@@ -1350,12 +1350,12 @@ static void debug_sample(char const *spec)
 		_delta_platform_xbox, _delta_platform_pc_windows, _delta_platform_unknown, _delta_platform_android,
 		_delta_platform_xbox360 };
 	char kind[16];
-	long players = 8;
+	int32_t players = 8;
 	boolean long_names = strstr(spec, "long") != NULL, teams = strstr(spec, "ffa") == NULL;
 	char const *colon = strchr(spec, ':');
 	short index;
 
-	snprintf(kind, sizeof(kind), "%.*s", (int)(colon ? colon - spec : (long)strlen(spec)), spec);
+	snprintf(kind, sizeof(kind), "%.*s", (int)(colon ? colon - spec : (int32_t)strlen(spec)), spec);
 	if (colon)
 		players = atol(colon + 1);
 	players = PIN(players, 1, MAXIMUM_ROWS);
@@ -1483,7 +1483,7 @@ boolean lobby_screen_active(void)
 static boolean pregame_screen_up(void)
 {
 	struct widget_instance *top = ui_widget_port_top_screen();
-	long pregame = tag_loaded(UI_WIDGET_DEFINITION_TAG, PREGAME_SCREEN);
+	int32_t pregame = tag_loaded(UI_WIDGET_DEFINITION_TAG, PREGAME_SCREEN);
 
 	return top && pregame != NONE && top->definition_tag_index == pregame;
 }
@@ -1702,11 +1702,11 @@ static void swap_team(short controller)
 	struct network_game *game = network_game_get_game();
 	struct network_game_client *client = global_network_game_client_get();
 	short local = network_game_client_get_local_machine_index();
-	long index;
+	int32_t index;
 
 	if (!game || !client || !lobby.teams || local == NONE || lobby.debug || lobby.preview)
 		return;
-	for (index = 0; index < (long)NUMBEROF(game->players); index++)
+	for (index = 0; index < (int32_t)NUMBEROF(game->players); index++)
 	{
 		struct network_player player = game->players[index];
 
@@ -1949,10 +1949,10 @@ static void step_pane(short move)
 repeats at a steady pace, as the menus do */
 static void held_step(short button)
 {
-	static unsigned long last_event_time, last_step_time;
+	static uint32_t last_event_time, last_step_time;
 	static short last_button;
 	static boolean repeating;
-	unsigned long now = system_milliseconds();
+	uint32_t now = system_milliseconds();
 	boolean act = FALSE;
 
 	if (button != last_button || now - last_event_time > STEP_RELEASE_GAP)

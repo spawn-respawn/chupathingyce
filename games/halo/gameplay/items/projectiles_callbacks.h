@@ -13,15 +13,15 @@ Projectile object-type callback declarations.
 /* ---------- prototypes/PROJECTILES.C */
 
 boolean projectile_new(
-	long projectile_index);
+	int32_t projectile_index);
 boolean projectile_update(
-	long projectile_index);
+	int32_t projectile_index);
 void projectile_export_function_values(
-	long projectile_index);
+	int32_t projectile_index);
 void projectile_handle_deleted_object(
-	long projectile_index,
-	long deleted_object_index);
+	int32_t projectile_index,
+	int32_t deleted_object_index);
 boolean projectile_handle_parent_destroyed(
-	long projectile_index);
+	int32_t projectile_index);
 
 #endif // __PROJECTILES_CALLBACKS_H

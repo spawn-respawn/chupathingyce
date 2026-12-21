@@ -87,7 +87,7 @@ with the check as they load.
 22 MB of it, and the end of the room below a map's BSPs */
 #define CE_ALIAS_CACHE_SIZE 0x01600000UL
 extern int platform_ce_alias;
-unsigned long platform_ce_room_end(unsigned long end_free);
+uint32_t platform_ce_room_end(uint32_t end_free);
 #endif
 
 /* ---------- constants */
@@ -157,44 +157,44 @@ enum
 
 struct ce_tag_header
 {
-	unsigned long tag_instances;
-	unsigned long scenario_tag_index;
-	unsigned long checksum;
-	unsigned long tag_count;
-	unsigned long model_part_count;
-	unsigned long model_data_file_offset;
-	unsigned long model_part_count_again;
-	unsigned long vertex_data_size;
-	unsigned long model_data_size;
-	unsigned long signature;
+	uint32_t tag_instances;
+	uint32_t scenario_tag_index;
+	uint32_t checksum;
+	uint32_t tag_count;
+	uint32_t model_part_count;
+	uint32_t model_data_file_offset;
+	uint32_t model_part_count_again;
+	uint32_t vertex_data_size;
+	uint32_t model_data_size;
+	uint32_t signature;
 };
 
 struct ce_bsp_reference
 {
-	unsigned long file_offset;
-	unsigned long file_size;
-	unsigned long base_address;
-	unsigned long unused;
-	unsigned long group_tag;
-	unsigned long name;
-	unsigned long name_length;
-	unsigned long tag_index;
+	uint32_t file_offset;
+	uint32_t file_size;
+	uint32_t base_address;
+	uint32_t unused;
+	uint32_t group_tag;
+	uint32_t name;
+	uint32_t name_length;
+	uint32_t tag_index;
 };
 
 /* ---------- prototypes */
 
-boolean ce_resources_check(struct ce_image *image, void *tag_instances, long tag_count, unsigned long end_free,
-	unsigned long map_file_size, unsigned long *next_free);
-boolean ce_models_check(struct ce_image const *image, void const *tag_instances, long tag_count,
-	struct ce_model_data *data, unsigned long *bytes);
-boolean ce_shaders_check(struct ce_image const *image, void const *tag_instances, long tag_count);
-boolean ce_hud_check(struct ce_image const *image, void const *tag_instances, long tag_count);
-boolean ce_bsp_check(struct ce_image const *image, unsigned long *bytes);
-boolean ce_animations_check(struct ce_image const *image, void const *tag_instances, long tag_count);
-void ce_repairs_apply(struct ce_image const *image, void *tag_instances, long tag_count,
-	unsigned long scenario_tag_index);
-boolean ce_repairs_scenario_group(void *tag_instances, long tag_count, unsigned long scenario_tag_index);
-long ce_repairs_bsp_addresses(void *tag_instances, long tag_count);
+boolean ce_resources_check(struct ce_image *image, void *tag_instances, int32_t tag_count, uint32_t end_free,
+	uint32_t map_file_size, uint32_t *next_free);
+boolean ce_models_check(struct ce_image const *image, void const *tag_instances, int32_t tag_count,
+	struct ce_model_data *data, uint32_t *bytes);
+boolean ce_shaders_check(struct ce_image const *image, void const *tag_instances, int32_t tag_count);
+boolean ce_hud_check(struct ce_image const *image, void const *tag_instances, int32_t tag_count);
+boolean ce_bsp_check(struct ce_image const *image, uint32_t *bytes);
+boolean ce_animations_check(struct ce_image const *image, void const *tag_instances, int32_t tag_count);
+void ce_repairs_apply(struct ce_image const *image, void *tag_instances, int32_t tag_count,
+	uint32_t scenario_tag_index);
+boolean ce_repairs_scenario_group(void *tag_instances, int32_t tag_count, uint32_t scenario_tag_index);
+int32_t ce_repairs_bsp_addresses(void *tag_instances, int32_t tag_count);
 
 /* ---------- globals */
 
@@ -205,7 +205,7 @@ static struct
 {
 	byte const *header;
 	byte const *instances;
-	unsigned long instances_size;
+	uint32_t instances_size;
 	boolean logged;
 } ce_guard;
 /* the reason in a player's words, when the refusal is one a player can act
@@ -221,9 +221,9 @@ one of the first (ce_map_bsp_reference_checked). Its tags' conversions write
 in place as the map loads, and a block that lies over a reference could
 otherwise move a BSP's read to bytes, or to memory, nothing checked */
 static struct ce_bsp_reference ce_checked_bsps[CE_MAXIMUM_BSPS];
-static long ce_checked_bsp_count;
+static int32_t ce_checked_bsp_count;
 static struct ce_bsp_reference ce_checking_bsps[CE_MAXIMUM_BSPS];
-static long ce_checking_bsp_count;
+static int32_t ce_checking_bsp_count;
 /* what the map open was checked from, hashed (and that of the map being
 checked): its tag data as read, its tags with its resource maps' copied in
 (ce_resources.c), its model data and each of its BSPs as read. The load
@@ -237,10 +237,10 @@ struct ce_map_digests
 	byte bsps[CE_MAXIMUM_BSPS][CE_DIGEST_SIZE];
 	/* and the zeroes read after its tag data as its last tag's
 	(ce_tags_tail), which the load gives it too */
-	unsigned long tags_tail;
+	uint32_t tags_tail;
 	/* and the room it leaves free past what its models and BSP buffers
 	need (ce_map_checked_spare_room) */
-	unsigned long spare_room;
+	uint32_t spare_room;
 };
 static struct ce_map_digests ce_checked_digests;
 static struct ce_map_digests ce_checking_digests;
@@ -250,14 +250,14 @@ static boolean ce_checked_stale;
 /* and the load under way found so, which stops it */
 static boolean ce_load_changed;
 
-long ce_map_cache_version = CE_CACHE_VERSION_CUSTOM_EDITION;
+int32_t ce_map_cache_version = CE_CACHE_VERSION_CUSTOM_EDITION;
 
 /* ---------- private code */
 
 /* the SHA-256 of size bytes at data */
 static void ce_digest(
 	void const *data,
-	unsigned long size,
+	uint32_t size,
 	byte digest[CE_DIGEST_SIZE])
 {
 	struct content_sha256 context;
@@ -266,7 +266,7 @@ static void ce_digest(
 	content_sha256_begin(&context);
 	while (size)
 	{
-		unsigned long chunk = size < 0x40000000UL ? size : 0x40000000UL;
+		uint32_t chunk = size < 0x40000000UL ? size : 0x40000000UL;
 
 		content_sha256_add(&context, at, chunk);
 		at += chunk;
@@ -277,13 +277,13 @@ static void ce_digest(
 
 static boolean ce_file_read(
 	HANDLE file,
-	unsigned long offset,
+	uint32_t offset,
 	void *buffer,
-	unsigned long size)
+	uint32_t size)
 {
-	unsigned long bytes_read = 0;
+	uint32_t bytes_read = 0;
 
-	if (SetFilePointer(file, (long)offset, NULL, FILE_BEGIN) == INVALID_SET_FILE_POINTER)
+	if (SetFilePointer(file, (int32_t)offset, NULL, FILE_BEGIN) == INVALID_SET_FILE_POINTER)
 		return FALSE;
 	return ReadFile(file, buffer, size, &bytes_read, NULL) && bytes_read == size;
 }
@@ -293,14 +293,14 @@ static boolean ce_file_read(
 struct ce_model_data_file
 {
 	HANDLE file;
-	unsigned long offset;
+	uint32_t offset;
 };
 
 static boolean ce_model_data_file_read(
 	void *context,
-	unsigned long offset,
+	uint32_t offset,
 	void *buffer,
-	unsigned long size)
+	uint32_t size)
 {
 	struct ce_model_data_file const *model_file = (struct ce_model_data_file const *)context;
 
@@ -343,7 +343,7 @@ static boolean ce_needs_opensauce(
 	unsigned short *opensauce_flags)
 {
 	byte header[OPENSAUCE_MOD_SET_HEADER_SIZE];
-	unsigned long signature;
+	uint32_t signature;
 	unsigned short flags;
 
 	*opensauce_flags = 0;
@@ -351,7 +351,7 @@ static boolean ce_needs_opensauce(
 		return FALSE;
 	memcpy(&signature, header, sizeof(signature));
 	memcpy(&flags, header + CE_OPENSAUCE_HEADER_FLAGS_OFFSET, sizeof(flags));
-	if (signature != (unsigned long)CE_OPENSAUCE_HEADER_SIGNATURE || !flags)
+	if (signature != (uint32_t)CE_OPENSAUCE_HEADER_SIGNATURE || !flags)
 		return FALSE;
 	*opensauce_flags = flags;
 	/* (a mod data set: its name, for the stock resource maps' check,
@@ -379,9 +379,9 @@ again, for the log only */
 static void ce_opensauce_survey(
 	HANDLE file,
 	char const *map_name,
-	unsigned long file_size,
-	unsigned long tag_data_offset,
-	unsigned long tag_data_size)
+	uint32_t file_size,
+	uint32_t tag_data_offset,
+	uint32_t tag_data_size)
 {
 #ifdef OPENSAUCE_SURVEY
 	byte header[CE_HEADER_SIZE];
@@ -414,12 +414,12 @@ static void ce_opensauce_survey(
 /* the instance at a tag handle, if it is the handle of one */
 static struct ce_tag_instance const *ce_tag_instance_get(
 	struct ce_tag_instance const *instances,
-	long tag_count,
-	unsigned long tag_index)
+	int32_t tag_count,
+	uint32_t tag_index)
 {
-	unsigned long index = tag_index & 0xffff;
+	uint32_t index = tag_index & 0xffff;
 
-	if (tag_index == 0xffffffff || index >= (unsigned long)tag_count || instances[index].tag_index != tag_index)
+	if (tag_index == 0xffffffff || index >= (uint32_t)tag_count || instances[index].tag_index != tag_index)
 		return NULL;
 	return &instances[index];
 }
@@ -431,15 +431,15 @@ archive's maps so (alternate_1, corrupted_1, vast_1), and Halo PC read the
 tag from whatever followed its tag data; here it is an empty one, all
 zeroes, in room kept for it after the tag data (as the load keeps it:
 ce_map_checked_tags_tail). No other tag, and no other address, is taken */
-static unsigned long ce_tags_tail(
+static uint32_t ce_tags_tail(
 	struct ce_tag_instance const *instances,
-	long tag_count,
-	unsigned long tags_end)
+	int32_t tag_count,
+	uint32_t tags_end)
 {
 	struct ce_tag_instance const *last = &instances[tag_count - 1];
 
 	if (ce_map_cache_version != CE_CACHE_VERSION_RETAIL || last->indexed || last->base_address != tags_end ||
-		(last->tag_index & 0xffff) != (unsigned long)(tag_count - 1))
+		(last->tag_index & 0xffff) != (uint32_t)(tag_count - 1))
 	{
 		return 0;
 	}
@@ -450,24 +450,24 @@ static unsigned long ce_tags_tail(
 static boolean ce_tag_index_check(
 	struct ce_image const *image,
 	struct ce_tag_instance *instances,
-	long tag_count)
+	int32_t tag_count)
 {
-	long index;
+	int32_t index;
 
 	for (index = 0; index < tag_count; index++)
 	{
 		struct ce_tag_instance *instance = &instances[index];
 		char const *name = ce_image_pointer(image, instance->name, 1);
 
-		if ((instance->tag_index & 0xffff) != (unsigned long)index)
-			return ce_refuse("tag %ld's handle is %08lx", index, instance->tag_index);
+		if ((instance->tag_index & 0xffff) != (uint32_t)index)
+			return ce_refuse("tag %d's handle is %08x", index, instance->tag_index);
 		if (!name || !memchr(name, 0, image->base + image->size - instance->name))
-			return ce_refuse("tag %ld's name is not in its tag data", index);
+			return ce_refuse("tag %d's name is not in its tag data", index);
 		/* (no longer than a tag's path is: the game copies and formats
 		names into buffers of that size, game_state.c's, objects.c's) */
 		if (!memchr(name, 0, MIN(image->base + image->size - instance->name,
-			(unsigned long)CE_MAXIMUM_TAG_NAME_LENGTH)))
-			return ce_refuse("tag %ld's name is longer than %d characters", index, CE_MAXIMUM_TAG_NAME_LENGTH - 1);
+			(uint32_t)CE_MAXIMUM_TAG_NAME_LENGTH)))
+			return ce_refuse("tag %d's name is longer than %d characters", index, CE_MAXIMUM_TAG_NAME_LENGTH - 1);
 		if (instance->indexed)
 		{
 			switch (instance->group_tag)
@@ -504,7 +504,7 @@ static boolean ce_scripts_check(
 	struct ce_image const *image,
 	byte const *scenario)
 {
-	unsigned long syntax_size, strings_size;
+	uint32_t syntax_size, strings_size;
 	byte *syntax, *strings;
 	short maximum_count, element_size, first_free, count;
 
@@ -516,16 +516,16 @@ static boolean ce_scripts_check(
 		return FALSE;
 	}
 	if (syntax_size < CE_DATA_ARRAY_HEADER_SIZE)
-		return ce_refuse("its scripts' syntax (%lu bytes) has no header", syntax_size);
+		return ce_refuse("its scripts' syntax (%u bytes) has no header", syntax_size);
 	memcpy(&maximum_count, syntax + CE_DATA_ARRAY_MAXIMUM_COUNT_OFFSET, sizeof(maximum_count));
 	memcpy(&element_size, syntax + CE_DATA_ARRAY_ELEMENT_SIZE_OFFSET, sizeof(element_size));
 	memcpy(&first_free, syntax + CE_DATA_ARRAY_FIRST_FREE_OFFSET, sizeof(first_free));
 	memcpy(&count, syntax + CE_DATA_ARRAY_COUNT_OFFSET, sizeof(count));
 	if (element_size != CE_SCRIPT_SYNTAX_NODE_SIZE || maximum_count < 0 || count < 0 || count > maximum_count ||
 		first_free < 0 || first_free > maximum_count ||
-		(unsigned long)maximum_count * CE_SCRIPT_SYNTAX_NODE_SIZE > syntax_size - CE_DATA_ARRAY_HEADER_SIZE)
+		(uint32_t)maximum_count * CE_SCRIPT_SYNTAX_NODE_SIZE > syntax_size - CE_DATA_ARRAY_HEADER_SIZE)
 	{
-		return ce_refuse("its scripts' syntax (%d of %d nodes of %d bytes) is not in its %lu bytes", count,
+		return ce_refuse("its scripts' syntax (%d of %d nodes of %d bytes) is not in its %u bytes", count,
 			maximum_count, element_size, syntax_size);
 	}
 	return TRUE;
@@ -537,16 +537,16 @@ trigger's magazine none or one of the weapon's */
 static boolean ce_weapons_check(
 	struct ce_image const *image,
 	struct ce_tag_instance const *instances,
-	long tag_count)
+	int32_t tag_count)
 {
-	long index;
+	int32_t index;
 
 	for (index = 0; index < tag_count; index++)
 	{
 		struct ce_tag_instance const *instance = &instances[index];
 		char const *name;
 		byte *weapon, *magazines, *triggers;
-		long magazine_count, trigger_count, trigger;
+		int32_t magazine_count, trigger_count, trigger;
 
 		if (instance->group_tag != CE_WEAPON_GROUP)
 			continue;
@@ -569,7 +569,7 @@ static boolean ce_weapons_check(
 				sizeof(magazine));
 			if (magazine != NONE && (magazine < 0 || magazine >= magazine_count))
 			{
-				return ce_refuse("weapon %s: trigger %ld uses magazine %d of %ld", name, trigger, magazine,
+				return ce_refuse("weapon %s: trigger %d uses magazine %d of %d", name, trigger, magazine,
 					magazine_count);
 			}
 		}
@@ -582,17 +582,17 @@ lowest's address (the tag cache's room ends there) and the room the most
 needy's conversion takes */
 static boolean ce_bsps_check(
 	HANDLE file,
-	unsigned long file_size,
+	uint32_t file_size,
 	struct ce_image const *image,
 	struct ce_tag_instance const *instances,
-	long tag_count,
+	int32_t tag_count,
 	byte const *scenario,
-	unsigned long *end_free,
-	unsigned long *bsp_bytes)
+	uint32_t *end_free,
+	uint32_t *bsp_bytes)
 {
-	long count, index;
+	int32_t count, index;
 	byte *references;
-	unsigned long tags_end = image->base + image->size;
+	uint32_t tags_end = image->base + image->size;
 
 	*end_free = CE_IMAGE_TAG_CACHE_BASE + CE_IMAGE_TAG_CACHE_SIZE;
 	*bsp_bytes = 0;
@@ -608,17 +608,17 @@ static boolean ce_bsps_check(
 		struct ce_bsp_reference reference;
 		struct ce_tag_instance const *instance;
 		struct ce_image bsp;
-		unsigned long bytes = 0;
+		uint32_t bytes = 0;
 		boolean valid;
 
 		memcpy(&reference, references + index * CE_SCENARIO_BSP_REFERENCE_SIZE, sizeof(reference));
 		instance = ce_tag_instance_get(instances, tag_count, reference.tag_index);
 		if (!instance || instance->group_tag != CE_BSP_GROUP)
-			return ce_refuse("structure BSP %ld is not a structure BSP's tag", index);
+			return ce_refuse("structure BSP %d is not a structure BSP's tag", index);
 		if (reference.file_size < CE_BSP_HEADER_SIZE || !ce_range_within(reference.file_offset, reference.file_size,
 			file_size))
 		{
-			return ce_refuse("structure BSP %ld (%lu bytes at %lu) is not in the file", index, reference.file_size,
+			return ce_refuse("structure BSP %d (%u bytes at %u) is not in the file", index, reference.file_size,
 				reference.file_offset);
 		}
 		/* (above the tags, within the tag cache: cache_files.c reads it
@@ -627,7 +627,7 @@ static boolean ce_bsps_check(
 			!ce_range_within(reference.base_address - CE_IMAGE_TAG_CACHE_BASE, reference.file_size,
 				CE_IMAGE_TAG_CACHE_SIZE))
 		{
-			return ce_refuse("structure BSP %ld (%lu bytes at %08lx) is not in the tag cache, above the tags", index,
+			return ce_refuse("structure BSP %d (%u bytes at %08x) is not in the tag cache, above the tags", index,
 				reference.file_size, reference.base_address);
 		}
 		if (reference.base_address < *end_free)
@@ -638,7 +638,7 @@ static boolean ce_bsps_check(
 		if (!bsp.data)
 		{
 			ce_refusal_explain_memory();
-			return ce_refuse("no memory to check structure BSP %ld (%lu bytes)", index, reference.file_size);
+			return ce_refuse("no memory to check structure BSP %d (%u bytes)", index, reference.file_size);
 		}
 		valid = ce_file_read(file, reference.file_offset, bsp.data, reference.file_size);
 		if (valid)
@@ -650,7 +650,7 @@ static boolean ce_bsps_check(
 		if (bsp.data)
 			free(bsp.data);
 		if (!valid)
-			return ce_refuse("structure BSP %ld could not be read", index);
+			return ce_refuse("structure BSP %d could not be read", index);
 		if (bytes > *bsp_bytes)
 			*bsp_bytes = bytes;
 		ce_checking_bsps[ce_checking_bsp_count++] = reference;
@@ -660,9 +660,9 @@ static boolean ce_bsps_check(
 
 static boolean ce_map_check_tags(
 	HANDLE file,
-	unsigned long file_size,
-	unsigned long tag_data_offset,
-	unsigned long tag_data_size)
+	uint32_t file_size,
+	uint32_t tag_data_offset,
+	uint32_t tag_data_size)
 {
 	struct ce_image image, tags;
 	struct ce_tag_header header;
@@ -671,8 +671,8 @@ static boolean ce_map_check_tags(
 	byte *scenario;
 	byte *model_data = NULL;
 	struct ce_model_data models;
-	unsigned long end_free, bsp_bytes, next_free, model_bytes = 0;
-	long tag_count;
+	uint32_t end_free, bsp_bytes, next_free, model_bytes = 0;
+	int32_t tag_count;
 	boolean valid = FALSE;
 #ifdef HALO_CONSOLE_CE_MODEL_DATA_WINDOWS
 	struct ce_model_data_file model_file;
@@ -682,13 +682,13 @@ static boolean ce_map_check_tags(
 	if (tag_data_offset < CE_HEADER_SIZE || tag_data_size < CE_TAG_HEADER_SIZE ||
 		!ce_range_within(tag_data_offset, tag_data_size, file_size))
 	{
-		return ce_refuse("its tag data (%lu bytes at %lu) is not in the file", tag_data_size, tag_data_offset);
+		return ce_refuse("its tag data (%u bytes at %u) is not in the file", tag_data_size, tag_data_offset);
 	}
 	if (tag_data_size > CE_IMAGE_TAG_CACHE_SIZE)
 	{
 		ce_refusal_explain("It is too big for the game's tag cache.");
-		return ce_refuse("its tag data (%lu bytes) is larger than the tag cache (%lu bytes)", tag_data_size,
-			(unsigned long)CE_IMAGE_TAG_CACHE_SIZE);
+		return ce_refuse("its tag data (%u bytes) is larger than the tag cache (%u bytes)", tag_data_size,
+			(uint32_t)CE_IMAGE_TAG_CACHE_SIZE);
 	}
 	/* (an image of the whole tag cache: the resource maps' tags are copied
 	in after the tags, as they are when the map loads) */
@@ -724,19 +724,19 @@ static boolean ce_map_check_tags(
 	memcpy(&header, image.data, sizeof(header));
 	if (header.signature != CE_TAG_HEADER_SIGNATURE)
 	{
-		ce_refuse("its tag header's signature is %08lx", header.signature);
+		ce_refuse("its tag header's signature is %08x", header.signature);
 		goto done;
 	}
-	tag_count = (long)header.tag_count;
+	tag_count = (int32_t)header.tag_count;
 	if (tag_count <= 0 || tag_count > CE_MAXIMUM_TAG_COUNT)
 	{
-		ce_refuse("it has %ld tags", tag_count);
+		ce_refuse("it has %d tags", tag_count);
 		goto done;
 	}
-	instances = ce_image_pointer(&image, header.tag_instances, (unsigned long)tag_count * CE_TAG_INSTANCE_SIZE);
+	instances = ce_image_pointer(&image, header.tag_instances, (uint32_t)tag_count * CE_TAG_INSTANCE_SIZE);
 	if (!instances || header.tag_instances % 4)
 	{
-		ce_refuse("its %ld tags' instances (at %08lx) are not in its tag data", tag_count, header.tag_instances);
+		ce_refuse("its %d tags' instances (at %08x) are not in its tag data", tag_count, header.tag_instances);
 		goto done;
 	}
 	/* (a HaloMD map's last tag that begins where its tag data ends, read
@@ -750,8 +750,8 @@ static boolean ce_map_check_tags(
 		if (tag_data_size > CE_IMAGE_TAG_CACHE_SIZE - ce_checking_digests.tags_tail)
 		{
 			ce_refusal_explain("It is too big for the game's tag cache.");
-			ce_refuse("its tag data (%lu bytes) and its last tag's are larger than the tag cache (%lu bytes)",
-				tag_data_size, (unsigned long)CE_IMAGE_TAG_CACHE_SIZE);
+			ce_refuse("its tag data (%u bytes) and its last tag's are larger than the tag cache (%u bytes)",
+				tag_data_size, (uint32_t)CE_IMAGE_TAG_CACHE_SIZE);
 			goto done;
 		}
 		memset(image.data + image.size, 0, ce_checking_digests.tags_tail);
@@ -773,7 +773,7 @@ static boolean ce_map_check_tags(
 		ce_image_pointer(&image, scenario_instance->base_address, CE_SCENARIO_BSPS_OFFSET + 0xc) : NULL;
 	if (!scenario)
 	{
-		ce_refuse("its scenario (tag %08lx) is not a scenario", header.scenario_tag_index);
+		ce_refuse("its scenario (tag %08x) is not a scenario", header.scenario_tag_index);
 		goto done;
 	}
 	if (!ce_scripts_check(&image, scenario) ||
@@ -788,7 +788,7 @@ static boolean ce_map_check_tags(
 	if (end_free < image.base + image.size)
 	{
 		ce_refusal_explain_room();
-		ce_refuse("its tags and structure BSPs (from %08lx) need more of the tag cache than a 64 MB console has",
+		ce_refuse("its tags and structure BSPs (from %08x) need more of the tag cache than a 64 MB console has",
 			end_free);
 		goto done;
 	}
@@ -807,7 +807,7 @@ static boolean ce_map_check_tags(
 	if (header.vertex_data_size > header.model_data_size ||
 		!ce_range_within(header.model_data_file_offset, header.model_data_size, file_size))
 	{
-		ce_refuse("its model data (%lu bytes at %lu, %lu of vertices) is not in the file", header.model_data_size,
+		ce_refuse("its model data (%u bytes at %u, %u of vertices) is not in the file", header.model_data_size,
 			header.model_data_file_offset, header.vertex_data_size);
 		goto done;
 	}
@@ -823,19 +823,19 @@ static boolean ce_map_check_tags(
 	if (!ce_model_data_begin(&models))
 	{
 		ce_refusal_explain_memory();
-		ce_refuse("no memory to read its model data (%lu bytes), even in parts", header.model_data_size);
+		ce_refuse("no memory to read its model data (%u bytes), even in parts", header.model_data_size);
 		goto done;
 	}
 	if (CE_MAP_HASHED && !ce_model_data_digest(&models, ce_checking_digests.model_data))
 	{
-		ce_refuse("its model data (%lu bytes) could not be read", header.model_data_size);
+		ce_refuse("its model data (%u bytes) could not be read", header.model_data_size);
 		goto done;
 	}
 #else
 	model_data = malloc(header.model_data_size ? header.model_data_size : 1);
 	if (!model_data || !ce_file_read(file, header.model_data_file_offset, model_data, header.model_data_size))
 	{
-		ce_refuse("its model data (%lu bytes) could not be read", header.model_data_size);
+		ce_refuse("its model data (%u bytes) could not be read", header.model_data_size);
 		goto done;
 	}
 	models.whole = model_data;
@@ -850,17 +850,17 @@ static boolean ce_map_check_tags(
 	there may leave unused below the BSP, at most a strip of the most
 	triangles) */
 	{
-		unsigned long room = end_free - next_free;
+		uint32_t room = end_free - next_free;
 
 		if (CE_CONVERSION_ROOM > CE_LARGEST_CONVERSION_ALLOCATION)
 			room += CE_CONVERSION_ROOM - CE_LARGEST_CONVERSION_ALLOCATION;
 		if (model_bytes > room || bsp_bytes > room - model_bytes)
 		{
-			unsigned long needed = model_bytes + bsp_bytes;
+			uint32_t needed = model_bytes + bsp_bytes;
 
 			ce_refusal_explain_room();
-			ce_refuse("its models and structure BSP buffers need %lu bytes of the tag cache, and %lu bytes "
-				"are free between its tags and its BSP and above the tag cache (%lu too few)", needed, room,
+			ce_refuse("its models and structure BSP buffers need %u bytes of the tag cache, and %u bytes "
+				"are free between its tags and its BSP and above the tag cache (%u too few)", needed, room,
 				needed - room);
 			goto done;
 		}
@@ -886,17 +886,17 @@ done:
 /* ---------- public code */
 
 boolean ce_range_within(
-	unsigned long offset,
-	unsigned long size,
-	unsigned long limit)
+	uint32_t offset,
+	uint32_t size,
+	uint32_t limit)
 {
 	return offset <= limit && size <= limit - offset;
 }
 
 void *ce_image_pointer(
 	struct ce_image const *image,
-	unsigned long address,
-	unsigned long size)
+	uint32_t address,
+	uint32_t size)
 {
 	if (address < image->base || !ce_range_within(address - image->base, size, image->size))
 		return NULL;
@@ -906,27 +906,27 @@ void *ce_image_pointer(
 boolean ce_image_block(
 	struct ce_image const *image,
 	void const *field,
-	unsigned long element_size,
-	unsigned long maximum_count,
+	uint32_t element_size,
+	uint32_t maximum_count,
 	char const *what,
-	long *count,
+	int32_t *count,
 	byte **elements)
 {
-	long block_count;
-	unsigned long address;
+	int32_t block_count;
+	uint32_t address;
 
 	memcpy(&block_count, field, sizeof(block_count));
 	memcpy(&address, (byte const *)field + 4, sizeof(address));
 	*count = 0;
 	*elements = NULL;
-	if (block_count < 0 || (unsigned long)block_count > maximum_count)
-		return ce_refuse("%s: %ld of them (at most %lu)", what, block_count, maximum_count);
+	if (block_count < 0 || (uint32_t)block_count > maximum_count)
+		return ce_refuse("%s: %d of them (at most %u)", what, block_count, maximum_count);
 	if (!block_count)
 		return TRUE;
 	/* (maximum_count is small: the product cannot overflow) */
-	*elements = ce_image_pointer(image, address, (unsigned long)block_count * element_size);
+	*elements = ce_image_pointer(image, address, (uint32_t)block_count * element_size);
 	if (!*elements)
-		return ce_refuse("%s: %ld of them at %08lx, not in the tags", what, block_count, address);
+		return ce_refuse("%s: %d of them at %08x, not in the tags", what, block_count, address);
 	*count = block_count;
 	return TRUE;
 }
@@ -935,24 +935,24 @@ boolean ce_image_data(
 	struct ce_image const *image,
 	void const *field,
 	char const *what,
-	unsigned long *size,
+	uint32_t *size,
 	byte **data)
 {
-	long data_size;
-	unsigned long address;
+	int32_t data_size;
+	uint32_t address;
 
 	memcpy(&data_size, field, sizeof(data_size));
 	memcpy(&address, (byte const *)field + 12, sizeof(address));
 	*size = 0;
 	*data = NULL;
 	if (data_size < 0)
-		return ce_refuse("%s: %ld bytes", what, data_size);
+		return ce_refuse("%s: %d bytes", what, data_size);
 	if (!data_size)
 		return TRUE;
-	*data = ce_image_pointer(image, address, (unsigned long)data_size);
+	*data = ce_image_pointer(image, address, (uint32_t)data_size);
 	if (!*data)
-		return ce_refuse("%s: %ld bytes at %08lx, not in the tags", what, data_size, address);
-	*size = (unsigned long)data_size;
+		return ce_refuse("%s: %d bytes at %08x, not in the tags", what, data_size, address);
+	*size = (uint32_t)data_size;
 	return TRUE;
 }
 
@@ -977,17 +977,17 @@ enum
 
 static struct
 {
-	unsigned long end;
+	uint32_t end;
 	/* the lowest of its BSPs, as it loads (cache_files.c): where its BSPs
 	begin, which ce_loaded_bsp_pointer reads from (on a 64 MB console the
 	BSPs' window, with a megabyte that is no memory below it) */
-	unsigned long bsp_low;
-	long placed_count;
-	unsigned long placed[CE_LOADED_MAXIMUM_PLACED][2];
+	uint32_t bsp_low;
+	int32_t placed_count;
+	uint32_t placed[CE_LOADED_MAXIMUM_PLACED][2];
 } ce_loaded_tags;
 
 void ce_loaded_tags_end(
-	unsigned long end)
+	uint32_t end)
 {
 	ce_loaded_tags.end = end;
 	if (!end)
@@ -995,14 +995,14 @@ void ce_loaded_tags_end(
 }
 
 void ce_loaded_bsps_low(
-	unsigned long bsp_low)
+	uint32_t bsp_low)
 {
 	ce_loaded_tags.bsp_low = bsp_low;
 }
 
 void ce_loaded_tags_add(
-	unsigned long address,
-	unsigned long size)
+	uint32_t address,
+	uint32_t size)
 {
 	if (address && ce_loaded_tags.placed_count < CE_LOADED_MAXIMUM_PLACED)
 	{
@@ -1013,10 +1013,10 @@ void ce_loaded_tags_add(
 }
 
 void *ce_loaded_pointer(
-	unsigned long address,
-	unsigned long size)
+	uint32_t address,
+	uint32_t size)
 {
-	long index;
+	int32_t index;
 
 	if (address >= CE_IMAGE_TAG_CACHE_BASE && ce_loaded_tags.end > CE_IMAGE_TAG_CACHE_BASE &&
 		ce_range_within(address - CE_IMAGE_TAG_CACHE_BASE, size, ce_loaded_tags.end - CE_IMAGE_TAG_CACHE_BASE))
@@ -1025,7 +1025,7 @@ void *ce_loaded_pointer(
 	}
 	for (index = 0; index < ce_loaded_tags.placed_count; index++)
 	{
-		unsigned long base = ce_loaded_tags.placed[index][0];
+		uint32_t base = ce_loaded_tags.placed[index][0];
 
 		if (address >= base && ce_range_within(address - base, size, ce_loaded_tags.placed[index][1]))
 			return xbox_pointer(address);
@@ -1034,10 +1034,10 @@ void *ce_loaded_pointer(
 }
 
 void *ce_loaded_bsp_pointer(
-	unsigned long address,
-	unsigned long size)
+	uint32_t address,
+	uint32_t size)
 {
-	unsigned long end = CE_IMAGE_TAG_CACHE_BASE + CE_IMAGE_TAG_CACHE_SIZE;
+	uint32_t end = CE_IMAGE_TAG_CACHE_BASE + CE_IMAGE_TAG_CACHE_SIZE;
 
 	/* (from the lowest BSP up: the top of the tag cache, which a 64 MB
 	console's BSPs' window ends at too) */
@@ -1052,12 +1052,12 @@ void *ce_loaded_bsp_pointer(
 char const *ce_loaded_tag_name(
 	void const *instance)
 {
-	unsigned long address = ((struct ce_tag_instance const *)instance)->name;
-	unsigned long end = ce_loaded_tags.end;
+	uint32_t address = ((struct ce_tag_instance const *)instance)->name;
+	uint32_t end = ce_loaded_tags.end;
 	char const *name = address >= CE_IMAGE_TAG_CACHE_BASE && address < end ? ce_loaded_pointer(address, 1) : NULL;
 
 	/* (terminated within a tag's path's length, and in the tags) */
-	if (!name || !memchr(name, 0, MIN(end - address, (unsigned long)CE_MAXIMUM_TAG_NAME_LENGTH)))
+	if (!name || !memchr(name, 0, MIN(end - address, (uint32_t)CE_MAXIMUM_TAG_NAME_LENGTH)))
 		return "<unnamed>";
 	return name;
 }
@@ -1065,17 +1065,17 @@ char const *ce_loaded_tag_name(
 void ce_tags_guard_begin(
 	void const *tags,
 	void const *instances,
-	long tag_count)
+	int32_t tag_count)
 {
 	ce_guard.header = tags;
 	ce_guard.instances = instances;
-	ce_guard.instances_size = tag_count > 0 ? (unsigned long)tag_count * CE_TAG_INSTANCE_SIZE : 0;
+	ce_guard.instances_size = tag_count > 0 ? (uint32_t)tag_count * CE_TAG_INSTANCE_SIZE : 0;
 	ce_guard.logged = FALSE;
 }
 
 void ce_tags_guard_begin_loaded(
 	void const *instances,
-	long tag_count)
+	int32_t tag_count)
 {
 	ce_tags_guard_begin(xbox_pointer(CE_IMAGE_TAG_CACHE_BASE), instances, tag_count);
 }
@@ -1093,9 +1093,9 @@ void ce_tags_guard_end(
 addresses: they need not be of one object) */
 static boolean ce_overlaps(
 	byte const *at,
-	unsigned long size,
+	uint32_t size,
 	byte const *other,
-	unsigned long other_size)
+	uint32_t other_size)
 {
 	size_t first = (size_t)at, second = (size_t)other;
 
@@ -1104,15 +1104,15 @@ static boolean ce_overlaps(
 
 boolean ce_tags_writable(
 	void const *field,
-	unsigned long size)
+	uint32_t size)
 {
 	if (!ce_guard.header)
 		return TRUE;
 	if (ce_overlaps(field, size, ce_guard.header, CE_TAG_HEADER_SIZE) ||
 		ce_overlaps(field, size, ce_guard.instances, ce_guard.instances_size))
 	{
-		ce_contained("a tag's field lies over its tag header or tag index (%lu bytes at %lu in its tags)", size,
-			(unsigned long)((size_t)field - (size_t)ce_guard.header));
+		ce_contained("a tag's field lies over its tag header or tag index (%u bytes at %u in its tags)", size,
+			(uint32_t)((size_t)field - (size_t)ce_guard.header));
 		return FALSE;
 	}
 	return TRUE;
@@ -1135,16 +1135,16 @@ void ce_contained(
 }
 
 boolean ce_room_add(
-	unsigned long *bytes,
-	unsigned long more,
+	uint32_t *bytes,
+	uint32_t more,
 	char const *what)
 {
-	unsigned long limit = CE_IMAGE_TAG_CACHE_SIZE + CE_CONVERSION_ROOM;
+	uint32_t limit = CE_IMAGE_TAG_CACHE_SIZE + CE_CONVERSION_ROOM;
 
 	if (more > limit || *bytes > limit - more)
 	{
 		ce_refusal_explain_room();
-		return ce_refuse("%s need more than the tag cache's %lu bytes", what, limit);
+		return ce_refuse("%s need more than the tag cache's %u bytes", what, limit);
 	}
 	*bytes += more;
 	return TRUE;
@@ -1220,24 +1220,24 @@ typedef char ce_tags_inline_bounds_assert[
 #endif
 
 void *ce_tags_pointer(
-	unsigned long address,
-	long size)
+	uint32_t address,
+	int32_t size)
 {
 	extern boolean cache_file_tags_are_ce(void);
-	extern boolean pc_menu_owns(unsigned long address, long size);
+	extern boolean pc_menu_owns(uint32_t address, int32_t size);
 	/* (the zeroes: most reads are a block's few elements, so 16 KB; a
 	longer one, up to CE_TAGS_SCRATCH_LIMIT: each from memory taken the
 	first time one comes and kept, which a console spares only then) */
 	enum { SMALL_SCRATCH_SIZE = 0x4000 };
 	static byte *small_scratch;
 	static byte *large_scratch;
-	static long misses;
+	static int32_t misses;
 	byte *zeroes;
 
 	/* (the bounds first: they pass for nearly every read; then the menus'
 	own tags, added to the map's: menu_tags.c) */
 	if (!size || (address >= CE_IMAGE_TAG_CACHE_BASE && size > 0 &&
-		ce_range_within(address - CE_IMAGE_TAG_CACHE_BASE, (unsigned long)size,
+		ce_range_within(address - CE_IMAGE_TAG_CACHE_BASE, (uint32_t)size,
 			CE_IMAGE_TAG_CACHE_SIZE + CE_CONVERSION_ROOM)) ||
 		!cache_file_tags_are_ce() || pc_menu_owns(address, size))
 	{
@@ -1246,21 +1246,21 @@ void *ce_tags_pointer(
 	if (misses < 16)
 	{
 		misses++;
-		error(_error_silent, "Custom Edition map: its tags name %ld bytes at %08lx, outside them (read as zeroes)",
+		error(_error_silent, "Custom Edition map: its tags name %d bytes at %08x, outside them (read as zeroes)",
 			size, address);
 	}
-	if (size < 0 || (unsigned long)size > CE_TAGS_SCRATCH_LIMIT)
+	if (size < 0 || (uint32_t)size > CE_TAGS_SCRATCH_LIMIT)
 	{
 		error(_error_silent, "Custom Edition map: its tags are damaged; stopping");
 		system_exit(-1);
 	}
-	if ((unsigned long)size <= SMALL_SCRATCH_SIZE)
+	if ((uint32_t)size <= SMALL_SCRATCH_SIZE)
 	{
 		if (!small_scratch)
 			small_scratch = (byte *)system_malloc(SMALL_SCRATCH_SIZE);
 		if (!small_scratch)
 		{
-			error(_error_silent, "Custom Edition map: no memory for %ld bytes of its tags read as zeroes; stopping", size);
+			error(_error_silent, "Custom Edition map: no memory for %d bytes of its tags read as zeroes; stopping", size);
 			system_exit(-1);
 		}
 		zeroes = small_scratch;
@@ -1271,7 +1271,7 @@ void *ce_tags_pointer(
 			large_scratch = (byte *)system_malloc(CE_TAGS_SCRATCH_LIMIT);
 		if (!large_scratch)
 		{
-			error(_error_silent, "Custom Edition map: no memory for %ld bytes of its tags read as zeroes; stopping", size);
+			error(_error_silent, "Custom Edition map: no memory for %d bytes of its tags read as zeroes; stopping", size);
 			system_exit(-1);
 		}
 		zeroes = large_scratch;
@@ -1297,13 +1297,13 @@ if it is refused */
 boolean ce_map_check(
 	HANDLE file,
 	char const *map_name,
-	long file_length,
-	long tag_data_offset,
-	long tag_data_size)
+	int32_t file_length,
+	int32_t tag_data_offset,
+	int32_t tag_data_size)
 {
-	unsigned long file_size_high = 0;
-	unsigned long file_size = GetFileSize(file, &file_size_high);
-	unsigned long started = system_milliseconds();
+	uint32_t file_size_high = 0;
+	uint32_t file_size = GetFileSize(file, &file_size_high);
+	uint32_t started = system_milliseconds();
 	boolean valid;
 	char const *family = ce_map_family_name();
 	unsigned short opensauce_flags = 0;
@@ -1324,11 +1324,11 @@ boolean ce_map_check(
 	/* (an OpenSauce map's survey, logged before the checks: nothing for
 	other maps outside SPV3 mode) */
 	if (file_size != INVALID_FILE_SIZE && !file_size_high)
-		ce_opensauce_survey(file, map_name, file_size, (unsigned long)tag_data_offset, (unsigned long)tag_data_size);
+		ce_opensauce_survey(file, map_name, file_size, (uint32_t)tag_data_offset, (uint32_t)tag_data_size);
 	if (file_size == INVALID_FILE_SIZE || file_size_high || file_size > CE_MAXIMUM_FILE_SIZE)
 		valid = ce_refuse("its size could not be read, or is over 2 GB");
-	else if (file_length < CE_HEADER_SIZE || (unsigned long)file_length > file_size)
-		valid = ce_refuse("it is cut short: its header says %ld bytes, the file has %lu", file_length, file_size);
+	else if (file_length < CE_HEADER_SIZE || (uint32_t)file_length > file_size)
+		valid = ce_refuse("it is cut short: its header says %d bytes, the file has %u", file_length, file_size);
 	else if (ce_needs_opensauce(file, map_name, &opensauce_flags))
 	{
 		ce_refusal_explain("It needs OpenSauce.");
@@ -1359,7 +1359,7 @@ boolean ce_map_check(
 		}
 	}
 	else
-		valid = ce_map_check_tags(file, file_size, (unsigned long)tag_data_offset, (unsigned long)tag_data_size);
+		valid = ce_map_check_tags(file, file_size, (uint32_t)tag_data_offset, (uint32_t)tag_data_size);
 	ce_checking = FALSE;
 	opensauce_maps_check_done();
 	opensauce_mod_set_check_done(valid);
@@ -1390,7 +1390,7 @@ boolean ce_map_check(
 		ce_checked_bsp_count = ce_checking_bsp_count;
 		ce_checked_digests = ce_checking_digests;
 		ce_checked_stale = FALSE;
-		error(_error_silent, "%s map %s: checked (%lu ms)", family, map_name, system_milliseconds() - started);
+		error(_error_silent, "%s map %s: checked (%u ms)", family, map_name, system_milliseconds() - started);
 		opensauce_survey_checked(map_name, NULL);
 	}
 	return valid;
@@ -1405,14 +1405,14 @@ magazines and triggers, the animation graphs. FALSE, logged and shown as a
 refusal is, if any of it has moved */
 boolean ce_map_check_loaded(
 	void *tag_instances,
-	long tag_count,
-	unsigned long scenario_tag_index,
+	int32_t tag_count,
+	uint32_t scenario_tag_index,
 	char const *map_name)
 {
 	struct ce_image image;
 	struct ce_tag_instance const *scenario_instance;
 	byte *scenario;
-	long index;
+	int32_t index;
 	boolean valid = TRUE;
 
 	ce_refusal[0] = 0;
@@ -1427,10 +1427,10 @@ boolean ce_map_check_loaded(
 			index * CE_TAG_INSTANCE_SIZE);
 		char const *name = ce_image_pointer(&image, instance->name, 1);
 
-		if ((instance->tag_index & 0xffff) != (unsigned long)index || !name ||
-			!memchr(name, 0, MIN(image.base + image.size - instance->name, (unsigned long)CE_MAXIMUM_TAG_NAME_LENGTH)))
+		if ((instance->tag_index & 0xffff) != (uint32_t)index || !name ||
+			!memchr(name, 0, MIN(image.base + image.size - instance->name, (uint32_t)CE_MAXIMUM_TAG_NAME_LENGTH)))
 		{
-			valid = ce_refuse("tag %ld's handle or name moved as it loaded", index);
+			valid = ce_refuse("tag %d's handle or name moved as it loaded", index);
 		}
 		/* (a structure BSP's is placed as it loads: cache_files.c) */
 		else if (instance->group_tag == CE_BSP_GROUP ? instance->base_address != 0 :
@@ -1471,7 +1471,7 @@ boolean ce_map_bsp_reference_checked(
 	void const *reference)
 {
 	struct ce_bsp_reference loading;
-	long index;
+	int32_t index;
 
 	memcpy(&loading, reference, sizeof(loading));
 	for (index = 0; index < ce_checked_bsp_count; index++)
@@ -1509,7 +1509,7 @@ static boolean ce_map_loaded_changed(
 
 static boolean ce_map_loaded_matches(
 	void const *data,
-	unsigned long size,
+	uint32_t size,
 	byte const checked[CE_DIGEST_SIZE],
 	char const *what)
 {
@@ -1519,23 +1519,23 @@ static boolean ce_map_loaded_matches(
 	return memcmp(digest, checked, CE_DIGEST_SIZE) ? ce_map_loaded_changed(what) : TRUE;
 }
 
-unsigned long ce_map_checked_tags_tail(
+uint32_t ce_map_checked_tags_tail(
 	void)
 {
 	return ce_checked_digests.tags_tail;
 }
 
-unsigned long ce_map_checked_spare_room(
+uint32_t ce_map_checked_spare_room(
 	void)
 {
 	return ce_checked_digests.spare_room;
 }
 
-long ce_map_header_tag_data_size(
-	long version,
-	long file_length,
-	long tag_data_offset,
-	long tag_data_size)
+int32_t ce_map_header_tag_data_size(
+	int32_t version,
+	int32_t file_length,
+	int32_t tag_data_offset,
+	int32_t tag_data_size)
 {
 	if (version == CE_CACHE_VERSION_RETAIL && tag_data_size == file_length && tag_data_offset >= CE_HEADER_SIZE &&
 		tag_data_offset < file_length)
@@ -1547,7 +1547,7 @@ long ce_map_header_tag_data_size(
 
 boolean ce_map_loaded_tags_unchanged(
 	void const *tag_data,
-	unsigned long size)
+	uint32_t size)
 {
 	ce_load_changed = FALSE;
 	if (!CE_MAP_HASHED)
@@ -1590,10 +1590,10 @@ boolean ce_map_loaded_model_data_unchanged(
 boolean ce_map_loaded_bsp_unchanged(
 	void const *reference,
 	void const *bsp,
-	unsigned long size)
+	uint32_t size)
 {
 	struct ce_bsp_reference loading;
-	long index;
+	int32_t index;
 
 	memcpy(&loading, reference, sizeof(loading));
 	for (index = 0; index < ce_checked_bsp_count; index++)

@@ -1,7 +1,8 @@
 #ifndef MCC_CAMERA_H
 #define MCC_CAMERA_H
+#include <stdint.h>
 
-boolean mcc_camera_weapon_following(long unit_index);
+boolean mcc_camera_weapon_following(int32_t unit_index);
 
 #if defined(HALO_MCC) && !HALO_MCC
 /* no MCC maps in this build (HALO_MCC, halo_port_features.h): the hooks

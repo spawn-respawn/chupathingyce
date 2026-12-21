@@ -1010,7 +1010,7 @@ void server_link_begin(void)
 	if (hours && hours[0])
 	{
 		char *end;
-		long value = strtol(hours, &end, 10);
+		int32_t value = strtol(hours, &end, 10);
 
 		if (*end || value < 1 || value > CONTROL_LINK_ROLES_HOURS_MAXIMUM)
 		{

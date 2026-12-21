@@ -93,7 +93,7 @@ enum
 struct unit_camera_track
 {
 	struct tag_reference track;
-	long unused[3];
+	int32_t unused[3];
 };
 
 typedef char verify_unit_camera_track_size[sizeof(struct unit_camera_track) == 0x1C ? 1 : -1];
@@ -102,7 +102,7 @@ typedef char verify_unit_camera_track_size[sizeof(struct unit_camera_track) == 0
 struct unit_initial_weapon
 {
 	struct tag_reference weapon;
-	long unused[5];
+	int32_t unused[5];
 };
 
 typedef char verify_unit_initial_weapon_size[sizeof(struct unit_initial_weapon) == 0x24 ? 1 : -1];
@@ -113,7 +113,7 @@ struct unit_dialogue_variant_definition
 {
 	short variant_number;
 	short pad;
-	long unused;
+	int32_t unused;
 	struct tag_reference dialogue;
 };
 
@@ -136,7 +136,7 @@ typedef char verify_biped_contact_point_size[sizeof(struct biped_contact_point) 
 struct vehicle_definition
 {
 	struct unit_definition unit;
-	unsigned long flags;
+	uint32_t flags;
 	short vehicle_type;
 	short pad2f6;
 	real unknown2f8;
@@ -171,7 +171,7 @@ struct actor_variant_change_colors
 {
 	real_rgb_color color_lower_bound;
 	real_rgb_color color_upper_bound;
-	unsigned long unused[2];
+	uint32_t unused[2];
 };
 
 typedef char verify_actor_variant_change_colors_size[sizeof(struct actor_variant_change_colors) == 0x20 ? 1 : -1];
@@ -181,7 +181,7 @@ struct dialogue_definition
 {
 	short vocalization_enum_version;
 	word pad;
-	long unused[3];
+	int32_t unused[3];
 	struct tag_reference vocalizations[NUMBER_OF_DIALOGUE_VOCALIZATION_TYPES];
 	struct tag_reference unused_vocalizations[47];
 };
@@ -276,7 +276,7 @@ static boolean light_fixture_type_check(struct tag_validation *validation, void 
 
 /* how many nodes an object's model has (what its node matrices are), NONE
 if it has no model */
-static long object_node_count(
+static int32_t object_node_count(
 	struct tag_validation *validation,
 	struct object_definition const *definition)
 {
@@ -299,11 +299,11 @@ static void object_node_index_check(
 	short *node_index,
 	char const *name)
 {
-	long node_count = object_node_count(validation, definition);
+	int32_t node_count = object_node_count(validation, definition);
 
 	if (*node_index != NONE && node_count != NONE && (*node_index < 0 || *node_index >= node_count))
 	{
-		tag_validate_correct(validation, "has %s %d, past its model's %ld nodes: none", name, *node_index, node_count);
+		tag_validate_correct(validation, "has %s %d, past its model's %d nodes: none", name, *node_index, node_count);
 		*node_index = NONE;
 	}
 
@@ -699,7 +699,7 @@ struct weapon_firing_effect
 {
 	short shot_count_lower_bound;
 	short shot_count_upper_bound;
-	long unused[8];
+	int32_t unused[8];
 	struct tag_reference firing_effect;
 	struct tag_reference misfire_effect;
 	struct tag_reference empty_effect;

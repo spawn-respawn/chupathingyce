@@ -27,6 +27,7 @@ FUNCTIONS = ("network_game_server_mcc_confirm_answer", "network_game_server_mcc_
              "network_game_server_port_cooperative_apply", "network_game_server_port_change_cooperative_level")
 
 HARNESS = r"""
+#include <stdint.h>
 #include <stdio.h>
 #include <string.h>
 #include <wchar.h>
@@ -46,8 +47,8 @@ struct network_game_server { int state; struct { struct { char name[NETWORK_GAME
 static struct network_game_server the_server;
 static struct network_game_server *global_network_game_server_get(void) { return &the_server; }
 static void network_event(char const *format, ...) { (void)format; }
-static long would_drop;
-static long network_game_server_mcc_would_drop(struct network_game_server *server, char const *map_name)
+static int32_t would_drop;
+static int32_t network_game_server_mcc_would_drop(struct network_game_server *server, char const *map_name)
 { (void)server; (void)map_name; return would_drop; }
 static int mcc_level_name(char const *name) { return !strncmp(name, "mcc_maps\\", 9); }
 static char menu_map[64];

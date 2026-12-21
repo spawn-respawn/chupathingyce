@@ -105,7 +105,7 @@ void machines_dispose_from_old_map(
 }
 
 void machine_place(
-	long machine_index,
+	int32_t machine_index,
 	struct scenario_machine_datum *scenario_machine)
 {
 	struct machine_datum *machine = machine_get(machine_index);
@@ -132,7 +132,7 @@ void machine_place(
 }
 
 boolean machine_new(
-	long machine_index)
+	int32_t machine_index)
 {
 	struct machine_datum *machine = machine_get(machine_index);
 	struct machine_values definition;
@@ -161,21 +161,21 @@ boolean machine_new(
 }
 
 void machine_delete(
-	long machine_index)
+	int32_t machine_index)
 {
 	return;
 }
 
 void machine_bumped(
-	long machine_index,
-	long biped_index)
+	int32_t machine_index,
+	int32_t biped_index)
 {
 	(void)machine_get(machine_index);
 	return;
 }
 
 void machine_try_to_open_with_damage(
-	long machine_index)
+	int32_t machine_index)
 {
 	struct machine_datum *machine = machine_get(machine_index);
 
@@ -188,14 +188,14 @@ void machine_try_to_open_with_damage(
 }
 
 boolean machine_update(
-	long machine_index)
+	int32_t machine_index)
 {
 	boolean activate;
 	struct machine_values definition;
-	long *object_index;
+	int32_t *object_index;
 	short object_count;
 	real_vector3d elevator_offset;
-	long object_indices[16];
+	int32_t object_indices[16];
 	struct machine_datum *machine = machine_get(machine_index);
 
 	if (!machine_read(machine->definition_index, &definition)) return FALSE;
@@ -238,7 +238,7 @@ boolean machine_update(
 			NUMBEROF(object_indices));
 		if (object_count > 0)
 		{
-			long remaining_object_count;
+			int32_t remaining_object_count;
 
 			object_index = object_indices;
 			remaining_object_count = (unsigned short)object_count;
@@ -249,7 +249,7 @@ boolean machine_update(
 				boolean can_open = TRUE;
 
 				if (TEST_FLAG(*((byte *)unit + 0xb6), _object_function2_active_bit) ||
-					TEST_FLAG(*(unsigned long *)((byte *)unit_definition + 0x17c), _object_runtime_unit_cannot_open_doors_automatically_bit))
+					TEST_FLAG(*(uint32_t *)((byte *)unit_definition + 0x17c), _object_runtime_unit_cannot_open_doors_automatically_bit))
 				{
 					can_open = FALSE;
 				}
@@ -341,7 +341,7 @@ boolean machine_elevator_networked(
 }
 
 boolean machine_elevator_sample(
-	long machine_index,
+	int32_t machine_index,
 	real_point3d *sample)
 {
 	struct machine_datum *machine = machine_get(machine_index);
@@ -362,14 +362,14 @@ boolean machine_elevator_sample(
 bipeds riding it moved by the node's movement since the sample, and the
 node's position kept */
 void machine_elevator_carry_riders(
-	long machine_index,
+	int32_t machine_index,
 	real_point3d const *sample)
 {
 	struct machine_datum *machine = machine_get(machine_index);
 	struct machine_values definition;
 	real_point3d const *node_position;
 	real_vector3d elevator_offset;
-	long elevator_object_indices[2048];
+	int32_t elevator_object_indices[2048];
 	short object_count;
 
 	if (!machine_read(machine->definition_index, &definition) ||
@@ -394,12 +394,12 @@ void machine_elevator_carry_riders(
 			NUMBEROF(elevator_object_indices));
 		if (object_count > 0)
 		{
-			long *elevator_object_index = elevator_object_indices;
-			long remaining_object_count = (unsigned short)object_count;
+			int32_t *elevator_object_index = elevator_object_indices;
+			int32_t remaining_object_count = (unsigned short)object_count;
 
 			do
 			{
-				long biped_index = *elevator_object_index;
+				int32_t biped_index = *elevator_object_index;
 				struct biped_datum *biped = biped_get(biped_index);
 
 				if (biped->biped.elevator_object_index == machine_index)

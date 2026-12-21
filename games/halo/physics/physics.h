@@ -6,6 +6,7 @@ header included in hcex build.
 
 #ifndef __PHYSICS_H
 #define __PHYSICS_H
+#include <stdint.h>
 #pragma once
 
 /* ---------- headers */
@@ -25,7 +26,7 @@ struct powered_mass_point_datum;
 
 struct physics_instance
 {
-	long object_index;
+	int32_t object_index;
 	const struct physics_definition *physics;
 	real_matrix4x3 world_matrix;
 };
@@ -38,7 +39,7 @@ struct physics_test_vector_result
 
 /* ---------- prototypes/PHYSICS.C */
 
-boolean physics_instance_new(struct physics_instance *instance, long object_index);
+boolean physics_instance_new(struct physics_instance *instance, int32_t object_index);
 real pin_fraction(real value, real begin, real end);
 boolean physics_get_features_in_sphere(
 	struct physics_instance const *instance,
@@ -62,7 +63,7 @@ void physics_compute_new(
 	real_vector3d *total_force,
 	real_vector3d *total_torque);
 void physics_update(
-	long object_index,
+	int32_t object_index,
 	struct powered_mass_point_datum *powered_mass_points,
 	struct mass_point_datum *mass_points,
 	real_vector3d const *magic_force,

@@ -106,8 +106,8 @@ boolean opensauce_maps_accepts_header(
 			}
 			else
 			{
-				opensauce_survey_log("%s: OpenSauce flag uses_memory_upgrades: read with a tag cache of 0x%08lX",
-					map_name, (unsigned long)OPENSAUCE_TAG_CACHE_SIZE);
+				opensauce_survey_log("%s: OpenSauce flag uses_memory_upgrades: read with a tag cache of 0x%08X",
+					map_name, (uint32_t)OPENSAUCE_TAG_CACHE_SIZE);
 			}
 		}
 		else if (bit == _opensauce_header_uses_mod_data_files_bit && opensauce_mod_set_accepted())
@@ -158,15 +158,15 @@ boolean opensauce_maps_memory_upgrades(
 	return header && opensauce_maps_flags_upgrade(header->flags);
 }
 
-unsigned long opensauce_maps_tag_cache_size(
-	unsigned long custom_edition_size)
+uint32_t opensauce_maps_tag_cache_size(
+	uint32_t custom_edition_size)
 {
-	return opensauce_maps_memory_upgrades() ? (unsigned long)OPENSAUCE_TAG_CACHE_SIZE : custom_edition_size;
+	return opensauce_maps_memory_upgrades() ? (uint32_t)OPENSAUCE_TAG_CACHE_SIZE : custom_edition_size;
 }
 
-unsigned long opensauce_maps_header_tag_cache_size(
+uint32_t opensauce_maps_header_tag_cache_size(
 	void const *cache_header,
-	unsigned long custom_edition_size)
+	uint32_t custom_edition_size)
 {
 	struct opensauce_header header;
 
@@ -175,7 +175,7 @@ unsigned long opensauce_maps_header_tag_cache_size(
 	if (spv3_mode_active() ||
 		(cache_header && opensauce_header_read(cache_header, &header) && opensauce_maps_flags_upgrade(header.flags)))
 	{
-		return (unsigned long)OPENSAUCE_TAG_CACHE_SIZE;
+		return (uint32_t)OPENSAUCE_TAG_CACHE_SIZE;
 	}
 	return custom_edition_size;
 }
@@ -289,14 +289,14 @@ static boolean opensauce_maps_file_path(
 	char const *folder,
 	char const *file,
 	char *path,
-	long size)
+	int32_t size)
 {
 	static char const *const endings[] = { ".yelo", ".map" };
-	long index;
+	int32_t index;
 
 	if (size <= 0)
 		return FALSE;
-	for (index = 0; index < (long)NUMBEROF(endings); index++)
+	for (index = 0; index < (int32_t)NUMBEROF(endings); index++)
 	{
 		int length = snprintf(path, (size_t)size, "d:\\%s\\%s%s", folder, file, endings[index]);
 
@@ -310,7 +310,7 @@ static boolean opensauce_maps_file_path(
 boolean opensauce_maps_folder_map_path(
 	char const *file,
 	char *path,
-	long size)
+	int32_t size)
 {
 	if (!opensauce_maps_file_valid(file) || !_stricmp(file, "ui"))
 		return FALSE;
@@ -369,7 +369,7 @@ boolean opensauce_maps_pack_is_ui(
 boolean opensauce_maps_pack_map_path(
 	char const *file,
 	char *path,
-	long size)
+	int32_t size)
 {
 	char const *pack = opensauce_maps_pack();
 	char folder[48];
@@ -383,7 +383,7 @@ boolean opensauce_maps_pack_map_path(
 boolean opensauce_maps_pack_resource(
 	char const *name,
 	char *path,
-	long size)
+	int32_t size)
 {
 	char const *pack = opensauce_maps_pack();
 	int length;

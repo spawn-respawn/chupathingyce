@@ -133,7 +133,7 @@ static inline IUINT32 _ibound_(IUINT32 lower, IUINT32 middle, IUINT32 upper)
 	return _imin_(_imax_(lower, middle), upper);
 }
 
-static inline long _itimediff(IUINT32 later, IUINT32 earlier) 
+static inline int32_t _itimediff(IUINT32 later, IUINT32 earlier)
 {
 	return ((IINT32)(later - earlier));
 }
@@ -206,7 +206,7 @@ static int ikcp_output(ikcpcb *kcp, const void *data, int size)
 	assert(kcp);
 	assert(kcp->output);
 	if (ikcp_canlog(kcp, IKCP_LOG_OUTPUT)) {
-		ikcp_log(kcp, IKCP_LOG_OUTPUT, "[RO] %ld bytes", (long)size);
+		ikcp_log(kcp, IKCP_LOG_OUTPUT, "[RO] %d bytes", (int32_t)size);
 	}
 	if (size == 0) return 0;
 	return kcp->output((const char*)data, size, kcp, kcp->user);
@@ -220,7 +220,7 @@ void ikcp_qprint(const char *name, const struct IQUEUEHEAD *head)
 	printf("<%s>: [", name);
 	for (p = head->next; p != head; p = p->next) {
 		const IKCPSEG *seg = iqueue_entry(p, const IKCPSEG, node);
-		printf("(%lu %d)", (unsigned long)seg->sn, (int)(seg->ts % 10000));
+		printf("(%u %d)", (uint32_t)seg->sn, (int)(seg->ts % 10000));
 		if (p->next != head) printf(",");
 	}
 	printf("]\n");
@@ -401,7 +401,7 @@ int ikcp_recv(ikcpcb *kcp, char *buffer, int len)
 		fragment = seg->frg;
 
 		if (ikcp_canlog(kcp, IKCP_LOG_RECV)) {
-			ikcp_log(kcp, IKCP_LOG_RECV, "recv sn=%lu", (unsigned long)seg->sn);
+			ikcp_log(kcp, IKCP_LOG_RECV, "recv sn=%u", (uint32_t)seg->sn);
 		}
 
 		if (ispeek == 0) {
@@ -564,7 +564,7 @@ static void ikcp_update_ack(ikcpcb *kcp, IINT32 rtt)
 		kcp->rx_srtt = rtt;
 		kcp->rx_rttval = rtt / 2;
 	}	else {
-		long delta = rtt - kcp->rx_srtt;
+		int32_t delta = rtt - kcp->rx_srtt;
 		if (delta < 0) delta = -delta;
 		kcp->rx_rttval = (3 * kcp->rx_rttval + delta) / 4;
 		kcp->rx_srtt = (7 * kcp->rx_srtt + rtt) / 8;
@@ -749,7 +749,7 @@ void ikcp_parse_data(ikcpcb *kcp, IKCPSEG *newseg)
 
 #if 0
 	ikcp_qprint("rcvbuf", &kcp->rcv_buf);
-	printf("rcv_nxt=%lu\n", kcp->rcv_nxt);
+	printf("rcv_nxt=%u\n", kcp->rcv_nxt);
 #endif
 
 	// move available data from rcv_buf -> rcv_queue
@@ -768,7 +768,7 @@ void ikcp_parse_data(ikcpcb *kcp, IKCPSEG *newseg)
 
 #if 0
 	ikcp_qprint("queue", &kcp->rcv_queue);
-	printf("rcv_nxt=%lu\n", kcp->rcv_nxt);
+	printf("rcv_nxt=%u\n", kcp->rcv_nxt);
 #endif
 
 #if 1
@@ -781,7 +781,7 @@ void ikcp_parse_data(ikcpcb *kcp, IKCPSEG *newseg)
 //---------------------------------------------------------------------
 // input data
 //---------------------------------------------------------------------
-int ikcp_input(ikcpcb *kcp, const char *data, long size)
+int ikcp_input(ikcpcb *kcp, const char *data, int32_t size)
 {
 	IUINT32 prev_una = kcp->snd_una;
 	IUINT32 prev_nsnd_buf = kcp->nsnd_buf;
@@ -818,7 +818,7 @@ int ikcp_input(ikcpcb *kcp, const char *data, long size)
 
 		size -= IKCP_OVERHEAD;
 
-		if ((long)size < (long)len || (int)len < 0) return -2;
+		if ((int32_t)size < (int32_t)len || (int)len < 0) return -2;
 
 		if (cmd != IKCP_CMD_PUSH && cmd != IKCP_CMD_ACK &&
 			cmd != IKCP_CMD_WASK && cmd != IKCP_CMD_WINS) 
@@ -853,15 +853,15 @@ int ikcp_input(ikcpcb *kcp, const char *data, long size)
 			}
 			if (ikcp_canlog(kcp, IKCP_LOG_IN_ACK)) {
 				ikcp_log(kcp, IKCP_LOG_IN_ACK, 
-					"input ack: sn=%lu rtt=%ld rto=%ld", (unsigned long)sn, 
-					(long)_itimediff(kcp->current, ts),
-					(long)kcp->rx_rto);
+					"input ack: sn=%u rtt=%d rto=%d", (uint32_t)sn,
+					(int32_t)_itimediff(kcp->current, ts),
+					(int32_t)kcp->rx_rto);
 			}
 		}
 		else if (cmd == IKCP_CMD_PUSH) {
 			if (ikcp_canlog(kcp, IKCP_LOG_IN_DATA)) {
 				ikcp_log(kcp, IKCP_LOG_IN_DATA, 
-					"input psh: sn=%lu ts=%lu", (unsigned long)sn, (unsigned long)ts);
+					"input psh: sn=%u ts=%u", (uint32_t)sn, (uint32_t)ts);
 			}
 			if (_itimediff(sn, kcp->rcv_nxt + kcp->rcv_wnd) < 0) {
 				ikcp_ack_push(kcp, sn, ts);
@@ -896,7 +896,7 @@ int ikcp_input(ikcpcb *kcp, const char *data, long size)
 			// do nothing
 			if (ikcp_canlog(kcp, IKCP_LOG_IN_WINS)) {
 				ikcp_log(kcp, IKCP_LOG_IN_WINS,
-					"input wins: %lu", (unsigned long)(wnd));
+					"input wins: %u", (uint32_t)(wnd));
 			}
 		}
 		else {

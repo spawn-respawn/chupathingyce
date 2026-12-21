@@ -6,5 +6,5 @@
 struct player_action;
 
 /* Called only for Bot 1 after the ordinary solo-host and living-unit gates. */
-boolean navigation_probe_action(long unit_index, struct player_action *action);
+boolean navigation_probe_action(int32_t unit_index, struct player_action *action);
 #endif

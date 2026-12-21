@@ -30,7 +30,7 @@ int opence_welcome_due(
 	int present,
 	int kind,
 	int spawned,
-	unsigned long now)
+	uint32_t now)
 {
 	if (machine < 0 || machine >= OPENCE_WELCOME_MACHINES)
 		return 0;

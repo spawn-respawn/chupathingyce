@@ -53,8 +53,8 @@ typedef char scenario_conversation_definition_size_assert[
 /* ---------- public code */
 
 boolean action_converse_setup(
-	long actor_index,
-	long conversation_index,
+	int32_t actor_index,
+	int32_t conversation_index,
 	struct converse_state_data *state_data)
 {
 	struct conversation_datum *conversation;
@@ -81,13 +81,13 @@ boolean action_converse_setup(
 }
 
 void action_converse_begin(
-	long actor_index)
+	int32_t actor_index)
 {
 	return;
 }
 
 boolean action_converse_perform(
-	long actor_index)
+	int32_t actor_index)
 {
 	struct actor_datum *actor = actor_get(actor_index);
 	struct converse_state_data *state_data = &actor->state.action_data.converse;
@@ -143,7 +143,7 @@ boolean action_converse_perform(
 }
 
 void action_converse_update(
-	long actor_index)
+	int32_t actor_index)
 {
 	actor_get(actor_index);
 
@@ -151,12 +151,12 @@ void action_converse_update(
 }
 
 void action_converse_control(
-	long actor_index)
+	int32_t actor_index)
 {
 	struct actor_datum *actor = actor_get(actor_index);
 	struct converse_state_data *state_data = &actor->state.action_data.converse;
 	struct conversation_datum *conversation = NULL;
-	long prop_index = NONE;
+	int32_t prop_index = NONE;
 
 	if (state_data->conversation_index != NONE)
 		conversation = ai_conversation_header_get(state_data->conversation_index);
@@ -185,9 +185,9 @@ void action_converse_control(
 }
 
 void action_converse_replace_prop(
-	long actor_index,
-	long old_prop_index,
-	long new_prop_index)
+	int32_t actor_index,
+	int32_t old_prop_index,
+	int32_t new_prop_index)
 {
 	struct actor_datum *actor = actor_get(actor_index);
 	struct converse_state_data *state_data = &actor->state.action_data.converse;
@@ -199,7 +199,7 @@ void action_converse_replace_prop(
 }
 
 void actor_conversation_control(
-	long actor_index)
+	int32_t actor_index)
 {
 	struct actor_datum *actor = actor_get(actor_index);
 
@@ -207,7 +207,7 @@ void actor_conversation_control(
 		actor->external_orders.conversation_attention_unit_index != NONE)
 	{
 		struct direction_specification direction;
-		long prop_index = prop_get_active_by_unit_index(
+		int32_t prop_index = prop_get_active_by_unit_index(
 			actor_index,
 			actor->external_orders.conversation_attention_unit_index);
 
@@ -235,7 +235,7 @@ void actor_conversation_control(
 }
 
 void actor_conversation_end(
-	long actor_index)
+	int32_t actor_index)
 {
 	struct actor_datum *actor = actor_get(actor_index);
 
@@ -251,7 +251,7 @@ void actor_conversation_end(
 }
 
 void action_converse_end(
-	long actor_index)
+	int32_t actor_index)
 {
 	struct actor_datum *actor = actor_get(actor_index);
 

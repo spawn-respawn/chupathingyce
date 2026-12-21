@@ -121,22 +121,22 @@ struct unit_hud_state
 	real last_shield_vitality;
 	real last_body_vitality;
 	real fade_time;
-	long last_shield_hit_time;
-	long last_shield_flash_time;
-	long last_health_flash_time;
-	long last_motion_sensor_flash_time;
-	long last_unit_index;
+	int32_t last_shield_hit_time;
+	int32_t last_shield_flash_time;
+	int32_t last_health_flash_time;
+	int32_t last_motion_sensor_flash_time;
+	int32_t last_unit_index;
 	word auxilary_active_type_flags;
 	short auxilary_flash_time[1];
 	word sound_flags;
 	byte pad26[2];
-	long last_sound_handles[12];
+	int32_t last_sound_handles[12];
 };
 
 struct unit_hud_globals
 {
 	struct unit_hud_state hud_states[MAXIMUM_NUMBER_OF_LOCAL_PLAYERS];
-	long script_flags;
+	int32_t script_flags;
 };
 
 typedef char unit_hud_state_auxilary_flash_time_offset_assert[
@@ -387,14 +387,14 @@ void scripted_hud_blink_motion_sensor(
 
 /* port: the scripts' show and blink flags, for network co-op
 (port/linux/game/network_coop.c) */
-long hud_unit_port_script_flags(
+int32_t hud_unit_port_script_flags(
 	void)
 {
 	return unit_hud_globals->script_flags;
 }
 
 void hud_unit_port_set_script_flags(
-	long flags)
+	int32_t flags)
 {
 	unit_hud_globals->script_flags = flags;
 }
@@ -422,7 +422,7 @@ void hud_play_unit_sounds(
 	boolean show_hud)
 {
 	struct unit_hud_state *hud_state = get_hud_state(player->local_player_index);
-	long unit_index = player->unit_index;
+	int32_t unit_index = player->unit_index;
 
 	if (unit_index == NONE)
 		unit_index = hud_state->last_unit_index;
@@ -436,7 +436,7 @@ void hud_play_unit_sounds(
 		{
 			struct unit_definition const *unit_definition =
 				unit_definition_get(unit->definition_index);
-			long active_hud_index = unit_definition_get_active_hud_index(
+			int32_t active_hud_index = unit_definition_get_active_hud_index(
 				unit_definition,
 				local_player_count() > 1);
 
@@ -446,7 +446,7 @@ void hud_play_unit_sounds(
 			{
 				struct unit_hud_interface_definition const *hud_definition =
 					unit_hud_interface_definition_get(active_hud_index);
-				unsigned long sound_flags = 0;
+				uint32_t sound_flags = 0;
 
 				if (TEST_FLAG(unit->object.flags, _object_on_media_bit) ||
 					!(unit->object.body_vitality > 0.0f))
@@ -531,14 +531,14 @@ void hud_play_unit_sounds(
 static void hud_update_unit_local_player(
 	short local_player_index)
 {
-	long return_eip = get_return_eip();
-	long stack_buffer[STACK_BUFFER_LENGTH];
+	int32_t return_eip = get_return_eip();
+	int32_t stack_buffer[STACK_BUFFER_LENGTH];
 
 	csmemset(stack_buffer, 0x62, sizeof(stack_buffer));
 
 	if (local_player_get_player_index(local_player_index) != NONE)
 	{
-		long unit_index = player_get(
+		int32_t unit_index = player_get(
 			local_player_get_player_index(local_player_index))->unit_index;
 
 		if (unit_index != NONE)
@@ -604,7 +604,7 @@ static void hud_update_unit_local_player(
 
 	if (cinematic_in_progress())
 	{
-		long player_index = local_player_get_player_index(local_player_index);
+		int32_t player_index = local_player_get_player_index(local_player_index);
 
 		if (player_index != NONE)
 		{
@@ -624,7 +624,7 @@ static void hud_update_unit_local_player(
 void hud_render_damage_indicators(
 	short local_player_index)
 {
-	long unit_index;
+	int32_t unit_index;
 
 	if (local_player_index == NONE)
 		return;
@@ -665,7 +665,7 @@ void hud_render_damage_indicators(
 			if (damage_indicators[direction] > 0 &&
 				damage_indicators[direction] < TICKS_PER_SECOND)
 			{
-				long bitmap_group_index;
+				int32_t bitmap_group_index;
 				short sequence_index;
 				struct bitmap_data const *bitmap;
 				real_rectangle2d const *clip;
@@ -744,8 +744,8 @@ void hud_render_damage_indicators(
 				{
 					point2d corner;
 
-					corner.x = (short)(long)screen_position.x;
-					corner.y = (short)(long)screen_position.y;
+					corner.x = (short)(int32_t)screen_position.x;
+					corner.y = (short)(int32_t)screen_position.y;
 					hud_draw_bitmap_direct(
 						bitmap,
 						_hud_anchor_center,
@@ -775,7 +775,7 @@ void hud_render_damage_indicators(
 /* ---------- public code */
 
 void hud_tick_shield(
-	long player_index,
+	int32_t player_index,
 	real amount)
 {
 	short local_player_index;
@@ -810,9 +810,9 @@ void hud_update_unit(
 void hud_render_unit_interface(
 	struct player_datum *player)
 {
-	static long overcharge_count = 4;
-	long return_eip = get_return_eip();
-	long stack_buffer[STACK_BUFFER_LENGTH];
+	static int32_t overcharge_count = 4;
+	int32_t return_eip = get_return_eip();
+	int32_t stack_buffer[STACK_BUFFER_LENGTH];
 
 	csmemset(stack_buffer, 0x62, sizeof(stack_buffer));
 	match_assert(
@@ -830,18 +830,18 @@ void hud_render_unit_interface(
 		struct unit_definition const *unit_definition =
 			unit_definition_get(unit->definition_index);
 		short local_player_index = player->local_player_index;
-		long player_index = local_player_get_player_index(local_player_index);
+		int32_t player_index = local_player_get_player_index(local_player_index);
 		struct unit_hud_state *hud_state = get_hud_state(local_player_index);
-		long unit_indices[18] = { player->unit_index };
-		long unit_hud_indices[18] =
+		int32_t unit_indices[18] = { player->unit_index };
+		int32_t unit_hud_indices[18] =
 		{
 			unit_definition_get_active_hud_index(
 				unit_definition,
 				local_player_count() > 1)
 		};
-		long unit_count = 1;
-		unsigned long auxilary_flags;
-		unsigned long aux_activated_when_disabled_flags;
+		int32_t unit_count = 1;
+		uint32_t auxilary_flags;
+		uint32_t aux_activated_when_disabled_flags;
 		real auxilary_values[1];
 
 		if (hud_state->last_unit_index == NONE)
@@ -851,7 +851,7 @@ void hud_render_unit_interface(
 		if (unit->object.parent_object_index != NONE &&
 			unit->unit.parent_seat_index != NONE)
 		{
-			long parent_unit_index = unit->object.parent_object_index;
+			int32_t parent_unit_index = unit->object.parent_object_index;
 			struct unit_datum *parent_unit = unit_get(parent_unit_index);
 			struct unit_definition const *parent_unit_definition =
 				unit_definition_get(parent_unit->definition_index);
@@ -859,7 +859,7 @@ void hud_render_unit_interface(
 				&parent_unit_definition->unit.seats,
 				unit->unit.parent_seat_index,
 				struct unit_seat);
-			long parent_hud_index;
+			int32_t parent_hud_index;
 
 			get_hud_state(local_player_index);
 			parent_hud_index = unit_definition_get_active_hud_index(
@@ -868,7 +868,7 @@ void hud_render_unit_interface(
 
 			if (TEST_FLAG(seat->flags, _unit_seat_driver_bit))
 			{
-				long child_unit_index;
+				int32_t child_unit_index;
 
 				if (parent_hud_index != NONE)
 				{
@@ -998,7 +998,7 @@ void hud_render_unit_interface(
 								0x007F00FF,
 							};
 							pixel32 *overcharge_color = color;
-							long overcharge_index;
+							int32_t overcharge_index;
 
 							for (overcharge_index = 0;
 								overcharge_index <= overcharge_count;
@@ -1301,9 +1301,9 @@ void hud_render_unit_interface(
 
 						if (TEST_FLAG(auxilary_flags, meter->type))
 						{
-							long background_bitmap_index = verify_tag_reference(
+							int32_t background_bitmap_index = verify_tag_reference(
 								&meter->panel.background.interface_bitmap);
-							long meter_bitmap_index = verify_tag_reference(
+							int32_t meter_bitmap_index = verify_tag_reference(
 								&meter->panel.meter.meter_bitmap);
 							short draw_flags = 0;
 
@@ -1358,7 +1358,7 @@ void hud_render_unit_interface(
 								hud_state->auxilary_flash_time[meter->type] <
 									get_flash_duration(&meter->panel.background.colors)))
 						{
-							long background_bitmap_index = verify_tag_reference(
+							int32_t background_bitmap_index = verify_tag_reference(
 								&meter->panel.background.interface_bitmap);
 							short draw_flags = 0;
 
@@ -1402,7 +1402,7 @@ void hud_render_unit_interface(
 #ifdef HALO_GAME_BROWSER
 /* port: an element's drawn size (its sprite's, hud_calculate_bitmap_bounds') */
 static void hud_unit_port_element_size(
-	long bitmap_group_index,
+	int32_t bitmap_group_index,
 	short sequence_index,
 	real *width,
 	real *height)
@@ -1441,13 +1441,13 @@ void hud_render_progress_meter(
 	short local_player_index,
 	real fraction)
 {
-	long player_index = local_player_get_player_index(local_player_index);
+	int32_t player_index = local_player_get_player_index(local_player_index);
 	struct player_datum *player = player_index != NONE ? player_get(player_index) : NULL;
 	struct unit_hud_interface_definition *hud_definition;
 	struct meter_hud_element_definition meter;
 	struct static_hud_element_definition background;
 	struct hud_absolute_placement_definition placement;
-	long hud_index;
+	int32_t hud_index;
 	short value_scale;
 	short draw_flags = 0;
 	short y = (short)(-(render.camera.window_bounds.y1 - render.camera.window_bounds.y0) / 6);
@@ -1475,9 +1475,9 @@ void hud_render_progress_meter(
 	placement.corner = _hud_anchor_center;
 	if (background.interface_bitmap.index != NONE)
 	{
-		meter.placement.offset.x = (short)(long)(background_width * 0.5f - meter_width * 0.5f -
+		meter.placement.offset.x = (short)(int32_t)(background_width * 0.5f - meter_width * 0.5f -
 			(hud_definition->shield_meter.meter.placement.offset.x - background.placement.offset.x));
-		meter.placement.offset.y = (short)(long)(y - background_height * 0.5f + meter_height * 0.5f +
+		meter.placement.offset.y = (short)(int32_t)(y - background_height * 0.5f + meter_height * 0.5f +
 			(hud_definition->shield_meter.meter.placement.offset.y - background.placement.offset.y));
 		background.placement.offset.x = 0;
 		background.placement.offset.y = y;

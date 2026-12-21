@@ -16,33 +16,33 @@ struct _object_datum
 {
 	real_point3d position;
 	real_vector3d forward, up, translational_velocity, angular_velocity;
-	unsigned long flags, damage_flags;
+	uint32_t flags, damage_flags;
 	short type;
 };
 struct _unit_datum { short unused; };
-struct _biped_datum { unsigned long flags; byte limp_body_current_relaxation_iterations, limp_body_max_relaxation_iterations; };
-struct biped_datum { long definition_index; struct _object_datum object; struct _unit_datum unit; struct _biped_datum biped; };
+struct _biped_datum { uint32_t flags; byte limp_body_current_relaxation_iterations, limp_body_max_relaxation_iterations; };
+struct biped_datum { int32_t definition_index; struct _object_datum object; struct _unit_datum unit; struct _biped_datum biped; };
 #define object_datum biped_datum
-struct biped_definition { struct { unsigned long flags; } biped; };
+struct biped_definition { struct { uint32_t flags; } biped; };
 static struct biped_datum body;
 static struct biped_definition definition;
 static boolean debug_biped_limp_body_disable;
 static real_point3d node;
 static int interpolations;
 
-static struct biped_datum *object_get(long index) { CHECK(index == BODY, "not the body"); return &body; }
-static void *object_get_and_verify_type(long index, unsigned long mask)
+static struct biped_datum *object_get(int32_t index) { CHECK(index == BODY, "not the body"); return &body; }
+static void *object_get_and_verify_type(int32_t index, uint32_t mask)
 {
 	CHECK(index == BODY && TEST_FLAG(mask, body.object.type), "not a biped");
 	return &body;
 }
-static void *object_try_and_get_and_verify_type(long index, unsigned long mask)
+static void *object_try_and_get_and_verify_type(int32_t index, uint32_t mask)
 {
 	return index == BODY && TEST_FLAG(mask, body.object.type) ? &body : NULL;
 }
 #define biped_get(index) ((struct biped_datum *)object_get_and_verify_type((index), _object_mask_biped))
-static struct biped_definition *biped_definition_get(long index) { return &definition; }
-static long biped_limp_noodle_get_max_relaxation_iterations(long index) { return RELAXATION_ITERATIONS; }
+static struct biped_definition *biped_definition_get(int32_t index) { return &definition; }
+static int32_t biped_limp_noodle_get_max_relaxation_iterations(int32_t index) { return RELAXATION_ITERATIONS; }
 static void pose_compute(void)
 {
 	node = body.object.position;
@@ -50,7 +50,7 @@ static void pose_compute(void)
 		node.z += FALL_POSE;
 }
 /* (objects.c: placed, its nodes are computed, fixed or not) */
-static void object_set_position(long index, real_point3d const *position, real_vector3d const *forward, real_vector3d const *up)
+static void object_set_position(int32_t index, real_point3d const *position, real_vector3d const *forward, real_vector3d const *up)
 {
 	CHECK(index == BODY, "not the body");
 	body.object.position = *position;
@@ -58,9 +58,9 @@ static void object_set_position(long index, real_point3d const *position, real_v
 	body.object.up = *up;
 	pose_compute();
 }
-static void render_interpolation_correct_object(long index, real_vector3d const *offset) { interpolations++; }
-static boolean distributed_vehicle_unsteered(long index) { return FALSE; }
-static boolean distributed_object_follows_host(long index) { return FALSE; }
+static void render_interpolation_correct_object(int32_t index, real_vector3d const *offset) { interpolations++; }
+static boolean distributed_vehicle_unsteered(int32_t index) { return FALSE; }
+static boolean distributed_object_follows_host(int32_t index) { return FALSE; }
 static boolean distributed_transform_valid(real_point3d const *position, real_vector3d const *forward, real_vector3d const *up,
 	real_vector3d const *velocity, real_vector3d const *angular_velocity, real_vector3d *valid_forward, real_vector3d *valid_up)
 {

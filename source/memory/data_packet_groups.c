@@ -181,7 +181,7 @@ boolean data_packet_group_encode_packet(
 	void *encoded_packet,
 	short *encoded_packet_size,
 	short packet_type,
-	long packet_version)
+	int32_t packet_version)
 {
 	char const *error = NULL;
 	struct data_packet_entry *packet;

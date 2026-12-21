@@ -449,12 +449,12 @@ static boolean enumerate_mapfile_end(
 	word memory_unit_index);
 static boolean enumerate_saved_game_file_from_mapfile(
 	struct enumerated_saved_game_file *file);
-static long count_enumerated_profiles_in_mapfile(
+static int32_t count_enumerated_profiles_in_mapfile(
 	word memory_unit_index);
-static long build_saved_game_file_index(
-	long type,
-	long memory_unit_index,
-	long n,
+static int32_t build_saved_game_file_index(
+	int32_t type,
+	int32_t memory_unit_index,
+	int32_t n,
 	boolean read_only,
 	boolean valid);
 static boolean enumerate_saved_game_files_end(
@@ -477,7 +477,7 @@ static boolean remove_nth_entry_in_mapfile(
 static boolean append_entry_to_mapfile(
 	word memory_unit_index,
 	struct enumerated_saved_game_file *file,
-	long *profile_index);
+	int32_t *profile_index);
 static void enumerate_memory_units(
 	void);
 static boolean saved_game_files_take_mapfile_mutex(
@@ -589,11 +589,11 @@ void saved_game_files_dispose(
 
 boolean saved_game_file_close(
 	struct file_reference *saved_game_file,
-	long profile_index)
+	int32_t profile_index)
 {
-	long type = SAVED_GAME_FILE_INDEX_TYPE(profile_index);
-	long memory_unit = SAVED_GAME_FILE_INDEX_MEMORY_UNIT(profile_index);
-	long n = SAVED_GAME_FILE_INDEX_FILE_INDEX(profile_index);
+	int32_t type = SAVED_GAME_FILE_INDEX_TYPE(profile_index);
+	int32_t memory_unit = SAVED_GAME_FILE_INDEX_MEMORY_UNIT(profile_index);
+	int32_t n = SAVED_GAME_FILE_INDEX_FILE_INDEX(profile_index);
 	boolean success;
 
 	match_assert(
@@ -624,7 +624,7 @@ boolean saved_game_file_close(
 }
 
 word saved_game_file_get_type(
-	long profile_index)
+	int32_t profile_index)
 {
 	return SAVED_GAME_FILE_INDEX_TYPE(profile_index);
 }
@@ -675,7 +675,7 @@ short saved_game_perform_file_system_checks(
 		HANDLE find_handle = XFindFirstSaveGame(
 			wide_to_ascii(memory_unit_root_path[_memory_unit_hard_drive], root_path, sizeof(root_path)),
 			&find_data);
-		unsigned long number_of_saved_games = 1;
+		uint32_t number_of_saved_games = 1;
 
 		if (find_handle != INVALID_HANDLE_VALUE)
 		{
@@ -967,11 +967,11 @@ static void saved_game_files_release_mapfile_mutex(
 }
 
 wchar_t *saved_game_file_get_display_name(
-	long profile_index)
+	int32_t profile_index)
 {
 	struct enumerated_saved_game_file file;
-	long memory_unit = SAVED_GAME_FILE_INDEX_MEMORY_UNIT(profile_index);
-	long n = SAVED_GAME_FILE_INDEX_FILE_INDEX(profile_index);
+	int32_t memory_unit = SAVED_GAME_FILE_INDEX_MEMORY_UNIT(profile_index);
+	int32_t n = SAVED_GAME_FILE_INDEX_FILE_INDEX(profile_index);
 
 	match_assert(
 		"c:\\halo\\SOURCE\\saved games\\saved_game_files.c",
@@ -999,12 +999,12 @@ wchar_t *saved_game_file_get_display_name(
 
 boolean saved_game_file_open(
 	struct file_reference *saved_game_file,
-	long profile_index)
+	int32_t profile_index)
 {
 	struct enumerated_saved_game_file file;
-	long type = SAVED_GAME_FILE_INDEX_TYPE(profile_index);
-	long memory_unit = SAVED_GAME_FILE_INDEX_MEMORY_UNIT(profile_index);
-	long n = SAVED_GAME_FILE_INDEX_FILE_INDEX(profile_index);
+	int32_t type = SAVED_GAME_FILE_INDEX_TYPE(profile_index);
+	int32_t memory_unit = SAVED_GAME_FILE_INDEX_MEMORY_UNIT(profile_index);
+	int32_t n = SAVED_GAME_FILE_INDEX_FILE_INDEX(profile_index);
 	boolean success;
 
 	match_assert(
@@ -1053,7 +1053,7 @@ static char const saved_game_file_backup_suffix[] = ".bak";
 /* the file at path read whole into block, when its checksum is good */
 static boolean saved_game_file_read_valid_block(
 	char const *path,
-	long checksum_data_size,
+	int32_t checksum_data_size,
 	byte *block)
 {
 	struct file_reference file;
@@ -1085,13 +1085,13 @@ static boolean saved_game_file_backup_path(
 }
 
 boolean saved_game_file_write_block(
-	long profile_index,
+	int32_t profile_index,
 	void const *block,
 	boolean keep_backup)
 {
 	struct enumerated_saved_game_file file;
-	long memory_unit = SAVED_GAME_FILE_INDEX_MEMORY_UNIT(profile_index);
-	long n = SAVED_GAME_FILE_INDEX_FILE_INDEX(profile_index);
+	int32_t memory_unit = SAVED_GAME_FILE_INDEX_MEMORY_UNIT(profile_index);
+	int32_t n = SAVED_GAME_FILE_INDEX_FILE_INDEX(profile_index);
 	byte previous_block[SAVED_GAME_FILE_BLOCK_SIZE];
 	char backup_path[MAXIMUM_FILENAME_LENGTH+1];
 	boolean written = FALSE;
@@ -1131,7 +1131,7 @@ boolean saved_game_file_write_block(
 is good: TRUE once the file is whole again */
 static boolean saved_game_file_restore_backup(
 	char const *path,
-	long checksum_data_size)
+	int32_t checksum_data_size)
 {
 	byte block[SAVED_GAME_FILE_BLOCK_SIZE];
 	char backup_path[MAXIMUM_FILENAME_LENGTH+1];
@@ -1150,14 +1150,14 @@ static boolean saved_game_file_restore_backup(
 #endif
 
 boolean synchronize_metadata_display_name_with_profile_name(
-	long profile_index,
+	int32_t profile_index,
 	wchar_t *game_display_name)
 {
 	struct enumerated_saved_game_file file;
 	boolean success = TRUE;
-	long type = SAVED_GAME_FILE_INDEX_TYPE(profile_index);
-	long memory_unit = SAVED_GAME_FILE_INDEX_MEMORY_UNIT(profile_index);
-	long n = SAVED_GAME_FILE_INDEX_FILE_INDEX(profile_index);
+	int32_t type = SAVED_GAME_FILE_INDEX_TYPE(profile_index);
+	int32_t memory_unit = SAVED_GAME_FILE_INDEX_MEMORY_UNIT(profile_index);
+	int32_t n = SAVED_GAME_FILE_INDEX_FILE_INDEX(profile_index);
 
 	match_assert(
 		"c:\\halo\\SOURCE\\saved games\\saved_game_files.c",
@@ -1301,7 +1301,7 @@ boolean synchronize_metadata_display_name_with_profile_name(
 }
 
 boolean saved_game_file_get_path_to_enclosing_directory(
-	long profile_index,
+	int32_t profile_index,
 	char *full_path)
 {
 	struct enumerated_saved_game_file file;
@@ -1316,8 +1316,8 @@ boolean saved_game_file_get_path_to_enclosing_directory(
 
 	if (profile_index != NONE)
 	{
-		long memory_unit = SAVED_GAME_FILE_INDEX_MEMORY_UNIT(profile_index);
-		long n = SAVED_GAME_FILE_INDEX_FILE_INDEX(profile_index);
+		int32_t memory_unit = SAVED_GAME_FILE_INDEX_MEMORY_UNIT(profile_index);
+		int32_t n = SAVED_GAME_FILE_INDEX_FILE_INDEX(profile_index);
 
 		match_assert(
 			"c:\\halo\\SOURCE\\saved games\\saved_game_files.c",
@@ -1405,8 +1405,8 @@ static boolean set_nth_entry_in_mapfile(
 				memory_unit_mapfile_path[memory_unit_index], FALSE) &&
 			file_open(&saved_game_files_globals.memory_unit_mapfile, FLAG(_permission_write_bit)))
 		{
-			unsigned long mapfile_size = file_get_eof(&saved_game_files_globals.memory_unit_mapfile);
-			unsigned long entry_offset = n*sizeof(struct enumerated_saved_game_file);
+			uint32_t mapfile_size = file_get_eof(&saved_game_files_globals.memory_unit_mapfile);
+			uint32_t entry_offset = n*sizeof(struct enumerated_saved_game_file);
 
 			if (mapfile_size%sizeof(struct enumerated_saved_game_file))
 			{
@@ -1461,14 +1461,14 @@ static short enumerate_default_profiles(
 	return number_of_playlist_files+number_of_player_profile_files;
 }
 
-long create_enumerated_saved_game_file(
+int32_t create_enumerated_saved_game_file(
 	word saved_game_file_type,
 	short local_player_index,
 	wchar_t *display_name)
 {
 	byte block[SAVED_GAME_FILE_BLOCK_SIZE];
 	struct file_reference saved_game_file;
-	long new_profile_index = NONE;
+	int32_t new_profile_index = NONE;
 	short file_system_check;
 
 	match_assert(
@@ -1496,7 +1496,7 @@ long create_enumerated_saved_game_file(
 
 	if (file_system_check == _saved_game_file_system_ok)
 	{
-		long number_of_entries = count_enumerated_profiles_in_mapfile(_memory_unit_hard_drive);
+		int32_t number_of_entries = count_enumerated_profiles_in_mapfile(_memory_unit_hard_drive);
 
 		if (number_of_entries < MAXIMUM_ENUMERATED_SAVED_GAME_FILES_ANY_TYPE_PER_MEMORY_UNIT)
 		{
@@ -1512,7 +1512,7 @@ long create_enumerated_saved_game_file(
 					sizeof(save_game_directory)))
 			{
 				struct enumerated_saved_game_file file = {0};
-				long profile_index;
+				int32_t profile_index;
 				word checksum_data_size;
 
 				ustrncpy(file.display_name, display_name, MAX_GAMENAME-1);
@@ -1615,7 +1615,7 @@ done:
 }
 
 boolean delete_enumerated_saved_game_file(
-	long profile_index)
+	int32_t profile_index)
 {
 	struct enumerated_saved_game_file file;
 	boolean success = FALSE;
@@ -1626,9 +1626,9 @@ boolean delete_enumerated_saved_game_file(
 	}
 	else
 	{
-		long type = SAVED_GAME_FILE_INDEX_TYPE(profile_index);
-		long memory_unit = SAVED_GAME_FILE_INDEX_MEMORY_UNIT(profile_index);
-		long n = SAVED_GAME_FILE_INDEX_FILE_INDEX(profile_index);
+		int32_t type = SAVED_GAME_FILE_INDEX_TYPE(profile_index);
+		int32_t memory_unit = SAVED_GAME_FILE_INDEX_MEMORY_UNIT(profile_index);
+		int32_t n = SAVED_GAME_FILE_INDEX_FILE_INDEX(profile_index);
 
 		match_assert(
 			"c:\\halo\\SOURCE\\saved games\\saved_game_files.c",
@@ -1700,12 +1700,12 @@ boolean delete_enumerated_saved_game_file(
 /* port: a file's index once the file of removed_index has left its memory
 unit's list (delete_enumerated_saved_game_file): the files after it move
 down one, so their indices do; NONE for the file removed */
-long saved_game_file_index_after_removal(
-	long profile_index,
-	long removed_index)
+int32_t saved_game_file_index_after_removal(
+	int32_t profile_index,
+	int32_t removed_index)
 {
-	long n;
-	long removed_n;
+	int32_t n;
+	int32_t removed_n;
 
 	if (profile_index == NONE || removed_index == NONE ||
 		SAVED_GAME_FILE_INDEX_MEMORY_UNIT(profile_index) != SAVED_GAME_FILE_INDEX_MEMORY_UNIT(removed_index))
@@ -1718,13 +1718,13 @@ long saved_game_file_index_after_removal(
 		return NONE;
 	if (n < removed_n)
 		return profile_index;
-	return (long)(((unsigned long)profile_index & ~(0xFFFUL << 16)) | ((unsigned long)(n - 1) << 16));
+	return (int32_t)(((uint32_t)profile_index & ~(0xFFFUL << 16)) | ((uint32_t)(n - 1) << 16));
 }
 
 void saved_game_file_get_useable_untitled_profile_name(
 	wchar_t *display_name)
 {
-	long string_list_index;
+	int32_t string_list_index;
 
 	match_assert(
 		"c:\\halo\\SOURCE\\saved games\\saved_game_files.c",
@@ -1739,7 +1739,7 @@ void saved_game_file_get_useable_untitled_profile_name(
 	{
 		char root_path[MEMORY_UNIT_ROOT_PATH_SIZE] = {0};
 		char save_game_directory[MAXIMUM_FILENAME_LENGTH+1] = {0};
-		long index;
+		int32_t index;
 
 		wide_to_ascii(memory_unit_root_path[_memory_unit_hard_drive], root_path, sizeof(root_path));
 
@@ -1774,11 +1774,11 @@ void saved_game_files_enumerate_available_to_local_player_index(
 	short player_index,
 	word saved_game_file_type,
 	word *number_of_profiles,
-	long *player_profile_indices,
+	int32_t *player_profile_indices,
 	boolean include_default_profiles)
 {
 	struct enumerated_saved_game_file file;
-	long number_of_available_profiles = 0;
+	int32_t number_of_available_profiles = 0;
 	word memory_unit_index = _memory_unit_hard_drive;
 
 	match_assert(
@@ -1788,7 +1788,7 @@ void saved_game_files_enumerate_available_to_local_player_index(
 
 	if (take_mutex(saved_game_files_globals.general_mutex, SAVED_GAME_FILES_MUTEX_TIMEOUT))
 	{
-		long number_of_entries;
+		int32_t number_of_entries;
 
 		if (saved_game_files_globals.memory_units_dirty)
 		{
@@ -1800,7 +1800,7 @@ void saved_game_files_enumerate_available_to_local_player_index(
 		{
 			if (enumerate_mapfile_start(memory_unit_index))
 			{
-				long entry_index;
+				int32_t entry_index;
 
 				for (entry_index = 0;
 					number_of_available_profiles < *number_of_profiles && entry_index < number_of_entries;
@@ -1843,13 +1843,13 @@ void saved_game_files_enumerate_available_to_local_player_index(
 	return;
 }
 
-long saved_game_file_find_profile_index_for_directory_path(
+int32_t saved_game_file_find_profile_index_for_directory_path(
 	char const *directory_path,
 	short type)
 {
 	struct enumerated_saved_game_file file;
-	long profile_index = NONE;
-	unsigned long directory_path_length;
+	int32_t profile_index = NONE;
+	uint32_t directory_path_length;
 	word memory_unit_index = _memory_unit_hard_drive;
 
 	match_assert(
@@ -1863,11 +1863,11 @@ long saved_game_file_find_profile_index_for_directory_path(
 	{
 		if (saved_game_files_take_mapfile_mutex())
 		{
-			long number_of_entries = count_enumerated_profiles_in_mapfile(memory_unit_index);
+			int32_t number_of_entries = count_enumerated_profiles_in_mapfile(memory_unit_index);
 
 			if (enumerate_mapfile_start(memory_unit_index))
 			{
-				long entry_index;
+				int32_t entry_index;
 
 				for (entry_index = 0; entry_index < number_of_entries; entry_index++)
 				{
@@ -1909,8 +1909,8 @@ void saved_game_files_delete_all_custom_profiles(
 	void)
 {
 	XGAME_FIND_DATA find_data;
-	long number_of_enumerated_files = 0;
-	unsigned long memory_unit_index;
+	int32_t number_of_enumerated_files = 0;
+	uint32_t memory_unit_index;
 
 	memory_unit_index = _memory_unit_hard_drive;
 
@@ -1968,9 +1968,9 @@ static void enumerate_memory_units(
 	struct file_reference saved_game_file;
 	XCALCSIG_SIGNATURE checksum;
 	HANDLE find_handle;
-	unsigned long old_style_crc;
-	unsigned long memory_unit_index = _memory_unit_hard_drive;
-	long number_of_enumerated_files = 0;
+	uint32_t old_style_crc;
+	uint32_t memory_unit_index = _memory_unit_hard_drive;
+	int32_t number_of_enumerated_files = 0;
 
 	while (memory_unit_index <= _memory_unit_hard_drive)
 	{
@@ -2247,7 +2247,7 @@ static boolean enumerate_mapfile_start(
 			memory_unit_mapfile_path[memory_unit_index], FALSE) &&
 		file_open(&saved_game_files_globals.memory_unit_mapfile, FLAG(_permission_read_bit)))
 	{
-		unsigned long mapfile_size = file_get_eof(&saved_game_files_globals.memory_unit_mapfile);
+		uint32_t mapfile_size = file_get_eof(&saved_game_files_globals.memory_unit_mapfile);
 
 		if (mapfile_size%sizeof(struct enumerated_saved_game_file))
 		{
@@ -2309,11 +2309,11 @@ static boolean enumerate_saved_game_file_from_mapfile(
 	return file_read(&saved_game_files_globals.memory_unit_mapfile, sizeof(struct enumerated_saved_game_file), file);
 }
 
-static long count_enumerated_profiles_in_mapfile(
+static int32_t count_enumerated_profiles_in_mapfile(
 	word memory_unit_index)
 {
-	unsigned long mapfile_size;
-	long number_of_entries;
+	uint32_t mapfile_size;
+	int32_t number_of_entries;
 
 	match_assert(
 		"c:\\halo\\SOURCE\\saved games\\saved_game_files.c",
@@ -2343,14 +2343,14 @@ static long count_enumerated_profiles_in_mapfile(
 	return number_of_entries;
 }
 
-static long build_saved_game_file_index(
-	long type,
-	long memory_unit_index,
-	long n,
+static int32_t build_saved_game_file_index(
+	int32_t type,
+	int32_t memory_unit_index,
+	int32_t n,
 	boolean read_only,
 	boolean valid)
 {
-	long profile_index = SAVED_GAME_FILE_INDEX_BUILD(n, memory_unit_index, type);
+	int32_t profile_index = SAVED_GAME_FILE_INDEX_BUILD(n, memory_unit_index, type);
 
 	if (read_only == TRUE)
 	{
@@ -2373,7 +2373,7 @@ static short enumerate_default_playlist_profiles(
 	struct file_reference file;
 	XCALCSIG_SIGNATURE checksum;
 	short number_of_profiles = playlist_profile_number_of_default_profiles_on_disk();
-	long string_list_index = tag_loaded(UNICODE_STRING_LIST_TAG, "ui\\default_multiplayer_game_setting_names");
+	int32_t string_list_index = tag_loaded(UNICODE_STRING_LIST_TAG, "ui\\default_multiplayer_game_setting_names");
 	short profile_index = 0;
 
 	if (string_list_index != NONE)
@@ -2451,7 +2451,7 @@ static short enumerate_default_player_profiles(
 	char path[MAXIMUM_FILENAME_LENGTH+1];
 	struct file_reference file;
 	XCALCSIG_SIGNATURE checksum;
-	long string_list_index = tag_loaded(UNICODE_STRING_LIST_TAG, "ui\\shell\\strings\\default_player_profile_names");
+	int32_t string_list_index = tag_loaded(UNICODE_STRING_LIST_TAG, "ui\\shell\\strings\\default_player_profile_names");
 	short profile_index = 0;
 
 	if (string_list_index != NONE)
@@ -2525,7 +2525,7 @@ static short enumerate_default_player_profiles(
 static boolean append_entry_to_mapfile(
 	word memory_unit_index,
 	struct enumerated_saved_game_file *file,
-	long *profile_index)
+	int32_t *profile_index)
 {
 	boolean success = FALSE;
 
@@ -2549,9 +2549,9 @@ static boolean append_entry_to_mapfile(
 				memory_unit_mapfile_path[memory_unit_index], FALSE) &&
 			file_open(&saved_game_files_globals.memory_unit_mapfile, FLAG(_permission_write_bit)))
 		{
-			unsigned long mapfile_size = file_get_eof(&saved_game_files_globals.memory_unit_mapfile);
-			long number_of_entries = mapfile_size/sizeof(struct enumerated_saved_game_file);
-			unsigned long entry_offset = number_of_entries*sizeof(struct enumerated_saved_game_file);
+			uint32_t mapfile_size = file_get_eof(&saved_game_files_globals.memory_unit_mapfile);
+			int32_t number_of_entries = mapfile_size/sizeof(struct enumerated_saved_game_file);
+			uint32_t entry_offset = number_of_entries*sizeof(struct enumerated_saved_game_file);
 
 			if (number_of_entries < MAXIMUM_ENUMERATED_SAVED_GAME_FILES_ANY_TYPE_PER_MEMORY_UNIT)
 			{
@@ -2603,9 +2603,9 @@ static boolean remove_nth_entry_in_mapfile(
 	word n)
 {
 	struct enumerated_saved_game_file file;
-	unsigned long mapfile_size;
-	unsigned long entry_offset = n*sizeof(struct enumerated_saved_game_file);
-	unsigned long next_entry_offset;
+	uint32_t mapfile_size;
+	uint32_t entry_offset = n*sizeof(struct enumerated_saved_game_file);
+	uint32_t next_entry_offset;
 	boolean success = FALSE;
 
 	match_assert(
@@ -2703,8 +2703,8 @@ static boolean get_nth_entry_in_mapfile(
 				memory_unit_mapfile_path[memory_unit_index], FALSE) &&
 			file_open(&saved_game_files_globals.memory_unit_mapfile, FLAG(_permission_read_bit)))
 		{
-			unsigned long mapfile_size = file_get_eof(&saved_game_files_globals.memory_unit_mapfile);
-			unsigned long entry_offset = n*sizeof(struct enumerated_saved_game_file);
+			uint32_t mapfile_size = file_get_eof(&saved_game_files_globals.memory_unit_mapfile);
+			uint32_t entry_offset = n*sizeof(struct enumerated_saved_game_file);
 
 			if (mapfile_size%sizeof(struct enumerated_saved_game_file))
 			{

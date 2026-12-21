@@ -152,9 +152,9 @@ struct ce_vertex
 struct xbox_vertex
 {
 	real position[3];
-	unsigned long normal;
-	unsigned long binormal;
-	unsigned long tangent;
+	uint32_t normal;
+	uint32_t binormal;
+	uint32_t tangent;
 	short texture_coordinates[2];
 	char node_indices[2];
 	short node_weight;
@@ -162,26 +162,26 @@ struct xbox_vertex
 
 /* ---------- prototypes */
 
-unsigned long ce_resources_allocate(unsigned long size);
+uint32_t ce_resources_allocate(uint32_t size);
 #ifdef HALO_CONSOLE_CE_SHARED_TAG_CACHE
 extern int platform_ce_alias;
 void *platform_ce_scratch_malloc(size_t size);
 void platform_ce_scratch_free(void *address);
 #endif
-unsigned long ce_resources_free_mark(void);
-unsigned long compress_real_vector3d_to_int32_clamp(union real_vector3d const *v);
+uint32_t ce_resources_free_mark(void);
+uint32_t compress_real_vector3d_to_int32_clamp(union real_vector3d const *v);
 short compress_real_to_int16_clamp(real z);
 
 /* ---------- globals */
 
 /* the contiguous memory of the map's vertices, freed with it */
 static void **ce_vertex_memory;
-static long ce_vertex_memory_count;
+static int32_t ce_vertex_memory_count;
 
 /* the bitmaps (bitmap_data) model shaders draw as multipurpose maps, whose
 channels are Halo PC's */
 static void const **ce_multipurpose_bitmaps;
-static long ce_multipurpose_bitmap_count;
+static int32_t ce_multipurpose_bitmap_count;
 
 /* the bitmaps drawn both in Halo PC's multipurpose order and in another
 way, each with the copy drawn as the multipurpose map (listed above) */
@@ -190,7 +190,7 @@ static struct ce_multipurpose_copy
 	void const *bitmap;
 	void *copy;
 } *ce_multipurpose_copies;
-static long ce_multipurpose_copy_count;
+static int32_t ce_multipurpose_copy_count;
 
 /* ---------- private code */
 
@@ -204,7 +204,7 @@ static real ce_unit_component(
 	return value < -1.0f ? -1.0f : value > 1.0f ? 1.0f : value;
 }
 
-static unsigned long ce_compress_vector(
+static uint32_t ce_compress_vector(
 	real const *vector)
 {
 	union real_vector3d v;
@@ -220,31 +220,31 @@ data) from first on, as many as a window holds: NULL if they could not be
 read */
 static byte const *ce_model_data_vertices(
 	struct ce_model_data *data,
-	unsigned long vertex_offset,
-	long first,
-	long count)
+	uint32_t vertex_offset,
+	int32_t first,
+	int32_t count)
 {
-	long batch = count - first < CE_WINDOW_VERTICES ? count - first : CE_WINDOW_VERTICES;
+	int32_t batch = count - first < CE_WINDOW_VERTICES ? count - first : CE_WINDOW_VERTICES;
 
-	return ce_model_data_at(data, vertex_offset + (unsigned long)first * CE_VERTEX_SIZE,
-		(unsigned long)batch * CE_VERTEX_SIZE);
+	return ce_model_data_at(data, vertex_offset + (uint32_t)first * CE_VERTEX_SIZE,
+		(uint32_t)batch * CE_VERTEX_SIZE);
 }
 
 /* a part's vertices compressed into contiguous memory behind a new vertex
 buffer: the buffer's address, or 0 */
-static unsigned long ce_part_vertices(
+static uint32_t ce_part_vertices(
 	struct ce_model_data *data,
-	unsigned long vertex_offset,
-	long count,
+	uint32_t vertex_offset,
+	int32_t count,
 	byte const *part)
 {
 	struct xbox_vertex *vertices;
-	unsigned long *buffer = NULL;
-	unsigned long buffer_address = ce_resources_allocate(3 * sizeof(unsigned long));
+	uint32_t *buffer = NULL;
+	uint32_t buffer_address = ce_resources_allocate(3 * sizeof(uint32_t));
 	byte local_node_count = part[CE_PART_LOCAL_NODE_COUNT_OFFSET];
-	boolean local_nodes = (*(unsigned long const *)part & CE_PART_LOCAL_NODES_FLAG) && local_node_count;
+	boolean local_nodes = (*(uint32_t const *)part & CE_PART_LOCAL_NODES_FLAG) && local_node_count;
 	byte const *span = NULL;
-	long index;
+	int32_t index;
 
 	if (!buffer_address || count <= 0 || count > CE_MAXIMUM_PART_VERTICES)
 		return 0;
@@ -315,24 +315,24 @@ static unsigned long ce_part_vertices(
 
 /* a part's triangle strip (count + 2 indices) copied into the tag cache
 behind a new index buffer: the buffer's address, or 0 */
-static unsigned long ce_part_triangles(
+static uint32_t ce_part_triangles(
 	struct ce_model_data *data,
-	unsigned long index_offset,
-	long count,
-	unsigned long *strip_address)
+	uint32_t index_offset,
+	int32_t count,
+	uint32_t *strip_address)
 {
-	unsigned long size = (count + 2) * sizeof(word);
-	unsigned long indices = ce_resources_allocate(size);
-	unsigned long buffer_address = ce_resources_allocate(3 * sizeof(unsigned long));
-	unsigned long *buffer;
-	unsigned long copied;
+	uint32_t size = (count + 2) * sizeof(word);
+	uint32_t indices = ce_resources_allocate(size);
+	uint32_t buffer_address = ce_resources_allocate(3 * sizeof(uint32_t));
+	uint32_t *buffer;
+	uint32_t copied;
 
 	if (!indices || !buffer_address || count < 0 || count > CE_MAXIMUM_PART_TRIANGLES)
 		return 0;
 	/* (a window's worth at a time: ce_map_checks.h) */
 	for (copied = 0; copied < size; copied += CE_MODEL_DATA_WINDOW_SIZE)
 	{
-		unsigned long chunk = size - copied < CE_MODEL_DATA_WINDOW_SIZE ? size - copied : CE_MODEL_DATA_WINDOW_SIZE;
+		uint32_t chunk = size - copied < CE_MODEL_DATA_WINDOW_SIZE ? size - copied : CE_MODEL_DATA_WINDOW_SIZE;
 		byte const *at = ce_model_data_at(data, index_offset + copied, chunk);
 
 		if (!at)
@@ -355,22 +355,22 @@ static void ce_part_centroid_node(
 	byte local_node_count = part[CE_PART_LOCAL_NODE_COUNT_OFFSET];
 	short index = *(short *)node_index;
 
-	if ((*(unsigned long const *)part & CE_PART_LOCAL_NODES_FLAG) && index >= 0 && index < local_node_count)
+	if ((*(uint32_t const *)part & CE_PART_LOCAL_NODES_FLAG) && index >= 0 && index < local_node_count)
 		*(short *)node_index = part[CE_PART_LOCAL_NODES_OFFSET + index];
 }
 
 /* the bitmap group a tag index names, or NULL */
 static byte *ce_bitmap_group(
 	void *tag_instances,
-	long tag_count,
-	long tag_index)
+	int32_t tag_count,
+	int32_t tag_index)
 {
 	struct ce_tag_instance *instance;
 
 	if (tag_index == -1 || (tag_index & 0xffff) >= tag_count)
 		return NULL;
 	instance = (struct ce_tag_instance *)((byte *)tag_instances + (tag_index & 0xffff) * CE_TAG_INSTANCE_SIZE);
-	if (instance->group_tag != 'bitm' || instance->tag_index != (unsigned long)tag_index || !instance->base_address)
+	if (instance->group_tag != 'bitm' || instance->tag_index != (uint32_t)tag_index || !instance->base_address)
 		return NULL;
 	return ce_loaded_pointer(instance->base_address, BITMAP_GROUP_BITMAPS_OFFSET + 8);
 }
@@ -378,7 +378,7 @@ static byte *ce_bitmap_group(
 static boolean ce_multipurpose_bitmap_listed(
 	void const *bitmap)
 {
-	long index;
+	int32_t index;
 
 	for (index = 0; index < ce_multipurpose_bitmap_count; index++)
 	{
@@ -416,29 +416,29 @@ static void ce_multipurpose_copy_make(
 
 /* a bitmap group's bitmaps listed as multipurpose maps (once), or, with
 remove, taken off the list: the number listed or taken off */
-static long ce_multipurpose_bitmaps_list(
+static int32_t ce_multipurpose_bitmaps_list(
 	byte const *bitmap_group,
 	boolean remove)
 {
-	long count = *(long const *)(bitmap_group + BITMAP_GROUP_BITMAPS_OFFSET);
-	unsigned long address = *(unsigned long const *)(bitmap_group + BITMAP_GROUP_BITMAPS_OFFSET + 4);
+	int32_t count = *(int32_t const *)(bitmap_group + BITMAP_GROUP_BITMAPS_OFFSET);
+	uint32_t address = *(uint32_t const *)(bitmap_group + BITMAP_GROUP_BITMAPS_OFFSET + 4);
 	byte const *bitmaps;
-	long changed = 0;
-	long index;
+	int32_t changed = 0;
+	int32_t index;
 
 	if (count <= 0 || !address)
 		return 0;
-	bitmaps = count <= CE_LOADED_MAXIMUM_ELEMENTS ? ce_loaded_pointer(address, (unsigned long)count * BITMAP_SIZE) :
+	bitmaps = count <= CE_LOADED_MAXIMUM_ELEMENTS ? ce_loaded_pointer(address, (uint32_t)count * BITMAP_SIZE) :
 		NULL;
 	if (!bitmaps)
 	{
-		ce_contained("a bitmap's %ld bitmaps at %08lx are outside its tag cache", count, address);
+		ce_contained("a bitmap's %d bitmaps at %08x are outside its tag cache", count, address);
 		return 0;
 	}
 	for (index = 0; index < count; index++)
 	{
 		void const *bitmap = bitmaps + index * BITMAP_SIZE;
-		long listed;
+		int32_t listed;
 
 		if (remove)
 		{
@@ -479,12 +479,12 @@ static boolean ce_model_shader_multipurpose_is_xbox(
 /* the multipurpose maps of the map's model shaders listed, but for those a
 model shader also draws as its base or detail map, or as a multipurpose map
 in the Xbox's order: the number listed */
-static long ce_multipurpose_bitmaps_find(
+static int32_t ce_multipurpose_bitmaps_find(
 	void *tag_instances,
-	long tag_count)
+	int32_t tag_count)
 {
-	long pass, index;
-	long kept = 0, xbox_order = 0, xbox_kept = 0;
+	int32_t pass, index;
+	int32_t kept = 0, xbox_order = 0, xbox_kept = 0;
 
 	/* (the multipurpose maps in Halo PC's order, then the base and detail
 	maps and those in the Xbox's order taken off) */
@@ -502,7 +502,7 @@ static long ce_multipurpose_bitmaps_find(
 			shader = ce_loaded_pointer(instance->base_address, MODEL_SHADER_DETAIL_MAP_INDEX_OFFSET + 4);
 			if (!shader)
 			{
-				ce_contained("model shader %08lx is outside its tag cache", instance->base_address);
+				ce_contained("model shader %08x is outside its tag cache", instance->base_address);
 				continue;
 			}
 			if (!pass)
@@ -513,7 +513,7 @@ static long ce_multipurpose_bitmaps_find(
 					continue;
 				}
 				group = ce_bitmap_group(tag_instances, tag_count,
-					*(long const *)(shader + MODEL_SHADER_MULTIPURPOSE_MAP_INDEX_OFFSET));
+					*(int32_t const *)(shader + MODEL_SHADER_MULTIPURPOSE_MAP_INDEX_OFFSET));
 				if (group)
 					ce_multipurpose_bitmaps_list(group, FALSE);
 				continue;
@@ -521,15 +521,15 @@ static long ce_multipurpose_bitmaps_find(
 			if (ce_model_shader_multipurpose_is_xbox(shader))
 			{
 				group = ce_bitmap_group(tag_instances, tag_count,
-					*(long const *)(shader + MODEL_SHADER_MULTIPURPOSE_MAP_INDEX_OFFSET));
+					*(int32_t const *)(shader + MODEL_SHADER_MULTIPURPOSE_MAP_INDEX_OFFSET));
 				if (group)
 					xbox_kept += ce_multipurpose_bitmaps_list(group, TRUE);
 			}
-			group = ce_bitmap_group(tag_instances, tag_count, *(long const *)(shader + MODEL_SHADER_BASE_MAP_INDEX_OFFSET));
+			group = ce_bitmap_group(tag_instances, tag_count, *(int32_t const *)(shader + MODEL_SHADER_BASE_MAP_INDEX_OFFSET));
 			if (group)
 				kept += ce_multipurpose_bitmaps_list(group, TRUE);
 			group = ce_bitmap_group(tag_instances, tag_count,
-				*(long const *)(shader + MODEL_SHADER_DETAIL_MAP_INDEX_OFFSET));
+				*(int32_t const *)(shader + MODEL_SHADER_DETAIL_MAP_INDEX_OFFSET));
 			if (group)
 				kept += ce_multipurpose_bitmaps_list(group, TRUE);
 		}
@@ -548,13 +548,13 @@ static long ce_multipurpose_bitmaps_find(
 	}
 	if (kept)
 	{
-		error(_error_silent, "Custom Edition maps: %ld multipurpose bitmaps also drawn as base or detail maps keep "
-			"their channels there (%ld drawn as multipurpose maps from a copy)", kept, ce_multipurpose_copy_count);
+		error(_error_silent, "Custom Edition maps: %d multipurpose bitmaps also drawn as base or detail maps keep "
+			"their channels there (%d drawn as multipurpose maps from a copy)", kept, ce_multipurpose_copy_count);
 	}
 	if (xbox_order)
 	{
-		error(_error_silent, "Custom Edition maps: %ld model shaders flagged with the Xbox's multipurpose order "
-			"(%ld of their bitmaps also drawn in Halo PC's keep the Xbox's)", xbox_order, xbox_kept);
+		error(_error_silent, "Custom Edition maps: %d model shaders flagged with the Xbox's multipurpose order "
+			"(%d of their bitmaps also drawn in Halo PC's keep the Xbox's)", xbox_order, xbox_kept);
 	}
 	return ce_multipurpose_bitmap_count;
 }
@@ -562,30 +562,30 @@ static long ce_multipurpose_bitmaps_find(
 /* a map's gbxmodels made models, from its model data (ce_models_tags_loaded) */
 static boolean ce_models_convert(
 	void *tag_instances,
-	long tag_count,
+	int32_t tag_count,
 	struct ce_model_data *data)
 {
-	long models = 0, parts_converted = 0;
-	long index;
+	int32_t models = 0, parts_converted = 0;
+	int32_t index;
 	/* (the parts made here are all at or above it: a geometry whose parts
 	are there was converted already, through another tag of the same model
 	or a geometries block two models share, and is not converted again) */
-	unsigned long converted = ce_resources_free_mark();
+	uint32_t converted = ce_resources_free_mark();
 
 	for (index = 0; index < tag_count; index++)
 	{
 		struct ce_tag_instance *instance = (struct ce_tag_instance *)((byte *)tag_instances +
 			index * CE_TAG_INSTANCE_SIZE);
 		byte *model;
-		unsigned long geometry_count, geometries;
-		unsigned long geometry;
+		uint32_t geometry_count, geometries;
+		uint32_t geometry;
 		byte *geometries_data;
 
 		if (instance->group_tag != 'mod2')
 			continue;
 		model = ce_loaded_pointer(instance->base_address, MODEL_GEOMETRIES_OFFSET + 8);
-		geometry_count = model ? *(unsigned long *)(model + MODEL_GEOMETRIES_OFFSET) : 0;
-		geometries = model ? *(unsigned long *)(model + MODEL_GEOMETRIES_OFFSET + 4) : 0;
+		geometry_count = model ? *(uint32_t *)(model + MODEL_GEOMETRIES_OFFSET) : 0;
+		geometries = model ? *(uint32_t *)(model + MODEL_GEOMETRIES_OFFSET + 4) : 0;
 		/* (its geometries, each one's parts written: in the tag cache, and
 		none over its tag header or tag index, ce_map_checks.h) */
 		geometries_data = geometry_count <= CE_LOADED_MAXIMUM_ELEMENTS ?
@@ -593,18 +593,18 @@ static boolean ce_models_convert(
 		if (!model || (geometry_count && (!geometries_data ||
 			!ce_tags_writable(geometries_data, geometry_count * GEOMETRY_SIZE))))
 		{
-			ce_contained("model %08lx's %lu geometries at %08lx are outside its tag cache", instance->base_address,
+			ce_contained("model %08x's %u geometries at %08x are outside its tag cache", instance->base_address,
 				geometry_count, geometries);
 			continue;
 		}
 		for (geometry = 0; geometry < geometry_count; geometry++)
 		{
 			byte *geometry_data = geometries_data + geometry * GEOMETRY_SIZE;
-			unsigned long part_count = *(unsigned long *)(geometry_data + GEOMETRY_PARTS_OFFSET);
-			unsigned long ce_parts_address = *(unsigned long *)(geometry_data + GEOMETRY_PARTS_OFFSET + 4);
+			uint32_t part_count = *(uint32_t *)(geometry_data + GEOMETRY_PARTS_OFFSET);
+			uint32_t ce_parts_address = *(uint32_t *)(geometry_data + GEOMETRY_PARTS_OFFSET + 4);
 			byte const *ce_parts;
-			unsigned long xbox_parts_address;
-			unsigned long part;
+			uint32_t xbox_parts_address;
+			uint32_t part;
 
 			if (part_count && converted && ce_parts_address >= converted)
 				continue;
@@ -612,7 +612,7 @@ static boolean ce_models_convert(
 				ce_loaded_pointer(ce_parts_address, part_count * CE_PART_SIZE) : NULL;
 			if (part_count && !ce_parts)
 			{
-				ce_contained("a geometry's %lu parts at %08lx are outside its tag cache", part_count,
+				ce_contained("a geometry's %u parts at %08x are outside its tag cache", part_count,
 					ce_parts_address);
 				continue;
 			}
@@ -627,11 +627,11 @@ static boolean ce_models_convert(
 				byte const *ce_part = ce_parts + part * CE_PART_SIZE;
 				byte *xbox_part = (byte *)xbox_pointer(xbox_parts_address) + part * XBOX_PART_SIZE;
 				short triangle_type = *(short const *)(ce_part + PART_TRIANGLE_BUFFER_OFFSET);
-				long triangle_count = *(long const *)(ce_part + PART_TRIANGLE_BUFFER_OFFSET + 4);
-				unsigned long triangle_offset = *(unsigned long const *)(ce_part + PART_TRIANGLE_BUFFER_OFFSET + 8);
-				long vertex_count = *(long const *)(ce_part + PART_VERTEX_BUFFER_OFFSET + 4);
-				unsigned long vertex_offset = *(unsigned long const *)(ce_part + PART_VERTEX_BUFFER_OFFSET + 16);
-				unsigned long strip = 0;
+				int32_t triangle_count = *(int32_t const *)(ce_part + PART_TRIANGLE_BUFFER_OFFSET + 4);
+				uint32_t triangle_offset = *(uint32_t const *)(ce_part + PART_TRIANGLE_BUFFER_OFFSET + 8);
+				int32_t vertex_count = *(int32_t const *)(ce_part + PART_VERTEX_BUFFER_OFFSET + 4);
+				uint32_t vertex_offset = *(uint32_t const *)(ce_part + PART_VERTEX_BUFFER_OFFSET + 16);
+				uint32_t strip = 0;
 
 				csmemset(xbox_part, 0, XBOX_PART_SIZE);
 				csmemcpy(xbox_part, ce_part, PART_HEADER_SIZE);
@@ -640,23 +640,23 @@ static boolean ce_models_convert(
 				ce_part_centroid_node(xbox_part + PART_CENTROID_SECONDARY_NODE_OFFSET, ce_part);
 				/* the triangle buffer: type, count, the strip, its index buffer */
 				*(short *)(xbox_part + PART_TRIANGLE_BUFFER_OFFSET) = triangle_type;
-				*(long *)(xbox_part + PART_TRIANGLE_BUFFER_OFFSET + 4) = triangle_count;
-				*(unsigned long *)(xbox_part + PART_TRIANGLE_BUFFER_OFFSET + 12) =
+				*(int32_t *)(xbox_part + PART_TRIANGLE_BUFFER_OFFSET + 4) = triangle_count;
+				*(uint32_t *)(xbox_part + PART_TRIANGLE_BUFFER_OFFSET + 12) =
 					ce_part_triangles(data, data->vertex_data_size + triangle_offset, triangle_count, &strip);
-				*(unsigned long *)(xbox_part + PART_TRIANGLE_BUFFER_OFFSET + 8) = strip;
+				*(uint32_t *)(xbox_part + PART_TRIANGLE_BUFFER_OFFSET + 8) = strip;
 				/* the vertex buffer: type, count, its vertices */
 				*(short *)(xbox_part + PART_VERTEX_BUFFER_OFFSET) = XBOX_MODEL_VERTEX_TYPE;
-				*(long *)(xbox_part + PART_VERTEX_BUFFER_OFFSET + 4) = vertex_count;
-				*(unsigned long *)(xbox_part + PART_VERTEX_BUFFER_OFFSET + 16) =
+				*(int32_t *)(xbox_part + PART_VERTEX_BUFFER_OFFSET + 4) = vertex_count;
+				*(uint32_t *)(xbox_part + PART_VERTEX_BUFFER_OFFSET + 16) =
 					ce_part_vertices(data, vertex_offset, vertex_count, ce_part);
 				parts_converted++;
 			}
-			*(unsigned long *)(geometry_data + GEOMETRY_PARTS_OFFSET + 4) = xbox_parts_address;
+			*(uint32_t *)(geometry_data + GEOMETRY_PARTS_OFFSET + 4) = xbox_parts_address;
 		}
 		instance->group_tag = 'mode';
 		models++;
 	}
-	error(_error_silent, "Custom Edition maps: %ld gbxmodels made models (%ld parts)", models, parts_converted);
+	error(_error_silent, "Custom Edition maps: %d gbxmodels made models (%d parts)", models, parts_converted);
 	return TRUE;
 }
 
@@ -664,7 +664,7 @@ static boolean ce_models_convert(
 (ce_map_checks.h) */
 static boolean ce_models_convert_guarded(
 	void *tag_instances,
-	long tag_count,
+	int32_t tag_count,
 	struct ce_model_data *data)
 {
 	boolean converted;
@@ -678,7 +678,7 @@ static boolean ce_models_convert_guarded(
 /* the model data's memory (ce_model_data_begin): on a 64 MB console, while a
 map loads, of what the load borrows */
 static void *ce_model_data_malloc(
-	unsigned long size)
+	uint32_t size)
 {
 #ifdef HALO_CONSOLE_CE_SHARED_TAG_CACHE
 	if (platform_ce_alias)
@@ -701,20 +701,20 @@ static void ce_model_data_free(
 }
 
 #ifdef HALO_CONSOLE_CE_MODEL_DATA_WINDOWS
-short cache_file_read(long tag_index, long offset, long size, void *buffer, boolean *completion_flag_reference,
+short cache_file_read(int32_t tag_index, int32_t offset, int32_t size, void *buffer, boolean *completion_flag_reference,
 	boolean blocking);
 
 /* a window of the model data read from the map, as cache_files.c reads the
 rest of it (context: the model data's offset in the file) */
 static boolean ce_model_data_cache_read(
 	void *context,
-	unsigned long offset,
+	uint32_t offset,
 	void *buffer,
-	unsigned long size)
+	uint32_t size)
 {
 	boolean read_complete = FALSE;
 
-	cache_file_read(NONE, (long)(*(unsigned long const *)context + offset), (long)size, buffer, &read_complete,
+	cache_file_read(NONE, (int32_t)(*(uint32_t const *)context + offset), (int32_t)size, buffer, &read_complete,
 		TRUE);
 	while (!*(volatile boolean *)&read_complete)
 		SwitchToThread();
@@ -729,11 +729,11 @@ static boolean ce_model_data_cache_read(
 
 byte const *ce_model_data_at(
 	struct ce_model_data *data,
-	unsigned long offset,
-	unsigned long size)
+	uint32_t offset,
+	uint32_t size)
 {
 	short which;
-	unsigned long length;
+	uint32_t length;
 
 	/* (the model data whole: only within it) */
 	if (data->whole)
@@ -779,7 +779,7 @@ boolean ce_model_data_begin(
 	}
 	else
 	{
-		error(_error_silent, "Custom Edition maps: no room for the model data whole (%lu bytes): read in parts",
+		error(_error_silent, "Custom Edition maps: no room for the model data whole (%u bytes): read in parts",
 			data->size);
 	}
 	data->windows = ce_model_data_malloc(2 * CE_MODEL_DATA_WINDOW_SIZE);
@@ -791,12 +791,12 @@ boolean ce_model_data_digest(
 	byte digest[CE_DIGEST_SIZE])
 {
 	struct content_sha256 context;
-	unsigned long offset = 0;
+	uint32_t offset = 0;
 
 	content_sha256_begin(&context);
 	while (offset < data->size)
 	{
-		unsigned long chunk = MIN(data->size - offset, (unsigned long)CE_MODEL_DATA_WINDOW_SIZE);
+		uint32_t chunk = MIN(data->size - offset, (uint32_t)CE_MODEL_DATA_WINDOW_SIZE);
 		byte const *at;
 
 		if (data->whole)
@@ -837,10 +837,10 @@ gbxmodels made models; model_data its model data block (the vertices,
 vertex_data_size bytes, then the triangles), model_data_size bytes */
 boolean ce_models_tags_loaded(
 	void *tag_instances,
-	long tag_count,
+	int32_t tag_count,
 	byte const *model_data,
-	unsigned long vertex_data_size,
-	unsigned long model_data_size)
+	uint32_t vertex_data_size,
+	uint32_t model_data_size)
 {
 	struct ce_model_data data;
 
@@ -867,10 +867,10 @@ it is used (whole, or through windows: ce_map_checks.h); FALSE if there was
 no memory even for the windows */
 boolean ce_models_tags_loaded_read(
 	void *tag_instances,
-	long tag_count,
-	unsigned long file_offset,
-	unsigned long size,
-	unsigned long vertex_data_size)
+	int32_t tag_count,
+	uint32_t file_offset,
+	uint32_t size,
+	uint32_t vertex_data_size)
 {
 	struct ce_model_data data;
 	boolean converted;
@@ -911,10 +911,10 @@ on every card: there, they are its maps (as MCC's are, mcc_tags.c), not
 nothing drawn. Elsewhere they are not needed, and are let go */
 void ce_shaders_tags_loaded(
 	void *tag_instances,
-	long tag_count)
+	int32_t tag_count)
 {
-	long extended = 0, shifted = 0, two_stage = 0;
-	long index;
+	int32_t extended = 0, shifted = 0, two_stage = 0;
+	int32_t index;
 
 	ce_tags_guard_begin_loaded(tag_instances, tag_count);
 	for (index = 0; index < tag_count; index++)
@@ -934,7 +934,7 @@ void ce_shaders_tags_loaded(
 		shader = ce_loaded_pointer(instance->base_address, CHICAGO_EXTENDED_EXTRA_FLAGS_OFFSET + 4);
 		if (!shader)
 		{
-			ce_contained("shader %08lx is outside its tag cache", instance->base_address);
+			ce_contained("shader %08x is outside its tag cache", instance->base_address);
 			continue;
 		}
 		if (!ce_tags_writable(shader + SHADER_TYPE_OFFSET, sizeof(short)) ||
@@ -947,13 +947,13 @@ void ce_shaders_tags_loaded(
 		type = (short *)(shader + SHADER_TYPE_OFFSET);
 		if (instance->group_tag == 'scex')
 		{
-			unsigned long extra_flags = *(unsigned long *)(shader + CHICAGO_EXTENDED_EXTRA_FLAGS_OFFSET);
+			uint32_t extra_flags = *(uint32_t *)(shader + CHICAGO_EXTENDED_EXTRA_FLAGS_OFFSET);
 
 			/* (its two-stage maps where it has no four-stage ones: a block
 			of the same maps, checked as its own by Halo PC's tag schema,
 			tag_schema_render.c) */
-			if (*(long *)(shader + CHICAGO_MAPS_OFFSET) <= 0 &&
-				*(long *)(shader + CHICAGO_EXTENDED_TWO_STAGE_MAPS_OFFSET) > 0)
+			if (*(int32_t *)(shader + CHICAGO_MAPS_OFFSET) <= 0 &&
+				*(int32_t *)(shader + CHICAGO_EXTENDED_TWO_STAGE_MAPS_OFFSET) > 0)
 			{
 				memcpy(shader + CHICAGO_MAPS_OFFSET, shader + CHICAGO_EXTENDED_TWO_STAGE_MAPS_OFFSET,
 					CHICAGO_BLOCK_SIZE);
@@ -963,7 +963,7 @@ void ce_shaders_tags_loaded(
 			and nothing of its two-stage maps' block) */
 			memset(shader + CHICAGO_EXTRA_FLAGS_OFFSET, 0,
 				CHICAGO_EXTENDED_EXTRA_FLAGS_OFFSET - CHICAGO_EXTRA_FLAGS_OFFSET);
-			*(unsigned long *)(shader + CHICAGO_EXTRA_FLAGS_OFFSET) = extra_flags;
+			*(uint32_t *)(shader + CHICAGO_EXTRA_FLAGS_OFFSET) = extra_flags;
 			*type = CE_SHADER_TYPE_TRANSPARENT_CHICAGO;
 			instance->group_tag = 'schi';
 			instance->parent_group_tags[0] = 'shdr';
@@ -977,11 +977,11 @@ void ce_shaders_tags_loaded(
 		}
 	}
 	ce_tags_guard_end();
-	error(_error_silent, "Custom Edition maps: %ld extended chicago shaders made chicago ones, %ld shader types moved",
+	error(_error_silent, "Custom Edition maps: %d extended chicago shaders made chicago ones, %d shader types moved",
 		extended, shifted);
-	error(_error_silent, "Custom Edition maps: %ld extended chicago shaders with no four-stage maps drawn with their "
+	error(_error_silent, "Custom Edition maps: %d extended chicago shaders with no four-stage maps drawn with their "
 		"two-stage maps", two_stage);
-	error(_error_silent, "Custom Edition maps: %ld multipurpose bitmaps sampled in Halo PC's channels",
+	error(_error_silent, "Custom Edition maps: %d multipurpose bitmaps sampled in Halo PC's channels",
 		ce_multipurpose_bitmaps_find(tag_instances, tag_count));
 }
 
@@ -990,7 +990,7 @@ multipurpose maps */
 void ce_models_tags_unloaded(
 	void)
 {
-	long index;
+	int32_t index;
 
 	for (index = 0; index < ce_vertex_memory_count; index++)
 		XPhysicalFree(ce_vertex_memory[index]);
@@ -1027,7 +1027,7 @@ copy for each bitmap also drawn another way (ce_multipurpose_copy_make) */
 void const *ce_models_multipurpose_bitmap(
 	void const *bitmap)
 {
-	long index;
+	int32_t index;
 
 	for (index = 0; index < ce_multipurpose_copy_count; index++)
 	{
@@ -1106,10 +1106,10 @@ static boolean ce_model_nodes_check(
 	struct ce_image const *image,
 	byte const *model,
 	char const *name,
-	long *node_count)
+	int32_t *node_count)
 {
 	byte *nodes;
-	long index;
+	int32_t index;
 
 	if (!ce_image_block(image, model + MODEL_NODES_OFFSET, MODEL_NODE_SIZE, CE_MAXIMUM_MODEL_NODES, name,
 		node_count, &nodes))
@@ -1128,7 +1128,7 @@ static boolean ce_model_nodes_check(
 			short linked = ce_read_short(node + MODEL_NODE_LINKS_OFFSET + link * sizeof(short));
 
 			if (linked != NONE && (linked < 0 || linked >= *node_count))
-				return ce_refuse("model %s: node %ld is linked to node %d of %ld", name, index, linked, *node_count);
+				return ce_refuse("model %s: node %d is linked to node %d of %d", name, index, linked, *node_count);
 		}
 	}
 	/* (from the first node, by children and siblings, no node reached
@@ -1136,7 +1136,7 @@ static boolean ce_model_nodes_check(
 	{
 		boolean reached[CE_MAXIMUM_MODEL_NODES] = { 0 };
 		short stack[2 * CE_MAXIMUM_MODEL_NODES + 1];
-		long stack_count = 0;
+		int32_t stack_count = 0;
 
 		stack[stack_count++] = 0;
 		while (stack_count)
@@ -1166,33 +1166,33 @@ conversion takes */
 static boolean ce_part_check(
 	byte const *part,
 	char const *name,
-	long node_count,
+	int32_t node_count,
 	struct ce_model_data *data,
-	unsigned long *bytes)
+	uint32_t *bytes)
 {
-	unsigned long model_data_size = data->size;
-	unsigned long vertex_data_size = data->vertex_data_size;
+	uint32_t model_data_size = data->size;
+	uint32_t vertex_data_size = data->vertex_data_size;
 	short triangle_type = ce_read_short(part + PART_TRIANGLE_BUFFER_OFFSET);
-	long triangle_count = content_s32(part + PART_TRIANGLE_BUFFER_OFFSET + 4);
-	unsigned long triangle_offset = (unsigned long)content_s32(part + PART_TRIANGLE_BUFFER_OFFSET + 8);
-	long vertex_count = content_s32(part + PART_VERTEX_BUFFER_OFFSET + 4);
-	unsigned long vertex_offset = (unsigned long)content_s32(part + PART_VERTEX_BUFFER_OFFSET + 16);
+	int32_t triangle_count = content_s32(part + PART_TRIANGLE_BUFFER_OFFSET + 4);
+	uint32_t triangle_offset = (uint32_t)content_s32(part + PART_TRIANGLE_BUFFER_OFFSET + 8);
+	int32_t vertex_count = content_s32(part + PART_VERTEX_BUFFER_OFFSET + 4);
+	uint32_t vertex_offset = (uint32_t)content_s32(part + PART_VERTEX_BUFFER_OFFSET + 16);
 	byte local_node_count = part[CE_PART_LOCAL_NODE_COUNT_OFFSET];
 	boolean local_nodes = (content_s32(part) & CE_PART_LOCAL_NODES_FLAG) && local_node_count;
-	unsigned long index_count;
+	uint32_t index_count;
 	byte const *span = NULL;
-	long index;
+	int32_t index;
 
 	if (triangle_type != CE_TRIANGLE_BUFFER_PRECOMPILED_STRIP || triangle_count < 0 ||
 		triangle_count > CE_MAXIMUM_PART_TRIANGLES)
 	{
-		return ce_refuse("model %s: a part's triangles (%ld, of type %d) are not a strip", name, triangle_count,
+		return ce_refuse("model %s: a part's triangles (%d, of type %d) are not a strip", name, triangle_count,
 			triangle_type);
 	}
 	if (vertex_count < 0 || vertex_count > CE_MAXIMUM_PART_VERTICES)
-		return ce_refuse("model %s: a part has %ld vertices", name, vertex_count);
-	index_count = (unsigned long)triangle_count + 2;
-	if (!ce_range_within(vertex_offset, (unsigned long)vertex_count * CE_VERTEX_SIZE, vertex_data_size) ||
+		return ce_refuse("model %s: a part has %d vertices", name, vertex_count);
+	index_count = (uint32_t)triangle_count + 2;
+	if (!ce_range_within(vertex_offset, (uint32_t)vertex_count * CE_VERTEX_SIZE, vertex_data_size) ||
 		triangle_offset > model_data_size ||
 		!ce_range_within(vertex_data_size, index_count * sizeof(word), model_data_size) ||
 		!ce_range_within(triangle_offset, index_count * sizeof(word), model_data_size - vertex_data_size))
@@ -1204,28 +1204,28 @@ static boolean ce_part_check(
 	for (index = 0; local_nodes && index < local_node_count; index++)
 	{
 		if (part[CE_PART_LOCAL_NODES_OFFSET + index] >= node_count)
-			return ce_refuse("model %s: a part's local node %ld is node %d", name, index,
+			return ce_refuse("model %s: a part's local node %d is node %d", name, index,
 				part[CE_PART_LOCAL_NODES_OFFSET + index]);
 	}
 	/* (the strip, used whole by the renderer: every index one of the
 	part's vertices) */
-	for (index = 0; index < (long)index_count; index++)
+	for (index = 0; index < (int32_t)index_count; index++)
 	{
 		word vertex_index;
 
 		/* (a window's worth of them at a time: ce_map_checks.h) */
 		if (index % CE_WINDOW_INDICES == 0)
 		{
-			long batch = (long)index_count - index < CE_WINDOW_INDICES ? (long)index_count - index : CE_WINDOW_INDICES;
+			int32_t batch = (int32_t)index_count - index < CE_WINDOW_INDICES ? (int32_t)index_count - index : CE_WINDOW_INDICES;
 
 			span = ce_model_data_at(data, vertex_data_size + triangle_offset + index * sizeof(word),
-				(unsigned long)batch * sizeof(word));
+				(uint32_t)batch * sizeof(word));
 			if (!span)
 				return ce_refuse("model %s: its model data could not be read", name);
 		}
 		memcpy(&vertex_index, span + (index % CE_WINDOW_INDICES) * sizeof(word), sizeof(vertex_index));
 		if (vertex_index >= vertex_count)
-			return ce_refuse("model %s: a part's strip names vertex %u of %ld", name, vertex_index, vertex_count);
+			return ce_refuse("model %s: a part's strip names vertex %u of %d", name, vertex_index, vertex_count);
 	}
 	/* (each vertex's nodes, as ce_part_vertices finds them) */
 	for (index = 0; index < vertex_count; index++)
@@ -1249,7 +1249,7 @@ static boolean ce_part_check(
 			if (local_nodes && node_index < local_node_count)
 				node_index = part[CE_PART_LOCAL_NODES_OFFSET + node_index];
 			if (node_index >= node_count)
-				return ce_refuse("model %s: a vertex is skinned to node %d of %ld", name, node_index, node_count);
+				return ce_refuse("model %s: a vertex is skinned to node %d of %d", name, node_index, node_count);
 			if (node_index >= CE_MAXIMUM_SKINNED_NODES)
 			{
 				return ce_refuse("model %s: a vertex is skinned to node %d, past the %d nodes the renderer skins "
@@ -1262,7 +1262,7 @@ static boolean ce_part_check(
 #ifdef HALO_CONSOLE_CE_SHARED_TAG_CACHE
 	/* (on a 64 MB console its vertices are in the tag cache too: port/xbox's
 	xbox_ce_files.c) */
-	if (platform_ce_alias && !ce_room_add(bytes, CE_ALIGNED((unsigned long)vertex_count * XBOX_VERTEX_SIZE),
+	if (platform_ce_alias && !ce_room_add(bytes, CE_ALIGNED((uint32_t)vertex_count * XBOX_VERTEX_SIZE),
 		"its models"))
 	{
 		return FALSE;
@@ -1278,11 +1278,11 @@ in the model data; the room their conversion takes of the tag cache in
 boolean ce_models_check(
 	struct ce_image const *image,
 	void const *tag_instances,
-	long tag_count,
+	int32_t tag_count,
 	struct ce_model_data *data,
-	unsigned long *bytes)
+	uint32_t *bytes)
 {
-	long index;
+	int32_t index;
 
 	*bytes = 0;
 	for (index = 0; index < tag_count; index++)
@@ -1291,7 +1291,7 @@ boolean ce_models_check(
 			index * CE_TAG_INSTANCE_SIZE);
 		char const *name;
 		byte *model, *markers, *regions, *geometries, *shaders;
-		long node_count, marker_count, region_count, geometry_count, shader_count, item;
+		int32_t node_count, marker_count, region_count, geometry_count, shader_count, item;
 
 		if (instance->group_tag != 'mod2')
 			continue;
@@ -1314,21 +1314,21 @@ boolean ce_models_check(
 		/* (the shaders: each a shader's tag, as tag_get asserts) */
 		for (item = 0; item < shader_count; item++)
 		{
-			unsigned long shader_index = (unsigned long)content_s32(shaders + item * MODEL_SHADER_SIZE + 0xc);
+			uint32_t shader_index = (uint32_t)content_s32(shaders + item * MODEL_SHADER_SIZE + 0xc);
 			struct ce_tag_instance const *shader = (struct ce_tag_instance const *)((byte const *)tag_instances +
 				(shader_index & 0xffff) * CE_TAG_INSTANCE_SIZE);
 
-			if ((shader_index & 0xffff) >= (unsigned long)tag_count || shader->tag_index != shader_index ||
+			if ((shader_index & 0xffff) >= (uint32_t)tag_count || shader->tag_index != shader_index ||
 				!ce_is_shader(shader))
 			{
-				return ce_refuse("model %s: shader %ld is not a shader (%08lx)", name, item, shader_index);
+				return ce_refuse("model %s: shader %d is not a shader (%08x)", name, item, shader_index);
 			}
 		}
 		/* (the markers' instances: of the model's nodes and regions) */
 		for (item = 0; item < marker_count; item++)
 		{
 			byte *instances;
-			long instance_count, instance_index;
+			int32_t instance_count, instance_index;
 
 			if (!ce_image_block(image, markers + item * MODEL_MARKER_SIZE + MODEL_MARKER_INSTANCES_OFFSET,
 				MODEL_MARKER_INSTANCE_SIZE, CE_MAXIMUM_MARKER_INSTANCES, name, &instance_count, &instances))
@@ -1348,7 +1348,7 @@ boolean ce_models_check(
 		for (item = 0; item < region_count; item++)
 		{
 			byte *permutations;
-			long permutation_count, permutation;
+			int32_t permutation_count, permutation;
 
 			if (!ce_image_block(image, regions + item * MODEL_REGION_SIZE + MODEL_REGION_PERMUTATIONS_OFFSET,
 				MODEL_PERMUTATION_SIZE, CE_MAXIMUM_REGION_PERMUTATIONS, name, &permutation_count, &permutations))
@@ -1365,7 +1365,7 @@ boolean ce_models_check(
 						MODEL_PERMUTATION_GEOMETRIES_OFFSET + level * sizeof(short));
 
 					if (geometry != NONE && (geometry < 0 || geometry >= geometry_count))
-						return ce_refuse("model %s: a permutation draws geometry %d of %ld", name, geometry,
+						return ce_refuse("model %s: a permutation draws geometry %d of %d", name, geometry,
 							geometry_count);
 				}
 			}
@@ -1374,14 +1374,14 @@ boolean ce_models_check(
 		for (item = 0; item < geometry_count; item++)
 		{
 			byte *parts;
-			long part_count, part;
+			int32_t part_count, part;
 
 			if (!ce_image_block(image, geometries + item * GEOMETRY_SIZE + GEOMETRY_PARTS_OFFSET, CE_PART_SIZE,
 				CE_MAXIMUM_GEOMETRY_PARTS, name, &part_count, &parts))
 			{
 				return FALSE;
 			}
-			if (!ce_room_add(bytes, CE_ALIGNED((unsigned long)part_count * XBOX_PART_SIZE), "its models"))
+			if (!ce_room_add(bytes, CE_ALIGNED((uint32_t)part_count * XBOX_PART_SIZE), "its models"))
 				return FALSE;
 			for (part = 0; part < part_count; part++)
 			{
@@ -1397,7 +1397,7 @@ boolean ce_models_check(
 				if ((previous != NONE && (previous < 0 || previous >= part_count)) ||
 					(next != NONE && (next < 0 || next >= part_count)))
 				{
-					return ce_refuse("model %s: a part's neighbours are parts %d and %d of %ld", name, previous, next,
+					return ce_refuse("model %s: a part's neighbours are parts %d and %d of %d", name, previous, next,
 						part_count);
 				}
 				if (primary < 0 || primary >= node_count || secondary < 0 || secondary >= node_count)
@@ -1438,12 +1438,12 @@ nodes, their data in the tags */
 static boolean ce_animation_graph_check(
 	struct ce_image const *image,
 	struct ce_tag_instance const *instance,
-	long *node_count)
+	int32_t *node_count)
 {
 	char const *name = ce_image_tag_name(image, instance);
 	byte const *graph = ce_image_pointer(image, instance->base_address, ANIMATION_GRAPH_SIZE);
 	byte *nodes, *animations;
-	long animation_count, index;
+	int32_t animation_count, index;
 
 	if (!graph)
 		return ce_refuse("animation graph %s is not in the tags", name);
@@ -1465,7 +1465,7 @@ static boolean ce_animation_graph_check(
 
 			if (linked != NONE && (linked < 0 || linked >= *node_count))
 			{
-				return ce_refuse("animation graph %s: node %ld is linked to node %d of %ld", name, index, linked,
+				return ce_refuse("animation graph %s: node %d is linked to node %d of %d", name, index, linked,
 					*node_count);
 			}
 		}
@@ -1474,7 +1474,7 @@ static boolean ce_animation_graph_check(
 	{
 		boolean reached[CE_MAXIMUM_ANIMATION_NODES] = { 0 };
 		short queue[2 * CE_MAXIMUM_ANIMATION_NODES + 1];
-		long read_index = 0, write_index = 0;
+		int32_t read_index = 0, write_index = 0;
 
 		queue[write_index++] = 0;
 		while (read_index < write_index)
@@ -1497,11 +1497,11 @@ static boolean ce_animation_graph_check(
 	{
 		byte const *animation = animations + index * ANIMATION_SIZE;
 		short animation_node_count = ce_read_short(animation + ANIMATION_NODE_COUNT_OFFSET);
-		unsigned long ignored_size;
+		uint32_t ignored_size;
 		byte *ignored;
 
 		if (animation_node_count < 0 || animation_node_count > CE_MAXIMUM_ANIMATION_NODES)
-			return ce_refuse("animation graph %s: animation %ld has %d nodes", name, index, animation_node_count);
+			return ce_refuse("animation graph %s: animation %d has %d nodes", name, index, animation_node_count);
 		if (!ce_image_data(image, animation + ANIMATION_FRAME_INFO_OFFSET, name, &ignored_size, &ignored) ||
 			!ce_image_data(image, animation + ANIMATION_DEFAULT_DATA_OFFSET, name, &ignored_size, &ignored) ||
 			!ce_image_data(image, animation + ANIMATION_DATA_OFFSET, name, &ignored_size, &ignored))
@@ -1524,15 +1524,15 @@ of the biped's nodes (biped_limp_noodle.c) */
 boolean ce_animations_check(
 	struct ce_image const *image,
 	void const *tag_instances,
-	long tag_count)
+	int32_t tag_count)
 {
-	long index;
+	int32_t index;
 
 	for (index = 0; index < tag_count; index++)
 	{
 		struct ce_tag_instance const *instance = (struct ce_tag_instance const *)((byte const *)tag_instances +
 			index * CE_TAG_INSTANCE_SIZE);
-		long node_count;
+		int32_t node_count;
 
 		if (instance->group_tag == 'antr' && !ce_animation_graph_check(image, instance, &node_count))
 			return FALSE;
@@ -1545,18 +1545,18 @@ boolean ce_animations_check(
 boolean ce_shaders_check(
 	struct ce_image const *image,
 	void const *tag_instances,
-	long tag_count)
+	int32_t tag_count)
 {
 	static struct
 	{
-		unsigned long group_tag;
+		uint32_t group_tag;
 		short type;
 	} const types[] =
 	{
 		{ 'senv', 3 }, { 'soso', 4 }, { 'sotr', 5 }, { 'schi', 6 }, { 'scex', 7 },
 		{ 'swat', 8 }, { 'sgla', 9 }, { 'smet', 10 }, { 'spla', 11 },
 	};
-	long index;
+	int32_t index;
 
 	for (index = 0; index < tag_count; index++)
 	{
@@ -1564,7 +1564,7 @@ boolean ce_shaders_check(
 			index * CE_TAG_INSTANCE_SIZE);
 		byte const *shader;
 		short type;
-		long type_index;
+		int32_t type_index;
 
 		if (!ce_is_shader(instance))
 			continue;
@@ -1572,12 +1572,12 @@ boolean ce_shaders_check(
 		if (!shader)
 			return ce_refuse("shader %s is not in the tags", ce_image_tag_name(image, instance));
 		type = ce_read_short(shader + SHADER_TYPE_OFFSET);
-		for (type_index = 0; type_index < (long)NUMBEROF(types); type_index++)
+		for (type_index = 0; type_index < (int32_t)NUMBEROF(types); type_index++)
 		{
 			if (types[type_index].group_tag == instance->group_tag)
 				break;
 		}
-		if (type_index < (long)NUMBEROF(types) ? type != types[type_index].type : (type < 0 || type > 11))
+		if (type_index < (int32_t)NUMBEROF(types) ? type != types[type_index].type : (type < 0 || type > 11))
 		{
 			return ce_refuse("shader %s is of type %d, not its group's", ce_image_tag_name(image, instance), type);
 		}

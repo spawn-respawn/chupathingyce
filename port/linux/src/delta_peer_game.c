@@ -88,7 +88,7 @@ enum
 };
 
 /* (the datagrams read: the rest's count and bytes, voice's count and bytes) */
-static unsigned long delta_game_received[4];
+static uint32_t delta_game_received[4];
 
 static struct
 {
@@ -105,7 +105,7 @@ static struct
 	machine's file, by its number (delta_peer_host_map) */
 	delta_u32 map_checked;
 	/* the host's moderation binding, when last read (its invite's) */
-	unsigned long binding_time;
+	uint32_t binding_time;
 	int binding_read;
 	/* the host's game's player traits (delta_peer_game_set_traits) */
 	int has_traits;
@@ -121,7 +121,7 @@ static struct
 	int advertised_old;
 	/* the dedicated server's badge: when last looked at, and the
 	certificate then (badge_size 0: none, or not good) */
-	unsigned long badge_time;
+	uint32_t badge_time;
 	int badge_read;
 	int badge_size;
 	unsigned char badge[SERVER_BADGE_MAXIMUM_SIZE];
@@ -321,7 +321,7 @@ static void game_send(void *context, delta_u32 ipv4, unsigned short port, const 
 	memset(&address, 0, sizeof(address));
 	address.sin_family = AF_INET;
 	address.sin_port = halo_ws_htons(port);
-	address.sin_addr.s_addr = (unsigned long)ipv4;
+	address.sin_addr.s_addr = (uint32_t)ipv4;
 	/* (lost as a datagram may be: the handshake says HELLO again) */
 	halo_ws_sendto(delta_game.socket, (const char *)data, size, 0, (const struct sockaddr *)&address,
 		sizeof(address));
@@ -453,8 +453,8 @@ static void identity_revoked_changed(void)
 	static int changes;
 	int now_changes = browser_identity_revoked_changes();
 
-	static unsigned long networks_seen;
-	unsigned long networks_now = networks_generation();
+	static uint32_t networks_seen;
+	uint32_t networks_now = networks_generation();
 
 	/* (and a newer list of networks: a network no longer trusted shows its
 	players by their game names again) */
@@ -474,7 +474,7 @@ this machine's clock, play, the revocation list this copy last fetched, and
 the device key's signature of the host's nonce, binding, machine, local
 player, serial and tag */
 static int game_identity_check(void *context, const struct delta_wire_id_proof *proof, const unsigned char *nonce,
-	const char *binding, int binding_length, int machine_index, unsigned long age, struct delta_peer_identity *identity)
+	const char *binding, int binding_length, int machine_index, uint32_t age, struct delta_peer_identity *identity)
 {
 	struct identity_device device;
 	unsigned char message[IDENTITY_PROOF_MESSAGE_MOST], roots[NETWORKS_ROOTS_MOST][NETWORKS_KEY_SIZE];
@@ -487,7 +487,7 @@ static int game_identity_check(void *context, const struct delta_wire_id_proof *
 	proof is never taken into a later game) */
 	if (now <= 0 || !identity_parse_device(proof->certificate, proof->certificate_length, &device) ||
 		(proof->tag_length && !identity_tag_valid(proof->tag, proof->tag_length)) ||
-		!identity_proof_fresh(proof->time, (unsigned long)now, age))
+		!identity_proof_fresh(proof->time, (uint32_t)now, age))
 	{
 		return 0;
 	}
@@ -495,14 +495,14 @@ static int game_identity_check(void *context, const struct delta_wire_id_proof *
 	certificate, the home network's first; then the chain checked as ever,
 	with that network's root keys alone. Today's certificates are the home
 	network's, checked against its built-in keys exactly as before) */
-	which = networks_check_issuer(proof->issuer, machine_index, (unsigned long)now, network, roots, &root_count);
+	which = networks_check_issuer(proof->issuer, machine_index, (uint32_t)now, network, roots, &root_count);
 	if (!which)
 		return 0;
 	size = identity_proof_message(nonce, binding, binding_length, machine_index, proof->local_player, device.serial,
 		proof->flags, proof->time, proof->tag, proof->tag_length, message);
 	if (size <= 0 || identity_check_proof(proof->issuer, IDENTITY_ISSUER_SIZE, proof->certificate,
 		proof->certificate_length, (const unsigned char (*)[IDENTITY_KEY_SIZE])roots, root_count, NULL,
-		(unsigned long)now, message, size, proof->signature, &device) != IDENTITY_OK)
+		(uint32_t)now, message, size, proof->signature, &device) != IDENTITY_OK)
 	{
 		return 0;
 	}
@@ -839,13 +839,13 @@ static void receive(void)
 		{
 			voice++;
 			delta_game_received[2]++;
-			delta_game_received[3] += (unsigned long)size;
+			delta_game_received[3] += (uint32_t)size;
 		}
 		else
 		{
 			count++;
 			delta_game_received[0]++;
-			delta_game_received[1] += (unsigned long)size;
+			delta_game_received[1] += (uint32_t)size;
 		}
 		if (length < (int)sizeof(from) || from.sin_family != AF_INET)
 			continue;
@@ -857,8 +857,8 @@ static void receive(void)
 
 /* the datagrams Delta Peer's socket read and their bytes, the rest and
 voice's (for the server monitor, port/linux/game/net_monitor.c) */
-void delta_peer_game_received_counts(unsigned long *datagrams, unsigned long *bytes, unsigned long *voice_datagrams,
-	unsigned long *voice_bytes)
+void delta_peer_game_received_counts(uint32_t *datagrams, uint32_t *bytes, uint32_t *voice_datagrams,
+	uint32_t *voice_bytes)
 {
 	*datagrams = delta_game_received[0];
 	*bytes = delta_game_received[1];
@@ -935,10 +935,10 @@ static void client_map(void)
 		unsigned short text[256];
 		int index;
 
-		platform_log("Delta Peer: map identity: this machine's %s differs from the host's (size %lu MB here, %lu MB "
+		platform_log("Delta Peer: map identity: this machine's %s differs from the host's (size %u MB here, %u MB "
 			"there): leaving the game", name,
-			(unsigned long)((((unsigned long long)mine.size_high << 32) | mine.size_low) >> 20),
-			(unsigned long)((((unsigned long long)theirs.size_high << 32) | theirs.size_low) >> 20));
+			(uint32_t)((((unsigned long long)mine.size_high << 32) | mine.size_low) >> 20),
+			(uint32_t)((((unsigned long long)theirs.size_high << 32) | theirs.size_low) >> 20));
 		/* (an OpenSauce map, which a host plays online only with machines
 		that have its file: games/halo/compatibility/opensauce_session.c) */
 		if (theirs.family != _map_family_pack && opensauce_maps_named_flagged(name))

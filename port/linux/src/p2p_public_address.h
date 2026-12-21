@@ -14,6 +14,7 @@ port/linux/tests/p2p_public_address_test.c.
 
 #ifndef P2P_PUBLIC_ADDRESS_H
 #define P2P_PUBLIC_ADDRESS_H
+#include <stdint.h>
 
 #include <stdlib.h>
 #include <string.h>
@@ -43,7 +44,7 @@ static inline int p2p_parse_public_address(const char *text, char *host, int hos
 	if (colon)
 	{
 		const char *digit;
-		long value = 0;
+		int32_t value = 0;
 
 		if (colon + 1 == end || memchr(colon + 1, ':', (size_t)(end - colon - 1)))
 			return 0;

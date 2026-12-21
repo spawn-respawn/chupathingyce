@@ -1,3 +1,4 @@
+#include <stdint.h>
 /*
 STRUCTURE_CULLING_BYTE_ORDER.C
 
@@ -28,7 +29,7 @@ main.
 
 static unsigned char terrain_bytes[TERRAIN_VERTICES * COMPRESSED_STRUCTURE_VERTEX_SIZE];
 static struct structure_surface terrain_surfaces[TERRAIN_TRIANGLES];
-static long terrain_indices[TERRAIN_TRIANGLES];
+static int32_t terrain_indices[TERRAIN_TRIANGLES];
 static struct structure_material terrain_material;
 static struct structure_lightmap terrain_lightmap;
 static struct structure_visibility_cluster terrain_cluster;
@@ -45,7 +46,7 @@ static void write_xbox_real(unsigned char *bytes, real value)
 		bytes[i] = (unsigned char)(word >> (8 * i));
 }
 
-static real terrain_height(long x, long y)
+static real terrain_height(int32_t x, int32_t y)
 {
 	/* (rolling ground, a cliff along one side: Blood Gulch's kind) */
 	return 0.6f * sinf(0.7f * (real)x) * cosf(0.5f * (real)y) + (x > 8 ? 4.0f + 0.3f * (real)y : 0.0f);
@@ -55,8 +56,8 @@ static void terrain_load(void)
 {
 	real_point3d points[TERRAIN_VERTICES];
 	real_vector3d normals[TERRAIN_VERTICES];
-	long x, y, i, j;
-	long triangle = 0;
+	int32_t x, y, i, j;
+	int32_t triangle = 0;
 
 	memset(normals, 0, sizeof(normals));
 	for (y = 0; y <= TERRAIN_SIDE; ++y)
@@ -68,8 +69,8 @@ static void terrain_load(void)
 	{
 		for (x = 0; x < TERRAIN_SIDE; ++x)
 		{
-			long corner = y * (TERRAIN_SIDE + 1) + x;
-			long quads[2][3] = {{corner, corner + TERRAIN_SIDE + 1, corner + 1},
+			int32_t corner = y * (TERRAIN_SIDE + 1) + x;
+			int32_t quads[2][3] = {{corner, corner + TERRAIN_SIDE + 1, corner + 1},
 				{corner + 1, corner + TERRAIN_SIDE + 1, corner + TERRAIN_SIDE + 2}};
 
 			for (i = 0; i < 2; ++i, ++triangle)
@@ -127,7 +128,7 @@ static void terrain_load(void)
 
 int main(int argc, char **argv)
 {
-	long disagree = -1, triangles = -1;
+	int32_t disagree = -1, triangles = -1;
 	char const *counts;
 	boolean culls;
 
@@ -135,13 +136,13 @@ int main(int argc, char **argv)
 	terrain_load();
 	CHECK(structure_culling.allocation != NULL, "the culling built: %s", build_log);
 	counts = strstr(build_log, " ms, ");
-	CHECK(counts && sscanf(counts, " ms, %ld of %ld triangles disagree", &disagree, &triangles) == 2,
+	CHECK(counts && sscanf(counts, " ms, %d of %d triangles disagree", &disagree, &triangles) == 2,
 		"the build's log line: %s", build_log);
 	/* (a frame above the terrain, looking down it) */
 	fixture_frame();
 	render.camera.position = (real_point3d){6, -4, 10};
 	culls = structure_culling_traverse(&fixture_bsp);
-	printf("disagree %ld of %ld, walk %s\n", disagree, triangles, culls ? "culls" : "falls back");
+	printf("disagree %d of %d, walk %s\n", disagree, triangles, culls ? "culls" : "falls back");
 	structure_culling_dispose();
 	return 0;
 }

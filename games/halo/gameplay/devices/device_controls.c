@@ -54,7 +54,7 @@ struct scenario_control_datum
 /* ---------- prototypes */
 
 static void control_toggle(
-	long control_index);
+	int32_t control_index);
 
 /* ---------- globals */
 
@@ -85,7 +85,7 @@ void controls_dispose_from_old_map(
 }
 
 boolean control_new(
-	long control_index)
+	int32_t control_index)
 {
 	struct control_datum *control = control_get(control_index);
 
@@ -95,13 +95,13 @@ boolean control_new(
 }
 
 void control_delete(
-	long control_index)
+	int32_t control_index)
 {
 	return;
 }
 
 boolean control_update(
-	long control_index)
+	int32_t control_index)
 {
 	struct control_datum *control = control_get(control_index);
 
@@ -111,7 +111,7 @@ boolean control_update(
 }
 
 void control_place(
-	long control_index,
+	int32_t control_index,
 	struct scenario_control_datum *scenario_control)
 {
 	struct control_datum *control = control_get(control_index);
@@ -128,8 +128,8 @@ void control_place(
 }
 
 void control_touched(
-	long control_index,
-	long unit_index)
+	int32_t control_index,
+	int32_t unit_index)
 {
 	struct control_datum *control= control_get(control_index);
 	struct control_definition *definition= control_definition_get(control->definition_index);
@@ -141,7 +141,7 @@ void control_touched(
 }
 
 void control_destroyed(
-	long control_index)
+	int32_t control_index)
 {
 	struct control_datum *control= control_get(control_index);
 	struct control_definition *definition= control_definition_get(control->definition_index);
@@ -155,7 +155,7 @@ void control_destroyed(
 /* ---------- private code */
 
 static void control_toggle(
-	long control_index)
+	int32_t control_index)
 {
 	struct control_datum *control= control_get(control_index);
 	struct control_definition *definition= control_definition_get(control->definition_index);
@@ -193,7 +193,7 @@ static void control_toggle(
 			control->device.position_group_index,
 			desired_value))
 		{
-			long effect_index;
+			int32_t effect_index;
 
 			if (desired_value > 0.5f)
 				effect_index= definition->control.on_effect.index;

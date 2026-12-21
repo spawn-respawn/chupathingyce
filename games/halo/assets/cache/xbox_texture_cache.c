@@ -156,9 +156,9 @@ enum
 a bigger one, halo_console_memory.h's extras), known before the cache is made;
 the arrays of a page each are sized for the largest
 (HALO_PORT_TEXTURE_CACHE_MAXIMUM_SIZE) */
-unsigned long xbox_memory_texture_cache_size(void);
+uint32_t xbox_memory_texture_cache_size(void);
 
-#define XBOX_TEXTURE_CACHE_SIZE ((long)xbox_memory_texture_cache_size())
+#define XBOX_TEXTURE_CACHE_SIZE ((int32_t)xbox_memory_texture_cache_size())
 #define XBOX_TEXTURE_CACHE_PAGE_COUNT (XBOX_TEXTURE_CACHE_SIZE >> XBOX_TEXTURE_CACHE_PAGE_SIZE_BITS)
 #define XBOX_TEXTURE_CACHE_STEALABLE_PAGE_COUNT (XBOX_TEXTURE_CACHE_PAGE_COUNT - \
 	2 * (XBOX_TEXTURE_CACHE_STEAL_GUARD_SIZE / XBOX_TEXTURE_CACHE_PAGE_SIZE))
@@ -167,7 +167,7 @@ unsigned long xbox_memory_texture_cache_size(void);
 /* port: the Switch's cache follows the size of the window its host found
 room for (halo_port_capacity.h), known before the cache is made; the arrays
 of a page each are sized for the largest, as the console's are */
-#define XBOX_TEXTURE_CACHE_SIZE ((long)HALO_PORT_TEXTURE_CACHE_SIZE)
+#define XBOX_TEXTURE_CACHE_SIZE ((int32_t)HALO_PORT_TEXTURE_CACHE_SIZE)
 #define XBOX_TEXTURE_CACHE_PAGE_COUNT (XBOX_TEXTURE_CACHE_SIZE >> XBOX_TEXTURE_CACHE_PAGE_SIZE_BITS)
 #define XBOX_TEXTURE_CACHE_STEALABLE_PAGE_COUNT (XBOX_TEXTURE_CACHE_PAGE_COUNT - \
 	2 * (XBOX_TEXTURE_CACHE_STEAL_GUARD_SIZE / XBOX_TEXTURE_CACHE_PAGE_SIZE))
@@ -296,15 +296,15 @@ typedef char verify_xbox_texture_cache_texture_size[
 /* ---------- prototypes */
 
 static boolean texture_cache_locked_block_proc(
-	long block_index);
+	int32_t block_index);
 static void texture_cache_delete_block_proc(
-	long block_index);
+	int32_t block_index);
 static const char *texture_cache_name_block_proc(
-	long block_index);
-long bitmap_format_to_d3d_format(
+	int32_t block_index);
+int32_t bitmap_format_to_d3d_format(
 	short format,
 	word flags);
-long bitmap_format_to_d3d_linear_format(
+int32_t bitmap_format_to_d3d_linear_format(
 	short format,
 	word flags);
 static boolean compare(
@@ -325,7 +325,7 @@ static boolean texture_cache_bitmap_valid(
 
 /* ---------- globals */
 
-static const long bitmap_d3d_format_tables
+static const int32_t bitmap_d3d_format_tables
 	[NUMBER_OF_BITMAP_D3D_FORMAT_TABLES][NUMBER_OF_BITMAP_FORMATS] =
 {
 	{
@@ -377,7 +377,7 @@ static struct bitmap_data *texture_cache_debug_bitmaps[XBOX_TEXTURE_CACHE_ARRAY_
 static struct xbox_texture_cache_globals xbox_texture_cache_globals;
 struct texture_cache_debug_options texture_cache_debug_options = {0};
 boolean debug_texture_cache = FALSE;
-static unsigned long texture_cache_last_failure_time = 0;
+static uint32_t texture_cache_last_failure_time = 0;
 
 /* ---------- public code */
 
@@ -407,7 +407,7 @@ void texture_cache_idle(
 }
 
 void texture_cache_bitmap_new(
-	long bitmap_tag_index,
+	int32_t bitmap_tag_index,
 	struct bitmap_data *bitmap)
 {
 	struct bitmap_group *bitmap_group;
@@ -434,7 +434,7 @@ void texture_cache_bitmap_new(
 void texture_cache_bitmap_delete(
 	struct bitmap_data *bitmap)
 {
-	long cache_block_index;
+	int32_t cache_block_index;
 
 	if (TEST_FLAG(bitmap->flags, _bitmap_cached_bit))
 	{
@@ -454,15 +454,15 @@ void texture_cache_bitmap_delete(
 }
 
 void *texture_cache_steal_memory(
-	long size)
+	int32_t size)
 {
-	long page_count = size / XBOX_TEXTURE_CACHE_PAGE_SIZE + 1;
-	long remaining_page_count =
+	int32_t page_count = size / XBOX_TEXTURE_CACHE_PAGE_SIZE + 1;
+	int32_t remaining_page_count =
 		XBOX_TEXTURE_CACHE_STEALABLE_PAGE_COUNT - page_count;
 	byte *base_address =
 		(byte *)physical_memory_get_texture_cache_base_address() +
 		remaining_page_count * XBOX_TEXTURE_CACHE_PAGE_SIZE;
-	long stolen_size = page_count * XBOX_TEXTURE_CACHE_PAGE_SIZE;
+	int32_t stolen_size = page_count * XBOX_TEXTURE_CACHE_PAGE_SIZE;
 	byte *stolen_address =
 		base_address + XBOX_TEXTURE_CACHE_STEAL_GUARD_SIZE;
 	byte *end_guard_address =
@@ -479,7 +479,7 @@ void *texture_cache_steal_memory(
 	/* port: said in a release build too, where the assert isn't checked: a
 	second taker breaks the cache (bink_playback_stop_for_texture_cache) */
 	if (xbox_texture_cache_globals.stolen_memory)
-		error(_error_silent, "### ERROR texture cache: its memory taken again while taken (%ld bytes)", size);
+		error(_error_silent, "### ERROR texture cache: its memory taken again while taken (%d bytes)", size);
 	lruv_resize(
 		xbox_texture_cache_globals.cache,
 		remaining_page_count);
@@ -528,7 +528,7 @@ unsigned char texture_cache_memory_stolen(
 	return xbox_texture_cache_globals.stolen_memory;
 }
 
-long texture_cache_stealable_size(
+int32_t texture_cache_stealable_size(
 	void)
 {
 	return (XBOX_TEXTURE_CACHE_STEALABLE_PAGE_COUNT - 2) * XBOX_TEXTURE_CACHE_PAGE_SIZE;
@@ -536,7 +536,7 @@ long texture_cache_stealable_size(
 #endif
 
 static const char *texture_cache_name_block_proc(
-	long block_index)
+	int32_t block_index)
 {
 	struct xbox_texture_cache_texture *texture = datum_get(
 		xbox_texture_cache_globals.textures,
@@ -545,11 +545,11 @@ static const char *texture_cache_name_block_proc(
 	return tag_get_name(texture->bitmap->tag_index);
 }
 
-long bitmap_format_to_d3d_format(
+int32_t bitmap_format_to_d3d_format(
 	short format,
 	word flags)
 {
-	const long *table =
+	const int32_t *table =
 		bitmap_d3d_format_tables[_bitmap_d3d_format_table_regular];
 
 	match_assert(
@@ -569,11 +569,11 @@ long bitmap_format_to_d3d_format(
 	return table[format];
 }
 
-long bitmap_format_to_d3d_linear_format(
+int32_t bitmap_format_to_d3d_linear_format(
 	short format,
 	word flags)
 {
-	const long *table =
+	const int32_t *table =
 		bitmap_d3d_format_tables[_bitmap_d3d_format_table_linear];
 
 	match_assert(
@@ -597,7 +597,7 @@ static boolean compare(
 	struct bitmap_data *first,
 	struct bitmap_data *second)
 {
-	long difference = rasterizer_xbox_bitmap_get_pixel_data_size(first) -
+	int32_t difference = rasterizer_xbox_bitmap_get_pixel_data_size(first) -
 		rasterizer_xbox_bitmap_get_pixel_data_size(second);
 
 	return difference > 0;
@@ -614,7 +614,7 @@ void texture_cache_flush(
 }
 
 static boolean texture_cache_locked_block_proc(
-	long block_index)
+	int32_t block_index)
 {
 	struct xbox_texture_cache_texture *texture = datum_get(
 		xbox_texture_cache_globals.textures,
@@ -625,7 +625,7 @@ static boolean texture_cache_locked_block_proc(
 }
 
 static void texture_cache_delete_block_proc(
-	long block_index)
+	int32_t block_index)
 {
 	struct xbox_texture_cache_texture *texture;
 	struct xbox_texture_cache_texture *cache_entry;
@@ -683,7 +683,7 @@ static void texture_cache_initialize_hardware_format(
 		texture_cache_bitmap_valid; unsigned, since 256 steps shifted into
 		the top byte overflow a signed long. Found in chester's GulchCE) */
 		texture->Size =
-			(((unsigned long)(bitmap_mipmap_get_row_pitch(bitmap, 0) + D3DTEXTURE_PITCH_ALIGNMENT - 1) /
+			(((uint32_t)(bitmap_mipmap_get_row_pitch(bitmap, 0) + D3DTEXTURE_PITCH_ALIGNMENT - 1) /
 				D3DTEXTURE_PITCH_ALIGNMENT - 1) <<
 				D3DSIZE_PITCH_SHIFT) |
 			((bitmap->height - 1) << D3DSIZE_HEIGHT_SHIFT) |
@@ -836,7 +836,7 @@ void texture_cache_new(
 
 		/* port: the cache's size follows the window's (halo_port_capacity.h),
 		so each run says what it got */
-		platform_log("texture cache: %ld MB, %ld pages of 16 KB, at %p",
+		platform_log("texture cache: %d MB, %d pages of 16 KB, at %p",
 			XBOX_TEXTURE_CACHE_SIZE / (1024 * 1024), XBOX_TEXTURE_CACHE_PAGE_COUNT,
 			xbox_texture_cache_globals.base_address);
 	}
@@ -869,7 +869,7 @@ texture_cache_bitmap_valid has checked */
 static boolean texture_cache_bitmap_rows_packed(
 	struct bitmap_data *bitmap)
 {
-	long row_pitch = bitmap_mipmap_get_row_pitch(bitmap, 0);
+	int32_t row_pitch = bitmap_mipmap_get_row_pitch(bitmap, 0);
 
 	return TEST_FLAG(bitmap->flags, _bitmap_linear_bit) &&
 		bitmap->type == _bitmap_type_2d &&
@@ -880,10 +880,10 @@ static boolean texture_cache_bitmap_rows_packed(
 static void texture_cache_bitmap_spread_rows(
 	struct bitmap_data *bitmap)
 {
-	long row_pitch = bitmap_mipmap_get_row_pitch(bitmap, 0);
-	long pitch = (row_pitch + D3DTEXTURE_PITCH_ALIGNMENT - 1) & ~(D3DTEXTURE_PITCH_ALIGNMENT - 1);
+	int32_t row_pitch = bitmap_mipmap_get_row_pitch(bitmap, 0);
+	int32_t pitch = (row_pitch + D3DTEXTURE_PITCH_ALIGNMENT - 1) & ~(D3DTEXTURE_PITCH_ALIGNMENT - 1);
 	byte *pixels = xbox_pointer(bitmap->base_address);
-	long row;
+	int32_t row;
 
 	for (row = bitmap->height - 1; row > 0; row--)
 	{
@@ -961,8 +961,8 @@ static boolean texture_cache_bitmap_valid(
 	}
 	if (valid && linear)
 	{
-		long row_pitch = bitmap_mipmap_get_row_pitch(bitmap, 0);
-		long steps = (row_pitch+D3DTEXTURE_PITCH_ALIGNMENT-1)/D3DTEXTURE_PITCH_ALIGNMENT;
+		int32_t row_pitch = bitmap_mipmap_get_row_pitch(bitmap, 0);
+		int32_t steps = (row_pitch+D3DTEXTURE_PITCH_ALIGNMENT-1)/D3DTEXTURE_PITCH_ALIGNMENT;
 		boolean any_pitch = FALSE;
 
 #ifdef HALO_CUSTOM_EDITION
@@ -983,7 +983,7 @@ static boolean texture_cache_bitmap_valid(
 		valid =
 			row_pitch>0 &&
 			(row_pitch%D3DTEXTURE_PITCH_ALIGNMENT==0 || any_pitch) &&
-			steps<=(long)((D3DSIZE_PITCH_MASK>>D3DSIZE_PITCH_SHIFT)+1);
+			steps<=(int32_t)((D3DSIZE_PITCH_MASK>>D3DSIZE_PITCH_SHIFT)+1);
 	}
 	if (!valid && !reported)
 	{
@@ -1006,9 +1006,9 @@ static boolean texture_cache_start_loading_bitmap(
 	struct bitmap_data *bitmap,
 	boolean block)
 {
-	long cache_block_index;
+	int32_t cache_block_index;
 	byte *base_address;
-	long size;
+	int32_t size;
 
 	/* port: only a bitmap the hardware format and the cache can hold (a
 	map's fields) */
@@ -1024,14 +1024,14 @@ static boolean texture_cache_start_loading_bitmap(
 		size);
 	if (cache_block_index != NONE)
 	{
-		long new_texture_index;
+		int32_t new_texture_index;
 		struct xbox_texture_cache_texture *texture;
 
 		base_address = xbox_texture_cache_globals.base_address +
 #ifdef HALO_64BIT
 			lruv_block_get_address(
 #else
-			(unsigned long)lruv_block_get_address(
+			(uint32_t)lruv_block_get_address(
 #endif
 				xbox_texture_cache_globals.cache,
 				cache_block_index);
@@ -1082,9 +1082,9 @@ void texture_cache_debug_render(
 		short x_offset;
 		short y_offset;
 		real_vector3d world_vector;
-		long page_index;
-		long state_index;
-		long point_index;
+		int32_t page_index;
+		int32_t state_index;
+		int32_t point_index;
 
 		window_width = render.camera.window_bounds.x1 -
 			render.camera.window_bounds.x0;
@@ -1148,8 +1148,8 @@ void texture_cache_debug_render(
 		rectangle2d bounds;
 		struct xbox_texture_cache_texture *texture;
 		short bitmap_count = 0;
-		long font_index;
-		long bitmap_index;
+		int32_t font_index;
+		int32_t bitmap_index;
 
 		data_iterator_new(&iterator, xbox_texture_cache_globals.textures);
 		while ((texture = data_iterator_next(&iterator)) != NULL)
@@ -1162,9 +1162,9 @@ void texture_cache_debug_render(
 			}
 		}
 		qsort_4byte(
-			(long *)texture_cache_debug_bitmaps,
+			(int32_t *)texture_cache_debug_bitmaps,
 			bitmap_count,
-			(boolean (*)(long, long))compare);
+			(boolean (*)(int32_t, int32_t))compare);
 
 		font_index = interface_get_tag_index(_interface_font_terminal);
 		tab_stops[0] = rasterizer_globals.reserved04.frame_bounds.x0;

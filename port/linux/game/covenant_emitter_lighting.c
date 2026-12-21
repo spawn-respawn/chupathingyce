@@ -20,17 +20,17 @@
 #include <string.h>
 
 #include "lighting_config.h"
-real render_interpolation_game_time_sec(long ticks);
-long light_port_glow_definition_get(void);
-long light_port_glow_new(long object_index, real_point3d const *position);
-boolean light_port_glow_set(long light, long owner, real_rgb_color const *color, real radius);
-boolean light_port_glow_move(long light, real_point3d const *position);
+real render_interpolation_game_time_sec(int32_t ticks);
+int32_t light_port_glow_definition_get(void);
+int32_t light_port_glow_new(int32_t object_index, real_point3d const *position);
+boolean light_port_glow_set(int32_t light, int32_t owner, real_rgb_color const *color, real radius);
+boolean light_port_glow_move(int32_t light, real_point3d const *position);
 
 enum { EMITTER_LIGHTS = 8 };
 static struct emitter_light
 {
 	int active, connected, seen, kind, component;
-	long object, light, rasterizer;
+	int32_t object, light, rasterizer;
 	real strength, last_time, radius;
 	real_point3d position;
 	real_vector3d direction;
@@ -74,7 +74,7 @@ static int emitter_shield_visible(struct object_datum *object)
 	return FALSE;
 }
 
-static int emitter_sample(long index, int component, struct emitter_sample *sample)
+static int emitter_sample(int32_t index, int component, struct emitter_sample *sample)
 {
 	struct object_datum *object = object_try_and_get(index);
 	struct object_marker marker;
@@ -207,7 +207,7 @@ void covenant_emitter_lighting_update(void)
 {
 	struct object_iterator iterator;
 	struct object_datum *object;
-	unsigned long mask;
+	uint32_t mask;
 	int i, slot, component;
 	real now = render_interpolation_game_time_sec(game_time_get());
 	for (i = 0; i < EMITTER_LIGHTS; i++)
@@ -235,7 +235,7 @@ void covenant_emitter_lighting_update(void)
 		struct emitter_light *emitter;
 		real_rgb_color color;
 		real blend;
-		long definition;
+		int32_t definition;
 		if (!emitter_sample(iterator.index, component, &sample))
 			continue;
 		slot = NONE;
@@ -358,7 +358,7 @@ void covenant_emitter_lighting_window_begin(void)
 		emitters[i].rasterizer = NONE;
 }
 
-void covenant_emitter_lighting_submitted(long light, long rasterizer)
+void covenant_emitter_lighting_submitted(int32_t light, int32_t rasterizer)
 {
 	int i;
 	for (i = 0; i < EMITTER_LIGHTS; i++)
@@ -369,7 +369,7 @@ void covenant_emitter_lighting_submitted(long light, long rasterizer)
 		}
 }
 
-int covenant_emitter_lighting_selected(long rasterizer)
+int covenant_emitter_lighting_selected(int32_t rasterizer)
 {
 	int i;
 	if (rasterizer == NONE)
@@ -380,7 +380,7 @@ int covenant_emitter_lighting_selected(long rasterizer)
 	return FALSE;
 }
 
-float covenant_emitter_lighting_radius(long light, float radius)
+float covenant_emitter_lighting_radius(int32_t light, float radius)
 {
 	int i;
 	for (i = 0; i < EMITTER_LIGHTS; i++)
@@ -389,7 +389,7 @@ float covenant_emitter_lighting_radius(long light, float radius)
 	return radius;
 }
 
-long covenant_emitter_lighting_occlusion_ignore(long light)
+int32_t covenant_emitter_lighting_occlusion_ignore(int32_t light)
 {
 	int i;
 	/* A luminous shield must not block its own point approximation. Other
@@ -401,7 +401,7 @@ long covenant_emitter_lighting_occlusion_ignore(long light)
 	return NONE;
 }
 
-int covenant_emitter_lighting_cone(long rasterizer, float axis[3], float origin[3], float *radius)
+int covenant_emitter_lighting_cone(int32_t rasterizer, float axis[3], float origin[3], float *radius)
 {
 	int i;
 	if (rasterizer == NONE)
@@ -422,7 +422,7 @@ int covenant_emitter_lighting_cone(long rasterizer, float axis[3], float origin[
 	return FALSE;
 }
 
-int covenant_emitter_lighting_vehicle_occlusion(long light)
+int covenant_emitter_lighting_vehicle_occlusion(int32_t light)
 {
 	int i;
 	for (i = 0; i < EMITTER_LIGHTS; i++)

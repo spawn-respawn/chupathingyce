@@ -50,7 +50,7 @@ static struct
 {
 	BOOL ready;
 	/* the frame number, for the textures' idle counts */
-	unsigned long frame;
+	uint32_t frame;
 	/* the game's window (host_vk_window) */
 	void *window;
 	/* the start note (vk_initialize): its path while this start's is written, cleared once frames are drawn */
@@ -65,7 +65,7 @@ host reads them during the call and nothing later. */
 #define STREAM_SIZE (4 * 1024 * 1024)
 
 static uint32_t vk_stream[STREAM_SIZE / 4];
-static unsigned long stream_used;
+static uint32_t stream_used;
 
 static void stream_flush(void)
 {
@@ -75,7 +75,7 @@ static void stream_flush(void)
 }
 
 /* room for a command of size bytes, its header filled in (vk_device.h) */
-void *vk_stream_command(uint32_t type, unsigned long size)
+void *vk_stream_command(uint32_t type, uint32_t size)
 {
 	struct vk_command_header *header;
 
@@ -99,22 +99,22 @@ split into parts, across hand-overs: the host places them contiguously. */
 static uint32_t data_id;
 
 /* what is left in the stream for the payload of a data record, a multiple of 4 */
-static unsigned long data_room(void)
+static uint32_t data_room(void)
 {
-	unsigned long left = STREAM_SIZE - stream_used;
+	uint32_t left = STREAM_SIZE - stream_used;
 
 	return left > sizeof(struct vk_command_data) ? (left - sizeof(struct vk_command_data)) & ~3UL : 0;
 }
 
-uint32_t vk_data_put(const void *bytes, unsigned long size)
+uint32_t vk_data_put(const void *bytes, uint32_t size)
 {
 	const unsigned char *at = bytes;
-	unsigned long done = 0;
+	uint32_t done = 0;
 	uint32_t id = ++data_id;
 
 	do
 	{
-		unsigned long part = size - done, room = data_room();
+		uint32_t part = size - done, room = data_room();
 		struct vk_command_data *command;
 
 		/* a part of a few bytes is not worth a record at the end of the stream */
@@ -144,26 +144,26 @@ as render_target_get in d3d8_gl.c works it out (a target the size of the screen 
 the screen's scale), and what clears are scaled by (target_pixel there) */
 static float vk_target_scale[2] = { 1.0f, 1.0f };
 
-static void vk_target_scale_of(unsigned long width, unsigned long height, float scale[2])
+static void vk_target_scale_of(uint32_t width, uint32_t height, float scale[2])
 {
 	scale[0] = scale[1] = 1.0f;
-	if (width == (unsigned long)halo_screen_width() && height == SCREEN_HEIGHT)
+	if (width == (uint32_t)halo_screen_width() && height == SCREEN_HEIGHT)
 	{
 		scale[0] = screen_scale[0];
 		scale[1] = screen_scale[1];
 	}
 }
 
-static long vk_target_pixel(float coordinate, int axis)
+static int32_t vk_target_pixel(float coordinate, int axis)
 {
-	return (long)floorf(coordinate * vk_target_scale[axis] + 0.5f);
+	return (int32_t)floorf(coordinate * vk_target_scale[axis] + 0.5f);
 }
 
 /* a surface as the host knows it; NONE for none. A surface that is not a depth format
 is not a depth buffer (d3d8_gl.c leaves it unbound) */
 static void surface_describe(const D3DSurface *surface, BOOL depth_only, struct vk_surface *out, float scale_out[2])
 {
-	unsigned long width, height;
+	uint32_t width, height;
 	float scale[2];
 	BOOL depth;
 
@@ -236,14 +236,14 @@ the target, not the game's memory (where the GPU never writes). As d3d8_gl.c's x
 
 static struct
 {
-	unsigned long data, width, height, clock;
+	uint32_t data, width, height, clock;
 } rendered[RENDERED_MAXIMUM];
 static unsigned rendered_count;
-static unsigned long rendered_clock;
+static uint32_t rendered_clock;
 
 static void rendered_note(const D3DSurface *surface)
 {
-	unsigned long width, height, index;
+	uint32_t width, height, index;
 	BOOL depth;
 
 	if (!surface || !surface->Data)
@@ -268,9 +268,9 @@ static void rendered_note(const D3DSurface *surface)
 }
 
 /* the target last bound at a texture's data, or NULL */
-static const void *rendered_find(unsigned long data, unsigned long *width, unsigned long *height)
+static const void *rendered_find(uint32_t data, uint32_t *width, uint32_t *height)
 {
-	unsigned long index, best = RENDERED_MAXIMUM;
+	uint32_t index, best = RENDERED_MAXIMUM;
 
 	for (index = 0; index < rendered_count; index++)
 	{
@@ -326,7 +326,7 @@ static void test_draw(uint32_t id, uint32_t offset, uint32_t red, uint32_t green
 static void data_self_test(void)
 {
 	struct vk_test_vertex vertices[3];
-	const unsigned long total = STREAM_SIZE + 4096;
+	const uint32_t total = STREAM_SIZE + 4096;
 	unsigned char *large = malloc(total);
 	uint32_t red, green, blue, offset;
 
@@ -409,7 +409,7 @@ latest count of the slot: from this test, or from an earlier one while the GPU i
 
 static BOOL vk_test_active;
 /* the number of the latest test ended on each slot (D3DDevice_EndVisibilityTest's) */
-static unsigned long vk_test_number[VISIBILITY_TEST_SLOTS];
+static uint32_t vk_test_number[VISIBILITY_TEST_SLOTS];
 
 static void vk_visibility_begin(void)
 {
@@ -420,7 +420,7 @@ static void vk_visibility_begin(void)
 }
 
 /* number: the test's (D3DDevice_EndVisibilityTest); FALSE when no test was running */
-static BOOL vk_visibility_end(DWORD index, unsigned long number)
+static BOOL vk_visibility_end(DWORD index, uint32_t number)
 {
 	struct vk_command_visibility_end *command;
 
@@ -441,7 +441,7 @@ static BOOL vk_visibility_end(DWORD index, unsigned long number)
 
 /* the slot's latest count the backend knows (host_vk_visibility.c: this test's once the GPU is through its frame, the slot's
 earlier count until then), and the number of the latest test ended on the slot */
-static UINT vk_visibility_result(DWORD index, unsigned long *number)
+static UINT vk_visibility_result(DWORD index, uint32_t *number)
 {
 	index %= VISIBILITY_TEST_SLOTS;
 	if (!index)
@@ -503,7 +503,7 @@ static BOOL shader_import_logged;
 
 /* the handle of a shader, asking the host (and sending its GLSL when the host does not know it); 0 if it is not ready */
 static uint32_t shader_handle(uint32_t stage, uint64_t hash, const struct vertex_shader_object *program,
-	unsigned long mask, const struct nv2a_pixel_shader_key *key)
+	uint32_t mask, const struct nv2a_pixel_shader_key *key)
 {
 	struct shader_entry **bucket = &shader_entries[stage][hash % SHADER_BUCKETS];
 	struct shader_entry *entry;
@@ -563,11 +563,11 @@ static uint32_t shader_handle(uint32_t stage, uint64_t hash, const struct vertex
 /* the shaders a draw needs, as d3d8_gl.c's prepare_draw chooses them, asked for from the backend (and sent when it lacks
 them). FALSE if there is no program to draw with. The handles are 0 while a shader is queued or compiling (the draw is
 skipped). key is the pixel shader's, made already (pixel_key_make, then textures_make). */
-static BOOL draw_shaders(BOOL immediate, const struct nv2a_pixel_shader_key *key, unsigned long *mask_out, uint32_t *vertex,
+static BOOL draw_shaders(BOOL immediate, const struct nv2a_pixel_shader_key *key, uint32_t *mask_out, uint32_t *vertex,
 	uint32_t *pixel)
 {
 	struct vertex_shader_object *program = current_program();
-	unsigned long mask;
+	uint32_t mask;
 	uint32_t generator = VK_SHADER_GENERATOR_VERSION;
 	uint64_t hash;
 
@@ -603,8 +603,8 @@ static BOOL draw_shaders(BOOL immediate, const struct nv2a_pixel_shader_key *key
 /* debug.gpu_stats: the draws of the last 60 frames, and what skipped the rest */
 static struct
 {
-	unsigned long draws, immediate_draws, presents;
-	unsigned long skipped_no_program, skipped_no_target, skipped_shader, skipped_texture, skipped_other;
+	uint32_t draws, immediate_draws, presents;
+	uint32_t skipped_no_program, skipped_no_target, skipped_shader, skipped_texture, skipped_other;
 } vk_stats;
 static BOOL vk_statistics_on, vk_statistics_read;
 
@@ -691,9 +691,9 @@ static void raster_state_make(struct vk_command_draw *draw, BOOL has_color, BOOL
 	DWORD *rs = D3D__RenderState;
 	DWORD write = rs[D3DRS_COLORWRITEENABLE];
 	BOOL depth_test = has_depth && rs[D3DRS_ZENABLE];
-	long x0 = vk_target_pixel((float)device.viewport.X, 0), y0 = vk_target_pixel((float)device.viewport.Y, 1);
-	long x1 = vk_target_pixel((float)(device.viewport.X + device.viewport.Width), 0);
-	long y1 = vk_target_pixel((float)(device.viewport.Y + device.viewport.Height), 1);
+	int32_t x0 = vk_target_pixel((float)device.viewport.X, 0), y0 = vk_target_pixel((float)device.viewport.Y, 1);
+	int32_t x1 = vk_target_pixel((float)(device.viewport.X + device.viewport.Width), 0);
+	int32_t y1 = vk_target_pixel((float)(device.viewport.Y + device.viewport.Height), 1);
 
 	draw->viewport[0] = (float)x0;
 	draw->viewport[1] = (float)y0;
@@ -762,7 +762,7 @@ static void raster_state_make(struct vk_command_draw *draw, BOOL has_color, BOOL
 static struct
 {
 	BOOL constants_valid, parameters_valid;
-	unsigned long constants_serial;
+	uint32_t constants_serial;
 	struct vk_data_ref constants_ref, parameters_ref;
 	struct vk_vertex_parameters parameters;
 	/* the pixel parameters (a few distinct ones a frame at most) */
@@ -860,7 +860,7 @@ static void uniforms_make(struct vk_command_draw *draw, const float texture_scal
 
 /* Vulkan's format for a vertex element, as attribute_format in d3d8_gl.c maps it to GL (its desktop branch: D3DCOLOR is
 B8G8R8A8_UNORM, which reads the Xbox's byte order as it is) */
-static uint32_t element_format(unsigned long type)
+static uint32_t element_format(uint32_t type)
 {
 	switch (type)
 	{
@@ -906,11 +906,11 @@ static BOOL format_supported(uint32_t format)
 }
 
 /* an element's value as up to four floats (the rest 0, 0, 0, 1 as a vertex input fills them) */
-static void element_decode(unsigned long type, const unsigned char *source, float out[4])
+static void element_decode(uint32_t type, const unsigned char *source, float out[4])
 {
 	const float *f = (const float *)source;
 	const short *s = (const short *)source;
-	unsigned long index, count = 0;
+	uint32_t index, count = 0;
 
 	out[0] = out[1] = out[2] = 0.0f;
 	out[3] = 1.0f;
@@ -963,12 +963,12 @@ static void element_decode(unsigned long type, const unsigned char *source, floa
 
 /* the stream's elements, with the formats the device cannot read as attributes put expanded to four floats: a buffer of its
 own, made at the draw from the game's bytes, every element of the stream in it (a NORMPACKED3 one keeps its 32 bits) */
-static uint32_t stream_expanded_put(const struct vertex_shader_object *declaration, unsigned long stream,
-	const unsigned char *base, unsigned long stride, unsigned long vertices, struct vk_pipeline_state *state,
-	unsigned long binding)
+static uint32_t stream_expanded_put(const struct vertex_shader_object *declaration, uint32_t stream,
+	const unsigned char *base, uint32_t stride, uint32_t vertices, struct vk_pipeline_state *state,
+	uint32_t binding)
 {
-	unsigned long indexes[XGPU_VERTEX_ATTRIBUTE_COUNT], elements = 0, index, vertex;
-	unsigned long out_stride, rows = stride ? vertices : 1;
+	uint32_t indexes[XGPU_VERTEX_ATTRIBUTE_COUNT], elements = 0, index, vertex;
+	uint32_t out_stride, rows = stride ? vertices : 1;
 	unsigned char *buffer;
 	uint32_t id;
 
@@ -1015,13 +1015,13 @@ static uint32_t stream_expanded_put(const struct vertex_shader_object *declarati
 /* the vertices [first, first + count) of every stream the declaration reads, put, and the pipeline's bindings and attributes
 for them (setup_streams in d3d8_gl.c); the attributes the declaration does not feed read the current values SetVertexData
 set, from one more binding of stride 0, put again whenever they change. FALSE if the draw cannot be made. */
-static BOOL vertex_input_make(struct vk_command_draw *draw, unsigned long first, unsigned long count)
+static BOOL vertex_input_make(struct vk_command_draw *draw, uint32_t first, uint32_t count)
 {
 	const struct vertex_shader_object *declaration = device.vertex_shader;
 	struct vk_pipeline_state *state = &draw->state;
 	int binding_of[16];
 	BOOL fed[XGPU_VERTEX_ATTRIBUTE_COUNT] = { FALSE };
-	unsigned long index, bindings = 0, stream;
+	uint32_t index, bindings = 0, stream;
 
 	for (index = 0; index < 16; index++)
 		binding_of[index] = -1;
@@ -1037,14 +1037,14 @@ static BOOL vertex_input_make(struct vk_command_draw *draw, unsigned long first,
 	}
 	for (stream = 0; stream < 16; stream++)
 	{
-		unsigned long stride = device.streams[stream].stride, bytes;
+		uint32_t stride = device.streams[stream].stride, bytes;
 		const unsigned char *base;
 		BOOL expand = FALSE;
-		unsigned long binding;
+		uint32_t binding;
 
 		if (binding_of[stream] < 0)
 			continue;
-		binding = (unsigned long)binding_of[stream];
+		binding = (uint32_t)binding_of[stream];
 		bytes = stride ? stride * count : 64;
 		base = (const unsigned char *)PLATFORM_PHYSICAL_TO_VIRTUAL(device.streams[stream].data) + first * stride;
 		for (index = 0; index < declaration->element_count; index++)
@@ -1120,9 +1120,9 @@ static BOOL vertex_input_make(struct vk_command_draw *draw, unsigned long first,
 }
 
 /* the largest and smallest index of an index list */
-static void vk_index_extent(const WORD *indices, unsigned long count, unsigned long *minimum, unsigned long *maximum)
+static void vk_index_extent(const WORD *indices, uint32_t count, uint32_t *minimum, uint32_t *maximum)
 {
-	unsigned long index, low = 0xffff, high = 0;
+	uint32_t index, low = 0xffff, high = 0;
 
 	for (index = 0; index < count; index++)
 	{
@@ -1136,11 +1136,11 @@ static void vk_index_extent(const WORD *indices, unsigned long count, unsigned l
 }
 
 /* quads become two triangles each */
-static WORD *vk_quad_indices(const WORD *indices, unsigned long count, unsigned long *out_count)
+static WORD *vk_quad_indices(const WORD *indices, uint32_t count, uint32_t *out_count)
 {
-	unsigned long quads = count / 4;
+	uint32_t quads = count / 4;
 	WORD *result = malloc(quads * 6 * sizeof(WORD) + 2);
-	unsigned long quad;
+	uint32_t quad;
 
 	for (quad = 0; quad < quads; quad++)
 	{
@@ -1161,10 +1161,10 @@ static WORD *vk_quad_indices(const WORD *indices, unsigned long count, unsigned 
 }
 
 /* a line loop is a line strip with its first vertex again at its end: Vulkan has no loop */
-static WORD *loop_indices(const WORD *indices, unsigned long count, unsigned long *out_count)
+static WORD *loop_indices(const WORD *indices, uint32_t count, uint32_t *out_count)
 {
 	WORD *result = malloc((count + 1) * sizeof(WORD) + 2);
-	unsigned long index;
+	uint32_t index;
 
 	for (index = 0; index < count; index++)
 		result[index] = indices ? indices[index] : (WORD)index;
@@ -1174,15 +1174,15 @@ static WORD *loop_indices(const WORD *indices, unsigned long count, unsigned lon
 }
 /* ---------- textures: bind_textures in d3d8_gl.c */
 
-static unsigned long stage_texture_mode_of(int stage)
+static uint32_t stage_texture_mode_of(int stage)
 {
 	return stage_texture_mode(stage);
 }
 
 static BOOL vk_texture_get(const DWORD *resource, const D3DCOLOR *palette, struct xgpu_texture_description *description,
-	uint32_t *id, BOOL *mipmapped, long *override);
+	uint32_t *id, BOOL *mipmapped, int32_t *override);
 static int vk_mcc_texture_get(const DWORD *resource, const D3DCOLOR *palette, struct xgpu_texture_description *description,
-	uint32_t *id, BOOL *mipmapped, long *override);
+	uint32_t *id, BOOL *mipmapped, int32_t *override);
 
 /* the Vulkan address mode for a Direct3D one (address_mode in d3d8_gl.c) */
 static uint32_t vk_address_mode(DWORD mode)
@@ -1228,14 +1228,14 @@ static void sampler_state_make(int stage, BOOL mipmapped, BOOL hires, struct vk_
 
 static struct
 {
-	unsigned long data, width, height, levels;
+	uint32_t data, width, height, levels;
 } composites_sent[COMPOSITES_MAXIMUM];
 static unsigned composites_sent_count;
 
-static void composite_send(unsigned long data, const struct xgpu_texture_description *description)
+static void composite_send(uint32_t data, const struct xgpu_texture_description *description)
 {
 	struct vk_command_composite *command;
-	unsigned long index;
+	uint32_t index;
 
 	for (index = 0; index < composites_sent_count; index++)
 	{
@@ -1268,7 +1268,7 @@ static void textures_make(struct vk_command_draw *draw, struct nv2a_pixel_shader
 	for (stage = 0; stage < D3DTSS_MAXSTAGES; stage++)
 	{
 		D3DBaseTexture *texture = device.textures[stage];
-		unsigned long mode = stage_texture_mode_of(stage);
+		uint32_t mode = stage_texture_mode_of(stage);
 		struct vk_draw_texture *out = &draw->textures[stage];
 
 		texture_scale[stage][0] = texture_scale[stage][1] = texture_scale[stage][2] = texture_scale[stage][3] = 1.0f;
@@ -1283,7 +1283,7 @@ static void textures_make(struct vk_command_draw *draw, struct nv2a_pixel_shader
 			struct xgpu_texture_description description;
 			const D3DCOLOR *palette = device.palettes[stage] && device.palettes[stage]->Data ?
 				(const D3DCOLOR *)PLATFORM_PHYSICAL_TO_VIRTUAL(device.palettes[stage]->Data) : NULL;
-			unsigned long target_width, target_height, levels = 1;
+			uint32_t target_width, target_height, levels = 1;
 			BOOL mipmapped = FALSE, hires = FALSE;
 			unsigned int name;
 			uint32_t id = 0;
@@ -1337,7 +1337,7 @@ static void textures_make(struct vk_command_draw *draw, struct nv2a_pixel_shader
 			}
 			else
 			{
-				long override = -1;
+				int32_t override = -1;
 				int mcc = vk_mcc_texture_get((const DWORD *)texture, palette, &description, &id, &mipmapped, &override);
 
 				if (mcc >= 0)
@@ -1398,12 +1398,12 @@ static void textures_make(struct vk_command_draw *draw, struct nv2a_pixel_shader
 
 /* a draw: prepare_draw and the draw calls of d3d8_gl.c, as one VK_COMMAND_DRAW. index_data is the game's indices (NULL for
 a draw of consecutive vertices from start); immediate is End's draw of the vertices of Begin. */
-static void draw_make(D3DPRIMITIVETYPE type, unsigned long count, BOOL immediate, const WORD *index_data, unsigned long start)
+static void draw_make(D3DPRIMITIVETYPE type, uint32_t count, BOOL immediate, const WORD *index_data, uint32_t start)
 {
 	struct vk_command_draw record;
 	struct nv2a_pixel_shader_key key;
 	float texture_scale[4][4];
-	unsigned long mask, minimum = 0, maximum = 0, first, vertices, index_count = 0;
+	uint32_t mask, minimum = 0, maximum = 0, first, vertices, index_count = 0;
 	uint32_t vertex, pixel;
 	BOOL has_depth = FALSE;
 	WORD *made = NULL;
@@ -1513,20 +1513,20 @@ static void draw_make(D3DPRIMITIVETYPE type, unsigned long count, BOOL immediate
 		vk_stats.draws++;
 }
 
-static void vk_draw_vertices(D3DPRIMITIVETYPE type, unsigned long start, unsigned long count)
+static void vk_draw_vertices(D3DPRIMITIVETYPE type, uint32_t start, uint32_t count)
 {
 	if (count)
 		draw_make(type, count, FALSE, NULL, start);
 }
 
-static void vk_draw_indexed(D3DPRIMITIVETYPE type, unsigned long count, const WORD *indices)
+static void vk_draw_indexed(D3DPRIMITIVETYPE type, uint32_t count, const WORD *indices)
 {
 	if (count && indices)
 		draw_make(type, count, FALSE, indices, 0);
 }
 
 /* End's draw of the vertices of Begin (device.immediate_vertices) */
-static void vk_draw_immediate(D3DPRIMITIVETYPE type, unsigned long count)
+static void vk_draw_immediate(D3DPRIMITIVETYPE type, uint32_t count)
 {
 	if (count)
 		draw_make(type, count, TRUE, NULL, 0);
@@ -1565,8 +1565,8 @@ static void vk_clear(DWORD count, const D3DRECT *rectangles, DWORD flags, D3DCOL
 	{
 		/* the NV2A clips a viewport-less clear to the viewport, which is what
 		keeps a split-screen window's clear from wiping the other window */
-		long x0 = vk_target_pixel((float)device.viewport.X, 0);
-		long y0 = vk_target_pixel((float)device.viewport.Y, 1);
+		int32_t x0 = vk_target_pixel((float)device.viewport.X, 0);
+		int32_t y0 = vk_target_pixel((float)device.viewport.Y, 1);
 
 		command->rectangles[0][0] = (uint32_t)x0;
 		command->rectangles[0][1] = (uint32_t)y0;
@@ -1583,7 +1583,7 @@ static void vk_clear(DWORD count, const D3DRECT *rectangles, DWORD flags, D3DCOL
 			rectangles[index].x2 : device.viewport.X + device.viewport.Width;
 		INT bottom = rectangles[index].y2 < device.viewport.Y + device.viewport.Height ?
 			rectangles[index].y2 : device.viewport.Y + device.viewport.Height;
-		long x0, y0;
+		int32_t x0, y0;
 
 		if (left >= right || top >= bottom)
 			continue;
@@ -1638,8 +1638,8 @@ static void vk_present(void)
 	}
 	if (vk_statistics_on && vk_stats.presents >= 60)
 	{
-		platform_log("frame %lu: %lu draws, %lu immediate; skipped %lu no program, %lu no target, %lu shader not ready, "
-			"%lu textured, %lu other", device.frame, vk_stats.draws / vk_stats.presents,
+		platform_log("frame %u: %u draws, %u immediate; skipped %u no program, %u no target, %u shader not ready, "
+			"%u textured, %u other", device.frame, vk_stats.draws / vk_stats.presents,
 			vk_stats.immediate_draws / vk_stats.presents, vk_stats.skipped_no_program, vk_stats.skipped_no_target,
 			vk_stats.skipped_shader, vk_stats.skipped_texture, vk_stats.skipped_other);
 		memset(&vk_stats, 0, sizeof(vk_stats));
@@ -1683,17 +1683,17 @@ struct vk_texture
 {
 	struct vk_texture *next;
 	DWORD data, format_word, size_word;
-	unsigned long palette_hash;
-	unsigned long address, size, generation;
+	uint32_t palette_hash;
+	uint32_t address, size, generation;
 	struct xgpu_texture_description description;
 	uint32_t id;
 	int kind;
 	BOOL created, mipmapped, failed;
 	/* the frame it was last drawn with */
-	unsigned long used_frame;
+	uint32_t used_frame;
 	/* the high-res HUD texture drawn in its place (hud_hires.h), or -1, as of its settings' changes */
-	long override;
-	unsigned long override_settings;
+	int32_t override;
+	uint32_t override_settings;
 };
 
 static struct vk_texture *vk_textures[VK_TEXTURE_BUCKETS];
@@ -1724,8 +1724,8 @@ static void vk_image_free(uint32_t id)
 }
 
 /* makes image id (its texels undefined until the data comes) */
-static void vk_image_make(uint32_t id, uint32_t kind, uint32_t format, unsigned long width, unsigned long height,
-	unsigned long depth, unsigned long levels)
+static void vk_image_make(uint32_t id, uint32_t kind, uint32_t format, uint32_t width, uint32_t height,
+	uint32_t depth, uint32_t levels)
 {
 	struct vk_command_texture *command = stream_command(VK_COMMAND_TEXTURE, sizeof(*command));
 
@@ -1740,8 +1740,8 @@ static void vk_image_make(uint32_t id, uint32_t kind, uint32_t format, unsigned 
 
 /* sends a level of a face: its texels put, and the command that names them. rows is 0 for all of the level, else the 2D BGRA
 rows [top, top + rows) of it */
-static void vk_image_data(uint32_t id, unsigned long level, unsigned long face, const void *texels, unsigned long bytes,
-	unsigned long top, unsigned long rows)
+static void vk_image_data(uint32_t id, uint32_t level, uint32_t face, const void *texels, uint32_t bytes,
+	uint32_t top, uint32_t rows)
 {
 	uint32_t put = vk_data_put(texels, bytes);
 	struct vk_command_texture_data *command = stream_command(VK_COMMAND_TEXTURE_DATA, sizeof(*command));
@@ -1768,13 +1768,13 @@ static BOOL vk_bc_native(void)
 	return known;
 }
 
-static unsigned long vk_level_dimension(unsigned long size, unsigned long level)
+static uint32_t vk_level_dimension(uint32_t size, uint32_t level)
 {
 	size >>= level;
 	return size ? size : 1;
 }
 
-static unsigned long vk_palette_hash(const D3DCOLOR *palette)
+static uint32_t vk_palette_hash(const D3DCOLOR *palette)
 {
 	return palette ? hash_words(palette, 256 * sizeof(D3DCOLOR)) : 0;
 }
@@ -1785,11 +1785,11 @@ static void vk_texture_upload(struct vk_texture *entry, const unsigned char *bas
 {
 	struct xgpu_texture_description *description = &entry->description;
 	int dxt = description->compressed ? xgpu_texture_dxt(description) : 0;
-	unsigned long levels = description->levels ? description->levels : 1, level, face;
+	uint32_t levels = description->levels ? description->levels : 1, level, face;
 	BOOL volume = description->depth > 1;
 	/* (a 3D image of a BC format is optional in Vulkan, where 2D and cube ones are not: a 3D one is decoded) */
 	BOOL native = dxt && !volume && vk_bc_native();
-	unsigned long *decoded = NULL;
+	uint32_t *decoded = NULL;
 
 	if (description->compressed && !dxt)
 	{
@@ -1824,9 +1824,9 @@ static void vk_texture_upload(struct vk_texture *entry, const unsigned char *bas
 	for (face = 0; face < (description->cube_map ? 6UL : 1UL); face++)
 	for (level = 0; level < levels; level++)
 	{
-		unsigned long width = vk_level_dimension(description->width, level);
-		unsigned long height = vk_level_dimension(description->height, level);
-		unsigned long depth = volume ? vk_level_dimension(description->depth, level) : 1;
+		uint32_t width = vk_level_dimension(description->width, level);
+		uint32_t height = vk_level_dimension(description->height, level);
+		uint32_t depth = volume ? vk_level_dimension(description->depth, level) : 1;
 		const unsigned char *source = base + face * xgpu_texture_face_size(description) +
 			xgpu_texture_level_offset(description, level);
 
@@ -1849,15 +1849,15 @@ static void vk_texture_upload(struct vk_texture *entry, const unsigned char *bas
 
 /* a stage's texture (xgpu_texture_get's), uploaded again when its pages have been written; FALSE if it cannot be drawn */
 static BOOL vk_texture_get(const DWORD *resource, const D3DCOLOR *palette, struct xgpu_texture_description *description,
-	uint32_t *id, BOOL *mipmapped, long *override)
+	uint32_t *id, BOOL *mipmapped, int32_t *override)
 {
 	DWORD data = resource[1], format_word = resource[3], size_word = resource[4];
 	BOOL palettized = ((format_word & D3DFORMAT_FORMAT_MASK) >> D3DFORMAT_FORMAT_SHIFT) == 0x0b;
-	unsigned long hash = vk_palette_hash(palette);
-	unsigned long bucket = (hash_words(&data, sizeof(data)) ^ hash_words(&format_word, sizeof(format_word)) * 31 ^
+	uint32_t hash = vk_palette_hash(palette);
+	uint32_t bucket = (hash_words(&data, sizeof(data)) ^ hash_words(&format_word, sizeof(format_word)) * 31 ^
 		hash_words(&size_word, sizeof(size_word)) * 17 ^ hash) % VK_TEXTURE_BUCKETS;
 	struct vk_texture *entry;
-	unsigned long generation;
+	uint32_t generation;
 
 	*override = -1;
 	for (entry = vk_textures[bucket]; entry; entry = entry->next)
@@ -1880,7 +1880,7 @@ static BOOL vk_texture_get(const DWORD *resource, const D3DCOLOR *palette, struc
 #ifdef HALO_64BIT
 		entry->address = (unsigned int)data | PLATFORM_CONTIGUOUS_BASE; /* an Xbox address */
 #else
-		entry->address = (unsigned long)PLATFORM_PHYSICAL_TO_VIRTUAL(data);
+		entry->address = (uint32_t)PLATFORM_PHYSICAL_TO_VIRTUAL(data);
 #endif
 		entry->size = xgpu_texture_face_size(&entry->description) * (entry->description.cube_map ? 6 : 1);
 		entry->next = vk_textures[bucket];
@@ -1905,7 +1905,7 @@ static BOOL vk_texture_get(const DWORD *resource, const D3DCOLOR *palette, struc
 		entry->override_settings = hud_hires_settings();
 		if (!palettized && !entry->description.cube_map && entry->description.depth == 1)
 		{
-			unsigned long levels;
+			uint32_t levels;
 
 			entry->override = hud_hires_override_find(entry->address, entry->description.width,
 				entry->description.height, entry->description.levels > 1 ?
@@ -1944,7 +1944,7 @@ static BOOL vk_texture_get(const DWORD *resource, const D3DCOLOR *palette, struc
 /* once a frame: the images not drawn with for VK_TEXTURE_IDLE_FRAMES are let go (the next draw uploads again) */
 static void vk_textures_frame(void)
 {
-	unsigned long bucket;
+	uint32_t bucket;
 
 	if (vk.frame % 120)
 		return;
@@ -1976,26 +1976,26 @@ struct vk_mcc_texture
 {
 	struct vk_mcc_texture *next;
 	const DWORD *resource;
-	unsigned long palette_hash;
+	uint32_t palette_hash;
 	struct vk_texture texture;
 };
 
 static struct vk_mcc_texture *vk_mcc_textures[VK_MCC_TEXTURE_BUCKETS];
 
-static unsigned long vk_mcc_bucket(const DWORD *resource)
+static uint32_t vk_mcc_bucket(const DWORD *resource)
 {
-	return (unsigned long)((((uintptr_t)resource >> 4) * 2654435761UL) % VK_MCC_TEXTURE_BUCKETS);
+	return (uint32_t)((((uintptr_t)resource >> 4) * 2654435761UL) % VK_MCC_TEXTURE_BUCKETS);
 }
 
 /* an MCC header's texture, as vk_texture_get's (override: its high-res HUD stand-in, or -1); -1 if resource is not an MCC
 texture's header */
 static int vk_mcc_texture_get(const DWORD *resource, const D3DCOLOR *palette, struct xgpu_texture_description *description,
-	uint32_t *id, BOOL *mipmapped, long *override)
+	uint32_t *id, BOOL *mipmapped, int32_t *override)
 {
 	struct xgpu_texture_description source;
 	const void *pixels;
-	unsigned long bytes, hash;
-	long hud_asset;
+	uint32_t bytes, hash;
+	int32_t hud_asset;
 	struct vk_mcc_texture *entry;
 
 	if (!xgpu_mcc_texture_source(resource, &source, &pixels, &bytes, &hud_asset))
@@ -2004,7 +2004,7 @@ static int vk_mcc_texture_get(const DWORD *resource, const D3DCOLOR *palette, st
 	*override = -1;
 	if (hud_asset >= 0 && config_boolean("display.high_res_hud"))
 	{
-		unsigned long levels;
+		uint32_t levels;
 
 		if (hud_hires_override_texture(hud_asset, &levels))
 		{
@@ -2069,7 +2069,7 @@ static void vk_mcc_texture_forget(const DWORD *resource)
 }
 #else
 static int vk_mcc_texture_get(const DWORD *resource, const D3DCOLOR *palette, struct xgpu_texture_description *description,
-	uint32_t *id, BOOL *mipmapped, long *override)
+	uint32_t *id, BOOL *mipmapped, int32_t *override)
 {
 	(void)resource; (void)palette; (void)description; (void)id; (void)mipmapped; (void)override;
 	return -1;
@@ -2086,11 +2086,11 @@ static void vk_mcc_texture_forget(const DWORD *resource)
 xgpu_bgfx_texture_create; the name is the image's number */
 
 /* rows [top, top + rows) of level 0 of image name, from RGBA texels (red first) */
-void xgpu_vulkan_texture_rows(unsigned int name, unsigned long top, unsigned long width, unsigned long rows,
+void xgpu_vulkan_texture_rows(unsigned int name, uint32_t top, uint32_t width, uint32_t rows,
 	const unsigned char *rgba)
 {
 	unsigned char *bgra;
-	unsigned long index;
+	uint32_t index;
 
 	if (!vk.ready || !name || !rows)
 		return;
@@ -2109,11 +2109,11 @@ void xgpu_vulkan_texture_rows(unsigned int name, unsigned long top, unsigned lon
 }
 
 /* a whole level of image id from RGBA texels */
-static void vk_rgba_level_send(uint32_t id, unsigned long level, unsigned long width, unsigned long height,
+static void vk_rgba_level_send(uint32_t id, uint32_t level, uint32_t width, uint32_t height,
 	const unsigned char *rgba)
 {
 	unsigned char *bgra = malloc(width * height * 4);
-	unsigned long index;
+	uint32_t index;
 
 	if (!bgra)
 		return;
@@ -2128,10 +2128,10 @@ static void vk_rgba_level_send(uint32_t id, unsigned long level, unsigned long w
 	free(bgra);
 }
 
-unsigned int xgpu_vulkan_texture_create(unsigned long width, unsigned long height, const unsigned char *rgba,
+unsigned int xgpu_vulkan_texture_create(uint32_t width, uint32_t height, const unsigned char *rgba,
 	BOOL mipmapped)
 {
-	unsigned long levels = 1, largest, level, level_width = width, level_height = height;
+	uint32_t levels = 1, largest, level, level_width = width, level_height = height;
 	const unsigned char *from = rgba;
 	unsigned char *pixels = NULL;
 	uint32_t id;
@@ -2159,10 +2159,10 @@ unsigned int xgpu_vulkan_texture_create(unsigned long width, unsigned long heigh
 	}
 	for (level = 0; level < levels; level++)
 	{
-		unsigned long next_width = level_width > 1 ? level_width / 2 : 1;
-		unsigned long next_height = level_height > 1 ? level_height / 2 : 1;
+		uint32_t next_width = level_width > 1 ? level_width / 2 : 1;
+		uint32_t next_height = level_height > 1 ? level_height / 2 : 1;
 		unsigned char *next;
-		unsigned long x, y, c;
+		uint32_t x, y, c;
 
 		vk_rgba_level_send(id, level, level_width, level_height, from);
 		if (level + 1 == levels)
@@ -2173,11 +2173,11 @@ unsigned int xgpu_vulkan_texture_create(unsigned long width, unsigned long heigh
 			break;
 		for (y = 0; y < next_height; y++)
 		{
-			unsigned long y0 = y * 2, y1 = y * 2 + 1 < level_height ? y * 2 + 1 : y * 2;
+			uint32_t y0 = y * 2, y1 = y * 2 + 1 < level_height ? y * 2 + 1 : y * 2;
 
 			for (x = 0; x < next_width; x++)
 			{
-				unsigned long x0 = x * 2, x1 = x * 2 + 1 < level_width ? x * 2 + 1 : x * 2;
+				uint32_t x0 = x * 2, x1 = x * 2 + 1 < level_width ? x * 2 + 1 : x * 2;
 
 				for (c = 0; c < 4; c++)
 					next[(y * next_width + x) * 4 + c] = (unsigned char)((from[(y0 * level_width + x0) * 4 + c] +
@@ -2210,7 +2210,7 @@ static BOOL vk_initialize(void)
 {
 	char line[600];
 	const char *driver = config_string("display.vk_driver");
-	unsigned long index;
+	uint32_t index;
 
 	if (vk.ready)
 		return TRUE;

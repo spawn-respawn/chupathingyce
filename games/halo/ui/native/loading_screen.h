@@ -7,6 +7,7 @@ back buffer (loading_screen.c).
 
 #ifndef __LOADING_SCREEN_H
 #define __LOADING_SCREEN_H
+#include <stdint.h>
 
 /* a new loading screen starts from black (the Xbox cleared its front buffer) */
 void loading_screen_reset(
@@ -25,11 +26,11 @@ void loading_screen_draw(
 	float brightness,
 	float fade_alpha,
 	unsigned int const *picture,
-	long picture_width,
-	long picture_height,
+	int32_t picture_width,
+	int32_t picture_height,
 	unsigned int const *mask,
-	long mask_width,
-	long mask_height);
+	int32_t mask_width,
+	int32_t mask_height);
 
 /* whether the menus' accept (A on any controller, space or enter on the
 keyboard) was pressed this frame, while the loading screen is held for

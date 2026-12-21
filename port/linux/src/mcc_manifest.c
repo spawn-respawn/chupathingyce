@@ -14,7 +14,7 @@
 #include <ctype.h>
 
 /* xbox_files.c; only the existing virtual file service crosses this boundary. */
-extern void platform_translate_path(const char *, char *, unsigned long);
+extern void platform_translate_path(const char *, char *, uint32_t);
 
 static int equal(const char *a, const char *b)
 {

@@ -65,7 +65,7 @@ struct waiting
 	unsigned char *data;
 	size_t length;
 	int attempts;
-	unsigned long due;
+	uint32_t due;
 };
 
 static pthread_mutex_t upload_lock = PTHREAD_MUTEX_INITIALIZER;
@@ -98,9 +98,9 @@ static int safe_for_token(const char *url)
 	return http_url_safe_for_secret(url);
 }
 
-static int due(unsigned long when)
+static int due(uint32_t when)
 {
-	return (long)(p2p_now() - when) >= 0;
+	return (int32_t)(p2p_now() - when) >= 0;
 }
 
 static void send_one(void)
@@ -161,14 +161,14 @@ static void send_one(void)
 		return;
 	}
 	{
-		unsigned long delay = RETRY_DELAY;
+		uint32_t delay = RETRY_DELAY;
 
 		for (index = 1; index < item.attempts && delay < MAXIMUM_RETRY_DELAY; index++)
 			delay *= 2;
 		if (delay > MAXIMUM_RETRY_DELAY)
 			delay = MAXIMUM_RETRY_DELAY;
 		item.due = p2p_now() + delay;
-		platform_log("Delta Stats: game %s not sent yet (%d %s): again in %lu s", item.game_id, status,
+		platform_log("Delta Stats: game %s not sent yet (%d %s): again in %u s", item.game_id, status,
 			status ? response : error, delay / 1000);
 	}
 	pthread_mutex_lock(&upload_lock);
@@ -299,7 +299,7 @@ int event_upload_enabled(void)
 
 int event_upload_event_limit(void)
 {
-	long limit = config_integer("network.events_limit");
+	int32_t limit = config_integer("network.events_limit");
 
 	return limit < EVENT_LOG_MINIMUM_EVENTS ? EVENT_LOG_MINIMUM_EVENTS :
 		limit > EVENT_LOG_MAXIMUM_EVENTS ? EVENT_LOG_MAXIMUM_EVENTS : (int)limit;
@@ -307,7 +307,7 @@ int event_upload_event_limit(void)
 
 int event_upload_position_seconds(void)
 {
-	long seconds = config_integer("network.events_positions");
+	int32_t seconds = config_integer("network.events_positions");
 
 	return seconds < 0 ? 0 : seconds > 60 ? 60 : (int)seconds;
 }
@@ -386,12 +386,12 @@ void event_upload_system_sample(int *cpu_permille, int *resident_kb)
 #ifdef __linux__
 	{
 		FILE *file = fopen("/proc/self/statm", "r");
-		unsigned long size, resident;
+		uint32_t size, resident;
 
 		if (file)
 		{
-			if (fscanf(file, "%lu %lu", &size, &resident) == 2)
-				*resident_kb = (int)(resident * (unsigned long)sysconf(_SC_PAGESIZE) / 1024);
+			if (fscanf(file, "%u %u", &size, &resident) == 2)
+				*resident_kb = (int)(resident * (uint32_t)sysconf(_SC_PAGESIZE) / 1024);
 			fclose(file);
 		}
 	}

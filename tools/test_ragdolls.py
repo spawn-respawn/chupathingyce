@@ -102,7 +102,7 @@ def test_every_hook_is_behind_the_feature():
 
 def test_the_c_face_passes_no_type_the_two_abis_disagree_on():
     """physics_jolt.h joins units built with the Xbox's ABI (-malign-double,
-    a 16-bit wchar_t, long rewritten to int on the 64-bit builds) and units
+    a 16-bit wchar_t, fixed-width game integers) and units
     built with the host's: only ints, floats and pointers"""
     header = read("port/linux/game/physics_jolt.h")
     code = re.sub(r"/\*.*?\*/", "", header, flags=re.S)

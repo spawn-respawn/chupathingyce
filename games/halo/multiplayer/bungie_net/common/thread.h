@@ -6,6 +6,7 @@ header included in hcex build.
 
 #ifndef __THREAD_H
 #define __THREAD_H
+#include <stdint.h>
 #pragma once
 
 /* ---------- constants */
@@ -21,7 +22,7 @@ struct mutex_reference;
 
 boolean create_thread(
 	word flags,
-	unsigned long (__stdcall *function)(void *),
+	uint32_t (__stdcall *function)(void *),
 	void *function_input,
 	struct thread_reference **thread_reference);
 boolean thread_has_exited(
@@ -32,7 +33,7 @@ boolean create_mutex(
 	struct mutex_reference **mutex_reference);
 boolean take_mutex(
 	struct mutex_reference *mutex_reference,
-	unsigned long timeout_ms);
+	uint32_t timeout_ms);
 void release_mutex(
 	struct mutex_reference *mutex_reference);
 void dispose_mutex(

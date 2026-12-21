@@ -6,6 +6,7 @@ header included in hcex build.
 
 #ifndef __POINT_PHYSICS_H
 #define __POINT_PHYSICS_H
+#include <stdint.h>
 #pragma once
 
 /* ---------- headers */
@@ -60,17 +61,17 @@ empty tag's data gave it, without that data's 64 KB zeroed on each call
 
 struct point_physics_definition
 {
-	unsigned long flags;
+	uint32_t flags;
 	real runtime_mass_over_radius_cubed;
 	real runtime_water_buoyancy_scale;
 	real runtime_air_buoyancy_scale;
-	long unused1[4];
+	int32_t unused1[4];
 	real density;
 	real air_friction;
 	real water_friction;
 	real contact_friction;
 	real elasticity;
-	long unused2[3];
+	int32_t unused2[3];
 };
 
 typedef char point_physics_definition_size_assert[
@@ -79,7 +80,7 @@ typedef char point_physics_definition_size_assert[
 /* ---------- prototypes/POINT_PHYSICS.C */
 
 struct point_physics_definition *point_physics_definition_get_or_zero(
-	long index);
+	int32_t index);
 
 void point_physics_initialize_for_new_map(
 	void);
@@ -95,8 +96,8 @@ struct point_physics_definition *point_physics_definition_interpolate(
 	real t,
 	struct point_physics_definition *result);
 
-unsigned long point_physics_update(
-	unsigned long flags,
+uint32_t point_physics_update(
+	uint32_t flags,
 	struct point_physics_definition const *definition,
 	struct location *location,
 	short force_weather_palette_index,

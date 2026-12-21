@@ -6,6 +6,7 @@ Private runtime vehicle datum ownership shared by vehicles.c and physics.c.
 
 #ifndef __VEHICLE_DATUM_H
 #define __VEHICLE_DATUM_H
+#include <stdint.h>
 #pragma once
 
 /* ---------- headers */
@@ -51,12 +52,12 @@ struct _vehicle_datum
 			real_point2d collision_accumulator_tail;
 		};
 	};
-	unsigned long stuck_mass_point_flags;
+	uint32_t stuck_mass_point_flags;
 };
 
 struct vehicle_datum
 {
-	long definition_index;
+	int32_t definition_index;
 	struct _object_datum object;
 	struct _unit_datum unit;
 	struct _vehicle_datum vehicle;

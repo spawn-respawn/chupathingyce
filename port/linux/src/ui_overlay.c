@@ -272,7 +272,7 @@ enum
 are DKrumpp's flat ones, not his gems), read again when the settings change */
 static void button_settings(int *style, int *flat)
 {
-	static unsigned long read_at = (unsigned long)-1;
+	static uint32_t read_at = (uint32_t)-1;
 	static int read_style, read_flat;
 
 	if (read_at != config_changes())
@@ -480,7 +480,7 @@ display.high_res_font_large: text_hires.c), read again when the settings
 change; the glyphs drawn before go */
 static void player_fonts_check(void)
 {
-	static unsigned long read_at = (unsigned long)-1;
+	static uint32_t read_at = (uint32_t)-1;
 	static char used[2][1024];
 	char paths[2][1024];
 	int role;
@@ -1088,7 +1088,7 @@ int ui_overlay_plasma_from_texture(const void *hardware_format)
 	(void)hardware_format;
 	return 0;
 #else
-	unsigned long width = 0, height = 0;
+	uint32_t width = 0, height = 0;
 	unsigned char *pixels;
 
 	if (!hardware_format)
@@ -1101,7 +1101,7 @@ int ui_overlay_plasma_from_texture(const void *hardware_format)
 	/* (serial 1: the game's own, never read again) */
 	ui_overlay_plasma_source(1, pixels, (int)width, (int)height);
 	free(pixels);
-	platform_log("DELTA: the plasma is drawn from ui.map's (%lux%lu)", width, height);
+	platform_log("DELTA: the plasma is drawn from ui.map's (%ux%u)", width, height);
 	return 1;
 #endif
 }

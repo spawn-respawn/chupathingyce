@@ -134,11 +134,11 @@ enum
 struct ce_resource_map
 {
 	HANDLE file;
-	unsigned long file_size;
-	unsigned long count;
+	uint32_t file_size;
+	uint32_t count;
 	struct content_resource_entry *resources;
 	char *paths;
-	unsigned long paths_size;
+	uint32_t paths_size;
 };
 
 typedef char verify_ce_bitmap_data_size[sizeof(struct bitmap_data) == CE_BITMAP_DATA_SIZE ? 1 : -1];
@@ -158,11 +158,11 @@ void *ce_vorbis_stream_open(const unsigned char *data, int size, int *channels, 
 int ce_vorbis_stream_read(void *stream, short *buffer, int frames);
 void ce_vorbis_stream_close(void *stream);
 short *ce_vorbis_samples_new(int frames, int channels);
-unsigned long ce_resources_allocate_tags(unsigned long size);
+uint32_t ce_resources_allocate_tags(uint32_t size);
 #ifndef HALO_CONSOLE
-static unsigned long ce_resources_allocate_split(unsigned long size);
+static uint32_t ce_resources_allocate_split(uint32_t size);
 #endif
-static void ce_sounds_decode(void *tag_instances, long tag_count);
+static void ce_sounds_decode(void *tag_instances, int32_t tag_count);
 static boolean ce_samples_external(byte const *permutation);
 
 /* ---------- globals */
@@ -173,7 +173,7 @@ static char const *const ce_resource_map_names[NUMBER_OF_CE_RESOURCE_MAPS] =
 /* the indexed tags of the map loaded: their resource map, by tag index (+1;
 0 none) */
 static byte *ce_indexed_tags;
-static long ce_indexed_tag_count;
+static int32_t ce_indexed_tag_count;
 /* the map's Ogg Vorbis sounds' samples, decoded to 16-bit PCM (z:\ce_sounds.pcm),
 and its path */
 static HANDLE ce_decoded_sounds_file;
@@ -186,31 +186,31 @@ the file's budget for one that did not fit then, decoded when it is first
 read: ce_resources_sound_read). By tag index: its entry, or NONE */
 static struct ce_sound_job *ce_sound_jobs;
 static struct ce_sound_pool_entry *ce_sound_pool;
-static unsigned long *ce_sound_bases;
-static long ce_sound_entry_count, ce_sound_entry_capacity;
-static long *ce_sound_entry_by_tag;
-static long ce_sound_entry_tag_count;
+static uint32_t *ce_sound_bases;
+static int32_t ce_sound_entry_count, ce_sound_entry_capacity;
+static int32_t *ce_sound_entry_by_tag;
+static int32_t ce_sound_entry_tag_count;
 /* (said once a map: the file full at load, sounds moved out, one that could
 not be put in) */
 static boolean ce_sound_full_told, ce_sound_evicted_told, ce_sound_no_room_told;
-static long ce_sound_reloads, ce_sound_evictions;
+static int32_t ce_sound_reloads, ce_sound_evictions;
 /* the decoded sounds' file's bytes, and which map's they are (a read is
 told finished for its own map's sounds alone) */
-static unsigned long ce_decoded_sounds_size;
-static long ce_sound_generation;
+static uint32_t ce_decoded_sounds_size;
+static int32_t ce_sound_generation;
 /* (ce_read at the place given, not the file's position) */
 static boolean ce_read_positioned;
 #endif
 /* the space left in the map's tag cache (ce_resources_allocate) */
-static unsigned long ce_free_next, ce_free_end;
+static uint32_t ce_free_next, ce_free_end;
 /* and in the room above it (platform.h), once that runs out: the next free
 address there, 0 while the tag cache's room is used. Allocations only ever
 move up, so a mark (ce_resources_free_mark) is the lowest address of all
 that is allocated after it */
-static unsigned long ce_room_next;
+static uint32_t ce_room_next;
 /* the bytes the tag validator was given right after the tags
 (ce_resources_allocate_tags) */
-static unsigned long ce_tags_room_used;
+static uint32_t ce_tags_room_used;
 /* what the placing of a map's resources wrote in its tags
 (ce_resources_place), hashed as it is written: NULL when not placing */
 static struct content_sha256 *ce_resources_written;
@@ -219,11 +219,11 @@ static struct content_sha256 *ce_resources_written;
 
 static boolean ce_read(
 	HANDLE file,
-	unsigned long offset,
+	uint32_t offset,
 	void *buffer,
-	unsigned long size)
+	uint32_t size)
 {
-	unsigned long bytes_read = 0;
+	uint32_t bytes_read = 0;
 
 #ifndef HALO_CONSOLE
 	/* (while a sound is decoded again in play, at its place: the cache's
@@ -237,7 +237,7 @@ static boolean ce_read(
 		return ReadFile(file, buffer, size, &bytes_read, &overlapped) && bytes_read == size;
 	}
 #endif
-	if (SetFilePointer(file, (long)offset, NULL, FILE_BEGIN) == INVALID_SET_FILE_POINTER)
+	if (SetFilePointer(file, (int32_t)offset, NULL, FILE_BEGIN) == INVALID_SET_FILE_POINTER)
 		return FALSE;
 	return ReadFile(file, buffer, size, &bytes_read, NULL) && bytes_read == size;
 }
@@ -248,13 +248,13 @@ are, while it places them (ce_resources_place) */
 static void ce_resources_placed(
 	struct ce_image const *image,
 	void const *at,
-	unsigned long size)
+	uint32_t size)
 {
-	unsigned long where[2];
+	uint32_t where[2];
 
 	if (!ce_resources_written || !at)
 		return;
-	where[0] = image->base + (unsigned long)((byte const *)at - image->data);
+	where[0] = image->base + (uint32_t)((byte const *)at - image->data);
 	where[1] = size;
 	content_sha256_add(ce_resources_written, where, sizeof(where));
 	content_sha256_add(ce_resources_written, at, size);
@@ -267,7 +267,7 @@ static boolean ce_resource_map_open(
 	char path[256];
 	byte header_bytes[CONTENT_RESOURCE_HEADER_SIZE];
 	struct content_resource_header header;
-	unsigned long file_size, file_size_high = 0;
+	uint32_t file_size, file_size_high = 0;
 	HANDLE file;
 
 	if (map->file)
@@ -290,7 +290,7 @@ static boolean ce_resource_map_open(
 		return ce_refuse("%s is not a resource map", path);
 	}
 	content_resource_header_read(header_bytes, &header);
-	if (header.type != (unsigned long)(type + 1) || header.count > CE_MAXIMUM_ELEMENTS ||
+	if (header.type != (uint32_t)(type + 1) || header.count > CE_MAXIMUM_ELEMENTS ||
 		!content_resource_header_within(&header, file_size))
 	{
 		CloseHandle(file);
@@ -323,21 +323,21 @@ static boolean ce_resource_map_open(
 }
 
 /* the resource whose path is name, or NONE */
-static long ce_resource_by_path(
+static int32_t ce_resource_by_path(
 	struct ce_resource_map const *map,
 	char const *name)
 {
-	unsigned long index;
+	uint32_t index;
 
 	if (!map->paths)
 		return NONE;
 	for (index = 0; index < map->count; index++)
 	{
-		unsigned long offset = map->resources[index].path_offset;
+		uint32_t offset = map->resources[index].path_offset;
 
 		/* (the paths end with the terminator ce_resource_map_open adds) */
 		if (offset < map->paths_size && !_stricmp(map->paths + offset, name))
-			return (long)index;
+			return (int32_t)index;
 	}
 	return NONE;
 }
@@ -365,10 +365,10 @@ resources: where a mod data set's map reads pixels or samples by offset
 them) */
 static boolean ce_resource_holds(
 	struct ce_resource_map const *map,
-	unsigned long offset,
-	unsigned long size)
+	uint32_t offset,
+	uint32_t size)
 {
-	unsigned long index;
+	uint32_t index;
 
 	for (index = 0; index < map->count; index++)
 	{
@@ -381,7 +381,7 @@ static boolean ce_resource_holds(
 }
 
 static short ce_resource_type(
-	unsigned long group_tag)
+	uint32_t group_tag)
 {
 	switch (group_tag)
 	{
@@ -395,8 +395,8 @@ static short ce_resource_type(
 }
 
 /* the smallest a resource of a tag of its kind is: its fields this file reads */
-static unsigned long ce_resource_minimum_size(
-	unsigned long group_tag)
+static uint32_t ce_resource_minimum_size(
+	uint32_t group_tag)
 {
 	switch (group_tag)
 	{
@@ -414,14 +414,14 @@ elements, each element_size bytes, all in the resource, made an Xbox address
 there; their count and offset in the resource; FALSE if they are not in it */
 static boolean ce_relocate_block(
 	byte *copy,
-	unsigned long size,
-	unsigned long field,
-	unsigned long element_size,
-	unsigned long base,
-	unsigned long *count,
-	unsigned long *elements)
+	uint32_t size,
+	uint32_t field,
+	uint32_t element_size,
+	uint32_t base,
+	uint32_t *count,
+	uint32_t *elements)
 {
-	unsigned long block_count, address;
+	uint32_t block_count, address;
 
 	*count = 0;
 	*elements = 0;
@@ -442,11 +442,11 @@ static boolean ce_relocate_block(
 /* a tag data at field: its bytes, all in the resource, made an Xbox address */
 static boolean ce_relocate_data(
 	byte *copy,
-	unsigned long size,
-	unsigned long field,
-	unsigned long base)
+	uint32_t size,
+	uint32_t field,
+	uint32_t base)
 {
-	unsigned long data_size, address;
+	uint32_t data_size, address;
 
 	if (!ce_range_within(field, 0x14, size))
 		return FALSE;
@@ -465,9 +465,9 @@ pixels, which Halo PC's resources keep the size of but not the bytes):
 relocated if it is in the resource, else made empty */
 static void ce_relocate_editor_data(
 	byte *copy,
-	unsigned long size,
-	unsigned long field,
-	unsigned long base)
+	uint32_t size,
+	uint32_t field,
+	uint32_t base)
 {
 	if (ce_range_within(field, 0x14, size) && !ce_relocate_data(copy, size, field, base))
 	{
@@ -479,10 +479,10 @@ static void ce_relocate_editor_data(
 /* (*cursor moved past count elements of element_size, FALSE if that passes
 limit) */
 static boolean ce_advance(
-	unsigned long *cursor,
-	unsigned long count,
-	unsigned long element_size,
-	unsigned long limit)
+	uint32_t *cursor,
+	uint32_t count,
+	uint32_t element_size,
+	uint32_t limit)
 {
 	if (count > CE_MAXIMUM_ELEMENTS || !ce_range_within(*cursor, count * element_size, limit))
 		return FALSE;
@@ -497,14 +497,14 @@ permutation's mouth data and subtitles. Its samples are in sounds.map, where
 their offsets say. FALSE if its parts pass its end */
 static boolean ce_relocate_sound(
 	byte *copy,
-	unsigned long size,
-	unsigned long base,
-	unsigned long tag_index)
+	uint32_t size,
+	uint32_t base,
+	uint32_t tag_index)
 {
-	unsigned long cursor = CE_SOUND_HEADER_SIZE;
-	unsigned long range_count = ce_read_long(copy + CE_SOUND_PITCH_RANGES_OFFSET);
-	unsigned long ranges = cursor;
-	unsigned long index;
+	uint32_t cursor = CE_SOUND_HEADER_SIZE;
+	uint32_t range_count = ce_read_long(copy + CE_SOUND_PITCH_RANGES_OFFSET);
+	uint32_t ranges = cursor;
+	uint32_t index;
 
 	if (!ce_advance(&cursor, range_count, CE_SOUND_PITCH_RANGE_SIZE, size))
 		return FALSE;
@@ -512,7 +512,7 @@ static boolean ce_relocate_sound(
 	for (index = 0; index < range_count; index++)
 	{
 		byte *range = copy + ranges + index * CE_SOUND_PITCH_RANGE_SIZE;
-		unsigned long permutation_count = ce_read_long(range + CE_PITCH_RANGE_PERMUTATIONS_OFFSET);
+		uint32_t permutation_count = ce_read_long(range + CE_PITCH_RANGE_PERMUTATIONS_OFFSET);
 
 		ce_write_long(range + CE_PITCH_RANGE_PERMUTATIONS_OFFSET + 4, permutation_count ? base + cursor : 0);
 		ce_write_long(range + CE_PITCH_RANGE_PERMUTATIONS_OFFSET + 8, 0);
@@ -522,14 +522,14 @@ static boolean ce_relocate_sound(
 	for (index = 0; index < range_count; index++)
 	{
 		byte *range = copy + ranges + index * CE_SOUND_PITCH_RANGE_SIZE;
-		unsigned long permutation_count = ce_read_long(range + CE_PITCH_RANGE_PERMUTATIONS_OFFSET);
-		unsigned long permutations = ce_read_long(range + CE_PITCH_RANGE_PERMUTATIONS_OFFSET + 4) - base;
-		unsigned long permutation;
+		uint32_t permutation_count = ce_read_long(range + CE_PITCH_RANGE_PERMUTATIONS_OFFSET);
+		uint32_t permutations = ce_read_long(range + CE_PITCH_RANGE_PERMUTATIONS_OFFSET + 4) - base;
+		uint32_t permutation;
 
 		for (permutation = 0; permutation < permutation_count; permutation++)
 		{
 			byte *at = copy + permutations + permutation * CE_SOUND_PERMUTATION_SIZE;
-			unsigned long data;
+			uint32_t data;
 
 			/* (the sound cache's, as the Xbox's tools leave them: no block
 			or address yet, and the tag the samples are read for, which
@@ -543,7 +543,7 @@ static boolean ce_relocate_sound(
 			ce_write_long(at + CE_PERMUTATION_SAMPLES_OFFSET + 12, 0);
 			for (data = CE_PERMUTATION_MOUTH_DATA_OFFSET; data <= CE_PERMUTATION_SUBTITLE_DATA_OFFSET; data += 0x14)
 			{
-				unsigned long data_size = ce_read_long(at + data);
+				uint32_t data_size = ce_read_long(at + data);
 
 				ce_write_long(at + data + 12, data_size ? base + cursor : 0);
 				if (!ce_advance(&cursor, 1, data_size, size) || data_size > 0x7fffffff)
@@ -557,13 +557,13 @@ static boolean ce_relocate_sound(
 /* a resource's pointers, relative to its start, made Xbox addresses at
 base: FALSE if one points out of it */
 static boolean ce_relocate_tag(
-	unsigned long group_tag,
+	uint32_t group_tag,
 	byte *copy,
-	unsigned long size,
-	unsigned long base,
-	unsigned long tag_index)
+	uint32_t size,
+	uint32_t base,
+	uint32_t tag_index)
 {
-	unsigned long elements, count, index, ignored, ignored_count;
+	uint32_t elements, count, index, ignored, ignored_count;
 
 	switch (group_tag)
 	{
@@ -652,17 +652,17 @@ read once, for stand-ins */
 void *platform_ce_heap_realloc(void *address, size_t size);
 #endif
 static byte *ce_retail_stand_ins;
-static long ce_retail_stand_in_count;
+static int32_t ce_retail_stand_in_count;
 static boolean ce_retail_stand_ins_read;
 
 /* the resource of a tag's path, or of the path without its trailing '+'s */
-static long ce_retail_resource(
+static int32_t ce_retail_resource(
 	struct ce_resource_map const *map,
 	char const *name)
 {
 	char stripped[256];
 	size_t length = strlen(name), stripped_length = length;
-	long found = ce_resource_by_path(map, name);
+	int32_t found = ce_resource_by_path(map, name);
 
 	if (found != NONE)
 		return found;
@@ -678,10 +678,10 @@ static long ce_retail_resource(
 /* a resource (no larger than maximum_size) read into a buffer to free, or NULL */
 static byte *ce_retail_read_resource(
 	struct ce_resource_map const *map,
-	long resource_index,
-	unsigned long minimum_size,
-	unsigned long maximum_size,
-	unsigned long *size)
+	int32_t resource_index,
+	uint32_t minimum_size,
+	uint32_t maximum_size,
+	uint32_t *size)
 {
 	struct content_resource_entry const *resource = &map->resources[resource_index];
 	byte *copy;
@@ -705,18 +705,18 @@ static byte *ce_retail_read_resource(
 /* a bitmap resource's bitmaps, copied into a buffer to free, or NULL */
 static byte *ce_retail_resource_bitmaps(
 	struct ce_resource_map const *map,
-	long resource_index,
-	long *count)
+	int32_t resource_index,
+	int32_t *count)
 {
-	unsigned long size = 0;
+	uint32_t size = 0;
 	byte *copy = ce_retail_read_resource(map, resource_index, CE_BITMAP_GROUP_SIZE, 0x100000, &size);
 	byte *bitmaps = NULL;
 
 	*count = 0;
 	if (copy)
 	{
-		unsigned long bitmap_count = ce_read_long(copy + CE_BITMAP_GROUP_BITMAPS_OFFSET);
-		unsigned long at = ce_read_long(copy + CE_BITMAP_GROUP_BITMAPS_OFFSET + 4);
+		uint32_t bitmap_count = ce_read_long(copy + CE_BITMAP_GROUP_BITMAPS_OFFSET);
+		uint32_t at = ce_read_long(copy + CE_BITMAP_GROUP_BITMAPS_OFFSET + 4);
 
 		if (bitmap_count && bitmap_count <= CE_MAXIMUM_ELEMENTS &&
 			ce_range_within(at, bitmap_count * CE_BITMAP_DATA_SIZE, size))
@@ -725,7 +725,7 @@ static byte *ce_retail_resource_bitmaps(
 			if (bitmaps)
 			{
 				memcpy(bitmaps, copy + at, bitmap_count * CE_BITMAP_DATA_SIZE);
-				*count = (long)bitmap_count;
+				*count = (int32_t)bitmap_count;
 			}
 		}
 		if (copy)
@@ -737,14 +737,14 @@ static byte *ce_retail_resource_bitmaps(
 static void ce_retail_read_stand_ins(
 	struct ce_resource_map const *map)
 {
-	unsigned long index;
+	uint32_t index;
 
 	ce_retail_stand_ins_read = TRUE;
 	for (index = 0; index < map->count; index++)
 	{
-		unsigned long path_offset = map->resources[index].path_offset;
+		uint32_t path_offset = map->resources[index].path_offset;
 		size_t length;
-		long count;
+		int32_t count;
 		byte *bitmaps, *grown;
 
 		if (!map->paths || path_offset >= map->paths_size)
@@ -752,7 +752,7 @@ static void ce_retail_read_stand_ins(
 		length = strlen(map->paths + path_offset);
 		if (length >= 8 && !strcmp(map->paths + path_offset + length - 8, "__pixels"))
 			continue;
-		bitmaps = ce_retail_resource_bitmaps(map, (long)index, &count);
+		bitmaps = ce_retail_resource_bitmaps(map, (int32_t)index, &count);
 		if (!bitmaps)
 			continue;
 #ifdef HALO_CONSOLE_CE_SHARED_TAG_CACHE
@@ -796,7 +796,7 @@ static boolean ce_retail_bitmap_stand_in(
 	struct ce_resource_map const *map,
 	byte *data)
 {
-	long pass, index;
+	int32_t pass, index;
 
 	if (!ce_retail_stand_ins_read)
 		ce_retail_read_stand_ins(map);
@@ -832,10 +832,10 @@ static boolean ce_retail_bitmap_stand_in(
 
 /* a tag's path's hash, as halopc_bitmap_offsets.h has them (FNV-1a, 32
 bits, of the path in lowercase) */
-static unsigned long ce_path_hash(
+static uint32_t ce_path_hash(
 	char const *path)
 {
-	unsigned long hash = 0x811c9dc5UL;
+	uint32_t hash = 0x811c9dc5UL;
 
 	for (; *path; path++)
 	{
@@ -851,33 +851,33 @@ static unsigned long ce_path_hash(
 /* the bitmap whose pixels are at `offset` in Halo PC's bitmaps.map: its
 tag's resource in Custom Edition's bitmaps.map (NONE if the offset is none of
 Halo PC's stock bitmaps', or its tag is not there) and its index in the tag */
-static long ce_retail_resource_at(
+static int32_t ce_retail_resource_at(
 	struct ce_resource_map const *map,
-	unsigned long offset,
-	long *bitmap_index)
+	uint32_t offset,
+	int32_t *bitmap_index)
 {
-	long low = 0, high = (long)NUMBEROF(halopc_bitmap_offsets) - 1;
-	unsigned long index;
+	int32_t low = 0, high = (int32_t)NUMBEROF(halopc_bitmap_offsets) - 1;
+	uint32_t index;
 
 	while (low <= high)
 	{
-		long middle = low + (high - low) / 2;
-		unsigned long here = halopc_bitmap_offsets[middle].offset;
+		int32_t middle = low + (high - low) / 2;
+		uint32_t here = halopc_bitmap_offsets[middle].offset;
 
 		if (here == offset)
 		{
-			unsigned long hash = halopc_bitmap_offsets[middle].path_hash;
+			uint32_t hash = halopc_bitmap_offsets[middle].path_hash;
 
 			if (!map->paths)
 				return NONE;
 			for (index = 0; index < map->count; index++)
 			{
-				unsigned long path_offset = map->resources[index].path_offset;
+				uint32_t path_offset = map->resources[index].path_offset;
 
 				if (path_offset < map->paths_size && ce_path_hash(map->paths + path_offset) == hash)
 				{
 					*bitmap_index = halopc_bitmap_offsets[middle].index;
-					return (long)index;
+					return (int32_t)index;
 				}
 			}
 			return NONE;
@@ -947,13 +947,13 @@ static boolean ce_halo_pc_resource_map_open(
 {
 	struct ce_resource_map *map = &ce_resource_maps[type];
 	short which = (short)(type - _ce_resource_halo_pc_bitmaps);
-	unsigned long kind = type == _ce_resource_halo_pc_bitmaps ? 1 : 2;
+	uint32_t kind = type == _ce_resource_halo_pc_bitmaps ? 1 : 2;
 	char const *custom_ending = type == _ce_resource_halo_pc_bitmaps ? "__pixels" : "__permutations";
 	size_t custom_ending_length = strlen(custom_ending);
 	char path[256];
 	byte header_bytes[CONTENT_RESOURCE_HEADER_SIZE];
 	struct content_resource_header header;
-	unsigned long file_size, file_size_high = 0, paths_size, index, kept;
+	uint32_t file_size, file_size_high = 0, paths_size, index, kept;
 	struct content_resource_entry *resources;
 	char *paths;
 	HANDLE file;
@@ -1047,8 +1047,8 @@ static boolean ce_halo_pc_resource_map_open(
 	map->file_size = file_size;
 	map->file = file;
 	ce_halo_pc_states[which] = _ce_halo_pc_ready;
-	error(_error_silent, "HaloMD maps: Halo PC's own %s.map found (%s, %lu of its %lu resources in it)",
-		ce_resource_map_names[type], path, kept, (unsigned long)header.count);
+	error(_error_silent, "HaloMD maps: Halo PC's own %s.map found (%s, %u of its %u resources in it)",
+		ce_resource_map_names[type], path, kept, (uint32_t)header.count);
 	return TRUE;
 }
 
@@ -1058,22 +1058,22 @@ some stock sounds short: the pistol's fire, the shield's alarm). Its
 resources are by offset (ce_halo_pc_resource_map_open) */
 static boolean ce_halo_pc_resource_is(
 	struct ce_resource_map const *map,
-	unsigned long offset,
-	unsigned long size)
+	uint32_t offset,
+	uint32_t size)
 {
-	long low = 0, high = (long)map->count;
+	int32_t low = 0, high = (int32_t)map->count;
 
 	/* (the first at offset or past it) */
 	while (low < high)
 	{
-		long middle = low + (high - low) / 2;
+		int32_t middle = low + (high - low) / 2;
 
 		if (map->resources[middle].offset < offset)
 			low = middle + 1;
 		else
 			high = middle;
 	}
-	for (; low < (long)map->count && map->resources[low].offset == offset; low++)
+	for (; low < (int32_t)map->count && map->resources[low].offset == offset; low++)
 	{
 		if (size <= map->resources[low].size)
 			return TRUE;
@@ -1135,23 +1135,23 @@ or format scrambled, which Custom Edition's bitmaps.map's namesake mends as
 before (ce_retail_bitmap_take) */
 static boolean ce_halo_pc_bitmaps(
 	byte const *bitmaps,
-	long count)
+	int32_t count)
 {
 	struct ce_resource_map const *map = &ce_resource_maps[_ce_resource_halo_pc_bitmaps];
-	long index;
+	int32_t index;
 
 	if (!count || !ce_halo_pc_resource_map_open(_ce_resource_halo_pc_bitmaps))
 		return FALSE;
 	for (index = 0; index < count; index++)
 	{
 		byte const *data = bitmaps + index * CE_BITMAP_DATA_SIZE;
-		long offset = (long)ce_read_long(data + 0x18);
-		long size = (long)ce_read_long(data + 0x1c);
+		int32_t offset = (int32_t)ce_read_long(data + 0x18);
+		int32_t size = (int32_t)ce_read_long(data + 0x1c);
 		struct bitmap_data bitmap;
 
 		/* (a tag's bitmaps are all read from one file: ce_resources_file_for_tag) */
 		if (!(*(unsigned short const *)(data + 0x0e) & CE_BITMAP_EXTERNAL_FLAG) || offset < 0 || size <= 0 ||
-			!ce_halo_pc_resource_is(map, (unsigned long)offset, (unsigned long)size) ||
+			!ce_halo_pc_resource_is(map, (uint32_t)offset, (uint32_t)size) ||
 			ce_bitmap_drawable(data, &bitmap) != _ce_bitmap_drawn)
 		{
 			return FALSE;
@@ -1171,11 +1171,11 @@ static boolean ce_halo_pc_sound(
 	struct ce_image *image,
 	byte const *sound,
 	byte *ranges,
-	long range_count,
+	int32_t range_count,
 	char const *name)
 {
 	struct ce_resource_map const *map = &ce_resource_maps[_ce_resource_halo_pc_sounds];
-	long range_index, external = 0;
+	int32_t range_index, external = 0;
 	short encoding, compression;
 
 	memcpy(&encoding, sound + CE_SOUND_ENCODING_OFFSET, sizeof(encoding));
@@ -1190,7 +1190,7 @@ static boolean ce_halo_pc_sound(
 	for (range_index = 0; range_index < range_count; range_index++)
 	{
 		byte *permutations;
-		long permutation_count, permutation_index;
+		int32_t permutation_count, permutation_index;
 
 		if (!ce_image_block(image, ranges + range_index * CE_SOUND_PITCH_RANGE_SIZE + CE_PITCH_RANGE_PERMUTATIONS_OFFSET,
 			CE_SOUND_PERMUTATION_SIZE, CE_MAXIMUM_ELEMENTS, name, &permutation_count, &permutations))
@@ -1200,8 +1200,8 @@ static boolean ce_halo_pc_sound(
 		for (permutation_index = 0; permutation_index < permutation_count; permutation_index++)
 		{
 			byte const *permutation = permutations + permutation_index * CE_SOUND_PERMUTATION_SIZE;
-			long size = (long)ce_read_long(permutation + CE_PERMUTATION_SAMPLES_OFFSET);
-			long offset = (long)ce_read_long(permutation + CE_PERMUTATION_SAMPLES_OFFSET + 8);
+			int32_t size = (int32_t)ce_read_long(permutation + CE_PERMUTATION_SAMPLES_OFFSET);
+			int32_t offset = (int32_t)ce_read_long(permutation + CE_PERMUTATION_SAMPLES_OFFSET + 8);
 			short permutation_compression;
 
 			if (!size)
@@ -1213,7 +1213,7 @@ static boolean ce_halo_pc_sound(
 			/* (a sound's samples are all read from one file: one with some in
 			the map is found in Custom Edition's as before) */
 			if (!ce_samples_external(permutation) || size < 0 || offset < 0 ||
-				!ce_halo_pc_resource_is(map, (unsigned long)offset, (unsigned long)size))
+				!ce_halo_pc_resource_is(map, (uint32_t)offset, (uint32_t)size))
 			{
 				return FALSE;
 			}
@@ -1229,8 +1229,8 @@ sounds.map, which would have them, is missing from maps_pc or not Halo PC's:
 one line logged, and two for the player saying which file to add, shown on
 the HUD (and the console) a second into the game: ce_resources_update */
 static void ce_halo_pc_missing_tell(
-	long stood_in,
-	long silenced)
+	int32_t stood_in,
+	int32_t silenced)
 {
 	boolean bitmaps = stood_in && ce_halo_pc_states[0] != _ce_halo_pc_ready;
 	boolean sounds = silenced && ce_halo_pc_states[1] != _ce_halo_pc_ready;
@@ -1247,14 +1247,14 @@ static void ce_halo_pc_missing_tell(
 		"Some sounds in this map are silent.");
 	if (unusable)
 	{
-		error(_error_silent, "HaloMD map: the %s in maps_pc isn't Halo PC's own: %ld bitmaps stood in for, %ld sounds "
+		error(_error_silent, "HaloMD map: the %s in maps_pc isn't Halo PC's own: %d bitmaps stood in for, %d sounds "
 			"silent", files, stood_in, silenced);
 		snprintf(ce_halo_pc_note[1], sizeof(ce_halo_pc_note[1]), "The %s in maps_pc %s Halo PC's.", files,
 			bitmaps && sounds ? "aren't" : "isn't");
 	}
 	else
 	{
-		error(_error_silent, "HaloMD map: Halo PC's own %s missing from maps_pc: %ld bitmaps stood in for, %ld sounds "
+		error(_error_silent, "HaloMD map: Halo PC's own %s missing from maps_pc: %d bitmaps stood in for, %d sounds "
 			"silent", files, stood_in, silenced);
 		snprintf(ce_halo_pc_note[1], sizeof(ce_halo_pc_note[1]), "Copy Halo PC's %s to maps_pc.", files);
 	}
@@ -1271,16 +1271,16 @@ static boolean ce_retail_bitmaps(
 	struct ce_image *image,
 	struct ce_tag_instance const *instance,
 	byte *type,
-	long *stood_in,
-	long *resized,
-	long *renamed,
-	long *from_halo_pc)
+	int32_t *stood_in,
+	int32_t *resized,
+	int32_t *renamed,
+	int32_t *from_halo_pc)
 {
 	byte *group = ce_image_pointer(image, instance->base_address, CE_BITMAP_GROUP_SIZE);
 	char const *name = ce_image_tag_name(image, instance);
 	struct ce_resource_map *map = &ce_resource_maps[_ce_resource_bitmaps];
 	byte *bitmaps, *theirs, *at_offset = NULL;
-	long count, their_count = 0, index, found, at_offset_resource = NONE, at_offset_count = 0;
+	int32_t count, their_count = 0, index, found, at_offset_resource = NONE, at_offset_count = 0;
 	boolean external = FALSE;
 
 	/* (ce_bitmaps_check refuses a bitmap whose blocks are not in the tags;
@@ -1288,7 +1288,7 @@ static boolean ce_retail_bitmaps(
 	the map loads: ce_map_checks.h) */
 	if (!group || !ce_image_block(image, group + CE_BITMAP_GROUP_BITMAPS_OFFSET, CE_BITMAP_DATA_SIZE,
 		CE_MAXIMUM_ELEMENTS, name, &count, &bitmaps) || !ce_tags_writable(group + 0x06, 2) ||
-		!ce_tags_writable(bitmaps, (unsigned long)count * CE_BITMAP_DATA_SIZE))
+		!ce_tags_writable(bitmaps, (uint32_t)count * CE_BITMAP_DATA_SIZE))
 	{
 		return TRUE;
 	}
@@ -1312,7 +1312,7 @@ static boolean ce_retail_bitmaps(
 	{
 		byte *data = bitmaps + index * CE_BITMAP_DATA_SIZE;
 		byte const *their = theirs && index < their_count ? theirs + index * CE_BITMAP_DATA_SIZE : NULL;
-		long resource, their_index = 0;
+		int32_t resource, their_index = 0;
 
 		if (!(*(unsigned short *)(data + 0x0e) & CE_BITMAP_EXTERNAL_FLAG))
 			continue;
@@ -1346,7 +1346,7 @@ static boolean ce_retail_bitmaps(
 		{
 			if (!ce_map_checking() && *resized < 8)
 			{
-				error(_error_silent, "HaloMD map: bitmap %ld of %s is another size or format in bitmaps.map "
+				error(_error_silent, "HaloMD map: bitmap %d of %s is another size or format in bitmaps.map "
 					"(%dx%d format %d there, %dx%d format %d in the map)", index, name, *(short const *)(their + 0x04),
 					*(short const *)(their + 0x06), *(short const *)(their + 0x0c), *(short const *)(data + 0x04),
 					*(short const *)(data + 0x06), *(short const *)(data + 0x0c));
@@ -1361,7 +1361,7 @@ static boolean ce_retail_bitmaps(
 			if (!ce_map_checking())
 			{
 				if (*stood_in < 16)
-					error(_error_silent, "HaloMD map: bitmap %ld of %s is not in bitmaps.map: stood in for", index, name);
+					error(_error_silent, "HaloMD map: bitmap %d of %s is not in bitmaps.map: stood in for", index, name);
 				/* (an OpenSauce map's log counts every one: opensauce_survey.c) */
 				opensauce_survey_note_resource_miss("bitmap (not in bitmaps.map)", name);
 			}
@@ -1373,7 +1373,7 @@ static boolean ce_retail_bitmaps(
 				free(theirs);
 			if (at_offset)
 				free(at_offset);
-			return ce_refuse("bitmap %ld of %s is in Halo PC's bitmaps.map, not in Custom Edition's", index, name);
+			return ce_refuse("bitmap %d of %s is in Halo PC's bitmaps.map, not in Custom Edition's", index, name);
 		}
 	}
 	if (theirs)
@@ -1382,7 +1382,7 @@ static boolean ce_retail_bitmaps(
 		free(at_offset);
 	/* (its header and bitmaps, as they are now: ce_resources_place) */
 	ce_resources_placed(image, group, CE_BITMAP_GROUP_SIZE);
-	ce_resources_placed(image, bitmaps, (unsigned long)count * CE_BITMAP_DATA_SIZE);
+	ce_resources_placed(image, bitmaps, (uint32_t)count * CE_BITMAP_DATA_SIZE);
 	*type = (byte)(_ce_resource_bitmaps + 1);
 	return TRUE;
 }
@@ -1405,15 +1405,15 @@ static boolean ce_retail_sound(
 	struct ce_image *image,
 	struct ce_tag_instance const *instance,
 	byte *type,
-	long *silenced,
-	long *from_halo_pc)
+	int32_t *silenced,
+	int32_t *from_halo_pc)
 {
 	byte *sound = ce_image_pointer(image, instance->base_address, CE_SOUND_HEADER_SIZE);
 	char const *name = ce_image_tag_name(image, instance);
 	struct ce_resource_map *map = &ce_resource_maps[_ce_resource_sounds];
 	byte *ranges, *copy = NULL;
-	long range_count, range_index, found;
-	unsigned long size = 0, cursor, their_range_count = 0;
+	int32_t range_count, range_index, found;
+	uint32_t size = 0, cursor, their_range_count = 0;
 	boolean external = FALSE, matches;
 
 	/* (one that lies over the tag header or tag index is let be, as it is
@@ -1426,11 +1426,11 @@ static boolean ce_retail_sound(
 	for (range_index = 0; range_index < range_count; range_index++)
 	{
 		byte *permutations;
-		long permutation_count, permutation_index;
+		int32_t permutation_count, permutation_index;
 
 		if (!ce_image_block(image, ranges + range_index * CE_SOUND_PITCH_RANGE_SIZE + CE_PITCH_RANGE_PERMUTATIONS_OFFSET,
 			CE_SOUND_PERMUTATION_SIZE, CE_MAXIMUM_ELEMENTS, name, &permutation_count, &permutations) ||
-			!ce_tags_writable(permutations, (unsigned long)permutation_count * CE_SOUND_PERMUTATION_SIZE))
+			!ce_tags_writable(permutations, (uint32_t)permutation_count * CE_SOUND_PERMUTATION_SIZE))
 		{
 			return TRUE;
 		}
@@ -1459,20 +1459,20 @@ static boolean ce_retail_sound(
 	{
 		their_range_count = ce_read_long(copy + CE_SOUND_PITCH_RANGES_OFFSET);
 		cursor = CE_SOUND_HEADER_SIZE;
-		matches = their_range_count == (unsigned long)range_count &&
+		matches = their_range_count == (uint32_t)range_count &&
 			ce_advance(&cursor, their_range_count, CE_SOUND_PITCH_RANGE_SIZE, size);
 	}
 	for (range_index = 0; matches && range_index < range_count; range_index++)
 	{
 		byte *permutations;
-		long permutation_count, permutation_index;
-		unsigned long their_permutations = cursor;
+		int32_t permutation_count, permutation_index;
+		uint32_t their_permutations = cursor;
 
 		ce_image_block(image, ranges + range_index * CE_SOUND_PITCH_RANGE_SIZE + CE_PITCH_RANGE_PERMUTATIONS_OFFSET,
 			CE_SOUND_PERMUTATION_SIZE, CE_MAXIMUM_ELEMENTS, name, &permutation_count, &permutations);
 		matches = ce_read_long(copy + CE_SOUND_HEADER_SIZE + range_index * CE_SOUND_PITCH_RANGE_SIZE +
-			CE_PITCH_RANGE_PERMUTATIONS_OFFSET) == (unsigned long)permutation_count &&
-			ce_advance(&cursor, (unsigned long)permutation_count, CE_SOUND_PERMUTATION_SIZE, size);
+			CE_PITCH_RANGE_PERMUTATIONS_OFFSET) == (uint32_t)permutation_count &&
+			ce_advance(&cursor, (uint32_t)permutation_count, CE_SOUND_PERMUTATION_SIZE, size);
 		for (permutation_index = 0; matches && permutation_index < permutation_count; permutation_index++)
 		{
 			byte const *their = copy + their_permutations + permutation_index * CE_SOUND_PERMUTATION_SIZE;
@@ -1489,7 +1489,7 @@ static boolean ce_retail_sound(
 		for (range_index = 0; range_index < range_count; range_index++)
 		{
 			byte *permutations;
-			long permutation_count, permutation_index;
+			int32_t permutation_count, permutation_index;
 
 			ce_image_block(image, ranges + range_index * CE_SOUND_PITCH_RANGE_SIZE +
 				CE_PITCH_RANGE_PERMUTATIONS_OFFSET, CE_SOUND_PERMUTATION_SIZE, CE_MAXIMUM_ELEMENTS, name,
@@ -1499,7 +1499,7 @@ static boolean ce_retail_sound(
 				memcpy(permutations + permutation_index * CE_SOUND_PERMUTATION_SIZE + CE_PERMUTATION_SAMPLES_OFFSET + 8,
 					copy + cursor + permutation_index * CE_SOUND_PERMUTATION_SIZE + CE_PERMUTATION_SAMPLES_OFFSET + 8, 4);
 			}
-			cursor += (unsigned long)permutation_count * CE_SOUND_PERMUTATION_SIZE;
+			cursor += (uint32_t)permutation_count * CE_SOUND_PERMUTATION_SIZE;
 		}
 		*type = (byte)(_ce_resource_sounds + 1);
 	}
@@ -1517,17 +1517,17 @@ static boolean ce_retail_sound(
 	if (ce_image_block(image, sound + CE_SOUND_PITCH_RANGES_OFFSET, CE_SOUND_PITCH_RANGE_SIZE, CE_MAXIMUM_ELEMENTS,
 		name, &range_count, &ranges))
 	{
-		ce_resources_placed(image, ranges, (unsigned long)range_count * CE_SOUND_PITCH_RANGE_SIZE);
+		ce_resources_placed(image, ranges, (uint32_t)range_count * CE_SOUND_PITCH_RANGE_SIZE);
 		for (range_index = 0; range_index < range_count; range_index++)
 		{
 			byte *permutations;
-			long permutation_count;
+			int32_t permutation_count;
 
 			if (ce_image_block(image, ranges + range_index * CE_SOUND_PITCH_RANGE_SIZE +
 				CE_PITCH_RANGE_PERMUTATIONS_OFFSET, CE_SOUND_PERMUTATION_SIZE, CE_MAXIMUM_ELEMENTS, name,
 				&permutation_count, &permutations))
 			{
-				ce_resources_placed(image, permutations, (unsigned long)permutation_count * CE_SOUND_PERMUTATION_SIZE);
+				ce_resources_placed(image, permutations, (uint32_t)permutation_count * CE_SOUND_PERMUTATION_SIZE);
 			}
 		}
 	}
@@ -1553,8 +1553,8 @@ static boolean ce_custom_sound(
 	byte *sound = ce_image_pointer(image, instance->base_address, CE_SOUND_HEADER_SIZE);
 	char const *name = ce_image_tag_name(image, instance);
 	byte *ranges;
-	long range_count, range_index;
-	long external = 0, internal = 0;
+	int32_t range_count, range_index;
+	int32_t external = 0, internal = 0;
 
 	/* (a sound whose blocks are not in the tags is refused when it is
 	checked: ce_sound_check) */
@@ -1566,7 +1566,7 @@ static boolean ce_custom_sound(
 	for (range_index = 0; range_index < range_count; range_index++)
 	{
 		byte *permutations;
-		long permutation_count, permutation_index;
+		int32_t permutation_count, permutation_index;
 
 		if (!ce_image_block(image, ranges + range_index * CE_SOUND_PITCH_RANGE_SIZE + CE_PITCH_RANGE_PERMUTATIONS_OFFSET,
 			CE_SOUND_PERMUTATION_SIZE, CE_MAXIMUM_ELEMENTS, name, &permutation_count, &permutations))
@@ -1579,7 +1579,7 @@ static boolean ce_custom_sound(
 
 			if (ce_samples_external(permutation))
 				external++;
-			else if ((long)ce_read_long(permutation + CE_PERMUTATION_SAMPLES_OFFSET) > 0)
+			else if ((int32_t)ce_read_long(permutation + CE_PERMUTATION_SAMPLES_OFFSET) > 0)
 				internal++;
 		}
 	}
@@ -1600,7 +1600,7 @@ samples in sounds.map (rate, encoding, compression, longest permutation)
 and its pitch ranges, as relocated (Halo PC's sound cache, the same) */
 static void ce_sound_header(
 	byte *copy,
-	unsigned long size,
+	uint32_t size,
 	byte const *map_header)
 {
 	byte entry[CE_SOUND_HEADER_SIZE];
@@ -1622,17 +1622,17 @@ of the copies in *next_free. FALSE (refused, saying why) if one cannot be */
 static boolean ce_resources_place_read(
 	struct ce_image *image,
 	void *tag_instances,
-	long tag_count,
-	unsigned long end_free,
+	int32_t tag_count,
+	uint32_t end_free,
 	byte *types,
-	unsigned long *next_free,
-	long *copied)
+	uint32_t *next_free,
+	int32_t *copied)
 {
-	unsigned long tags_end = image->base + image->size;
-	unsigned long next = (tags_end + 15) & ~15UL;
-	long index;
-	long stood_in = 0, silenced = 0, resized = 0, reindexed = 0, renamed = 0;
-	long halo_pc_bitmaps = 0, halo_pc_sounds = 0;
+	uint32_t tags_end = image->base + image->size;
+	uint32_t next = (tags_end + 15) & ~15UL;
+	int32_t index;
+	int32_t stood_in = 0, silenced = 0, resized = 0, reindexed = 0, renamed = 0;
+	int32_t halo_pc_bitmaps = 0, halo_pc_sounds = 0;
 	/* (an OpenSauce map's mod data set, read with these files) */
 	char const *mod_set = opensauce_mod_set_stock();
 
@@ -1684,7 +1684,7 @@ static boolean ce_resources_place_read(
 		samples, which begins with a header of its own: ce_sound_header) */
 		if (type == _ce_resource_sounds)
 		{
-			long found = ce_resource_by_path(map, name);
+			int32_t found = ce_resource_by_path(map, name);
 
 			/* (its header, in the map's tags) */
 			if (instance->base_address < tags_end)
@@ -1693,7 +1693,7 @@ static boolean ce_resources_place_read(
 				return ce_mod_set_refuse(mod_set, name, "is not", type);
 			if (found == NONE)
 				return ce_refuse("%s is not in sounds.map", name);
-			instance->base_address = (unsigned long)found;
+			instance->base_address = (uint32_t)found;
 		}
 		/* (a mod data set's map: its resource at its own index, of its own
 		name, as a set made from the stock files keeps them; never found
@@ -1713,34 +1713,34 @@ static boolean ce_resources_place_read(
 			(map->resources[instance->base_address].path_offset >= map->paths_size ||
 			_stricmp(map->paths + map->resources[instance->base_address].path_offset, name)))
 		{
-			long found = ce_resource_by_path(map, name);
+			int32_t found = ce_resource_by_path(map, name);
 
 			if (found == NONE)
 			{
 				ce_refusal_explain("Its %s.map doesn't match: copy Custom Edition's own into maps_ce.",
 					ce_resource_map_names[type]);
-				return ce_refuse("%s is not in %s.map (its resource %lu there is another's)", name,
+				return ce_refuse("%s is not in %s.map (its resource %u there is another's)", name,
 					ce_resource_map_names[type], instance->base_address);
 			}
 			if (!ce_map_checking() && reindexed < 8)
 			{
-				error(_error_silent, "Custom Edition map: %s's resource %lu in %s.map is another's: %ld, by its path", name,
+				error(_error_silent, "Custom Edition map: %s's resource %u in %s.map is another's: %d, by its path", name,
 					instance->base_address, ce_resource_map_names[type], found);
 			}
 			reindexed++;
-			instance->base_address = (unsigned long)found;
+			instance->base_address = (uint32_t)found;
 		}
 		if (instance->base_address >= map->count)
 		{
-			return ce_refuse("%s's resource %lu is not in %s.map (%lu)", name, instance->base_address,
+			return ce_refuse("%s's resource %u is not in %s.map (%u)", name, instance->base_address,
 				ce_resource_map_names[type], map->count);
 		}
 		resource = &map->resources[instance->base_address];
 		if (resource->size < ce_resource_minimum_size(instance->group_tag) ||
 			!ce_range_within(resource->offset, resource->size, map->file_size))
 		{
-			return ce_refuse("%s's resource (%lu bytes at %lu) is not in %s.map", name, (unsigned long)resource->size,
-				(unsigned long)resource->offset, ce_resource_map_names[type]);
+			return ce_refuse("%s's resource (%u bytes at %u) is not in %s.map", name, (uint32_t)resource->size,
+				(uint32_t)resource->offset, ce_resource_map_names[type]);
 		}
 		if (next > end_free || resource->size > end_free - next)
 		{
@@ -1762,9 +1762,9 @@ static boolean ce_resources_place_read(
 	}
 	if (ce_map_cache_version == CE_CACHE_VERSION_RETAIL && !ce_map_checking())
 	{
-		error(_error_silent, "HaloMD map: %ld bitmaps and %ld sounds read from Halo PC's own resource maps; "
-			"%ld bitmaps stood in for, %ld sounds silent (not in Custom Edition's resource maps), %ld bitmaps of "
-			"another size or format in bitmaps.map, %ld found by their pixels' offset under another tag's name",
+		error(_error_silent, "HaloMD map: %d bitmaps and %d sounds read from Halo PC's own resource maps; "
+			"%d bitmaps stood in for, %d sounds silent (not in Custom Edition's resource maps), %d bitmaps of "
+			"another size or format in bitmaps.map, %d found by their pixels' offset under another tag's name",
 			halo_pc_bitmaps, halo_pc_sounds, stood_in, silenced, resized, renamed);
 		ce_halo_pc_missing_tell(stood_in, silenced);
 		/* (Custom Edition's own bitmaps.map has every stock bitmap at the
@@ -1775,7 +1775,7 @@ static boolean ce_resources_place_read(
 
 			map_family_resource("bitmaps", path, sizeof(path));
 			error(_error_silent, "HaloMD map: %s isn't the bitmaps.map Custom Edition shipped (an HD or repacked one?): "
-				"its %ld bitmaps of another size are drawn as they are there", path, resized);
+				"its %d bitmaps of another size are drawn as they are there", path, resized);
 		}
 		/* (a map's own few bitmaps aren't in it, as HaloMD's own bitmaps.map
 		had them; many is a bitmaps.map without Custom Edition's stock ones) */
@@ -1784,13 +1784,13 @@ static boolean ce_resources_place_read(
 			char path[256];
 
 			map_family_resource("bitmaps", path, sizeof(path));
-			error(_error_silent, "HaloMD map: %s lacks %ld of the map's bitmaps: is it Custom Edition's own?", path,
+			error(_error_silent, "HaloMD map: %s lacks %d of the map's bitmaps: is it Custom Edition's own?", path,
 				stood_in);
 		}
 	}
 	if (reindexed && !ce_map_checking())
 	{
-		error(_error_silent, "Custom Edition map: %ld resources found by their paths: a resource map isn't in the order "
+		error(_error_silent, "Custom Edition map: %d resources found by their paths: a resource map isn't in the order "
 			"Custom Edition's own is (a repacked one?)", reindexed);
 	}
 	*next_free = next;
@@ -1802,14 +1802,14 @@ Xbox address start, in the image) */
 static void ce_resources_placed_copies(
 	struct ce_image const *image,
 	struct content_sha256 *written,
-	unsigned long start,
-	unsigned long size)
+	uint32_t start,
+	uint32_t size)
 {
 	byte const *at = image->data + (start - image->base);
 
 	while (size)
 	{
-		unsigned long chunk = size < 0x40000000UL ? size : 0x40000000UL;
+		uint32_t chunk = size < 0x40000000UL ? size : 0x40000000UL;
 
 		content_sha256_add(written, at, chunk);
 		at += chunk;
@@ -1828,17 +1828,17 @@ check and load: CE_MAP_HASHED) */
 static boolean ce_resources_place(
 	struct ce_image *image,
 	void *tag_instances,
-	long tag_count,
-	unsigned long end_free,
+	int32_t tag_count,
+	uint32_t end_free,
 	byte *types,
-	unsigned long *next_free,
-	long *copied,
+	uint32_t *next_free,
+	int32_t *copied,
 	byte digest[CE_DIGEST_SIZE])
 {
-	unsigned long copies = ((image->base + image->size) + 15) & ~15UL;
+	uint32_t copies = ((image->base + image->size) + 15) & ~15UL;
 	struct content_sha256 written;
 	boolean placed;
-	long index;
+	int32_t index;
 
 	if (!digest)
 		return ce_resources_place_read(image, tag_instances, tag_count, end_free, types, next_free, copied);
@@ -1855,17 +1855,17 @@ static boolean ce_resources_place(
 	{
 		struct ce_tag_instance const *instance = (struct ce_tag_instance const *)((byte const *)tag_instances +
 			index * CE_TAG_INSTANCE_SIZE);
-		unsigned long placement[2];
+		uint32_t placement[2];
 
 		placement[0] = instance->base_address;
 		placement[1] = types[index];
 		content_sha256_add(&written, placement, sizeof(placement));
 	}
 	{
-		unsigned long end[2];
+		uint32_t end[2];
 
 		end[0] = *next_free;
-		end[1] = (unsigned long)*copied;
+		end[1] = (uint32_t)*copied;
 		content_sha256_add(&written, end, sizeof(end));
 	}
 	content_sha256_end(&written, digest);
@@ -1882,7 +1882,7 @@ static boolean ce_bitmaps_check(
 	struct ce_image const *image,
 	struct ce_tag_instance const *instance,
 	byte type,
-	unsigned long map_file_size)
+	uint32_t map_file_size)
 {
 	boolean indexed = type != 0;
 	short file_type = type == _ce_resource_halo_pc_bitmaps + 1 ? _ce_resource_halo_pc_bitmaps : _ce_resource_bitmaps;
@@ -1890,7 +1890,7 @@ static boolean ce_bitmaps_check(
 	byte *group = ce_image_pointer(image, instance->base_address, CE_BITMAP_GROUP_SIZE);
 	char const *name = ce_image_tag_name(image, instance);
 	byte *bitmaps;
-	long count, index;
+	int32_t count, index;
 
 	if (!group)
 		return ce_refuse("bitmap %s is not in the tags", name);
@@ -1902,7 +1902,7 @@ static boolean ce_bitmaps_check(
 	for (index = 0; index < count; index++)
 	{
 		struct bitmap_data bitmap;
-		unsigned long file_size;
+		uint32_t file_size;
 		boolean external;
 
 		external = indexed || (*(unsigned short const *)(bitmaps + index * CE_BITMAP_DATA_SIZE + 0x0e) &
@@ -1910,14 +1910,14 @@ static boolean ce_bitmaps_check(
 		switch (ce_bitmap_drawable(bitmaps + index * CE_BITMAP_DATA_SIZE, &bitmap))
 		{
 		case _ce_bitmap_not_drawn:
-			return ce_refuse("bitmap %ld of %s (%dx%dx%d, type %d, format %d) is not one the game draws", index, name,
+			return ce_refuse("bitmap %d of %s (%dx%dx%d, type %d, format %d) is not one the game draws", index, name,
 				bitmap.width, bitmap.height, bitmap.depth, bitmap.type, bitmap.format);
 		case _ce_bitmap_no_format:
-			return ce_refuse("bitmap %ld of %s has no format the game draws (%d)", index, name, bitmap.format);
+			return ce_refuse("bitmap %d of %s has no format the game draws (%d)", index, name, bitmap.format);
 		case _ce_bitmap_linear:
-			return ce_refuse("bitmap %ld of %s is linear, of a format that cannot be", index, name);
+			return ce_refuse("bitmap %d of %s is linear, of a format that cannot be", index, name);
 		case _ce_bitmap_misshapen:
-			return ce_refuse("bitmap %ld of %s is %dx%dx%d, not of its type's shape", index, name, bitmap.width,
+			return ce_refuse("bitmap %d of %s is %dx%dx%d, not of its type's shape", index, name, bitmap.width,
 				bitmap.height, bitmap.depth);
 		}
 		if (external && file_type == _ce_resource_bitmaps && !ce_resource_map_open(_ce_resource_bitmaps))
@@ -1927,14 +1927,14 @@ static boolean ce_bitmaps_check(
 		one of its resources, as in the stock file it was built from) */
 		if (external && !instance->indexed && mod_set && file_type == _ce_resource_bitmaps && bitmap.pixels_offset >= 0 &&
 			bitmap.pixels_size >= 0 && !ce_resource_holds(&ce_resource_maps[file_type],
-				(unsigned long)bitmap.pixels_offset, (unsigned long)bitmap.pixels_size))
+				(uint32_t)bitmap.pixels_offset, (uint32_t)bitmap.pixels_size))
 		{
 			return ce_mod_set_refuse(mod_set, name, "has pixels that are none of the resources", file_type);
 		}
 		if (bitmap.pixels_offset < 0 || bitmap.pixels_size < 0 ||
-			!ce_range_within((unsigned long)bitmap.pixels_offset, (unsigned long)bitmap.pixels_size, file_size))
+			!ce_range_within((uint32_t)bitmap.pixels_offset, (uint32_t)bitmap.pixels_size, file_size))
 		{
-			return ce_refuse("bitmap %ld of %s: its pixels (%ld bytes at %ld) are not in %s", index, name,
+			return ce_refuse("bitmap %d of %s: its pixels (%d bytes at %d) are not in %s", index, name,
 				bitmap.pixels_size, bitmap.pixels_offset, external ? (file_type == _ce_resource_bitmaps ? "bitmaps.map" :
 				"Halo PC's bitmaps.map") : "the map");
 		}
@@ -1952,7 +1952,7 @@ static boolean ce_sound_check(
 	struct ce_image const *image,
 	struct ce_tag_instance const *instance,
 	byte type,
-	unsigned long map_file_size)
+	uint32_t map_file_size)
 {
 	boolean indexed = type != 0;
 	short file_type = type == _ce_resource_halo_pc_sounds + 1 ? _ce_resource_halo_pc_sounds : _ce_resource_sounds;
@@ -1961,7 +1961,7 @@ static boolean ce_sound_check(
 	byte *sound = ce_image_pointer(image, instance->base_address, CE_SOUND_HEADER_SIZE);
 	char const *name = ce_image_tag_name(image, instance);
 	byte *ranges;
-	long range_count, range_index;
+	int32_t range_count, range_index;
 
 	if (!sound)
 		return ce_refuse("sound %s is not in the tags", name);
@@ -1975,7 +1975,7 @@ static boolean ce_sound_check(
 		byte *range = ranges + range_index * CE_SOUND_PITCH_RANGE_SIZE;
 		short actual_count;
 		byte *permutations;
-		long permutation_count, permutation_index;
+		int32_t permutation_count, permutation_index;
 
 		if (!ce_image_block(image, range + CE_PITCH_RANGE_PERMUTATIONS_OFFSET, CE_SOUND_PERMUTATION_SIZE,
 			CE_MAXIMUM_ELEMENTS, name, &permutation_count, &permutations))
@@ -1985,17 +1985,17 @@ static boolean ce_sound_check(
 		memcpy(&actual_count, range + CE_PITCH_RANGE_ACTUAL_PERMUTATION_COUNT_OFFSET, sizeof(actual_count));
 		if (actual_count < 0 || actual_count > permutation_count)
 		{
-			return ce_refuse("sound %s plays %d of its %ld permutations", name, actual_count, permutation_count);
+			return ce_refuse("sound %s plays %d of its %d permutations", name, actual_count, permutation_count);
 		}
 		for (permutation_index = 0; permutation_index < permutation_count; permutation_index++)
 		{
 			byte *permutation = permutations + permutation_index * CE_SOUND_PERMUTATION_SIZE;
-			long samples_size = (long)ce_read_long(permutation + CE_PERMUTATION_SAMPLES_OFFSET);
-			long samples_offset = (long)ce_read_long(permutation + CE_PERMUTATION_SAMPLES_OFFSET + 8);
+			int32_t samples_size = (int32_t)ce_read_long(permutation + CE_PERMUTATION_SAMPLES_OFFSET);
+			int32_t samples_offset = (int32_t)ce_read_long(permutation + CE_PERMUTATION_SAMPLES_OFFSET + 8);
 			boolean external = indexed || ce_samples_external(permutation);
-			unsigned long file_size;
+			uint32_t file_size;
 			short next;
-			unsigned long ignored_size;
+			uint32_t ignored_size;
 			byte *ignored;
 
 			memcpy(&next, permutation + CE_PERMUTATION_NEXT_OFFSET, sizeof(next));
@@ -2007,15 +2007,15 @@ static boolean ce_sound_check(
 			/* (a mod data set's map: its own sound's samples in sounds.map
 			are one of its resources, as in the stock file) */
 			if (external && !instance->indexed && mod_set && file_type == _ce_resource_sounds && samples_size >= 0 &&
-				samples_offset >= 0 && !ce_resource_holds(&ce_resource_maps[file_type], (unsigned long)samples_offset,
-					(unsigned long)samples_size))
+				samples_offset >= 0 && !ce_resource_holds(&ce_resource_maps[file_type], (uint32_t)samples_offset,
+					(uint32_t)samples_size))
 			{
 				return ce_mod_set_refuse(mod_set, name, "has samples that are none of the resources", file_type);
 			}
 			if (samples_size < 0 || samples_offset < 0 ||
-				!ce_range_within((unsigned long)samples_offset, (unsigned long)samples_size, file_size))
+				!ce_range_within((uint32_t)samples_offset, (uint32_t)samples_size, file_size))
 			{
-				return ce_refuse("sound %s: samples (%ld bytes at %ld) not in %s", name, samples_size, samples_offset,
+				return ce_refuse("sound %s: samples (%d bytes at %d) not in %s", name, samples_size, samples_offset,
 					external ? (file_type == _ce_resource_sounds ? "sounds.map" : "Halo PC's sounds.map") : "the map");
 			}
 			if (!ce_image_data(image, permutation + CE_PERMUTATION_MOUTH_DATA_OFFSET, name, &ignored_size, &ignored) ||
@@ -2038,14 +2038,14 @@ copies them, and every bitmap and sound checked; the end of the copies in
 boolean ce_resources_check(
 	struct ce_image *image,
 	void *tag_instances,
-	long tag_count,
-	unsigned long end_free,
-	unsigned long map_file_size,
-	unsigned long *next_free)
+	int32_t tag_count,
+	uint32_t end_free,
+	uint32_t map_file_size,
+	uint32_t *next_free)
 {
 	byte *types = malloc(tag_count);
 	byte digest[CE_DIGEST_SIZE];
-	long copied, index;
+	int32_t copied, index;
 	boolean valid;
 
 	if (!types)
@@ -2077,15 +2077,15 @@ FALSE if one could not be (the map was checked before it was opened, as
 it is copied in here: ce_map_checks.c) */
 boolean ce_resources_tags_loaded(
 	void *tag_instances,
-	long tag_count,
-	unsigned long first_free,
-	unsigned long end_free)
+	int32_t tag_count,
+	uint32_t first_free,
+	uint32_t end_free)
 {
 	struct ce_image image;
 	byte digest[CE_DIGEST_SIZE];
-	unsigned long next;
-	long copied = 0;
-	long index;
+	uint32_t next;
+	int32_t copied = 0;
+	int32_t index;
 
 	system_free(ce_indexed_tags);
 	ce_indexed_tags = system_malloc(tag_count);
@@ -2126,14 +2126,14 @@ boolean ce_resources_tags_loaded(
 		struct ce_tag_instance *instance = (struct ce_tag_instance *)((byte *)tag_instances +
 			index * CE_TAG_INSTANCE_SIZE);
 		byte *bitmap_group, *elements;
-		long count, bitmap;
+		int32_t count, bitmap;
 
 		if (instance->group_tag != 'bitm')
 			continue;
 		bitmap_group = ce_image_pointer(&image, instance->base_address, CE_BITMAP_GROUP_SIZE);
 		if (!bitmap_group || !ce_image_block(&image, bitmap_group + CE_BITMAP_GROUP_BITMAPS_OFFSET,
 			CE_BITMAP_DATA_SIZE, CE_MAXIMUM_ELEMENTS, "bitmaps", &count, &elements) ||
-			!ce_tags_writable(elements, (unsigned long)count * CE_BITMAP_DATA_SIZE))
+			!ce_tags_writable(elements, (uint32_t)count * CE_BITMAP_DATA_SIZE))
 		{
 			continue;
 		}
@@ -2148,13 +2148,13 @@ boolean ce_resources_tags_loaded(
 				ce_indexed_tags[index] = (byte)(_ce_resource_bitmaps + 1);
 			*(unsigned short *)(data + 0x0e) = (*(unsigned short *)(data + 0x0e) & CE_BITMAP_XBOX_FORMAT_FLAGS) |
 				CE_BITMAP_CACHED_FLAG;
-			*(unsigned long *)(data + 0x20) = instance->tag_index;
-			*(long *)(data + 0x24) = -1;
-			*(unsigned long *)(data + 0x28) = 0;
-			*(unsigned long *)(data + 0x2c) = 0;
+			*(uint32_t *)(data + 0x20) = instance->tag_index;
+			*(int32_t *)(data + 0x24) = -1;
+			*(uint32_t *)(data + 0x28) = 0;
+			*(uint32_t *)(data + 0x2c) = 0;
 		}
 	}
-	error(_error_silent, "Custom Edition maps: %ld indexed tags copied in (%lu bytes free after them)", copied,
+	error(_error_silent, "Custom Edition maps: %d indexed tags copied in (%u bytes free after them)", copied,
 		end_free - next);
 	ce_free_next = next;
 	ce_free_end = end_free;
@@ -2169,8 +2169,8 @@ at field, each element_size bytes): in the tag cache (ce_sound_blocks_loaded
 saw that they are), else none */
 static byte *ce_sound_block(
 	byte const *field,
-	unsigned long element_size,
-	unsigned long *count)
+	uint32_t element_size,
+	uint32_t *count)
 {
 	byte *elements;
 
@@ -2189,10 +2189,10 @@ tag's conversion may have written over them since */
 static boolean ce_sound_blocks_loaded(
 	byte const *sound)
 {
-	unsigned long range_count = ce_read_long(sound + CE_SOUND_PITCH_RANGES_OFFSET);
-	unsigned long range_address = ce_read_long(sound + CE_SOUND_PITCH_RANGES_OFFSET + 4);
+	uint32_t range_count = ce_read_long(sound + CE_SOUND_PITCH_RANGES_OFFSET);
+	uint32_t range_address = ce_read_long(sound + CE_SOUND_PITCH_RANGES_OFFSET + 4);
 	byte *ranges;
-	unsigned long range;
+	uint32_t range;
 
 	if (!ce_tags_writable(sound, CE_SOUND_HEADER_SIZE))
 		return FALSE;
@@ -2202,14 +2202,14 @@ static boolean ce_sound_blocks_loaded(
 		ce_loaded_pointer(range_address, range_count * CE_SOUND_PITCH_RANGE_SIZE) : NULL;
 	if (!ranges)
 	{
-		ce_contained("a sound's %lu pitch ranges at %08lx are outside its tag cache", range_count, range_address);
+		ce_contained("a sound's %u pitch ranges at %08x are outside its tag cache", range_count, range_address);
 		return FALSE;
 	}
 	for (range = 0; range < range_count; range++)
 	{
 		byte const *field = ranges + range * CE_SOUND_PITCH_RANGE_SIZE + CE_PITCH_RANGE_PERMUTATIONS_OFFSET;
-		unsigned long count = ce_read_long(field);
-		unsigned long address = ce_read_long(field + 4);
+		uint32_t count = ce_read_long(field);
+		uint32_t address = ce_read_long(field + 4);
 		byte *permutations;
 
 		if (!count)
@@ -2218,7 +2218,7 @@ static boolean ce_sound_blocks_loaded(
 			ce_loaded_pointer(address, count * CE_SOUND_PERMUTATION_SIZE) : NULL;
 		if (!permutations)
 		{
-			ce_contained("a sound's %lu permutations at %08lx are outside its tag cache", count, address);
+			ce_contained("a sound's %u permutations at %08x are outside its tag cache", count, address);
 			return FALSE;
 		}
 		if (!ce_tags_writable(permutations, count * CE_SOUND_PERMUTATION_SIZE))
@@ -2235,18 +2235,18 @@ magnum's ready sound, which this engine played as noise). TRUE if it was */
 static boolean ce_sound_compression_repair(
 	byte *sound)
 {
-	unsigned long pitch_range_count;
+	uint32_t pitch_range_count;
 	byte *ranges = ce_sound_block(sound + CE_SOUND_PITCH_RANGES_OFFSET, CE_SOUND_PITCH_RANGE_SIZE, &pitch_range_count);
 	short compression = NONE;
-	unsigned long pitch_range;
+	uint32_t pitch_range;
 
 	for (pitch_range = 0; pitch_range < pitch_range_count; pitch_range++)
 	{
 		byte *range = ranges + pitch_range * CE_SOUND_PITCH_RANGE_SIZE;
-		unsigned long permutation_count;
+		uint32_t permutation_count;
 		byte *permutations = ce_sound_block(range + CE_PITCH_RANGE_PERMUTATIONS_OFFSET, CE_SOUND_PERMUTATION_SIZE,
 			&permutation_count);
-		unsigned long permutation;
+		uint32_t permutation;
 
 		for (permutation = 0; permutation < permutation_count; permutation++)
 		{
@@ -2270,10 +2270,10 @@ its pitch range and index there, and where its samples are from the start
 of its sound's */
 struct ce_decoded_permutation
 {
-	unsigned long range;
-	unsigned long index;
-	unsigned long offset;
-	unsigned long size;
+	uint32_t range;
+	uint32_t index;
+	uint32_t offset;
+	uint32_t size;
 };
 
 /* where a sound's decoded samples are written: the decoded sounds' file, at
@@ -2282,7 +2282,7 @@ no file, they are only counted */
 struct ce_sound_writer
 {
 	HANDLE file;
-	unsigned long position;
+	uint32_t position;
 };
 
 /* what a sound is decoded from, kept so that it can be decoded again
@@ -2299,19 +2299,19 @@ struct ce_sound_job
 	boolean is_looped;
 	short encoding;
 	int played_rate;
-	unsigned long range_count;
+	uint32_t range_count;
 	byte *ranges;
 	byte **permutations;
-	unsigned long *permutation_counts;
+	uint32_t *permutation_counts;
 };
 
 /* what decoding a map's sounds did, for its log lines */
 struct ce_sound_decode_counts
 {
-	long resampled;
-	long resampled_joined;
-	long resampled_looped;
-	long streamed;
+	int32_t resampled;
+	int32_t resampled_joined;
+	int32_t resampled_looped;
+	int32_t streamed;
 	boolean resampled_told;
 };
 
@@ -2326,9 +2326,9 @@ enum
 static boolean ce_sound_write(
 	struct ce_sound_writer *writer,
 	void const *data,
-	unsigned long bytes)
+	uint32_t bytes)
 {
-	unsigned long bytes_written = 0;
+	uint32_t bytes_written = 0;
 
 	if (!writer->file)
 	{
@@ -2418,10 +2418,10 @@ struct ce_permutation_edges
 
 /* the sound tags (their tag indices) that looping sounds loop: malloc'd, or
 NULL */
-static unsigned long *ce_looped_sounds(void *tag_instances, long tag_count, long *count)
+static uint32_t *ce_looped_sounds(void *tag_instances, int32_t tag_count, int32_t *count)
 {
-	unsigned long *looped = NULL;
-	long capacity = 0, index;
+	uint32_t *looped = NULL;
+	int32_t capacity = 0, index;
 
 	*count = 0;
 	for (index = 0; index < tag_count; index++)
@@ -2429,7 +2429,7 @@ static unsigned long *ce_looped_sounds(void *tag_instances, long tag_count, long
 		struct ce_tag_instance *instance = (struct ce_tag_instance *)((byte *)tag_instances +
 			index * CE_TAG_INSTANCE_SIZE);
 		byte *looping, *tracks;
-		unsigned long track_count, track;
+		uint32_t track_count, track;
 
 		if (instance->group_tag != 'lsnd')
 			continue;
@@ -2439,7 +2439,7 @@ static unsigned long *ce_looped_sounds(void *tag_instances, long tag_count, long
 		tracks = ce_sound_block(looping + CE_LOOPING_SOUND_TRACKS_OFFSET, CE_LOOPING_SOUND_TRACK_SIZE, &track_count);
 		for (track = 0; tracks && track < track_count; track++)
 		{
-			static unsigned long const offsets[2] = { CE_LOOPING_SOUND_TRACK_LOOP_OFFSET,
+			static uint32_t const offsets[2] = { CE_LOOPING_SOUND_TRACK_LOOP_OFFSET,
 				CE_LOOPING_SOUND_TRACK_ALTERNATE_LOOP_OFFSET };
 			int reference;
 
@@ -2451,8 +2451,8 @@ static unsigned long *ce_looped_sounds(void *tag_instances, long tag_count, long
 					continue;
 				if (*count == capacity)
 				{
-					long larger = capacity ? capacity * 2 : 16;
-					unsigned long *grown = realloc(looped, (size_t)larger * sizeof(*looped));
+					int32_t larger = capacity ? capacity * 2 : 16;
+					uint32_t *grown = realloc(looped, (size_t)larger * sizeof(*looped));
 
 					if (!grown)
 						return looped;
@@ -2471,8 +2471,8 @@ permutation decoded, a frame at a time), into `edge` */
 static void ce_permutation_edge_read(byte *at, HANDLE sounds_map, HANDLE map_file, boolean from_sounds_map,
 	boolean whole, struct ce_permutation_edges *edge)
 {
-	long size = *(long *)(at + CE_PERMUTATION_SAMPLES_OFFSET);
-	unsigned long offset = *(unsigned long *)(at + CE_PERMUTATION_SAMPLES_OFFSET + 8);
+	int32_t size = *(int32_t *)(at + CE_PERMUTATION_SAMPLES_OFFSET);
+	uint32_t offset = *(uint32_t *)(at + CE_PERMUTATION_SAMPLES_OFFSET + 8);
 	HANDLE source = from_sounds_map || ce_samples_external(at) ? sounds_map : map_file;
 	unsigned char *data;
 	int frames = -1;
@@ -2484,7 +2484,7 @@ static void ce_permutation_edge_read(byte *at, HANDLE sounds_map, HANDLE map_fil
 	if (size <= 0 || !source || *(short *)(at + CE_PERMUTATION_COMPRESSION_OFFSET) != CE_SOUND_COMPRESSION_OGG)
 		return;
 	data = malloc((size_t)size);
-	if (data && ce_read(source, offset, data, (unsigned long)size))
+	if (data && ce_read(source, offset, data, (uint32_t)size))
 	{
 		frames = ce_vorbis_edges(data, size, CE_RESAMPLE_CONTEXT, whole, &edge->channels, &edge->rate, edge->head,
 			&edge->head_frames, edge->tail, &edge->tail_frames);
@@ -2503,9 +2503,9 @@ static void ce_permutation_edge_read(byte *at, HANDLE sounds_map, HANDLE map_fil
 /* the order a pitch range's permutations are decoded in: each after the
 one played before it, so its tail is kept for the next (the rest, a ring,
 as they come) */
-static void ce_permutation_order(byte *permutations, unsigned long permutation_count, unsigned long *order)
+static void ce_permutation_order(byte *permutations, uint32_t permutation_count, uint32_t *order)
 {
-	unsigned long count = 0, permutation;
+	uint32_t count = 0, permutation;
 	/* (the game's allocator: no calloc, and free takes no NULL) */
 	byte *placed = malloc(permutation_count ? permutation_count : 1);
 
@@ -2519,9 +2519,9 @@ static void ce_permutation_order(byte *permutations, unsigned long permutation_c
 	}
 	for (permutation = 0; permutation < permutation_count; permutation++)
 	{
-		unsigned long other;
+		uint32_t other;
 		boolean has_before = FALSE;
-		long next;
+		int32_t next;
 
 		for (other = 0; other < permutation_count && !has_before; other++)
 		{
@@ -2532,11 +2532,11 @@ static void ce_permutation_order(byte *permutations, unsigned long permutation_c
 		if (has_before || placed[permutation])
 			continue;
 		/* (a chain's first: it and the ones after it) */
-		for (next = (long)permutation; next >= 0 && (unsigned long)next < permutation_count && !placed[next];
+		for (next = (int32_t)permutation; next >= 0 && (uint32_t)next < permutation_count && !placed[next];
 			next = *(short *)(permutations + next * CE_SOUND_PERMUTATION_SIZE + CE_PERMUTATION_NEXT_OFFSET))
 		{
 			placed[next] = 1;
-			order[count++] = (unsigned long)next;
+			order[count++] = (uint32_t)next;
 		}
 	}
 	for (permutation = 0; permutation < permutation_count; permutation++)
@@ -2551,38 +2551,38 @@ static void ce_permutation_order(byte *permutations, unsigned long permutation_c
 range (NONE for none): the one whose next permutation it is, and its
 next. A looped sound of one permutation (split or not) plays it over and
 over: its first piece's is its last, and its last's its first */
-static void ce_permutation_neighbors(byte *range, byte *permutations, unsigned long permutation_count,
-	unsigned long permutation, boolean looped, long *before, long *after)
+static void ce_permutation_neighbors(byte *range, byte *permutations, uint32_t permutation_count,
+	uint32_t permutation, boolean looped, int32_t *before, int32_t *after)
 {
-	unsigned long other;
+	uint32_t other;
 	short next = *(short *)(permutations + permutation * CE_SOUND_PERMUTATION_SIZE + CE_PERMUTATION_NEXT_OFFSET);
 
 	*before = NONE;
-	*after = next >= 0 && (unsigned long)next < permutation_count && (unsigned long)next != permutation ? next : NONE;
+	*after = next >= 0 && (uint32_t)next < permutation_count && (uint32_t)next != permutation ? next : NONE;
 	for (other = 0; other < permutation_count && *before == NONE; other++)
 	{
 		if (other != permutation &&
 			*(short *)(permutations + other * CE_SOUND_PERMUTATION_SIZE + CE_PERMUTATION_NEXT_OFFSET) == (short)permutation)
 		{
-			*before = (long)other;
+			*before = (int32_t)other;
 		}
 	}
 	if (looped && *(short *)(range + CE_PITCH_RANGE_ACTUAL_PERMUTATION_COUNT_OFFSET) == 1)
 	{
-		long first = 0, last = 0, steps;
+		int32_t first = 0, last = 0, steps;
 
 		/* (the chain from the permutation picked, 0, to its end) */
-		for (steps = 0; steps < (long)permutation_count; steps++)
+		for (steps = 0; steps < (int32_t)permutation_count; steps++)
 		{
 			short following = *(short *)(permutations + last * CE_SOUND_PERMUTATION_SIZE + CE_PERMUTATION_NEXT_OFFSET);
 
-			if (following < 0 || (unsigned long)following >= permutation_count || following == last)
+			if (following < 0 || (uint32_t)following >= permutation_count || following == last)
 				break;
 			last = following;
 		}
-		if ((long)permutation == first && *before == NONE)
+		if ((int32_t)permutation == first && *before == NONE)
 			*before = last;
-		if ((long)permutation == last && *after == NONE)
+		if ((int32_t)permutation == last && *after == NONE)
 			*after = first;
 	}
 }
@@ -2593,8 +2593,8 @@ head of the one after it (read now if they were not decoded yet), at its
 rate and channels; or, where it is played from or into silence (a sound
 that is not looped, at its start or end), silence. *joined if it has
 either neighbor */
-static void ce_permutation_context(byte *range, byte *permutations, unsigned long permutation_count,
-	unsigned long permutation, boolean is_looped, int channels, int rate, struct ce_permutation_edges *edges,
+static void ce_permutation_context(byte *range, byte *permutations, uint32_t permutation_count,
+	uint32_t permutation, boolean is_looped, int channels, int rate, struct ce_permutation_edges *edges,
 	HANDLE sounds_map, HANDLE map_file, boolean from_sounds_map, short const **before_samples, int *before_frames,
 	short const **after_samples, int *after_frames, boolean *joined)
 {
@@ -2606,7 +2606,7 @@ static void ce_permutation_context(byte *range, byte *permutations, unsigned lon
 	if (!edges)
 		return;
 	{
-		long before, after;
+		int32_t before, after;
 
 		ce_permutation_neighbors(range, permutations, permutation_count, permutation, is_looped, &before, &after);
 		/* (one not decoded yet: the one after's head read alone; the one
@@ -2681,7 +2681,7 @@ room left in the file, written. Its edges, as decoded, kept in edge (if
 given). The bytes written, or 0 if it could not be (what was written is
 then written over); *resampled if it was brought to another rate. Only
 a permutation of `channels` at played_rate, or at half or twice it, is */
-static unsigned long ce_sound_stream(struct ce_sound_writer *writer, unsigned long room, void *stream,
+static uint32_t ce_sound_stream(struct ce_sound_writer *writer, uint32_t room, void *stream,
 	int channels, int rate, int played_rate, short const *before, int before_frames, short const *after,
 	int after_frames, struct ce_permutation_edges *edge, boolean *resampled, boolean *full)
 {
@@ -2689,7 +2689,7 @@ static unsigned long ce_sound_stream(struct ce_sound_writer *writer, unsigned lo
 	int frames[2];
 	short head[CE_RESAMPLE_CONTEXT * 2], tail[CE_RESAMPLE_CONTEXT * 2], last[CE_RESAMPLE_CONTEXT * 2];
 	int head_frames = 0, tail_frames = 0, last_frames = 0;
-	unsigned long written = 0;
+	uint32_t written = 0;
 	boolean ok = TRUE, first = TRUE;
 	int current = 0;
 
@@ -2717,7 +2717,7 @@ static unsigned long ce_sound_stream(struct ce_sound_writer *writer, unsigned lo
 		int other = !current;
 		int count = frames[current];
 		int out_frames = count;
-		unsigned long bytes;
+		uint32_t bytes;
 		short const *piece_before = first ? before : last;
 		int piece_before_frames = first ? before_frames : last_frames;
 
@@ -2759,7 +2759,7 @@ static unsigned long ce_sound_stream(struct ce_sound_writer *writer, unsigned lo
 			{
 				short *piece = pieces[current];
 
-				bytes = (unsigned long)out_frames * (unsigned long)channels * sizeof(short);
+				bytes = (uint32_t)out_frames * (uint32_t)channels * sizeof(short);
 				if (bytes > room - written)
 					*full = TRUE;
 				if (bytes > room - written || written + bytes > CE_SOUND_STREAM_MOST ||
@@ -2776,7 +2776,7 @@ static unsigned long ce_sound_stream(struct ce_sound_writer *writer, unsigned lo
 				continue;
 			}
 		}
-		bytes = (unsigned long)out_frames * (unsigned long)channels * sizeof(short);
+		bytes = (uint32_t)out_frames * (uint32_t)channels * sizeof(short);
 		if (bytes > room - written)
 			*full = TRUE;
 		if (bytes > room - written || written + bytes > CE_SOUND_STREAM_MOST ||
@@ -2822,21 +2822,21 @@ are given a block of their own, after the tags (ce_resources_allocate_tags:
 no more than the map's checks left spare), with room for no more than the
 game's 256 of them; a range there is no room for is left as it was. How
 many permutations were split */
-static long ce_sound_split(byte *sound, byte *pitch_ranges, unsigned long pitch_range_count, char const *name)
+static int32_t ce_sound_split(byte *sound, byte *pitch_ranges, uint32_t pitch_range_count, char const *name)
 {
-	long split = 0;
-	unsigned long pitch_range;
-	boolean linked = (*(unsigned long *)sound & CE_SOUND_LINKED_PERMUTATIONS_FLAG) != 0;
+	int32_t split = 0;
+	uint32_t pitch_range;
+	boolean linked = (*(uint32_t *)sound & CE_SOUND_LINKED_PERMUTATIONS_FLAG) != 0;
 
 	if (!ce_tags_writable(sound, 4))
 		return 0;
 	for (pitch_range = 0; pitch_range < pitch_range_count; pitch_range++)
 	{
 		byte *range = pitch_ranges + pitch_range * CE_SOUND_PITCH_RANGE_SIZE;
-		unsigned long count, permutation, extra = 0, chunk = CE_SOUND_CHUNK_SIZE;
+		uint32_t count, permutation, extra = 0, chunk = CE_SOUND_CHUNK_SIZE;
 		byte *permutations = ce_sound_block(range + CE_PITCH_RANGE_PERMUTATIONS_OFFSET, CE_SOUND_PERMUTATION_SIZE,
 			&count);
-		unsigned long address, next_new;
+		uint32_t address, next_new;
 		byte *block;
 
 		if (!permutations || !count || !ce_tags_writable(range + CE_PITCH_RANGE_PERMUTATIONS_OFFSET, 8))
@@ -2847,11 +2847,11 @@ static long ce_sound_split(byte *sound, byte *pitch_ranges, unsigned long pitch_
 			extra = 0;
 			for (permutation = 0; permutation < count; permutation++)
 			{
-				long size = *(long *)(permutations + permutation * CE_SOUND_PERMUTATION_SIZE +
+				int32_t size = *(int32_t *)(permutations + permutation * CE_SOUND_PERMUTATION_SIZE +
 					CE_PERMUTATION_SAMPLES_OFFSET);
 
 				if (size > CE_SOUND_SPLIT_SIZE)
-					extra += ((unsigned long)size + chunk - 1) / chunk - 1;
+					extra += ((uint32_t)size + chunk - 1) / chunk - 1;
 			}
 			if (!extra || count + extra <= CE_SOUND_MAXIMUM_PERMUTATIONS || chunk >= CE_SOUND_CHUNK_MOST)
 				break;
@@ -2861,7 +2861,7 @@ static long ce_sound_split(byte *sound, byte *pitch_ranges, unsigned long pitch_
 			continue;
 		if (count + extra > CE_SOUND_MAXIMUM_PERMUTATIONS)
 		{
-			error(_error_silent, "Custom Edition maps: %s: a pitch range's samples would take %lu permutations, "
+			error(_error_silent, "Custom Edition maps: %s: a pitch range's samples would take %u permutations, "
 				"more than the game's %d; left as it was", name, count + extra, CE_SOUND_MAXIMUM_PERMUTATIONS);
 			continue;
 		}
@@ -2869,7 +2869,7 @@ static long ce_sound_split(byte *sound, byte *pitch_ranges, unsigned long pitch_
 		block = address ? ce_loaded_pointer(address, (count + extra) * CE_SOUND_PERMUTATION_SIZE) : NULL;
 		if (!block)
 		{
-			error(_error_silent, "Custom Edition maps: %s: no room in the tag cache for its long samples' %lu "
+			error(_error_silent, "Custom Edition maps: %s: no room in the tag cache for its long samples' %u "
 				"permutations; left as it was", name, extra);
 			continue;
 		}
@@ -2885,25 +2885,25 @@ static long ce_sound_split(byte *sound, byte *pitch_ranges, unsigned long pitch_
 		for (permutation = 0; permutation < count; permutation++)
 		{
 			byte *at = block + permutation * CE_SOUND_PERMUTATION_SIZE;
-			unsigned long size = (unsigned long)*(long *)(at + CE_PERMUTATION_SAMPLES_OFFSET);
-			unsigned long offset = *(unsigned long *)(at + CE_PERMUTATION_SAMPLES_OFFSET + 8);
+			uint32_t size = (uint32_t)*(int32_t *)(at + CE_PERMUTATION_SAMPLES_OFFSET);
+			uint32_t offset = *(uint32_t *)(at + CE_PERMUTATION_SAMPLES_OFFSET + 8);
 			short following = *(short *)(at + CE_PERMUTATION_NEXT_OFFSET);
-			unsigned long done;
+			uint32_t done;
 			byte *previous = at;
 
-			if ((long)size <= CE_SOUND_SPLIT_SIZE)
+			if ((int32_t)size <= CE_SOUND_SPLIT_SIZE)
 				continue;
 			/* (what follows it, if its chain ends: one that comes back round,
 			to it or in a ring of its own, would play for ever once the
 			chunks join it) */
 			{
-				long step, at_index = following;
+				int32_t step, at_index = following;
 
 				/* (through the chunks of one split before it too, which end
 				where its chain did) */
-				for (step = 0; at_index != NONE && step <= (long)next_new; step++)
+				for (step = 0; at_index != NONE && step <= (int32_t)next_new; step++)
 				{
-					if (at_index < 0 || (unsigned long)at_index >= next_new || (unsigned long)at_index == permutation)
+					if (at_index < 0 || (uint32_t)at_index >= next_new || (uint32_t)at_index == permutation)
 						break;
 					at_index = *(short *)(block + at_index * CE_SOUND_PERMUTATION_SIZE + CE_PERMUTATION_NEXT_OFFSET);
 				}
@@ -2914,17 +2914,17 @@ static long ce_sound_split(byte *sound, byte *pitch_ranges, unsigned long pitch_
 					following = NONE;
 				}
 			}
-			*(long *)(at + CE_PERMUTATION_SAMPLES_OFFSET) = (long)chunk;
-			*(unsigned long *)(at + CE_PERMUTATION_BUFFER_SIZE_OFFSET) = chunk;
+			*(int32_t *)(at + CE_PERMUTATION_SAMPLES_OFFSET) = (int32_t)chunk;
+			*(uint32_t *)(at + CE_PERMUTATION_BUFFER_SIZE_OFFSET) = chunk;
 			for (done = chunk; done < size; done += chunk)
 			{
 				byte *piece = block + next_new * CE_SOUND_PERMUTATION_SIZE;
-				unsigned long piece_size = size - done < chunk ? size - done : chunk;
+				uint32_t piece_size = size - done < chunk ? size - done : chunk;
 
 				memcpy(piece, at, CE_SOUND_PERMUTATION_SIZE);
-				*(long *)(piece + CE_PERMUTATION_SAMPLES_OFFSET) = (long)piece_size;
-				*(unsigned long *)(piece + CE_PERMUTATION_SAMPLES_OFFSET + 8) = offset + done;
-				*(unsigned long *)(piece + CE_PERMUTATION_BUFFER_SIZE_OFFSET) = piece_size;
+				*(int32_t *)(piece + CE_PERMUTATION_SAMPLES_OFFSET) = (int32_t)piece_size;
+				*(uint32_t *)(piece + CE_PERMUTATION_SAMPLES_OFFSET + 8) = offset + done;
+				*(uint32_t *)(piece + CE_PERMUTATION_BUFFER_SIZE_OFFSET) = piece_size;
 				/* (its mouth and subtitle data the first chunk's) */
 				memset(piece + CE_PERMUTATION_MOUTH_DATA_OFFSET, 0, 20);
 				memset(piece + CE_PERMUTATION_SUBTITLE_DATA_OFFSET, 0, 20);
@@ -2933,13 +2933,13 @@ static long ce_sound_split(byte *sound, byte *pitch_ranges, unsigned long pitch_
 				next_new++;
 			}
 			*(short *)(previous + CE_PERMUTATION_NEXT_OFFSET) = following;
-			error(_error_silent, "Custom Edition maps: %s: %lu bytes of samples played as %lu permutations of %lu "
+			error(_error_silent, "Custom Edition maps: %s: %u bytes of samples played as %u permutations of %u "
 				"bytes", name, size, (size + chunk - 1) / chunk, chunk);
 			split++;
 		}
-		*(unsigned long *)(range + CE_PITCH_RANGE_PERMUTATIONS_OFFSET) = count + extra;
-		*(unsigned long *)(range + CE_PITCH_RANGE_PERMUTATIONS_OFFSET + 4) = address;
-		*(unsigned long *)sound |= CE_SOUND_LINKED_PERMUTATIONS_FLAG | CE_SOUND_SPLIT_BY_LOADER_FLAG;
+		*(uint32_t *)(range + CE_PITCH_RANGE_PERMUTATIONS_OFFSET) = count + extra;
+		*(uint32_t *)(range + CE_PITCH_RANGE_PERMUTATIONS_OFFSET + 4) = address;
+		*(uint32_t *)sound |= CE_SOUND_LINKED_PERMUTATIONS_FLAG | CE_SOUND_SPLIT_BY_LOADER_FLAG;
 		linked = TRUE;
 	}
 	return split;
@@ -2956,33 +2956,33 @@ played (ce_permutation_edges) */
 static int ce_sound_job_decode(
 	struct ce_sound_job const *job,
 	struct ce_sound_writer *writer,
-	unsigned long room,
+	uint32_t room,
 	struct ce_decoded_permutation **decoded,
-	unsigned long *decoded_count,
-	unsigned long *decoded_capacity,
+	uint32_t *decoded_count,
+	uint32_t *decoded_capacity,
 	struct ce_sound_decode_counts *counts)
 {
 	HANDLE map_file = cache_files_ce_map_file();
 	HANDLE sounds_map = job->sounds_map;
-	unsigned long start = writer->position, pitch_range;
+	uint32_t start = writer->position, pitch_range;
 	struct ce_permutation_edges *edges = NULL;
-	unsigned long *order = NULL;
+	uint32_t *order = NULL;
 	int result = _ce_sound_decoded;
 
 	*decoded_count = 0;
 	for (pitch_range = 0; result == _ce_sound_decoded && pitch_range < job->range_count; pitch_range++)
 	{
 		byte *range = job->ranges + pitch_range * CE_SOUND_PITCH_RANGE_SIZE;
-		unsigned long permutation_count = job->permutation_counts[pitch_range];
+		uint32_t permutation_count = job->permutation_counts[pitch_range];
 		byte *permutations = job->permutations[pitch_range];
-		unsigned long permutation, step;
+		uint32_t permutation, step;
 
 		/* (an Ogg Vorbis sound's permutations each after the one played
 		before it, and their edges kept: ce_permutation_edges) */
 		if (job->ogg && permutation_count)
 		{
 			struct ce_permutation_edges *grown_edges = realloc(edges, permutation_count * sizeof(*edges));
-			unsigned long *grown_order = realloc(order, permutation_count * sizeof(*order));
+			uint32_t *grown_order = realloc(order, permutation_count * sizeof(*order));
 
 			/* (none, if there is no room for them) */
 			if (!grown_edges && edges)
@@ -2999,20 +2999,20 @@ static int ce_sound_job_decode(
 		for (step = 0; result == _ce_sound_decoded && step < permutation_count; step++)
 		{
 			byte *at;
-			long size;
-			unsigned long offset, used = writer->position - start;
+			int32_t size;
+			uint32_t offset, used = writer->position - start;
 			HANDLE source;
 			unsigned char *data;
 			short *samples = NULL;
 			int channels = 0, rate = 0, frames;
-			unsigned long bytes;
+			uint32_t bytes;
 			/* (a looped sound's: its pieces play round in a ring) */
 			boolean is_looped = edges && job->is_looped;
 
 			permutation = job->ogg && order ? order[step] : step;
 			at = permutations + permutation * CE_SOUND_PERMUTATION_SIZE;
-			size = *(long *)(at + CE_PERMUTATION_SAMPLES_OFFSET);
-			offset = *(unsigned long *)(at + CE_PERMUTATION_SAMPLES_OFFSET + 8);
+			size = *(int32_t *)(at + CE_PERMUTATION_SAMPLES_OFFSET);
+			offset = *(uint32_t *)(at + CE_PERMUTATION_SAMPLES_OFFSET + 8);
 			source = job->indexed || ce_samples_external(at) ? sounds_map : map_file;
 			if (size <= 0)
 				continue;
@@ -3032,7 +3032,7 @@ static int ce_sound_job_decode(
 			}
 			if (*decoded_count == *decoded_capacity)
 			{
-				unsigned long capacity = *decoded_capacity ? *decoded_capacity * 2 : 64;
+				uint32_t capacity = *decoded_capacity ? *decoded_capacity * 2 : 64;
 				struct ce_decoded_permutation *grown = realloc(*decoded, capacity * sizeof(**decoded));
 
 				if (!grown)
@@ -3047,7 +3047,7 @@ static int ce_sound_job_decode(
 			if (!job->ogg)
 			{
 				/* (a sound with samples in both files: copied as they are) */
-				bytes = (unsigned long)size;
+				bytes = (uint32_t)size;
 				if (bytes > room - used)
 				{
 					if (data)
@@ -3076,7 +3076,7 @@ static int ce_sound_job_decode(
 			/* (a long one decoded and written a piece at a time, not held
 			whole: ce_sound_stream; split once the sound is, if the cache
 			could not hold it, ce_sound_split) */
-			if (data && size > CE_SOUND_STREAM_OGG_BYTES && ce_read(source, offset, data, (unsigned long)size))
+			if (data && size > CE_SOUND_STREAM_OGG_BYTES && ce_read(source, offset, data, (uint32_t)size))
 			{
 				void *stream = ce_vorbis_stream_open(data, (int)size, &channels, &rate);
 
@@ -3129,7 +3129,7 @@ static int ce_sound_job_decode(
 				ce_vorbis_stream_close(stream);
 			}
 #endif
-			frames = data && ce_read(source, offset, data, (unsigned long)size) ?
+			frames = data && ce_read(source, offset, data, (uint32_t)size) ?
 				ce_vorbis_decode(data, size, &channels, &rate, &samples) : -1;
 			if (data)
 				free(data);
@@ -3197,7 +3197,7 @@ static int ce_sound_job_decode(
 				result = _ce_sound_failed;
 				break;
 			}
-			bytes = (unsigned long)frames * (unsigned long)channels * sizeof(short);
+			bytes = (uint32_t)frames * (uint32_t)channels * sizeof(short);
 			if (bytes > room - used)
 			{
 				ce_vorbis_free(samples);
@@ -3231,7 +3231,7 @@ static boolean ce_sound_job_blocks(
 	struct ce_sound_job *job,
 	byte *pitch_ranges)
 {
-	unsigned long pitch_range;
+	uint32_t pitch_range;
 
 	job->ranges = NULL;
 	job->permutations = NULL;
@@ -3254,7 +3254,7 @@ static boolean ce_sound_job_blocks(
 #endif
 	for (pitch_range = 0; pitch_range < job->range_count; pitch_range++)
 	{
-		unsigned long count;
+		uint32_t count;
 		byte *permutations = ce_sound_block(pitch_ranges + pitch_range * CE_SOUND_PITCH_RANGE_SIZE +
 			CE_PITCH_RANGE_PERMUTATIONS_OFFSET, CE_SOUND_PERMUTATION_SIZE, &count);
 
@@ -3277,7 +3277,7 @@ static void ce_sound_job_free(
 {
 	/* (the game's free takes no NULL) */
 #ifndef HALO_CONSOLE
-	unsigned long pitch_range;
+	uint32_t pitch_range;
 
 	for (pitch_range = 0; job->permutations && pitch_range < job->range_count; pitch_range++)
 	{
@@ -3301,12 +3301,12 @@ static void ce_sound_job_free(
 for one that did not fit at the map's load (its tags' offsets are signed) */
 #define CE_DECODED_SOUNDS_PLACED_MOST 0x7fff0000UL
 
-boolean sound_definition_playing(long definition_index);
+boolean sound_definition_playing(int32_t definition_index);
 
 static void ce_sound_entries_free(
 	void)
 {
-	long entry;
+	int32_t entry;
 
 	for (entry = 0; entry < ce_sound_entry_count; entry++)
 		ce_sound_job_free(&ce_sound_jobs[entry]);
@@ -3327,21 +3327,21 @@ static void ce_sound_entries_free(
 }
 
 /* a decoded sound kept: its entry, or NONE (no room to keep it) */
-static long ce_sound_entry_add(
+static int32_t ce_sound_entry_add(
 	struct ce_sound_job const *job,
-	unsigned long placed,
-	unsigned long length,
+	uint32_t placed,
+	uint32_t length,
 	boolean resident,
-	unsigned long base)
+	uint32_t base)
 {
-	long entry;
+	int32_t entry;
 
 	if (ce_sound_entry_count == ce_sound_entry_capacity)
 	{
-		long capacity = ce_sound_entry_capacity ? ce_sound_entry_capacity * 2 : 256;
+		int32_t capacity = ce_sound_entry_capacity ? ce_sound_entry_capacity * 2 : 256;
 		struct ce_sound_job *jobs = realloc(ce_sound_jobs, (size_t)capacity * sizeof(*jobs));
 		struct ce_sound_pool_entry *pool;
-		unsigned long *bases;
+		uint32_t *bases;
 
 		if (!jobs)
 			return NONE;
@@ -3371,25 +3371,25 @@ static long ce_sound_entry_add(
 /* whether a decoded sound may not be moved out of the file now: playing
 (one with a read of it in flight never is: ce_sound_pool_place) */
 static int ce_sound_entry_busy(
-	long entry,
+	int32_t entry,
 	void *context)
 {
 	(void)context;
-	return sound_definition_playing((long)ce_sound_jobs[entry].instance->tag_index);
+	return sound_definition_playing((int32_t)ce_sound_jobs[entry].instance->tag_index);
 }
 
 /* a decoded sound not in the file decoded into it again, where room is made
 for it (ce_sound_pool_place: the sounds read longest ago that are not
 busy moved out) */
 static boolean ce_sound_entry_load(
-	long entry)
+	int32_t entry)
 {
 	struct ce_sound_job const *job = &ce_sound_jobs[entry];
 	struct ce_sound_decode_counts counts;
 	struct ce_decoded_permutation *decoded = NULL;
-	unsigned long decoded_count = 0, decoded_capacity = 0;
+	uint32_t decoded_count = 0, decoded_capacity = 0;
 	struct ce_sound_writer writer;
-	long base, evicted = 0;
+	int32_t base, evicted = 0;
 	int result;
 
 	if (!ce_decoded_sounds_file)
@@ -3401,9 +3401,9 @@ static boolean ce_sound_entry_load(
 	{
 		if (!ce_sound_no_room_told)
 		{
-			error(_error_silent, "Custom Edition maps: %s: no room in the decoded sounds' file (%lu MB) while the "
+			error(_error_silent, "Custom Edition maps: %s: no room in the decoded sounds' file (%u MB) while the "
 				"sounds in it play; it does not play now", ce_loaded_tag_name(job->instance),
-				(unsigned long)CE_MAXIMUM_DECODED_SOUNDS_SIZE >> 20);
+				(uint32_t)CE_MAXIMUM_DECODED_SOUNDS_SIZE >> 20);
 			ce_sound_no_room_told = TRUE;
 		}
 		return FALSE;
@@ -3411,14 +3411,14 @@ static boolean ce_sound_entry_load(
 	memset(&counts, 0, sizeof(counts));
 	counts.resampled_told = TRUE;
 	writer.file = ce_decoded_sounds_file;
-	writer.position = (unsigned long)base;
+	writer.position = (uint32_t)base;
 	ce_read_positioned = TRUE;
 	result = ce_sound_job_decode(job, &writer, ce_sound_pool[entry].length, &decoded, &decoded_count,
 		&decoded_capacity, &counts);
 	ce_read_positioned = FALSE;
 	if (decoded)
 		free(decoded);
-	if (result != _ce_sound_decoded || writer.position - (unsigned long)base != ce_sound_pool[entry].length)
+	if (result != _ce_sound_decoded || writer.position - (uint32_t)base != ce_sound_pool[entry].length)
 	{
 		/* (not tried again until the next map: said once) */
 		ce_sound_pool[entry].resident = FALSE;
@@ -3445,16 +3445,16 @@ read: outside its sound's samples, or past the end of the file. *read is
 given for the read's end to be told (ce_resources_sound_read_finished), or
 NONE: until then the sound stays in the file */
 boolean ce_resources_sound_read(
-	long tag_index,
-	long *offset,
-	long size,
-	long *read)
+	int32_t tag_index,
+	int32_t *offset,
+	int32_t size,
+	int32_t *read)
 {
 	*read = NONE;
 #ifndef HALO_CONSOLE
 	{
-		long index = tag_index & 0xffff, entry;
-		unsigned long at;
+		int32_t index = tag_index & 0xffff, entry;
+		uint32_t at;
 
 		if (tag_index == NONE || index >= ce_indexed_tag_count || !ce_indexed_tags ||
 			ce_indexed_tags[index] != CE_DECODED_SOUND)
@@ -3474,7 +3474,7 @@ boolean ce_resources_sound_read(
 		if (!ce_sound_pool[entry].resident && !ce_sound_entry_load(entry))
 			return FALSE;
 		ce_sound_pool[entry].last_used = system_milliseconds();
-		*offset = (long)(ce_sound_pool[entry].base + at);
+		*offset = (int32_t)(ce_sound_pool[entry].base + at);
 		ce_sound_pool_read_issued(&ce_sound_pool[entry]);
 		*read = (ce_sound_generation << 16) | entry;
 	}
@@ -3490,10 +3490,10 @@ boolean ce_resources_sound_read(
 done or failed: its sound may be moved out of the file again. A read of an
 earlier map's is let be */
 void ce_resources_sound_read_finished(
-	long read)
+	int32_t read)
 {
 #ifndef HALO_CONSOLE
-	long entry = read & 0xffff;
+	int32_t entry = read & 0xffff;
 
 	if (read == NONE || (read >> 16) != __atomic_load_n(&ce_sound_generation, __ATOMIC_SEQ_CST) ||
 		entry >= ce_sound_entry_count || !ce_sound_pool)
@@ -3527,31 +3527,31 @@ decoded when it is first read, moving out sounds played longest ago that are
 not playing (ce_resources_sound_read); on a console it does not play. */
 static void ce_sounds_decode(
 	void *tag_instances,
-	long tag_count)
+	int32_t tag_count)
 {
 	HANDLE custom_sounds_map = ce_resource_maps[_ce_resource_sounds].file;
 	char path[256];
 	HANDLE file = NULL;
-	unsigned long written = 0;
+	uint32_t written = 0;
 #ifndef HALO_CONSOLE
 	/* (where the next sound's tags read it: written, until one did not fit
 	at load) */
-	unsigned long placed = 0;
+	uint32_t placed = 0;
 	boolean load_full = FALSE;
-	long deferred = 0;
+	int32_t deferred = 0;
 #endif
-	long sounds = 0, in_map = 0, permutations_decoded = 0, repaired = 0, copied = 0;
-	long split_count = 0, flags_cleared = 0;
+	int32_t sounds = 0, in_map = 0, permutations_decoded = 0, repaired = 0, copied = 0;
+	int32_t split_count = 0, flags_cleared = 0;
 	boolean full_told = FALSE;
 	struct ce_sound_decode_counts counts;
 	int played_rate;
-	long index;
+	int32_t index;
 	/* (a sound's decoded permutations, changed once all of them are) */
 	struct ce_decoded_permutation *decoded = NULL;
-	unsigned long decoded_count = 0, decoded_capacity = 0;
+	uint32_t decoded_count = 0, decoded_capacity = 0;
 	/* (the looped sounds) */
-	long looped_count = 0;
-	unsigned long *looped = ce_looped_sounds(tag_instances, tag_count, &looped_count);
+	int32_t looped_count = 0;
+	uint32_t *looped = ce_looped_sounds(tag_instances, tag_count, &looped_count);
 
 	memset(&counts, 0, sizeof(counts));
 	if (ce_decoded_sounds_file)
@@ -3582,9 +3582,9 @@ static void ce_sounds_decode(
 		byte *sound = instance->group_tag == 'snd!' ?
 			ce_loaded_pointer(instance->base_address, CE_SOUND_HEADER_SIZE) : NULL;
 
-		if (sound && (*(unsigned long *)sound & CE_SOUND_SPLIT_BY_LOADER_FLAG) && ce_tags_writable(sound, 4))
+		if (sound && (*(uint32_t *)sound & CE_SOUND_SPLIT_BY_LOADER_FLAG) && ce_tags_writable(sound, 4))
 		{
-			*(unsigned long *)sound &= ~CE_SOUND_SPLIT_BY_LOADER_FLAG;
+			*(uint32_t *)sound &= ~CE_SOUND_SPLIT_BY_LOADER_FLAG;
 			flags_cleared++;
 		}
 	}
@@ -3596,12 +3596,12 @@ static void ce_sounds_decode(
 		struct ce_tag_instance *instance = (struct ce_tag_instance *)((byte *)tag_instances +
 			index * CE_TAG_INSTANCE_SIZE);
 		byte *sound, *pitch_ranges;
-		unsigned long pitch_range_count, pitch_range;
-		unsigned long decoded_index, length;
+		uint32_t pitch_range_count, pitch_range;
+		uint32_t decoded_index, length;
 		struct ce_sound_job job;
 		struct ce_sound_writer writer;
 		int result;
-		long looped_index;
+		int32_t looped_index;
 #ifndef HALO_CONSOLE
 		boolean resident = FALSE;
 #endif
@@ -3623,7 +3623,7 @@ static void ce_sounds_decode(
 		sound = ce_loaded_pointer(instance->base_address, CE_SOUND_HEADER_SIZE);
 		if (!sound)
 		{
-			ce_contained("sound %08lx is outside its tag cache", instance->base_address);
+			ce_contained("sound %08x is outside its tag cache", instance->base_address);
 			continue;
 		}
 		if (!ce_sound_blocks_loaded(sound))
@@ -3635,10 +3635,10 @@ static void ce_sounds_decode(
 		for (pitch_range = 0; !ce_indexed_tags[index] && pitch_range < pitch_range_count; pitch_range++)
 		{
 			byte *range = pitch_ranges + pitch_range * CE_SOUND_PITCH_RANGE_SIZE;
-			unsigned long permutation_count;
+			uint32_t permutation_count;
 			byte *permutations = ce_sound_block(range + CE_PITCH_RANGE_PERMUTATIONS_OFFSET, CE_SOUND_PERMUTATION_SIZE,
 				&permutation_count);
-			unsigned long permutation;
+			uint32_t permutation;
 
 			for (permutation = 0; permutation < permutation_count; permutation++)
 			{
@@ -3646,7 +3646,7 @@ static void ce_sounds_decode(
 
 				if (ce_samples_external(at))
 					from_sounds_map = TRUE;
-				else if (*(long *)(at + CE_PERMUTATION_SAMPLES_OFFSET) > 0)
+				else if (*(int32_t *)(at + CE_PERMUTATION_SAMPLES_OFFSET) > 0)
 					from_map = TRUE;
 			}
 		}
@@ -3744,8 +3744,8 @@ static void ce_sounds_decode(
 		{
 			if (!ce_sound_full_told)
 			{
-				error(_error_silent, "Custom Edition maps: the decoded sounds' file is full (%lu MB) at %s: it and "
-					"the sounds after it are decoded when they play", (unsigned long)CE_MAXIMUM_DECODED_SOUNDS_SIZE >> 20,
+				error(_error_silent, "Custom Edition maps: the decoded sounds' file is full (%u MB) at %s: it and "
+					"the sounds after it are decoded when they play", (uint32_t)CE_MAXIMUM_DECODED_SOUNDS_SIZE >> 20,
 					ce_loaded_tag_name(instance));
 				ce_sound_full_told = TRUE;
 				full_told = TRUE;
@@ -3763,8 +3763,8 @@ static void ce_sounds_decode(
 			{
 				if (!full_told)
 				{
-					error(_error_silent, "Custom Edition maps: the decoded sounds' file is full (%lu MB): %s and the "
-						"sounds after it that do not fit do not play", (unsigned long)CE_MAXIMUM_DECODED_SOUNDS_SIZE >> 20,
+					error(_error_silent, "Custom Edition maps: the decoded sounds' file is full (%u MB): %s and the "
+						"sounds after it that do not fit do not play", (uint32_t)CE_MAXIMUM_DECODED_SOUNDS_SIZE >> 20,
 						ce_loaded_tag_name(instance));
 					full_told = TRUE;
 				}
@@ -3773,7 +3773,7 @@ static void ce_sounds_decode(
 			}
 			ce_sound_job_free(&job);
 #ifdef HALO_CONSOLE
-			if (SetFilePointer(file, (long)written, NULL, FILE_BEGIN) == INVALID_SET_FILE_POINTER)
+			if (SetFilePointer(file, (int32_t)written, NULL, FILE_BEGIN) == INVALID_SET_FILE_POINTER)
 			{
 				error(_error_silent, "Custom Edition maps: cannot seek %s; no more Ogg Vorbis sounds decoded",
 					path);
@@ -3788,7 +3788,7 @@ static void ce_sounds_decode(
 		console is; its tags would read past the file's end) */
 		if (ce_sound_entry_by_tag)
 		{
-			long entry = ce_sound_entry_add(&job, placed, length, resident, written);
+			int32_t entry = ce_sound_entry_add(&job, placed, length, resident, written);
 
 			if (entry == NONE)
 			{
@@ -3805,21 +3805,21 @@ static void ce_sounds_decode(
 		for (decoded_index = 0; decoded_index < decoded_count; decoded_index++)
 		{
 			struct ce_decoded_permutation const *done = &decoded[decoded_index];
-			unsigned long count;
+			uint32_t count;
 			byte *permutations = ce_sound_block(pitch_ranges + done->range * CE_SOUND_PITCH_RANGE_SIZE +
 				CE_PITCH_RANGE_PERMUTATIONS_OFFSET, CE_SOUND_PERMUTATION_SIZE, &count);
 			byte *at = permutations + done->index * CE_SOUND_PERMUTATION_SIZE;
 #ifdef HALO_CONSOLE
-			unsigned long base = written;
+			uint32_t base = written;
 #else
-			unsigned long base = placed;
+			uint32_t base = placed;
 #endif
 
-			*(long *)(at + CE_PERMUTATION_SAMPLES_OFFSET) = (long)done->size;
-			*(unsigned long *)(at + CE_PERMUTATION_SAMPLES_OFFSET + 8) = base + done->offset;
+			*(int32_t *)(at + CE_PERMUTATION_SAMPLES_OFFSET) = (int32_t)done->size;
+			*(uint32_t *)(at + CE_PERMUTATION_SAMPLES_OFFSET + 8) = base + done->offset;
 			if (!ogg)
 				continue;
-			*(unsigned long *)(at + 0x38) = done->size;
+			*(uint32_t *)(at + 0x38) = done->size;
 			*(short *)(at + CE_PERMUTATION_COMPRESSION_OFFSET) = CE_SOUND_COMPRESSION_NONE;
 		}
 #ifdef HALO_CONSOLE
@@ -3843,7 +3843,7 @@ static void ce_sounds_decode(
 #endif
 			continue;
 		}
-		permutations_decoded += (long)decoded_count;
+		permutations_decoded += (int32_t)decoded_count;
 		*(short *)(sound + CE_SOUND_COMPRESSION_OFFSET) = CE_SOUND_COMPRESSION_NONE;
 #ifndef HALO_CONSOLE
 		/* (one longer than the sound cache holds, split: ce_sound_split) */
@@ -3867,19 +3867,19 @@ static void ce_sounds_decode(
 	ce_decoded_sounds_size = written;
 #endif
 	if (flags_cleared)
-		error(_error_silent, "Custom Edition maps: %ld sounds had the loader's split flag set: cleared", flags_cleared);
-	error(_error_silent, "Custom Edition maps: %ld long Ogg Vorbis permutations decoded a piece at a time, %ld "
+		error(_error_silent, "Custom Edition maps: %d sounds had the loader's split flag set: cleared", flags_cleared);
+	error(_error_silent, "Custom Edition maps: %d long Ogg Vorbis permutations decoded a piece at a time, %d "
 		"permutations of more samples than the sound cache holds split into ones played one after another",
 		counts.streamed, split_count);
-	error(_error_silent, "Custom Edition maps: %ld Ogg Vorbis sounds decoded, %ld of them the map's (%ld permutations, "
-		"%lu bytes; %ld permutations resampled to their sounds' rate, %ld of them with the permutations played "
-		"next to them, %ld looped); %ld sounds given their permutations' compression; "
-		"%ld with samples in both the map and sounds.map copied", sounds, in_map, permutations_decoded, written,
+	error(_error_silent, "Custom Edition maps: %d Ogg Vorbis sounds decoded, %d of them the map's (%d permutations, "
+		"%u bytes; %d permutations resampled to their sounds' rate, %d of them with the permutations played "
+		"next to them, %d looped); %d sounds given their permutations' compression; "
+		"%d with samples in both the map and sounds.map copied", sounds, in_map, permutations_decoded, written,
 		counts.resampled, counts.resampled_joined, counts.resampled_looped, repaired, copied);
 #ifndef HALO_CONSOLE
 	if (deferred)
 	{
-		error(_error_silent, "Custom Edition maps: %ld sounds (%lu bytes) did not fit in the decoded sounds' file at "
+		error(_error_silent, "Custom Edition maps: %d sounds (%u bytes) did not fit in the decoded sounds' file at "
 			"load: decoded when they play", deferred, placed - written);
 	}
 #endif
@@ -3888,9 +3888,9 @@ static void ce_sounds_decode(
 /* the resource map a tag's pixels or samples are read from (cache_files_windows.c),
 or NULL: the map itself */
 HANDLE ce_resources_file_for_tag(
-	long tag_index)
+	int32_t tag_index)
 {
-	long index = tag_index & 0xffff;
+	int32_t index = tag_index & 0xffff;
 
 	if (tag_index == NONE || index >= ce_indexed_tag_count || !ce_indexed_tags[index])
 		return NULL;
@@ -3904,12 +3904,12 @@ resources (ce_models.c), or once that room is used, of the room above the
 tag cache (platform.h; Halo PC kept what the port puts here, its models'
 and level's buffers, outside its tag cache): their Xbox address, or 0 if
 there is no room */
-unsigned long ce_resources_allocate(
-	unsigned long size)
+uint32_t ce_resources_allocate(
+	uint32_t size)
 {
-	unsigned long room_base = CE_IMAGE_TAG_CACHE_BASE + CE_IMAGE_TAG_CACHE_SIZE;
-	unsigned long room_end = room_base + CE_CONVERSION_ROOM;
-	unsigned long address = ce_free_next;
+	uint32_t room_base = CE_IMAGE_TAG_CACHE_BASE + CE_IMAGE_TAG_CACHE_SIZE;
+	uint32_t room_end = room_base + CE_CONVERSION_ROOM;
+	uint32_t address = ce_free_next;
 
 	if (!address)
 		return 0;
@@ -3933,12 +3933,12 @@ anything else is placed past them, below its BSPs, and no more in all than
 the map was checked to leave spare past its models' and BSP's buffers
 (ce_map_checked_spare_room). The tags then end past it, for the
 conversions (ce_loaded_pointer). Its Xbox address, or 0 if there is no room */
-unsigned long ce_resources_allocate_tags(
-	unsigned long size)
+uint32_t ce_resources_allocate_tags(
+	uint32_t size)
 {
-	unsigned long address = ce_free_next;
-	unsigned long spare = ce_map_checked_spare_room();
-	unsigned long aligned = (size + 15) & ~15UL;
+	uint32_t address = ce_free_next;
+	uint32_t spare = ce_map_checked_spare_room();
+	uint32_t aligned = (size + 15) & ~15UL;
 
 	if (!address || ce_room_next || !size || aligned < size || address > ce_free_end ||
 		aligned > ce_free_end - address || ce_tags_room_used > spare || aligned > spare - ce_tags_room_used)
@@ -3957,11 +3957,11 @@ before the tag validator's copies (which it decides alone, the same on
 every platform, tag_validate.c's MAXIMUM_COPIED_BYTES) and so leave that
 much of the spare room for them: a sound split or not never decides
 whether a map's copies fit */
-static unsigned long ce_resources_allocate_split(
-	unsigned long size)
+static uint32_t ce_resources_allocate_split(
+	uint32_t size)
 {
-	unsigned long spare = ce_map_checked_spare_room();
-	unsigned long aligned = (size + 15) & ~15UL;
+	uint32_t spare = ce_map_checked_spare_room();
+	uint32_t aligned = (size + 15) & ~15UL;
 
 	if (aligned < size || ce_tags_room_used > spare || spare - ce_tags_room_used < CE_TAG_COPIES_RESERVE ||
 		aligned > spare - ce_tags_room_used - CE_TAG_COPIES_RESERVE)
@@ -3975,14 +3975,14 @@ static unsigned long ce_resources_allocate_split(
 
 /* where the next allocation goes (a BSP's: ce_bsp.c gives back what it took
 when it unloads, ce_resources_free_to) */
-unsigned long ce_resources_free_mark(
+uint32_t ce_resources_free_mark(
 	void)
 {
 	return ce_room_next ? ce_room_next : ce_free_next;
 }
 
 void ce_resources_free_to(
-	unsigned long mark)
+	uint32_t mark)
 {
 	if (!mark)
 		return;
@@ -4035,8 +4035,8 @@ void ce_resources_tags_unloaded(
 #ifndef HALO_CONSOLE
 	if (ce_sound_reloads || ce_sound_evictions)
 	{
-		error(_error_silent, "Custom Edition maps: %ld sounds decoded into the decoded sounds' file as they played, "
-			"%ld moved out of it", ce_sound_reloads, ce_sound_evictions);
+		error(_error_silent, "Custom Edition maps: %d sounds decoded into the decoded sounds' file as they played, "
+			"%d moved out of it", ce_sound_reloads, ce_sound_evictions);
 	}
 	ce_sound_reloads = ce_sound_evictions = 0;
 #endif

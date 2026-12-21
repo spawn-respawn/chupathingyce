@@ -6,6 +6,7 @@ header included in hcex build.
 
 #ifndef __UNICODE_H
 #define __UNICODE_H
+#include <stdint.h>
 #pragma once
 
 /* ---------- headers */
@@ -55,15 +56,15 @@ int utolower(
 void *umemchr(
 	void const *buffer,
 	int value,
-	unsigned long count);
-long umemcmp(
+	uint32_t count);
+int32_t umemcmp(
 	void const *buffer1,
 	void const *buffer2,
-	unsigned long count);
+	uint32_t count);
 void *umemmove(
 	void *dest,
 	void const *src,
-	unsigned long count);
+	uint32_t count);
 wint_t ufgetc(
 	FILE *stream);
 wint_t ufputc(
@@ -80,7 +81,7 @@ wchar_t *uasctime(
 	struct tm const *timeptr);
 wchar_t *utmpnam(
 	wchar_t *string);
-unsigned long ustrlen(
+uint32_t ustrlen(
 	wchar_t const *string);
 wchar_t *ustrchr(
 	wchar_t const *string,
@@ -98,7 +99,7 @@ int uputs(
 	wchar_t const *string);
 int uremove(
 	wchar_t const *path);
-long ustrtol(
+int32_t ustrtol(
 	wchar_t const *nptr,
 	wchar_t **endptr,
 	int base);
@@ -107,15 +108,15 @@ int uatoi(
 void *umemset(
 	void *buffer,
 	int value,
-	unsigned long count);
-long ustrncmp(
+	uint32_t count);
+int32_t ustrncmp(
 	wchar_t const *string1,
 	wchar_t const *string2,
-	unsigned long count);
+	uint32_t count);
 wchar_t *ustrncpy(
 	wchar_t *dest,
 	wchar_t const *src,
-	unsigned long count);
+	uint32_t count);
 wchar_t *ustrtok(
 	wchar_t *string,
 	wchar_t const *delimiters);
@@ -127,16 +128,16 @@ int uvprintf(
 	va_list arglist);
 void uperror(
 	wchar_t const *string);
-unsigned long ustrtoul(
+uint32_t ustrtoul(
 	wchar_t const *nptr,
 	wchar_t **endptr,
 	int base);
 double ustrtod(
 	wchar_t const *nptr,
 	wchar_t **endptr);
-unsigned long ustrnlen(
+uint32_t ustrnlen(
 	wchar_t const *string,
-	unsigned long maximum_length);
+	uint32_t maximum_length);
 wchar_t *ustrcpy(
 	wchar_t *dest,
 	wchar_t const *src);
@@ -147,11 +148,11 @@ int uvfprintf(
 void *umemcpy(
 	void *dest,
 	void const *src,
-	unsigned long count);
+	uint32_t count);
 wchar_t *ustrncat(
 	wchar_t *dest,
 	wchar_t const *src,
-	unsigned long count);
+	uint32_t count);
 wchar_t *ufgets(
 	wchar_t *string,
 	int size,
@@ -175,23 +176,23 @@ FILE *upopen(
 wchar_t *ascii_to_wide(
 	char const *ascii,
 	wchar_t *unicode,
-	unsigned long size);
+	uint32_t size);
 wchar_t *ustrcat(
 	wchar_t *dest,
 	wchar_t const *src);
-long ustrcmp(
+int32_t ustrcmp(
 	wchar_t const *string1,
 	wchar_t const *string2);
-long ustrcoll(
+int32_t ustrcoll(
 	wchar_t const *string1,
 	wchar_t const *string2);
-unsigned long ustrcspn(
+uint32_t ustrcspn(
 	wchar_t const *string,
 	wchar_t const *character_set);
 wchar_t *ustrpbrk(
 	wchar_t const *string,
 	wchar_t const *character_set);
-unsigned long ustrspn(
+uint32_t ustrspn(
 	wchar_t const *string,
 	wchar_t const *character_set);
 wchar_t *ustrstr(
@@ -199,24 +200,24 @@ wchar_t *ustrstr(
 	wchar_t const *character_set);
 wchar_t *ustrnlwr(
 	wchar_t *string,
-	unsigned long count);
+	uint32_t count);
 wchar_t *ustrnupr(
 	wchar_t *string,
-	unsigned long count);
-unsigned long ustrxfrm(
+	uint32_t count);
+uint32_t ustrxfrm(
 	wchar_t *dest,
 	wchar_t const *src,
-	unsigned long count);
-long ustrcasecmp(
+	uint32_t count);
+int32_t ustrcasecmp(
 	wchar_t const *string1,
 	wchar_t const *string2);
-long ustrncasecmp(
+int32_t ustrncasecmp(
 	wchar_t const *string1,
 	wchar_t const *string2,
-	unsigned long count);
+	uint32_t count);
 int usnprintf(
 	wchar_t *string,
-	unsigned long size,
+	uint32_t size,
 	wchar_t const *format,
 	...);
 int usprintf(
@@ -233,10 +234,10 @@ wchar_t const *ustring_format_checked(
 wchar_t *ustrncpy_terminated(
 	wchar_t *dest,
 	wchar_t const *src,
-	unsigned long size);
+	uint32_t size);
 int uvsnprintf(
 	wchar_t *string,
-	unsigned long size,
+	uint32_t size,
 	wchar_t const *format,
 	va_list arglist);
 int uvsprintf(
@@ -250,7 +251,7 @@ FILE *ufreopen(
 char *wide_to_ascii(
 	wchar_t const *unicode,
 	char *ascii,
-	unsigned long size);
+	uint32_t size);
 wchar_t *ustrerror(
 	int error_number);
 

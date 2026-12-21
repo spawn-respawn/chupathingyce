@@ -43,21 +43,21 @@ struct render_lighting;
 
 typedef void (*widget_type_lifecycle_proc)(
 	void);
-typedef long (*widget_type_new_proc)(
-	long definition_index);
+typedef int32_t (*widget_type_new_proc)(
+	int32_t definition_index);
 typedef void (*widget_type_delete_proc)(
-	long datum_index);
+	int32_t datum_index);
 typedef void (*widget_type_update_proc)(
 	real delta);
 typedef void (*widget_type_render_proc)(
-	long object_index,
-	long type_datum_index,
+	int32_t object_index,
+	int32_t type_datum_index,
 	struct render_lighting const *lighting,
 	struct render_animation const *animation);
 
 struct widget_type_definition
 {
-	unsigned long group_tag;
+	uint32_t group_tag;
 	boolean needs_lighting;
 	byte pad[3];
 	widget_type_lifecycle_proc initialize;

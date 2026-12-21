@@ -19,13 +19,13 @@ static struct hud_hires_embedded sheet(int mcc, unsigned int width, unsigned int
 }
 
 /* the Xbox's swizzled index of x, y (x and y bits interleaved, x first) */
-static unsigned long swizzled(long x, long y, long width, long height)
+static uint32_t swizzled(int32_t x, int32_t y, int32_t width, int32_t height)
 {
-    unsigned long index = 0, bit = 0;
-    long sx = 0, sy = 0;
+    uint32_t index = 0, bit = 0;
+    int32_t sx = 0, sy = 0;
     while ((1L << sx) < width || (1L << sy) < height) {
-        if ((1L << sx) < width) index |= (unsigned long)((x >> sx++) & 1) << bit++;
-        if ((1L << sy) < height) index |= (unsigned long)((y >> sy++) & 1) << bit++;
+        if ((1L << sx) < width) index |= (uint32_t)((x >> sx++) & 1) << bit++;
+        if ((1L << sy) < height) index |= (uint32_t)((y >> sy++) & 1) << bit++;
     }
     return index;
 }
@@ -56,10 +56,10 @@ int main(int argc, char **argv)
     if (argc > 1 && !strcmp(argv[1], "texels")) {
         unsigned char argb[8 * 4 * 4], a8y8[8 * 4 * 2], rgba[4];
         struct bitmap_data bitmap = {8, 4, 11, 0};
-        long x, y;
+        int32_t x, y;
         for (y = 0; y < 4; y++)
             for (x = 0; x < 8; x++) {
-                unsigned long at = swizzled(x, y, 8, 4);
+                uint32_t at = swizzled(x, y, 8, 4);
                 argb[at * 4] = (unsigned char)x; argb[at * 4 + 1] = (unsigned char)y;
                 argb[at * 4 + 2] = 200; argb[at * 4 + 3] = (unsigned char)(x * 16 + y);
                 a8y8[at * 2] = (unsigned char)(x * 10 + y); a8y8[at * 2 + 1] = 77;

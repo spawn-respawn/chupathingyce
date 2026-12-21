@@ -83,7 +83,7 @@ enum
 
 struct aim_assist_target
 {
-	long object_index;
+	int32_t object_index;
 	real_point3d position;
 	real_vector3d vector;
 	real_vector3d direction;
@@ -104,26 +104,26 @@ real compute_composite_attenuation(
 	real angle,
 	real maximum_angle);
 static boolean unit_get_aim_assist_parameters(
-	long unit_index,
+	int32_t unit_index,
 	short zoom_level,
 	struct aim_assist_parameters *parameters);
 static int compare_targets(
 	void const *target0,
 	void const *target1);
 static void object_compute_autoaim_target(
-	long object_index,
+	int32_t object_index,
 	real_point3d const *position,
 	real_vector3d const *direction,
 	real_point3d *target);
 static short find_aim_assist_targets_recursive(
 	struct aim_assist_parameters const *parameters,
-	long object_index,
+	int32_t object_index,
 	real_point3d const *position,
 	real_vector3d const *direction,
 	real distance,
 	real angle_sine,
 	real angle_cosine,
-	long ignore_object_index,
+	int32_t ignore_object_index,
 	short ignore_team_index,
 	short maximum_target_count,
 	struct aim_assist_target *targets);
@@ -132,7 +132,7 @@ static short find_aim_assist_targets(
 	short cluster_index,
 	real_point3d const *position,
 	real_vector3d const *direction,
-	long ignore_object_index,
+	int32_t ignore_object_index,
 	short ignore_team_index,
 	short maximum_target_count,
 	struct aim_assist_target *targets);
@@ -170,14 +170,14 @@ real compute_composite_attenuation(
 }
 
 static boolean unit_get_aim_assist_parameters(
-	long unit_index,
+	int32_t unit_index,
 	short zoom_level,
 	struct aim_assist_parameters *parameters)
 {
 	if (unit_index!=NONE)
 	{
 		struct unit_datum *unit= unit_get(unit_index);
-		long weapon_index= unit_inventory_get_weapon(unit_index, unit->unit.current_weapon_index);
+		int32_t weapon_index= unit_inventory_get_weapon(unit_index, unit->unit.current_weapon_index);
 
 		/* port: none for a player under MCC's Eye Patch skull, "Auto aim
 		features disabled for all weapons" (mcc_skulls.c) */
@@ -209,11 +209,11 @@ static boolean unit_get_aim_assist_parameters(
 }
 
 /* port: reusable target query; MCC ray construction stays in mcc_projectiles.c. */
-long player_get_aim_assist_target(long player_index, real_point3d const *position,
+int32_t player_get_aim_assist_target(int32_t player_index, real_point3d const *position,
 	real_vector3d const *direction, real_point3d *target_position, real *autoaim_level)
 {
 	struct player_datum *player = player_get(player_index);
-	long unit_index = unit_get_aiming_unit_index(player->unit_index);
+	int32_t unit_index = unit_get_aiming_unit_index(player->unit_index);
 	struct aim_assist_parameters parameters;
 	struct aim_assist_target target;
 
@@ -253,13 +253,13 @@ static int compare_targets(
 boolean aim_assist_clear_line_of_sight(
 	real_point3d const *point0,
 	real_point3d const *point1,
-	long ignore_object_index,
-	long target_object_index)
+	int32_t ignore_object_index,
+	int32_t target_object_index)
 {
 	boolean clear = FALSE;
 	real_vector3d vector;
 	struct collision_result collision;
-	long ignore_parent_index;
+	int32_t ignore_parent_index;
 
 	match_assert(
 		"c:\\halo\\SOURCE\\game\\aim_assist.c",
@@ -298,7 +298,7 @@ boolean aim_assist_clear_line_of_sight(
 }
 
 static void object_compute_autoaim_target(
-	long object_index,
+	int32_t object_index,
 	real_point3d const *position,
 	real_vector3d const *direction,
 	real_point3d *target)
@@ -355,7 +355,7 @@ static void object_compute_autoaim_target(
 
 boolean aim_assist_compute_target(
 	struct aim_assist_parameters const *parameters,
-	long object_index,
+	int32_t object_index,
 	real_point3d const *position,
 	real_vector3d const *direction,
 	struct aim_assist_target *target)
@@ -399,10 +399,10 @@ boolean aim_assist_compute_target(
 }
 
 boolean autoaim_compute_target(
-	long object_index,
+	int32_t object_index,
 	real_point3d const *position,
 	real_vector3d const *direction,
-	long unit_index,
+	int32_t unit_index,
 	real_point3d *target_position,
 	real_vector3d *target_direction,
 	real *target_distance,
@@ -431,10 +431,10 @@ through the structure and the objects; it is now cast only for a target
 inside the cone. The target point, direction and angle are worked out as
 autoaim_compute_target works them out, so the answer is the same. */
 boolean autoaim_target_within_angle(
-	long object_index,
+	int32_t object_index,
 	real_point3d const *position,
 	real_vector3d const *direction,
-	long unit_index,
+	int32_t unit_index,
 	double maximum_angle)
 {
 	real_point3d target_position;
@@ -455,13 +455,13 @@ boolean autoaim_target_within_angle(
 
 static short find_aim_assist_targets_recursive(
 	struct aim_assist_parameters const *parameters,
-	long object_index,
+	int32_t object_index,
 	real_point3d const *position,
 	real_vector3d const *direction,
 	real distance,
 	real angle_sine,
 	real angle_cosine,
-	long ignore_object_index,
+	int32_t ignore_object_index,
 	short ignore_team_index,
 	short maximum_target_count,
 	struct aim_assist_target *targets)
@@ -513,7 +513,7 @@ static short find_aim_assist_targets(
 	short cluster_index,
 	real_point3d const *position,
 	real_vector3d const *direction,
-	long ignore_object_index,
+	int32_t ignore_object_index,
 	short ignore_team_index,
 	short maximum_target_count,
 	struct aim_assist_target *targets)
@@ -527,7 +527,7 @@ static short find_aim_assist_targets(
 		real angle_sine= sine(angle);
 		real angle_cosine= cosine(angle);
 		short cluster_indices[MAXIMUM_AIM_ASSIST_CLUSTERS];
-		long object_indices[MAXIMUM_AIM_ASSIST_OBJECTS];
+		int32_t object_indices[MAXIMUM_AIM_ASSIST_OBJECTS];
 		short cluster_count= structure_clusters_in_cone(cluster_index, position, direction, distance, angle_sine, angle_cosine,
 			NUMBEROF(cluster_indices), cluster_indices);
 		short object_count= objects_in_clusters_by_indices(FLAG(0), cluster_count, cluster_indices,
@@ -536,7 +536,7 @@ static short find_aim_assist_targets(
 
 		for (object_number= 0; object_number<object_count; ++object_number)
 		{
-			long object_index= object_indices[object_number];
+			int32_t object_index= object_indices[object_number];
 
 			target_count+= find_aim_assist_targets_recursive(parameters, object_index, position, direction,
 				distance, angle_sine, angle_cosine, ignore_object_index, ignore_team_index,
@@ -555,7 +555,7 @@ boolean aim_assist(
 	struct aim_assist_parameters const *parameters,
 	real_point3d const *position,
 	real_vector3d const *direction,
-	long ignore_object_index,
+	int32_t ignore_object_index,
 	short ignore_team_index,
 	struct aim_assist_target *target)
 {
@@ -593,14 +593,14 @@ boolean aim_assist(
 	return FALSE;
 }
 
-long player_aim_projectile(
-	long player_index,
+int32_t player_aim_projectile(
+	int32_t player_index,
 	real_point3d const *position,
 	real_vector3d *direction)
 {
-	long target_object_index= NONE;
+	int32_t target_object_index= NONE;
 	struct player_datum *player= player_get(player_index);
-	long aiming_unit_index= unit_get_aiming_unit_index(player->unit_index);
+	int32_t aiming_unit_index= unit_get_aiming_unit_index(player->unit_index);
 	struct aim_assist_parameters parameters;
 
 	match_assert_valid_real_normal3d(
@@ -696,14 +696,14 @@ long player_aim_projectile(
 	return target_object_index;
 }
 
-long local_player_aim_assist(
+int32_t local_player_aim_assist(
 	short local_player_index,
 	real *autoaim_level,
 	real *magnetism_level,
 	real_euler_angles2d *target_angular_position,
 	real_euler_angles2d *target_angular_velocity)
 {
-	long target_index= NONE;
+	int32_t target_index= NONE;
 	director_perspective perspective= director_get_perspective(local_player_index);
 
 	*autoaim_level= 0.f;
@@ -714,7 +714,7 @@ long local_player_aim_assist(
 	if (perspective==_director_perspective_first_person || perspective==_director_perspective_third_person)
 	{
 		struct player_datum *player= player_get(local_player_get_player_index(local_player_index));
-		long aiming_unit_index= unit_get_aiming_unit_index(player->unit_index);
+		int32_t aiming_unit_index= unit_get_aiming_unit_index(player->unit_index);
 		struct aim_assist_parameters parameters;
 
 		if (

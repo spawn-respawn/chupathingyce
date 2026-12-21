@@ -2870,7 +2870,7 @@ enum
 #define HS_EVALUATE_NO_ARGUMENTS(evaluator, function) \
 static void evaluator( \
 	short function_index, \
-	long thread_index, \
+	int32_t thread_index, \
 	boolean initialize) \
 { \
 	function(); \
@@ -2881,7 +2881,7 @@ static void evaluator( \
 #define HS_EVALUATE_NO_OP(evaluator) \
 static void evaluator( \
 	short function_index, \
-	long thread_index, \
+	int32_t thread_index, \
 	boolean initialize) \
 { \
 	hs_return(thread_index, 0); \
@@ -2891,7 +2891,7 @@ static void evaluator( \
 #define HS_EVALUATE_RETURN_LONG(evaluator, function) \
 static void evaluator( \
 	short function_index, \
-	long thread_index, \
+	int32_t thread_index, \
 	boolean initialize) \
 { \
 	hs_return(thread_index, function()); \
@@ -2901,7 +2901,7 @@ static void evaluator( \
 #define HS_EVALUATE_RETURN_SHORT(evaluator, function) \
 static void evaluator( \
 	short function_index, \
-	long thread_index, \
+	int32_t thread_index, \
 	boolean initialize) \
 { \
 	union hs_short_result result; \
@@ -2914,7 +2914,7 @@ static void evaluator( \
 #define HS_EVALUATE_RETURN_BOOLEAN_NO_ARGUMENTS(evaluator, function) \
 static void evaluator( \
 	short function_index, \
-	long thread_index, \
+	int32_t thread_index, \
 	boolean initialize) \
 { \
 	union hs_boolean_result result; \
@@ -2927,10 +2927,10 @@ static void evaluator( \
 #define HS_EVALUATE_SHORT_FROM_LONG(evaluator, function) \
 static void evaluator( \
 	short function_index, \
-	long thread_index, \
+	int32_t thread_index, \
 	boolean initialize) \
 { \
-	long *arguments; \
+	int32_t *arguments; \
 	union hs_short_result result; \
 	result.value = 0; \
 	arguments = hs_macro_function_evaluate(function_index, thread_index, initialize); \
@@ -2945,7 +2945,7 @@ static void evaluator( \
 #define HS_EVALUATE_SHORT_FROM_UNSIGNED_SHORT(evaluator, function) \
 static void evaluator( \
 	short function_index, \
-	long thread_index, \
+	int32_t thread_index, \
 	boolean initialize) \
 { \
 	union hs_evaluation_argument *arguments; \
@@ -2963,7 +2963,7 @@ static void evaluator( \
 #define HS_EVALUATE_RETURN_SHORT_FROM_ARGUMENTS(evaluator, arguments_type, expression) \
 static void evaluator( \
 	short function_index, \
-	long thread_index, \
+	int32_t thread_index, \
 	boolean initialize) \
 { \
 	arguments_type const *arguments; \
@@ -2981,10 +2981,10 @@ static void evaluator( \
 #define HS_EVALUATE_LONG_FROM_LONG(evaluator, function) \
 static void evaluator( \
 	short function_index, \
-	long thread_index, \
+	int32_t thread_index, \
 	boolean initialize) \
 { \
-	long *arguments = hs_macro_function_evaluate(function_index, thread_index, initialize); \
+	int32_t *arguments = hs_macro_function_evaluate(function_index, thread_index, initialize); \
 	if (arguments) \
 		hs_return(thread_index, function(arguments[0])); \
 	return; \
@@ -2993,10 +2993,10 @@ static void evaluator( \
 #define HS_EVALUATE_REAL_FROM_LONG(evaluator, function) \
 static void evaluator( \
 	short function_index, \
-	long thread_index, \
+	int32_t thread_index, \
 	boolean initialize) \
 { \
-	long *arguments = hs_macro_function_evaluate(function_index, thread_index, initialize); \
+	int32_t *arguments = hs_macro_function_evaluate(function_index, thread_index, initialize); \
 	if (arguments) \
 	{ \
 		union hs_real_value result; \
@@ -3009,7 +3009,7 @@ static void evaluator( \
 #define HS_EVALUATE_REAL_FROM_UNSIGNED_SHORT(evaluator, function) \
 static void evaluator( \
 	short function_index, \
-	long thread_index, \
+	int32_t thread_index, \
 	boolean initialize) \
 { \
 	unsigned short *arguments = (unsigned short *)hs_macro_function_evaluate(function_index, thread_index, initialize); \
@@ -3025,10 +3025,10 @@ static void evaluator( \
 #define HS_EVALUATE_VOID_LONG(evaluator, function) \
 static void evaluator( \
 	short function_index, \
-	long thread_index, \
+	int32_t thread_index, \
 	boolean initialize) \
 { \
-	long *arguments = hs_macro_function_evaluate(function_index, thread_index, initialize); \
+	int32_t *arguments = hs_macro_function_evaluate(function_index, thread_index, initialize); \
 	if (arguments) \
 	{ \
 		function(arguments[0]); \
@@ -3040,7 +3040,7 @@ static void evaluator( \
 #define HS_EVALUATE_VOID_BOOLEAN(evaluator, function) \
 static void evaluator( \
 	short function_index, \
-	long thread_index, \
+	int32_t thread_index, \
 	boolean initialize) \
 { \
 	union hs_evaluation_argument *arguments = (union hs_evaluation_argument *)hs_macro_function_evaluate(function_index, thread_index, initialize); \
@@ -3055,7 +3055,7 @@ static void evaluator( \
 #define HS_EVALUATE_VOID_UNSIGNED_SHORT(evaluator, function) \
 static void evaluator( \
 	short function_index, \
-	long thread_index, \
+	int32_t thread_index, \
 	boolean initialize) \
 { \
 	union hs_evaluation_argument *arguments = (union hs_evaluation_argument *)hs_macro_function_evaluate(function_index, thread_index, initialize); \
@@ -3070,7 +3070,7 @@ static void evaluator( \
 #define HS_EVALUATE_VOID_LONG_BOOLEAN(evaluator, function) \
 static void evaluator( \
 	short function_index, \
-	long thread_index, \
+	int32_t thread_index, \
 	boolean initialize) \
 { \
 	union hs_evaluation_argument *arguments = (union hs_evaluation_argument *)hs_macro_function_evaluate(function_index, thread_index, initialize); \
@@ -3085,10 +3085,10 @@ static void evaluator( \
 #define HS_EVALUATE_VOID_LONG_LONG(evaluator, function) \
 static void evaluator( \
 	short function_index, \
-	long thread_index, \
+	int32_t thread_index, \
 	boolean initialize) \
 { \
-	long *arguments = hs_macro_function_evaluate(function_index, thread_index, initialize); \
+	int32_t *arguments = hs_macro_function_evaluate(function_index, thread_index, initialize); \
 	if (arguments) \
 	{ \
 		function(arguments[0], arguments[1]); \
@@ -3100,7 +3100,7 @@ static void evaluator( \
 #define HS_EVALUATE_VOID_SHORT_SHORT(evaluator, function) \
 static void evaluator( \
 	short function_index, \
-	long thread_index, \
+	int32_t thread_index, \
 	boolean initialize) \
 { \
 	union hs_evaluation_argument *arguments = (union hs_evaluation_argument *)hs_macro_function_evaluate(function_index, thread_index, initialize); \
@@ -3115,7 +3115,7 @@ static void evaluator( \
 #define HS_EVALUATE_VOID_LONG_UNSIGNED_SHORT(evaluator, function) \
 static void evaluator( \
 	short function_index, \
-	long thread_index, \
+	int32_t thread_index, \
 	boolean initialize) \
 { \
 	union hs_evaluation_argument *arguments = (union hs_evaluation_argument *)hs_macro_function_evaluate(function_index, thread_index, initialize); \
@@ -3130,7 +3130,7 @@ static void evaluator( \
 #define HS_EVALUATE_VOID_UNSIGNED_SHORT(evaluator, function) \
 static void evaluator( \
 	short function_index, \
-	long thread_index, \
+	int32_t thread_index, \
 	boolean initialize) \
 { \
 	union hs_evaluation_argument *arguments = (union hs_evaluation_argument *)hs_macro_function_evaluate(function_index, thread_index, initialize); \
@@ -3145,7 +3145,7 @@ static void evaluator( \
 #define HS_EVALUATE_VOID_BOOLEAN(evaluator, function) \
 static void evaluator( \
 	short function_index, \
-	long thread_index, \
+	int32_t thread_index, \
 	boolean initialize) \
 { \
 	union hs_evaluation_argument *arguments = (union hs_evaluation_argument *)hs_macro_function_evaluate(function_index, thread_index, initialize); \
@@ -3160,7 +3160,7 @@ static void evaluator( \
 #define HS_EVALUATE_VOID_STRING(evaluator, function) \
 static void evaluator( \
 	short function_index, \
-	long thread_index, \
+	int32_t thread_index, \
 	boolean initialize) \
 { \
 	struct hs_arguments_string *arguments = (struct hs_arguments_string *)hs_macro_function_evaluate(function_index, thread_index, initialize); \
@@ -3175,7 +3175,7 @@ static void evaluator( \
 #define HS_EVALUATE_VOID_LONG_STRING(evaluator, function) \
 static void evaluator( \
 	short function_index, \
-	long thread_index, \
+	int32_t thread_index, \
 	boolean initialize) \
 { \
 	struct hs_arguments_long_string *arguments = (struct hs_arguments_long_string *)hs_macro_function_evaluate(function_index, thread_index, initialize); \
@@ -3190,7 +3190,7 @@ static void evaluator( \
 #define HS_EVALUATE_VOID_LONG_LONG_STRING(evaluator, function) \
 static void evaluator( \
 	short function_index, \
-	long thread_index, \
+	int32_t thread_index, \
 	boolean initialize) \
 { \
 	struct hs_arguments_long_long_string *arguments = (struct hs_arguments_long_long_string *)hs_macro_function_evaluate(function_index, thread_index, initialize); \
@@ -3205,7 +3205,7 @@ static void evaluator( \
 #define HS_EVALUATE_VOID_SHORT_BOOLEAN(evaluator, function) \
 static void evaluator( \
 	short function_index, \
-	long thread_index, \
+	int32_t thread_index, \
 	boolean initialize) \
 { \
 	union hs_evaluation_argument *arguments = (union hs_evaluation_argument *)hs_macro_function_evaluate(function_index, thread_index, initialize); \
@@ -3220,7 +3220,7 @@ static void evaluator( \
 #define HS_EVALUATE_VOID_FROM_ARGUMENTS(evaluator, arguments_type, expression) \
 static void evaluator( \
 	short function_index, \
-	long thread_index, \
+	int32_t thread_index, \
 	boolean initialize) \
 { \
 	arguments_type const *arguments; \
@@ -3241,7 +3241,7 @@ static void evaluator( \
 #define HS_EVALUATE_VOID_FROM_ARGUMENTS_WITH_REAL(evaluator, arguments_type, real_index, expression) \
 static void evaluator( \
 	short function_index, \
-	long thread_index, \
+	int32_t thread_index, \
 	boolean initialize) \
 { \
 	arguments_type const *arguments; \
@@ -3258,7 +3258,7 @@ static void evaluator( \
 #define HS_EVALUATE_RETURN_BOOLEAN(evaluator, arguments_type, expression) \
 static void evaluator( \
 	short function_index, \
-	long thread_index, \
+	int32_t thread_index, \
 	boolean initialize) \
 { \
 	arguments_type const *arguments; \
@@ -3277,25 +3277,25 @@ static void evaluator( \
 
 struct hs_object_list_get_element_arguments
 {
-	long object_list_index;
+	int32_t object_list_index;
 	HS_SLOT_MEMBER(unsigned short, element_index)
 };
 
 union hs_real_value
 {
 	real real_value;
-	long long_value;
+	int32_t long_value;
 };
 
 union hs_short_result
 {
 	HS_UNION_SLOT(short, short_value)
-	long value;
+	int32_t value;
 };
 
 union hs_evaluation_argument
 {
-	long long_value;
+	int32_t long_value;
 	real real_value;
 	HS_UNION_SLOT(short, short_value)
 	HS_UNION_SLOT(unsigned short, unsigned_short_value)
@@ -3314,7 +3314,7 @@ struct hs_arguments_boolean
 
 struct hs_arguments_long
 {
-	long value;
+	int32_t value;
 };
 
 struct hs_arguments_word
@@ -3326,12 +3326,12 @@ struct hs_arguments_short_long
 {
 	HS_SLOT_MEMBER(short, value0)
 	HS_SLOT_TRAILING_PAD(word pad0;)
-	long value1;
+	int32_t value1;
 };
 
 struct hs_arguments_long_word
 {
-	long value0;
+	int32_t value0;
 	HS_SLOT_MEMBER(word, value1)
 };
 
@@ -3342,20 +3342,20 @@ struct hs_arguments_string
 
 struct hs_arguments_long_string
 {
-	long value0;
+	int32_t value0;
 	XPTR(char const) value1; /* script values are 32 bits: an Xbox address */
 };
 
 struct hs_arguments_long_long
 {
-	long value0;
-	long value1;
+	int32_t value0;
+	int32_t value1;
 };
 
 struct hs_arguments_long_long_string
 {
-	long value0;
-	long value1;
+	int32_t value0;
+	int32_t value1;
 	XPTR(char const) value2; /* script values are 32 bits: an Xbox address */
 };
 
@@ -3368,9 +3368,9 @@ struct hs_arguments_short_word
 
 struct hs_arguments_long_long_long
 {
-	long value0;
+	int32_t value0;
 	XPTR(char const) value1; /* script values are 32 bits: an Xbox address */
-	long value2;
+	int32_t value2;
 };
 
 struct hud_message_text_definition
@@ -3413,39 +3413,39 @@ struct hs_function_table_storage
 
 struct hs_arguments_long_string_string
 {
-	long value0;
+	int32_t value0;
 	XPTR(char const) value1; /* script values are 32 bits: an Xbox address */
 	XPTR(char const) value2; /* script values are 32 bits: an Xbox address */
 };
 
 struct hs_arguments_long_string_long_string
 {
-	long value0;
+	int32_t value0;
 	XPTR(char const) value1; /* script values are 32 bits: an Xbox address */
-	long value2;
+	int32_t value2;
 	XPTR(char const) value3; /* script values are 32 bits: an Xbox address */
 };
 
 struct hs_arguments_long_long_string_word
 {
-	long value0;
-	long value1;
+	int32_t value0;
+	int32_t value1;
 	XPTR(char const) value2; /* script values are 32 bits: an Xbox address */
 	HS_SLOT_MEMBER(word, value3)
 };
 
 struct hs_arguments_long_long_long_boolean
 {
-	long value0;
-	long value1;
+	int32_t value0;
+	int32_t value1;
 	XPTR(char const) value2; /* script values are 32 bits: an Xbox address */
 	HS_SLOT_MEMBER(boolean, value3)
 };
 
 struct hs_arguments_long_long_long_boolean_word
 {
-	long value0;
-	long value1;
+	int32_t value0;
+	int32_t value1;
 	XPTR(char const) value2; /* script values are 32 bits: an Xbox address */
 	HS_SLOT_MEMBER(boolean, value3)
 	HS_SLOT_TRAILING_PAD(byte pad3[3];)
@@ -3495,7 +3495,7 @@ struct hs_arguments_word_word_long_real
 	HS_SLOT_TRAILING_PAD(word pad0;)
 	HS_SLOT_MEMBER(word, value1)
 	HS_SLOT_TRAILING_PAD(word pad1;)
-	long value2;
+	int32_t value2;
 	real value3;
 };
 
@@ -3512,14 +3512,14 @@ struct hs_arguments_real_real_real_real_boolean_real
 
 struct hs_arguments_long_real_word
 {
-	long value0;
+	int32_t value0;
 	real value1;
 	HS_SLOT_MEMBER(word, value2)
 };
 
 struct hs_arguments_long_real_real
 {
-	long value0;
+	int32_t value0;
 	real value1;
 	real value2;
 };
@@ -3558,12 +3558,12 @@ struct hs_arguments_word_word_long
 	HS_SLOT_TRAILING_PAD(word pad0;)
 	HS_SLOT_MEMBER(word, value1)
 	HS_SLOT_TRAILING_PAD(word pad1;)
-	long value2;
+	int32_t value2;
 };
 
 struct hs_arguments_long_word_boolean
 {
-	long value0;
+	int32_t value0;
 	HS_SLOT_MEMBER(word, value1)
 	HS_SLOT_TRAILING_PAD(word pad1;)
 	HS_SLOT_MEMBER(boolean, value2)
@@ -3572,28 +3572,28 @@ struct hs_arguments_long_word_boolean
 union hs_boolean_result
 {
 	HS_UNION_SLOT(boolean, boolean)
-	long value;
+	int32_t value;
 };
 
 /* ---------- prototypes */
 
-static long alphabetize(
+static int32_t alphabetize(
 	char const **left,
 	char const **right);
 void unit_scripting_set_maximum_vitality(
-	long unit_index,
+	int32_t unit_index,
 	real body_vitality,
 	real shield_vitality);
 void units_scripting_set_maximum_vitality(
-	long object_list_index,
+	int32_t object_list_index,
 	real body_vitality,
 	real shield_vitality);
 void unit_scripting_set_current_vitality(
-	long unit_index,
+	int32_t unit_index,
 	real body_vitality,
 	real shield_vitality);
 void units_scripting_set_current_vitality(
-	long object_list_index,
+	int32_t object_list_index,
 	real body_vitality,
 	real shield_vitality);
 void rasterizer_model_ambient_reflection_tint(
@@ -3602,32 +3602,32 @@ void rasterizer_model_ambient_reflection_tint(
 	real green,
 	real blue);
 short unit_scripting_get_grenade_count(
-	long unit_index);
+	int32_t unit_index);
 void hs_help(
 	char const *function_name);
 boolean unit_scripting_start_user_animation_list(
-	long object_list_index,
-	long animation_graph_index,
+	int32_t object_list_index,
+	int32_t animation_graph_index,
 	char const *animation_name,
 	boolean interpolate);
 boolean unit_scripting_has_weapon(
-	long unit_index,
-	long weapon_definition_index);
+	int32_t unit_index,
+	int32_t weapon_definition_index);
 boolean unit_scripting_has_weapon_readied(
-	long unit_index,
-	long weapon_definition_index);
+	int32_t unit_index,
+	int32_t weapon_definition_index);
 void unit_scripting_impervious(
-	long object_list_index,
+	int32_t object_list_index,
 	boolean impervious);
 real unit_scripting_get_health(
-	long unit_index);
+	int32_t unit_index);
 real unit_scripting_get_shield(
-	long unit_index);
+	int32_t unit_index);
 void hs_doc(
 	void);
 void hs_dispose_from_old_map(
 	void);
-static long alphabetize_file_references(
+static int32_t alphabetize_file_references(
 	struct file_reference const *left,
 	struct file_reference const *right);
 int isspace(
@@ -3647,15 +3647,15 @@ static void hs_scenario_scripts_disable(
 	struct scenario *scenario);
 /* port: the script function allowlist */
 static struct hs_syntax_node const *hs_syntax_try_get(
-	long expression_index);
+	int32_t expression_index);
 static boolean hs_syntax_node_linked_twice(
-	long expression_index);
+	int32_t expression_index);
 static short hs_syntax_node_refusal(
 	struct hs_syntax_node const *expression,
 	char const **name);
 struct hs_skipped_nodes;
 static short hs_expression_refusal(
-	long root_expression_index,
+	int32_t root_expression_index,
 	char const **name,
 	struct hs_skipped_nodes *skipped,
 	char const *owner,
@@ -3741,16 +3741,16 @@ static boolean hs_recompile_pending = FALSE;
 static boolean hs_syntax_data_allocated = FALSE;
 /* port: the map's scripts and global initializers that call a function
 maps may not (hs_scenario_functions_check) */
-static unsigned long hs_scenario_disabled_scripts[BIT_VECTOR_SIZE_IN_LONGS(MAXIMUM_HS_SCRIPTS_PER_SCENARIO)];
-static unsigned long hs_scenario_disabled_globals[BIT_VECTOR_SIZE_IN_LONGS(MAXIMUM_HS_GLOBALS)];
+static uint32_t hs_scenario_disabled_scripts[BIT_VECTOR_SIZE_IN_LONGS(MAXIMUM_HS_SCRIPTS_PER_SCENARIO)];
+static uint32_t hs_scenario_disabled_globals[BIT_VECTOR_SIZE_IN_LONGS(MAXIMUM_HS_GLOBALS)];
 /* port: the map's calls and sets a map's scripts may not make, skipped where
 they are while the rest of their scripts runs (hs_scenario_functions_check) */
-static unsigned long hs_scenario_skipped_nodes[BIT_VECTOR_SIZE_IN_LONGS(HS_SYNTAX_NODES_CAPACITY)];
+static uint32_t hs_scenario_skipped_nodes[BIT_VECTOR_SIZE_IN_LONGS(HS_SYNTAX_NODES_CAPACITY)];
 /* port: the nodes linked to, then walked (hs_scenario_functions_check) */
-static unsigned long hs_syntax_nodes_marked[BIT_VECTOR_SIZE_IN_LONGS(HS_SYNTAX_NODES_CAPACITY)];
+static uint32_t hs_syntax_nodes_marked[BIT_VECTOR_SIZE_IN_LONGS(HS_SYNTAX_NODES_CAPACITY)];
 #define hs_token_enumerators hs_function_table.token_enumerators
 struct data_array *hs_syntax_data;
-extern long global_scenario_index;
+extern int32_t global_scenario_index;
 extern struct hs_function_table_storage hs_function_table;
 extern short const hs_external_global_count;
 extern struct hs_external_global_definition *hs_external_globals[];
@@ -3799,1579 +3799,1579 @@ struct hs_function_definition_with_6_parameters
 
 static void ai_debug_sound_point_set_evaluate(
 	short function_index,
-	long thread_index,
+	int32_t thread_index,
 	boolean initialize);
 static void ai_debug_speak_evaluate(
 	short function_index,
-	long thread_index,
+	int32_t thread_index,
 	boolean initialize);
 static void ai_debug_speak_list_evaluate(
 	short function_index,
-	long thread_index,
+	int32_t thread_index,
 	boolean initialize);
 static void ai_debug_teleport_to_evaluate(
 	short function_index,
-	long thread_index,
+	int32_t thread_index,
 	boolean initialize);
 static void ai_debug_vocalize_evaluate(
 	short function_index,
-	long thread_index,
+	int32_t thread_index,
 	boolean initialize);
 static void ai_globals_ai_active_evaluate(
 	short function_index,
-	long thread_index,
+	int32_t thread_index,
 	boolean initialize);
 static void ai_globals_dialogue_triggers_enabled_evaluate(
 	short function_index,
-	long thread_index,
+	int32_t thread_index,
 	boolean initialize);
 static void ai_globals_grenades_enabled_evaluate(
 	short function_index,
-	long thread_index,
+	int32_t thread_index,
 	boolean initialize);
 static void ai_profile_change_render_spray_evaluate(
 	short function_index,
-	long thread_index,
+	int32_t thread_index,
 	boolean initialize);
 static void ai_scripting_allegiance_broken_evaluate(
 	short function_index,
-	long thread_index,
+	int32_t thread_index,
 	boolean initialize);
 static void ai_scripting_allegiance_evaluate(
 	short function_index,
-	long thread_index,
+	int32_t thread_index,
 	boolean initialize);
 static void ai_scripting_allegiance_remove_evaluate(
 	short function_index,
-	long thread_index,
+	int32_t thread_index,
 	boolean initialize);
 static void ai_scripting_allow_charge_evaluate(
 	short function_index,
-	long thread_index,
+	int32_t thread_index,
 	boolean initialize);
 static void ai_scripting_allow_dormant_evaluate(
 	short function_index,
-	long thread_index,
+	int32_t thread_index,
 	boolean initialize);
 static void ai_scripting_attach_free_evaluate(
 	short function_index,
-	long thread_index,
+	int32_t thread_index,
 	boolean initialize);
 static void ai_scripting_attach_unit_evaluate(
 	short function_index,
-	long thread_index,
+	int32_t thread_index,
 	boolean initialize);
 static void ai_scripting_attach_units_evaluate(
 	short function_index,
-	long thread_index,
+	int32_t thread_index,
 	boolean initialize);
 static void ai_scripting_attack_evaluate(
 	short function_index,
-	long thread_index,
+	int32_t thread_index,
 	boolean initialize);
 static void ai_scripting_automatic_migration_target_evaluate(
 	short function_index,
-	long thread_index,
+	int32_t thread_index,
 	boolean initialize);
 static void ai_scripting_berserk_evaluate(
 	short function_index,
-	long thread_index,
+	int32_t thread_index,
 	boolean initialize);
 static void ai_scripting_braindead_by_unit_evaluate(
 	short function_index,
-	long thread_index,
+	int32_t thread_index,
 	boolean initialize);
 static void ai_scripting_braindead_evaluate(
 	short function_index,
-	long thread_index,
+	int32_t thread_index,
 	boolean initialize);
 static void ai_scripting_command_list_advance_by_unit_evaluate(
 	short function_index,
-	long thread_index,
+	int32_t thread_index,
 	boolean initialize);
 static void ai_scripting_command_list_advance_evaluate(
 	short function_index,
-	long thread_index,
+	int32_t thread_index,
 	boolean initialize);
 static void ai_scripting_command_list_by_unit_evaluate(
 	short function_index,
-	long thread_index,
+	int32_t thread_index,
 	boolean initialize);
 static void ai_scripting_command_list_evaluate(
 	short function_index,
-	long thread_index,
+	int32_t thread_index,
 	boolean initialize);
 static void ai_scripting_command_list_status_evaluate(
 	short function_index,
-	long thread_index,
+	int32_t thread_index,
 	boolean initialize);
 static void ai_scripting_conversation_advance_evaluate(
 	short function_index,
-	long thread_index,
+	int32_t thread_index,
 	boolean initialize);
 static void ai_scripting_conversation_evaluate(
 	short function_index,
-	long thread_index,
+	int32_t thread_index,
 	boolean initialize);
 static void ai_scripting_conversation_line_evaluate(
 	short function_index,
-	long thread_index,
+	int32_t thread_index,
 	boolean initialize);
 static void ai_scripting_conversation_status_evaluate(
 	short function_index,
-	long thread_index,
+	int32_t thread_index,
 	boolean initialize);
 static void ai_scripting_conversation_stop_evaluate(
 	short function_index,
-	long thread_index,
+	int32_t thread_index,
 	boolean initialize);
 static void ai_scripting_defend_evaluate(
 	short function_index,
-	long thread_index,
+	int32_t thread_index,
 	boolean initialize);
 static void ai_scripting_deselect_evaluate(
 	short function_index,
-	long thread_index,
+	int32_t thread_index,
 	boolean initialize);
 static void ai_scripting_detach_unit_evaluate(
 	short function_index,
-	long thread_index,
+	int32_t thread_index,
 	boolean initialize);
 static void ai_scripting_detach_units_evaluate(
 	short function_index,
-	long thread_index,
+	int32_t thread_index,
 	boolean initialize);
 static void ai_scripting_erase_all_evaluate(
 	short function_index,
-	long thread_index,
+	int32_t thread_index,
 	boolean initialize);
 static void ai_scripting_erase_evaluate(
 	short function_index,
-	long thread_index,
+	int32_t thread_index,
 	boolean initialize);
 static void ai_scripting_exit_vehicle_evaluate(
 	short function_index,
-	long thread_index,
+	int32_t thread_index,
 	boolean initialize);
 static void ai_scripting_follow_distance_evaluate(
 	short function_index,
-	long thread_index,
+	int32_t thread_index,
 	boolean initialize);
 static void ai_scripting_follow_target_ai_evaluate(
 	short function_index,
-	long thread_index,
+	int32_t thread_index,
 	boolean initialize);
 static void ai_scripting_follow_target_disable_evaluate(
 	short function_index,
-	long thread_index,
+	int32_t thread_index,
 	boolean initialize);
 static void ai_scripting_follow_target_players_evaluate(
 	short function_index,
-	long thread_index,
+	int32_t thread_index,
 	boolean initialize);
 static void ai_scripting_follow_target_unit_evaluate(
 	short function_index,
-	long thread_index,
+	int32_t thread_index,
 	boolean initialize);
 static void ai_scripting_force_active_by_unit_evaluate(
 	short function_index,
-	long thread_index,
+	int32_t thread_index,
 	boolean initialize);
 static void ai_scripting_force_active_evaluate(
 	short function_index,
-	long thread_index,
+	int32_t thread_index,
 	boolean initialize);
 static void ai_scripting_free_evaluate(
 	short function_index,
-	long thread_index,
+	int32_t thread_index,
 	boolean initialize);
 static void ai_scripting_free_units_evaluate(
 	short function_index,
-	long thread_index,
+	int32_t thread_index,
 	boolean initialize);
 static void ai_scripting_go_to_vehicle_evaluate(
 	short function_index,
-	long thread_index,
+	int32_t thread_index,
 	boolean initialize);
 static void ai_scripting_go_to_vehicle_override_evaluate(
 	short function_index,
-	long thread_index,
+	int32_t thread_index,
 	boolean initialize);
 static void ai_scripting_going_to_vehicle_evaluate(
 	short function_index,
-	long thread_index,
+	int32_t thread_index,
 	boolean initialize);
 static void ai_scripting_ignore_evaluate(
 	short function_index,
-	long thread_index,
+	int32_t thread_index,
 	boolean initialize);
 static void ai_scripting_is_attacking_evaluate(
 	short function_index,
-	long thread_index,
+	int32_t thread_index,
 	boolean initialize);
 static void ai_scripting_kill_evaluate(
 	short function_index,
-	long thread_index,
+	int32_t thread_index,
 	boolean initialize);
 static void ai_scripting_kill_silent_evaluate(
 	short function_index,
-	long thread_index,
+	int32_t thread_index,
 	boolean initialize);
 static void ai_scripting_link_activation_evaluate(
 	short function_index,
-	long thread_index,
+	int32_t thread_index,
 	boolean initialize);
 static void ai_scripting_living_count_evaluate(
 	short function_index,
-	long thread_index,
+	int32_t thread_index,
 	boolean initialize);
 static void ai_scripting_living_fraction_evaluate(
 	short function_index,
-	long thread_index,
+	int32_t thread_index,
 	boolean initialize);
 static void ai_scripting_look_at_object_evaluate(
 	short function_index,
-	long thread_index,
+	int32_t thread_index,
 	boolean initialize);
 static void ai_scripting_magically_see_encounter_evaluate(
 	short function_index,
-	long thread_index,
+	int32_t thread_index,
 	boolean initialize);
 static void ai_scripting_magically_see_players_evaluate(
 	short function_index,
-	long thread_index,
+	int32_t thread_index,
 	boolean initialize);
 static void ai_scripting_magically_see_unit_evaluate(
 	short function_index,
-	long thread_index,
+	int32_t thread_index,
 	boolean initialize);
 static void ai_scripting_magically_see_units_evaluate(
 	short function_index,
-	long thread_index,
+	int32_t thread_index,
 	boolean initialize);
 static void ai_scripting_maneuver_enable_evaluate(
 	short function_index,
-	long thread_index,
+	int32_t thread_index,
 	boolean initialize);
 static void ai_scripting_maneuver_evaluate(
 	short function_index,
-	long thread_index,
+	int32_t thread_index,
 	boolean initialize);
 static void ai_scripting_migrate_and_speak_evaluate(
 	short function_index,
-	long thread_index,
+	int32_t thread_index,
 	boolean initialize);
 static void ai_scripting_migrate_by_unit_evaluate(
 	short function_index,
-	long thread_index,
+	int32_t thread_index,
 	boolean initialize);
 static void ai_scripting_migrate_evaluate(
 	short function_index,
-	long thread_index,
+	int32_t thread_index,
 	boolean initialize);
 static void ai_scripting_nonswarm_count_evaluate(
 	short function_index,
-	long thread_index,
+	int32_t thread_index,
 	boolean initialize);
 static void ai_scripting_place_evaluate(
 	short function_index,
-	long thread_index,
+	int32_t thread_index,
 	boolean initialize);
 static void ai_scripting_playfight_evaluate(
 	short function_index,
-	long thread_index,
+	int32_t thread_index,
 	boolean initialize);
 static void ai_scripting_prefer_target_evaluate(
 	short function_index,
-	long thread_index,
+	int32_t thread_index,
 	boolean initialize);
 static void ai_scripting_reconnect_evaluate(
 	short function_index,
-	long thread_index,
+	int32_t thread_index,
 	boolean initialize);
 static void ai_scripting_renew_evaluate(
 	short function_index,
-	long thread_index,
+	int32_t thread_index,
 	boolean initialize);
 static void ai_scripting_retreat_evaluate(
 	short function_index,
-	long thread_index,
+	int32_t thread_index,
 	boolean initialize);
 static void ai_scripting_select_evaluate(
 	short function_index,
-	long thread_index,
+	int32_t thread_index,
 	boolean initialize);
 static void ai_scripting_set_blind_evaluate(
 	short function_index,
-	long thread_index,
+	int32_t thread_index,
 	boolean initialize);
 static void ai_scripting_set_current_state_evaluate(
 	short function_index,
-	long thread_index,
+	int32_t thread_index,
 	boolean initialize);
 static void ai_scripting_set_deaf_evaluate(
 	short function_index,
-	long thread_index,
+	int32_t thread_index,
 	boolean initialize);
 static void ai_scripting_set_respawn_evaluate(
 	short function_index,
-	long thread_index,
+	int32_t thread_index,
 	boolean initialize);
 static void ai_scripting_set_return_state_evaluate(
 	short function_index,
-	long thread_index,
+	int32_t thread_index,
 	boolean initialize);
 static void ai_scripting_set_team_evaluate(
 	short function_index,
-	long thread_index,
+	int32_t thread_index,
 	boolean initialize);
 static void ai_scripting_spawn_actor_evaluate(
 	short function_index,
-	long thread_index,
+	int32_t thread_index,
 	boolean initialize);
 static void ai_scripting_status_evaluate(
 	short function_index,
-	long thread_index,
+	int32_t thread_index,
 	boolean initialize);
 static void ai_scripting_stop_looking_evaluate(
 	short function_index,
-	long thread_index,
+	int32_t thread_index,
 	boolean initialize);
 static void ai_scripting_strength_evaluate(
 	short function_index,
-	long thread_index,
+	int32_t thread_index,
 	boolean initialize);
 static void ai_scripting_swarm_count_evaluate(
 	short function_index,
-	long thread_index,
+	int32_t thread_index,
 	boolean initialize);
 static void ai_scripting_teleport_starting_location_evaluate(
 	short function_index,
-	long thread_index,
+	int32_t thread_index,
 	boolean initialize);
 static void ai_scripting_teleport_starting_location_if_unsupported_evaluate(
 	short function_index,
-	long thread_index,
+	int32_t thread_index,
 	boolean initialize);
 static void ai_scripting_timer_expire_evaluate(
 	short function_index,
-	long thread_index,
+	int32_t thread_index,
 	boolean initialize);
 static void ai_scripting_timer_start_evaluate(
 	short function_index,
-	long thread_index,
+	int32_t thread_index,
 	boolean initialize);
 static void ai_scripting_try_to_fight_evaluate(
 	short function_index,
-	long thread_index,
+	int32_t thread_index,
 	boolean initialize);
 static void ai_scripting_try_to_fight_nothing_evaluate(
 	short function_index,
-	long thread_index,
+	int32_t thread_index,
 	boolean initialize);
 static void ai_scripting_try_to_fight_player_evaluate(
 	short function_index,
-	long thread_index,
+	int32_t thread_index,
 	boolean initialize);
 static void ai_scripting_vehicle_encounter_evaluate(
 	short function_index,
-	long thread_index,
+	int32_t thread_index,
 	boolean initialize);
 static void ai_scripting_vehicle_enterable_actor_type_evaluate(
 	short function_index,
-	long thread_index,
+	int32_t thread_index,
 	boolean initialize);
 static void ai_scripting_vehicle_enterable_actors_evaluate(
 	short function_index,
-	long thread_index,
+	int32_t thread_index,
 	boolean initialize);
 static void ai_scripting_vehicle_enterable_disable_evaluate(
 	short function_index,
-	long thread_index,
+	int32_t thread_index,
 	boolean initialize);
 static void ai_scripting_vehicle_enterable_distance_evaluate(
 	short function_index,
-	long thread_index,
+	int32_t thread_index,
 	boolean initialize);
 static void ai_scripting_vehicle_enterable_team_evaluate(
 	short function_index,
-	long thread_index,
+	int32_t thread_index,
 	boolean initialize);
 static void attract_mode_start_evaluate(
 	short function_index,
-	long thread_index,
+	int32_t thread_index,
 	boolean initialize);
 static void breakable_surfaces_enable_evaluate(
 	short function_index,
-	long thread_index,
+	int32_t thread_index,
 	boolean initialize);
 static void breakable_surfaces_reset_evaluate(
 	short function_index,
-	long thread_index,
+	int32_t thread_index,
 	boolean initialize);
 static void cheat_active_camouflage_evaluate(
 	short function_index,
-	long thread_index,
+	int32_t thread_index,
 	boolean initialize);
 static void cheat_active_camouflage_local_player_evaluate(
 	short function_index,
-	long thread_index,
+	int32_t thread_index,
 	boolean initialize);
 static void cheat_all_powerups_evaluate(
 	short function_index,
-	long thread_index,
+	int32_t thread_index,
 	boolean initialize);
 static void cheat_all_vehicles_evaluate(
 	short function_index,
-	long thread_index,
+	int32_t thread_index,
 	boolean initialize);
 static void cheat_all_weapons_evaluate(
 	short function_index,
-	long thread_index,
+	int32_t thread_index,
 	boolean initialize);
 static void cheat_teleport_to_camera_evaluate(
 	short function_index,
-	long thread_index,
+	int32_t thread_index,
 	boolean initialize);
 static void cheats_load_evaluate(
 	short function_index,
-	long thread_index,
+	int32_t thread_index,
 	boolean initialize);
 static void cinematic_set_title_delayed_evaluate(
 	short function_index,
-	long thread_index,
+	int32_t thread_index,
 	boolean initialize);
 static void cinematic_set_title_evaluate(
 	short function_index,
-	long thread_index,
+	int32_t thread_index,
 	boolean initialize);
 static void cinematic_show_letterbox_evaluate(
 	short function_index,
-	long thread_index,
+	int32_t thread_index,
 	boolean initialize);
 static void cinematic_skip_start_evaluate(
 	short function_index,
-	long thread_index,
+	int32_t thread_index,
 	boolean initialize);
 static void cinematic_skip_stop_evaluate(
 	short function_index,
-	long thread_index,
+	int32_t thread_index,
 	boolean initialize);
 static void cinematic_start_evaluate(
 	short function_index,
-	long thread_index,
+	int32_t thread_index,
 	boolean initialize);
 static void cinematic_stop_evaluate(
 	short function_index,
-	long thread_index,
+	int32_t thread_index,
 	boolean initialize);
 static void cinematic_suppress_bsp_object_creation_evaluate(
 	short function_index,
-	long thread_index,
+	int32_t thread_index,
 	boolean initialize);
 static void debug_dump_memory_by_file_evaluate(
 	short function_index,
-	long thread_index,
+	int32_t thread_index,
 	boolean initialize);
 static void debug_dump_memory_evaluate(
 	short function_index,
-	long thread_index,
+	int32_t thread_index,
 	boolean initialize);
 static void debug_dump_memory_for_file_evaluate(
 	short function_index,
-	long thread_index,
+	int32_t thread_index,
 	boolean initialize);
 static void debug_player_teleport_evaluate(
 	short function_index,
-	long thread_index,
+	int32_t thread_index,
 	boolean initialize);
 static void debug_pvs_evaluate(
 	short function_index,
-	long thread_index,
+	int32_t thread_index,
 	boolean initialize);
 static void debug_sound_classes_enable_evaluate(
 	short function_index,
-	long thread_index,
+	int32_t thread_index,
 	boolean initialize);
 static void debug_sound_classes_set_distances_evaluate(
 	short function_index,
-	long thread_index,
+	int32_t thread_index,
 	boolean initialize);
 static void debug_sound_classes_set_wet_evaluate(
 	short function_index,
-	long thread_index,
+	int32_t thread_index,
 	boolean initialize);
 static void device_get_position_evaluate(
 	short function_index,
-	long thread_index,
+	int32_t thread_index,
 	boolean initialize);
 static void device_get_power_evaluate(
 	short function_index,
-	long thread_index,
+	int32_t thread_index,
 	boolean initialize);
 static void device_group_change_only_once_more_set_evaluate(
 	short function_index,
-	long thread_index,
+	int32_t thread_index,
 	boolean initialize);
 static void device_group_get_value_evaluate(
 	short function_index,
-	long thread_index,
+	int32_t thread_index,
 	boolean initialize);
 static void device_group_set_actual_value_evaluate(
 	short function_index,
-	long thread_index,
+	int32_t thread_index,
 	boolean initialize);
 static void device_group_set_desired_value_evaluate(
 	short function_index,
-	long thread_index,
+	int32_t thread_index,
 	boolean initialize);
 static void device_one_sided_set_evaluate(
 	short function_index,
-	long thread_index,
+	int32_t thread_index,
 	boolean initialize);
 static void device_operates_automatically_set_evaluate(
 	short function_index,
-	long thread_index,
+	int32_t thread_index,
 	boolean initialize);
 static void device_set_actual_position_evaluate(
 	short function_index,
-	long thread_index,
+	int32_t thread_index,
 	boolean initialize);
 static void device_set_desired_position_evaluate(
 	short function_index,
-	long thread_index,
+	int32_t thread_index,
 	boolean initialize);
 static void device_set_never_appears_locked_evaluate(
 	short function_index,
-	long thread_index,
+	int32_t thread_index,
 	boolean initialize);
 static void device_set_power_evaluate(
 	short function_index,
-	long thread_index,
+	int32_t thread_index,
 	boolean initialize);
 static void director_load_camera_evaluate(
 	short function_index,
-	long thread_index,
+	int32_t thread_index,
 	boolean initialize);
 static void director_save_camera_evaluate(
 	short function_index,
-	long thread_index,
+	int32_t thread_index,
 	boolean initialize);
 static void director_script_camera_evaluate(
 	short function_index,
-	long thread_index,
+	int32_t thread_index,
 	boolean initialize);
 static void display_scenario_help_evaluate(
 	short function_index,
-	long thread_index,
+	int32_t thread_index,
 	boolean initialize);
 static void enumerate_memory_units_test_evaluate(
 	short function_index,
-	long thread_index,
+	int32_t thread_index,
 	boolean initialize);
 static void errors_overflow_suppression_enable_evaluate(
 	short function_index,
-	long thread_index,
+	int32_t thread_index,
 	boolean initialize);
 static void game_all_quiet_evaluate(
 	short function_index,
-	long thread_index,
+	int32_t thread_index,
 	boolean initialize);
 static void game_difficulty_level_get_evaluate(
 	short function_index,
-	long thread_index,
+	int32_t thread_index,
 	boolean initialize);
 static void game_difficulty_level_get_ignore_easy_evaluate(
 	short function_index,
-	long thread_index,
+	int32_t thread_index,
 	boolean initialize);
 static void game_is_cooperative_evaluate(
 	short function_index,
-	long thread_index,
+	int32_t thread_index,
 	boolean initialize);
 static void game_safe_to_save_evaluate(
 	short function_index,
-	long thread_index,
+	int32_t thread_index,
 	boolean initialize);
 static void game_safe_to_speak_evaluate(
 	short function_index,
-	long thread_index,
+	int32_t thread_index,
 	boolean initialize);
 static void game_set_game_variant_from_name_evaluate(
 	short function_index,
-	long thread_index,
+	int32_t thread_index,
 	boolean initialize);
 static void game_state_reverted_evaluate(
 	short function_index,
-	long thread_index,
+	int32_t thread_index,
 	boolean initialize);
 static void game_time_get_evaluate(
 	short function_index,
-	long thread_index,
+	int32_t thread_index,
 	boolean initialize);
 static void game_time_set_speed_evaluate(
 	short function_index,
-	long thread_index,
+	int32_t thread_index,
 	boolean initialize);
 static void garbage_collect_now_evaluate(
 	short function_index,
-	long thread_index,
+	int32_t thread_index,
 	boolean initialize);
 static void global_structure_bsp_index_get_evaluate(
 	short function_index,
-	long thread_index,
+	int32_t thread_index,
 	boolean initialize);
 static void hs_damage_new_evaluate(
 	short function_index,
-	long thread_index,
+	int32_t thread_index,
 	boolean initialize);
 static void hs_damage_object_evaluate(
 	short function_index,
-	long thread_index,
+	int32_t thread_index,
 	boolean initialize);
 static void hs_doc_evaluate(
 	short function_index,
-	long thread_index,
+	int32_t thread_index,
 	boolean initialize);
 static void hs_effect_new_evaluate(
 	short function_index,
-	long thread_index,
+	int32_t thread_index,
 	boolean initialize);
 static void hs_effect_new_from_object_marker_evaluate(
 	short function_index,
-	long thread_index,
+	int32_t thread_index,
 	boolean initialize);
 static void hs_help_evaluate(
 	short function_index,
-	long thread_index,
+	int32_t thread_index,
 	boolean initialize);
 static void hs_not_evaluate(
 	short function_index,
-	long thread_index,
+	int32_t thread_index,
 	boolean initialize);
 static void hs_object_create_anew_containing_evaluate(
 	short function_index,
-	long thread_index,
+	int32_t thread_index,
 	boolean initialize);
 static void hs_object_create_anew_evaluate(
 	short function_index,
-	long thread_index,
+	int32_t thread_index,
 	boolean initialize);
 static void hs_object_create_containing_evaluate(
 	short function_index,
-	long thread_index,
+	int32_t thread_index,
 	boolean initialize);
 static void hs_object_create_evaluate(
 	short function_index,
-	long thread_index,
+	int32_t thread_index,
 	boolean initialize);
 static void hs_object_destroy_all_evaluate(
 	short function_index,
-	long thread_index,
+	int32_t thread_index,
 	boolean initialize);
 static void hs_object_destroy_containing_evaluate(
 	short function_index,
-	long thread_index,
+	int32_t thread_index,
 	boolean initialize);
 static void hs_object_destroy_evaluate(
 	short function_index,
-	long thread_index,
+	int32_t thread_index,
 	boolean initialize);
 static void hs_object_list_get_element_evaluate(
 	short function_index,
-	long thread_index,
+	int32_t thread_index,
 	boolean initialize);
 static void hs_object_set_facing_evaluate(
 	short function_index,
-	long thread_index,
+	int32_t thread_index,
 	boolean initialize);
 static void hs_object_set_permutation_evaluate(
 	short function_index,
-	long thread_index,
+	int32_t thread_index,
 	boolean initialize);
 static void hs_object_set_shield_evaluate(
 	short function_index,
-	long thread_index,
+	int32_t thread_index,
 	boolean initialize);
 static void hs_object_teleport_evaluate(
 	short function_index,
-	long thread_index,
+	int32_t thread_index,
 	boolean initialize);
 static void hs_objects_can_see_flag_evaluate(
 	short function_index,
-	long thread_index,
+	int32_t thread_index,
 	boolean initialize);
 static void hs_objects_can_see_object_evaluate(
 	short function_index,
-	long thread_index,
+	int32_t thread_index,
 	boolean initialize);
 static void hs_objects_delete_by_definition_evaluate(
 	short function_index,
-	long thread_index,
+	int32_t thread_index,
 	boolean initialize);
 static void hs_objects_predict_evaluate(
 	short function_index,
-	long thread_index,
+	int32_t thread_index,
 	boolean initialize);
 static void hs_players_evaluate(
 	short function_index,
-	long thread_index,
+	int32_t thread_index,
 	boolean initialize);
 static void hs_print_evaluate(
 	short function_index,
-	long thread_index,
+	int32_t thread_index,
 	boolean initialize);
 static void hs_recompile_evaluate(
 	short function_index,
-	long thread_index,
+	int32_t thread_index,
 	boolean initialize);
 static void hs_sound_get_gain_evaluate(
 	short function_index,
-	long thread_index,
+	int32_t thread_index,
 	boolean initialize);
 static void hs_sound_set_gain_evaluate(
 	short function_index,
-	long thread_index,
+	int32_t thread_index,
 	boolean initialize);
 static void hs_teleport_players_not_in_trigger_volume_evaluate(
 	short function_index,
-	long thread_index,
+	int32_t thread_index,
 	boolean initialize);
 static void hs_trigger_volume_test_objects_all_evaluate(
 	short function_index,
-	long thread_index,
+	int32_t thread_index,
 	boolean initialize);
 static void hs_trigger_volume_test_objects_any_evaluate(
 	short function_index,
-	long thread_index,
+	int32_t thread_index,
 	boolean initialize);
 static void hud_activate_team_nav_point_with_flag_evaluate(
 	short function_index,
-	long thread_index,
+	int32_t thread_index,
 	boolean initialize);
 static void hud_activate_team_nav_point_with_object_evaluate(
 	short function_index,
-	long thread_index,
+	int32_t thread_index,
 	boolean initialize);
 static void hud_deactivate_team_nav_point_with_flag_evaluate(
 	short function_index,
-	long thread_index,
+	int32_t thread_index,
 	boolean initialize);
 static void hud_deactivate_team_nav_point_with_object_evaluate(
 	short function_index,
-	long thread_index,
+	int32_t thread_index,
 	boolean initialize);
 static void hud_unit_activate_nav_point_with_flag_evaluate(
 	short function_index,
-	long thread_index,
+	int32_t thread_index,
 	boolean initialize);
 static void hud_unit_activate_nav_point_with_object_evaluate(
 	short function_index,
-	long thread_index,
+	int32_t thread_index,
 	boolean initialize);
 static void hud_unit_deactivate_nav_point_with_flag_evaluate(
 	short function_index,
-	long thread_index,
+	int32_t thread_index,
 	boolean initialize);
 static void hud_unit_deactivate_nav_point_with_object_evaluate(
 	short function_index,
-	long thread_index,
+	int32_t thread_index,
 	boolean initialize);
 static void lights_enable_evaluate(
 	short function_index,
-	long thread_index,
+	int32_t thread_index,
 	boolean initialize);
 static void main_crash_evaluate(
 	short function_index,
-	long thread_index,
+	int32_t thread_index,
 	boolean initialize);
 static void main_load_core_at_startup_evaluate(
 	short function_index,
-	long thread_index,
+	int32_t thread_index,
 	boolean initialize);
 static void main_load_core_evaluate(
 	short function_index,
-	long thread_index,
+	int32_t thread_index,
 	boolean initialize);
 static void main_load_core_name_at_startup_evaluate(
 	short function_index,
-	long thread_index,
+	int32_t thread_index,
 	boolean initialize);
 static void main_load_core_name_evaluate(
 	short function_index,
-	long thread_index,
+	int32_t thread_index,
 	boolean initialize);
 static void main_lost_map_evaluate(
 	short function_index,
-	long thread_index,
+	int32_t thread_index,
 	boolean initialize);
 static void main_print_version_evaluate(
 	short function_index,
-	long thread_index,
+	int32_t thread_index,
 	boolean initialize);
 static void main_reset_map_evaluate(
 	short function_index,
-	long thread_index,
+	int32_t thread_index,
 	boolean initialize);
 static void main_revert_map_evaluate(
 	short function_index,
-	long thread_index,
+	int32_t thread_index,
 	boolean initialize);
 static void main_save_cancel_evaluate(
 	short function_index,
-	long thread_index,
+	int32_t thread_index,
 	boolean initialize);
 static void main_save_core_evaluate(
 	short function_index,
-	long thread_index,
+	int32_t thread_index,
 	boolean initialize);
 static void main_save_core_name_evaluate(
 	short function_index,
-	long thread_index,
+	int32_t thread_index,
 	boolean initialize);
 static void main_save_map_no_timeout_evaluate(
 	short function_index,
-	long thread_index,
+	int32_t thread_index,
 	boolean initialize);
 static void main_save_map_nonsafe_evaluate(
 	short function_index,
-	long thread_index,
+	int32_t thread_index,
 	boolean initialize);
 static void main_save_map_safe_evaluate(
 	short function_index,
-	long thread_index,
+	int32_t thread_index,
 	boolean initialize);
 static void main_saving_map_evaluate(
 	short function_index,
-	long thread_index,
+	int32_t thread_index,
 	boolean initialize);
 static void main_set_difficulty_evaluate(
 	short function_index,
-	long thread_index,
+	int32_t thread_index,
 	boolean initialize);
 static void main_set_game_connection_to_film_playback_evaluate(
 	short function_index,
-	long thread_index,
+	int32_t thread_index,
 	boolean initialize);
 static void main_set_map_name_evaluate(
 	short function_index,
-	long thread_index,
+	int32_t thread_index,
 	boolean initialize);
 static void main_set_multiplayer_map_name_evaluate(
 	short function_index,
-	long thread_index,
+	int32_t thread_index,
 	boolean initialize);
 static void main_skip_evaluate(
 	short function_index,
-	long thread_index,
+	int32_t thread_index,
 	boolean initialize);
 static void main_won_map_evaluate(
 	short function_index,
-	long thread_index,
+	int32_t thread_index,
 	boolean initialize);
 static void network_game_client_request_immediate_start_evaluate(
 	short function_index,
-	long thread_index,
+	int32_t thread_index,
 	boolean initialize);
 static void numeric_countdown_timer_get_evaluate(
 	short function_index,
-	long thread_index,
+	int32_t thread_index,
 	boolean initialize);
 static void numeric_countdown_timer_restart_evaluate(
 	short function_index,
-	long thread_index,
+	int32_t thread_index,
 	boolean initialize);
 static void numeric_countdown_timer_set_evaluate(
 	short function_index,
-	long thread_index,
+	int32_t thread_index,
 	boolean initialize);
 static void numeric_countdown_timer_stop_evaluate(
 	short function_index,
-	long thread_index,
+	int32_t thread_index,
 	boolean initialize);
 static void object_beautify_evaluate(
 	short function_index,
-	long thread_index,
+	int32_t thread_index,
 	boolean initialize);
 static void object_can_take_damage_evaluate(
 	short function_index,
-	long thread_index,
+	int32_t thread_index,
 	boolean initialize);
 static void object_cannot_take_damage_evaluate(
 	short function_index,
-	long thread_index,
+	int32_t thread_index,
 	boolean initialize);
 static void object_definition_predict_evaluate(
 	short function_index,
-	long thread_index,
+	int32_t thread_index,
 	boolean initialize);
 static void object_list_count_evaluate(
 	short function_index,
-	long thread_index,
+	int32_t thread_index,
 	boolean initialize);
 static void object_list_from_ai_reference_evaluate(
 	short function_index,
-	long thread_index,
+	int32_t thread_index,
 	boolean initialize);
 static void object_pvs_activate_evaluate(
 	short function_index,
-	long thread_index,
+	int32_t thread_index,
 	boolean initialize);
 static void object_pvs_clear_evaluate(
 	short function_index,
-	long thread_index,
+	int32_t thread_index,
 	boolean initialize);
 static void object_pvs_set_camera_point_evaluate(
 	short function_index,
-	long thread_index,
+	int32_t thread_index,
 	boolean initialize);
 static void object_pvs_set_object_evaluate(
 	short function_index,
-	long thread_index,
+	int32_t thread_index,
 	boolean initialize);
 static void object_scripting_set_collideable_evaluate(
 	short function_index,
-	long thread_index,
+	int32_t thread_index,
 	boolean initialize);
 static void object_set_melee_attack_inhibited_evaluate(
 	short function_index,
-	long thread_index,
+	int32_t thread_index,
 	boolean initialize);
 static void object_set_ranged_attack_inhibited_evaluate(
 	short function_index,
-	long thread_index,
+	int32_t thread_index,
 	boolean initialize);
 static void objects_dump_memory_evaluate(
 	short function_index,
-	long thread_index,
+	int32_t thread_index,
 	boolean initialize);
 static void objects_scripting_attach_evaluate(
 	short function_index,
-	long thread_index,
+	int32_t thread_index,
 	boolean initialize);
 static void objects_scripting_detach_evaluate(
 	short function_index,
-	long thread_index,
+	int32_t thread_index,
 	boolean initialize);
 static void objects_scripting_set_scale_evaluate(
 	short function_index,
-	long thread_index,
+	int32_t thread_index,
 	boolean initialize);
 static void player0_joystick_set_is_normal_evaluate(
 	short function_index,
-	long thread_index,
+	int32_t thread_index,
 	boolean initialize);
 static void player0_look_invert_pitch_evaluate(
 	short function_index,
-	long thread_index,
+	int32_t thread_index,
 	boolean initialize);
 static void player0_look_pitch_is_inverted_evaluate(
 	short function_index,
-	long thread_index,
+	int32_t thread_index,
 	boolean initialize);
 static void player_add_equipment_evaluate(
 	short function_index,
-	long thread_index,
+	int32_t thread_index,
 	boolean initialize);
 static void player_control_action_test_accept_evaluate(
 	short function_index,
-	long thread_index,
+	int32_t thread_index,
 	boolean initialize);
 static void player_control_action_test_action_evaluate(
 	short function_index,
-	long thread_index,
+	int32_t thread_index,
 	boolean initialize);
 static void player_control_action_test_back_evaluate(
 	short function_index,
-	long thread_index,
+	int32_t thread_index,
 	boolean initialize);
 static void player_control_action_test_grenade_trigger_evaluate(
 	short function_index,
-	long thread_index,
+	int32_t thread_index,
 	boolean initialize);
 static void player_control_action_test_jump_evaluate(
 	short function_index,
-	long thread_index,
+	int32_t thread_index,
 	boolean initialize);
 static void player_control_action_test_look_relative_all_directions_evaluate(
 	short function_index,
-	long thread_index,
+	int32_t thread_index,
 	boolean initialize);
 static void player_control_action_test_look_relative_down_evaluate(
 	short function_index,
-	long thread_index,
+	int32_t thread_index,
 	boolean initialize);
 static void player_control_action_test_look_relative_left_evaluate(
 	short function_index,
-	long thread_index,
+	int32_t thread_index,
 	boolean initialize);
 static void player_control_action_test_look_relative_right_evaluate(
 	short function_index,
-	long thread_index,
+	int32_t thread_index,
 	boolean initialize);
 static void player_control_action_test_look_relative_up_evaluate(
 	short function_index,
-	long thread_index,
+	int32_t thread_index,
 	boolean initialize);
 static void player_control_action_test_move_relative_all_directions_evaluate(
 	short function_index,
-	long thread_index,
+	int32_t thread_index,
 	boolean initialize);
 static void player_control_action_test_primary_trigger_evaluate(
 	short function_index,
-	long thread_index,
+	int32_t thread_index,
 	boolean initialize);
 static void player_control_action_test_reset_evaluate(
 	short function_index,
-	long thread_index,
+	int32_t thread_index,
 	boolean initialize);
 static void player_control_action_test_zoom_evaluate(
 	short function_index,
-	long thread_index,
+	int32_t thread_index,
 	boolean initialize);
 static void player_effect_screen_fade_in_evaluate(
 	short function_index,
-	long thread_index,
+	int32_t thread_index,
 	boolean initialize);
 static void player_effect_screen_fade_out_evaluate(
 	short function_index,
-	long thread_index,
+	int32_t thread_index,
 	boolean initialize);
 static void player_input_enable_evaluate(
 	short function_index,
-	long thread_index,
+	int32_t thread_index,
 	boolean initialize);
 static void player_ui_activate_all_solo_levels_evaluate(
 	short function_index,
-	long thread_index,
+	int32_t thread_index,
 	boolean initialize);
 static void player_ui_fast_setup_network_server_evaluate(
 	short function_index,
-	long thread_index,
+	int32_t thread_index,
 	boolean initialize);
 static void players_unzoom_all_evaluate(
 	short function_index,
-	long thread_index,
+	int32_t thread_index,
 	boolean initialize);
 static void profile_dump_to_file_evaluate(
 	short function_index,
-	long thread_index,
+	int32_t thread_index,
 	boolean initialize);
 static void profile_graph_toggle_evaluate(
 	short function_index,
-	long thread_index,
+	int32_t thread_index,
 	boolean initialize);
 static void profile_initialize_evaluate(
 	short function_index,
-	long thread_index,
+	int32_t thread_index,
 	boolean initialize);
 static void profile_sections_activate_evaluate(
 	short function_index,
-	long thread_index,
+	int32_t thread_index,
 	boolean initialize);
 static void profile_sections_deactivate_evaluate(
 	short function_index,
-	long thread_index,
+	int32_t thread_index,
 	boolean initialize);
 static void radiosity_hack_find_point_evaluate(
 	short function_index,
-	long thread_index,
+	int32_t thread_index,
 	boolean initialize);
 static void radiosity_hack_save_evaluate(
 	short function_index,
-	long thread_index,
+	int32_t thread_index,
 	boolean initialize);
 static void radiosity_hack_start_evaluate(
 	short function_index,
-	long thread_index,
+	int32_t thread_index,
 	boolean initialize);
 static void random_range_evaluate(
 	short function_index,
-	long thread_index,
+	int32_t thread_index,
 	boolean initialize);
 static void rasterizer_decals_flush_evaluate(
 	short function_index,
-	long thread_index,
+	int32_t thread_index,
 	boolean initialize);
 static void rasterizer_fps_accumulate_evaluate(
 	short function_index,
-	long thread_index,
+	int32_t thread_index,
 	boolean initialize);
 static void rasterizer_lights_reset_for_new_map_evaluate(
 	short function_index,
-	long thread_index,
+	int32_t thread_index,
 	boolean initialize);
 static void rasterizer_model_ambient_reflection_tint_evaluate(
 	short function_index,
-	long thread_index,
+	int32_t thread_index,
 	boolean initialize);
 static void rasterizer_screen_effect_set_convolution_evaluate(
 	short function_index,
-	long thread_index,
+	int32_t thread_index,
 	boolean initialize);
 static void rasterizer_screen_effect_set_filter_desaturation_tint_evaluate(
 	short function_index,
-	long thread_index,
+	int32_t thread_index,
 	boolean initialize);
 static void rasterizer_screen_effect_set_filter_evaluate(
 	short function_index,
-	long thread_index,
+	int32_t thread_index,
 	boolean initialize);
 static void rasterizer_screen_effect_set_video_evaluate(
 	short function_index,
-	long thread_index,
+	int32_t thread_index,
 	boolean initialize);
 static void rasterizer_screen_effect_start_evaluate(
 	short function_index,
-	long thread_index,
+	int32_t thread_index,
 	boolean initialize);
 static void rasterizer_screen_effect_stop_evaluate(
 	short function_index,
-	long thread_index,
+	int32_t thread_index,
 	boolean initialize);
 static void rasterizer_script_screen_effect_set_value_evaluate(
 	short function_index,
-	long thread_index,
+	int32_t thread_index,
 	boolean initialize);
 static void rasterizer_set_near_clip_distance_evaluate(
 	short function_index,
-	long thread_index,
+	int32_t thread_index,
 	boolean initialize);
 static void real_random_range_evaluate(
 	short function_index,
-	long thread_index,
+	int32_t thread_index,
 	boolean initialize);
 static void recorded_animation_get_time_left_evaluate(
 	short function_index,
-	long thread_index,
+	int32_t thread_index,
 	boolean initialize);
 static void recorded_animation_kill_evaluate(
 	short function_index,
-	long thread_index,
+	int32_t thread_index,
 	boolean initialize);
 static void recorded_animation_play_and_delete_evaluate(
 	short function_index,
-	long thread_index,
+	int32_t thread_index,
 	boolean initialize);
 static void recorded_animation_play_and_hover_evaluate(
 	short function_index,
-	long thread_index,
+	int32_t thread_index,
 	boolean initialize);
 static void recorded_animation_play_evaluate(
 	short function_index,
-	long thread_index,
+	int32_t thread_index,
 	boolean initialize);
 static void render_effects_evaluate(
 	short function_index,
-	long thread_index,
+	int32_t thread_index,
 	boolean initialize);
 static void saved_game_files_delete_all_custom_profiles_evaluate(
 	short function_index,
-	long thread_index,
+	int32_t thread_index,
 	boolean initialize);
 static void scenario_switch_structure_bsp_evaluate(
 	short function_index,
-	long thread_index,
+	int32_t thread_index,
 	boolean initialize);
 static void scenario_trigger_volume_test_object_evaluate(
 	short function_index,
-	long thread_index,
+	int32_t thread_index,
 	boolean initialize);
 static void scenery_animation_start_at_frame_evaluate(
 	short function_index,
-	long thread_index,
+	int32_t thread_index,
 	boolean initialize);
 static void scenery_animation_start_evaluate(
 	short function_index,
-	long thread_index,
+	int32_t thread_index,
 	boolean initialize);
 static void scenery_get_animation_time_evaluate(
 	short function_index,
-	long thread_index,
+	int32_t thread_index,
 	boolean initialize);
 static void scripted_camera_set_absolute_evaluate(
 	short function_index,
-	long thread_index,
+	int32_t thread_index,
 	boolean initialize);
 static void scripted_camera_set_animation_evaluate(
 	short function_index,
-	long thread_index,
+	int32_t thread_index,
 	boolean initialize);
 static void scripted_camera_set_dead_evaluate(
 	short function_index,
-	long thread_index,
+	int32_t thread_index,
 	boolean initialize);
 static void scripted_camera_set_evaluate(
 	short function_index,
-	long thread_index,
+	int32_t thread_index,
 	boolean initialize);
 static void scripted_camera_set_first_person_evaluate(
 	short function_index,
-	long thread_index,
+	int32_t thread_index,
 	boolean initialize);
 static void scripted_camera_time_evaluate(
 	short function_index,
-	long thread_index,
+	int32_t thread_index,
 	boolean initialize);
 static void scripted_foley_predict_evaluate(
 	short function_index,
-	long thread_index,
+	int32_t thread_index,
 	boolean initialize);
 static void scripted_hud_blink_health_evaluate(
 	short function_index,
-	long thread_index,
+	int32_t thread_index,
 	boolean initialize);
 static void scripted_hud_blink_motion_sensor_evaluate(
 	short function_index,
-	long thread_index,
+	int32_t thread_index,
 	boolean initialize);
 static void scripted_hud_blink_shield_evaluate(
 	short function_index,
-	long thread_index,
+	int32_t thread_index,
 	boolean initialize);
 static void scripted_hud_get_timer_ticks_evaluate(
 	short function_index,
-	long thread_index,
+	int32_t thread_index,
 	boolean initialize);
 static void scripted_hud_messages_clear_evaluate(
 	short function_index,
-	long thread_index,
+	int32_t thread_index,
 	boolean initialize);
 static void scripted_hud_pause_timer_evaluate(
 	short function_index,
-	long thread_index,
+	int32_t thread_index,
 	boolean initialize);
 static void scripted_hud_restart_flashing_evaluate(
 	short function_index,
-	long thread_index,
+	int32_t thread_index,
 	boolean initialize);
 static void scripted_hud_set_flashing_state_evaluate(
 	short function_index,
-	long thread_index,
+	int32_t thread_index,
 	boolean initialize);
 static void scripted_hud_set_objective_evaluate(
 	short function_index,
-	long thread_index,
+	int32_t thread_index,
 	boolean initialize);
 static void scripted_hud_set_state_message_evaluate(
 	short function_index,
-	long thread_index,
+	int32_t thread_index,
 	boolean initialize);
 static void scripted_hud_set_timer_position_evaluate(
 	short function_index,
-	long thread_index,
+	int32_t thread_index,
 	boolean initialize);
 static void scripted_hud_set_timer_time_evaluate(
 	short function_index,
-	long thread_index,
+	int32_t thread_index,
 	boolean initialize);
 static void scripted_hud_set_timer_warning_cutoff_evaluate(
 	short function_index,
-	long thread_index,
+	int32_t thread_index,
 	boolean initialize);
 static void scripted_hud_show_crosshair_evaluate(
 	short function_index,
-	long thread_index,
+	int32_t thread_index,
 	boolean initialize);
 static void scripted_hud_show_health_evaluate(
 	short function_index,
-	long thread_index,
+	int32_t thread_index,
 	boolean initialize);
 static void scripted_hud_show_motion_sensor_evaluate(
 	short function_index,
-	long thread_index,
+	int32_t thread_index,
 	boolean initialize);
 static void scripted_hud_show_shield_evaluate(
 	short function_index,
-	long thread_index,
+	int32_t thread_index,
 	boolean initialize);
 static void scripted_hud_show_timer_evaluate(
 	short function_index,
-	long thread_index,
+	int32_t thread_index,
 	boolean initialize);
 static void scripted_hud_time_code_reset_evaluate(
 	short function_index,
-	long thread_index,
+	int32_t thread_index,
 	boolean initialize);
 static void scripted_hud_time_code_show_evaluate(
 	short function_index,
-	long thread_index,
+	int32_t thread_index,
 	boolean initialize);
 static void scripted_hud_time_code_start_evaluate(
 	short function_index,
-	long thread_index,
+	int32_t thread_index,
 	boolean initialize);
 static void scripted_looping_sound_set_alternate_evaluate(
 	short function_index,
-	long thread_index,
+	int32_t thread_index,
 	boolean initialize);
 static void scripted_looping_sound_set_scale_evaluate(
 	short function_index,
-	long thread_index,
+	int32_t thread_index,
 	boolean initialize);
 static void scripted_looping_sound_start_evaluate(
 	short function_index,
-	long thread_index,
+	int32_t thread_index,
 	boolean initialize);
 static void scripted_looping_sound_stop_evaluate(
 	short function_index,
-	long thread_index,
+	int32_t thread_index,
 	boolean initialize);
 static void scripted_player_control_set_camera_control_evaluate(
 	short function_index,
-	long thread_index,
+	int32_t thread_index,
 	boolean initialize);
 static void scripted_player_effect_set_rotation_evaluate(
 	short function_index,
-	long thread_index,
+	int32_t thread_index,
 	boolean initialize);
 static void scripted_player_effect_set_rumble_evaluate(
 	short function_index,
-	long thread_index,
+	int32_t thread_index,
 	boolean initialize);
 static void scripted_player_effect_set_translation_evaluate(
 	short function_index,
-	long thread_index,
+	int32_t thread_index,
 	boolean initialize);
 static void scripted_player_effect_start_evaluate(
 	short function_index,
-	long thread_index,
+	int32_t thread_index,
 	boolean initialize);
 static void scripted_player_effect_stop_evaluate(
 	short function_index,
-	long thread_index,
+	int32_t thread_index,
 	boolean initialize);
 static void scripted_show_hud_evaluate(
 	short function_index,
-	long thread_index,
+	int32_t thread_index,
 	boolean initialize);
 static void scripted_show_hud_help_text_evaluate(
 	short function_index,
-	long thread_index,
+	int32_t thread_index,
 	boolean initialize);
 static void scripted_sound_new_evaluate(
 	short function_index,
-	long thread_index,
+	int32_t thread_index,
 	boolean initialize);
 static void scripted_sound_stop_evaluate(
 	short function_index,
-	long thread_index,
+	int32_t thread_index,
 	boolean initialize);
 static void scripted_sound_time_evaluate(
 	short function_index,
-	long thread_index,
+	int32_t thread_index,
 	boolean initialize);
 static void scripting_magic_melee_attack_evaluate(
 	short function_index,
-	long thread_index,
+	int32_t thread_index,
 	boolean initialize);
 static void scripting_set_magic_base_seat_evaluate(
 	short function_index,
-	long thread_index,
+	int32_t thread_index,
 	boolean initialize);
 static void sound_cache_flush_evaluate(
 	short function_index,
-	long thread_index,
+	int32_t thread_index,
 	boolean initialize);
 static void sound_class_set_gain_evaluate(
 	short function_index,
-	long thread_index,
+	int32_t thread_index,
 	boolean initialize);
 static void sound_enable_evaluate(
 	short function_index,
-	long thread_index,
+	int32_t thread_index,
 	boolean initialize);
 static void structure_lens_flares_place_evaluate(
 	short function_index,
-	long thread_index,
+	int32_t thread_index,
 	boolean initialize);
 static void tag_groups_dump_memory_evaluate(
 	short function_index,
-	long thread_index,
+	int32_t thread_index,
 	boolean initialize);
 static void terminal_clear_evaluate(
 	short function_index,
-	long thread_index,
+	int32_t thread_index,
 	boolean initialize);
 static void texture_cache_flush_evaluate(
 	short function_index,
-	long thread_index,
+	int32_t thread_index,
 	boolean initialize);
 static void ui_widget_debug_show_path_evaluate(
 	short function_index,
-	long thread_index,
+	int32_t thread_index,
 	boolean initialize);
 static void unit_aim_without_turning_evaluate(
 	short function_index,
-	long thread_index,
+	int32_t thread_index,
 	boolean initialize);
 static void unit_close_evaluate(
 	short function_index,
-	long thread_index,
+	int32_t thread_index,
 	boolean initialize);
 static void unit_custom_animation_at_frame_evaluate(
 	short function_index,
-	long thread_index,
+	int32_t thread_index,
 	boolean initialize);
 static void unit_get_current_flashlight_state_evaluate(
 	short function_index,
-	long thread_index,
+	int32_t thread_index,
 	boolean initialize);
 static void unit_get_custom_animation_time_evaluate(
 	short function_index,
-	long thread_index,
+	int32_t thread_index,
 	boolean initialize);
 static void unit_is_playing_custom_animation_evaluate(
 	short function_index,
-	long thread_index,
+	int32_t thread_index,
 	boolean initialize);
 static void unit_kill_evaluate(
 	short function_index,
-	long thread_index,
+	int32_t thread_index,
 	boolean initialize);
 static void unit_kill_silent_evaluate(
 	short function_index,
-	long thread_index,
+	int32_t thread_index,
 	boolean initialize);
 static void unit_open_evaluate(
 	short function_index,
-	long thread_index,
+	int32_t thread_index,
 	boolean initialize);
 static void unit_scripting_can_blink_evaluate(
 	short function_index,
-	long thread_index,
+	int32_t thread_index,
 	boolean initialize);
 static void unit_scripting_doesnt_drop_items_evaluate(
 	short function_index,
-	long thread_index,
+	int32_t thread_index,
 	boolean initialize);
 static void unit_scripting_enter_vehicle_evaluate(
 	short function_index,
-	long thread_index,
+	int32_t thread_index,
 	boolean initialize);
 static void unit_scripting_exit_vehicle_evaluate(
 	short function_index,
-	long thread_index,
+	int32_t thread_index,
 	boolean initialize);
 static void unit_scripting_get_grenade_count_evaluate(
 	short function_index,
-	long thread_index,
+	int32_t thread_index,
 	boolean initialize);
 static void unit_scripting_get_health_evaluate(
 	short function_index,
-	long thread_index,
+	int32_t thread_index,
 	boolean initialize);
 static void unit_scripting_get_shield_evaluate(
 	short function_index,
-	long thread_index,
+	int32_t thread_index,
 	boolean initialize);
 static void unit_scripting_has_weapon_evaluate(
 	short function_index,
-	long thread_index,
+	int32_t thread_index,
 	boolean initialize);
 static void unit_scripting_has_weapon_readied_evaluate(
 	short function_index,
-	long thread_index,
+	int32_t thread_index,
 	boolean initialize);
 static void unit_scripting_impervious_evaluate(
 	short function_index,
-	long thread_index,
+	int32_t thread_index,
 	boolean initialize);
 static void unit_scripting_set_current_vitality_evaluate(
 	short function_index,
-	long thread_index,
+	int32_t thread_index,
 	boolean initialize);
 static void unit_scripting_set_emotion_animation_evaluate(
 	short function_index,
-	long thread_index,
+	int32_t thread_index,
 	boolean initialize);
 static void unit_scripting_set_maximum_vitality_evaluate(
 	short function_index,
-	long thread_index,
+	int32_t thread_index,
 	boolean initialize);
 static void unit_scripting_set_seat_evaluate(
 	short function_index,
-	long thread_index,
+	int32_t thread_index,
 	boolean initialize);
 static void unit_scripting_start_user_animation_list_evaluate(
 	short function_index,
-	long thread_index,
+	int32_t thread_index,
 	boolean initialize);
 static void unit_scripting_suspended_evaluate(
 	short function_index,
-	long thread_index,
+	int32_t thread_index,
 	boolean initialize);
 static void unit_scripting_unit_driver_evaluate(
 	short function_index,
-	long thread_index,
+	int32_t thread_index,
 	boolean initialize);
 static void unit_scripting_unit_gunner_evaluate(
 	short function_index,
-	long thread_index,
+	int32_t thread_index,
 	boolean initialize);
 static void unit_scripting_unit_riders_evaluate(
 	short function_index,
-	long thread_index,
+	int32_t thread_index,
 	boolean initialize);
 static void unit_scripting_vehicle_test_seat_evaluate(
 	short function_index,
-	long thread_index,
+	int32_t thread_index,
 	boolean initialize);
 static void unit_scripting_vehicle_test_seat_list_evaluate(
 	short function_index,
-	long thread_index,
+	int32_t thread_index,
 	boolean initialize);
 static void unit_set_desired_flashlight_state_evaluate(
 	short function_index,
-	long thread_index,
+	int32_t thread_index,
 	boolean initialize);
 static void unit_set_emotion_evaluate(
 	short function_index,
-	long thread_index,
+	int32_t thread_index,
 	boolean initialize);
 static void unit_set_enterable_by_player_evaluate(
 	short function_index,
-	long thread_index,
+	int32_t thread_index,
 	boolean initialize);
 static void unit_solo_player_integrated_night_vision_is_active_evaluate(
 	short function_index,
-	long thread_index,
+	int32_t thread_index,
 	boolean initialize);
 static void unit_start_user_animation_evaluate(
 	short function_index,
-	long thread_index,
+	int32_t thread_index,
 	boolean initialize);
 static void unit_stop_custom_animation_evaluate(
 	short function_index,
-	long thread_index,
+	int32_t thread_index,
 	boolean initialize);
 static void units_scripting_set_current_vitality_evaluate(
 	short function_index,
-	long thread_index,
+	int32_t thread_index,
 	boolean initialize);
 static void units_scripting_set_maximum_vitality_evaluate(
 	short function_index,
-	long thread_index,
+	int32_t thread_index,
 	boolean initialize);
 static void units_set_desired_flashlight_state_evaluate(
 	short function_index,
-	long thread_index,
+	int32_t thread_index,
 	boolean initialize);
 static void vehicle_hover_evaluate(
 	short function_index,
-	long thread_index,
+	int32_t thread_index,
 	boolean initialize);
 static void vehicle_scripting_load_magic_evaluate(
 	short function_index,
-	long thread_index,
+	int32_t thread_index,
 	boolean initialize);
 static void vehicle_scripting_unload_evaluate(
 	short function_index,
-	long thread_index,
+	int32_t thread_index,
 	boolean initialize);
 static void xbox_set_machine_name_evaluate(
 	short function_index,
-	long thread_index,
+	int32_t thread_index,
 	boolean initialize);
 static void hs_enumerate_special_form_names(
 	void);
@@ -5557,7 +5557,7 @@ short const hs_type_sizes[NUMBER_OF_HS_TYPES]=
 boolean const _hs_type_boolean_default= FALSE;
 real const _hs_type_real_default= 0.0f;
 short const _hs_type_short_integer_default= 0;
-long const _hs_type_long_integer_default= 0;
+int32_t const _hs_type_long_integer_default= 0;
 char const *_hs_type_string_default= "";
 short const _hs_type_script_default= NONE;
 short const _hs_type_trigger_volume_default= NONE;
@@ -5566,33 +5566,33 @@ short const _hs_type_cutscene_camera_point_default= NONE;
 short const _hs_type_cutscene_title_default= NONE;
 short const _hs_type_cutscene_recording_default= NONE;
 short const _hs_type_device_group_default= NONE;
-long const _hs_type_ai_default= NONE;
+int32_t const _hs_type_ai_default= NONE;
 short const _hs_type_ai_command_list_default= NONE;
 short const _hs_type_starting_profile_default= NONE;
 short const _hs_type_conversation_default= NONE;
 short const _hs_type_navpoint_default= NONE;
 short const _hs_type_hud_message_default= NONE;
-long const _hs_type_object_list_default= NONE;
-long const _hs_type_sound_default= NONE;
-long const _hs_type_looping_sound_default= NONE;
-long const _hs_type_effect_default= NONE;
-long const _hs_type_damage_default= NONE;
-long const _hs_type_animation_graph_default= NONE;
-long const _hs_type_actor_variant_default= NONE;
-long const _hs_type_damage_effect_default= NONE;
-long const _hs_type_object_definition_default= NONE;
+int32_t const _hs_type_object_list_default= NONE;
+int32_t const _hs_type_sound_default= NONE;
+int32_t const _hs_type_looping_sound_default= NONE;
+int32_t const _hs_type_effect_default= NONE;
+int32_t const _hs_type_damage_default= NONE;
+int32_t const _hs_type_animation_graph_default= NONE;
+int32_t const _hs_type_actor_variant_default= NONE;
+int32_t const _hs_type_damage_effect_default= NONE;
+int32_t const _hs_type_object_definition_default= NONE;
 short const _hs_type_enum_game_difficulty_default= NONE;
 short const _hs_type_enum_team_default= NONE;
 short const _hs_type_enum_ai_default_state_default= NONE;
 short const _hs_type_enum_actor_type_default= NONE;
 short const _hs_type_enum_hud_corner_default= NONE;
 short const _hs_type_object_name_default= NONE;
-long const _hs_type_object_default= NONE;
-long const _hs_type_unit_default= NONE;
-long const _hs_type_vehicle_default= NONE;
-long const _hs_type_weapon_default= NONE;
-long const _hs_type_device_default= NONE;
-long const _hs_type_scenery_default= NONE;
+int32_t const _hs_type_object_default= NONE;
+int32_t const _hs_type_unit_default= NONE;
+int32_t const _hs_type_vehicle_default= NONE;
+int32_t const _hs_type_weapon_default= NONE;
+int32_t const _hs_type_device_default= NONE;
+int32_t const _hs_type_scenery_default= NONE;
 
 /* the <script>_definition names below are recovered from the 2003 PC demo PDB and the HCEX PDB (file
  * statics in hs.obj): each demo struct has January's script-name string, return type and parameter
@@ -11707,8 +11707,8 @@ static void hs_sv_say(
 {
 	wchar_t text[128];
 	short local_player_index;
-	long length = 0;
-	long index;
+	int32_t length = 0;
+	int32_t index;
 
 	/* (without '|', which the HUD's text takes with the character after it
 	as one: at the end, the string's terminator) */
@@ -11739,7 +11739,7 @@ static void hs_quit_from_script(
 /* (sounds are read when they play: predicting one does nothing) */
 static void hs_sound_impulse_predict_evaluate(
 	short function_index,
-	long thread_index,
+	int32_t thread_index,
 	boolean initialize)
 {
 	if (hs_macro_function_evaluate(function_index, thread_index, initialize))
@@ -11816,10 +11816,10 @@ evaluated: Halo PC leaves some out) and returns nothing (0, FALSE), and the
 first is logged */
 static void hs_halo_pc_unsupported_evaluate(
 	short function_index,
-	long thread_index,
+	int32_t thread_index,
 	boolean initialize)
 {
-	static unsigned long logged[BIT_VECTOR_SIZE_IN_LONGS(512)];
+	static uint32_t logged[BIT_VECTOR_SIZE_IN_LONGS(512)];
 
 	if (function_index >= 0 && function_index < 512 && !BIT_VECTOR_TEST_FLAG(logged, function_index))
 	{
@@ -12214,9 +12214,9 @@ static struct hs_function_definition const mods_list_definition=
 };
 #endif
 
-long const hs_function_table_count= 418 + 3 + 24 + HS_MODS_FUNCTIONS;
+int32_t const hs_function_table_count= 418 + 3 + 24 + HS_MODS_FUNCTIONS;
 #else
-long const hs_function_table_count= 418;
+int32_t const hs_function_table_count= 418;
 #endif
 
 /* port: OpenSauce's functions and globals (a map with an OpenSauce header
@@ -13350,12 +13350,12 @@ a big-endian console's byte order, once: the array's header and every node
 (its value as the 32-bit number it is: HS_SLOT) */
 static void hs_syntax_data_byte_swap(
 	struct data_array *data,
-	long size)
+	int32_t size)
 {
 	struct hs_syntax_node *node;
-	long node_index;
+	int32_t node_index;
 
-	if (size < (long)sizeof(struct data_array) || data->signature != CONSOLE_BSWAP32('d@t@'))
+	if (size < (int32_t)sizeof(struct data_array) || data->signature != CONSOLE_BSWAP32('d@t@'))
 	{
 		return;
 	}
@@ -13370,7 +13370,7 @@ static void hs_syntax_data_byte_swap(
 	node = (struct hs_syntax_node *)(data + 1);
 	for (node_index = 0;
 		node_index < data->maximum_count &&
-		(long)(sizeof(struct data_array) + (node_index + 1) * sizeof(struct hs_syntax_node)) <= size;
+		(int32_t)(sizeof(struct data_array) + (node_index + 1) * sizeof(struct hs_syntax_node)) <= size;
 		node_index++, node++)
 	{
 		node->datum_header = (short)CONSOLE_BSWAP16(node->datum_header);
@@ -13398,17 +13398,17 @@ static char const *hs_scenario_syntax_data_problem(
 	}
 	/* port: for a map read with OpenSauce's memory upgrades, and in SPV3
 	mode, OpenSauce's larger array too (opensauce_maps.c) */
-	long const maximum_nodes =
+	int32_t const maximum_nodes =
 		HS_SYNTAX_NODES_CAPACITY == OPENSAUCE_HS_SYNTAX_NODES_PER_SCENARIO &&
 		(spv3_mode_active() || opensauce_maps_memory_upgrades()) &&
 		scenario->hs_syntax_data.size ==
-			(long)(sizeof(struct data_array)+OPENSAUCE_HS_SYNTAX_NODES_PER_SCENARIO*sizeof(struct hs_syntax_node)) ?
+			(int32_t)(sizeof(struct data_array)+OPENSAUCE_HS_SYNTAX_NODES_PER_SCENARIO*sizeof(struct hs_syntax_node)) ?
 		OPENSAUCE_HS_SYNTAX_NODES_PER_SCENARIO : MAXIMUM_HS_SYNTAX_NODES_PER_SCENARIO;
-	long const syntax_data_size =
+	int32_t const syntax_data_size =
 		sizeof(struct data_array)+maximum_nodes*sizeof(struct hs_syntax_node);
 	/* (the tag cache the map's tags are in: a Custom Edition map's is its
 	own, cache_files.c) */
-	unsigned long tag_cache_size;
+	uint32_t tag_cache_size;
 	byte const *tag_cache = (byte const *)cache_files_tag_cache(&tag_cache_size);
 	byte const *address = (byte const *)xbox_pointer(scenario->hs_syntax_data.address);
 	struct data_array *data = (struct data_array *)address;
@@ -13447,7 +13447,7 @@ static char const *hs_scenario_syntax_data_problem(
 				return "its header isn't a script node array's";
 			}
 			if (maximum_nodes != MAXIMUM_HS_SYNTAX_NODES_PER_SCENARIO)
-				opensauce_survey_log("scripts: OpenSauce's script node array (%ld nodes) read in place",
+				opensauce_survey_log("scripts: OpenSauce's script node array (%d nodes) read in place",
 					maximum_nodes);
 			return hs_scenario_string_constants_valid(scenario) ? NULL : "its strings aren't inside the map's tag data";
 		}
@@ -13501,15 +13501,15 @@ bytes at their end that the console's expressions are written to
 static boolean hs_scenario_string_constants_valid(
 	struct scenario const *scenario)
 {
-	unsigned long tag_cache_size;
+	uint32_t tag_cache_size;
 	byte const *tag_cache = (byte const *)cache_files_tag_cache(&tag_cache_size);
 	byte const *address = (byte const *)xbox_pointer(scenario->hs_string_constants.address);
-	long size = scenario->hs_string_constants.size;
+	int32_t size = scenario->hs_string_constants.size;
 
 	return tag_cache &&
 		scenario->hs_string_constants.address &&
 		size >= 0x400 &&
-		(unsigned long)size <= tag_cache_size &&
+		(uint32_t)size <= tag_cache_size &&
 		address >= tag_cache &&
 		address <= tag_cache+tag_cache_size-size;
 }
@@ -13530,7 +13530,7 @@ static void hs_scenario_scripts_disable(
 /* port: a script node as datum_get finds it (the array's count bounds it),
 or NULL */
 static struct hs_syntax_node const *hs_syntax_try_get(
-	long expression_index)
+	int32_t expression_index)
 {
 	if (DATUM_INDEX_TO_ABSOLUTE_INDEX(expression_index)>=hs_syntax_data->count)
 		return NULL;
@@ -13541,9 +13541,9 @@ static struct hs_syntax_node const *hs_syntax_try_get(
 /* port: marks the node a link names, and whether a link had already: a node
 two links name (or a loop) is as damaged as the shipped maps' never are */
 static boolean hs_syntax_node_linked_twice(
-	long expression_index)
+	int32_t expression_index)
 {
-	long absolute_index = DATUM_INDEX_TO_ABSOLUTE_INDEX(expression_index);
+	int32_t absolute_index = DATUM_INDEX_TO_ABSOLUTE_INDEX(expression_index);
 	boolean twice;
 
 	if (expression_index == NONE || !hs_syntax_try_get(expression_index))
@@ -13734,7 +13734,7 @@ static short hs_syntax_node_refusal(
 	/* (counted no further than one past the most it may have) */
 	if (maximum_count != NONE)
 	{
-		long argument_index = predicate->next_node_index;
+		int32_t argument_index = predicate->next_node_index;
 		short argument_count = 0;
 
 		while (argument_index != NONE && argument_count<=maximum_count)
@@ -13818,7 +13818,7 @@ script returns or the global holds, as the compiler made it: the runtime
 reads its value as that type (hs_script_evaluate, the global's
 initialization). No root is of any type */
 static boolean hs_root_type_valid(
-	long root_expression_index,
+	int32_t root_expression_index,
 	short type)
 {
 	struct hs_syntax_node const *root;
@@ -13836,25 +13836,25 @@ names. A call or set a map may not make doesn't stop it: that node is marked
 skipped (hs_scenario_node_skipped) and its arguments, which never run, aren't
 walked. Each node is walked once, so the stack holds no more than the nodes
 there are */
-static long *hs_expression_refusal_stack = NULL;
+static int32_t *hs_expression_refusal_stack = NULL;
 
 static short hs_expression_refusal(
-	long root_expression_index,
+	int32_t root_expression_index,
 	char const **name,
 	struct hs_skipped_nodes *skipped,
 	char const *owner,
 	char const *kind)
 {
-	long stack_count = 0;
-	long *stack = hs_expression_refusal_stack;
+	int32_t stack_count = 0;
+	int32_t *stack = hs_expression_refusal_stack;
 
 	*name = NULL;
 	if (!stack)
 	{
 		/* (only a map whose nodes are not sound gets here: the stack, 74 KB on
 		the console, is made for the walk and given back by the check) */
-		stack = hs_expression_refusal_stack = (long *)debug_malloc(
-			sizeof(long) * (HS_SYNTAX_NODES_CAPACITY+1), FALSE, "c:\\halo\\SOURCE\\hs\\hs.c", 13536);
+		stack = hs_expression_refusal_stack = (int32_t *)debug_malloc(
+			sizeof(int32_t) * (HS_SYNTAX_NODES_CAPACITY+1), FALSE, "c:\\halo\\SOURCE\\hs\\hs.c", 13536);
 		if (!stack)
 			return _hs_node_refusal_damaged;
 	}
@@ -13862,9 +13862,9 @@ static short hs_expression_refusal(
 	stack[stack_count++] = root_expression_index;
 	while (stack_count>0)
 	{
-		long expression_index = stack[--stack_count];
+		int32_t expression_index = stack[--stack_count];
 		struct hs_syntax_node const *expression = hs_syntax_try_get(expression_index);
-		long child_index;
+		int32_t child_index;
 		short refusal;
 
 		if (!expression)
@@ -13893,7 +13893,7 @@ static short hs_expression_refusal(
 		while (child_index != NONE)
 		{
 			struct hs_syntax_node const *child = hs_syntax_try_get(child_index);
-			long absolute_index = DATUM_INDEX_TO_ABSOLUTE_INDEX(child_index);
+			int32_t absolute_index = DATUM_INDEX_TO_ABSOLUTE_INDEX(child_index);
 
 			/* (a link that isn't a node: the node it is in is refused as it
 			is walked) */
@@ -13970,7 +13970,7 @@ static short hs_mcc_node_refusal(
 
 	if (HS_NODE_REFUSAL_SKIPPABLE(refusal))
 	{
-		long absolute_index = (long)(expression - (struct hs_syntax_node const *)(hs_syntax_data + 1));
+		int32_t absolute_index = (int32_t)(expression - (struct hs_syntax_node const *)(hs_syntax_data + 1));
 
 		if (absolute_index >= 0 && absolute_index < HS_SYNTAX_NODES_CAPACITY)
 		{
@@ -13995,7 +13995,7 @@ static void hs_scenario_functions_check(
 			hs_scenario_disabled_scripts, hs_scenario_disabled_globals))
 			return;
 	}
-	long expression_index;
+	int32_t expression_index;
 	short script_index;
 	short global_index;
 	short refusal;
@@ -14187,9 +14187,9 @@ boolean hs_scenario_global_initializer_disabled(
 }
 
 boolean hs_scenario_node_skipped(
-	long expression_index)
+	int32_t expression_index)
 {
-	long absolute_index = DATUM_INDEX_TO_ABSOLUTE_INDEX(expression_index);
+	int32_t absolute_index = DATUM_INDEX_TO_ABSOLUTE_INDEX(expression_index);
 	struct hs_syntax_node const *expression;
 
 	if (expression_index == NONE ||
@@ -14421,7 +14421,7 @@ static boolean hs_rebuild_source_file(
 	struct tag_block *source_files;
 	struct hs_source_file *source_file;
 	void *source;
-	unsigned long source_size;
+	uint32_t source_size;
 	short source_file_index;
 	char name[MAXIMUM_FILENAME_LENGTH+1];
 
@@ -14524,7 +14524,7 @@ void hs_update(
 void hs_node_gc(
 	void)
 {
-	long syntax_node_index;
+	int32_t syntax_node_index;
 
 	for (syntax_node_index = data_next_index(hs_syntax_data, NONE);
 		syntax_node_index != NONE;
@@ -14603,7 +14603,7 @@ void hs_recompile(
 }
 
 /* port: the functions there are now (Halo's, and Stubbs mode's after them) */
-long hs_function_count(
+int32_t hs_function_count(
 	void)
 {
 	return HS_FUNCTION_COUNT();
@@ -14631,7 +14631,7 @@ struct hs_function_definition *hs_function_get(
 #if defined(HALO_MAP_LIST) && !defined(HALO_XBOX_CONSOLE)
 	if (function_index>=hs_function_table_count)
 	{
-		long index = function_index - hs_function_table_count;
+		int32_t index = function_index - hs_function_table_count;
 
 		if (index >= stubbs_function_count())
 			return opensauce_script_function_get(index - stubbs_function_count());
@@ -14704,7 +14704,7 @@ short hs_find_global_by_name(
 }
 
 short hs_find_tag_reference_by_index(
-	long tag_index)
+	int32_t tag_index)
 {
 	short reference_index;
 
@@ -14806,7 +14806,7 @@ short hs_find_function_by_name(
 	/* (Stubbs mode's first: some take other arguments than Halo's of their
 	name, as camera_control) */
 	{
-		long stubbs_index = stubbs_function_find(name);
+		int32_t stubbs_index = stubbs_function_find(name);
 
 		if (stubbs_index != NONE)
 			return (short)(hs_function_table_count + stubbs_index);
@@ -14821,7 +14821,7 @@ short hs_find_function_by_name(
 	/* (OpenSauce's after Halo's, on an OpenSauce map only: none shares a
 	name with one of Halo's) */
 	{
-		long opensauce_index = opensauce_script_function_find(name);
+		int32_t opensauce_index = opensauce_script_function_find(name);
 
 		if (opensauce_index != NONE)
 			return (short)(hs_function_table_count + stubbs_function_count() + opensauce_index);
@@ -14946,17 +14946,17 @@ void hs_doc(
 boolean hs_function_usage(
 	char const *name,
 	char *usage,
-	long size)
+	int32_t size)
 {
 	char result[2048];
 	short function_index = hs_find_function_by_name(name);
-	long length;
+	int32_t length;
 
 	if (function_index == NONE || size <= 0)
 		return FALSE;
 	hs_get_function_parameters_string(function_index, result);
 	/* (without its parentheses) */
-	length = (long)strlen(result);
+	length = (int32_t)strlen(result);
 	if (length >= 2 && result[0] == '(' && result[length - 1] == ')')
 	{
 		result[length - 1] = 0;
@@ -15068,14 +15068,14 @@ drop-down console's "Did you mean": FALSE when none is close */
 boolean hs_closest_name(
 	char const *word,
 	char *name,
-	long size)
+	int32_t size)
 {
 	char const *best = NULL;
 	char const *prefixed = NULL;
 	short prefixed_count = 0;
 	short best_distance = 3;
 	short index;
-	long word_length = (long)strlen(word);
+	int32_t word_length = (int32_t)strlen(word);
 
 	if (!word_length || size <= 0)
 		return FALSE;
@@ -15111,7 +15111,7 @@ boolean hs_closest_name(
 
 short hs_tokens_enumerate(
 	char const *substring,
-	long type_flags,
+	int32_t type_flags,
 	char const **results,
 	short maximum_count)
 {
@@ -15171,7 +15171,7 @@ static void hs_tokens_enumerate_add_string(
 static void hs_enumerate_block_data(
 	struct tag_block const *block,
 	short name_offset,
-	long element_size)
+	int32_t element_size)
 {
 	short element_index;
 
@@ -15191,7 +15191,7 @@ static void hs_enumerate_block_data(
 static void hs_enumerate_scenario_data(
 	short block_offset,
 	short name_offset,
-	long element_size)
+	int32_t element_size)
 {
 	if (global_scenario_index != NONE)
 	{
@@ -15353,7 +15353,7 @@ static void hs_enumerate_cutscene_recording_names(
 static void hs_enumerate_navpoints(
 	void)
 {
-	long hud_globals_index;
+	int32_t hud_globals_index;
 
 	/* port: no map, no globals (an unknown command in init.txt runs before
 	the first map, and its "command not found" looks for names) */
@@ -15391,7 +15391,7 @@ static void hs_enumerate_hud_messages(
 	return;
 }
 
-static long alphabetize_file_references(
+static int32_t alphabetize_file_references(
 	struct file_reference const *left,
 	struct file_reference const *right)
 {
@@ -15403,7 +15403,7 @@ static long alphabetize_file_references(
 	return _stricmp(left_name, right_name);
 }
 
-static long alphabetize(
+static int32_t alphabetize(
 	char const **left,
 	char const **right)
 {
@@ -15611,7 +15611,7 @@ HS_EVALUATE_VOID_FROM_ARGUMENTS(
 	hs_effect_new_from_object_marker(arguments->value0, arguments->value1, xbox_pointer(arguments->value2)))
 static void hs_objects_can_see_object_evaluate(
 	short function_index,
-	long thread_index,
+	int32_t thread_index,
 	boolean initialize)
 {
 	union hs_evaluation_argument const *arguments;
@@ -15631,7 +15631,7 @@ static void hs_objects_can_see_object_evaluate(
 }
 static void hs_objects_can_see_flag_evaluate(
 	short function_index,
-	long thread_index,
+	int32_t thread_index,
 	boolean initialize)
 {
 	union hs_evaluation_argument const *arguments;
@@ -15656,7 +15656,7 @@ HS_EVALUATE_VOID_FROM_ARGUMENTS_WITH_REAL(
 	hs_sound_set_gain(xbox_pointer(arguments[0].string_value), real_argument))
 static void objects_scripting_set_scale_evaluate(
 	short function_index,
-	long thread_index,
+	int32_t thread_index,
 	boolean initialize)
 {
 	struct hs_arguments_long_real_word const *arguments;
@@ -15687,7 +15687,7 @@ HS_EVALUATE_VOID_FROM_ARGUMENTS(
 	scenery_animation_start_at_frame(arguments->value0, arguments->value1, xbox_pointer(arguments->value2), arguments->value3))
 static void unit_scripting_set_maximum_vitality_evaluate(
 	short function_index,
-	long thread_index,
+	int32_t thread_index,
 	boolean initialize)
 {
 	struct hs_arguments_long_real_real const *arguments;
@@ -15706,7 +15706,7 @@ static void unit_scripting_set_maximum_vitality_evaluate(
 }
 static void units_scripting_set_maximum_vitality_evaluate(
 	short function_index,
-	long thread_index,
+	int32_t thread_index,
 	boolean initialize)
 {
 	struct hs_arguments_long_real_real const *arguments;
@@ -15725,7 +15725,7 @@ static void units_scripting_set_maximum_vitality_evaluate(
 }
 static void unit_scripting_set_current_vitality_evaluate(
 	short function_index,
-	long thread_index,
+	int32_t thread_index,
 	boolean initialize)
 {
 	struct hs_arguments_long_real_real const *arguments;
@@ -15744,7 +15744,7 @@ static void unit_scripting_set_current_vitality_evaluate(
 }
 static void units_scripting_set_current_vitality_evaluate(
 	short function_index,
-	long thread_index,
+	int32_t thread_index,
 	boolean initialize)
 {
 	struct hs_arguments_long_real_real const *arguments;
@@ -15768,7 +15768,7 @@ HS_EVALUATE_VOID_FROM_ARGUMENTS_WITH_REAL(
 	device_set_power(arguments[0].long_value, real_argument))
 static void device_set_desired_position_evaluate(
 	short function_index,
-	long thread_index,
+	int32_t thread_index,
 	boolean initialize)
 {
 	union hs_evaluation_argument const *arguments;
@@ -15793,7 +15793,7 @@ HS_EVALUATE_VOID_FROM_ARGUMENTS_WITH_REAL(
 	device_set_actual_position(arguments[0].long_value, real_argument))
 static void device_group_set_desired_value_evaluate(
 	short function_index,
-	long thread_index,
+	int32_t thread_index,
 	boolean initialize)
 {
 	union hs_evaluation_argument const *arguments;
@@ -15828,7 +15828,7 @@ HS_EVALUATE_VOID_FROM_ARGUMENTS_WITH_REAL(
 	ai_scripting_follow_distance(arguments[0].long_value, real_argument))
 static void player_effect_screen_fade_in_evaluate(
 	short function_index,
-	long thread_index,
+	int32_t thread_index,
 	boolean initialize)
 {
 	struct hs_arguments_real_real_real_word const *arguments;
@@ -15851,7 +15851,7 @@ static void player_effect_screen_fade_in_evaluate(
 }
 static void player_effect_screen_fade_out_evaluate(
 	short function_index,
-	long thread_index,
+	int32_t thread_index,
 	boolean initialize)
 {
 	struct hs_arguments_real_real_real_word const *arguments;
@@ -15894,7 +15894,7 @@ HS_EVALUATE_VOID_FROM_ARGUMENTS_WITH_REAL(
 	scripted_looping_sound_set_scale(arguments[0].long_value, real_argument))
 static void debug_sound_classes_set_distances_evaluate(
 	short function_index,
-	long thread_index,
+	int32_t thread_index,
 	boolean initialize)
 {
 	struct hs_arguments_long_real_real const *arguments;
@@ -15918,7 +15918,7 @@ HS_EVALUATE_VOID_FROM_ARGUMENTS_WITH_REAL(
 	debug_sound_classes_set_wet((char const *)xbox_pointer(arguments[0].long_value), real_argument))
 static void sound_class_set_gain_evaluate(
 	short function_index,
-	long thread_index,
+	int32_t thread_index,
 	boolean initialize)
 {
 	struct hs_arguments_long_real_word const *arguments;
@@ -15956,7 +15956,7 @@ HS_EVALUATE_VOID_FROM_ARGUMENTS_WITH_REAL(
 	hud_activate_team_nav_point_with_object(arguments[0].unsigned_short_value, arguments[1].unsigned_short_value, arguments[2].long_value, real_argument))
 static void scripted_player_effect_set_translation_evaluate(
 	short function_index,
-	long thread_index,
+	int32_t thread_index,
 	boolean initialize)
 {
 	struct hs_arguments_real_real_real const *arguments;
@@ -15975,7 +15975,7 @@ static void scripted_player_effect_set_translation_evaluate(
 }
 static void scripted_player_effect_set_rotation_evaluate(
 	short function_index,
-	long thread_index,
+	int32_t thread_index,
 	boolean initialize)
 {
 	struct hs_arguments_real_real_real const *arguments;
@@ -15994,7 +15994,7 @@ static void scripted_player_effect_set_rotation_evaluate(
 }
 static void scripted_player_effect_set_rumble_evaluate(
 	short function_index,
-	long thread_index,
+	int32_t thread_index,
 	boolean initialize)
 {
 	struct hs_arguments_real_real const *arguments;
@@ -16012,7 +16012,7 @@ static void scripted_player_effect_set_rumble_evaluate(
 }
 static void scripted_player_effect_start_evaluate(
 	short function_index,
-	long thread_index,
+	int32_t thread_index,
 	boolean initialize)
 {
 	struct hs_arguments_real_real const *arguments;
@@ -16030,7 +16030,7 @@ static void scripted_player_effect_start_evaluate(
 }
 static void rasterizer_model_ambient_reflection_tint_evaluate(
 	short function_index,
-	long thread_index,
+	int32_t thread_index,
 	boolean initialize)
 {
 	struct hs_arguments_real_real_real_real const *arguments;
@@ -16055,7 +16055,7 @@ HS_EVALUATE_VOID_FROM_ARGUMENTS_WITH_REAL(
 	rasterizer_script_screen_effect_set_value(arguments[0].unsigned_short_value, real_argument))
 static void rasterizer_screen_effect_set_convolution_evaluate(
 	short function_index,
-	long thread_index,
+	int32_t thread_index,
 	boolean initialize)
 {
 	struct hs_arguments_short_word_real_real_real const *arguments;
@@ -16075,7 +16075,7 @@ static void rasterizer_screen_effect_set_convolution_evaluate(
 }
 static void rasterizer_screen_effect_set_filter_evaluate(
 	short function_index,
-	long thread_index,
+	int32_t thread_index,
 	boolean initialize)
 {
 	struct hs_arguments_real_real_real_real_boolean_real const *arguments;
@@ -16096,7 +16096,7 @@ static void rasterizer_screen_effect_set_filter_evaluate(
 }
 static void rasterizer_screen_effect_set_filter_desaturation_tint_evaluate(
 	short function_index,
-	long thread_index,
+	int32_t thread_index,
 	boolean initialize)
 {
 	struct hs_arguments_real_real_real const *arguments;
@@ -16121,7 +16121,7 @@ HS_EVALUATE_VOID_FROM_ARGUMENTS_WITH_REAL(
 
 static void hs_object_list_get_element_evaluate(
 	short function_index,
-	long thread_index,
+	int32_t thread_index,
 	boolean initialize)
 {
 	struct hs_object_list_get_element_arguments *arguments;
@@ -16140,7 +16140,7 @@ static void hs_object_list_get_element_evaluate(
 
 static void hs_sound_get_gain_evaluate(
 	short function_index,
-	long thread_index,
+	int32_t thread_index,
 	boolean initialize)
 {
 	union hs_evaluation_argument *arguments = (union hs_evaluation_argument *)hs_macro_function_evaluate(function_index, thread_index, initialize);
@@ -16259,7 +16259,7 @@ HS_EVALUATE_VOID_UNSIGNED_SHORT(main_set_difficulty_evaluate, main_set_difficult
 through a BSP trigger (main_switch_structure_bsp, not this). */
 static void scenario_switch_structure_bsp_evaluate(
 	short function_index,
-	long thread_index,
+	int32_t thread_index,
 	boolean initialize)
 {
 	struct hs_arguments_word const *arguments;
@@ -16299,7 +16299,7 @@ HS_EVALUATE_VOID_STRING(profile_graph_toggle_evaluate, profile_graph_toggle)
 HS_EVALUATE_VOID_BOOLEAN(debug_pvs_evaluate, debug_pvs)
 static void ai_debug_vocalize_evaluate(
 	short function_index,
-	long thread_index,
+	int32_t thread_index,
 	boolean initialize)
 {
 	union hs_evaluation_argument *arguments = (union hs_evaluation_argument *)hs_macro_function_evaluate(function_index, thread_index, initialize);
@@ -16326,7 +16326,7 @@ HS_EVALUATE_VOID_LONG(scripted_looping_sound_stop_evaluate, scripted_looping_sou
 HS_EVALUATE_VOID_LONG_BOOLEAN(scripted_looping_sound_set_alternate_evaluate, scripted_looping_sound_set_alternate)
 static void debug_sound_classes_enable_evaluate(
 	short function_index,
-	long thread_index,
+	int32_t thread_index,
 	boolean initialize)
 {
 	union hs_evaluation_argument *arguments = (union hs_evaluation_argument *)hs_macro_function_evaluate(function_index, thread_index, initialize);
@@ -16398,7 +16398,7 @@ HS_EVALUATE_RETURN_BOOLEAN(scripted_show_hud_help_text_evaluate, struct hs_argum
 
 static void hs_recompile_evaluate(
 	short function_index,
-	long thread_index,
+	int32_t thread_index,
 	boolean initialize)
 {
 	hs_recompile_pending = TRUE;
@@ -16408,7 +16408,7 @@ static void hs_recompile_evaluate(
 
 static void random_range_evaluate(
 	short function_index,
-	long thread_index,
+	int32_t thread_index,
 	boolean initialize)
 {
 	union hs_short_result result;
@@ -16429,7 +16429,7 @@ static void random_range_evaluate(
 
 static void real_random_range_evaluate(
 	short function_index,
-	long thread_index,
+	int32_t thread_index,
 	boolean initialize)
 {
 	union hs_real_value result;
@@ -16488,7 +16488,7 @@ boolean hs_scenario_postprocess(
 	if (scenario->hs_globals.count<0 ||
 		scenario->hs_globals.count>MAXIMUM_HS_GLOBALS-hs_external_global_count-opensauce_script_global_count())
 	{
-		error(_error_log, "the scenario has %ld script globals, more than the %d there is room for; its scripts won't run",
+		error(_error_log, "the scenario has %d script globals, more than the %d there is room for; its scripts won't run",
 			scenario->hs_globals.count,
 			MAXIMUM_HS_GLOBALS-hs_external_global_count-opensauce_script_global_count());
 		hs_scenario_scripts_disable(scenario);
@@ -16520,7 +16520,7 @@ boolean hs_scenario_postprocess(
 	if (scenario->hs_scripts.count<0 ||
 		scenario->hs_scripts.count>MAXIMUM_HS_SCRIPTS_PER_SCENARIO)
 	{
-		error(_error_log, "the scenario has %ld scripts, more than the %d there is room for; its scripts won't run",
+		error(_error_log, "the scenario has %d scripts, more than the %d there is room for; its scripts won't run",
 			scenario->hs_scripts.count,
 			MAXIMUM_HS_SCRIPTS_PER_SCENARIO);
 		hs_scenario_scripts_disable(scenario);
@@ -16535,7 +16535,7 @@ boolean hs_scenario_postprocess(
 	if (!recompile && hs_compile_postprocess(&error_message, &error_source))
 	{
 		/* port: in debug.txt, what the map's scripts are */
-		error(_error_silent, "scenario scripts: %ld scripts, %ld globals",
+		error(_error_silent, "scenario scripts: %d scripts, %d globals",
 			scenario->hs_scripts.count,
 			scenario->hs_globals.count);
 		/* port: before the console's expressions are compiled into the
@@ -16678,7 +16678,7 @@ static char const *hs_host_player_command(
 	char const *word)
 {
 	char const *text = expression;
-	long index;
+	int32_t index;
 
 	while (*text == ' ' || *text == '\t' || *text == '(')
 		text++;
@@ -16760,12 +16760,12 @@ static boolean hs_compile_and_evaluate_command(
 		{
 			void capture_request_screenshot_named(const char *name);
 			char name[64];
-			long length = 0;
+			int32_t length = 0;
 
 			while (*text == ' ' || *text == '\t' || *text == '"')
 				text++;
 			while (*text && *text != ' ' && *text != '\t' && *text != '"' && *text != ')' &&
-				length < (long)sizeof(name) - 1)
+				length < (int32_t)sizeof(name) - 1)
 				name[length++] = *text++;
 			name[length] = 0;
 			capture_request_screenshot_named(name);
@@ -16784,7 +16784,7 @@ static boolean hs_compile_and_evaluate_command(
 			wchar_t wide_name[MAXIMUM_PLAYER_PROFILE_NAME_LENGTH];
 			char name[MAXIMUM_PLAYER_PROFILE_NAME_LENGTH];
 			boolean confirmed;
-			long length;
+			int32_t length;
 
 			while (*text == ' ' || *text == '\t' || *text == '"')
 				text++;
@@ -16828,11 +16828,11 @@ static boolean hs_compile_and_evaluate_command(
 		if (text)
 		{
 			char name[64];
-			long length = 0;
+			int32_t length = 0;
 
 			while (*text == ' ' || *text == '\t' || *text == '"')
 				text++;
-			while (*text && *text != '"' && *text != ')' && length < (long)sizeof(name) - 1)
+			while (*text && *text != '"' && *text != ')' && length < (int32_t)sizeof(name) - 1)
 				name[length++] = *text++;
 			while (length > 0 && (name[length - 1] == ' ' || name[length - 1] == '\t'))
 				length--;
@@ -16864,7 +16864,7 @@ static boolean hs_compile_and_evaluate_command(
 			if (!isspace(*character))
 			{
 				short type;
-				long expression_index;
+				int32_t expression_index;
 
 				type = 0;
 				hs_compile_initialize(FALSE);

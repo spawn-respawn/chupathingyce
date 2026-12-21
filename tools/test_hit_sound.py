@@ -26,6 +26,7 @@ VORBIS = ROOT / "tools" / "tests" / "vorbis"
 HARNESS = r"""
 #define HIT_SOUND_VORBIS
 #include "hit_sound_decode.h"
+#include <stdint.h>
 #include <stdio.h>
 
 int main(int argc, char **argv)
@@ -33,17 +34,17 @@ int main(int argc, char **argv)
     static unsigned char data[1 << 20];
     static short out[HIT_SOUND_MAXIMUM_SOURCE_FRAMES];
     FILE *file = fopen(argv[1], "rb");
-    long size = file ? (long)fread(data, 1, sizeof(data), file) : 0;
-    long keep = argc > 2 ? atol(argv[2]) : size;
+    int32_t size = file ? (int32_t)fread(data, 1, sizeof(data), file) : 0;
+    int32_t keep = argc > 2 ? atol(argv[2]) : size;
     int rate = 0;
-    long frames;
+    int32_t frames;
 
     if (file)
         fclose(file);
     if (keep > size)
         keep = size;
-    frames = hit_sound_ogg_mono(data, (unsigned long)keep, out, HIT_SOUND_MAXIMUM_SOURCE_FRAMES, &rate);
-    printf("%ld %d\n", frames, rate);
+    frames = hit_sound_ogg_mono(data, (uint32_t)keep, out, HIT_SOUND_MAXIMUM_SOURCE_FRAMES, &rate);
+    printf("%d %d\n", frames, rate);
     return 0;
 }
 """
@@ -180,24 +181,24 @@ static inline HANDLE CreateFileA(const char *path, int access, int share, void *
     (void)access; (void)share; (void)security; (void)how; (void)flags; (void)template_file;
     return fopen(path, "rb");
 }
-static inline unsigned long GetFileSize(HANDLE file, void *high)
+static inline uint32_t GetFileSize(HANDLE file, void *high)
 {
-    long size;
+    int32_t size;
     (void)high;
     if (fseek(file, 0, SEEK_END))
         return INVALID_FILE_SIZE;
     size = ftell(file);
-    return size < 0 ? INVALID_FILE_SIZE : (unsigned long)size;
+    return size < 0 ? INVALID_FILE_SIZE : (uint32_t)size;
 }
-static inline unsigned long SetFilePointer(HANDLE file, long offset, void *high, int how)
+static inline uint32_t SetFilePointer(HANDLE file, int32_t offset, void *high, int how)
 {
     (void)high;
-    return fseek(file, offset, how) ? INVALID_SET_FILE_POINTER : (unsigned long)offset;
+    return fseek(file, offset, how) ? INVALID_SET_FILE_POINTER : (uint32_t)offset;
 }
-static inline int ReadFile(HANDLE file, void *buffer, unsigned long size, unsigned long *read, void *overlapped)
+static inline int ReadFile(HANDLE file, void *buffer, uint32_t size, uint32_t *read, void *overlapped)
 {
     (void)overlapped;
-    *read = (unsigned long)fread(buffer, 1, size, file);
+    *read = (uint32_t)fread(buffer, 1, size, file);
     return 1;
 }
 static inline int CloseHandle(HANDLE file)
@@ -206,7 +207,7 @@ static inline int CloseHandle(HANDLE file)
 }
 """,
     "halo_map_families.h": r"""
-boolean map_family_resource(char const *name, char *path, long size);
+boolean map_family_resource(char const *name, char *path, int32_t size);
 """,
 }
 
@@ -224,23 +225,23 @@ long life_live;
 static int hit_sounds_on;
 static const char *resource_path; /* sounds.map, or none */
 static const char *sound_file = "";
-static unsigned long changes;
+static uint32_t changes;
 static int submitted;
 
 int config_boolean(const char *name) { return !strcmp(name, "audio.hit_sounds") && hit_sounds_on; }
 double config_real(const char *name) { (void)name; return 1.0; }
 const char *config_string(const char *name) { return !strcmp(name, "audio.hit_sound_file") ? sound_file : NULL; }
-unsigned long config_changes(void) { return changes; }
+uint32_t config_changes(void) { return changes; }
 const char *platform_folder(enum port_folder folder) { (void)folder; return "."; }
 void platform_log(const char *format, ...) { (void)format; }
 int posix_make_directory(const char *path) { (void)path; return 0; }
-int port_folder_file(const char *folder, const char *value, char *path, unsigned long size)
+int port_folder_file(const char *folder, const char *value, char *path, uint32_t size)
 {
     (void)folder;
     snprintf(path, size, "%s", value);
     return 1;
 }
-boolean map_family_resource(char const *name, char *path, long size)
+boolean map_family_resource(char const *name, char *path, int32_t size)
 {
     (void)name;
     if (!resource_path)
@@ -251,13 +252,13 @@ boolean map_family_resource(char const *name, char *path, long size)
 static int voice;
 void *dsound_voice_open(void) { return &voice; }
 void dsound_voice_close(void *pointer) { (void)pointer; }
-int dsound_voice_submit(void *pointer, const short *samples, unsigned long frames)
+int dsound_voice_submit(void *pointer, const short *samples, uint32_t frames)
 {
     (void)pointer;
     submitted += samples && frames;
     return 1;
 }
-unsigned long dsound_voice_queued(void *pointer) { (void)pointer; return 0; }
+uint32_t dsound_voice_queued(void *pointer) { (void)pointer; return 0; }
 void dsound_voice_place(void *pointer, int mode, const float *position, float minimum_distance,
     float maximum_distance, float gain)
 {

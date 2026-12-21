@@ -85,7 +85,7 @@ LTO_FLAGS = ["-flto"] if os.environ.get("HALO_LTO") == "1" else []
 MACOS_GAME_FLAGS = [*lp64_game_flags(["-D_ANSI_SOURCE"]), *LTO_FLAGS]
 
 # Platform files named posix_*.c talk to the C library only, with the host's
-# own ABI and no rewrite (their boundary types are posix.h's).
+# own ABI (their boundary types are posix.h's).
 MACOS_POSIX_FLAGS = [
     "-std=gnu11",
     "-D_DARWIN_C_SOURCE",
@@ -164,11 +164,10 @@ def metal_contract(n: Writer, lp64: Lp64Build, name: str, build_dir: Path, metal
     contract_dir = build_dir / "metal-contract"
     upstream_objects = []
     for unit in getattr(lp64, "contract_units", []):
-        relative = unit.source.relative_to(lp64.lp64_dir) if lp64.lp64_dir in unit.source.parents else unit.source
-        obj = contract_dir / relative.with_suffix(".o")
+        obj = contract_dir / unit.source.with_suffix(".o")
         n.build(outputs=obj, rule=f"{name}_cc", inputs=unit.source,
                 implicit=[lp64.semantics_header, lp64.platform_semantics_header],
-                order_only=[build_dir / "lp64.stamp"], variables={"cflags": unit.cflags})
+                variables={"cflags": unit.cflags})
         upstream_objects.append(obj)
     n.rule(
         name=f"{name}_metal_contract",
@@ -191,8 +190,7 @@ class MetalLp64Build(Lp64Build):
     def units(self, host: Lp64Host, generated_sources: list[Path]) -> list[Lp64Unit]:
         manifest = metal_manifest()
         units = super().units(host, generated_sources)
-        includes = " ".join(f"-I{self.lp64(METAL_DIR / folder)}" for folder in MAC_DIRS)
-        includes += f" -I{METAL_DIR / 'xbox_compat'}"
+        includes = " ".join(f"-I{METAL_DIR / folder}" for folder in MAC_DIRS)
         metal_define = "-DHALO_MACOS_METAL_EXPERIMENTAL=1"
         # the upstream units the Metal build replaces or drops, as upstream
         # compiles them: the symbol contract's (tools/metal_manifest.py symbols)
@@ -200,8 +198,7 @@ class MetalLp64Build(Lp64Build):
         platform_flags = None
         result = []
         for unit in units:
-            rewritten = self.lp64_dir in unit.source.parents
-            original = unit.source.relative_to(self.lp64_dir) if rewritten else unit.source
+            original = unit.source
             if original.parent == manifest.upstream:
                 name = original.name
                 if name == "d3d8_gl.c":
@@ -213,18 +210,18 @@ class MetalLp64Build(Lp64Build):
                 if name in manifest.replaced:
                     replacement = manifest.replaced[name].mac
                     assert replacement is not None
-                    unit.source = self.lp64(METAL_DIR / replacement)
+                    unit.source = METAL_DIR / replacement
                 elif name not in manifest.shared:
                     raise SystemExit(f"{original} is not in port/macos/metal/manifest.json")
-            if rewritten:
+            if not unit.native:
                 unit.cflags = f"{includes} {unit.cflags} {metal_define}"
             result.append(unit)
         if platform_flags is None:
             raise SystemExit("the Metal build replaces port/linux/src/d3d8_gl.c, which the build no longer compiles")
-        result.append(Lp64Unit(self.lp64(HALO_NATIVE_BSP_MESH),
+        result.append(Lp64Unit(HALO_NATIVE_BSP_MESH,
                                f"-I{ENGINE_ROOT} {includes} {platform_flags} {metal_define}"))
         for source in manifest.mac_sources:
-            result.append(Lp64Unit(self.lp64(METAL_DIR / source), f"{includes} {platform_flags} {metal_define}"))
+            result.append(Lp64Unit(METAL_DIR / source, f"{includes} {platform_flags} {metal_define}"))
         return result
 
 
@@ -257,8 +254,7 @@ def generate_macos_build(n: Writer, sln: Any) -> None:
     n.comment("Native macOS build (ninja macos)")
     manifest = metal_manifest() if metal else None
     build_type = MetalLp64Build if metal else Lp64Build
-    lp64 = build_type(n, sln, name, cc,
-                     extra_roots=[METAL_DIR / folder for folder in MAC_DIRS] if metal else [])
+    lp64 = build_type(n, sln, name, cc)
     n.rule(
         name=f"{name}_link",
         command=f"${name}_cc $ldflags -o $out @$out.rsp $libs",
@@ -389,15 +385,14 @@ def generate_macos_build(n: Writer, sln: Any) -> None:
             if unit.source.name not in variants:
                 continue
             variants.remove(unit.source.name)
-            relative = unit.source.relative_to(lp64.lp64_dir) if lp64.lp64_dir in unit.source.parents else unit.source
-            original = arch_obj_dir / relative.with_suffix(".o")
-            obj = arch_obj_dir / "chupa" / relative.with_suffix(".o")
+            original = arch_obj_dir / unit.source.with_suffix(".o")
+            obj = arch_obj_dir / "chupa" / unit.source.with_suffix(".o")
             flags = f"{unit.cflags} -DCHUPA_SHELL -Igames/halo_chupa"
             if unit.source.name == "shell_xbox.c":
                 flags += " -Dmain=halo_shell_main"
             n.build(outputs=obj, rule=f"{name}_cc", inputs=unit.source,
                     implicit=[lp64.semantics_header, lp64.platform_semantics_header, *ffmpeg_inputs],
-                    order_only=[build_dir/"lp64.stamp"], variables={"cflags": flags})
+                    variables={"cflags": flags})
             converted[converted.index(original)] = obj
         if variants:
             raise ValueError(f"missing converted shell sources: {sorted(variants)}")

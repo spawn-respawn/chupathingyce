@@ -1,6 +1,6 @@
 #include "harness.h"
 #include <wchar.h>
-typedef unsigned long pixel32;
+typedef uint32_t pixel32;
 typedef struct { short x, y; } point2d;
 typedef struct { short x0, x1, y0, y1; } rectangle2d;
 typedef struct { real x0, x1, y0, y1; } real_rectangle2d;

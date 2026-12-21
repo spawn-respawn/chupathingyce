@@ -7,6 +7,7 @@ p2p_discord.c; see p2p.c for the design).
 
 #ifndef __HALO_LINUX_P2P_INTERNAL_H
 #define __HALO_LINUX_P2P_INTERNAL_H
+#include <stdint.h>
 
 #include "p2p.h"
 
@@ -61,17 +62,17 @@ extern pthread_mutex_t p2p_lock;
 struct p2p_candidate
 {
 	/* network byte order */
-	unsigned long address;
+	uint32_t address;
 	unsigned short port;
 };
 
 /* ---------- p2p.c: what the signalling side calls back */
 
 /* the milliseconds of a monotonic clock */
-unsigned long p2p_now(void);
+uint32_t p2p_now(void);
 /* looks up a host name (posix_resolve_ipv4), letting go of the p2p lock
 while it waits; the p2p thread's */
-unsigned long p2p_resolve(const char *host);
+uint32_t p2p_resolve(const char *host);
 /* registers this executable for links of scheme (posix_register_url_scheme),
 unless it is an automated run (debug.exit_after, a hidden window, no
 renderer), which must not take the links over. The p2p thread's: it lets

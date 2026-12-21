@@ -209,7 +209,7 @@ void halt_facts_log_lines(struct halt_facts *facts, char const *text, int length
 	facts->line_count = kept;
 }
 
-void halt_facts_place(char *out, int size, char const *file, long line)
+void halt_facts_place(char *out, int size, char const *file, int32_t line)
 {
 	char const *from;
 	char const *cursor;
@@ -249,7 +249,7 @@ void halt_facts_place(char *out, int size, char const *file, long line)
 		out[length++] = *cursor == '\\' ? '/' : *cursor;
 	out[length] = 0;
 	if (line > 0 && length < size - 1)
-		snprintf(out + length, (size_t)(size - length), ":%ld", line);
+		snprintf(out + length, (size_t)(size - length), ":%d", line);
 }
 
 void halt_facts_map(char *out, int size, char const *loaded_name)

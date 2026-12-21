@@ -66,7 +66,7 @@ SPDX-License-Identifier: GPL-3.0-or-later
 int config_boolean(char const *name);
 char const *config_string(char const *name);
 
-void platform_translate_path(const char *xbox_path, char *host_path, unsigned long host_path_size);
+void platform_translate_path(const char *xbox_path, char *host_path, uint32_t host_path_size);
 
 /* ---------- constants */
 
@@ -91,7 +91,7 @@ int lua_script_count = 0;
 boolean lua_execute_script_running = FALSE;
 
 /* the objects scripts posed since the last tick */
-static long lua_posed_objects[LUA_MAXIMUM_POSED_OBJECTS];
+static int32_t lua_posed_objects[LUA_MAXIMUM_POSED_OBJECTS];
 static short lua_posed_object_count = 0;
 
 static struct
@@ -261,14 +261,14 @@ static char *lua_read_file(
 {
 	FILE *file;
 	char *buffer;
-	long length;
+	int32_t length;
 
 	/* (the game's fopen takes an Xbox path: port/linux/include/stdio.h) */
 	file = fopen(xbox_path, "rb");
 	if (!file)
 		return NULL;
 	if (fseek(file, 0, SEEK_END) != 0 || (length = ftell(file)) < 0 ||
-		(unsigned long)length > LUA_SCRIPT_FILE_LIMIT || fseek(file, 0, SEEK_SET) != 0)
+		(uint32_t)length > LUA_SCRIPT_FILE_LIMIT || fseek(file, 0, SEEK_SET) != 0)
 	{
 		fclose(file);
 		return NULL;
@@ -1025,7 +1025,7 @@ short lua_scripting_hs_function_find(
 }
 
 void lua_scripting_note_posed(
-	long object_index)
+	int32_t object_index)
 {
 	short index;
 
@@ -1044,7 +1044,7 @@ void lua_scripting_note_posed(
 }
 
 boolean lua_scripting_object_posed(
-	long object_index)
+	int32_t object_index)
 {
 	short index;
 

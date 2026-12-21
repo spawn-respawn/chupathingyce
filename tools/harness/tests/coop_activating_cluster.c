@@ -8,17 +8,17 @@
 #include "config.inc"
 #pragma clang diagnostic ignored "-Wint-in-bool-context"
 
-struct tag_block { long count; };
+struct tag_block { int32_t count; };
 struct structure_bsp { struct tag_block clusters; };
 struct object_header_datum { short type; void *datum; };
-struct object_datum { struct { unsigned long flags; struct { short cluster_index; } location; } object; };
+struct object_datum { struct { uint32_t flags; struct { short cluster_index; } location; } object; };
 struct location { short cluster_index; };
 struct scenario_cutscene_camera_point { const char *name; real_point3d position; };
 struct scenario { int unused; };
 struct object_globals_datum
 {
 	short pvs_activation_type;
-	union { long object_index; short cluster_index; } pvs_activation;
+	union { int32_t object_index; short cluster_index; } pvs_activation;
 };
 
 static struct object_globals_datum globals;
@@ -29,9 +29,9 @@ static short camera_point_cluster;
 
 static struct structure_bsp *global_structure_bsp_get(void) { return &bsps[current_bsp]; }
 static short global_structure_bsp_index_get(void) { return current_bsp; }
-static struct object_header_datum *object_header_try_and_get(long index) { return NULL; }
-static struct object_datum *object_get(long index) { return NULL; }
-static long object_get_ultimate_parent(long index) { return index; }
+static struct object_header_datum *object_header_try_and_get(int32_t index) { return NULL; }
+static struct object_datum *object_get(int32_t index) { return NULL; }
+static int32_t object_get_ultimate_parent(int32_t index) { return index; }
 static struct scenario *global_scenario_get(void) { return NULL; }
 static struct scenario_cutscene_camera_point camera_point;
 #define TAG_BLOCK_GET_ELEMENT(block, index, type) (&camera_point)
@@ -59,7 +59,7 @@ int main(int argc, char **argv)
 		/* taken in the 40-cluster BSP, then this machine switches to the 2-cluster one */
 		objects_port_set_activating_cluster(30);
 		current_bsp = 1;
-		CHECK(objects_get_activating_cluster_index() == NONE, "cluster %d used in a BSP of %ld clusters",
+		CHECK(objects_get_activating_cluster_index() == NONE, "cluster %d used in a BSP of %d clusters",
 			objects_get_activating_cluster_index(), bsps[1].clusters.count);
 		objects_port_set_activating_cluster(1);
 		CHECK(objects_get_activating_cluster_index() == 1, "the host's next cluster was not used");

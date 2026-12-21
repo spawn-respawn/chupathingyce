@@ -26,7 +26,7 @@ def generated(fault=None):
     give_back = re.search(r'\n\t\tif \(definition->text_label_string_list\.index != NONE[^\n]*\n\t\t\tdispose_pointer\(widget_memory_pool, item_text\);',
                           render).group(0)
     code += ('\nstatic void spinner_item_text_dispose(wchar_t *item_text)\n{\n'
-             '\tstruct { struct { long index; } text_label_string_list; } spinner = { { 0 } }, *definition = &spinner;\n'
+             '\tstruct { struct { int32_t index; } text_label_string_list; } spinner = { { 0 } }, *definition = &spinner;\n'
              + give_back + '\n}\n')
     if fault:
         code = mutated(code, *fault)

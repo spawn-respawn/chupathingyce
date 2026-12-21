@@ -6,6 +6,7 @@ header included in hcex build.
 
 #ifndef __HUD_H
 #define __HUD_H
+#include <stdint.h>
 #pragma once
 
 /* ---------- constants */
@@ -60,35 +61,35 @@ void hud_activate_team_nav_point_with_flag(
 void hud_activate_team_nav_point_with_object(
 	short nav_index,
 	short team_index,
-	long object_index,
+	int32_t object_index,
 	float vertical_offset);
 void hud_deactivate_team_nav_point_with_flag(
 	short team_index,
 	short flag_index);
 void hud_deactivate_team_nav_point_with_object(
 	short team_index,
-	long object_index);
+	int32_t object_index);
 void hud_unit_activate_nav_point_with_flag(
 	short nav_index,
-	long unit_index,
+	int32_t unit_index,
 	short flag_index,
 	float vertical_offset);
 void hud_unit_activate_nav_point_with_object(
 	short nav_index,
-	long unit_index,
-	long object_index,
+	int32_t unit_index,
+	int32_t object_index,
 	float vertical_offset);
 void hud_unit_deactivate_nav_point_with_flag(
-	long unit_index,
+	int32_t unit_index,
 	short flag_index);
 void hud_unit_deactivate_nav_point_with_object(
-	long unit_index,
-	long object_index);
+	int32_t unit_index,
+	int32_t object_index);
 void hud_update_nav_points(
 	void);
 
 wchar_t const *hud_get_item_string(
-	long string_index);
+	int32_t string_index);
 
 void hud_load(
 	boolean load);
@@ -97,17 +98,17 @@ void hud_autosave(
 
 void hud_picked_up_powerup(
 	short local_player_index,
-	long powerup_definition_index);
+	int32_t powerup_definition_index);
 void hud_picked_up_grenade(
 	short local_player_index,
-	long grenade_definition_index);
+	int32_t grenade_definition_index);
 void hud_picked_up_ammunition(
 	short local_player_index,
-	long weapon_definition_index,
+	int32_t weapon_definition_index,
 	short ammunition_count);
 void hud_picked_up_weapon(
 	short local_player_index,
-	long weapon_definition_index);
+	int32_t weapon_definition_index);
 void hud_render_nav_points(
 	short local_player_index);
 void hud_draw_screen(
@@ -118,7 +119,7 @@ void hud_draw_screen(
 #ifdef HALO_GAME_BROWSER
 boolean hud_nav_point_color(
 	char const *name,
-	unsigned long *color);
+	uint32_t *color);
 #endif
 short find_nav_point(
 	char const *name);
@@ -126,7 +127,7 @@ short hud_get_nav_point_render_type(
 	short local_player_index,
 	union real_point3d const *head,
 	union real_point3d const *position,
-	long reference_object_index);
+	int32_t reference_object_index);
 void custom_render_nav_point(
 	short local_player_index,
 	union real_point3d const *position,
@@ -137,9 +138,9 @@ void custom_render_nav_point(
 
 void hud_play_sound(
 	short local_player_index,
-	unsigned long state_flags,
+	uint32_t state_flags,
 	struct tag_block const *sounds,
-	long *sound_indices,
+	int32_t *sound_indices,
 	word *played_flags,
 	short maximum_sound_count); /* port: what sound_indices holds */
 

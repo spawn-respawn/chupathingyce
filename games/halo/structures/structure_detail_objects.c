@@ -100,20 +100,20 @@ struct detail_object_cell_definition
 	short cell_y;
 	short cell_z;
 	short offset_z;
-	unsigned long valid_layers;
-	long start_index;
-	long count_index;
-	long unused14[3];
+	uint32_t valid_layers;
+	int32_t start_index;
+	int32_t count_index;
+	int32_t unused14[3];
 };
 
 struct detail_object_cell_data
 {
-	long first_detail_object_index;
-	long detail_object_count;
+	int32_t first_detail_object_index;
+	int32_t detail_object_count;
 	short cell_x;
 	short cell_y;
 	real cell_z;
-	long first_vertex_index;
+	int32_t first_vertex_index;
 	real_vector4d *z_reference_vector;
 };
 
@@ -153,7 +153,7 @@ struct structure_detail_object_data
 	struct tag_block z_reference_vectors;
 	byte valid;
 	byte pad31[3];
-	long unused34[3];
+	int32_t unused34[3];
 };
 
 struct detail_object
@@ -205,10 +205,10 @@ static struct detail_object_cell_definition *get_upper_bound_cell(
 	struct detail_object_cell_definition *begin,
 	struct detail_object_cell_definition *end,
 	struct detail_object_cell_coordinate const *key);
-static long structure_detail_objects_port_count(
+static int32_t structure_detail_objects_port_count(
 	struct structure_detail_object_data const *detail_object_data,
-	long count_index,
-	long first_detail_object_index);
+	int32_t count_index,
+	int32_t first_detail_object_index);
 
 /* ---------- globals */
 
@@ -314,11 +314,11 @@ static struct detail_object_cell_definition *get_lower_bound_cell(
 	struct detail_object_cell_definition *end,
 	struct detail_object_cell_coordinate const *key)
 {
-	long count = end - begin;
+	int32_t count = end - begin;
 
 	while (count > 0)
 	{
-		long half = count / 2;
+		int32_t half = count / 2;
 		struct detail_object_cell_definition *middle = begin + half;
 
 		if (key_compare_cells_lower_bound(key, middle))
@@ -340,11 +340,11 @@ static struct detail_object_cell_definition *get_upper_bound_cell(
 	struct detail_object_cell_definition *end,
 	struct detail_object_cell_coordinate const *key)
 {
-	long count = end - begin;
+	int32_t count = end - begin;
 
 	while (count > 0)
 	{
-		long half = count / 2;
+		int32_t half = count / 2;
 		struct detail_object_cell_definition *middle = begin + half;
 
 		if (!key_compare_cells_upper_bound(key, middle))
@@ -364,12 +364,12 @@ static struct detail_object_cell_definition *get_upper_bound_cell(
 /* port: how many detail objects a cell's layer has: its count (from the
 map), none if that is none of the counts, and no more than the bsp has from
 the first (the rasterizer draws them all). The retail counts all fit */
-static long structure_detail_objects_port_count(
+static int32_t structure_detail_objects_port_count(
 	struct structure_detail_object_data const *detail_object_data,
-	long count_index,
-	long first_detail_object_index)
+	int32_t count_index,
+	int32_t first_detail_object_index)
 {
-	long count = 0;
+	int32_t count = 0;
 
 	if (count_index >= 0 && count_index < detail_object_data->counts.count)
 	{
@@ -384,7 +384,7 @@ static long structure_detail_objects_port_count(
 
 	if (!warned_about_detail_object_counts)
 	{
-		error(_error_silent, "detail object count #%ld (%ld from #%ld) is not the bsp's %ld counts and %ld objects",
+		error(_error_silent, "detail object count #%d (%d from #%d) is not the bsp's %d counts and %d objects",
 			count_index,
 			count,
 			first_detail_object_index,
@@ -446,7 +446,7 @@ void structure_render_detail_objects(
 				!local_player_data->cell_coordinate.initialized ||
 				TEST_FLAG(detail_object_data->valid, 1))
 			{
-				unsigned long visible_layer_flags = 0;
+				uint32_t visible_layer_flags = 0;
 				short layer_cell_counts[32] = { 0 };
 				short x_delta;
 				short y_delta;
@@ -500,7 +500,7 @@ void structure_render_detail_objects(
 							{
 								if (abs(camera_cell.z - cell->cell_z) <= 1)
 								{
-									long first_detail_object_index = 0;
+									int32_t first_detail_object_index = 0;
 									short count_index = 0;
 									short layer_index;
 
@@ -509,11 +509,11 @@ void structure_render_detail_objects(
 									{
 										if (TEST_FLAG(cell->valid_layers, layer_index))
 										{
-											long cell_count_index = cell->count_index + count_index;
+											int32_t cell_count_index = cell->count_index + count_index;
 											/* port: a count (from the map) that is none of the
 											counts, or names detail objects past the bsp's, is
 											of none (structure_detail_objects_port_count) */
-											long detail_object_count = structure_detail_objects_port_count(
+											int32_t detail_object_count = structure_detail_objects_port_count(
 												detail_object_data,
 												cell_count_index,
 												cell->start_index + first_detail_object_index);
@@ -629,7 +629,7 @@ void render_debug_detail_objects(
 				{
 					struct detail_object_cell_data *cell = &layer->cells[cell_index];
 					boolean clipped = FALSE;
-					long detail_object_index;
+					int32_t detail_object_index;
 
 					if (fudge_vector)
 					{

@@ -6,6 +6,7 @@ header included in hcex build.
 
 #ifndef __OBJECT_DEFINITIONS_H
 #define __OBJECT_DEFINITIONS_H
+#include <stdint.h>
 #pragma once
 
 /* ---------- headers */
@@ -75,13 +76,13 @@ struct object_attachment_definition
 	short secondary_scale_function_reference;
 	short change_color_reference;
 	word pad;
-	long unused[4];
+	int32_t unused[4];
 };
 
 struct object_definition_widget
 {
 	struct tag_reference type;
-	long unused[4];
+	int32_t unused[4];
 };
 
 typedef char object_definition_widget_size_assert[
@@ -89,7 +90,7 @@ typedef char object_definition_widget_size_assert[
 
 struct object_function_definition
 {
-	unsigned long flags;
+	uint32_t flags;
 	real period;
 	short scale_period_by_function_index;
 	short function_type;
@@ -129,7 +130,7 @@ struct object_change_color_definition
 {
 	short darken_by;
 	short scaled_by;
-	unsigned long scale_flags;
+	uint32_t scale_flags;
 	real_rgb_color color_lower_bound;
 	real_rgb_color color_upper_bound;
 	struct tag_block permutations;		// object_change_color_permutation
@@ -143,18 +144,18 @@ struct _object_definition
 	real_point3d bounding_offset;
 	real_point3d origin_offset;
 	real acceleration_scale;
-	unsigned long runtime_flags;
+	uint32_t runtime_flags;
 	struct tag_reference model;
 	struct tag_reference animation_graph;
-	long unused3[10];
+	int32_t unused3[10];
 	struct tag_reference collision_model;
 	struct tag_reference physics;
 	struct tag_reference modifier_shader;
 	struct tag_reference creation_effect;
-	long unused1[21];
+	int32_t unused1[21];
 	real render_bounding_radius;
 	short function_modes[4];
-	long unused2[11];
+	int32_t unused2[11];
 	short icon_text_index;
 	short forced_shader_permutation_index;
 	struct tag_block attachments;			// object_attachment_definition

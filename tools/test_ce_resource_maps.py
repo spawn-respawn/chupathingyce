@@ -6,13 +6,11 @@ permutations' numbers, not Custom Edition's <path>__pixels and
 in maps_ce or in the older maps/ce. Each answer that is no comes with what the
 player is told, and every place looked at is logged. The resource maps are
 written here, as small as their headers and paths allow; the family code is
-compiled alone with the build machine's C compiler, through the 64-bit
-builds' rewrite of long (tools/lp64_rewrite.py), with stand-ins for the
+compiled alone with the build machine's C compiler, with stand-ins for the
 game's headers and its file calls."""
 import shutil
 import struct
 import subprocess
-import sys
 from pathlib import Path
 
 import pytest
@@ -20,6 +18,7 @@ import pytest
 ROOT = Path(__file__).resolve().parent.parent
 
 STUB_CSERIES = """
+#include <stdint.h>
 #include <string.h>
 #include <strings.h>
 typedef unsigned char boolean;
@@ -28,6 +27,7 @@ typedef unsigned char boolean;
 #define NUMBEROF(a) (sizeof(a) / sizeof((a)[0]))
 """
 STUB_WINDOWS = r"""
+#include <stdint.h>
 #include <stdio.h>
 #include <stdlib.h>
 #define _stricmp strcasecmp
@@ -45,13 +45,13 @@ typedef struct { char cFileName[260]; } WIN32_FIND_DATAA;
 #define FILE_ATTRIBUTE_NORMAL 0
 #define FILE_BEGIN 0
 #define FILE_END 2
-HANDLE CreateFileA(char const *path, unsigned long access, unsigned long share, void *security, unsigned long how,
-	unsigned long flags, void *template_file);
-int ReadFile(HANDLE file, void *buffer, unsigned long size, unsigned long *count, void *overlapped);
-int WriteFile(HANDLE file, void const *buffer, unsigned long size, unsigned long *count, void *overlapped);
+HANDLE CreateFileA(char const *path, uint32_t access, uint32_t share, void *security, uint32_t how,
+	uint32_t flags, void *template_file);
+int ReadFile(HANDLE file, void *buffer, uint32_t size, uint32_t *count, void *overlapped);
+int WriteFile(HANDLE file, void const *buffer, uint32_t size, uint32_t *count, void *overlapped);
 int CloseHandle(HANDLE file);
-unsigned long SetFilePointer(HANDLE file, long offset, long *high, unsigned long how);
-unsigned long GetFileSize(HANDLE file, unsigned long *high);
+uint32_t SetFilePointer(HANDLE file, int32_t offset, int32_t *high, uint32_t how);
+uint32_t GetFileSize(HANDLE file, uint32_t *high);
 #define FindFirstFileA(pattern, data) INVALID_HANDLE_VALUE
 #define FindNextFileA(find, data) 0
 #define FindClose(find) 0
@@ -73,8 +73,8 @@ static void host(char const *path, char *out, size_t size)
 		if (out[at] == '\\')
 			out[at] = '/';
 }
-HANDLE CreateFileA(char const *path, unsigned long access, unsigned long share, void *security, unsigned long how,
-	unsigned long flags, void *template_file)
+HANDLE CreateFileA(char const *path, uint32_t access, uint32_t share, void *security, uint32_t how,
+	uint32_t flags, void *template_file)
 {
 	char real[1024];
 	FILE *file;
@@ -82,26 +82,26 @@ HANDLE CreateFileA(char const *path, unsigned long access, unsigned long share, 
 	file = fopen(real, "rb");
 	return file ? (HANDLE)file : INVALID_HANDLE_VALUE;
 }
-int ReadFile(HANDLE file, void *buffer, unsigned long size, unsigned long *count, void *overlapped)
+int ReadFile(HANDLE file, void *buffer, uint32_t size, uint32_t *count, void *overlapped)
 {
-	*count = (unsigned long)fread(buffer, 1, size, (FILE *)file);
+	*count = (uint32_t)fread(buffer, 1, size, (FILE *)file);
 	return 1;
 }
-int WriteFile(HANDLE file, void const *buffer, unsigned long size, unsigned long *count, void *overlapped) { *count = 0; return 0; }
+int WriteFile(HANDLE file, void const *buffer, uint32_t size, uint32_t *count, void *overlapped) { *count = 0; return 0; }
 int CloseHandle(HANDLE file) { return fclose((FILE *)file) == 0; }
-unsigned long SetFilePointer(HANDLE file, long offset, long *high, unsigned long how)
+uint32_t SetFilePointer(HANDLE file, int32_t offset, int32_t *high, uint32_t how)
 {
-	return fseek((FILE *)file, offset, how == 2 ? SEEK_END : SEEK_SET) ? INVALID_SET_FILE_POINTER : (unsigned long)offset;
+	return fseek((FILE *)file, offset, how == 2 ? SEEK_END : SEEK_SET) ? INVALID_SET_FILE_POINTER : (uint32_t)offset;
 }
-unsigned long GetFileSize(HANDLE file, unsigned long *high)
+uint32_t GetFileSize(HANDLE file, uint32_t *high)
 {
-	long at = ftell((FILE *)file), size;
+	int32_t at = ftell((FILE *)file), size;
 	fseek((FILE *)file, 0, SEEK_END);
 	size = ftell((FILE *)file);
 	fseek((FILE *)file, at, SEEK_SET);
 	if (high)
 		*high = 0;
-	return (unsigned long)size;
+	return (uint32_t)size;
 }
 char const *config_string(char const *name) { (void)name; return ""; }
 char const *cache_files_map_directory(void) { return "d:\\maps\\"; }
@@ -115,7 +115,7 @@ void platform_log(char const *format, ...)
 	fputc('\n', stdout);
 	va_end(arguments);
 }
-void platform_translate_path(const char *xbox_path, char *host_path, unsigned long host_path_size)
+void platform_translate_path(const char *xbox_path, char *host_path, uint32_t host_path_size)
 {
 	host(xbox_path, host_path, host_path_size);
 }
@@ -143,10 +143,9 @@ MESSAGE = ("This map needs Halo Custom Edition's bitmaps.map, sounds.map and loc
            "Use the setup screen to import the Custom Edition installer.")
 
 
-def rewrite(source, destination):
+def copy_source(source, destination):
     destination.parent.mkdir(parents=True, exist_ok=True)
-    subprocess.run([sys.executable, str(ROOT / "tools/lp64_rewrite.py"), "--output", str(destination), str(source)],
-                   check=True)
+    shutil.copyfile(source, destination)
 
 
 @pytest.fixture(scope="module")
@@ -161,16 +160,16 @@ def ready(tmp_path_factory):
     (stubs / "cseries" / "cseries_windows.h").write_text(STUB_WINDOWS)
     (stubs / "harness.c").write_text(HARNESS)
     for name in ("cseries.h", "cseries/cseries_windows.h", "harness.c"):
-        rewrite(stubs / name, work / name)
+        copy_source(stubs / name, work / name)
     for name in ("halo_map_families.h", "halo_join_reasons.h"):
-        rewrite(ROOT / "port/linux/include" / name, work / name)
+        copy_source(ROOT / "port/linux/include" / name, work / name)
     compat = work / "games/halo/compatibility"
-    rewrite(ROOT / "games/halo/compatibility/map_families.c", compat / "map_families.c")
+    copy_source(ROOT / "games/halo/compatibility/map_families.c", compat / "map_families.c")
     for name in ("map_stock_pairs.h", "content_resource_map.h"):
-        rewrite(ROOT / "port/linux/game" / name, compat / name)
-    rewrite(ROOT / "engine/assets/content_bytes.h", compat / "content_bytes.h")
+        copy_source(ROOT / "port/linux/game" / name, compat / name)
+    copy_source(ROOT / "engine/assets/content_bytes.h", compat / "content_bytes.h")
     for name in ("map_archive.h", "map_file_hash.h"):
-        rewrite(ROOT / "port/linux/src" / name, work / "port/linux/src" / name)
+        copy_source(ROOT / "port/linux/src" / name, work / "port/linux/src" / name)
     binary = work / "ready"
     subprocess.run([cc, "-std=gnu99", "-Wall", "-Werror", "-Wno-unused-variable", "-Wno-format",
                     "-DHALO_CUSTOM_EDITION", "-I", str(work), str(work / "harness.c"),

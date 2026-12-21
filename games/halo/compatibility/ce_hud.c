@@ -214,12 +214,12 @@ enum
 /* ---------- globals */
 
 static void *ce_hud_tag_instances;
-static long ce_hud_tag_count;
-static long ce_hud_placements_halved;
+static int32_t ce_hud_tag_count;
+static int32_t ce_hud_placements_halved;
 /* the bitmaps (bitmap_data) drawn as meters, whose channels are Halo PC's
 meter channels: the shape in the color, the fill order in alpha */
 static void const *ce_hud_meter_bitmaps[MAXIMUM_CE_HUD_METER_BITMAPS];
-static long ce_hud_meter_bitmap_count;
+static int32_t ce_hud_meter_bitmap_count;
 
 /* the Xbox's button icons (ui.map's), read once: its HUD globals' button
 icons, and its message icons bitmap's sequences (each with its first sprite
@@ -230,14 +230,14 @@ static struct ce_xbox_button_icons
 {
 	boolean read;
 	boolean ready;
-	long icon_count;
+	int32_t icon_count;
 	byte icons[MAXIMUM_XBOX_BUTTON_ICONS * HUD_GLOBALS_BUTTON_ICON_SIZE];
-	long sequence_count;
+	int32_t sequence_count;
 	byte sequences[MAXIMUM_XBOX_MESSAGE_SEQUENCES * BITMAP_SEQUENCE_SIZE];
-	long first_sprites[MAXIMUM_XBOX_MESSAGE_SEQUENCES];
-	long sprite_count;
+	int32_t first_sprites[MAXIMUM_XBOX_MESSAGE_SEQUENCES];
+	int32_t sprite_count;
 	byte sprites[MAXIMUM_XBOX_MESSAGE_SPRITES * BITMAP_SPRITE_SIZE];
-	long bitmap_count;
+	int32_t bitmap_count;
 	struct bitmap_data *bitmaps[MAXIMUM_XBOX_MESSAGE_BITMAPS];
 } *ce_xbox_button_icons_data;
 /* (only once ce_hud_xbox_button_icons has allocated it: everything else
@@ -249,12 +249,12 @@ one), and where the Xbox's sequences begin in each */
 static struct
 {
 	void const *bitmap_group;
-	long first_sequence;
+	int32_t first_sequence;
 	/* (the Xbox's bitmaps in it, drawn at their own size whatever its
 	flags: ce_hud_bitmap_is_xbox_button) */
 	byte const *xbox_bitmaps;
 } ce_hud_button_icon_groups[4];
-static long ce_hud_button_icon_group_count;
+static int32_t ce_hud_button_icon_group_count;
 /* a Custom Edition map's HUD is loaded: its weapon HUD elements' own
 anchors are honored (ce_hud_child_anchor) */
 static boolean ce_hud_child_anchors;
@@ -263,21 +263,21 @@ static boolean ce_hud_child_anchors;
 
 boolean ce_hud_bitmap_is_meter(void const *bitmap);
 char const *cache_files_map_directory(void);
-unsigned long ce_resources_allocate(unsigned long size);
-unsigned long ce_resources_free_mark(void);
-void ce_resources_free_to(unsigned long mark);
+uint32_t ce_resources_allocate(uint32_t size);
+uint32_t ce_resources_free_mark(void);
+void ce_resources_free_to(uint32_t mark);
 
 /* the bitmap group a tag reference names in this map's tags, or NULL */
 static byte *ce_hud_bitmap_group(
 	byte const *reference)
 {
-	long tag_index = (long)content_u32(reference + TAG_REFERENCE_INDEX_OFFSET);
+	int32_t tag_index = (int32_t)content_u32(reference + TAG_REFERENCE_INDEX_OFFSET);
 	struct ce_tag_instance *instance;
 
 	if (tag_index == -1 || (tag_index & 0xffff) >= ce_hud_tag_count)
 		return NULL;
 	instance = (struct ce_tag_instance *)((byte *)ce_hud_tag_instances + (tag_index & 0xffff) * CE_TAG_INSTANCE_SIZE);
-	if (instance->group_tag != 'bitm' || instance->tag_index != (unsigned long)tag_index || !instance->base_address)
+	if (instance->group_tag != 'bitm' || instance->tag_index != (uint32_t)tag_index || !instance->base_address)
 		return NULL;
 	return ce_loaded_pointer(instance->base_address, BITMAP_GROUP_SIZE);
 }
@@ -286,19 +286,19 @@ static byte *ce_hud_bitmap_group(
 NULL (and logged: ce_map_checks.h) */
 static byte *ce_hud_block_elements(
 	byte const *block,
-	unsigned long element_size,
-	long *count)
+	uint32_t element_size,
+	int32_t *count)
 {
-	unsigned long address = content_u32(block + TAG_BLOCK_ADDRESS_OFFSET);
+	uint32_t address = content_u32(block + TAG_BLOCK_ADDRESS_OFFSET);
 	byte *elements;
 
-	*count = (long)content_u32(block + TAG_BLOCK_COUNT_OFFSET);
+	*count = (int32_t)content_u32(block + TAG_BLOCK_COUNT_OFFSET);
 	if (*count <= 0 || !address)
 		return NULL;
-	elements = *count <= CE_HUD_MAXIMUM_ELEMENTS ? ce_loaded_pointer(address, (unsigned long)*count * element_size) :
+	elements = *count <= CE_HUD_MAXIMUM_ELEMENTS ? ce_loaded_pointer(address, (uint32_t)*count * element_size) :
 		NULL;
 	if (!elements)
-		ce_contained("a HUD's %ld elements at %08lx are outside its tag cache", *count, address);
+		ce_contained("a HUD's %d elements at %08x are outside its tag cache", *count, address);
 	return elements;
 }
 
@@ -348,12 +348,12 @@ resolution scale or not (a Halo 2 anniversary map's grenade icons, which
 Custom Edition draws at their full scale): only its bitmap's flags scale it */
 static void ce_hud_block_placements(
 	byte *block,
-	unsigned long element_size,
-	unsigned long offset,
+	uint32_t element_size,
+	uint32_t offset,
 	boolean elements,
 	byte const *bitmap)
 {
-	long count, index;
+	int32_t count, index;
 	byte *placements = ce_hud_block_elements(block, element_size, &count);
 
 	for (index = 0; placements && index < count; index++)
@@ -371,10 +371,10 @@ static void ce_hud_block_placements(
 each drawing its crosshair's or overlay's bitmap */
 static void ce_hud_items_placements(
 	byte *block,
-	unsigned long element_size,
-	unsigned long item_size)
+	uint32_t element_size,
+	uint32_t item_size)
 {
-	long count, index;
+	int32_t count, index;
 	byte *elements = ce_hud_block_elements(block, element_size, &count);
 
 	for (index = 0; elements && index < count; index++)
@@ -392,23 +392,23 @@ static void ce_hud_meter_bitmap(
 	byte const *element)
 {
 	byte *bitmap_group, *bitmaps;
-	long count;
-	unsigned long address;
-	long index;
+	int32_t count;
+	uint32_t address;
+	int32_t index;
 
 	if (element[METER_FLAGS_OFFSET] & METER_USE_XBOX_SHADING_FLAG)
 		return;
 	bitmap_group = ce_hud_bitmap_group(element + ELEMENT_BITMAP_OFFSET);
 	if (!bitmap_group)
 		return;
-	count = (long)content_u32(bitmap_group + BITMAP_GROUP_BITMAPS_OFFSET + TAG_BLOCK_COUNT_OFFSET);
+	count = (int32_t)content_u32(bitmap_group + BITMAP_GROUP_BITMAPS_OFFSET + TAG_BLOCK_COUNT_OFFSET);
 	address = content_u32(bitmap_group + BITMAP_GROUP_BITMAPS_OFFSET + TAG_BLOCK_ADDRESS_OFFSET);
 	if (count <= 0 || !address)
 		return;
-	bitmaps = count <= CE_HUD_MAXIMUM_BITMAPS ? ce_loaded_pointer(address, (unsigned long)count * BITMAP_SIZE) : NULL;
+	bitmaps = count <= CE_HUD_MAXIMUM_BITMAPS ? ce_loaded_pointer(address, (uint32_t)count * BITMAP_SIZE) : NULL;
 	if (!bitmaps)
 	{
-		ce_contained("a meter's %ld bitmaps at %08lx are outside its tag cache", count, address);
+		ce_contained("a meter's %d bitmaps at %08x are outside its tag cache", count, address);
 		return;
 	}
 	for (index = 0; index < count; index++)
@@ -430,10 +430,10 @@ static void ce_hud_meter_bitmap(
 /* the meter elements of a block, at `offset` in each element */
 static void ce_hud_block_meter_bitmaps(
 	byte *block,
-	unsigned long element_size,
-	unsigned long offset)
+	uint32_t element_size,
+	uint32_t offset)
 {
-	long count, index;
+	int32_t count, index;
 	byte *elements = ce_hud_block_elements(block, element_size, &count);
 
 	for (index = 0; elements && index < count; index++)
@@ -443,7 +443,7 @@ static void ce_hud_block_meter_bitmaps(
 static void ce_hud_unit_interface(
 	byte *hud)
 {
-	static unsigned long const placements[] =
+	static uint32_t const placements[] =
 	{
 		UNIT_HUD_BACKGROUND_OFFSET,
 		UNIT_HUD_SHIELD_BACKGROUND_OFFSET,
@@ -453,7 +453,7 @@ static void ce_hud_unit_interface(
 		UNIT_HUD_MOTION_SENSOR_BACKGROUND_OFFSET,
 		UNIT_HUD_MOTION_SENSOR_FOREGROUND_OFFSET,
 	};
-	unsigned long index;
+	uint32_t index;
 
 	/* (meters first: a meter's bitmap is read from its element, which the
 	placements do not move) */
@@ -502,14 +502,14 @@ static void ce_hud_grenade_interface(
 index is one of them and its group the one asked for */
 static struct ce_tag_instance const *ce_hud_instance(
 	struct ce_image const *image,
-	unsigned long instances,
-	long tag_count,
-	unsigned long tag_index,
-	unsigned long group_tag)
+	uint32_t instances,
+	int32_t tag_count,
+	uint32_t tag_index,
+	uint32_t group_tag)
 {
 	struct ce_tag_instance const *instance;
 
-	if (tag_index == 0xffffffffUL || (long)(tag_index & 0xffff) >= tag_count)
+	if (tag_index == 0xffffffffUL || (int32_t)(tag_index & 0xffff) >= tag_count)
 		return NULL;
 	instance = ce_image_pointer(image, instances + (tag_index & 0xffff) * CE_TAG_INSTANCE_SIZE,
 		CE_TAG_INSTANCE_SIZE);
@@ -524,12 +524,12 @@ it is not one this can be (uncompressed 2D ones, as ui.map's are) */
 static struct bitmap_data *ce_hud_xbox_bitmap(
 	byte const *data,
 	byte const *map,
-	unsigned long map_length)
+	uint32_t map_length)
 {
 	struct bitmap_data source;
 	struct bitmap_data *bitmap;
 	short bytes_per_pixel;
-	unsigned long offset = 0;
+	uint32_t offset = 0;
 	short level;
 
 	memcpy(&source, data, sizeof(source));
@@ -540,7 +540,7 @@ static struct bitmap_data *ce_hud_xbox_bitmap(
 		source.width > 1024 || source.height > 1024 || source.mipmap_count < 0 || source.mipmap_count > 10 ||
 		(bytes_per_pixel != 1 && bytes_per_pixel != 2 && bytes_per_pixel != 4) ||
 		source.pixels_offset < 0 || source.pixels_size < 0 ||
-		!ce_range_within((unsigned long)source.pixels_offset, (unsigned long)source.pixels_size, map_length))
+		!ce_range_within((uint32_t)source.pixels_offset, (uint32_t)source.pixels_size, map_length))
 	{
 		return NULL;
 	}
@@ -552,12 +552,12 @@ static struct bitmap_data *ce_hud_xbox_bitmap(
 	{
 		short width = bitmap_mipmap_get_width(bitmap, level);
 		short height = bitmap_mipmap_get_height(bitmap, level);
-		unsigned long size = (unsigned long)bitmap_mipmap_get_pixel_data_size(bitmap, level);
+		uint32_t size = (uint32_t)bitmap_mipmap_get_pixel_data_size(bitmap, level);
 		byte const *pixels = map + source.pixels_offset + offset;
 		byte *destination = bitmap_mipmap_address(bitmap, level);
 		short x, y;
 
-		if (!ce_range_within(offset, size, (unsigned long)source.pixels_size))
+		if (!ce_range_within(offset, size, (uint32_t)source.pixels_size))
 		{
 			bitmap_delete(bitmap);
 			return NULL;
@@ -570,10 +570,10 @@ static struct bitmap_data *ce_hud_xbox_bitmap(
 			{
 				for (x = 0; x < width; x++)
 				{
-					long swizzled[2];
+					int32_t swizzled[2];
 
 					bitmap_swizzle_vector2d(width, height, x, y, swizzled);
-					memcpy(destination + ((long)y * width + x) * bytes_per_pixel,
+					memcpy(destination + ((int32_t)y * width + x) * bytes_per_pixel,
 						pixels + (swizzled[0] | swizzled[1]) * bytes_per_pixel, bytes_per_pixel);
 				}
 			}
@@ -595,14 +595,14 @@ static struct bitmap_data *ce_hud_xbox_bitmap(
 inflated map; FALSE if they are not there as the Xbox's are */
 static boolean ce_hud_xbox_button_icons_parse(
 	byte const *map,
-	unsigned long map_length)
+	uint32_t map_length)
 {
 	struct ce_image image;
-	unsigned long instances;
-	long tag_count, index;
+	uint32_t instances;
+	int32_t tag_count, index;
 	struct ce_tag_instance const *instance = NULL;
 	byte *hud = NULL, *group, *icons, *sequences, *bitmaps;
-	long icon_count, sequence_count, bitmap_count;
+	int32_t icon_count, sequence_count, bitmap_count;
 
 	image.data = (byte *)map + ce_read_long(map + 0x10);
 	image.base = XBOX_TAG_CACHE_BASE;
@@ -610,9 +610,9 @@ static boolean ce_hud_xbox_button_icons_parse(
 	if (!ce_image_pointer(&image, XBOX_TAG_CACHE_BASE, XBOX_TAGS_COUNT_OFFSET + 4))
 		return FALSE;
 	instances = ce_read_long(image.data + XBOX_TAGS_INSTANCES_OFFSET);
-	tag_count = (long)ce_read_long(image.data + XBOX_TAGS_COUNT_OFFSET);
+	tag_count = (int32_t)ce_read_long(image.data + XBOX_TAGS_COUNT_OFFSET);
 	if (tag_count <= 0 || tag_count > XBOX_MAXIMUM_TAGS ||
-		!ce_image_pointer(&image, instances, (unsigned long)tag_count * CE_TAG_INSTANCE_SIZE))
+		!ce_image_pointer(&image, instances, (uint32_t)tag_count * CE_TAG_INSTANCE_SIZE))
 	{
 		return FALSE;
 	}
@@ -643,7 +643,7 @@ static boolean ce_hud_xbox_button_icons_parse(
 	{
 		byte *sequence = sequences + index * BITMAP_SEQUENCE_SIZE;
 		byte *sprites;
-		long sprite_count;
+		int32_t sprite_count;
 
 		if (!ce_image_block(&image, sequence + BITMAP_SEQUENCE_SPRITES_OFFSET, BITMAP_SPRITE_SIZE,
 			MAXIMUM_XBOX_MESSAGE_SPRITES - ce_xbox_button_icons.sprite_count, "ui.map's message icons' sprites",
@@ -691,8 +691,8 @@ static boolean ce_hud_xbox_button_icons(
 {
 	char path[256];
 	HANDLE file;
-	unsigned long file_size, file_size_high = 0, bytes_read = 0;
-	unsigned long header[6];
+	uint32_t file_size, file_size_high = 0, bytes_read = 0;
+	uint32_t header[6];
 	byte *compressed = NULL, *map = NULL;
 	z_stream stream;
 	boolean inflated = FALSE;
@@ -760,7 +760,7 @@ static boolean ce_hud_xbox_button_icons(
 			"controller buttons", path);
 	else
 	{
-		error(_error_silent, "Custom Edition maps: the Xbox's button icons (%ld, %ld sequences, %ld bitmaps) read "
+		error(_error_silent, "Custom Edition maps: the Xbox's button icons (%d, %d sequences, %d bitmaps) read "
 			"from %s", ce_xbox_button_icons.icon_count, ce_xbox_button_icons.sequence_count,
 			ce_xbox_button_icons.bitmap_count, path);
 	}
@@ -777,14 +777,14 @@ static void ce_hud_button_icons(
 {
 	struct ce_tag_instance const *instance;
 	byte *group, *sequences, *bitmaps, *icons;
-	long sequence_count, bitmap_count, icon_count;
-	long first_sequence = NONE;
-	unsigned long mark, new_sequences, new_sprites, new_bitmaps, new_icons;
-	long index;
+	int32_t sequence_count, bitmap_count, icon_count;
+	int32_t first_sequence = NONE;
+	uint32_t mark, new_sequences, new_sprites, new_bitmaps, new_icons;
+	int32_t index;
 
-	if (!ce_image_pointer(image, (unsigned long)xbox_address(hud), HUD_GLOBALS_BUTTON_ICONS_OFFSET + TAG_BLOCK_SIZE))
+	if (!ce_image_pointer(image, (uint32_t)xbox_address(hud), HUD_GLOBALS_BUTTON_ICONS_OFFSET + TAG_BLOCK_SIZE))
 		return;
-	instance = ce_hud_instance(image, (unsigned long)xbox_address(ce_hud_tag_instances), ce_hud_tag_count,
+	instance = ce_hud_instance(image, (uint32_t)xbox_address(ce_hud_tag_instances), ce_hud_tag_count,
 		ce_read_long(hud + HUD_GLOBALS_MESSAGING_ICONS_OFFSET + TAG_REFERENCE_INDEX_OFFSET), 'bitm');
 	group = instance ? ce_image_pointer(image, instance->base_address, BITMAP_GROUP_SIZE) : NULL;
 	/* (the blocks it writes: not over the tag header or tag index,
@@ -814,11 +814,11 @@ static void ce_hud_button_icons(
 			return;
 		}
 		new_sequences = ce_resources_allocate(
-			(unsigned long)(sequence_count + ce_xbox_button_icons.sequence_count) * BITMAP_SEQUENCE_SIZE);
-		new_sprites = ce_resources_allocate((unsigned long)ce_xbox_button_icons.sprite_count * BITMAP_SPRITE_SIZE);
+			(uint32_t)(sequence_count + ce_xbox_button_icons.sequence_count) * BITMAP_SEQUENCE_SIZE);
+		new_sprites = ce_resources_allocate((uint32_t)ce_xbox_button_icons.sprite_count * BITMAP_SPRITE_SIZE);
 		new_bitmaps = ce_resources_allocate(
-			(unsigned long)(bitmap_count + ce_xbox_button_icons.bitmap_count) * BITMAP_SIZE);
-		new_icons = ce_resources_allocate((unsigned long)ce_xbox_button_icons.icon_count * HUD_GLOBALS_BUTTON_ICON_SIZE);
+			(uint32_t)(bitmap_count + ce_xbox_button_icons.bitmap_count) * BITMAP_SIZE);
+		new_icons = ce_resources_allocate((uint32_t)ce_xbox_button_icons.icon_count * HUD_GLOBALS_BUTTON_ICON_SIZE);
 		if (!new_sequences || !new_sprites || !new_bitmaps || !new_icons)
 		{
 			ce_resources_free_to(mark);
@@ -829,10 +829,10 @@ static void ce_hud_button_icons(
 		/* (tag data, which the meters' bitmaps are then read from:
 		ce_loaded_pointer) */
 		ce_loaded_tags_add(new_sequences,
-			(unsigned long)(sequence_count + ce_xbox_button_icons.sequence_count) * BITMAP_SEQUENCE_SIZE);
-		ce_loaded_tags_add(new_sprites, (unsigned long)ce_xbox_button_icons.sprite_count * BITMAP_SPRITE_SIZE);
-		ce_loaded_tags_add(new_bitmaps, (unsigned long)(bitmap_count + ce_xbox_button_icons.bitmap_count) * BITMAP_SIZE);
-		ce_loaded_tags_add(new_icons, (unsigned long)ce_xbox_button_icons.icon_count * HUD_GLOBALS_BUTTON_ICON_SIZE);
+			(uint32_t)(sequence_count + ce_xbox_button_icons.sequence_count) * BITMAP_SEQUENCE_SIZE);
+		ce_loaded_tags_add(new_sprites, (uint32_t)ce_xbox_button_icons.sprite_count * BITMAP_SPRITE_SIZE);
+		ce_loaded_tags_add(new_bitmaps, (uint32_t)(bitmap_count + ce_xbox_button_icons.bitmap_count) * BITMAP_SIZE);
+		ce_loaded_tags_add(new_icons, (uint32_t)ce_xbox_button_icons.icon_count * HUD_GLOBALS_BUTTON_ICON_SIZE);
 		/* (the map's sequences and bitmaps, then the Xbox's: their sprites'
 		bitmaps after the map's) */
 		if (sequence_count)
@@ -840,17 +840,17 @@ static void ce_hud_button_icons(
 		for (index = 0; index < ce_xbox_button_icons.sequence_count; index++)
 		{
 			byte *sequence = (byte *)xbox_pointer(new_sequences) + (sequence_count + index) * BITMAP_SEQUENCE_SIZE;
-			long first_sprite = ce_xbox_button_icons.first_sprites[index];
-			long sprite_count = (index + 1 < ce_xbox_button_icons.sequence_count ?
+			int32_t first_sprite = ce_xbox_button_icons.first_sprites[index];
+			int32_t sprite_count = (index + 1 < ce_xbox_button_icons.sequence_count ?
 				ce_xbox_button_icons.first_sprites[index + 1] : ce_xbox_button_icons.sprite_count) - first_sprite;
-			long sprite;
+			int32_t sprite;
 
 			memcpy(sequence, ce_xbox_button_icons.sequences + index * BITMAP_SEQUENCE_SIZE, BITMAP_SEQUENCE_SIZE);
 			ce_write_short(sequence + BITMAP_SEQUENCE_FIRST_BITMAP_OFFSET,
 				(short)(ce_read_short(sequence + BITMAP_SEQUENCE_FIRST_BITMAP_OFFSET) + bitmap_count));
-			ce_write_long(sequence + BITMAP_SEQUENCE_SPRITES_OFFSET + TAG_BLOCK_COUNT_OFFSET, (unsigned long)sprite_count);
+			ce_write_long(sequence + BITMAP_SEQUENCE_SPRITES_OFFSET + TAG_BLOCK_COUNT_OFFSET, (uint32_t)sprite_count);
 			ce_write_long(sequence + BITMAP_SEQUENCE_SPRITES_OFFSET + TAG_BLOCK_ADDRESS_OFFSET,
-				sprite_count ? new_sprites + (unsigned long)first_sprite * BITMAP_SPRITE_SIZE : 0);
+				sprite_count ? new_sprites + (uint32_t)first_sprite * BITMAP_SPRITE_SIZE : 0);
 			for (sprite = first_sprite; sprite < first_sprite + sprite_count; sprite++)
 			{
 				byte *at = (byte *)xbox_pointer(new_sprites) + sprite * BITMAP_SPRITE_SIZE;
@@ -868,14 +868,14 @@ static void ce_hud_button_icons(
 			/* (drawn from its own texture: not the texture cache's, and not
 			let go with the map) */
 			bitmap.flags &= (unsigned short)~BITMAP_ALLOCATED_FLAG;
-			bitmap.tag_index = (long)instance->tag_index;
+			bitmap.tag_index = (int32_t)instance->tag_index;
 			memcpy((byte *)xbox_pointer(new_bitmaps) + (bitmap_count + index) * BITMAP_SIZE, &bitmap, BITMAP_SIZE);
 		}
 		ce_write_long(group + BITMAP_GROUP_SEQUENCES_OFFSET + TAG_BLOCK_COUNT_OFFSET,
-			(unsigned long)(sequence_count + ce_xbox_button_icons.sequence_count));
+			(uint32_t)(sequence_count + ce_xbox_button_icons.sequence_count));
 		ce_write_long(group + BITMAP_GROUP_SEQUENCES_OFFSET + TAG_BLOCK_ADDRESS_OFFSET, new_sequences);
 		ce_write_long(group + BITMAP_GROUP_BITMAPS_OFFSET + TAG_BLOCK_COUNT_OFFSET,
-			(unsigned long)(bitmap_count + ce_xbox_button_icons.bitmap_count));
+			(uint32_t)(bitmap_count + ce_xbox_button_icons.bitmap_count));
 		ce_write_long(group + BITMAP_GROUP_BITMAPS_OFFSET + TAG_BLOCK_ADDRESS_OFFSET, new_bitmaps);
 		first_sequence = sequence_count;
 		ce_hud_button_icon_groups[ce_hud_button_icon_group_count].bitmap_group = group;
@@ -886,10 +886,10 @@ static void ce_hud_button_icons(
 	}
 	else
 	{
-		new_icons = ce_resources_allocate((unsigned long)ce_xbox_button_icons.icon_count * HUD_GLOBALS_BUTTON_ICON_SIZE);
+		new_icons = ce_resources_allocate((uint32_t)ce_xbox_button_icons.icon_count * HUD_GLOBALS_BUTTON_ICON_SIZE);
 		if (!new_icons)
 			return;
-		ce_loaded_tags_add(new_icons, (unsigned long)ce_xbox_button_icons.icon_count * HUD_GLOBALS_BUTTON_ICON_SIZE);
+		ce_loaded_tags_add(new_icons, (uint32_t)ce_xbox_button_icons.icon_count * HUD_GLOBALS_BUTTON_ICON_SIZE);
 	}
 	/* (the Xbox's button icons, each naming its sequence after the map's) */
 	icons = xbox_pointer(new_icons);
@@ -901,7 +901,7 @@ static void ce_hud_button_icons(
 
 		ce_write_short(icon, (short)(ce_read_short(icon) + first_sequence));
 	}
-	ce_write_long(hud + HUD_GLOBALS_BUTTON_ICONS_OFFSET + TAG_BLOCK_COUNT_OFFSET, (unsigned long)icon_count);
+	ce_write_long(hud + HUD_GLOBALS_BUTTON_ICONS_OFFSET + TAG_BLOCK_COUNT_OFFSET, (uint32_t)icon_count);
 	ce_write_long(hud + HUD_GLOBALS_BUTTON_ICONS_OFFSET + TAG_BLOCK_ADDRESS_OFFSET, new_icons);
 }
 
@@ -912,10 +912,10 @@ after its resources are copied in (ce_resources.c), its bitmaps' flags
 among them */
 void ce_hud_tags_loaded(
 	void *tag_instances,
-	long tag_count)
+	int32_t tag_count)
 {
 	struct ce_image image;
-	long index;
+	int32_t index;
 
 	ce_hud_tag_instances = tag_instances;
 	ce_hud_tag_count = tag_count;
@@ -943,13 +943,13 @@ void ce_hud_tags_loaded(
 		if (hud)
 			ce_hud_button_icons(hud, &image);
 		else
-			ce_contained("HUD globals %08lx are outside its tag cache", instance->base_address);
+			ce_contained("HUD globals %08x are outside its tag cache", instance->base_address);
 	}
 	for (index = 0; index < tag_count; index++)
 	{
 		struct ce_tag_instance *instance = (struct ce_tag_instance *)((byte *)tag_instances +
 			index * CE_TAG_INSTANCE_SIZE);
-		unsigned long size;
+		uint32_t size;
 		byte *hud;
 
 		/* (as much of each as is read: ce_hud_check's) */
@@ -966,7 +966,7 @@ void ce_hud_tags_loaded(
 		hud = ce_loaded_pointer(instance->base_address, size);
 		if (!hud)
 		{
-			ce_contained("HUD %08lx is outside its tag cache", instance->base_address);
+			ce_contained("HUD %08x is outside its tag cache", instance->base_address);
 			continue;
 		}
 		switch (instance->group_tag)
@@ -988,7 +988,7 @@ void ce_hud_tags_loaded(
 		}
 	}
 	ce_hud_child_anchors = TRUE;
-	error(_error_silent, "Custom Edition maps: %ld HUD placements at half their scale or less, %ld meter bitmaps sampled in "
+	error(_error_silent, "Custom Edition maps: %d HUD placements at half their scale or less, %d meter bitmaps sampled in "
 		"Halo PC's channels", ce_hud_placements_halved, ce_hud_meter_bitmap_count);
 	ce_tags_guard_end();
 	ce_hud_tag_instances = NULL;
@@ -1025,12 +1025,12 @@ items' blocks: in the tags */
 static boolean ce_hud_check_items(
 	struct ce_image const *image,
 	byte const *block,
-	unsigned long element_size,
-	unsigned long item_size,
+	uint32_t element_size,
+	uint32_t item_size,
 	char const *name)
 {
 	byte *elements, *items;
-	long count, item_count, index;
+	int32_t count, item_count, index;
 
 	if (!ce_image_block(image, block, element_size, CE_HUD_MAXIMUM_ELEMENTS, name, &count, &elements))
 		return FALSE;
@@ -1050,18 +1050,18 @@ interface ce_hud_tags_loaded reads in the tags, and each block it walks */
 boolean ce_hud_check(
 	struct ce_image const *image,
 	void const *tag_instances,
-	long tag_count)
+	int32_t tag_count)
 {
-	long index;
+	int32_t index;
 
 	for (index = 0; index < tag_count; index++)
 	{
 		struct ce_tag_instance const *instance = (struct ce_tag_instance const *)((byte const *)tag_instances +
 			index * CE_TAG_INSTANCE_SIZE);
 		char const *name = ce_image_tag_name(image, instance);
-		unsigned long size;
+		uint32_t size;
 		byte *hud, *elements;
-		long count;
+		int32_t count;
 
 		switch (instance->group_tag)
 		{
@@ -1119,7 +1119,7 @@ drawn at their own size: not the map's, whose bitmap flags may scale them
 boolean ce_hud_bitmap_is_xbox_button(
 	void const *bitmap)
 {
-	long index;
+	int32_t index;
 
 	for (index = 0; index < ce_hud_button_icon_group_count; index++)
 	{
@@ -1139,7 +1139,7 @@ meter's, its channels Halo PC's (xbox_texture_cache.c) */
 boolean ce_hud_bitmap_is_meter(
 	void const *bitmap)
 {
-	long index;
+	int32_t index;
 
 	for (index = 0; index < ce_hud_meter_bitmap_count; index++)
 	{

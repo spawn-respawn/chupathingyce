@@ -93,11 +93,8 @@ Windows builds are, with two changes that the 32-bit builds never see:
   byte-matching build compile what they always did. Code that differs on
   64-bit is under `#ifdef HALO_64BIT`, and the size asserts of structures
   whose layout 64-bit pointers change are left out there.
-- **`long`**. MSVC's `long` is 32 bits; macOS's is 64. The build compiles a
-  copy of every source with the Xbox's ABI (the game, the platform layer, the
-  Xbox SDK declarations) in which `long` is spelled `int` and `%ld` is `%d`
-  (`tools/lp64_rewrite.py`, into `build/macos/lp64`). The sources keep
-  `long`; diagnostics name the original files.
+- **Integer widths**. The same fixed-width game sources compile on macOS
+  and Linux. Xbox fields use `int32_t` and `uint32_t` directly.
 
 The build turns the conversions that would truncate a 64-bit pointer into
 errors (`-Werror=pointer-to-int-cast` and the like), so a place that still

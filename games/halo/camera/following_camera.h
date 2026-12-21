@@ -27,7 +27,7 @@ struct following_camera
 	boolean zoomed;
 	short zoom_level;
 	short pad6;
-	long unit_index;
+	int32_t unit_index;
 	short seat_index;
 	short padE;
 	real_euler_angles2d facing_offset;
@@ -46,7 +46,7 @@ void following_camera_update(
 	struct following_camera_control const *controls,
 	struct following_camera_result *result);
 void following_camera_deterministic(
-	long unit_index,
+	int32_t unit_index,
 	real_point3d *position,
 	real_vector3d *forward);
 

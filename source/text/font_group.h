@@ -6,6 +6,7 @@ header included in hcex build.
 
 #ifndef __FONT_GROUP_H
 #define __FONT_GROUP_H
+#include <stdint.h>
 #pragma once
 
 /* ---------- headers */
@@ -36,12 +37,12 @@ struct font_character_table
 
 struct font_header
 {
-	unsigned long flags;
+	uint32_t flags;
 	short ascending_height;
 	short descending_height;
 	short leading_height;
 	short leading_width;
-	long pad[9];
+	int32_t pad[9];
 	struct tag_block character_tables;
 	struct tag_reference style_fonts[NUMBER_OF_TEXT_STYLES];
 	struct tag_block characters;

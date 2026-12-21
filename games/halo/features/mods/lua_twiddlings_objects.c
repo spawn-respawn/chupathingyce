@@ -114,7 +114,7 @@ offset */
 is in this game's */
 struct twiddlings_object_range
 {
-	unsigned long types;
+	uint32_t types;
 	unsigned short pc_offset;
 	unsigned short offset;
 	unsigned short size;
@@ -126,8 +126,8 @@ static struct twiddlings_object_range const twiddlings_object_ranges[] =
 {
 	/* every object: its definition, its flags and magic number, then all
 	from its position on */
-	{ _object_mask_all, 0x000, offsetof(struct object_datum, definition_index), sizeof(long) },
-	{ _object_mask_all, 0x010, offsetof(struct object_datum, object.flags), 2 * sizeof(long) },
+	{ _object_mask_all, 0x000, offsetof(struct object_datum, definition_index), sizeof(int32_t) },
+	{ _object_mask_all, 0x010, offsetof(struct object_datum, object.flags), 2 * sizeof(int32_t) },
 	{ _object_mask_all, 0x05C, offsetof(struct object_datum, object.position),
 		sizeof(struct object_datum) - offsetof(struct object_datum, object.position) },
 	/* units, and the biped's and vehicle's parts after Halo PC's longer unit */
@@ -208,7 +208,7 @@ typedef char twiddlings_player_statistics_assert[
 static byte *twiddlings_datum(
 	struct data_array *array,
 	unsigned int absolute_index,
-	long *handle)
+	int32_t *handle)
 {
 	byte *element;
 	short identifier;
@@ -220,14 +220,14 @@ static byte *twiddlings_datum(
 	if (!identifier)
 		return NULL;
 	if (handle)
-		*handle = (long)(((unsigned long)(unsigned short)identifier << 16) | absolute_index);
+		*handle = (int32_t)(((uint32_t)(unsigned short)identifier << 16) | absolute_index);
 	return element;
 }
 
 static struct object_datum *twiddlings_object_at(
 	unsigned int absolute_index)
 {
-	long handle;
+	int32_t handle;
 
 	if (!game_time_initialized() || !twiddlings_datum(object_header_data, absolute_index, &handle))
 		return NULL;
@@ -251,7 +251,7 @@ static void twiddlings_object_refused(
 static struct twiddlings_object_range const *twiddlings_range_at(
 	struct twiddlings_object_range const *ranges,
 	short count,
-	unsigned long type_flag,
+	uint32_t type_flag,
 	unsigned int pc_offset,
 	unsigned int size)
 {
@@ -282,7 +282,7 @@ static boolean twiddlings_object_access(
 	struct twiddlings_object_range const *range;
 	short type;
 	unsigned int pc_size, size_here, offset;
-	long handle;
+	int32_t handle;
 
 	if (!object)
 	{
@@ -446,7 +446,7 @@ static boolean twiddlings_object_table_read(
 	memset(bytes, 0, sizeof(bytes));
 	{
 		byte const *element = (byte const *)TWIDDLINGS_ARRAY_DATA(array) + index * (unsigned int)array->size;
-		unsigned int object = twiddlings_object_address((long)index);
+		unsigned int object = twiddlings_object_address((int32_t)index);
 
 		/* (its identifier, flags, type, cluster and size are this game's) */
 		memcpy(bytes, element, PC_OBJECT_HEADER_DATUM_OFFSET);
@@ -459,10 +459,10 @@ static boolean twiddlings_object_table_read(
 /* ---------- public code */
 
 unsigned int twiddlings_object_address(
-	long object_index)
+	int32_t object_index)
 {
 	unsigned int absolute_index = (unsigned int)object_index & 0xFFFF;
-	long handle;
+	int32_t handle;
 
 	if (object_index == NONE || !game_time_initialized() ||
 		!twiddlings_datum(object_header_data, absolute_index, &handle))
@@ -471,7 +471,7 @@ unsigned int twiddlings_object_address(
 	}
 	/* (an index alone, as Chimera takes one, or a handle whose salt is the
 	object's now) */
-	if (((unsigned long)object_index & 0xFFFF0000) && handle != object_index)
+	if (((uint32_t)object_index & 0xFFFF0000) && handle != object_index)
 		return 0;
 	if (!object_try_and_get(handle))
 		return 0;
@@ -479,22 +479,22 @@ unsigned int twiddlings_object_address(
 }
 
 unsigned int twiddlings_player_address(
-	long player_index)
+	int32_t player_index)
 {
 	unsigned int absolute_index = (unsigned int)player_index & 0xFFFF;
-	long handle;
+	int32_t handle;
 
 	if (player_index == NONE || !game_time_initialized() || !twiddlings_datum(player_data, absolute_index, &handle))
 		return 0;
-	if (((unsigned long)player_index & 0xFFFF0000) && handle != player_index)
+	if (((uint32_t)player_index & 0xFFFF0000) && handle != player_index)
 		return 0;
 	return TWIDDLINGS_PLAYERS_BASE + absolute_index * TWIDDLINGS_PLAYER_STRIDE;
 }
 
 unsigned int twiddlings_player_slot_address(
-	long list_index)
+	int32_t list_index)
 {
-	long player_index = twiddlings_player_by_list_index(list_index);
+	int32_t player_index = twiddlings_player_by_list_index(list_index);
 	unsigned int count = player_data ? (unsigned int)player_data->maximum_count : 0;
 
 	if (player_index != NONE)
@@ -504,8 +504,8 @@ unsigned int twiddlings_player_slot_address(
 	return TWIDDLINGS_PLAYERS_BASE + (unsigned int)list_index * TWIDDLINGS_PLAYER_STRIDE;
 }
 
-long twiddlings_player_by_list_index(
-	long list_index)
+int32_t twiddlings_player_by_list_index(
+	int32_t list_index)
 {
 	unsigned int absolute_index;
 
@@ -513,7 +513,7 @@ long twiddlings_player_by_list_index(
 		return NONE;
 	for (absolute_index = 0; absolute_index < (unsigned int)player_data->maximum_count; absolute_index++)
 	{
-		long handle;
+		int32_t handle;
 		struct player_datum const *player =
 			(struct player_datum const *)twiddlings_datum(player_data, absolute_index, &handle);
 

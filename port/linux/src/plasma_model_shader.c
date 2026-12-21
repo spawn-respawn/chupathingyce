@@ -20,13 +20,13 @@ void plasma_model_emit_uniform(struct xgpu_text *text)
 		" return slot == 0 ? textureLod(plasma_occ_texture0,uv,0.0).r : textureLod(plasma_occ_texture1,uv,0.0).r;\n}\n");
 }
 
-void plasma_model_emit_vertex(struct xgpu_text *text, const unsigned long *instruction,
-	unsigned long index, const struct nv2a_vertex_lighting *lighting)
+void plasma_model_emit_vertex(struct xgpu_text *text, const uint32_t *instruction,
+	uint32_t index, const struct nv2a_vertex_lighting *lighting)
 {
-	unsigned long constant = (instruction[1] >> 13) & 255;
+	uint32_t constant = (instruction[1] >> 13) & 255;
 	int slot;
 	if (index == lighting->position_instruction)
-		xgpu_text_append(text, "\tvec3 plasma_model_position = r%lu.xyz;\n", lighting->position_register);
+		xgpu_text_append(text, "\tvec3 plasma_model_position = r%u.xyz;\n", lighting->position_register);
 	/* Only the color multiply-add of a recognized two-point-light model
 	   program: B is the unswizzled, positive color constant. The ILU reads C,
 	   so changing B.xyz cannot affect the parallel scalar instruction. */
@@ -35,7 +35,7 @@ void plasma_model_emit_vertex(struct xgpu_text *text, const unsigned long *instr
 		((instruction[2] >> 19) & 63) != 6 || index <= lighting->position_instruction)
 		return;
 	for (slot = 0; slot < 2; slot++)
-		if (constant == (unsigned long)(XGPU_VERTEX_CONSTANT_BIAS - 77 + slot * 3))
+		if (constant == (uint32_t)(XGPU_VERTEX_CONSTANT_BIAS - 77 + slot * 3))
 			xgpu_text_append(text,
 				"\tif (plasma_model_slots[%d] > 0.5) {\n"
 				"\t\tvec3 delta = c[%d].xyz - plasma_model_position;\n"

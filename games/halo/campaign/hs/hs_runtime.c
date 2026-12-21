@@ -382,15 +382,15 @@ enum
 		break; \
 	}
 
-typedef long (*hs_typecasting_procedure)(long value);
+typedef int32_t (*hs_typecasting_procedure)(int32_t value);
 
 typedef void (*hs_debug_string_procedure)(
-	long name_count,
+	int32_t name_count,
 	char const **names);
 
 typedef void (*hs_inspection_procedure)(
 	short type,
-	long value,
+	int32_t value,
 	char *buffer);
 
 /* port: a PowerPC (and 32-bit ARM, whose VFP loads fault the same) takes
@@ -437,7 +437,7 @@ struct hs_global_datum
 {
 	short identifier;
 	short unused;
-	long value;
+	int32_t value;
 };
 
 #ifdef HALO_CONSOLE_SCRIPT_WAIT_LOG
@@ -456,108 +456,108 @@ typedef char hs_thread_datum_size_assert[
 
 static void hs_inspect_boolean(
 	short type,
-	long value,
+	int32_t value,
 	char *buffer);
 static void hs_inspect_real(
 	short type,
-	long value,
+	int32_t value,
 	char *buffer);
 static void hs_inspect_short_integer(
 	short type,
-	long value,
+	int32_t value,
 	char *buffer);
 static void hs_inspect_long_integer(
 	short type,
-	long value,
+	int32_t value,
 	char *buffer);
 static void hs_inspect_string(
 	short type,
-	long value,
+	int32_t value,
 	char *buffer);
 static void hs_inspect_enum(
 	short type,
-	long value,
+	int32_t value,
 	char *buffer);
-static long hs_long_to_boolean(
-	long n);
-static long hs_short_to_boolean(
-	long s);
-static long hs_string_to_boolean(
-	long n);
-static long hs_data_to_void(
-	long n);
-static long hs_short_to_real(
-	long s);
-static long hs_long_to_real(
-	long l);
-static long hs_enum_to_real(
-	long e);
-static long hs_real_to_short(
-	long r);
-static long hs_real_to_long(
-	long r);
-static long hs_short_to_long(
-	long s);
-static long hs_long_to_short(
-	long l);
-static long hs_object_name_to_object_list(
-	long object_name_index);
-static long hs_object_to_object_list(
-	long object_index);
+static int32_t hs_long_to_boolean(
+	int32_t n);
+static int32_t hs_short_to_boolean(
+	int32_t s);
+static int32_t hs_string_to_boolean(
+	int32_t n);
+static int32_t hs_data_to_void(
+	int32_t n);
+static int32_t hs_short_to_real(
+	int32_t s);
+static int32_t hs_long_to_real(
+	int32_t l);
+static int32_t hs_enum_to_real(
+	int32_t e);
+static int32_t hs_real_to_short(
+	int32_t r);
+static int32_t hs_real_to_long(
+	int32_t r);
+static int32_t hs_short_to_long(
+	int32_t s);
+static int32_t hs_long_to_short(
+	int32_t l);
+static int32_t hs_object_name_to_object_list(
+	int32_t object_name_index);
+static int32_t hs_object_to_object_list(
+	int32_t object_index);
 static boolean hs_object_type_can_cast(
 	short actual_type,
 	short desired_type);
 static char const *hs_thread_format(
-	long thread_index);
+	int32_t thread_index);
 static void hs_stack_pop(
-	long thread_index);
+	int32_t thread_index);
 static void hs_wake(
-	long thread_index);
-static long hs_find_thread_by_script(
+	int32_t thread_index);
+static int32_t hs_find_thread_by_script(
 	short script_index);
-static long hs_find_thread_by_name(
+static int32_t hs_find_thread_by_name(
 	char const *name);
-static long hs_syntax_nth(
-	long expression_index,
+static int32_t hs_syntax_nth(
+	int32_t expression_index,
 	short n);
 static void hs_thread_delete(
-	long thread_index);
-static long hs_thread_new(
+	int32_t thread_index);
+static int32_t hs_thread_new(
 	short type,
-	long script_index);
+	int32_t script_index);
 static boolean hs_stack_push(
-	long thread_index);
+	int32_t thread_index);
 static void hs_stack_overflow(
-	long thread_index);
+	int32_t thread_index);
 static void hs_syntax_error(
-	long thread_index);
+	int32_t thread_index);
 static void *hs_stack_allocate(
-	long thread_index,
-	long size);
+	int32_t thread_index,
+	int32_t size);
 static void hs_evaluate(
-	long thread_index,
-	long expression_index,
-	long *destination);
-static long hs_global_evaluate(
+	int32_t thread_index,
+	int32_t expression_index,
+	int32_t *destination);
+static int32_t hs_global_evaluate(
 	short global_designator);
-static long *hs_arguments_evaluate(
-	long thread_index,
+static int32_t *hs_arguments_evaluate(
+	int32_t thread_index,
 	short formal_parameter_count,
 	short const *formal_parameters,
 	boolean initialize);
 static boolean script_error(
-	long thread_index,
+	int32_t thread_index,
 	char const *reason,
 	char const *expression);
 /* port: a type's default value (hs_scenario_functions_check) */
-static long hs_type_default_value(
+static int32_t hs_type_default_value(
 	short type);
 static void hs_script_evaluate(
 	short script_index,
-	long thread_index,
+	int32_t thread_index,
 	boolean initialize);
 static void hs_thread_main(
-	long thread_index);
+	int32_t thread_index);
 static void hs_global_reconcile_read(
 	word global_designator);
 static void hs_global_reconcile_write(
@@ -569,12 +569,12 @@ struct data_array *hs_global_data;
 struct data_array *hs_thread_data;
 extern struct data_array *hs_syntax_data;
 extern short const hs_external_global_count;
-extern long const hs_function_table_count;
+extern int32_t const hs_function_table_count;
 /* port: Halo's functions and Stubbs mode's (hs.c) */
-long hs_function_count(void);
+int32_t hs_function_count(void);
 extern short const hs_type_sizes[NUMBER_OF_HS_TYPES];
 boolean debug_scripting;
-unsigned long hs_debug_data[BIT_VECTOR_SIZE_IN_LONGS(MAXIMUM_TRIGGER_VOLUMES_PER_SCENARIO)];
+uint32_t hs_debug_data[BIT_VECTOR_SIZE_IN_LONGS(MAXIMUM_TRIGGER_VOLUMES_PER_SCENARIO)];
 typedef char verify_hs_debug_data_size[sizeof(hs_debug_data) == 0x20 ? 1 : -1];
 static hs_inspection_procedure hs_type_inspectors[NUMBER_OF_HS_TYPES] =
 {
@@ -724,7 +724,7 @@ static struct hs_runtime_globals hs_runtime_globals;
 extern boolean const _hs_type_boolean_default;
 extern real const _hs_type_real_default;
 extern short const _hs_type_short_integer_default;
-extern long const _hs_type_long_integer_default;
+extern int32_t const _hs_type_long_integer_default;
 extern char const *_hs_type_string_default;
 extern short const _hs_type_script_default;
 extern short const _hs_type_trigger_volume_default;
@@ -733,32 +733,32 @@ extern short const _hs_type_cutscene_camera_point_default;
 extern short const _hs_type_cutscene_title_default;
 extern short const _hs_type_cutscene_recording_default;
 extern short const _hs_type_device_group_default;
-extern long const _hs_type_ai_default;
+extern int32_t const _hs_type_ai_default;
 extern short const _hs_type_ai_command_list_default;
 extern short const _hs_type_starting_profile_default;
 extern short const _hs_type_conversation_default;
 extern short const _hs_type_navpoint_default;
 extern short const _hs_type_hud_message_default;
-extern long const _hs_type_object_list_default;
-extern long const _hs_type_sound_default;
-extern long const _hs_type_effect_default;
-extern long const _hs_type_damage_default;
-extern long const _hs_type_looping_sound_default;
-extern long const _hs_type_animation_graph_default;
-extern long const _hs_type_actor_variant_default;
-extern long const _hs_type_damage_effect_default;
-extern long const _hs_type_object_definition_default;
+extern int32_t const _hs_type_object_list_default;
+extern int32_t const _hs_type_sound_default;
+extern int32_t const _hs_type_effect_default;
+extern int32_t const _hs_type_damage_default;
+extern int32_t const _hs_type_looping_sound_default;
+extern int32_t const _hs_type_animation_graph_default;
+extern int32_t const _hs_type_actor_variant_default;
+extern int32_t const _hs_type_damage_effect_default;
+extern int32_t const _hs_type_object_definition_default;
 extern short const _hs_type_enum_game_difficulty_default;
 extern short const _hs_type_enum_team_default;
 extern short const _hs_type_enum_ai_default_state_default;
 extern short const _hs_type_enum_actor_type_default;
 extern short const _hs_type_enum_hud_corner_default;
-extern long const _hs_type_object_default;
-extern long const _hs_type_unit_default;
-extern long const _hs_type_vehicle_default;
-extern long const _hs_type_weapon_default;
-extern long const _hs_type_device_default;
-extern long const _hs_type_scenery_default;
+extern int32_t const _hs_type_object_default;
+extern int32_t const _hs_type_unit_default;
+extern int32_t const _hs_type_vehicle_default;
+extern int32_t const _hs_type_weapon_default;
+extern int32_t const _hs_type_device_default;
+extern int32_t const _hs_type_scenery_default;
 extern short const _hs_type_object_name_default;
 boolean debug_trigger_volumes;
 
@@ -815,7 +815,7 @@ void hs_runtime_initialize(
 	void)
 {
 	short global_index;
-	long index;
+	int32_t index;
 
 #ifdef HALO_64BIT
 	/* the thread holds a native stack frame pointer */
@@ -850,7 +850,7 @@ void hs_runtime_initialize(
 void hs_runtime_initialize_for_new_map(
 	void)
 {
-	long internal_thread_index;
+	int32_t internal_thread_index;
 
 	/* port: select the MCC-owned array only after its cache was accepted. */
 	mcc_hs_threads_activate();
@@ -864,7 +864,7 @@ void hs_runtime_initialize_for_new_map(
 		struct scenario *scenario = global_scenario_get();
 		struct hs_thread_datum *internal_thread = hs_thread_get(internal_thread_index);
 		struct hs_global_datum *global_datum;
-		long global_datum_index;
+		int32_t global_datum_index;
 		short global_index;
 		short script_index;
 
@@ -987,10 +987,10 @@ void hs_runtime_dispose_from_old_map(
 }
 
 static char const *expression_get_function_name(
-	long thread_index,
-	long expression_index)
+	int32_t thread_index,
+	int32_t expression_index)
 {
-	long next_expression_index;
+	int32_t next_expression_index;
 	struct hs_syntax_node *syntax_node = hs_syntax_get(expression_index);
 	struct hs_thread_datum *thread = hs_thread_get(thread_index);
 
@@ -1017,7 +1017,7 @@ static char const *expression_get_function_name(
 			return hs_function_get((word)syntax_node->index)->name;
 		}
 
-		next_expression_index = *(long *)thread->stack->data;
+		next_expression_index = *(int32_t *)thread->stack->data;
 		if (next_expression_index == NONE)
 			return "(end of script)";
 
@@ -1061,7 +1061,7 @@ Chimera's read_global): its type, _hs_unparsed for none, and where its
 value is kept */
 short hs_runtime_scenario_global(
 	char const *name,
-	long **value)
+	int32_t **value)
 {
 	struct scenario *scenario;
 	short global_index;
@@ -1102,7 +1102,7 @@ char const *hs_runtime_get_executing_thread_name(
 boolean hs_wake_by_name(
 	char const *name)
 {
-	long thread_index;
+	int32_t thread_index;
 	boolean result;
 
 	thread_index = hs_find_thread_by_name(name);
@@ -1124,7 +1124,7 @@ void render_debug_scripting(
 
 	if (debug_scripting)
 	{
-		long thread_index;
+		int32_t thread_index;
 
 		tab_stops[0] = 200;
 		tab_stops[1] = 300;
@@ -1306,7 +1306,7 @@ void render_debug_trigger_volumes(
 /* port: moves every sleeping script thread's wake time on by `ticks`, after
 a network co-op host reverts but keeps its clock (network_coop.c) */
 void hs_runtime_port_shift_sleep_times(
-	long ticks)
+	int32_t ticks)
 {
 	struct data_iterator iterator;
 	struct hs_thread_datum *thread;
@@ -1331,9 +1331,9 @@ void hs_runtime_update(
 {
 	if (hs_runtime_globals.initialized)
 	{
-		long time = game_time_get();
+		int32_t time = game_time_get();
 		boolean console_command_running = FALSE;
-		long thread_index;
+		int32_t thread_index;
 
 		for (thread_index = data_next_index(hs_thread_data, NONE);
 			hs_runtime_globals.initialized && thread_index!=NONE;
@@ -1367,14 +1367,14 @@ void hs_runtime_update(
 	return;
 }
 
-long hs_runtime_evaluate(
-	long expression_index)
+int32_t hs_runtime_evaluate(
+	int32_t expression_index)
 {
-	long result = NONE;
+	int32_t result = NONE;
 
 	if (hs_runtime_globals.initialized && expression_index!=NONE)
 	{
-		long thread_index = datum_new(hs_thread_data);
+		int32_t thread_index = datum_new(hs_thread_data);
 
 		if (thread_index!=NONE)
 		{
@@ -1418,13 +1418,13 @@ long hs_runtime_evaluate(
 
 void hs_evaluate_wake(
 	short function_index,
-	long thread_index,
+	int32_t thread_index,
 	boolean initialize)
 {
-	long wake_thread_index;
+	int32_t wake_thread_index;
 	struct hs_thread_datum *thread;
 	struct hs_syntax_node *script_name_node;
-	long script_name_node_index;
+	int32_t script_name_node_index;
 
 	thread = datum_get(hs_thread_data, thread_index);
 	script_name_node_index = ((struct hs_syntax_node *)datum_get(
@@ -1451,8 +1451,8 @@ void hs_evaluate_wake(
 
 /* ---------- private code */
 
-static long hs_syntax_nth(
-	long expression_index,
+static int32_t hs_syntax_nth(
+	int32_t expression_index,
 	short n)
 {
 	short index;
@@ -1463,11 +1463,11 @@ static long hs_syntax_nth(
 	return expression_index;
 }
 
-static long hs_thread_new(
+static int32_t hs_thread_new(
 	short type,
-	long script_index)
+	int32_t script_index)
 {
-	long thread_index = datum_new(hs_thread_data);
+	int32_t thread_index = datum_new(hs_thread_data);
 	struct hs_thread_datum *thread;
 
 	match_assert("c:\\halo\\SOURCE\\hs\\hs_runtime.c", 0x26f,
@@ -1503,7 +1503,7 @@ static long hs_thread_new(
 }
 
 static void hs_thread_delete(
-	long thread_index)
+	int32_t thread_index)
 {
 	mcc_hs_release_thread(thread_index);
 	match_assert("c:\\halo\\SOURCE\\hs\\hs_runtime.c", 0x290,
@@ -1515,7 +1515,7 @@ static void hs_thread_delete(
 }
 
 static boolean hs_stack_push(
-	long thread_index)
+	int32_t thread_index)
 {
 	struct hs_thread_datum *thread = hs_thread_get(thread_index);
 	struct hs_stack_frame *new_frame = (struct hs_stack_frame *)
@@ -1553,7 +1553,7 @@ its thread's stack: the push or allocation is refused (its caller returns),
 and hs_thread_main lets the thread's frames go once the evaluation in hand
 returns */
 static void hs_stack_overflow(
-	long thread_index)
+	int32_t thread_index)
 {
 	struct hs_thread_datum *thread = hs_thread_get(thread_index);
 
@@ -1570,7 +1570,7 @@ static void hs_stack_overflow(
 /* port: a script that reaches a syntax node a damaged map has wrong
 (hs_evaluate, hs_thread_main) is ended as one whose stack overflows is */
 static void hs_syntax_error(
-	long thread_index)
+	int32_t thread_index)
 {
 	struct hs_thread_datum *thread = hs_thread_get(thread_index);
 
@@ -1585,7 +1585,7 @@ static void hs_syntax_error(
 }
 
 static char const *hs_thread_format(
-	long thread_index)
+	int32_t thread_index)
 {
 	struct hs_thread_datum *thread;
 	char const *name;
@@ -1618,7 +1618,7 @@ static char const *hs_thread_format(
 }
 
 static void hs_stack_pop(
-	long thread_index)
+	int32_t thread_index)
 {
 	struct hs_thread_datum *thread;
 
@@ -1634,7 +1634,7 @@ static boolean hs_trace_script(
 #endif
 
 static void hs_wake(
-	long thread_index)
+	int32_t thread_index)
 {
 	struct hs_thread_datum *thread;
 
@@ -1647,8 +1647,8 @@ static void hs_wake(
 			thread->script_index, struct hs_script);
 
 		if (hs_trace_script(woken))
-			error(_error_silent, "script %.32s: woken at tick %ld (it slept until %ld)", woken->name,
-				(long)game_time_get(), thread->sleep_until);
+			error(_error_silent, "script %.32s: woken at tick %d (it slept until %d)", woken->name,
+				(int32_t)game_time_get(), thread->sleep_until);
 	}
 #endif
 	if (thread->sleep_until != NONE)
@@ -1688,10 +1688,10 @@ static void hs_wake(
 	return;
 }
 
-static long hs_find_thread_by_name(
+static int32_t hs_find_thread_by_name(
 	char const *name)
 {
-	long thread_index;
+	int32_t thread_index;
 
 	thread_index = data_next_index(hs_thread_data, NONE);
 	while (thread_index != NONE)
@@ -1716,10 +1716,10 @@ static long hs_find_thread_by_name(
 	return NONE;
 }
 
-static long hs_find_thread_by_script(
+static int32_t hs_find_thread_by_script(
 	short script_index)
 {
-	long thread_index;
+	int32_t thread_index;
 
 	thread_index = data_next_index(hs_thread_data, NONE);
 	while (thread_index != NONE)
@@ -1737,7 +1737,7 @@ static long hs_find_thread_by_script(
 
 static void hs_inspect_boolean(
 	short type,
-	long value,
+	int32_t value,
 	char *buffer)
 {
 	match_assert("c:\\halo\\source\\hs\\hs_library_internal_runtime.h", 0x241,
@@ -1750,7 +1750,7 @@ static void hs_inspect_boolean(
 
 static void hs_inspect_real(
 	short type,
-	long value,
+	int32_t value,
 	char *buffer)
 {
 	match_assert("c:\\halo\\source\\hs\\hs_library_internal_runtime.h", 0x24c,
@@ -1763,7 +1763,7 @@ static void hs_inspect_real(
 
 static void hs_inspect_short_integer(
 	short type,
-	long value,
+	int32_t value,
 	char *buffer)
 {
 	match_assert("c:\\halo\\source\\hs\\hs_library_internal_runtime.h", 0x257,
@@ -1776,20 +1776,20 @@ static void hs_inspect_short_integer(
 
 static void hs_inspect_long_integer(
 	short type,
-	long value,
+	int32_t value,
 	char *buffer)
 {
 	match_assert("c:\\halo\\source\\hs\\hs_library_internal_runtime.h", 0x262,
 		type==_hs_type_long_integer);
 
-	sprintf(buffer, "%ld", value);
+	sprintf(buffer, "%d", value);
 
 	return;
 }
 
 static void hs_inspect_string(
 	short type,
-	long value,
+	int32_t value,
 	char *buffer)
 {
 	match_assert("c:\\halo\\source\\hs\\hs_library_internal_runtime.h", 0x26d,
@@ -1804,7 +1804,7 @@ static void hs_inspect_string(
 
 static void hs_inspect_enum(
 	short type,
-	long value,
+	int32_t value,
 	char *buffer)
 {
 	struct hs_enum_definition const *enum_definition;
@@ -1829,10 +1829,10 @@ static void hs_inspect_enum(
 	return;
 }
 
-static long hs_long_to_boolean(
-	long n)
+static int32_t hs_long_to_boolean(
+	int32_t n)
 {
-	long result;
+	int32_t result;
 
 	result = 0;
 	*HS_SLOT(boolean, &result) = n==0;
@@ -1840,10 +1840,10 @@ static long hs_long_to_boolean(
 	return result;
 }
 
-static long hs_short_to_boolean(
-	long s)
+static int32_t hs_short_to_boolean(
+	int32_t s)
 {
-	long result;
+	int32_t result;
 
 	result = 0;
 	*HS_SLOT(boolean, &result) = (short)s==0;
@@ -1851,52 +1851,52 @@ static long hs_short_to_boolean(
 	return result;
 }
 
-static long hs_string_to_boolean(
-	long n)
+static int32_t hs_string_to_boolean(
+	int32_t n)
 {
 	return hs_long_to_boolean(csstrlen((char const *)xbox_pointer(n)));
 }
 
-static long hs_data_to_void(
-	long n)
+static int32_t hs_data_to_void(
+	int32_t n)
 {
 	return 0;
 }
 
-static long hs_short_to_real(
-	long s)
+static int32_t hs_short_to_real(
+	int32_t s)
 {
-	long result;
+	int32_t result;
 
 	*(real *)&result = (real)(short)s;
 
 	return result;
 }
 
-static long hs_long_to_real(
-	long l)
+static int32_t hs_long_to_real(
+	int32_t l)
 {
-	long result;
+	int32_t result;
 
 	*(real *)&result = (real)l;
 
 	return result;
 }
 
-static long hs_enum_to_real(
-	long e)
+static int32_t hs_enum_to_real(
+	int32_t e)
 {
-	long result;
+	int32_t result;
 
 	*(real *)&result = (real)((short)e+1);
 
 	return result;
 }
 
-static long hs_real_to_short(
-	long r)
+static int32_t hs_real_to_short(
+	int32_t r)
 {
-	long result;
+	int32_t result;
 
 	result = 0;
 	*HS_SLOT(short, &result) = (short)*(real *)&r;
@@ -1904,22 +1904,22 @@ static long hs_real_to_short(
 	return result;
 }
 
-static long hs_real_to_long(
-	long r)
+static int32_t hs_real_to_long(
+	int32_t r)
 {
-	return (long)*(real *)&r;
+	return (int32_t)*(real *)&r;
 }
 
-static long hs_short_to_long(
-	long s)
+static int32_t hs_short_to_long(
+	int32_t s)
 {
-	return (long)*HS_SLOT(short, &s);
+	return (int32_t)*HS_SLOT(short, &s);
 }
 
-static long hs_long_to_short(
-	long l)
+static int32_t hs_long_to_short(
+	int32_t l)
 {
-	long result;
+	int32_t result;
 
 	result = 0;
 	*HS_SLOT(short, &result) = (short)l;
@@ -1927,11 +1927,11 @@ static long hs_long_to_short(
 	return result;
 }
 
-static long hs_object_name_to_object_list(
-	long object_name_index)
+static int32_t hs_object_name_to_object_list(
+	int32_t object_name_index)
 {
-	long object_index;
-	long object_list_index = NONE;
+	int32_t object_index;
+	int32_t object_list_index = NONE;
 
 	object_index = object_index_from_name_index((short)object_name_index);
 	if (object_index != NONE)
@@ -1943,10 +1943,10 @@ static long hs_object_name_to_object_list(
 	return object_list_index;
 }
 
-static long hs_object_to_object_list(
-	long object_index)
+static int32_t hs_object_to_object_list(
+	int32_t object_index)
 {
-	long object_list_index = NONE;
+	int32_t object_list_index = NONE;
 
 	if (object_index != NONE)
 	{
@@ -2033,11 +2033,11 @@ cast_object_type:
 	}
 }
 
-long hs_cast(
-	long thread_index,
+int32_t hs_cast(
+	int32_t thread_index,
 	short actual_type,
 	short desired_type,
-	long value)
+	int32_t value)
 {
 	{
 		/* port: MCC-only AI casts and signed integer widening. */
@@ -2056,7 +2056,7 @@ long hs_cast(
 			return typecasting_procedures[desired_type][actual_type](value);
 		else if (HS_TYPE_IS_OBJECT_NAME(actual_type))
 		{
-			long object_index = object_index_from_name_index((short)value);
+			int32_t object_index = object_index_from_name_index((short)value);
 
 #if defined(HALO_MAP_LIST) && !defined(HALO_XBOX_CONSOLE)
 			/* port: a Stubbs script names a unit its map places only on
@@ -2079,8 +2079,8 @@ long hs_cast(
 }
 
 void hs_return(
-	long thread_index,
-	long value)
+	int32_t thread_index,
+	int32_t value)
 {
 	struct hs_thread_datum *thread = hs_thread_get(thread_index);
 	struct hs_syntax_node *expression = hs_syntax_get(thread->stack->expression_index);
@@ -2101,7 +2101,7 @@ void hs_return(
 			struct hs_script)->return_type;
 	}
 
-	*(long *)thread->stack->previous->result = hs_cast(
+	*(int32_t *)thread->stack->previous->result = hs_cast(
 		thread_index,
 		return_type,
 		expression->type,
@@ -2147,9 +2147,9 @@ short const *hs_function_parameter_types(
 }
 
 #endif
-long *hs_macro_function_evaluate(
+int32_t *hs_macro_function_evaluate(
 	short function_index,
-	long thread_index,
+	int32_t thread_index,
 	boolean initialize)
 {
 	struct hs_function_definition *function = hs_function_get(function_index);
@@ -2167,12 +2167,12 @@ long *hs_macro_function_evaluate(
 
 void hs_evaluate_begin(
 	short function_index,
-	long thread_index,
+	int32_t thread_index,
 	boolean initialize)
 {
 	struct hs_thread_datum *thread = hs_thread_get(thread_index);
-	long *expression_index = hs_stack_allocate(thread_index, sizeof(long));
-	long *result = hs_stack_allocate(thread_index, sizeof(long));
+	int32_t *expression_index = hs_stack_allocate(thread_index, sizeof(int32_t));
+	int32_t *result = hs_stack_allocate(thread_index, sizeof(int32_t));
 
 	match_assert("c:\\halo\\source\\hs\\hs_library_internal_runtime.h", 0x15,
 		function_index==_hs_function_begin);
@@ -2204,12 +2204,12 @@ void hs_evaluate_begin(
 
 void hs_evaluate_equality(
 	short function_index,
-	long thread_index,
+	int32_t thread_index,
 	boolean initialize)
 {
 	short parameter_types[2];
-	long *arguments;
-	long result_long;
+	int32_t *arguments;
+	int32_t result_long;
 	short type;
 
 	match_assert("c:\\halo\\source\\hs\\hs_library_internal_runtime.h", 0x131,
@@ -2226,7 +2226,7 @@ void hs_evaluate_equality(
 		a big-endian machine (HS_SLOT), where its first are the high ones a
 		constant leaves as they were (an enum's 0xffff) */
 #ifdef HALO_BIG_ENDIAN
-		long skip = 4 - hs_type_sizes[type];
+		int32_t skip = 4 - hs_type_sizes[type];
 		boolean equal = csmemcmp((byte *)arguments + skip, (byte *)(arguments+1) + skip, hs_type_sizes[type])==0;
 #else
 		boolean equal = csmemcmp(arguments, arguments+1, hs_type_sizes[type])==0;
@@ -2245,11 +2245,11 @@ void hs_evaluate_equality(
 
 void hs_evaluate_inequality(
 	short function_index,
-	long thread_index,
+	int32_t thread_index,
 	boolean initialize)
 {
 	static short parameter_types[2];
-	long *arguments;
+	int32_t *arguments;
 
 	match_assert("c:\\halo\\source\\hs\\hs_library_internal_runtime.h", 0x15d,
 		function_index>=_hs_function_gt && function_index<=_hs_function_lte);
@@ -2260,7 +2260,7 @@ void hs_evaluate_inequality(
 	arguments = hs_arguments_evaluate(thread_index, 2, parameter_types, initialize);
 	if (arguments)
 	{
-		long result_long;
+		int32_t result_long;
 		boolean comparison;
 		real value0;
 		real value1;
@@ -2291,15 +2291,15 @@ void hs_evaluate_inequality(
 
 void hs_evaluate_logical(
 	short function_index,
-	long thread_index,
+	int32_t thread_index,
 	boolean initialize)
 {
 	struct hs_thread_datum *thread = hs_thread_get(thread_index);
-	long *expression_index = hs_stack_allocate(thread_index, sizeof(long));
-	boolean *value = hs_stack_allocate(thread_index, sizeof(long));
+	int32_t *expression_index = hs_stack_allocate(thread_index, sizeof(int32_t));
+	boolean *value = hs_stack_allocate(thread_index, sizeof(int32_t));
 	boolean *result = hs_stack_allocate(thread_index, sizeof(boolean));
 	boolean and = function_index==_hs_function_and;
-	long result_long;
+	int32_t result_long;
 
 	match_assert("c:\\halo\\source\\hs\\hs_library_internal_runtime.h", 0xcf,
 		function_index==_hs_function_and || function_index==_hs_function_or);
@@ -2327,7 +2327,7 @@ void hs_evaluate_logical(
 
 	if (*expression_index!=NONE && *result==and)
 	{
-		hs_evaluate(thread_index, *expression_index, (long *)value);
+		hs_evaluate(thread_index, *expression_index, (int32_t *)value);
 		*expression_index = hs_syntax_get(*expression_index)->next_node_index;
 	}
 	else
@@ -2343,13 +2343,13 @@ void hs_evaluate_logical(
 
 void hs_evaluate_if(
 	short function_index,
-	long thread_index,
+	int32_t thread_index,
 	boolean initialize)
 {
 	struct hs_thread_datum *thread = hs_thread_get(thread_index);
-	long *condition = hs_stack_allocate(thread_index, sizeof(long));
-	long *expression_index = hs_stack_allocate(thread_index, sizeof(long));
-	long *result = hs_stack_allocate(thread_index, sizeof(long));
+	int32_t *condition = hs_stack_allocate(thread_index, sizeof(int32_t));
+	int32_t *expression_index = hs_stack_allocate(thread_index, sizeof(int32_t));
+	int32_t *result = hs_stack_allocate(thread_index, sizeof(int32_t));
 
 	match_assert("c:\\halo\\source\\hs\\hs_library_internal_runtime.h", 0x77,
 		function_index==_hs_function_if);
@@ -2398,18 +2398,18 @@ void hs_evaluate_if(
 
 void hs_evaluate_set(
 	short function_index,
-	long thread_index,
+	int32_t thread_index,
 	boolean initialize)
 {
 	struct hs_thread_datum *thread = hs_thread_get(thread_index);
-	long variable_expression_index = hs_syntax_get(hs_syntax_get(
+	int32_t variable_expression_index = hs_syntax_get(hs_syntax_get(
 		thread->stack->expression_index)->data)->next_node_index;
 	/* port: (none to get when there's no variable) */
 	struct hs_syntax_node *variable = variable_expression_index!=NONE ?
 		hs_syntax_get(variable_expression_index) :
 		NULL;
 	short type;
-	long global_index;
+	int32_t global_index;
 	if (mcc_hs_parameter_set(thread_index, variable, initialize))
 		return;
 
@@ -2428,7 +2428,7 @@ void hs_evaluate_set(
 	}
 
 	/* port: none on a stack overflow (hs_stack_overflow) */
-	if (!hs_stack_allocate(thread_index, sizeof(long)))
+	if (!hs_stack_allocate(thread_index, sizeof(int32_t)))
 		return;
 	type = hs_global_get_type((short)variable->data);
 
@@ -2471,12 +2471,12 @@ void hs_evaluate_set(
 
 void hs_evaluate_inspect(
 	short function_index,
-	long thread_index,
+	int32_t thread_index,
 	boolean initialize)
 {
 	char string[HS_INSPECT_BUFFER_SIZE];
 	struct hs_thread_datum *thread = hs_thread_get(thread_index);
-	long *value = hs_stack_allocate(thread_index, sizeof(long));
+	int32_t *value = hs_stack_allocate(thread_index, sizeof(int32_t));
 
 	match_assert("c:\\halo\\source\\hs\\hs_library_internal_runtime.h", 0x2bc,
 		function_index==_hs_function_inspect);
@@ -2515,15 +2515,15 @@ void hs_evaluate_inspect(
 
 void hs_evaluate_arithmetic(
 	short function_index,
-	long thread_index,
+	int32_t thread_index,
 	boolean initialize)
 {
 	struct hs_thread_datum *thread = hs_thread_get(thread_index);
 	short *argument_index = hs_stack_allocate(thread_index, sizeof(short));
-	long *expression_index = hs_stack_allocate(thread_index, sizeof(long));
+	int32_t *expression_index = hs_stack_allocate(thread_index, sizeof(int32_t));
 	real *value = hs_stack_allocate(thread_index, sizeof(real));
 	real *result = hs_stack_allocate(thread_index, sizeof(real));
-	long result_long;
+	int32_t result_long;
 
 	/* port: none on a stack overflow (hs_stack_overflow) */
 	if (!argument_index || !expression_index || !value || !result)
@@ -2579,7 +2579,7 @@ void hs_evaluate_arithmetic(
 
 	if (*expression_index!=NONE)
 	{
-		hs_evaluate(thread_index, *expression_index, (long *)value);
+		hs_evaluate(thread_index, *expression_index, (int32_t *)value);
 		*expression_index = hs_syntax_get(*expression_index)->next_node_index;
 	}
 	else
@@ -2594,11 +2594,11 @@ void hs_evaluate_arithmetic(
 
 void hs_evaluate_object_cast_up(
 	short function_index,
-	long thread_index,
+	int32_t thread_index,
 	boolean initialize)
 {
 	struct hs_thread_datum *thread = hs_thread_get(thread_index);
-	long *object_index = hs_stack_allocate(thread_index, sizeof(long));
+	int32_t *object_index = hs_stack_allocate(thread_index, sizeof(int32_t));
 
 	match_assert("c:\\halo\\source\\hs\\hs_library_internal_runtime.h", 0x2dc,
 		function_index>=_hs_function_object_to_unit &&
@@ -2647,13 +2647,13 @@ void hs_evaluate_object_cast_up(
 
 void hs_evaluate_begin_random(
 	short function_index,
-	long thread_index,
+	int32_t thread_index,
 	boolean initialize)
 {
 	struct hs_thread_datum *thread = hs_thread_get(thread_index);
 	short *argument_count = hs_stack_allocate(thread_index, sizeof(short));
-	long *evaluated = hs_stack_allocate(thread_index, sizeof(long));
-	long *result = hs_stack_allocate(thread_index, sizeof(long));
+	int32_t *evaluated = hs_stack_allocate(thread_index, sizeof(int32_t));
+	int32_t *result = hs_stack_allocate(thread_index, sizeof(int32_t));
 	short random;
 	short index;
 
@@ -2666,7 +2666,7 @@ void hs_evaluate_begin_random(
 
 	if (initialize)
 	{
-		long expression_index = hs_syntax_get(hs_syntax_get(
+		int32_t expression_index = hs_syntax_get(hs_syntax_get(
 			thread->stack->expression_index)->data)->next_node_index;
 
 		*argument_count = 0;
@@ -2707,12 +2707,12 @@ void hs_evaluate_begin_random(
 
 void hs_evaluate_debug_string(
 	short function_index,
-	long thread_index,
+	int32_t thread_index,
 	boolean initialize)
 {
 	struct hs_thread_datum *thread = hs_thread_get(thread_index);
-	long *expression_index = hs_stack_allocate(thread_index, sizeof(long));
-	long *argument_count = hs_stack_allocate(thread_index, sizeof(long));
+	int32_t *expression_index = hs_stack_allocate(thread_index, sizeof(int32_t));
+	int32_t *argument_count = hs_stack_allocate(thread_index, sizeof(int32_t));
 #ifdef CHUPA_SHELL
 	/* Keep the established slot charge, but persist script values rather
 	 * than translated host pointers across calls to this evaluator. */
@@ -2741,7 +2741,7 @@ void hs_evaluate_debug_string(
 	}
 
 #ifdef CHUPA_SHELL
-	if ((unsigned long)*argument_count > MAXIMUM_HS_DEBUG_STRING_ARGUMENTS)
+	if ((uint32_t)*argument_count > MAXIMUM_HS_DEBUG_STRING_ARGUMENTS)
 	{
 		hs_return(thread_index, NONE);
 		return;
@@ -2749,7 +2749,7 @@ void hs_evaluate_debug_string(
 #endif
 	if (*expression_index!=NONE && *argument_count<MAXIMUM_HS_DEBUG_STRING_ARGUMENTS)
 	{
-		long argument;
+		int32_t argument;
 
 		hs_evaluate(thread_index, *expression_index, &argument);
 		*expression_index = hs_syntax_get(*expression_index)->next_node_index;
@@ -2788,9 +2788,9 @@ void hs_evaluate_debug_string(
 		{
 #ifdef CHUPA_SHELL
 			char const *resolved[MAXIMUM_HS_DEBUG_STRING_ARGUMENTS];
-			for (long i = 0; i < *argument_count; ++i)
+			for (int32_t i = 0; i < *argument_count; ++i)
 			{
-				long value;
+				int32_t value;
 				memcpy(&value, arguments + i*sizeof(char const *), sizeof(value));
 				resolved[i] = xbox_pointer(value);
 			}
@@ -2808,16 +2808,16 @@ void hs_evaluate_debug_string(
 
 void hs_evaluate_sleep_until(
 	short function_index,
-	long thread_index,
+	int32_t thread_index,
 	boolean initialize)
 {
 	struct hs_thread_datum *thread = hs_thread_get(thread_index);
-	long *condition = hs_stack_allocate(thread_index, sizeof(long));
-	long *ticks = hs_stack_allocate(thread_index, sizeof(long));
-	long *timeout = hs_stack_allocate(thread_index, sizeof(long));
-	long *start_time = hs_stack_allocate(thread_index, sizeof(long));
+	int32_t *condition = hs_stack_allocate(thread_index, sizeof(int32_t));
+	int32_t *ticks = hs_stack_allocate(thread_index, sizeof(int32_t));
+	int32_t *timeout = hs_stack_allocate(thread_index, sizeof(int32_t));
+	int32_t *start_time = hs_stack_allocate(thread_index, sizeof(int32_t));
 	short *argument_index = hs_stack_allocate(thread_index, sizeof(short));
-	long expression_index = hs_syntax_get(hs_syntax_get(hs_syntax_get(
+	int32_t expression_index = hs_syntax_get(hs_syntax_get(hs_syntax_get(
 		thread->stack->expression_index)->data)->next_node_index)->next_node_index;
 
 	match_assert("c:\\halo\\source\\hs\\hs_library_internal_runtime.h", 0x1e5,
@@ -2848,7 +2848,7 @@ void hs_evaluate_sleep_until(
 		*argument_index = 1;
 		if (expression_index!=NONE)
 		{
-			long timeout_expression_index =
+			int32_t timeout_expression_index =
 				hs_syntax_get(expression_index)->next_node_index;
 
 			if (timeout_expression_index!=NONE)
@@ -2882,11 +2882,11 @@ void hs_evaluate_sleep_until(
 			/* port: a wait of 2 minutes or more, said at the first check
 			past it (halo_console_features.h) */
 			{
-				long waited = game_time_get() - *start_time;
+				int32_t waited = game_time_get() - *start_time;
 
 				if (waited >= HS_SCRIPT_WAIT_LOG_TICKS && waited - MAX(1, (short)*ticks) < HS_SCRIPT_WAIT_LOG_TICKS)
-					error(_error_silent, "script %s: waiting %ld s in one sleep_until (tick %ld)",
-						hs_thread_format(thread_index), waited / 30, (long)game_time_get());
+					error(_error_silent, "script %s: waiting %d s in one sleep_until (tick %d)",
+						hs_thread_format(thread_index), waited / 30, (int32_t)game_time_get());
 			}
 #endif
 		}
@@ -2897,14 +2897,14 @@ void hs_evaluate_sleep_until(
 
 void hs_evaluate_sleep(
 	short function_index,
-	long thread_index,
+	int32_t thread_index,
 	boolean initialize)
 {
 	struct hs_thread_datum *thread = hs_thread_get(thread_index);
-	long *ticks = hs_stack_allocate(thread_index, sizeof(long));
-	long *script_index = hs_stack_allocate(thread_index, sizeof(long));
+	int32_t *ticks = hs_stack_allocate(thread_index, sizeof(int32_t));
+	int32_t *script_index = hs_stack_allocate(thread_index, sizeof(int32_t));
 	short *argument_index = hs_stack_allocate(thread_index, sizeof(short));
-	long sleep_thread_index = thread_index;
+	int32_t sleep_thread_index = thread_index;
 
 	match_assert("c:\\halo\\source\\hs\\hs_library_internal_runtime.h", 0x189,
 		function_index==_hs_function_sleep);
@@ -2923,7 +2923,7 @@ void hs_evaluate_sleep(
 	{
 		if (*argument_index==0)
 		{
-			long expression_index = hs_syntax_get(hs_syntax_get(hs_syntax_get(
+			int32_t expression_index = hs_syntax_get(hs_syntax_get(hs_syntax_get(
 				thread->stack->expression_index)->data)->next_node_index)->next_node_index;
 
 			*argument_index += 1;
@@ -2949,7 +2949,7 @@ void hs_evaluate_sleep(
 				if (sleep_thread_index!=NONE)
 				{
 					struct hs_thread_datum *sleep_thread = hs_thread_get(sleep_thread_index);
-					long sleep_until;
+					int32_t sleep_until;
 
 					if (sleep_ticks<0)
 						sleep_until = NONE-1;
@@ -2989,8 +2989,8 @@ counted, not said again, so the lines show where the script moves on */
 
 static char hs_trace_run[480];
 static char hs_trace_last[480];
-static long hs_trace_repeats;
-static long hs_trace_lines;
+static int32_t hs_trace_repeats;
+static int32_t hs_trace_lines;
 
 static boolean hs_trace_script(
 	struct hs_script const *script)
@@ -3018,7 +3018,7 @@ static void hs_trace_call(
 
 static void hs_trace_end(
 	struct hs_script const *script,
-	long sleep_until)
+	int32_t sleep_until)
 {
 	if (!strcmp(hs_trace_run, hs_trace_last))
 	{
@@ -3028,8 +3028,8 @@ static void hs_trace_end(
 	{
 		hs_trace_lines++;
 		if (hs_trace_repeats)
-			error(_error_silent, "script %.32s: (the run before ran %ld more times)", script->name, hs_trace_repeats);
-		error(_error_silent, "script %.32s, tick %ld: %s; sleeps until %ld", script->name, (long)game_time_get(),
+			error(_error_silent, "script %.32s: (the run before ran %d more times)", script->name, hs_trace_repeats);
+		error(_error_silent, "script %.32s, tick %d: %s; sleeps until %d", script->name, (int32_t)game_time_get(),
 			hs_trace_run[0] ? hs_trace_run : "(nothing called)", sleep_until);
 		strcpy(hs_trace_last, hs_trace_run);
 		hs_trace_repeats = 0;
@@ -3039,11 +3039,11 @@ static void hs_trace_end(
 #endif
 
 static void hs_thread_main(
-	long thread_index)
+	int32_t thread_index)
 {
 	struct hs_thread_datum *thread = hs_thread_get(thread_index);
 	struct hs_script *script = NULL;
-	long *root_result;
+	int32_t *root_result;
 #ifdef HALO_CONSOLE_CHECKPOINT_TRACE
 	boolean traced;
 #endif
@@ -3057,8 +3057,8 @@ static void hs_thread_main(
 		if (thread->script_index<0 ||
 			thread->script_index>=global_scenario_get()->hs_scripts.count)
 		{
-			error(_error_silent, "hs thread #%08lX has a bad script index #%08lX; dropping it",
-				(unsigned long)thread_index, (unsigned long)thread->script_index);
+			error(_error_silent, "hs thread #%08X has a bad script index #%08X; dropping it",
+				(uint32_t)thread_index, (uint32_t)thread->script_index);
 			thread->type = _hs_thread_type_console_command;
 			thread->script_index = NONE;
 			thread->sleep_until = 0;
@@ -3103,8 +3103,8 @@ static void hs_thread_main(
 	the game (hs_runtime_evaluate no longer leaves one) */
 	if (thread->stack==(struct hs_stack_frame *)thread->stack_data && !script)
 	{
-		error(_error_silent, "hs thread %s #%08lX has nothing to run; dropping it",
-			hs_thread_format(thread_index), (unsigned long)thread_index);
+		error(_error_silent, "hs thread %s #%08X has nothing to run; dropping it",
+			hs_thread_format(thread_index), (uint32_t)thread_index);
 		if (thread->type==_hs_thread_type_console_command)
 			hs_thread_delete(thread_index);
 		else
@@ -3119,7 +3119,7 @@ static void hs_thread_main(
 
 		thread->stack->size = 0;
 		/* port: (the base frame, just emptied, has room) */
-		root_result = hs_stack_allocate(thread_index, sizeof(long));
+		root_result = hs_stack_allocate(thread_index, sizeof(int32_t));
 		if (root_result)
 			hs_evaluate(thread_index, script->root_expression_index, root_result);
 	}
@@ -3131,7 +3131,7 @@ static void hs_thread_main(
 	{
 		struct hs_syntax_node *expression = hs_syntax_get(thread->stack->expression_index);
 		boolean initialize = TEST_FLAG(thread->flags, _hs_thread_in_function_call_bit);
-		long index_count;
+		int32_t index_count;
 
 		thread->stack->size = 0;
 		SET_FLAG(thread->flags, _hs_thread_in_function_call_bit, FALSE);
@@ -3219,7 +3219,7 @@ static void hs_thread_main(
 
 static void hs_script_evaluate(
 	short script_index,
-	long thread_index,
+	int32_t thread_index,
 	boolean initialize)
 {
 	if (mcc_hs_script_evaluate(script_index, thread_index, initialize))
@@ -3229,7 +3229,7 @@ static void hs_script_evaluate(
 		script_index,
 		struct hs_script);
 	struct hs_thread_datum *thread = hs_thread_get(thread_index);
-	long *result = hs_stack_allocate(thread_index, sizeof(long));
+	int32_t *result = hs_stack_allocate(thread_index, sizeof(int32_t));
 
 	/* port: none on a stack overflow (hs_stack_overflow) */
 	if (!result)
@@ -3248,13 +3248,13 @@ static void hs_script_evaluate(
 	return;
 }
 
-static long hs_type_default_value(
+static int32_t hs_type_default_value(
 	short type)
 {
 	union
 	{
 		real real_value;
-		long long_value;
+		int32_t long_value;
 	} real_default;
 
 	switch (type)
@@ -3281,10 +3281,10 @@ static long hs_type_default_value(
 		if (!empty_string)
 			return 0;
 		empty_string[0] = 0;
-		return (long)xbox_address(empty_string);
+		return (int32_t)xbox_address(empty_string);
 	}
 #else
-		return (long)_hs_type_string_default;
+		return (int32_t)_hs_type_string_default;
 #endif
 	default:
 		/* (the rest's defaults, hs.c's _hs_type_*_default, are all NONE) */
@@ -3293,8 +3293,8 @@ static long hs_type_default_value(
 }
 
 static void *hs_stack_allocate(
-	long thread_index,
-	long size)
+	int32_t thread_index,
+	int32_t size)
 {
 	struct hs_thread_datum *thread = hs_thread_get(thread_index);
 	struct hs_stack_frame *frame = thread->stack;
@@ -3325,7 +3325,7 @@ static void *hs_stack_allocate(
 	arithmetic put its reals after a short); the Xbox's layout is kept
 	elsewhere */
 	{
-		long padding = (long)(-(long)(size_t)(frame->data+frame->size) & 3);
+		int32_t padding = (int32_t)(-(int32_t)(size_t)(frame->data+frame->size) & 3);
 
 		if (padding &&
 			size+padding>mcc_hs_stack_end(thread)-(frame->data+frame->size))
@@ -3345,9 +3345,9 @@ static void *hs_stack_allocate(
 }
 
 static void hs_evaluate(
-	long thread_index,
-	long expression_index,
-	long *destination)
+	int32_t thread_index,
+	int32_t expression_index,
+	int32_t *destination)
 {
 	struct hs_thread_datum *thread = hs_thread_get(thread_index);
 	struct hs_syntax_node *expression = hs_syntax_get(expression_index);
@@ -3420,7 +3420,7 @@ static void hs_global_reconcile_read(
 
 	if (HS_GLOBAL_DESIGNATOR_IS_EXTERNAL(global_designator))
 	{
-		long global_index;
+		int32_t global_index;
 
 		/* the general external/internal index test, repeated inside the external arm, is original (the debug build keeps it) */
 		if (HS_GLOBAL_DESIGNATOR_IS_EXTERNAL(global_designator))
@@ -3451,7 +3451,7 @@ static void hs_global_reconcile_read(
 			break;
 		case _hs_type_long_integer:
 			global->value = external->address
-				? *(long *)external->address
+				? *(int32_t *)external->address
 				: _hs_type_long_integer_default;
 			break;
 		case _hs_type_string:
@@ -3496,7 +3496,7 @@ static void hs_global_reconcile_read(
 			break;
 		case _hs_type_ai:
 			global->value = external->address
-				? *(long *)external->address
+				? *(int32_t *)external->address
 				: _hs_type_ai_default;
 			break;
 		case _hs_type_ai_command_list:
@@ -3526,47 +3526,47 @@ static void hs_global_reconcile_read(
 			break;
 		case _hs_type_object_list:
 			global->value = external->address
-				? *(long *)external->address
+				? *(int32_t *)external->address
 				: _hs_type_object_list_default;
 			break;
 		case _hs_type_sound:
 			global->value = external->address
-				? *(long *)external->address
+				? *(int32_t *)external->address
 				: _hs_type_sound_default;
 			break;
 		case _hs_type_effect:
 			global->value = external->address
-				? *(long *)external->address
+				? *(int32_t *)external->address
 				: _hs_type_effect_default;
 			break;
 		case _hs_type_damage:
 			global->value = external->address
-				? *(long *)external->address
+				? *(int32_t *)external->address
 				: _hs_type_damage_default;
 			break;
 		case _hs_type_looping_sound:
 			global->value = external->address
-				? *(long *)external->address
+				? *(int32_t *)external->address
 				: _hs_type_looping_sound_default;
 			break;
 		case _hs_type_animation_graph:
 			global->value = external->address
-				? *(long *)external->address
+				? *(int32_t *)external->address
 				: _hs_type_animation_graph_default;
 			break;
 		case _hs_type_actor_variant:
 			global->value = external->address
-				? *(long *)external->address
+				? *(int32_t *)external->address
 				: _hs_type_actor_variant_default;
 			break;
 		case _hs_type_damage_effect:
 			global->value = external->address
-				? *(long *)external->address
+				? *(int32_t *)external->address
 				: _hs_type_damage_effect_default;
 			break;
 		case _hs_type_object_definition:
 			global->value = external->address
-				? *(long *)external->address
+				? *(int32_t *)external->address
 				: _hs_type_object_definition_default;
 			break;
 		case _hs_type_enum_game_difficulty:
@@ -3596,32 +3596,32 @@ static void hs_global_reconcile_read(
 			break;
 		case _hs_type_object:
 			global->value = external->address
-				? *(long *)external->address
+				? *(int32_t *)external->address
 				: _hs_type_object_default;
 			break;
 		case _hs_type_unit:
 			global->value = external->address
-				? *(long *)external->address
+				? *(int32_t *)external->address
 				: _hs_type_unit_default;
 			break;
 		case _hs_type_vehicle:
 			global->value = external->address
-				? *(long *)external->address
+				? *(int32_t *)external->address
 				: _hs_type_vehicle_default;
 			break;
 		case _hs_type_weapon:
 			global->value = external->address
-				? *(long *)external->address
+				? *(int32_t *)external->address
 				: _hs_type_weapon_default;
 			break;
 		case _hs_type_device:
 			global->value = external->address
-				? *(long *)external->address
+				? *(int32_t *)external->address
 				: _hs_type_device_default;
 			break;
 		case _hs_type_scenery:
 			global->value = external->address
-				? *(long *)external->address
+				? *(int32_t *)external->address
 				: _hs_type_scenery_default;
 			break;
 		case _hs_type_object_name:
@@ -3651,7 +3651,7 @@ static void hs_global_reconcile_write(
 
 	if (HS_GLOBAL_DESIGNATOR_IS_EXTERNAL(global_designator))
 	{
-		long global_index;
+		int32_t global_index;
 
 		/* the general external/internal index test, repeated inside the external arm, is original (the debug build keeps it) */
 		if (HS_GLOBAL_DESIGNATOR_IS_EXTERNAL(global_designator))
@@ -3680,7 +3680,7 @@ static void hs_global_reconcile_write(
 			break;
 		case _hs_type_long_integer:
 			if (external->address)
-				*(long *)external->address = global->value;
+				*(int32_t *)external->address = global->value;
 			break;
 		case _hs_type_string:
 			if (external->address)
@@ -3716,7 +3716,7 @@ static void hs_global_reconcile_write(
 			break;
 		case _hs_type_ai:
 			if (external->address)
-				*(long *)external->address = global->value;
+				*(int32_t *)external->address = global->value;
 			break;
 		case _hs_type_ai_command_list:
 			if (external->address)
@@ -3740,39 +3740,39 @@ static void hs_global_reconcile_write(
 			break;
 		case _hs_type_object_list:
 			if (external->address)
-				*(long *)external->address = global->value;
+				*(int32_t *)external->address = global->value;
 			break;
 		case _hs_type_sound:
 			if (external->address)
-				*(long *)external->address = global->value;
+				*(int32_t *)external->address = global->value;
 			break;
 		case _hs_type_effect:
 			if (external->address)
-				*(long *)external->address = global->value;
+				*(int32_t *)external->address = global->value;
 			break;
 		case _hs_type_damage:
 			if (external->address)
-				*(long *)external->address = global->value;
+				*(int32_t *)external->address = global->value;
 			break;
 		case _hs_type_looping_sound:
 			if (external->address)
-				*(long *)external->address = global->value;
+				*(int32_t *)external->address = global->value;
 			break;
 		case _hs_type_animation_graph:
 			if (external->address)
-				*(long *)external->address = global->value;
+				*(int32_t *)external->address = global->value;
 			break;
 		case _hs_type_actor_variant:
 			if (external->address)
-				*(long *)external->address = global->value;
+				*(int32_t *)external->address = global->value;
 			break;
 		case _hs_type_damage_effect:
 			if (external->address)
-				*(long *)external->address = global->value;
+				*(int32_t *)external->address = global->value;
 			break;
 		case _hs_type_object_definition:
 			if (external->address)
-				*(long *)external->address = global->value;
+				*(int32_t *)external->address = global->value;
 			break;
 		case _hs_type_enum_game_difficulty:
 			if (external->address)
@@ -3796,27 +3796,27 @@ static void hs_global_reconcile_write(
 			break;
 		case _hs_type_object:
 			if (external->address)
-				*(long *)external->address = global->value;
+				*(int32_t *)external->address = global->value;
 			break;
 		case _hs_type_unit:
 			if (external->address)
-				*(long *)external->address = global->value;
+				*(int32_t *)external->address = global->value;
 			break;
 		case _hs_type_vehicle:
 			if (external->address)
-				*(long *)external->address = global->value;
+				*(int32_t *)external->address = global->value;
 			break;
 		case _hs_type_weapon:
 			if (external->address)
-				*(long *)external->address = global->value;
+				*(int32_t *)external->address = global->value;
 			break;
 		case _hs_type_device:
 			if (external->address)
-				*(long *)external->address = global->value;
+				*(int32_t *)external->address = global->value;
 			break;
 		case _hs_type_scenery:
 			if (external->address)
-				*(long *)external->address = global->value;
+				*(int32_t *)external->address = global->value;
 			break;
 		case _hs_type_object_name:
 			if (external->address)
@@ -3832,10 +3832,10 @@ static void hs_global_reconcile_write(
 	return;
 }
 
-static long hs_global_evaluate(
+static int32_t hs_global_evaluate(
 	short global_designator)
 {
-	long global_index;
+	int32_t global_index;
 
 	hs_global_reconcile_read(global_designator);
 	if (HS_GLOBAL_DESIGNATOR_IS_EXTERNAL((word)global_designator))
@@ -3852,16 +3852,16 @@ static long hs_global_evaluate(
 		value;
 }
 
-static long *hs_arguments_evaluate(
-	long thread_index,
+static int32_t *hs_arguments_evaluate(
+	int32_t thread_index,
 	short formal_parameter_count,
 	short const *formal_parameters,
 	boolean initialize)
 {
 	struct hs_thread_datum *thread = hs_thread_get(thread_index);
-	long *values = hs_stack_allocate(thread_index, formal_parameter_count*sizeof(long));
+	int32_t *values = hs_stack_allocate(thread_index, formal_parameter_count*sizeof(int32_t));
 	short *argument_index = hs_stack_allocate(thread_index, sizeof(short));
-	long *expression_index = hs_stack_allocate(thread_index, sizeof(long));
+	int32_t *expression_index = hs_stack_allocate(thread_index, sizeof(int32_t));
 
 	/* port: none on a stack overflow (hs_stack_overflow): as for arguments
 	still being evaluated, the caller returns on NULL */
@@ -3902,7 +3902,7 @@ static long *hs_arguments_evaluate(
 }
 
 static boolean script_error(
-	long thread_index,
+	int32_t thread_index,
 	char const *reason,
 	char const *expression)
 {

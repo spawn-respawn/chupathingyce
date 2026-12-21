@@ -181,7 +181,7 @@ enum projected_plane_result
 
 struct map_leaf_face
 {
-	long node_index;
+	int32_t node_index;
 	struct tag_block vertices;			// real_point2d
 };
 
@@ -205,19 +205,19 @@ typedef char map_leaf_size_assert[
 /* ---------- prototypes */
 
 static boolean node_stack_push(
-	long node_index);
-static long node_stack_pop(
+	int32_t node_index);
+static int32_t node_stack_pop(
 	void);
-static long node_stack_read(
+static int32_t node_stack_read(
 	short levels_up);
 static boolean find_like_crossing(
 	struct leaf_map const *leaf_map,
-	long plane_designator,
+	int32_t plane_designator,
 	boolean *side);
 static short map_leaf_find_face_on_node(
 	struct leaf_map const *leaf_map,
 	struct map_leaf const *leaf,
-	long node_index);
+	int32_t node_index);
 static real normalize_three_dee(
 	real_vector3d *vector);
 static short intersect_planes3d(
@@ -226,33 +226,33 @@ static short intersect_planes3d(
 	real_plane2d *result);
 static void leaf_map_build_leaf_faces(
 	struct leaf_map *leaf_map,
-	long node_index);
+	int32_t node_index);
 static void leaf_map_build_leaf_faces_for_leaf(
 	struct leaf_map *leaf_map,
-	long leaf_index);
+	int32_t leaf_index);
 static void leaf_map_build_leaf_face_for_leaf_on_node(
 	struct leaf_map *leaf_map,
-	long leaf_index,
-	long node_designator);
+	int32_t leaf_index,
+	int32_t node_designator);
 static void leaf_map_build_portals(
 	struct leaf_map *leaf_map,
-	long node_index);
+	int32_t node_index);
 static void leaf_map_build_portals_from_leaf(
 	struct leaf_map *leaf_map,
-	long ancestor_node_index,
-	long leaf_index,
-	long node_index,
+	int32_t ancestor_node_index,
+	int32_t leaf_index,
+	int32_t node_index,
 	short levels_up);
 static void leaf_map_build_portal_from_leaves(
 	struct leaf_map *leaf_map,
-	long node_index,
-	long leaf_index0,
-	long leaf_index1);
+	int32_t node_index,
+	int32_t leaf_index0,
+	int32_t leaf_index1);
 
 static void leaf_map_family_mark(
 	const struct leaf_map *leaf_map,
-	long *marked_leaves,
-	long leaf_index);
+	int32_t *marked_leaves,
+	int32_t leaf_index);
 
 static void leaf_face_get_vertex3d(
 	const struct leaf_map *map,
@@ -307,7 +307,7 @@ static struct tag_block_definition map_leaf_portal_index_block =
 	"map_leaf_portal_index_block",
 	0,
 	256,
-	sizeof(long),
+	sizeof(int32_t),
 	NULL,
 	map_leaf_portal_index_block_fields,
 	NULL,
@@ -408,7 +408,7 @@ struct tag_block_definition global_leaf_portal_block =
 
 static struct
 {
-	long node_stack[MAXIMUM_NODE_STACK_COUNT];
+	int32_t node_stack[MAXIMUM_NODE_STACK_COUNT];
 	short node_stack_count;
 	char const *error;
 } leaf_map_globals;
@@ -420,7 +420,7 @@ static short portal_count = 0;
 boolean leaf_map_initialize_from_bsp(
 	struct leaf_map *leaf_map,
 	struct bsp3d const *bsp,
-	long leaf_count)
+	int32_t leaf_count)
 {
 	match_assert(
 		"c:\\halo\\SOURCE\\structures\\leaf_map.c",
@@ -474,10 +474,10 @@ void leaf_map_delete(
 
 void leaf_map_close_portal(
 	struct leaf_map *leaf_map,
-	long portal_index)
+	int32_t portal_index)
 {
 	struct leaf_portal *portal = TAG_BLOCK_GET_ELEMENT(&leaf_map->portals, portal_index, struct leaf_portal);
-	long side;
+	int32_t side;
 
 	for (side = 0; side < 2; side++)
 	{
@@ -488,7 +488,7 @@ void leaf_map_close_portal(
 			portal_designator_index < leaf->portal_designators.count;
 			portal_designator_index++)
 		{
-			long *portal_designator = TAG_BLOCK_GET_ELEMENT(&leaf->portal_designators, portal_designator_index, long);
+			int32_t *portal_designator = TAG_BLOCK_GET_ELEMENT(&leaf->portal_designators, portal_designator_index, int32_t);
 
 			if ((*portal_designator & LONG_MAX) == portal_index)
 			{
@@ -508,7 +508,7 @@ void leaf_map_close_portal(
 
 boolean leaf_map_leaf_is_closed(
 	const struct leaf_map *leaf_map,
-	long leaf_index)
+	int32_t leaf_index)
 {
 	struct map_leaf *leaf = TAG_BLOCK_GET_ELEMENT(&leaf_map->leaves, leaf_index & LONG_MAX, struct map_leaf);
 	short portal_designator_index;
@@ -517,7 +517,7 @@ boolean leaf_map_leaf_is_closed(
 		portal_designator_index < leaf->portal_designators.count;
 		portal_designator_index++)
 	{
-		long portal_designator = *TAG_BLOCK_GET_ELEMENT(&leaf->portal_designators, portal_designator_index, long);
+		int32_t portal_designator = *TAG_BLOCK_GET_ELEMENT(&leaf->portal_designators, portal_designator_index, int32_t);
 
 		if (!(portal_designator & LONG_MIN))
 		{
@@ -530,7 +530,7 @@ boolean leaf_map_leaf_is_closed(
 
 void render_debug_leaf_portal(
 	const struct leaf_map *leaf_map,
-	long portal_designator)
+	int32_t portal_designator)
 {
 	struct leaf_portal *portal = TAG_BLOCK_GET_ELEMENT(&leaf_map->portals, portal_designator & LONG_MAX, struct leaf_portal);
 	boolean closed = (portal_designator & LONG_MIN) != 0;
@@ -568,11 +568,11 @@ void render_debug_leaf_portal(
 
 boolean leaf_map_leaf_spans_polygon(
 	const struct leaf_map *leaf_map,
-	long leaf_index,
+	int32_t leaf_index,
 	const real_plane3d *plane,
 	short projection,
 	boolean sign,
-	long vertex_count,
+	int32_t vertex_count,
 	const real_point2d *vertices)
 {
 	struct map_leaf *leaf = TAG_BLOCK_GET_ELEMENT(&leaf_map->leaves, leaf_index & LONG_MAX, struct map_leaf);
@@ -599,7 +599,7 @@ boolean leaf_map_leaf_spans_polygon(
 			real_point3d point1;
 			real_point3d intersection;
 			real_vector3d delta;
-			long next_vertex_index;
+			int32_t next_vertex_index;
 			real distance0, distance1;
 
 			project_point2d(
@@ -644,7 +644,7 @@ boolean leaf_map_leaf_spans_polygon(
 
 void leaf_map_get_leaf_bounds(
 	const struct leaf_map *leaf_map,
-	long leaf_index,
+	int32_t leaf_index,
 	real_point3d *center,
 	real *radius)
 {
@@ -661,7 +661,7 @@ void leaf_map_get_leaf_bounds(
 			portal_designator_index++)
 		{
 			struct leaf_portal *portal = TAG_BLOCK_GET_ELEMENT(&leaf_map->portals,
-				*TAG_BLOCK_GET_ELEMENT(&leaf->portal_designators, portal_designator_index, long) & LONG_MAX,
+				*TAG_BLOCK_GET_ELEMENT(&leaf->portal_designators, portal_designator_index, int32_t) & LONG_MAX,
 				struct leaf_portal);
 			short vertex_index;
 
@@ -767,7 +767,7 @@ void leaf_map_get_leaf_bounds(
 
 void render_debug_leaf_portals(
 	const struct leaf_map *leaf_map,
-	long leaf_index)
+	int32_t leaf_index)
 {
 	struct map_leaf *leaf = TAG_BLOCK_GET_ELEMENT(&leaf_map->leaves, leaf_index & LONG_MAX, struct map_leaf);
 	short portal_designator_index;
@@ -776,7 +776,7 @@ void render_debug_leaf_portals(
 		portal_designator_index < leaf->portal_designators.count;
 		portal_designator_index++)
 	{
-		long portal_designator = *TAG_BLOCK_GET_ELEMENT(&leaf->portal_designators, portal_designator_index, long);
+		int32_t portal_designator = *TAG_BLOCK_GET_ELEMENT(&leaf->portal_designators, portal_designator_index, int32_t);
 
 		render_debug_leaf_portal(leaf_map, portal_designator);
 	}
@@ -786,7 +786,7 @@ void render_debug_leaf_portals(
 
 void render_debug_leaf_faces(
 	const struct leaf_map *map,
-	long leaf_index)
+	int32_t leaf_index)
 {
 	struct map_leaf *leaf = TAG_BLOCK_GET_ELEMENT(&map->leaves, leaf_index & LONG_MAX, struct map_leaf);
 	real_argb_color color = {{0.2f, 1.0f, 0.0f, 0.0f}};
@@ -832,10 +832,10 @@ void render_debug_leaf_faces(
 
 boolean leaf_map_closure(
 	const struct leaf_map *leaf_map,
-	long *marked_leaves,
-	long *result)
+	int32_t *marked_leaves,
+	int32_t *result)
 {
-	long leaf_index;
+	int32_t leaf_index;
 
 	if (marked_leaves != result)
 	{
@@ -858,7 +858,7 @@ boolean leaf_map_closure(
 /* port: FALSE (nothing pushed) if the stack is full: a bsp deeper than it
 holds has no leaf map */
 static boolean node_stack_push(
-	long node_index)
+	int32_t node_index)
 {
 	match_assert(
 		"c:\\halo\\SOURCE\\structures\\leaf_map.c",
@@ -876,7 +876,7 @@ static boolean node_stack_push(
 	return TRUE;
 }
 
-static long node_stack_pop(
+static int32_t node_stack_pop(
 	void)
 {
 	match_assert(
@@ -887,7 +887,7 @@ static long node_stack_pop(
 	return leaf_map_globals.node_stack[--leaf_map_globals.node_stack_count];
 }
 
-static long node_stack_read(
+static int32_t node_stack_read(
 	short levels_up)
 {
 	match_assert(
@@ -900,7 +900,7 @@ static long node_stack_read(
 
 static boolean find_like_crossing(
 	struct leaf_map const *leaf_map,
-	long plane_designator,
+	int32_t plane_designator,
 	boolean *side)
 {
 	boolean found = FALSE;
@@ -908,7 +908,7 @@ static boolean find_like_crossing(
 
 	for (levels_up = 0; levels_up < leaf_map_globals.node_stack_count; levels_up++)
 	{
-		long traversal_node = node_stack_read(levels_up);
+		int32_t traversal_node = node_stack_read(levels_up);
 		struct bsp3d_node *node = TAG_BLOCK_GET_ELEMENT(
 #ifdef HALO_ADDRESS_TRANSLATED
 			&LEAF_MAP_BSP(leaf_map)->nodes,
@@ -932,7 +932,7 @@ static boolean find_like_crossing(
 static short map_leaf_find_face_on_node(
 	struct leaf_map const *leaf_map,
 	struct map_leaf const *leaf,
-	long node_index)
+	int32_t node_index)
 {
 	short face_index;
 
@@ -1027,7 +1027,7 @@ static short intersect_planes3d(
 
 static void leaf_map_build_leaf_faces(
 	struct leaf_map *leaf_map,
-	long node_index)
+	int32_t node_index)
 {
 #ifdef HALO_ADDRESS_TRANSLATED
 	struct bsp3d_node *node = TAG_BLOCK_GET_ELEMENT(&LEAF_MAP_BSP(leaf_map)->nodes, node_index, struct bsp3d_node);
@@ -1038,7 +1038,7 @@ static void leaf_map_build_leaf_faces(
 
 	for (child_index = 0; child_index < 2; child_index++)
 	{
-		long child_node_index;
+		int32_t child_node_index;
 
 		if (!node_stack_push(child_index != 0 ? node_index : (node_index | LONG_MIN)))
 		{
@@ -1067,7 +1067,7 @@ static void leaf_map_build_leaf_faces(
 
 static void leaf_map_build_leaf_faces_for_leaf(
 	struct leaf_map *leaf_map,
-	long leaf_index)
+	int32_t leaf_index)
 {
 	short levels_up;
 
@@ -1081,10 +1081,10 @@ static void leaf_map_build_leaf_faces_for_leaf(
 
 static void leaf_map_build_leaf_face_for_leaf_on_node(
 	struct leaf_map *leaf_map,
-	long leaf_index,
-	long node_designator)
+	int32_t leaf_index,
+	int32_t node_designator)
 {
-	long node_index = index_from_node(node_designator);
+	int32_t node_index = index_from_node(node_designator);
 	real_plane3d *reference_plane = TAG_BLOCK_GET_ELEMENT(
 #ifdef HALO_ADDRESS_TRANSLATED
 		&LEAF_MAP_BSP(leaf_map)->planes,
@@ -1099,7 +1099,7 @@ static void leaf_map_build_leaf_face_for_leaf_on_node(
 
 	for (levels_up = 0; levels_up < leaf_map_globals.node_stack_count; levels_up++)
 	{
-		long traversal_node;
+		int32_t traversal_node;
 		real_plane3d plane;
 		real_plane2d projected_plane;
 		short projection_result;
@@ -1197,7 +1197,7 @@ static void leaf_map_build_leaf_face_for_leaf_on_node(
 
 static void leaf_map_build_portals(
 	struct leaf_map *leaf_map,
-	long node_index)
+	int32_t node_index)
 {
 #ifdef HALO_ADDRESS_TRANSLATED
 	struct bsp3d_node *node = TAG_BLOCK_GET_ELEMENT(&LEAF_MAP_BSP(leaf_map)->nodes, node_index, struct bsp3d_node);
@@ -1208,7 +1208,7 @@ static void leaf_map_build_portals(
 
 	for (child_index = 0; child_index < 2; child_index++)
 	{
-		long child_node_index;
+		int32_t child_node_index;
 
 		if (!node_stack_push(child_index != 0 ? node_index : (node_index | LONG_MIN)))
 		{
@@ -1242,9 +1242,9 @@ static void leaf_map_build_portals(
 
 static void leaf_map_build_portals_from_leaf(
 	struct leaf_map *leaf_map,
-	long ancestor_node_index,
-	long leaf_index,
-	long node_index,
+	int32_t ancestor_node_index,
+	int32_t leaf_index,
+	int32_t node_index,
 	short levels_up)
 {
 #ifdef HALO_ADDRESS_TRANSLATED
@@ -1252,7 +1252,7 @@ static void leaf_map_build_portals_from_leaf(
 #else
 	struct bsp3d_node *node = TAG_BLOCK_GET_ELEMENT(&leaf_map->bsp->nodes, node_index, struct bsp3d_node);
 #endif
-	long first_traversal_node = ancestor_node_index == NONE ? node_stack_read(levels_up) : NONE;
+	int32_t first_traversal_node = ancestor_node_index == NONE ? node_stack_read(levels_up) : NONE;
 	boolean side;
 	boolean plane_on_stack = find_like_crossing(leaf_map, node->plane_designator, &side);
 	short child_index;
@@ -1265,7 +1265,7 @@ static void leaf_map_build_portals_from_leaf(
 	for (child_index = 0; child_index < 2; child_index++)
 	{
 		boolean descend_from_this_node = ancestor_node_index == NONE && child_index != 0 && (first_traversal_node & LONG_MIN) != 0;
-		long child_node_index;
+		int32_t child_node_index;
 
 		if (ancestor_node_index == NONE && child_index == 0 && !(first_traversal_node & LONG_MIN))
 		{
@@ -1318,9 +1318,9 @@ static void leaf_map_build_portals_from_leaf(
 
 static void leaf_map_build_portal_from_leaves(
 	struct leaf_map *leaf_map,
-	long node_index,
-	long leaf_index0,
-	long leaf_index1)
+	int32_t node_index,
+	int32_t leaf_index0,
+	int32_t leaf_index1)
 {
 	struct map_leaf *leaf0 = TAG_BLOCK_GET_ELEMENT(
 		&leaf_map->leaves,
@@ -1356,7 +1356,7 @@ static void leaf_map_build_portal_from_leaves(
 
 		if (vertex_count > 0)
 		{
-			long portal_index = tag_block_add_element(&leaf_map->portals);
+			int32_t portal_index = tag_block_add_element(&leaf_map->portals);
 			short portal_designator_index0 = (short)tag_block_add_element(&leaf0->portal_designators);
 			short portal_designator_index1 = (short)tag_block_add_element(&leaf1->portal_designators);
 
@@ -1410,8 +1410,8 @@ static void leaf_map_build_portal_from_leaves(
 				portal->leaf_indices[0] = index_from_node(leaf_index0);
 				portal->leaf_indices[1] = index_from_node(leaf_index1);
 
-				*TAG_BLOCK_GET_ELEMENT(&leaf0->portal_designators, portal_designator_index0, long) = portal_index;
-				*TAG_BLOCK_GET_ELEMENT(&leaf1->portal_designators, portal_designator_index1, long) = portal_index;
+				*TAG_BLOCK_GET_ELEMENT(&leaf0->portal_designators, portal_designator_index0, int32_t) = portal_index;
+				*TAG_BLOCK_GET_ELEMENT(&leaf1->portal_designators, portal_designator_index1, int32_t) = portal_index;
 
 				if (tag_block_resize(&portal->vertices, vertex_count))
 				{
@@ -1484,8 +1484,8 @@ static void leaf_face_get_vertex3d(
 
 static void leaf_map_family_mark(
 	const struct leaf_map *leaf_map,
-	long *marked_leaves,
-	long leaf_index)
+	int32_t *marked_leaves,
+	int32_t leaf_index)
 {
 	struct map_leaf *leaf = TAG_BLOCK_GET_ELEMENT(&leaf_map->leaves, leaf_index & LONG_MAX, struct map_leaf);
 	short portal_designator_index;
@@ -1495,9 +1495,9 @@ static void leaf_map_family_mark(
 		portal_designator_index++)
 	{
 		struct leaf_portal *portal = TAG_BLOCK_GET_ELEMENT(&leaf_map->portals,
-			*TAG_BLOCK_GET_ELEMENT(&leaf->portal_designators, portal_designator_index, long) & LONG_MAX,
+			*TAG_BLOCK_GET_ELEMENT(&leaf->portal_designators, portal_designator_index, int32_t) & LONG_MAX,
 			struct leaf_portal);
-		long neighbor_leaf_index = (portal->leaf_indices[0] != leaf_index)
+		int32_t neighbor_leaf_index = (portal->leaf_indices[0] != leaf_index)
 			? portal->leaf_indices[0]
 			: portal->leaf_indices[1];
 

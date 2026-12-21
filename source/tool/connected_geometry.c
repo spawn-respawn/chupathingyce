@@ -50,21 +50,21 @@ enum
 
 struct intermediate_geometry_triangle
 {
-	long unused_before_vertex_indices[2];
-	long vertex_indices[3];
-	long unused_after_vertex_indices[8];
+	int32_t unused_before_vertex_indices[2];
+	int32_t vertex_indices[3];
+	int32_t unused_after_vertex_indices[8];
 };
 
 struct intermediate_geometry_vertex
 {
-	long unused_before_point[2];
+	int32_t unused_before_point[2];
 	real_point3d point;
-	long unused_after_point[15];
+	int32_t unused_after_point[15];
 };
 
 struct intermediate_geometry
 {
-	long unused_before_triangles[77];
+	int32_t unused_before_triangles[77];
 	struct dynamic_array triangles;
 	struct dynamic_array vertices;
 };
@@ -73,7 +73,7 @@ typedef boolean (*connected_geometry_group_predicate)(
 	void *predicate_data,
 	struct connected_geometry *geometry,
 	struct connected_geometry_triangle *triangle,
-	long group_index);
+	int32_t group_index);
 
 #ifndef HALO_64BIT
 typedef char connected_geometry_dynamic_array_size_assert[
@@ -135,7 +135,7 @@ void connected_geometry_new(
 void connected_geometry_delete(
 	struct connected_geometry *geometry)
 {
-	long edge_index;
+	int32_t edge_index;
 
 	for (edge_index = 0; edge_index < geometry->edges.count; edge_index++)
 	{
@@ -159,15 +159,15 @@ void connected_geometry_group_recursive(
 	struct connected_geometry *geometry,
 	connected_geometry_group_predicate predicate,
 	void *predicate_data,
-	long group_index,
-	long triangle_index)
+	int32_t group_index,
+	int32_t triangle_index)
 {
 	struct connected_geometry_triangle *triangle;
-	long *edge_designator;
+	int32_t *edge_designator;
 	struct connected_geometry_edge *edge;
-	long edge_triangle_index;
+	int32_t edge_triangle_index;
 	short edge_triangle_counter;
-	long edge_designator_count;
+	int32_t edge_designator_count;
 
 	triangle = dynamic_array_get_element(
 		&geometry->triangles,
@@ -199,12 +199,12 @@ void connected_geometry_group_recursive(
 							predicate,
 							predicate_data,
 							group_index,
-							*(long *)dynamic_array_get_element(
+							*(int32_t *)dynamic_array_get_element(
 								&edge->triangle_indices,
 								edge_triangle_index,
-								sizeof(long)));
+								sizeof(int32_t)));
 						edge_triangle_counter++;
-						edge_triangle_index = (long)edge_triangle_counter;
+						edge_triangle_index = (int32_t)edge_triangle_counter;
 					}
 					while (edge_triangle_index < edge->triangle_indices.count);
 				}
@@ -218,13 +218,13 @@ void connected_geometry_group_recursive(
 	return;
 }
 
-static long connected_geometry_find_or_add_vertex(
+static int32_t connected_geometry_find_or_add_vertex(
 	struct connected_geometry *geometry,
 	real_point3d const *point)
 {
 	real_point3d *existing_point;
 	real pending_coordinate;
-	long point_index;
+	int32_t point_index;
 
 	point_index = 0;
 	if (geometry->points.count > 0)
@@ -278,14 +278,14 @@ static long connected_geometry_find_or_add_vertex(
 	return point_index;
 }
 
-static long connected_geometry_find_or_add_edge(
+static int32_t connected_geometry_find_or_add_edge(
 	struct connected_geometry *geometry,
-	long triangle_index,
-	long point_index0,
-	long point_index1)
+	int32_t triangle_index,
+	int32_t point_index0,
+	int32_t point_index1)
 {
 	boolean direction = TRUE;
-	long edge_index;
+	int32_t edge_index;
 
 	for (edge_index = 0; edge_index < geometry->edges.count; edge_index++)
 	{
@@ -319,7 +319,7 @@ static long connected_geometry_find_or_add_edge(
 				edge_index,
 				sizeof(*edge));
 
-			dynamic_array_new(&edge->triangle_indices, sizeof(long));
+			dynamic_array_new(&edge->triangle_indices, sizeof(int32_t));
 			edge->point_indices[0] = point_index0;
 			edge->point_indices[1] = point_index1;
 		}
@@ -331,14 +331,14 @@ static long connected_geometry_find_or_add_edge(
 			&geometry->edges,
 			edge_index,
 			sizeof(*edge));
-		long edge_triangle_index = dynamic_array_add_element(&edge->triangle_indices);
+		int32_t edge_triangle_index = dynamic_array_add_element(&edge->triangle_indices);
 
 		if (edge_triangle_index != NONE)
 		{
-			*(long *)dynamic_array_get_element(
+			*(int32_t *)dynamic_array_get_element(
 				&edge->triangle_indices,
 				edge_triangle_index,
-				sizeof(long)) = triangle_index;
+				sizeof(int32_t)) = triangle_index;
 		}
 		else
 		{
@@ -351,14 +351,14 @@ static long connected_geometry_find_or_add_edge(
 		SET_FLAG(edge_index, _connected_geometry_edge_designator_forward_bit, direction);
 }
 
-long connected_geometry_add_triangle(
+int32_t connected_geometry_add_triangle(
 	struct connected_geometry *geometry,
 	real_point3d const *point0,
 	real_point3d const *point1,
 	real_point3d const *point2,
 	boolean report_duplicates)
 {
-	long triangle_index = dynamic_array_add_element(&geometry->triangles);
+	int32_t triangle_index = dynamic_array_add_element(&geometry->triangles);
 
 	if (triangle_index != NONE)
 	{
@@ -366,7 +366,7 @@ long connected_geometry_add_triangle(
 			&geometry->triangles,
 			triangle_index,
 			sizeof(*triangle));
-		long point_indices[NUMBER_OF_EDGES_PER_TRIANGLE];
+		int32_t point_indices[NUMBER_OF_EDGES_PER_TRIANGLE];
 		short edge_index;
 
 		point_indices[0] = connected_geometry_find_or_add_vertex(geometry, point0);
@@ -397,7 +397,7 @@ long connected_geometry_add_triangle(
 
 		if (report_duplicates)
 		{
-			long existing_triangle_index;
+			int32_t existing_triangle_index;
 
 			for (existing_triangle_index = 0;
 				existing_triangle_index < geometry->triangles.count - 1;
@@ -457,7 +457,7 @@ static boolean triangle_coplanar(
 	void *predicate_data,
 	struct connected_geometry *geometry,
 	struct connected_geometry_triangle *triangle,
-	long group_index)
+	int32_t group_index)
 {
 	real_plane3d *plane = predicate_data;
 	real_point3d *point0 = dynamic_array_get_element(
@@ -523,7 +523,7 @@ static boolean triangle_coplanar(
 void connected_geometry_add_intermediate_triangle(
 	struct connected_geometry *geometry,
 	struct intermediate_geometry *intermediate_geometry,
-	long triangle_index,
+	int32_t triangle_index,
 	boolean report_duplicates)
 {
 	struct intermediate_geometry_triangle *triangle;
@@ -551,13 +551,13 @@ void connected_geometry_add_intermediate_triangle(
 	return;
 }
 
-long connected_geometry_group_coplanar(
+int32_t connected_geometry_group_coplanar(
 	struct connected_geometry *geometry)
 {
 	struct dynamic_array *edges;
 	struct connected_geometry_triangle *triangle;
-	long group_count;
-	long triangle_index;
+	int32_t group_count;
+	int32_t triangle_index;
 	real_plane3d plane;
 
 	group_count = 0;

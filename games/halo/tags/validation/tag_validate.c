@@ -58,7 +58,7 @@ runs it alone on a map file.
 /* NULL for Xbox/Custom Edition and in the asset-free standalone validator. */
 struct mcc_validation_dispatch const *mcc_validation_callbacks;
 
-unsigned long (*tag_validate_room_proc)(unsigned long size);
+uint32_t (*tag_validate_room_proc)(uint32_t size);
 
 /* ---------- constants */
 
@@ -142,26 +142,26 @@ enum
 cache_file_tag_instance) */
 struct tag_validate_instance
 {
-	unsigned long group_tag;
-	unsigned long parent_group_tags[2];
-	long tag_index;
+	uint32_t group_tag;
+	uint32_t parent_group_tags[2];
+	int32_t tag_index;
 	XPTR(char) name;
 	XPTR(void) base_address;
-	unsigned long unused[2];
+	uint32_t unused[2];
 };
 
 /* the tags' header (cache_files.c's struct cache_file_tag_header) */
 struct tag_validate_header
 {
 	XPTR(struct tag_validate_instance) instances;
-	long scenario_tag_index;
-	unsigned long checksum;
-	long tag_count;
-	long vertex_buffer_count;
+	int32_t scenario_tag_index;
+	uint32_t checksum;
+	int32_t tag_count;
+	int32_t vertex_buffer_count;
 	XPTR(byte) vertex_buffers;
-	long index_buffer_count;
+	int32_t index_buffer_count;
 	XPTR(byte) index_buffers;
-	unsigned long signature;
+	uint32_t signature;
 };
 
 /* a bsp's header (cache_files.c's struct cache_file_structure_bsp_header):
@@ -171,11 +171,11 @@ as a header's index buffers */
 struct tag_validate_structure_bsp_header
 {
 	XPTR(void) base_address;
-	long vertex_buffer_count;
+	int32_t vertex_buffer_count;
 	XPTR(byte) vertex_buffers;
-	long index_buffer_count;
+	int32_t index_buffer_count;
 	XPTR(byte) index_buffers;
-	unsigned long signature;
+	uint32_t signature;
 };
 
 typedef char verify_tag_validate_instance_size[sizeof(struct tag_validate_instance) == 0x20 ? 1 : -1];
@@ -188,10 +188,10 @@ enum
 	PC_TAG_HEADER_SIGNATURE_OFFSET = 0x24,
 };
 
-static unsigned long pc_header_signature(
+static uint32_t pc_header_signature(
 	struct tag_validate_header const *header)
 {
-	unsigned long signature;
+	uint32_t signature;
 
 	memcpy(&signature, (byte const *)header + PC_TAG_HEADER_SIGNATURE_OFFSET, sizeof(signature));
 	return signature;
@@ -222,9 +222,9 @@ struct shared_overlap
 {
 	unsigned int offset;
 	unsigned int size;
-	unsigned long hash;
+	uint32_t hash;
 	/* the tag that shares them, for the message */
-	long tag_index;
+	int32_t tag_index;
 	/* bytes walked again as another's (overlap_walked), not shared: what
 	they were is not kept, but nothing is copied apart whose pointer is in
 	them (overlap_copied) */
@@ -242,27 +242,27 @@ struct tag_validation_frame
 	byte *base;
 	struct tag_schema_definition const *definition;
 	char const *field_name;
-	long element_index;
+	int32_t element_index;
 };
 
 struct tag_validation
 {
 	/* what the pointers being checked may point into */
 	byte *region;
-	unsigned long region_size;
+	uint32_t region_size;
 	/* the header whose vertex and index buffers models (or the bsp) use */
 	byte *vertex_buffers;
-	long vertex_buffer_count;
+	int32_t vertex_buffer_count;
 	byte *index_buffers;
-	long index_buffer_count;
+	int32_t index_buffer_count;
 
-	long tag_index;
+	int32_t tag_index;
 	short pass;
 	boolean refused;
-	long corrections;
+	int32_t corrections;
 	/* the bytes of shared roots, blocks and data walked again
 	(shared_extent_overlap) */
-	unsigned long shared_size;
+	uint32_t shared_size;
 
 	struct tag_validation_frame frames[MAXIMUM_VALIDATION_DEPTH];
 	short depth;
@@ -279,14 +279,14 @@ static struct
 	struct tag_validate_header *header;
 	/* their layout, and its tag cache's size (no more than the claims') */
 	struct tag_schema_layout const *layout;
-	unsigned long tag_cache_size;
-	long tag_data_size;
-	long file_length;
+	uint32_t tag_cache_size;
+	int32_t tag_data_size;
+	int32_t file_length;
 	char map_name[64];
-	long corrections;
+	int32_t corrections;
 	/* the roots, blocks and data that overlapped others' and were walked as
 	their own (_tag_schema_layout_overlaps_walked_bit) */
-	long overlaps;
+	int32_t overlaps;
 	/* some of them could not be remembered (overlap_walked): nothing more
 	is copied apart (overlap_copied) */
 	boolean overlaps_unremembered;
@@ -306,26 +306,26 @@ static struct shared_overlap *tag_validate_overlaps;
 #endif
 /* the shared bytes' runs: the tags', then the loaded bsp's from
 tag_overlap_count on */
-static long tag_validate_overlap_count;
-static long tag_validate_tag_overlap_count;
+static int32_t tag_validate_overlap_count;
+static int32_t tag_validate_tag_overlap_count;
 /* the shared overlaps read as another structure or data
 (shared_extent_overlap): their places in tag_validate_overlaps, and how many
 of them are the tags' (the rest, a bsp's) */
-static long tag_validate_as_others[MAXIMUM_SHARED_AS_OTHERS];
-static long tag_validate_as_other_count;
-static long tag_validate_tag_as_other_count;
+static int32_t tag_validate_as_others[MAXIMUM_SHARED_AS_OTHERS];
+static int32_t tag_validate_as_other_count;
+static int32_t tag_validate_tag_as_other_count;
 
 /* a bit for each byte of the tag cache that a tag's root, block or data
 holds */
 #ifndef HALO_XBOX_CONSOLE
-static unsigned long tag_validate_claims[CLAIM_WORDS];
+static uint32_t tag_validate_claims[CLAIM_WORDS];
 #else
 /* port: on the console, 2.75 MB of the heap, made at the first map's load
 on a console above its memory baseline (claims_ready, halo_console_memory.h:
 128 MB or more on the Xbox). A stock 64 MB console has no room for them:
 its maps load unchecked, as the Xbox game's did, and tag_validate_skipped
 says so to the bsps' check */
-static unsigned long *tag_validate_claims;
+static uint32_t *tag_validate_claims;
 static boolean tag_validate_skipped;
 
 static boolean claims_ready(
@@ -340,11 +340,11 @@ static boolean claims_ready(
 	refused = TRUE;
 	if (!HALO_CONSOLE_MEMORY_EXTRAS(FALSE, TRUE))
 	{
-		error(_error_silent, "maps load without the tag checks: a 64 MB console has no room for them (%lu KB)",
-			(unsigned long)(CLAIM_WORDS * sizeof(unsigned long)) >> 10);
+		error(_error_silent, "maps load without the tag checks: a 64 MB console has no room for them (%u KB)",
+			(uint32_t)(CLAIM_WORDS * sizeof(uint32_t)) >> 10);
 		return FALSE;
 	}
-	tag_validate_claims = malloc(CLAIM_WORDS * sizeof(unsigned long));
+	tag_validate_claims = malloc(CLAIM_WORDS * sizeof(uint32_t));
 	tag_validate_shared_tags = malloc(SHARED_EXTENT_TAG_ENTRIES * sizeof(*tag_validate_shared_tags));
 	tag_validate_shared_bsp = malloc(SHARED_EXTENT_BSP_ENTRIES * sizeof(*tag_validate_shared_bsp));
 	tag_validate_overlaps = malloc(MAXIMUM_SHARED_OVERLAPS * sizeof(*tag_validate_overlaps));
@@ -360,8 +360,8 @@ static boolean claims_ready(
 	}
 	if (!tag_validate_claims)
 	{
-		error(_error_silent, "maps load without the tag checks: no memory for them (%lu KB)",
-			(unsigned long)(CLAIM_WORDS * sizeof(unsigned long)) >> 10);
+		error(_error_silent, "maps load without the tag checks: no memory for them (%u KB)",
+			(uint32_t)(CLAIM_WORDS * sizeof(uint32_t)) >> 10);
 		return FALSE;
 	}
 	return TRUE;
@@ -371,7 +371,7 @@ static boolean claims_ready(
 
 /* the tags that share an earlier tag's root (tag_validate_tags): a bit for
 each tag in the table (at most UNSIGNED_SHORT_MAX), walked once, as that one */
-static unsigned long tag_validate_shared_roots[0x10000 / CLAIM_BITS];
+static uint32_t tag_validate_shared_roots[0x10000 / CLAIM_BITS];
 
 /* the roots, blocks and data copied apart from bytes another's overlap, in
 the room past the tags (overlap_copied): where the copies are, as offsets
@@ -379,13 +379,13 @@ in the tag cache, and how many bytes and copies. Kept through every check
 of the tags (tag_validate_tags_layout), as the copies are */
 static struct
 {
-	unsigned long first;
-	unsigned long end;
-	unsigned long bytes;
-	long count;
+	uint32_t first;
+	uint32_t end;
+	uint32_t bytes;
+	int32_t count;
 	/* each copy's offset and end, in the order made (and so in the tag
 	cache's: the room only moves up) */
-	unsigned long extents[MAXIMUM_COPIES][2];
+	uint32_t extents[MAXIMUM_COPIES][2];
 } tag_validate_copies;
 
 /* (in the Xbox address space on the 64-bit builds, where the tags'
@@ -399,7 +399,7 @@ static char const tag_validate_empty_name[] = "";
 /* ---------- prototypes */
 
 static void validate_element(struct tag_validation *validation, byte *base,
-	struct tag_schema_definition const *definition, char const *field_name, long element_index);
+	struct tag_schema_definition const *definition, char const *field_name, int32_t element_index);
 static void validate_fields(struct tag_validation *validation, byte *base,
 	struct tag_schema_definition const *definition);
 
@@ -421,7 +421,7 @@ static void *buffer_data_address(
 }
 
 static struct tag_schema_group const *schema_group_get(
-	unsigned long group_tag)
+	uint32_t group_tag)
 {
 	struct tag_schema_group const *const *list;
 
@@ -440,10 +440,10 @@ static struct tag_schema_group const *schema_group_get(
 }
 
 /* the layout's group taken for group_tag (group_aliases), or 0 */
-static unsigned long group_alias_get(
-	unsigned long group_tag)
+static uint32_t group_alias_get(
+	uint32_t group_tag)
 {
-	unsigned long const (*alias)[2] = tag_validate_globals.layout->group_aliases;
+	uint32_t const (*alias)[2] = tag_validate_globals.layout->group_aliases;
 
 	for (; alias && (*alias)[0]; alias++)
 	{
@@ -455,7 +455,7 @@ static unsigned long group_alias_get(
 }
 
 static char *tag_to_text(
-	unsigned long group_tag,
+	uint32_t group_tag,
 	char text[5])
 {
 	short index;
@@ -473,20 +473,20 @@ static char *tag_to_text(
 
 /* the name of tag_index, if it has one in the tags */
 static char const *tag_name(
-	long tag_index)
+	int32_t tag_index)
 {
 	struct tag_validate_header *header = tag_validate_globals.header;
 	short absolute_index = (short)tag_index;
 	char const *name;
-	unsigned long offset;
+	uint32_t offset;
 
 	if (!header || absolute_index < 0 || absolute_index >= header->tag_count)
 		return "?";
 	name = xbox_pointer(instances_get(header)[absolute_index].name);
 	if (name == tag_validate_empty_name)
 		return name;
-	offset = (unsigned long)(POINTER_BITS(name) - POINTER_BITS(header));
-	if (POINTER_BITS(name) < POINTER_BITS(header) || offset >= (unsigned long)tag_validate_globals.tag_data_size ||
+	offset = (uint32_t)(POINTER_BITS(name) - POINTER_BITS(header));
+	if (POINTER_BITS(name) < POINTER_BITS(header) || offset >= (uint32_t)tag_validate_globals.tag_data_size ||
 		!memchr(name, 0, tag_validate_globals.tag_data_size - offset))
 	{
 		return "?";
@@ -513,7 +513,7 @@ static void validation_where(
 	for (depth = 1; depth < validation->depth; depth++)
 	{
 		length = strlen(where);
-		snprintf(where + length, size - length, "%s[%ld].",
+		snprintf(where + length, size - length, "%s[%d].",
 			validation->frames[depth].field_name, validation->frames[depth].element_index);
 	}
 	length = strlen(where);
@@ -542,14 +542,14 @@ static void validation_message(
 /* the end (an offset in the tag cache) of the copy made past the tags that
 the byte at offset is in (overlap_copied), or offset itself if it is in
 none: only what the validator wrote there is a tag's */
-static unsigned long copy_end(
-	unsigned long offset)
+static uint32_t copy_end(
+	uint32_t offset)
 {
-	long low = 0, high = tag_validate_copies.count;
+	int32_t low = 0, high = tag_validate_copies.count;
 
 	while (low < high)
 	{
-		long middle = low + (high - low) / 2;
+		int32_t middle = low + (high - low) / 2;
 
 		if (tag_validate_copies.extents[middle][1] <= offset)
 			low = middle + 1;
@@ -567,9 +567,9 @@ the tags, in one of the copies made past them: overlap_copied) */
 static boolean region_contains(
 	struct tag_validation *validation,
 	void const *address,
-	unsigned long size)
+	uint32_t size)
 {
-	unsigned long offset = (unsigned long)(POINTER_BITS(address) - POINTER_BITS(validation->region));
+	uint32_t offset = (uint32_t)(POINTER_BITS(address) - POINTER_BITS(validation->region));
 
 	if (POINTER_BITS(address) >= POINTER_BITS(validation->region) &&
 		offset <= validation->region_size &&
@@ -586,12 +586,12 @@ static boolean region_contains(
 tag's: FALSE if any of them already were */
 static boolean claim(
 	void const *address,
-	unsigned long size)
+	uint32_t size)
 {
 	byte const *tag_cache = (byte const *)tag_validate_globals.header;
-	unsigned long first = (unsigned long)((byte const *)address - tag_cache);
-	unsigned long end = first + size;
-	unsigned long bit;
+	uint32_t first = (uint32_t)((byte const *)address - tag_cache);
+	uint32_t end = first + size;
+	uint32_t bit;
 
 	if (!size)
 		return TRUE;
@@ -602,7 +602,7 @@ static boolean claim(
 	bit = first;
 	while (bit < end)
 	{
-		unsigned long *word = &tag_validate_claims[bit / CLAIM_BITS];
+		uint32_t *word = &tag_validate_claims[bit / CLAIM_BITS];
 
 		if (bit % CLAIM_BITS == 0 && end - bit >= CLAIM_BITS)
 		{
@@ -613,7 +613,7 @@ static boolean claim(
 		}
 		else
 		{
-			unsigned long mask = 1UL << (bit % CLAIM_BITS);
+			uint32_t mask = 1UL << (bit % CLAIM_BITS);
 
 			if (*word & mask)
 				return FALSE;
@@ -628,11 +628,11 @@ static boolean claim(
 /* unclaims the size bytes at the tag cache's offset first (a bsp's, as
 another loads in its place) */
 static void unclaim(
-	unsigned long first,
-	unsigned long size)
+	uint32_t first,
+	uint32_t size)
 {
-	unsigned long end = first + size;
-	unsigned long bit;
+	uint32_t end = first + size;
+	uint32_t bit;
 
 	if (first > tag_validate_globals.tag_cache_size || size > tag_validate_globals.tag_cache_size - first)
 		return;
@@ -653,7 +653,7 @@ static void unclaim(
 
 static void shared_extents_clear(
 	struct shared_extent *entries,
-	unsigned long count)
+	uint32_t count)
 {
 	if (entries)
 		memset(entries, 0, count * sizeof(*entries));
@@ -665,17 +665,17 @@ static void shared_extents_clear(
 loaded bsp's past them: where it is, or the free place it would go (NULL
 when there is neither, near enough) */
 static struct shared_extent *shared_extent_find(
-	unsigned long offset)
+	uint32_t offset)
 {
-	boolean in_tags = offset < (unsigned long)tag_validate_globals.tag_data_size;
+	boolean in_tags = offset < (uint32_t)tag_validate_globals.tag_data_size;
 	struct shared_extent *entries = in_tags ? tag_validate_shared_tags : tag_validate_shared_bsp;
-	unsigned long mask = (in_tags ? SHARED_EXTENT_TAG_ENTRIES : SHARED_EXTENT_BSP_ENTRIES) - 1;
-	unsigned long index;
+	uint32_t mask = (in_tags ? SHARED_EXTENT_TAG_ENTRIES : SHARED_EXTENT_BSP_ENTRIES) - 1;
+	uint32_t index;
 	short probe;
 
 	if (!entries)
 		return NULL;
-	index = (unsigned long)((offset * 2654435761UL) & mask);
+	index = (uint32_t)((offset * 2654435761UL) & mask);
 	for (probe = 0; probe < MAXIMUM_SHARED_EXTENT_PROBES; probe++)
 	{
 		struct shared_extent *entry = &entries[(index + probe) & mask];
@@ -692,11 +692,11 @@ one that starts there (shared_extent_overlap); FALSE if any of the bytes
 already were claimed */
 static boolean shared_extent_claim(
 	void const *address,
-	unsigned long size,
+	uint32_t size,
 	void const *kind,
 	boolean is_data)
 {
-	unsigned long offset = (unsigned long)(POINTER_BITS(address) - POINTER_BITS(tag_validate_globals.header));
+	uint32_t offset = (uint32_t)(POINTER_BITS(address) - POINTER_BITS(tag_validate_globals.header));
 	struct shared_extent *entry;
 
 	if (!claim(address, size))
@@ -721,9 +721,9 @@ static boolean shared_extent_claim(
 of a structure of definition at base lies in the bytes [first, end) */
 static boolean fields_reset_in(
 	struct tag_schema_definition const *definition,
-	unsigned long base,
-	unsigned long first,
-	unsigned long end,
+	uint32_t base,
+	uint32_t first,
+	uint32_t end,
 	short depth)
 {
 	struct tag_schema_field const *field;
@@ -738,9 +738,9 @@ static boolean fields_reset_in(
 			continue;
 		for (index = 0; index < field->count; index++)
 		{
-			unsigned long at = base + (unsigned long)field->offset + (unsigned long)(index * field->size);
+			uint32_t at = base + (uint32_t)field->offset + (uint32_t)(index * field->size);
 
-			if (at >= end || at + (unsigned long)field->size <= first)
+			if (at >= end || at + (uint32_t)field->size <= first)
 				continue;
 			if (field->type == _tag_schema_reset ||
 				fields_reset_in(field->definition, at, first, end, depth + 1))
@@ -758,14 +758,14 @@ lies in its first size bytes; data has none */
 static boolean extent_reset_in(
 	void const *kind,
 	boolean is_data,
-	unsigned long size)
+	uint32_t size)
 {
 	struct tag_schema_definition const *definition = kind;
-	unsigned long element;
+	uint32_t element;
 
 	if (is_data)
 		return FALSE;
-	for (element = 0; element < size; element += (unsigned long)definition->size)
+	for (element = 0; element < size; element += (uint32_t)definition->size)
 	{
 		if (fields_reset_in(definition, element, 0, size, 0))
 			return TRUE;
@@ -774,12 +774,12 @@ static boolean extent_reset_in(
 	return FALSE;
 }
 
-static unsigned long bytes_hash(
+static uint32_t bytes_hash(
 	byte const *bytes,
-	unsigned long size)
+	uint32_t size)
 {
-	unsigned long hash = 2166136261UL;
-	unsigned long index;
+	uint32_t hash = 2166136261UL;
+	uint32_t index;
 
 	for (index = 0; index < size; index++)
 		hash = ((hash ^ bytes[index]) * 16777619UL) & 0xFFFFFFFFUL;
@@ -800,15 +800,15 @@ what was checked for it. The one that shares is walked as its own */
 static boolean shared_extent_overlap(
 	struct tag_validation *validation,
 	void const *address,
-	unsigned long size,
+	uint32_t size,
 	void const *kind,
 	boolean is_data)
 {
-	unsigned long offset = (unsigned long)(POINTER_BITS(address) - POINTER_BITS(tag_validate_globals.header));
+	uint32_t offset = (uint32_t)(POINTER_BITS(address) - POINTER_BITS(tag_validate_globals.header));
 	struct shared_extent *entry = size ? shared_extent_find(offset) : NULL;
 	struct shared_overlap *overlap;
-	unsigned long shared;
-	unsigned long longest;
+	uint32_t shared;
+	uint32_t longest;
 
 	boolean as_other = entry && (entry->kind != kind || entry->longest_kind != kind);
 
@@ -825,8 +825,8 @@ static boolean shared_extent_overlap(
 	{
 		return FALSE;
 	}
-	shared = MIN(size, (unsigned long)entry->size);
-	longest = MIN(size, (unsigned long)entry->longest_size);
+	shared = MIN(size, (uint32_t)entry->size);
+	longest = MIN(size, (uint32_t)entry->longest_size);
 	if ((entry->kind != kind &&
 			(extent_reset_in(entry->kind, entry->is_data, shared) || extent_reset_in(kind, is_data, shared))) ||
 		(entry->longest_kind != kind &&
@@ -868,7 +868,7 @@ static boolean shared_as_others_unchanged(
 {
 	/* (a bsp's own: the tags' were checked as they were, and the game's
 	runtime values are in none of them) */
-	long index = validation->region == (byte *)tag_validate_globals.header ? 0 : tag_validate_tag_as_other_count;
+	int32_t index = validation->region == (byte *)tag_validate_globals.header ? 0 : tag_validate_tag_as_other_count;
 
 	for (; index < tag_validate_as_other_count && !validation->refused; index++)
 	{
@@ -877,9 +877,9 @@ static boolean shared_as_others_unchanged(
 
 		if (bytes_hash(bytes, overlap->size) != overlap->hash)
 		{
-			tag_validate_refuse(validation, "shares %lu bytes at %08lx with another tag that reads them as another "
-				"structure, and a correction changed them", (unsigned long)overlap->size,
-				(unsigned long)XBOX_ADDRESS(bytes));
+			tag_validate_refuse(validation, "shares %u bytes at %08x with another tag that reads them as another "
+				"structure, and a correction changed them", (uint32_t)overlap->size,
+				(uint32_t)XBOX_ADDRESS(bytes));
 			return FALSE;
 		}
 	}
@@ -946,12 +946,12 @@ bytes are). They are claimed, and counted */
 static boolean overlap_walked(
 	struct tag_validation *validation,
 	void const *address,
-	unsigned long size,
+	uint32_t size,
 	struct tag_schema_definition const *definition)
 {
 	byte const *tag_cache = (byte const *)tag_validate_globals.header;
-	unsigned long first = (unsigned long)((byte const *)address - tag_cache);
-	unsigned long bit;
+	uint32_t first = (uint32_t)((byte const *)address - tag_cache);
+	uint32_t bit;
 	short depth;
 
 	/* (not one the walk may write to, definition_writes, nor one in an
@@ -1012,18 +1012,18 @@ room for it, the map refused */
 static void *overlap_copied(
 	struct tag_validation *validation,
 	void const *address,
-	unsigned long size,
+	uint32_t size,
 	void const *kind,
 	boolean is_data,
 	void const *pointer,
-	unsigned long pointer_size)
+	uint32_t pointer_size)
 {
 	byte const *tag_cache = (byte const *)tag_validate_globals.header;
-	unsigned long pointer_offset = (unsigned long)(POINTER_BITS(pointer) - POINTER_BITS(tag_cache));
-	unsigned long room;
-	unsigned long offset;
+	uint32_t pointer_offset = (uint32_t)(POINTER_BITS(pointer) - POINTER_BITS(tag_cache));
+	uint32_t room;
+	uint32_t offset;
 	byte *copy;
-	long index;
+	int32_t index;
 
 	/* (what is copied depends on the tags alone, never on the room the
 	loader has: the same on every platform) */
@@ -1044,8 +1044,8 @@ static void *overlap_copied(
 	{
 		struct shared_overlap const *overlap = &tag_validate_overlaps[index];
 
-		if (pointer_offset < (unsigned long)overlap->offset + overlap->size &&
-			(unsigned long)overlap->offset < pointer_offset + pointer_size)
+		if (pointer_offset < (uint32_t)overlap->offset + overlap->size &&
+			(uint32_t)overlap->offset < pointer_offset + pointer_size)
 		{
 			return NULL;
 		}
@@ -1056,14 +1056,14 @@ static void *overlap_copied(
 	be other than another platform's) */
 	room = tag_validate_room_proc(size);
 	copy = room ? xbox_pointer(room) : NULL;
-	offset = (unsigned long)(POINTER_BITS(copy) - POINTER_BITS(tag_cache));
+	offset = (uint32_t)(POINTER_BITS(copy) - POINTER_BITS(tag_cache));
 	if (!copy || POINTER_BITS(copy) < POINTER_BITS(tag_cache) || offset < validation->region_size ||
 		offset < tag_validate_copies.end || offset > tag_validate_globals.tag_cache_size ||
 		size > tag_validate_globals.tag_cache_size - offset ||
 		!shared_extent_claim(copy, size, kind, is_data))
 	{
-		tag_validate_refuse(validation, "has %lu bytes at %08lx, which overlap another's, and no room in the tag "
-			"cache to copy them apart", size, (unsigned long)XBOX_ADDRESS(address));
+		tag_validate_refuse(validation, "has %u bytes at %08x, which overlap another's, and no room in the tag "
+			"cache to copy them apart", size, (uint32_t)XBOX_ADDRESS(address));
 		return NULL;
 	}
 	memcpy(copy, address, size);
@@ -1083,8 +1083,8 @@ static void *overlap_copied(
 		length = strlen(message);
 		validation_where(validation, message + length, sizeof(message) - length);
 		length = strlen(message);
-		snprintf(message + length, sizeof(message) - length, " has %lu bytes at %08lx, which overlap another's",
-			size, (unsigned long)XBOX_ADDRESS(address));
+		snprintf(message + length, sizeof(message) - length, " has %u bytes at %08x, which overlap another's",
+			size, (uint32_t)XBOX_ADDRESS(address));
 		tag_validate_report(message);
 	}
 
@@ -1101,11 +1101,11 @@ in another tag's block); the map may then have been refused */
 static boolean overlap_kept(
 	struct tag_validation *validation,
 	void const *address,
-	unsigned long size,
+	uint32_t size,
 	void const *kind,
 	boolean is_data,
 	void const *pointer,
-	unsigned long pointer_size,
+	uint32_t pointer_size,
 	void **copy)
 {
 	*copy = NULL;
@@ -1128,8 +1128,8 @@ static boolean overlap_data_none(
 {
 	if (!TEST_FLAG(tag_validate_globals.layout->flags, _tag_schema_layout_overlaps_walked_bit))
 		return FALSE;
-	tag_validate_correct(validation, "has %ld bytes at %08lx, overlapping another's: none", data->size,
-		(unsigned long)data->address);
+	tag_validate_correct(validation, "has %d bytes at %08x, overlapping another's: none", data->size,
+		(uint32_t)data->address);
 	data->size = 0;
 	data->address = XBOX_NULL;
 
@@ -1141,9 +1141,9 @@ first shared: if the walk corrected them for one, another reads what was
 not checked for it */
 static boolean shared_overlaps_unchanged(
 	struct tag_validation *validation,
-	long first)
+	int32_t first)
 {
-	long index;
+	int32_t index;
 
 	for (index = first; index < tag_validate_overlap_count; index++)
 	{
@@ -1163,8 +1163,8 @@ static boolean shared_overlaps_unchanged(
 			validation->tag_index = overlap->tag_index;
 			validation->depth = 0;
 			validation->field_name = NULL;
-			tag_validate_refuse(validation, "shares %lu bytes at %08lx with another tag, and a correction changed them",
-				(unsigned long)overlap->size, (unsigned long)XBOX_ADDRESS(bytes));
+			tag_validate_refuse(validation, "shares %u bytes at %08x with another tag, and a correction changed them",
+				(uint32_t)overlap->size, (uint32_t)XBOX_ADDRESS(bytes));
 			return FALSE;
 		}
 	}
@@ -1179,8 +1179,8 @@ static boolean string_valid(
 	char const *string)
 {
 	byte const *tags = (byte const *)tag_validate_globals.header;
-	unsigned long offset = (unsigned long)(POINTER_BITS(string) - POINTER_BITS(validation->region));
-	unsigned long tags_offset = (unsigned long)(POINTER_BITS(string) - POINTER_BITS(tags));
+	uint32_t offset = (uint32_t)(POINTER_BITS(string) - POINTER_BITS(validation->region));
+	uint32_t tags_offset = (uint32_t)(POINTER_BITS(string) - POINTER_BITS(tags));
 
 	/* (the name a nameless tag or reference is given) */
 	if (string == tag_validate_empty_name)
@@ -1190,16 +1190,16 @@ static boolean string_valid(
 	if (region_contains(validation, string, 1))
 	{
 		/* (one in the copies past the tags, overlap_copied, ends in them) */
-		unsigned long left = offset < validation->region_size ? validation->region_size - offset :
+		uint32_t left = offset < validation->region_size ? validation->region_size - offset :
 			copy_end(offset) - offset;
 
-		return memchr(string, 0, MIN(left, (unsigned long)MAXIMUM_TAG_NAME_LENGTH)) != NULL;
+		return memchr(string, 0, MIN(left, (uint32_t)MAXIMUM_TAG_NAME_LENGTH)) != NULL;
 	}
 	if (tags && POINTER_BITS(string) >= POINTER_BITS(tags) &&
-		tags_offset < (unsigned long)tag_validate_globals.tag_data_size)
+		tags_offset < (uint32_t)tag_validate_globals.tag_data_size)
 	{
 		return memchr(string, 0, MIN(tag_validate_globals.tag_data_size - tags_offset,
-			(unsigned long)MAXIMUM_TAG_NAME_LENGTH)) != NULL;
+			(uint32_t)MAXIMUM_TAG_NAME_LENGTH)) != NULL;
 	}
 
 	return FALSE;
@@ -1207,7 +1207,7 @@ static boolean string_valid(
 
 /* the tag tag_index names, if it is one of the map's: NULL otherwise */
 static struct tag_validate_instance *instance_get(
-	long tag_index)
+	int32_t tag_index)
 {
 	struct tag_validate_header *header = tag_validate_globals.header;
 	short absolute_index = (short)tag_index;
@@ -1223,13 +1223,13 @@ static struct tag_validate_instance *instance_get(
 /* whether a tag is of one of groups (a list ending with 0; NULL for any) */
 static boolean instance_in_groups(
 	struct tag_validate_instance const *instance,
-	unsigned long const *groups)
+	uint32_t const *groups)
 {
 	if (!groups)
 		return TRUE;
 	for (; *groups; groups++)
 	{
-		unsigned long alias = group_alias_get(*groups);
+		uint32_t alias = group_alias_get(*groups);
 
 		if (instance->group_tag == *groups ||
 			instance->parent_group_tags[0] == *groups ||
@@ -1244,7 +1244,7 @@ static boolean instance_in_groups(
 }
 
 static char const *groups_text(
-	unsigned long const *groups,
+	uint32_t const *groups,
 	char *text,
 	size_t size)
 {
@@ -1263,7 +1263,7 @@ static char const *groups_text(
 	return text;
 }
 
-static long integer_get(
+static int32_t integer_get(
 	byte const *address,
 	short size,
 	boolean is_unsigned)
@@ -1271,18 +1271,18 @@ static long integer_get(
 	switch (size)
 	{
 	case 1:
-		return is_unsigned ? (long)*address : (long)*(signed char const *)address;
+		return is_unsigned ? (int32_t)*address : (int32_t)*(signed char const *)address;
 	case 2:
-		return is_unsigned ? (long)*(unsigned short const *)address : (long)*(short const *)address;
+		return is_unsigned ? (int32_t)*(unsigned short const *)address : (int32_t)*(short const *)address;
 	default:
-		return *(long const *)address;
+		return *(int32_t const *)address;
 	}
 }
 
 static void integer_set(
 	byte *address,
 	short size,
-	long value)
+	int32_t value)
 {
 	switch (size)
 	{
@@ -1293,14 +1293,14 @@ static void integer_set(
 		*(short *)address = (short)value;
 		break;
 	default:
-		*(long *)address = value;
+		*(int32_t *)address = value;
 		break;
 	}
 }
 
 /* NONE in an integer of size bytes, as it reads (an unsigned byte's NONE is
 0xFF) */
-static long integer_none(
+static int32_t integer_none(
 	short size,
 	boolean is_unsigned)
 {
@@ -1331,9 +1331,9 @@ static struct tag_block const *block_index_target(
 
 /* a field's most elements or bytes in the layout being checked: the one
 given (the field's), or the layout's own (tag_schema_layout's field_maximum) */
-static long field_maximum(
+static int32_t field_maximum(
 	struct tag_schema_field const *field,
-	long maximum)
+	int32_t maximum)
 {
 	return tag_validate_globals.layout && tag_validate_globals.layout->field_maximum ?
 		tag_validate_globals.layout->field_maximum(field, maximum) : maximum;
@@ -1347,14 +1347,14 @@ static void validate_block_extent(
 	struct tag_schema_definition const *definition = field->definition;
 	/* (Halo PC's most, in its layout: TAG_SCHEMA_PC_BLOCK; or the layout's
 	own where it has one, field_maximum) */
-	long maximum = field_maximum(field, field->target_offset &&
+	int32_t maximum = field_maximum(field, field->target_offset &&
 		TEST_FLAG(tag_validate_globals.layout->flags, _tag_schema_layout_tool_maxima_kept_bit) ?
 		field->target_offset : field->maximum);
 
 	block->definition = XBOX_NULL;
 	if (block->count < 0)
 	{
-		tag_validate_refuse(validation, "has %ld elements", block->count);
+		tag_validate_refuse(validation, "has %d elements", block->count);
 		return;
 	}
 	/* (a block of the tools' maximum, _tag_schema_tool_maximum_bit, is cut
@@ -1363,24 +1363,24 @@ static void validate_block_extent(
 		!(TEST_FLAG(field->flags, _tag_schema_tool_maximum_bit) &&
 			TEST_FLAG(tag_validate_globals.layout->flags, _tag_schema_layout_tool_maxima_kept_bit)))
 	{
-		tag_validate_correct(validation, "has %ld elements, more than the game's %ld: cut to %ld",
+		tag_validate_correct(validation, "has %d elements, more than the game's %d: cut to %d",
 			block->count, maximum, maximum);
 		block->count = maximum;
 	}
 	if (block->count &&
-		((unsigned long)block->count > validation->region_size / (unsigned long)definition->size ||
-			!region_contains(validation, xbox_pointer(block->address), (unsigned long)block->count * definition->size)))
+		((uint32_t)block->count > validation->region_size / (uint32_t)definition->size ||
+			!region_contains(validation, xbox_pointer(block->address), (uint32_t)block->count * definition->size)))
 	{
-		tag_validate_refuse(validation, "has %ld elements of %ld bytes at %08lx, outside the tags",
-			block->count, definition->size, (unsigned long)block->address);
+		tag_validate_refuse(validation, "has %d elements of %d bytes at %08x, outside the tags",
+			block->count, definition->size, (uint32_t)block->address);
 		return;
 	}
-	if (!shared_extent_claim(xbox_pointer(block->address), (unsigned long)block->count * definition->size,
+	if (!shared_extent_claim(xbox_pointer(block->address), (uint32_t)block->count * definition->size,
 			definition, FALSE))
 	{
 		void *copy;
 
-		if (overlap_kept(validation, xbox_pointer(block->address), (unsigned long)block->count * definition->size,
+		if (overlap_kept(validation, xbox_pointer(block->address), (uint32_t)block->count * definition->size,
 				definition, FALSE, block, sizeof(*block), &copy))
 		{
 			if (copy)
@@ -1396,21 +1396,21 @@ static void validate_block_extent(
 			block->address = XBOX_NULL;
 		return;
 	}
-	if (!overlap_walked(validation, xbox_pointer(block->address), (unsigned long)block->count * definition->size,
+	if (!overlap_walked(validation, xbox_pointer(block->address), (uint32_t)block->count * definition->size,
 			definition))
 	{
 		/* (one the walk would write to: none, in a layout whose tools
 		overlapped blocks, as its engine read whatever was there) */
 		if (TEST_FLAG(tag_validate_globals.layout->flags, _tag_schema_layout_overlaps_walked_bit))
 		{
-			tag_validate_correct(validation, "has %ld elements of %ld bytes at %08lx, which overlap another's: none",
-				block->count, definition->size, (unsigned long)block->address);
+			tag_validate_correct(validation, "has %d elements of %d bytes at %08x, which overlap another's: none",
+				block->count, definition->size, (uint32_t)block->address);
 			block->count = 0;
 			block->address = XBOX_NULL;
 			return;
 		}
-		tag_validate_refuse(validation, "has %ld elements of %ld bytes at %08lx, which overlap another's",
-			block->count, definition->size, (unsigned long)block->address);
+		tag_validate_refuse(validation, "has %d elements of %d bytes at %08x, which overlap another's",
+			block->count, definition->size, (uint32_t)block->address);
 		return;
 	}
 	if (!block->count)
@@ -1424,17 +1424,17 @@ static void validate_data_extent(
 	struct tag_data *data,
 	struct tag_schema_field const *field)
 {
-	long maximum = field_maximum(field, field->maximum);
+	int32_t maximum = field_maximum(field, field->maximum);
 
 	data->definition = XBOX_NULL;
 	if (data->size < 0)
 	{
-		tag_validate_refuse(validation, "has %ld bytes", data->size);
+		tag_validate_refuse(validation, "has %d bytes", data->size);
 		return;
 	}
 	if (maximum > 0 && data->size > maximum)
 	{
-		tag_validate_correct(validation, "has %ld bytes, more than the game's %ld: cut to %ld",
+		tag_validate_correct(validation, "has %d bytes, more than the game's %d: cut to %d",
 			data->size, maximum, maximum);
 		data->size = maximum;
 	}
@@ -1446,7 +1446,7 @@ static void validate_data_extent(
 			return;
 		if (data->file_offset < 0 || data->file_offset > tag_validate_globals.file_length - data->size)
 		{
-			tag_validate_refuse(validation, "has %ld bytes at %08lx, outside the map's %ld",
+			tag_validate_refuse(validation, "has %d bytes at %08x, outside the map's %d",
 				data->size, data->file_offset, tag_validate_globals.file_length);
 		}
 		return;
@@ -1460,8 +1460,8 @@ static void validate_data_extent(
 	if (data->size && !region_contains(validation, xbox_pointer(data->address), data->size) &&
 		TEST_FLAG(tag_validate_globals.layout->flags, _tag_schema_layout_overlaps_walked_bit))
 	{
-		tag_validate_correct(validation, "has %ld bytes at %08lx, outside the tags: none", data->size,
-			(unsigned long)data->address);
+		tag_validate_correct(validation, "has %d bytes at %08x, outside the tags: none", data->size,
+			(uint32_t)data->address);
 		data->size = 0;
 		data->address = XBOX_NULL;
 		return;
@@ -1471,7 +1471,7 @@ static void validate_data_extent(
 	{
 		void *copy;
 
-		if (overlap_kept(validation, xbox_pointer(data->address), (unsigned long)data->size, field, TRUE, data,
+		if (overlap_kept(validation, xbox_pointer(data->address), (uint32_t)data->size, field, TRUE, data,
 				sizeof(*data), &copy))
 		{
 			if (copy)
@@ -1480,15 +1480,15 @@ static void validate_data_extent(
 		}
 		if (!validation->refused && !overlap_data_none(validation, data))
 		{
-			tag_validate_refuse(validation, "has %ld bytes at %08lx, outside the tags or overlapping another's",
-				data->size, (unsigned long)data->address);
+			tag_validate_refuse(validation, "has %d bytes at %08x, outside the tags or overlapping another's",
+				data->size, (uint32_t)data->address);
 		}
 		return;
 	}
 	if (data->size && !region_contains(validation, xbox_pointer(data->address), data->size))
 	{
-		tag_validate_refuse(validation, "has %ld bytes at %08lx, outside the tags or overlapping another's",
-			data->size, (unsigned long)data->address);
+		tag_validate_refuse(validation, "has %d bytes at %08x, outside the tags or overlapping another's",
+			data->size, (uint32_t)data->address);
 		return;
 	}
 	if (!data->size)
@@ -1499,9 +1499,9 @@ static void validate_data_extent(
 
 static void validate_tag_index(
 	struct tag_validation *validation,
-	long *tag_index,
-	unsigned long *group_tag,
-	unsigned long const *groups)
+	int32_t *tag_index,
+	uint32_t *group_tag,
+	uint32_t const *groups)
 {
 	struct tag_validate_instance *instance;
 	char text[96];
@@ -1511,7 +1511,7 @@ static void validate_tag_index(
 	instance = instance_get(*tag_index);
 	if (!instance || !instance_in_groups(instance, groups))
 	{
-		tag_validate_correct(validation, "names %08lx, not a tag of %s: none",
+		tag_validate_correct(validation, "names %08x, not a tag of %s: none",
 			*tag_index, groups_text(groups, text, sizeof(text)));
 		*tag_index = NONE;
 		return;
@@ -1556,31 +1556,31 @@ static void validate_value(
 		break;
 	}
 	case _tag_schema_tag_index:
-		validate_tag_index(validation, (long *)address, NULL, field->definition);
+		validate_tag_index(validation, (int32_t *)address, NULL, field->definition);
 		break;
 	case _tag_schema_block_index:
 	{
 		struct tag_block const *target = block_index_target(validation, field);
-		long value = integer_get(address, field->size, is_unsigned);
-		long none = integer_none(field->size, is_unsigned);
-		long count = target ? target->count : 0;
+		int32_t value = integer_get(address, field->size, is_unsigned);
+		int32_t none = integer_none(field->size, is_unsigned);
+		int32_t count = target ? target->count : 0;
 
 		/* (an empty block's index is none, as below, whether or not it
 		may be otherwise) */
 		if ((value >= 0 && value < count && value != none) || ((none_allowed || !count) && value == none))
 			break;
-		tag_validate_correct(validation, "is %ld, past its block's %ld: %s",
+		tag_validate_correct(validation, "is %d, past its block's %d: %s",
 			value, count, none_allowed || !count ? "none" : "0");
 		integer_set(address, field->size, none_allowed || !count ? NONE : 0);
 		break;
 	}
 	case _tag_schema_enum:
 	{
-		long value = integer_get(address, field->size, is_unsigned);
-		long none = integer_none(field->size, is_unsigned);
+		int32_t value = integer_get(address, field->size, is_unsigned);
+		int32_t none = integer_none(field->size, is_unsigned);
 		/* (Halo PC's count, in its layout; or the layout's own where it has
 		one, field_maximum: OpenSauce's four grenade types) */
-		long maximum = field_maximum(field, field->target_offset &&
+		int32_t maximum = field_maximum(field, field->target_offset &&
 			TEST_FLAG(tag_validate_globals.layout->flags, _tag_schema_layout_pc_shader_types_bit) ?
 			field->target_offset : field->maximum);
 
@@ -1592,17 +1592,17 @@ static void validate_value(
 		if (field->size == 2 && TEST_FLAG(tag_validate_globals.layout->flags, _tag_schema_layout_pc_header_bit))
 		{
 			unsigned short bytes = (unsigned short)value;
-			long swapped = (long)(unsigned short)((bytes >> 8) | (bytes << 8));
+			int32_t swapped = (int32_t)(unsigned short)((bytes >> 8) | (bytes << 8));
 
 			if (swapped < maximum && swapped != none)
 			{
-				tag_validate_correct(validation, "is %ld, past its %ld values: %ld, its bytes the other way round",
+				tag_validate_correct(validation, "is %d, past its %d values: %d, its bytes the other way round",
 					value, maximum, swapped);
 				integer_set(address, field->size, swapped);
 				break;
 			}
 		}
-		tag_validate_correct(validation, "is %ld, past its %ld values: %s",
+		tag_validate_correct(validation, "is %d, past its %d values: %s",
 			value, maximum, none_allowed ? "none" : "0");
 		integer_set(address, field->size, none_allowed ? NONE : 0);
 		break;
@@ -1659,7 +1659,7 @@ static void validate_fields(
 				else
 				{
 					struct tag_block *block = (struct tag_block *)address;
-					long element_index;
+					int32_t element_index;
 
 					/* (the elements, through every pass) */
 					for (element_index = 0;
@@ -1716,7 +1716,7 @@ static void validate_element(
 	byte *base,
 	struct tag_schema_definition const *definition,
 	char const *field_name,
-	long element_index)
+	int32_t element_index)
 {
 	struct tag_validation_frame *frame;
 	short pass = validation->pass;
@@ -1757,7 +1757,7 @@ static void validate_element(
 first walk starts each tag there */
 static void validate_tag(
 	struct tag_validation *validation,
-	long tag_index,
+	int32_t tag_index,
 	void *root,
 	struct tag_schema_definition const *definition,
 	short pass)
@@ -1788,17 +1788,17 @@ static boolean definition_fits(
 	{
 		/* (a structure's bytes are its definition's: the last of an array
 		ends there) */
-		long end = field->type == _tag_schema_struct && field->count >= 1 ?
-			field->offset + (long)field->size * (field->count - 1) +
+		int32_t end = field->type == _tag_schema_struct && field->count >= 1 ?
+			field->offset + (int32_t)field->size * (field->count - 1) +
 				((struct tag_schema_definition const *)field->definition)->size :
-			field->offset + (long)field->size * field->count;
+			field->offset + (int32_t)field->size * field->count;
 
 		if (field->type != _tag_schema_check &&
 			(field->offset < 0 || field->count < 1 || end > definition->size))
 		{
 			char message[MAXIMUM_MESSAGE_LENGTH];
 
-			snprintf(message, sizeof(message), "the tag schema '%s' has its field '%s' at %ld..%ld, past its %ld bytes",
+			snprintf(message, sizeof(message), "the tag schema '%s' has its field '%s' at %d..%d, past its %d bytes",
 				definition->name, field->name, field->offset, end, definition->size);
 			tag_validate_report(message);
 			return FALSE;
@@ -1813,7 +1813,7 @@ static boolean definition_fits(
 		{
 			char message[MAXIMUM_MESSAGE_LENGTH];
 
-			snprintf(message, sizeof(message), "the tag schema '%s' has its structure '%s' of %ld bytes in %d",
+			snprintf(message, sizeof(message), "the tag schema '%s' has its structure '%s' of %d bytes in %d",
 				definition->name, field->name, ((struct tag_schema_definition const *)field->definition)->size,
 				field->size);
 			tag_validate_report(message);
@@ -1889,7 +1889,7 @@ static void validate_instance(
 static void validation_new(
 	struct tag_validation *validation,
 	void *region,
-	unsigned long region_size)
+	uint32_t region_size)
 {
 	memset(validation, 0, sizeof(*validation));
 	validation->region = region;
@@ -1904,19 +1904,19 @@ data in the region */
 static boolean validate_buffers(
 	struct tag_validation *validation,
 	byte *vertex_buffers,
-	long vertex_buffer_count,
+	int32_t vertex_buffer_count,
 	byte *index_buffers,
-	long index_buffer_count)
+	int32_t index_buffer_count)
 {
-	long index;
+	int32_t index;
 
 	validation->vertex_buffers = vertex_buffers;
 	validation->vertex_buffer_count = vertex_buffer_count;
 	validation->index_buffers = index_buffers;
 	validation->index_buffer_count = index_buffer_count;
 	if (vertex_buffer_count < 0 || index_buffer_count < 0 ||
-		(unsigned long)vertex_buffer_count > validation->region_size / BUFFER_SIZE ||
-		(unsigned long)index_buffer_count > validation->region_size / BUFFER_SIZE ||
+		(uint32_t)vertex_buffer_count > validation->region_size / BUFFER_SIZE ||
+		(uint32_t)index_buffer_count > validation->region_size / BUFFER_SIZE ||
 		(vertex_buffer_count && !region_contains(validation, vertex_buffers, vertex_buffer_count * BUFFER_SIZE)) ||
 		(index_buffer_count && !region_contains(validation, index_buffers, index_buffer_count * BUFFER_SIZE)) ||
 		!claim(vertex_buffers, vertex_buffer_count * BUFFER_SIZE) ||
@@ -1935,8 +1935,8 @@ static boolean validate_buffers(
 
 		if (!region_contains(validation, data, 1))
 		{
-			tag_validate_refuse(validation, "has a vertex or index buffer's data at %08lx, outside the tags",
-				(unsigned long)XBOX_ADDRESS(data));
+			tag_validate_refuse(validation, "has a vertex or index buffer's data at %08x, outside the tags",
+				(uint32_t)XBOX_ADDRESS(data));
 			return FALSE;
 		}
 	}
@@ -1948,8 +1948,8 @@ static boolean validate_buffers(
 
 boolean tag_validate_tags(
 	void *tag_header,
-	long tag_data_size,
-	long file_length,
+	int32_t tag_data_size,
+	int32_t file_length,
 	char const *map_name)
 {
 	return tag_validate_tags_layout(stubbs_mode_active() ? &tag_schema_stubbs_layout : &tag_schema_xbox_layout,
@@ -1959,8 +1959,8 @@ boolean tag_validate_tags(
 static boolean validate_tags_once(
 	struct tag_schema_layout const *layout,
 	void *tag_header,
-	long tag_data_size,
-	long file_length,
+	int32_t tag_data_size,
+	int32_t file_length,
 	char const *map_name);
 
 /* (in a layout whose overlapping blocks are walked as their own, a
@@ -1969,11 +1969,11 @@ checked again until nothing more is corrected, a few times at most) */
 boolean tag_validate_tags_layout(
 	struct tag_schema_layout const *layout,
 	void *tag_header,
-	long tag_data_size,
-	long file_length,
+	int32_t tag_data_size,
+	int32_t file_length,
 	char const *map_name)
 {
-	long corrections = 0;
+	int32_t corrections = 0;
 	short pass;
 	boolean valid = TRUE;
 
@@ -1995,7 +1995,7 @@ boolean tag_validate_tags_layout(
 	{
 		struct tag_validation validation;
 
-		validation_new(&validation, tag_header, (unsigned long)tag_data_size);
+		validation_new(&validation, tag_header, (uint32_t)tag_data_size);
 		tag_validate_refuse(&validation, "has overlapping blocks whose corrections still change others after %d checks",
 			(int)MAXIMUM_OVERLAP_PASSES);
 		valid = FALSE;
@@ -2005,8 +2005,8 @@ boolean tag_validate_tags_layout(
 	{
 		char message[MAXIMUM_MESSAGE_LENGTH];
 
-		snprintf(message, sizeof(message), "the map '%s' has %ld roots, blocks and data overlapping others' given "
-			"their own copies (%lu bytes)", map_name, tag_validate_copies.count, tag_validate_copies.bytes);
+		snprintf(message, sizeof(message), "the map '%s' has %d roots, blocks and data overlapping others' given "
+			"their own copies (%u bytes)", map_name, tag_validate_copies.count, tag_validate_copies.bytes);
 		tag_validate_report(message);
 	}
 
@@ -2024,13 +2024,13 @@ struct tag_validate_kept_state
 	struct shared_extent shared_tags[SHARED_EXTENT_TAG_ENTRIES];
 	struct shared_extent shared_bsp[SHARED_EXTENT_BSP_ENTRIES];
 	struct shared_overlap overlaps[MAXIMUM_SHARED_OVERLAPS];
-	long overlap_count;
-	long tag_overlap_count;
-	long as_others[MAXIMUM_SHARED_AS_OTHERS];
-	long as_other_count;
-	long tag_as_other_count;
-	unsigned long claims[CLAIM_WORDS];
-	unsigned long shared_roots[0x10000 / CLAIM_BITS];
+	int32_t overlap_count;
+	int32_t tag_overlap_count;
+	int32_t as_others[MAXIMUM_SHARED_AS_OTHERS];
+	int32_t as_other_count;
+	int32_t tag_as_other_count;
+	uint32_t claims[CLAIM_WORDS];
+	uint32_t shared_roots[0x10000 / CLAIM_BITS];
 	__typeof__(tag_validate_copies) copies;
 };
 
@@ -2054,8 +2054,8 @@ boolean tag_validate_other_tags_room(
 
 boolean tag_validate_other_tags(
 	void *tag_header,
-	long tag_data_size,
-	long file_length,
+	int32_t tag_data_size,
+	int32_t file_length,
 	char const *map_name)
 {
 	struct tag_validate_kept_state *kept = tag_validate_kept;
@@ -2063,8 +2063,8 @@ boolean tag_validate_other_tags(
 
 	if (!kept)
 	{
-		error(_error_silent, "the map '%s''s tags cannot be checked: no room for the loaded map's check (%lu KB)",
-			map_name, (unsigned long)(sizeof(*kept) >> 10));
+		error(_error_silent, "the map '%s''s tags cannot be checked: no room for the loaded map's check (%u KB)",
+			map_name, (uint32_t)(sizeof(*kept) >> 10));
 		return FALSE;
 	}
 	kept->globals = tag_validate_globals;
@@ -2100,19 +2100,19 @@ boolean tag_validate_other_tags(
 static boolean validate_tags_once(
 	struct tag_schema_layout const *layout,
 	void *tag_header,
-	long tag_data_size,
-	long file_length,
+	int32_t tag_data_size,
+	int32_t file_length,
 	char const *map_name)
 {
 	struct tag_validate_header *header = tag_header;
 	struct tag_validation validation;
 	boolean pc_header = TEST_FLAG(layout->flags, _tag_schema_layout_pc_header_bit);
-	long absolute_index;
+	int32_t absolute_index;
 
 	memset(&tag_validate_globals, 0, sizeof(tag_validate_globals));
 	tag_validate_globals.layout = layout;
 	/* (no more than the claims hold) */
-	tag_validate_globals.tag_cache_size = MIN(layout->tag_cache_size, (unsigned long)CLAIM_CACHE_SIZE);
+	tag_validate_globals.tag_cache_size = MIN(layout->tag_cache_size, (uint32_t)CLAIM_CACHE_SIZE);
 #ifdef HALO_XBOX_CONSOLE
 	tag_validate_skipped = !claims_ready();
 	if (tag_validate_skipped)
@@ -2133,7 +2133,7 @@ static boolean validate_tags_once(
 	tag_validate_tag_overlap_count = 0;
 	tag_validate_as_other_count = 0;
 	tag_validate_tag_as_other_count = 0;
-	validation_new(&validation, tag_header, (unsigned long)tag_data_size);
+	validation_new(&validation, tag_header, (uint32_t)tag_data_size);
 #ifdef HALO_64BIT
 	if (!tag_validate_empty_name)
 		tag_validate_empty_name = malloc(1);
@@ -2150,8 +2150,8 @@ static boolean validate_tags_once(
 		tag_validate_refuse(&validation, "cannot be checked: a tag schema is wrong");
 		return FALSE;
 	}
-	if (tag_data_size < (pc_header ? PC_TAG_HEADER_SIZE : (long)sizeof(*header)) ||
-		(unsigned long)tag_data_size > tag_validate_globals.tag_cache_size ||
+	if (tag_data_size < (pc_header ? PC_TAG_HEADER_SIZE : (int32_t)sizeof(*header)) ||
+		(uint32_t)tag_data_size > tag_validate_globals.tag_cache_size ||
 		(pc_header ? pc_header_signature(header) : header->signature) != TAG_HEADER_SIGNATURE ||
 		header->tag_count <= 0 || header->tag_count > UNSIGNED_SHORT_MAX ||
 		!region_contains(&validation, instances_get(header), header->tag_count * sizeof(struct tag_validate_instance)))
@@ -2178,12 +2178,12 @@ static boolean validate_tags_once(
 	{
 		struct tag_validate_instance *instance = &instances_get(header)[absolute_index];
 		struct tag_schema_group const *group = schema_group_get(instance->group_tag);
-		unsigned long parent_group_tags[2];
+		uint32_t parent_group_tags[2];
 
 		validation.tag_index = instance->tag_index;
 		if ((short)instance->tag_index != absolute_index)
 		{
-			tag_validate_refuse(&validation, "has tag %08lx in the table's place %ld", instance->tag_index,
+			tag_validate_refuse(&validation, "has tag %08x in the table's place %d", instance->tag_index,
 				absolute_index);
 			break;
 		}
@@ -2227,13 +2227,13 @@ static boolean validate_tags_once(
 			if (region_contains(&validation, root, group->definition->size))
 			{
 				struct shared_extent const *entry = shared_extent_find(
-					(unsigned long)(POINTER_BITS(root) - POINTER_BITS(header)));
+					(uint32_t)(POINTER_BITS(root) - POINTER_BITS(header)));
 
 				/* (a tag whose root is exactly an earlier one's, of its
 				group: the same tag twice in the table, walked once) */
 				if (entry && entry->kind == group->definition &&
-					entry->offset == (unsigned long)(POINTER_BITS(root) - POINTER_BITS(header)) &&
-					entry->size == (unsigned long)group->definition->size)
+					entry->offset == (uint32_t)(POINTER_BITS(root) - POINTER_BITS(header)) &&
+					entry->size == (uint32_t)group->definition->size)
 				{
 					tag_validate_shared_roots[absolute_index / CLAIM_BITS] |= 1UL << (absolute_index % CLAIM_BITS);
 					continue;
@@ -2243,7 +2243,7 @@ static boolean validate_tags_once(
 				{
 					void *copy;
 
-					if (overlap_kept(&validation, root, (unsigned long)group->definition->size, group->definition,
+					if (overlap_kept(&validation, root, (uint32_t)group->definition->size, group->definition,
 							FALSE, &instance->base_address, sizeof(instance->base_address), &copy))
 					{
 						if (copy)
@@ -2256,8 +2256,8 @@ static boolean validate_tags_once(
 				if (overlap_walked(&validation, root, group->definition->size, group->definition))
 					continue;
 			}
-			tag_validate_refuse(&validation, "has its data at %08lx, outside the tags or overlapping another's",
-				(unsigned long)instance->base_address);
+			tag_validate_refuse(&validation, "has its data at %08x, outside the tags or overlapping another's",
+				(uint32_t)instance->base_address);
 			break;
 		}
 	}
@@ -2291,7 +2291,7 @@ static boolean validate_tags_once(
 		validation.depth = 0;
 		validation.field_name = NULL;
 		if (!string_valid(&validation, name) ||
-			tag_validate_any_claimed(name, (unsigned long)strlen(name) + 1))
+			tag_validate_any_claimed(name, (uint32_t)strlen(name) + 1))
 		{
 			instance->name = XBOX_ADDRESS(tag_validate_empty_name);
 			tag_validate_correct(&validation, "has its name in a tag's data: none");
@@ -2303,7 +2303,7 @@ static boolean validate_tags_once(
 	{
 		char message[MAXIMUM_MESSAGE_LENGTH];
 
-		snprintf(message, sizeof(message), "the map '%s' has %ld roots, blocks and data overlapping others', as %s's "
+		snprintf(message, sizeof(message), "the map '%s' has %d roots, blocks and data overlapping others', as %s's "
 			"tools left them: each checked as its own", tag_validate_globals.map_name, tag_validate_globals.overlaps,
 			layout->name);
 		tag_validate_report(message);
@@ -2313,29 +2313,29 @@ static boolean validate_tags_once(
 }
 
 boolean tag_validate_structure_bsp(
-	long tag_index,
+	int32_t tag_index,
 	void *base,
-	long size)
+	int32_t size)
 {
 	struct tag_validate_header *header = tag_validate_globals.header;
 	struct tag_validate_structure_bsp_header *bsp_header = base;
 	struct tag_validate_instance *instance = instance_get(tag_index);
 	struct tag_schema_group const *group = schema_group_get(STRUCTURE_BSP_GROUP_TAG);
 	struct tag_validation validation;
-	unsigned long tag_cache_offset = (unsigned long)(POINTER_BITS(base) - POINTER_BITS(header));
+	uint32_t tag_cache_offset = (uint32_t)(POINTER_BITS(base) - POINTER_BITS(header));
 
 #ifdef HALO_XBOX_CONSOLE
 	/* (the map's tags were not checked either: tag_validate_tags) */
 	if (tag_validate_skipped)
 		return TRUE;
 #endif
-	validation_new(&validation, base, (unsigned long)size);
+	validation_new(&validation, base, (uint32_t)size);
 	validation.tag_index = tag_index;
 	if (!header || !instance || instance->group_tag != STRUCTURE_BSP_GROUP_TAG ||
-		size < (long)sizeof(*bsp_header) ||
-		tag_cache_offset < (unsigned long)tag_validate_globals.tag_data_size ||
+		size < (int32_t)sizeof(*bsp_header) ||
+		tag_cache_offset < (uint32_t)tag_validate_globals.tag_data_size ||
 		tag_cache_offset > tag_validate_globals.tag_cache_size ||
-		(unsigned long)size > tag_validate_globals.tag_cache_size - tag_cache_offset)
+		(uint32_t)size > tag_validate_globals.tag_cache_size - tag_cache_offset)
 	{
 		tag_validate_refuse(&validation, "has a structure bsp outside the tag cache");
 		return FALSE;
@@ -2361,8 +2361,8 @@ boolean tag_validate_structure_bsp(
 		if (!region_contains(&validation, xbox_pointer(bsp_header->base_address), group->definition->size) ||
 			!claim(xbox_pointer(bsp_header->base_address), group->definition->size))
 		{
-			tag_validate_refuse(&validation, "has its structure bsp at %08lx, outside it",
-				(unsigned long)bsp_header->base_address);
+			tag_validate_refuse(&validation, "has its structure bsp at %08x, outside it",
+				(uint32_t)bsp_header->base_address);
 			return FALSE;
 		}
 		validate_tag(&validation, tag_index, xbox_pointer(bsp_header->base_address), group->definition, _pass_values);
@@ -2378,7 +2378,7 @@ boolean tag_validate_structure_bsp(
 	return !validation.refused;
 }
 
-long tag_validate_corrections(
+int32_t tag_validate_corrections(
 	void)
 {
 	return tag_validate_globals.corrections;
@@ -2389,7 +2389,7 @@ found to be a tag's root, block or data) */
 boolean tag_validate_claimed(
 	void const *address)
 {
-	unsigned long offset = (unsigned long)(POINTER_BITS(address) - POINTER_BITS(tag_validate_globals.header));
+	uint32_t offset = (uint32_t)(POINTER_BITS(address) - POINTER_BITS(tag_validate_globals.header));
 
 	if (!tag_validate_globals.header || POINTER_BITS(address) < POINTER_BITS(tag_validate_globals.header) ||
 		offset >= tag_validate_globals.tag_cache_size)
@@ -2405,12 +2405,12 @@ block or data (for checks: a buffer's data the game draws from must not be
 bytes it writes to as it runs) */
 boolean tag_validate_any_claimed(
 	void const *address,
-	unsigned long size)
+	uint32_t size)
 {
 	if (mcc_validation_callbacks)
 		return mcc_validation_callbacks->any_claimed(address, size);
-	unsigned long offset = (unsigned long)(POINTER_BITS(address) - POINTER_BITS(tag_validate_globals.header));
-	unsigned long bit;
+	uint32_t offset = (uint32_t)(POINTER_BITS(address) - POINTER_BITS(tag_validate_globals.header));
+	uint32_t bit;
 
 	if (!tag_validate_globals.header || POINTER_BITS(address) < POINTER_BITS(tag_validate_globals.header) ||
 		offset > tag_validate_globals.tag_cache_size || size > tag_validate_globals.tag_cache_size - offset)
@@ -2419,7 +2419,7 @@ boolean tag_validate_any_claimed(
 	}
 	for (bit = offset; bit < offset + size; )
 	{
-		unsigned long word = tag_validate_claims[bit / CLAIM_BITS];
+		uint32_t word = tag_validate_claims[bit / CLAIM_BITS];
 
 		if (bit % CLAIM_BITS == 0 && offset + size - bit >= CLAIM_BITS)
 		{
@@ -2509,7 +2509,7 @@ void tag_validate_correct(
 	return;
 }
 
-unsigned long tag_validate_layout_flags(
+uint32_t tag_validate_layout_flags(
 	struct tag_validation *validation)
 {
 	/* (an MCC map's tags are checked as the Xbox's layout, by its own
@@ -2520,7 +2520,7 @@ unsigned long tag_validate_layout_flags(
 	return tag_validate_globals.layout->flags;
 }
 
-long tag_validate_file_length(
+int32_t tag_validate_file_length(
 	struct tag_validation *validation)
 {
 	(void)validation;
@@ -2531,7 +2531,7 @@ long tag_validate_file_length(
 boolean tag_validate_contains(
 	struct tag_validation *validation,
 	void const *address,
-	unsigned long size)
+	uint32_t size)
 {
 	if (mcc_validation_callbacks && mcc_validation_callbacks->owns(validation))
 		return mcc_validation_callbacks->contains(validation, address, size);
@@ -2540,13 +2540,13 @@ boolean tag_validate_contains(
 
 void *tag_validate_tag_get(
 	struct tag_validation *validation,
-	long tag_index,
-	unsigned long group_tag)
+	int32_t tag_index,
+	uint32_t group_tag)
 {
 	if (mcc_validation_callbacks && mcc_validation_callbacks->owns(validation))
 		return mcc_validation_callbacks->tag_get(validation, tag_index, group_tag);
 	struct tag_validate_instance *instance = instance_get(tag_index);
-	unsigned long groups[2];
+	uint32_t groups[2];
 
 	(void)validation;
 	groups[0] = group_tag;
@@ -2559,13 +2559,13 @@ void *tag_validate_tag_get(
 
 static void *buffer_data(
 	byte *buffers,
-	long count,
+	int32_t count,
 	void const *buffer)
 {
-	unsigned long offset = (unsigned long)(POINTER_BITS(buffer) - POINTER_BITS(buffers));
+	uint32_t offset = (uint32_t)(POINTER_BITS(buffer) - POINTER_BITS(buffers));
 
 	if (POINTER_BITS(buffer) < POINTER_BITS(buffers) || offset % BUFFER_SIZE ||
-		offset / BUFFER_SIZE >= (unsigned long)count)
+		offset / BUFFER_SIZE >= (uint32_t)count)
 	{
 		return NULL;
 	}

@@ -77,7 +77,7 @@ enum move_position_order
 /* ---------- prototypes */
 
 static short action_alert_next_position(
-	long actor_index,
+	int32_t actor_index,
 	short move_position_order,
 	short current_position_index,
 	boolean *direction_increasing);
@@ -87,8 +87,8 @@ static short action_alert_next_position(
 /* ---------- public code */
 
 boolean action_alert_setup(
-	long actor_index,
-	long move_position_order,
+	int32_t actor_index,
+	int32_t move_position_order,
 	short initial_move_position_index,
 	struct alert_state_data *state_data)
 {
@@ -109,13 +109,13 @@ boolean action_alert_setup(
 }
 
 void action_alert_begin(
-	long actor_index)
+	int32_t actor_index)
 {
 	return;
 }
 
 void action_alert_flush_position_indices(
-	long actor_index)
+	int32_t actor_index)
 {
 	struct alert_state_data *state_data =
 		&actor_get(actor_index)->state.action_data.alert;
@@ -127,7 +127,7 @@ void action_alert_flush_position_indices(
 }
 
 void action_alert_flush_structure_indices(
-	long actor_index)
+	int32_t actor_index)
 {
 	struct alert_state_data *state_data =
 		&actor_get(actor_index)->state.action_data.alert;
@@ -139,7 +139,7 @@ void action_alert_flush_structure_indices(
 }
 
 void action_alert_control(
-	long actor_index)
+	int32_t actor_index)
 {
 	struct actor_datum *actor = actor_get(actor_index);
 	struct actor_definition *definition =
@@ -157,7 +157,7 @@ void action_alert_control(
 }
 
 void action_alert_update(
-	long actor_index)
+	int32_t actor_index)
 {
 	struct actor_datum *actor = actor_get(actor_index);
 	struct alert_state_data *state_data = &actor->state.action_data.alert;
@@ -186,7 +186,7 @@ void action_alert_update(
 							&global_scenario_get()->ai_animation_references,
 							animation_reference_index,
 							struct ai_animation_reference_definition);
-					long animation_graph_index = animation_reference->animation_graph.index;
+					int32_t animation_graph_index = animation_reference->animation_graph.index;
 
 					if (animation_graph_index == NONE)
 					{
@@ -215,7 +215,7 @@ void action_alert_update(
 /* ---------- private code */
 
 static short action_alert_next_position(
-	long actor_index,
+	int32_t actor_index,
 	short move_position_order,
 	short current_position_index,
 	boolean *direction_increasing)
@@ -248,7 +248,7 @@ static short action_alert_next_position(
 		else
 		{
 			struct tag_block *move_positions;
-			unsigned long unavailable_positions[BIT_VECTOR_SIZE_IN_LONGS(32)];
+			uint32_t unavailable_positions[BIT_VECTOR_SIZE_IN_LONGS(32)];
 			boolean any_position_available = FALSE;
 			short position_index;
 			short move_position_count;
@@ -261,14 +261,14 @@ static short action_alert_next_position(
 			move_positions = &squad->move_positions;
 			/* port: no more positions than unavailable_positions holds (a
 			map's count): the squad moves among its first ones */
-			move_position_count = (short)PIN(move_positions->count, 0, (long)SIZEOF_BITS(unavailable_positions));
+			move_position_count = (short)PIN(move_positions->count, 0, (int32_t)SIZEOF_BITS(unavailable_positions));
 			if (move_position_count < move_positions->count)
 			{
 				static boolean reported = FALSE;
 
 				if (!reported)
 				{
-					error(_error_silent, "squad %s has %ld move positions (only %d are used)",
+					error(_error_silent, "squad %s has %d move positions (only %d are used)",
 						squad->name,
 						move_positions->count,
 						move_position_count);
@@ -406,7 +406,7 @@ static short action_alert_next_position(
 /* ---------- public code */
 
 boolean action_alert_perform(
-	long actor_index)
+	int32_t actor_index)
 {
 	struct actor_datum *actor = actor_get(actor_index);
 	struct alert_state_data *state_data = &actor->state.action_data.alert;

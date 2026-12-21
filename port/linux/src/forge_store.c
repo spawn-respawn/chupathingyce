@@ -152,7 +152,7 @@ static void forge_store_entry_fill(
 	char const *map_name,
 	char const *file_name,
 	struct forge_file_layout const *layout,
-	unsigned long size)
+	uint32_t size)
 {
 	memset(entry, 0, sizeof(*entry));
 	snprintf(entry->map_name, sizeof(entry->map_name), "%s", map_name);
@@ -221,10 +221,10 @@ static int forge_store_list_map(
 			!forge_store_prev_good(map_name, name, bytes, layout))
 		{
 			platform_log("forge store: %s/%s refused: %s", map_name, name, why);
-			forge_store_entry_fill(&entries[count++], map_name, name, NULL, (unsigned long)size);
+			forge_store_entry_fill(&entries[count++], map_name, name, NULL, (uint32_t)size);
 			continue;
 		}
-		forge_store_entry_fill(&entries[count++], map_name, name, layout, (unsigned long)size);
+		forge_store_entry_fill(&entries[count++], map_name, name, layout, (uint32_t)size);
 	}
 	posix_directory_close(directory);
 	return count;
@@ -463,7 +463,7 @@ int forge_store_save(
 		if (posix_disk_space(folder, &free_low, &free_high, &total_low, &total_high) == 0 && !free_high &&
 			free_low < (posix_ulong)(size + FORGE_STORE_SPACE_MARGIN))
 		{
-			platform_log("forge store: %s not written: %lu bytes free", name, (unsigned long)free_low);
+			platform_log("forge store: %s not written: %u bytes free", name, (uint32_t)free_low);
 			free(bytes);
 			free(check);
 			forge_store_why(why, why_size, "The disk is full. Nothing was saved.");

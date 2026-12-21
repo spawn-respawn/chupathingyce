@@ -30,7 +30,7 @@ static void read_past(int signal_number)
 int main(int argc, char **argv)
 {
 	char const *case_name = argc > 1 ? argv[1] : "";
-	long page = sysconf(_SC_PAGESIZE);
+	int32_t page = sysconf(_SC_PAGESIZE);
 	unsigned char *pages = mmap(NULL, 2 * page, PROT_READ | PROT_WRITE, MAP_PRIVATE | MAP_ANONYMOUS, -1, 0);
 	wchar_t *destination = (wchar_t *)(pages + page) - 16;
 	int index;

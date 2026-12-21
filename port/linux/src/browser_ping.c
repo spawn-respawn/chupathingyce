@@ -71,7 +71,7 @@ int browser_ping_parse_anchors(char *text, struct browser_ping_anchor *anchors, 
 		char *cursor = line;
 		char *kind, *host, *port, *regions;
 		struct browser_ping_anchor *anchor = &anchors[count];
-		long number;
+		int32_t number;
 		char *end;
 
 		if (next)
@@ -107,10 +107,10 @@ int browser_ping_parse_anchors(char *text, struct browser_ping_anchor *anchors, 
 	return count;
 }
 
-long browser_ping_estimate(const struct browser_ping_anchor *anchors, int count, const char *region)
+int32_t browser_ping_estimate(const struct browser_ping_anchor *anchors, int count, const char *region)
 {
 	char continent[3];
-	long best[2] = { -1, -1 };
+	int32_t best[2] = { -1, -1 };
 	int index;
 
 	if (!browser_ping_region_valid(region))
@@ -137,7 +137,7 @@ long browser_ping_estimate(const struct browser_ping_anchor *anchors, int count,
 	return best[0] >= 0 ? best[0] : best[1];
 }
 
-long browser_ping_order(long ping_a, int estimated_a, long ping_b, int estimated_b)
+int32_t browser_ping_order(int32_t ping_a, int estimated_a, int32_t ping_b, int estimated_b)
 {
 	/* 0 measured, 1 estimated, 2 none */
 	int rank_a = ping_a < 0 ? 2 : estimated_a ? 1 : 0;

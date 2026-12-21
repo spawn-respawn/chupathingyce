@@ -19,7 +19,7 @@ def table(text):
 
 def test_only_on_opensauce_maps():
     text = source()
-    assert "return opensauce_map_active() ? (long)NUMBEROF(opensauce_script_functions) : 0;" in text
+    assert "return opensauce_map_active() ? (int32_t)NUMBEROF(opensauce_script_functions) : 0;" in text
     assert "return opensauce_map_active() ? (short)NUMBEROF(opensauce_script_globals) : 0;" in text
 
 
@@ -93,11 +93,11 @@ def test_scripted_widgets_open_only_listed_definitions():
     assert "if (tag_index != NONE)" in call
     assert text[:text.index(call)].rstrip().endswith("#ifndef HALO_SERVER")
     lookup = (ROOT / "games/halo/compatibility/opensauce_map.c").read_text(encoding="utf-8")
-    body = lookup[lookup.index("static long opensauce_scripted_widget_in("):]
+    body = lookup[lookup.index("static int32_t opensauce_scripted_widget_in("):]
     body = body[:body.index("\n}\n")]
-    assert "ce_loaded_pointer(content_u32(root + offset + 4), (unsigned long)count * SCRIPTED_WIDGET_SIZE)" in body
+    assert "ce_loaded_pointer(content_u32(root + offset + 4), (uint32_t)count * SCRIPTED_WIDGET_SIZE)" in body
     assert "'DeLa'" in body and "UI_WIDGET_DEFINITION_SIZE" in body
-    find = lookup[lookup.index("long opensauce_map_scripted_widget("):]
+    find = lookup[lookup.index("int32_t opensauce_map_scripted_widget("):]
     find = find[:find.index("\n}\n")]
     assert find.index("YELO_SCRIPTED_WIDGETS_OFFSET") < find.index("GELO_SCRIPTED_WIDGETS_OFFSET")
     assert "opensauce_globals.tag_instances = NULL;" in lookup

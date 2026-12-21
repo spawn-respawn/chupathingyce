@@ -152,7 +152,7 @@ real console_performance_view_distance(
 
 static void render_nonplayer_frame(
 	const struct render_window *window,
-	long window_type);
+	int32_t window_type);
 static void render_window(
 	short local_player_index,
 	const struct render_camera *camera,
@@ -192,7 +192,7 @@ vehicles and shots, or of the cover and weather between them, than the
 Xbox shows everyone. */
 static struct
 {
-	unsigned long read_at;
+	uint32_t read_at;
 	boolean network_game;
 	short particle_thinning;
 	/* tuning.effects: 0 "full", 1 "reduced", 2 "minimal" */
@@ -200,7 +200,7 @@ static struct
 	real shadow_pixels;
 	real cull_pixels;
 	/* the passes left out now (_render_tuning_*_bit) */
-	unsigned long passes_left_out;
+	uint32_t passes_left_out;
 	/* a determinism check's replay (debug.determinism: tools/test_determinism.py,
 	tools/bench.py): a recorded game, alone on loopback, with nobody to be fair
 	to, where the knobs go as far as in a local game so that the check covers
@@ -208,16 +208,16 @@ static struct
 	boolean replay;
 	/* what the log last said was held in a network game: the knobs'
 	values, so each is said once a value */
-	long said_held;
+	int32_t said_held;
 	/* what the knobs left out since the "tuning: did" line before
 	(render_tuning_count), over how many frames */
-	long counts[NUMBER_OF_RENDER_TUNING_COUNTS];
-	long counted_frames;
+	int32_t counts[NUMBER_OF_RENDER_TUNING_COUNTS];
+	int32_t counted_frames;
 	/* the frames tuning.effects left a pass out in, by pass */
-	long passes_left_out_frames[NUMBER_OF_RENDER_TUNING_PASSES];
+	int32_t passes_left_out_frames[NUMBER_OF_RENDER_TUNING_PASSES];
 	/* whether those frames were a network game's */
 	boolean counted_network_game;
-} render_tuning_globals = { (unsigned long)-1, FALSE, 1, 0, 30.0f, 0.0f, 0, FALSE, 0 };
+} render_tuning_globals = { (uint32_t)-1, FALSE, 1, 0, 30.0f, 0.0f, 0, FALSE, 0 };
 
 /* (the frames a "tuning: did" line covers: 10 s at 30 frames a second) */
 #define RENDER_TUNING_SAID_FRAMES 300
@@ -245,8 +245,8 @@ when a network game starts or ends; a knob held says so once a value */
 void render_tuning_update(
 	void)
 {
-	extern unsigned long config_changes(void);
-	extern long config_integer(const char *name);
+	extern uint32_t config_changes(void);
+	extern int32_t config_integer(const char *name);
 	extern const char *config_string(const char *name);
 	extern void platform_log(const char *format, ...);
 #ifndef HALO_CONSOLE_NO_NETWORK_TEST
@@ -285,7 +285,7 @@ void render_tuning_update(
 		!render_tuning_globals.replay;
 	if (changed || network_game != render_tuning_globals.network_game)
 	{
-		unsigned long left_out = 0;
+		uint32_t left_out = 0;
 
 		render_tuning_globals.network_game = network_game;
 		if (render_tuning_globals.effects >= 1)
@@ -306,13 +306,13 @@ void render_tuning_update(
 		{
 			/* (what can hide a player, or shows a shot or blinds: as the Xbox
 			draws it for everyone) */
-			unsigned long kept = left_out & (
+			uint32_t kept = left_out & (
 				FLAG(_render_tuning_detail_objects_bit) |
 				FLAG(_render_tuning_weather_bit));
-			long held =
+			int32_t held =
 				(kept ? render_tuning_globals.effects : 0) |
 				(render_tuning_globals.particle_thinning > 1 ? render_tuning_globals.particle_thinning << 4 : 0) |
-				((long)render_tuning_globals.cull_pixels << 8);
+				((int32_t)render_tuning_globals.cull_pixels << 8);
 			boolean say = held != render_tuning_globals.said_held;
 
 			render_tuning_globals.said_held = held;
@@ -368,7 +368,7 @@ void render_tuning_update(
 /* port: what a knob left out this frame (_render_tuning_*_count) */
 void render_tuning_count(
 	short what,
-	long count)
+	int32_t count)
 {
 	if (what >= 0 && what < NUMBER_OF_RENDER_TUNING_COUNTS)
 		render_tuning_globals.counts[what] += count;
@@ -387,12 +387,12 @@ static void render_tuning_say_counts(
 	char line[256];
 	size_t length = 0;
 	short index;
-	long frames = render_tuning_globals.counted_frames;
+	int32_t frames = render_tuning_globals.counted_frames;
 
 	line[0] = 0;
 	for (index = 0; index < NUMBER_OF_RENDER_TUNING_COUNTS && length < sizeof(line); index++)
 	{
-		long count = render_tuning_globals.counts[index];
+		int32_t count = render_tuning_globals.counts[index];
 
 		if (count > 0)
 		{
@@ -412,7 +412,7 @@ static void render_tuning_say_counts(
 	}
 	if (line[0])
 	{
-		platform_log("tuning: did%s (a frame, over %ld frames%s)", line, frames,
+		platform_log("tuning: did%s (a frame, over %d frames%s)", line, frames,
 			render_tuning_globals.counted_network_game ? ", a network game" : "");
 	}
 	memset(render_tuning_globals.counts, 0, sizeof(render_tuning_globals.counts));
@@ -434,13 +434,13 @@ which loose_particle_count are in view: one in that many drawn. In a
 network game no fewer than the Xbox would draw, its most or every one
 in view when there are fewer: past 1024 only */
 short render_tuning_particle_thinning(
-	long loose_particle_count)
+	int32_t loose_particle_count)
 {
 	short thinning = render_tuning_globals.particle_thinning;
 
 	if (render_tuning_globals.network_game)
 	{
-		long most = loose_particle_count / RENDER_TUNING_NETWORK_PARTICLES;
+		int32_t most = loose_particle_count / RENDER_TUNING_NETWORK_PARTICLES;
 
 		thinning = (short)PIN(most, 1, thinning);
 	}
@@ -461,16 +461,16 @@ short render_tuning_particle_system_thinning(
 is drawn or not for its whole life; the slot mixed (Knuth's multiplier)
 so that a burst's neighboring slots are spread over the choices */
 boolean render_tuning_particle_kept(
-	long particle_index,
+	int32_t particle_index,
 	short thinning)
 {
-	unsigned long mixed;
+	uint32_t mixed;
 
 	if (thinning <= 1)
 		return TRUE;
-	mixed = ((unsigned long)(particle_index & 0xFFFF) * 2654435761UL) & 0xFFFFFFFFUL;
+	mixed = ((uint32_t)(particle_index & 0xFFFF) * 2654435761UL) & 0xFFFFFFFFUL;
 
-	return (mixed >> 16) % (unsigned long)thinning == 0;
+	return (mixed >> 16) % (uint32_t)thinning == 0;
 }
 
 /* port: tuning.shadow_pixels, how big an object must look to cast a
@@ -627,7 +627,7 @@ static void render_interface_bounds(
 
 static void render_nonplayer_frame(
 	const struct render_window *window,
-	long window_type)
+	int32_t window_type)
 {
 	struct rasterizer_window_begin_parameters parameters;
 
@@ -1203,7 +1203,7 @@ static void render_player_frame(
 
 	if (screenshot_combined_index != NULL)
 	{
-		long tile_count;
+		int32_t tile_count;
 
 		tile_count = global_screenshot_count * global_screenshot_size;
 		if (tile_count > 0)
@@ -1348,7 +1348,7 @@ void render_frame(
 
 	for (window_index = 0; window_index < window_count; window_index++)
 	{
-		long window_type;
+		int32_t window_type;
 
 		window = &windoze[window_index];
 		render.window_index = window_index;

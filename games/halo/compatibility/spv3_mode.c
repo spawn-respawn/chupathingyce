@@ -109,14 +109,14 @@ boolean spv3_mode_pack_present(
 boolean spv3_mode_map_path(
 	char const *file,
 	char *path,
-	long size)
+	int32_t size)
 {
 	static char const *const endings[] = { ".yelo", ".map" };
-	long index;
+	int32_t index;
 
 	if (!spv3_mode_active() || !file || !file[0] || strpbrk(file, "\\/:@"))
 		return FALSE;
-	for (index = 0; index < (long)NUMBEROF(endings); index++)
+	for (index = 0; index < (int32_t)NUMBEROF(endings); index++)
 	{
 		if (snprintf(path, (size_t)size, "d:\\%s\\%s%s", SPV3_MODE_FOLDER, file, endings[index]) < (int)size &&
 			spv3_file_exists(path))
@@ -161,15 +161,15 @@ boolean spv3_mode_own_ui_open(
 boolean spv3_mode_level_name(
 	char const *file,
 	char *name,
-	long size)
+	int32_t size)
 {
 	static char dropped[16][32];
-	static long dropped_count;
+	static int32_t dropped_count;
 	char path[256];
 	size_t length = file ? strlen(file) : 0;
 	size_t index;
 	boolean valid = length > 0 && length < sizeof(dropped[0]) && _stricmp(file, "ui");
-	long logged;
+	int32_t logged;
 
 	if (size > 0)
 		name[0] = 0;
@@ -196,7 +196,7 @@ boolean spv3_mode_level_name(
 		if (!strncmp(dropped[logged], file ? file : "", sizeof(dropped[0]) - 1))
 			return FALSE;
 	}
-	if (dropped_count < (long)NUMBEROF(dropped))
+	if (dropped_count < (int32_t)NUMBEROF(dropped))
 	{
 		snprintf(dropped[dropped_count], sizeof(dropped[0]), "%s", file ? file : "");
 		dropped_count++;

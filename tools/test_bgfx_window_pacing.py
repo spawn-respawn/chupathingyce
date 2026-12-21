@@ -118,7 +118,7 @@ def test_a_paced_window_is_looked_at_again():
 
 def test_one_present_decision_for_every_renderer():
 	source = read()
-	assert "platform_present_mode()" in function_body(source, "static unsigned long bg_reset_flags(")
+	assert "platform_present_mode()" in function_body(source, "static uint32_t bg_reset_flags(")
 	vk = (ROOT / "port" / "linux" / "src" / "d3d8_vk.inl").read_text(encoding="utf-8")
 	present = function_body(vk, "static void vk_present(")
 	assert "host_vk_present_mode = platform_present_mode();" in present

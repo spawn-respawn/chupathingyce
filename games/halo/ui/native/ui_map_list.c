@@ -89,12 +89,12 @@ static struct
 };
 
 /* a map file's place in ce_maps (by its name, any case), or NONE */
-static long ce_map_index(
+static int32_t ce_map_index(
 	char const *file)
 {
-	long index;
+	int32_t index;
 
-	for (index = 0; index < (long)NUMBEROF(ce_maps); index++)
+	for (index = 0; index < (int32_t)NUMBEROF(ce_maps); index++)
 	{
 		char const *a = file;
 		char const *b = ce_maps[index].file;
@@ -116,9 +116,9 @@ static wchar_t const *halomd_map_name(
 	char const *file)
 {
 	size_t stem_length = strlen(file);
-	long index;
+	int32_t index;
 
-	for (index = 0; index < (long)NUMBEROF(halomd_map_names); index++)
+	for (index = 0; index < (int32_t)NUMBEROF(halomd_map_names); index++)
 	{
 		if (!_stricmp(file, halomd_map_names[index].file))
 			return halomd_map_names[index].name;
@@ -128,7 +128,7 @@ static wchar_t const *halomd_map_name(
 		stem_length--;
 	if (!stem_length || stem_length == strlen(file) || file[stem_length - 1] != '_')
 		return NULL;
-	for (index = 0; index < (long)NUMBEROF(halomd_map_names); index++)
+	for (index = 0; index < (int32_t)NUMBEROF(halomd_map_names); index++)
 	{
 		char const *other = halomd_map_names[index].file;
 		size_t other_length = strlen(other);
@@ -148,9 +148,9 @@ its underscores, dots and dashes spaces, each word begun with a capital
 static void ce_map_tidy_name(
 	char const *file,
 	wchar_t *name,
-	long size)
+	int32_t size)
 {
-	long length = 0;
+	int32_t length = 0;
 	boolean space = FALSE;
 
 	for (; *file && length < size - 1; file++)
@@ -240,7 +240,7 @@ enum
 
 /* (every row's strings have string list indices, shorts) */
 typedef char ui_map_list_string_indices_fit[
-	UI_MAP_LIST_STRING_BASE + (long)MAXIMUM_MAP_LIST * UI_MAP_LIST_STRINGS_PER_ROW <= 0x7FFF ? 1 : -1];
+	UI_MAP_LIST_STRING_BASE + (int32_t)MAXIMUM_MAP_LIST * UI_MAP_LIST_STRINGS_PER_ROW <= 0x7FFF ? 1 : -1];
 
 #ifdef HALO_CUSTOM_EDITION
 enum
@@ -300,37 +300,37 @@ static char *ui_map_list_names_array[MAXIMUM_MAP_LIST];
 and how much of each is used */
 static char ui_map_list_name_pool[MAP_NAME_POOL];
 static wchar_t ui_map_list_text_pool[TEXT_POOL];
-static long ui_map_list_name_pool_used, ui_map_list_text_pool_used;
+static int32_t ui_map_list_name_pool_used, ui_map_list_text_pool_used;
 /* the descriptions dropped this refresh for want of room (logged:
 ui_map_list_refresh) */
-static long ui_map_list_descriptions_dropped;
-static long ui_map_list_count_value;
+static int32_t ui_map_list_descriptions_dropped;
+static int32_t ui_map_list_count_value;
 static short ui_map_list_view[MAXIMUM_MAP_LIST];
 /* the entries that are multiplayer maps, and those to the campaign's
 co-op levels' end, as found */
-static long ui_map_list_found_multiplayer, ui_map_list_found_campaign_end;
+static int32_t ui_map_list_found_multiplayer, ui_map_list_found_campaign_end;
 /* the source the entries being added come from */
 static short ui_map_list_adding_source;
 /* the maps found that the list had no room for, this refresh, and the
 first of them (logged: ui_map_list_refresh) */
-static long ui_map_list_left_out;
+static int32_t ui_map_list_left_out;
 static char ui_map_list_first_left_out[MAP_NAME_LENGTH];
 /* the rows that are multiplayer maps (the campaign's levels come after
 them, for hosting network co-op: ui_map_list_count_with_campaign) */
-static long ui_map_list_multiplayer_count;
+static int32_t ui_map_list_multiplayer_count;
 /* the rows up to the campaign's co-op levels' end: the MCC catalog's
 campaign maps follow them, found by name only (New Game's SINGLEPLAYER rows
 name them: menu_functions.c), never a co-op game's */
-static long ui_map_list_campaign_end;
+static int32_t ui_map_list_campaign_end;
 /* the entries from here are the campaign maps that aren't the Xbox's levels
 (ui_map_list_custom_campaign_name) */
-static long ui_map_list_found_custom_campaign;
+static int32_t ui_map_list_found_custom_campaign;
 
 #ifdef HALO_CUSTOM_EDITION
 /* ---------- prototypes */
 
 char const *cache_files_map_directory(void);
-long bitmap_format_to_d3d_format(short format, word flags);
+int32_t bitmap_format_to_d3d_format(short format, word flags);
 
 /* what Halo PC's ui.map has of its map list, read once: its names,
 descriptions and pictures (about 11 KB) allocated when it is read, so a
@@ -346,26 +346,26 @@ struct ce_ui_lists
 static struct
 {
 	boolean read;
-	long name_count;
-	long description_count;
-	long picture_count;
+	int32_t name_count;
+	int32_t description_count;
+	int32_t picture_count;
 	struct ce_ui_lists *lists;
 } ce_ui;
 
 /* Halo PC's ui.map's tags, while they are read (ce_ui_read) */
 static byte *ce_tags;
-static unsigned long ce_tags_size;
+static uint32_t ce_tags_size;
 
 /* the bitmaps.map the map list's pictures are read from: its resources
 (each its path's offset, its size and its offset in the file, three words)
 and its paths, ended with a terminator after them (ce_bitmaps_table_read) */
 struct ce_bitmaps_table
 {
-	unsigned long *resources;
-	unsigned long count;
+	uint32_t *resources;
+	uint32_t count;
 	char *paths;
-	unsigned long paths_size;
-	unsigned long file_size;
+	uint32_t paths_size;
+	uint32_t file_size;
 };
 #endif
 
@@ -374,10 +374,10 @@ struct ce_bitmaps_table
 /* (the game's wide characters are 16 bits: not the C library's) */
 static void wide_copy(
 	wchar_t *destination,
-	long size,
+	int32_t size,
 	wchar_t const *source)
 {
-	long index;
+	int32_t index;
 
 	for (index = 0; index < size - 1 && source[index]; index++)
 		destination[index] = source[index];
@@ -386,10 +386,10 @@ static void wide_copy(
 
 static void wide_append(
 	wchar_t *destination,
-	long size,
+	int32_t size,
 	wchar_t const *source)
 {
-	long length = 0;
+	int32_t length = 0;
 
 	while (length < size - 1 && destination[length])
 		length++;
@@ -399,10 +399,10 @@ static void wide_append(
 /* (a name's bytes as wide characters) */
 static void wide_from_text(
 	wchar_t *destination,
-	long size,
+	int32_t size,
 	char const *source)
 {
-	long index;
+	int32_t index;
 
 	for (index = 0; index < size - 1 && source[index]; index++)
 		destination[index] = (wchar_t)(unsigned char)source[index];
@@ -412,13 +412,13 @@ static void wide_from_text(
 #ifdef HALO_CUSTOM_EDITION
 static boolean file_read(
 	HANDLE file,
-	unsigned long offset,
+	uint32_t offset,
 	void *buffer,
-	unsigned long size)
+	uint32_t size)
 {
-	unsigned long bytes_read = 0;
+	uint32_t bytes_read = 0;
 
-	if (SetFilePointer(file, (long)offset, NULL, FILE_BEGIN) == INVALID_SET_FILE_POINTER)
+	if (SetFilePointer(file, (int32_t)offset, NULL, FILE_BEGIN) == INVALID_SET_FILE_POINTER)
 		return FALSE;
 	return ReadFile(file, buffer, size, &bytes_read, NULL) && bytes_read == size;
 }
@@ -426,8 +426,8 @@ static boolean file_read(
 /* an address of Halo PC's ui.map's tags made a pointer to size bytes of
 them, or NULL outside them */
 static void *ce_tags_pointer(
-	unsigned long address,
-	unsigned long size)
+	uint32_t address,
+	uint32_t size)
 {
 	if (address < CE_TAGS_ADDRESS || address - CE_TAGS_ADDRESS > ce_tags_size ||
 		size > ce_tags_size - (address - CE_TAGS_ADDRESS))
@@ -439,13 +439,13 @@ static void *ce_tags_pointer(
 
 /* the data of the tag of a group and name (size bytes of it in the tags), or NULL */
 static byte *ce_tag_find(
-	unsigned long group_tag,
+	uint32_t group_tag,
 	char const *name,
-	unsigned long size)
+	uint32_t size)
 {
-	unsigned long *header = ce_tags_pointer(CE_TAGS_ADDRESS, 0x10);
-	unsigned long *instances;
-	unsigned long index;
+	uint32_t *header = ce_tags_pointer(CE_TAGS_ADDRESS, 0x10);
+	uint32_t *instances;
+	uint32_t index;
 
 	if (!header)
 		return NULL;
@@ -459,7 +459,7 @@ hold, so that the size does not overflow) */
 	for (index = 0; index < header[3]; index++)
 	{
 		/* (an instance: its group, ..., its name, its data) */
-		unsigned long *instance = instances + index * 8;
+		uint32_t *instance = instances + index * 8;
 		char const *instance_name = ce_tags_pointer(instance[4], strlen(name) + 1);
 
 		if (instance[0] == group_tag && instance_name && !memcmp(instance_name, name, strlen(name) + 1))
@@ -469,31 +469,31 @@ hold, so that the size does not overflow) */
 }
 
 /* a unicode string list's strings, each up to length characters: how many */
-static long ce_string_list_read(
+static int32_t ce_string_list_read(
 	char const *name,
 	wchar_t *strings,
-	long length,
-	long maximum_count)
+	int32_t length,
+	int32_t maximum_count)
 {
-	unsigned long *block = (unsigned long *)ce_tag_find('ustr', name, 0x0c);
-	unsigned long *references;
-	long count, index;
+	uint32_t *block = (uint32_t *)ce_tag_find('ustr', name, 0x0c);
+	uint32_t *references;
+	int32_t count, index;
 
 	if (!block)
 		return 0;
-	count = MIN((long)block[0], maximum_count);
+	count = MIN((int32_t)block[0], maximum_count);
 	references = ce_tags_pointer(block[1], count * 0x14);
 	if (!references)
 		return 0;
 	for (index = 0; index < count; index++)
 	{
 		/* (a tag data: its size, ..., its address) */
-		unsigned long size = references[index * 5];
+		uint32_t size = references[index * 5];
 		unsigned short const *text = ce_tags_pointer(references[index * 5 + 3], size);
 		wchar_t *string = strings + index * length;
-		long character;
+		int32_t character;
 
-		for (character = 0; text && character < length - 1 && character < (long)(size / 2) && text[character];
+		for (character = 0; text && character < length - 1 && character < (int32_t)(size / 2) && text[character];
 			character++)
 		{
 			string[character] = text[character];
@@ -506,8 +506,8 @@ static long ce_string_list_read(
 /* whether a bitmaps.map's header (its type, the offsets of its paths and of
 its resources, how many resources) fits a file of file_size bytes */
 static boolean ce_bitmaps_header_valid(
-	unsigned long const *header,
-	unsigned long file_size)
+	uint32_t const *header,
+	uint32_t file_size)
 {
 	return header[0] == CE_BITMAPS_MAP_TYPE && header[3] && header[3] <= CE_BITMAPS_MAXIMUM_RESOURCES &&
 		header[1] >= 16 && header[1] <= header[2] &&
@@ -517,21 +517,21 @@ static boolean ce_bitmaps_header_valid(
 
 /* the resource of a bitmaps.map whose path is path (any case) and whose
 bytes lie in the file, or NONE */
-static long ce_bitmaps_resource(
+static int32_t ce_bitmaps_resource(
 	struct ce_bitmaps_table const *table,
 	char const *path)
 {
-	unsigned long index;
+	uint32_t index;
 
 	for (index = 0; index < table->count; index++)
 	{
-		unsigned long const *resource = table->resources + index * 3;
+		uint32_t const *resource = table->resources + index * 3;
 
 		/* (a path's offset in the paths, which end with a terminator) */
 		if (resource[0] < table->paths_size && !_stricmp(table->paths + resource[0], path) &&
 			resource[2] <= table->file_size && resource[1] <= table->file_size - resource[2])
 		{
-			return (long)index;
+			return (int32_t)index;
 		}
 	}
 	return NONE;
@@ -547,17 +547,17 @@ at Custom Edition's offsets, they were other bitmaps' bytes, a black box
 with a strip of noise */
 static boolean ce_picture_pixels(
 	struct ce_bitmaps_table const *table,
-	long picture,
-	unsigned long offset,
-	unsigned long size,
-	unsigned long *found)
+	int32_t picture,
+	uint32_t offset,
+	uint32_t size,
+	uint32_t *found)
 {
 	char path[64];
-	long resource = ce_bitmaps_resource(table, "ui\\shell\\bitmaps\\mp_map_grafix__pixels");
+	int32_t resource = ce_bitmaps_resource(table, "ui\\shell\\bitmaps\\mp_map_grafix__pixels");
 
 	if (resource != NONE)
 	{
-		unsigned long const *pixels = table->resources + resource * 3;
+		uint32_t const *pixels = table->resources + resource * 3;
 
 		if (offset >= pixels[2] && size <= pixels[1] && offset - pixels[2] <= pixels[1] - size)
 		{
@@ -565,7 +565,7 @@ static boolean ce_picture_pixels(
 			return TRUE;
 		}
 	}
-	snprintf(path, sizeof(path), "ui\\shell\\bitmaps\\mp_map_grafix_%ld", picture);
+	snprintf(path, sizeof(path), "ui\\shell\\bitmaps\\mp_map_grafix_%d", picture);
 	resource = ce_bitmaps_resource(table, path);
 	if (resource != NONE && table->resources[resource * 3 + 1] == size)
 	{
@@ -581,8 +581,8 @@ static boolean ce_bitmaps_table_read(
 	HANDLE file,
 	struct ce_bitmaps_table *table)
 {
-	unsigned long header[4];
-	unsigned long file_size = GetFileSize(file, NULL);
+	uint32_t header[4];
+	uint32_t file_size = GetFileSize(file, NULL);
 
 	memset(table, 0, sizeof(*table));
 	if (file_size == INVALID_FILE_SIZE || !file_read(file, 0, header, sizeof(header)) ||
@@ -625,15 +625,15 @@ static void ce_pictures_read(
 	HANDLE bitmaps_file = INVALID_HANDLE_VALUE;
 	struct ce_bitmaps_table bitmaps_table = { 0 };
 	char bitmaps_path[512] = "";
-	unsigned long *block;
+	uint32_t *block;
 	byte *elements;
-	long count, index;
+	int32_t count, index;
 
 	if (!group)
 		return;
 	/* (its bitmaps block) */
-	block = (unsigned long *)(group + 0x60);
-	count = MIN((long)block[0], MAXIMUM_CE_PICTURES);
+	block = (uint32_t *)(group + 0x60);
+	count = MIN((int32_t)block[0], MAXIMUM_CE_PICTURES);
 	elements = ce_tags_pointer(block[1], count * 0x30);
 	if (!elements)
 		return;
@@ -642,15 +642,15 @@ static void ce_pictures_read(
 		byte *element = elements + index * 0x30;
 		struct bitmap_data *bitmap = &ce_ui.lists->pictures[index];
 		unsigned short flags = *(unsigned short *)(element + 0xe);
-		unsigned long pixels_offset = *(unsigned long *)(element + 0x18);
-		unsigned long pixels_size = *(unsigned long *)(element + 0x1c);
-		unsigned long allocated_size;
+		uint32_t pixels_offset = *(uint32_t *)(element + 0x18);
+		uint32_t pixels_size = *(uint32_t *)(element + 0x1c);
+		uint32_t allocated_size;
 		HANDLE file = ui_file;
 		D3DBaseTexture *texture;
 		void *pixels;
 
 		memset(bitmap, 0, sizeof(*bitmap));
-		bitmap->signature = *(unsigned long *)element;
+		bitmap->signature = *(uint32_t *)element;
 		bitmap->width = *(short *)(element + 0x4);
 		bitmap->height = *(short *)(element + 0x6);
 		bitmap->depth = *(short *)(element + 0x8);
@@ -673,7 +673,7 @@ static void ce_pictures_read(
 		}
 		/* (as much as the renderer reads of its size and format, as the
 		texture cache gives it: the pixels the file has, the rest zero) */
-		allocated_size = MAX(pixels_size, (unsigned long)rasterizer_xbox_bitmap_get_pixel_data_size(bitmap));
+		allocated_size = MAX(pixels_size, (uint32_t)rasterizer_xbox_bitmap_get_pixel_data_size(bitmap));
 		if (allocated_size > 0x400000)
 			break;
 		if (flags & CE_BITMAP_EXTERNAL_FLAG)
@@ -696,7 +696,7 @@ static void ce_pictures_read(
 			for one that isn't there, and for the rest after it) */
 			if (!ce_picture_pixels(&bitmaps_table, index, pixels_offset, pixels_size, &pixels_offset))
 			{
-				error(_error_silent, "the menus' map list: Halo PC's map picture %ld is not in %s: the Xbox's map "
+				error(_error_silent, "the menus' map list: Halo PC's map picture %d is not in %s: the Xbox's map "
 					"pictures stand in", index, bitmaps_path);
 				break;
 			}
@@ -742,7 +742,7 @@ static void ce_ui_read(
 	void)
 {
 	char path[512];
-	unsigned long header[6];
+	uint32_t header[6];
 	HANDLE file;
 
 	if (ce_ui.read)
@@ -777,11 +777,11 @@ static void ce_ui_read(
 #endif
 
 /* the wide text's length, at most limit - 1 characters (what a row keeps) */
-static long wide_length(
+static int32_t wide_length(
 	wchar_t const *text,
-	long limit)
+	int32_t limit)
 {
-	long length = 0;
+	int32_t length = 0;
 
 	while (length < limit - 1 && text[length])
 		length++;
@@ -792,10 +792,10 @@ static long wide_length(
 NULL when the pool has no room for it. The empty text takes no room */
 static wchar_t const *text_pool_add(
 	wchar_t const *text,
-	long limit)
+	int32_t limit)
 {
 	static wchar_t const empty[1] = { 0 };
-	long length = wide_length(text, limit);
+	int32_t length = wide_length(text, limit);
 	wchar_t *copy;
 
 	if (!length)
@@ -813,9 +813,9 @@ static wchar_t const *text_pool_add(
 static boolean text_same(
 	wchar_t const *text0,
 	wchar_t const *text1,
-	long limit)
+	int32_t limit)
 {
-	long index;
+	int32_t index;
 
 	for (index = 0; index < limit - 1 && text0[index] && text0[index] == text1[index]; index++)
 		;
@@ -832,10 +832,10 @@ static void add_entry_with_pane(
 	short picture_index)
 {
 	struct ui_map_entry *entry;
-	long name_length = (long)strlen(map_name);
-	long text_used = ui_map_list_text_pool_used;
+	int32_t name_length = (int32_t)strlen(map_name);
+	int32_t text_used = ui_map_list_text_pool_used;
 	wchar_t const *description_text = NULL;
-	long other;
+	int32_t other;
 
 	if (name_length > MAP_NAME_LENGTH - 1)
 		name_length = MAP_NAME_LENGTH - 1;
@@ -969,13 +969,13 @@ enum
 static boolean map_file_details(
 	short family,
 	char const *file,
-	long *spawns,
-	long *vehicles)
+	int32_t *spawns,
+	int32_t *vehicles)
 {
 	char path[512];
 	unsigned char header[MAP_FILE_HEADER_SIZE], index[16], tag[MAP_FILE_TAG_SIZE];
 	unsigned char scenario[SCENARIO_READ_SIZE];
-	unsigned long tag_data, tag_array, scenario_index, scenario_address;
+	uint32_t tag_data, tag_array, scenario_index, scenario_address;
 	boolean read = FALSE;
 	FILE *stream;
 
@@ -984,20 +984,20 @@ static boolean map_file_details(
 	if (fread(header, sizeof(header), 1, stream) == 1 && !memcmp(header, "daeh", 4))
 	{
 		tag_data = content_u32le(header + MAP_FILE_TAG_DATA_OFFSET);
-		if (!fseek(stream, (long)tag_data, SEEK_SET) && fread(index, sizeof(index), 1, stream) == 1)
+		if (!fseek(stream, (int32_t)tag_data, SEEK_SET) && fread(index, sizeof(index), 1, stream) == 1)
 		{
 			tag_array = content_u32le(index) - MAP_FILE_TAG_BASE_ADDRESS;
 			scenario_index = content_u32le(index + 4) & 0xFFFF;
 			if (scenario_index < content_u32le(index + 12) &&
-				!fseek(stream, (long)(tag_data + tag_array + scenario_index * MAP_FILE_TAG_SIZE), SEEK_SET) &&
+				!fseek(stream, (int32_t)(tag_data + tag_array + scenario_index * MAP_FILE_TAG_SIZE), SEEK_SET) &&
 				fread(tag, sizeof(tag), 1, stream) == 1 && !memcmp(tag, "rncs", 4))
 			{
 				scenario_address = content_u32le(tag + MAP_FILE_TAG_DATA_ADDRESS) - MAP_FILE_TAG_BASE_ADDRESS;
-				if (!fseek(stream, (long)(tag_data + scenario_address), SEEK_SET) &&
+				if (!fseek(stream, (int32_t)(tag_data + scenario_address), SEEK_SET) &&
 					fread(scenario, sizeof(scenario), 1, stream) == 1)
 				{
-					*spawns = (long)content_u32le(scenario + SCENARIO_PLAYER_STARTING_LOCATIONS_COUNT);
-					*vehicles = (long)content_u32le(scenario + SCENARIO_VEHICLES_COUNT);
+					*spawns = (int32_t)content_u32le(scenario + SCENARIO_PLAYER_STARTING_LOCATIONS_COUNT);
+					*vehicles = (int32_t)content_u32le(scenario + SCENARIO_VEHICLES_COUNT);
 					read = *spawns >= 0 && *spawns < 4096 && *vehicles >= 0 && *vehicles < 4096;
 				}
 			}
@@ -1021,7 +1021,7 @@ static void add_pc_entry(
 	wchar_t details[DESCRIPTION_LENGTH];
 	wchar_t const *description = L"A Halo Custom\r\nEdition map";
 	wchar_t const *mark = L"CE";
-	long ce_index = CE_UNKNOWN_LEVEL;
+	int32_t ce_index = CE_UNKNOWN_LEVEL;
 	short picture_index = 9;
 	short known;
 
@@ -1065,19 +1065,19 @@ static void add_pc_entry(
 	{
 		/* (a map of another's making: what its own file says, laid out as
 		the Xbox's descriptions are: the tagline, the players, vehicles) */
-		long spawns, vehicles;
+		int32_t spawns, vehicles;
 
 		wide_copy(details, DESCRIPTION_LENGTH, description);
 		if (map_file_details(family, file, &spawns, &vehicles))
 		{
 			char line[48];
 			wchar_t wide[48];
-			long character;
+			int32_t character;
 
 			if (spawns > 0)
 			{
-				snprintf(line, sizeof(line), "\r\n\r\n%ld spawn points", spawns);
-				for (character = 0; line[character] && character < (long)NUMBEROF(wide) - 1; character++)
+				snprintf(line, sizeof(line), "\r\n\r\n%d spawn points", spawns);
+				for (character = 0; line[character] && character < (int32_t)NUMBEROF(wide) - 1; character++)
 					wide[character] = (wchar_t)line[character];
 				wide[character] = 0;
 				wide_append(details, DESCRIPTION_LENGTH, wide);
@@ -1090,7 +1090,7 @@ static void add_pc_entry(
 	if (!name[0])
 	{
 		/* (a map of another's making: its file's name) */
-		long character;
+		int32_t character;
 
 		for (character = 0; file[character] && character < DISPLAY_NAME_LENGTH - 7; character++)
 			name[character] = (wchar_t)(unsigned char)file[character];
@@ -1126,7 +1126,7 @@ static void add_mcc_entry(
 	wchar_t description[DESCRIPTION_LENGTH];
 	char map_name[MAP_NAME_LENGTH];
 	char const *reason = MAP_REASON_MCC_UNSUPPORTED;
-	long character;
+	int32_t character;
 
 	for (character = 0; file[character] && character < DISPLAY_NAME_LENGTH - 12; character++)
 		name[character] = (wchar_t)(unsigned char)file[character];
@@ -1151,16 +1151,16 @@ line keeps its own line, whole, and words past the last line are left for
 static void pane_name_wrap(
 	wchar_t *pane_name,
 	wchar_t const *name,
-	long line_characters,
-	long line_count)
+	int32_t line_characters,
+	int32_t line_count)
 {
-	long out = 0, line = 0, at = 0, lines = 1;
+	int32_t out = 0, line = 0, at = 0, lines = 1;
 
 	while (name[at] == ' ')
 		at++;
 	while (name[at] && out < DISPLAY_NAME_LENGTH - 3)
 	{
-		long word = 0, index;
+		int32_t word = 0, index;
 
 		while (name[at + word] && name[at + word] != ' ')
 			word++;
@@ -1229,7 +1229,7 @@ static void add_mcc_catalog_entry(
 		}
 		if (last == display_name)
 			wide_append(display_name, DISPLAY_NAME_LENGTH, L"\r\n[MCC]");
-		else if ((long)(at - last) + 6 <= CARD_NAME_LINE)
+		else if ((int32_t)(at - last) + 6 <= CARD_NAME_LINE)
 			wide_append(display_name, DISPLAY_NAME_LENGTH, L" [MCC]");
 	}
 	wide_copy(description, DESCRIPTION_LENGTH, own && own[0] ? own : L"A Halo MCC map");
@@ -1245,7 +1245,7 @@ static void add_mcc_catalog_entry(
 struct found_files
 {
 	char names[MAXIMUM_MAP_LIST][MAP_NAME_LENGTH];
-	long count;
+	int32_t count;
 };
 
 static void file_found(
@@ -1353,7 +1353,7 @@ named as the map lists name its family's, with the unknown level's picture */
 static void add_custom_campaign_entries(
 	struct found_files *found)
 {
-	long file, entry;
+	int32_t file, entry;
 	short family;
 
 	found->count = 0;
@@ -1386,12 +1386,12 @@ static void add_custom_campaign_entries(
 		qsort(found->names, found->count, MAP_NAME_LENGTH, (int (*)(void const *, void const *))_stricmp);
 		for (file = 0; file < found->count; file++)
 		{
-			long level;
+			int32_t level;
 
-			for (level = 0; level < (long)NUMBEROF(campaign_level_files) &&
+			for (level = 0; level < (int32_t)NUMBEROF(campaign_level_files) &&
 				_stricmp(found->names[file], campaign_level_files[level]); level++)
 				;
-			if (level == (long)NUMBEROF(campaign_level_files))
+			if (level == (int32_t)NUMBEROF(campaign_level_files))
 				add_pc_entry(family, found->names[file], TRUE);
 		}
 	}
@@ -1408,8 +1408,8 @@ the level select menus' picture of each. Counted apart from the maps:
 only that list shows them (ui_map_list_count_with_campaign) */
 #ifdef HALO_GAME_BROWSER
 char const *main_get_solo_level_name(short level_index);
-long tag_loaded(long group_tag, char const *name);
-struct bitmap_data *bitmap_group_get_bitmap_from_sequence(long bitmap_group_index, short sequence_index,
+int32_t tag_loaded(int32_t group_tag, char const *name);
+struct bitmap_data *bitmap_group_get_bitmap_from_sequence(int32_t bitmap_group_index, short sequence_index,
 	short frame_index);
 
 static wchar_t const *const campaign_level_names[] =
@@ -1444,8 +1444,8 @@ static void add_campaign_entries(
 
 #define ROW(row) (&ui_map_list[ui_map_list_view[row]])
 
-long tag_loaded(long group_tag, char const *name);
-wchar_t *unicode_string_list_get_string(long tag_index, short string_index);
+int32_t tag_loaded(int32_t group_tag, char const *name);
+wchar_t *unicode_string_list_get_string(int32_t tag_index, short string_index);
 
 /* (an MCC package's ModInfo.json and CampaignInfo.json, read once a run
 for each level: what a search is matched against besides the names) */
@@ -1459,9 +1459,9 @@ static struct
 {
 	short source, sort;
 	char search[48];
-	unsigned long serial;
+	uint32_t serial;
 	boolean present[NUMBER_OF_UI_MAP_LIST_SOURCES];
-	long package_text_count;
+	int32_t package_text_count;
 	struct
 	{
 		char level[MAP_NAME_LENGTH];
@@ -1482,7 +1482,7 @@ static char view_lower(char character)
 /* (text, ASCII letters in any case, has search) */
 static boolean view_contains(char const *text, char const *search)
 {
-	long at, index;
+	int32_t at, index;
 
 	if (!search[0])
 		return TRUE;
@@ -1497,9 +1497,9 @@ static boolean view_contains(char const *text, char const *search)
 	return FALSE;
 }
 
-static void view_narrow(char *text, long size, wchar_t const *wide)
+static void view_narrow(char *text, int32_t size, wchar_t const *wide)
 {
-	long index;
+	int32_t index;
 
 	for (index = 0; wide && wide[index] && index < size - 1; index++)
 		text[index] = wide[index] < 0x80 ? (char)wide[index] : '?';
@@ -1507,13 +1507,13 @@ static void view_narrow(char *text, long size, wchar_t const *wide)
 }
 
 /* an entry's name as its rows show it, without its tag ([CE], [MCC]) */
-static void view_entry_name(struct ui_map_entry const *entry, char *name, long size)
+static void view_entry_name(struct ui_map_entry const *entry, char *name, int32_t size)
 {
 	char *tag;
 
 	if (entry->xbox_index != NONE)
 	{
-		long tag_index = tag_loaded('ustr', "ui\\shell\\main_menu\\mp_map_list");
+		int32_t tag_index = tag_loaded('ustr', "ui\\shell\\main_menu\\mp_map_list");
 		wchar_t const *string = tag_index != NONE ? unicode_string_list_get_string(tag_index, entry->xbox_index) : NULL;
 
 		view_narrow(name, size, string);
@@ -1534,7 +1534,7 @@ static char const *view_package_text(char const *level)
 	static char const *const files[] = { "ModInfo.json", "CampaignInfo.json" };
 	char package[MAP_NAME_LENGTH], path[256];
 	char *text, *cut;
-	long index, used = 0, file, length;
+	int32_t index, used = 0, file, length;
 
 	if (VIEW_PACKAGE_TEXT < 2 || _strnicmp(level, MCC_MAPS_LEVEL_PREFIX, sizeof(MCC_MAPS_LEVEL_PREFIX) - 1))
 		return "";
@@ -1565,7 +1565,7 @@ static char const *view_package_text(char const *level)
 		stream = fopen(path, "rb");
 		if (!stream)
 			continue;
-		length = (long)fread(text + used, 1, (size_t)(VIEW_PACKAGE_TEXT - 1 - used), stream);
+		length = (int32_t)fread(text + used, 1, (size_t)(VIEW_PACKAGE_TEXT - 1 - used), stream);
 		fclose(stream);
 		used += length;
 		text[used] = 0;
@@ -1574,9 +1574,9 @@ static char const *view_package_text(char const *level)
 	/* (a Workshop item: its folder's, the maps folder's parent) */
 	if (!used)
 	{
-		extern int steam_workshop_package_folder(const char *item_id, char *folder, unsigned long size);
+		extern int steam_workshop_package_folder(const char *item_id, char *folder, uint32_t size);
 		extern int posix_mcc_preview_read(const char *root, const char *relative, void *buffer,
-			unsigned long capacity);
+			uint32_t capacity);
 		char folder[512];
 
 		if (steam_workshop_package_folder(package, folder, sizeof(folder)))
@@ -1591,7 +1591,7 @@ static char const *view_package_text(char const *level)
 			for (file = 0; file < 2; file++)
 			{
 				length = posix_mcc_preview_read(folder, files[file], text + used,
-					(unsigned long)(VIEW_PACKAGE_TEXT - 1 - used));
+					(uint32_t)(VIEW_PACKAGE_TEXT - 1 - used));
 				used += length > 0 ? length : 0;
 				text[used] = 0;
 			}
@@ -1721,7 +1721,7 @@ static boolean view_campaign_row(struct ui_map_entry const *entry)
 
 static void view_apply(void)
 {
-	long entry, rows = 0, shown, campaign_shown;
+	int32_t entry, rows = 0, shown, campaign_shown;
 	short source;
 
 	for (source = 0; source < NUMBER_OF_UI_MAP_LIST_SOURCES; source++)
@@ -1742,7 +1742,7 @@ static void view_apply(void)
 		qsort(ui_map_list_view, (size_t)shown, sizeof(ui_map_list_view[0]), view_compare);
 	/* (and first, in their order) */
 	{
-		long first = 0, row;
+		int32_t first = 0, row;
 
 		for (row = 0; row < shown; row++)
 		{
@@ -1765,7 +1765,7 @@ static void view_apply(void)
 	campaign_shown = rows - shown;
 	for (entry = 0; entry < ui_map_list_found_multiplayer; entry++)
 	{
-		long other;
+		int32_t other;
 
 		for (other = 0; other < shown && ui_map_list_view[other] != entry; other++)
 			;
@@ -1810,7 +1810,7 @@ void ui_map_list_view_set(
 	view_apply();
 }
 
-unsigned long ui_map_list_view_serial(
+uint32_t ui_map_list_view_serial(
 	void)
 {
 	return view.serial;
@@ -1882,16 +1882,16 @@ void ui_map_list_refresh(
 	/* (taken from the heap while the list fills) */
 	struct found_files *found;
 	/* (the counts last logged, to log each change once) */
-	static long logged_counts[NUMBER_OF_MAP_FAMILIES] = { -1, -1, -1, -1, -1 };
-	static long logged_left_out;
-	static long logged_descriptions_dropped;
-	long counts[NUMBER_OF_MAP_FAMILIES] = { XBOX_MAP_COUNT, 0, 0, 0, 0 };
+	static int32_t logged_counts[NUMBER_OF_MAP_FAMILIES] = { -1, -1, -1, -1, -1 };
+	static int32_t logged_left_out;
+	static int32_t logged_descriptions_dropped;
+	int32_t counts[NUMBER_OF_MAP_FAMILIES] = { XBOX_MAP_COUNT, 0, 0, 0, 0 };
 	/* (with a pack's own menus, its maps of the Xbox's names are those rows:
 	map_pack_menus) */
 	char const *pack_menus = map_pack_menus();
 	boolean pack_row[XBOX_MAP_COUNT];
 	short index, family;
-	long file;
+	int32_t file;
 
 	found = malloc(sizeof(*found));
 	if (!found)
@@ -2013,27 +2013,27 @@ void ui_map_list_refresh(
 	{
 		logged_left_out = ui_map_list_left_out;
 		if (ui_map_list_left_out)
-			error(_error_silent, "the menus' map list is full (%d rows): %ld maps left out, from %s",
+			error(_error_silent, "the menus' map list is full (%d rows): %d maps left out, from %s",
 				(int)MAXIMUM_MAP_LIST, ui_map_list_left_out, ui_map_list_first_left_out);
 	}
 	if (ui_map_list_descriptions_dropped != logged_descriptions_dropped)
 	{
 		logged_descriptions_dropped = ui_map_list_descriptions_dropped;
 		if (ui_map_list_descriptions_dropped)
-			error(_error_silent, "the menus' map list's text is full (%d characters): %ld rows without their description",
+			error(_error_silent, "the menus' map list's text is full (%d characters): %d rows without their description",
 				(int)TEXT_POOL, ui_map_list_descriptions_dropped);
 	}
 	if (memcmp(counts, logged_counts, sizeof(counts)))
 	{
 		memcpy(logged_counts, counts, sizeof(counts));
-		error(_error_silent, "the menus' map list: %ld Custom Edition maps, %ld HaloMD maps, %ld Halo PC maps, "
-			"%ld map pack maps%s", counts[_map_family_custom_edition], counts[_map_family_halomd],
+		error(_error_silent, "the menus' map list: %d Custom Edition maps, %d HaloMD maps, %d Halo PC maps, "
+			"%d map pack maps%s", counts[_map_family_custom_edition], counts[_map_family_halomd],
 			counts[_map_family_halo_pc], counts[_map_family_pack], pack_menus ? " (a pack's own menus)" : "");
 	}
 	free(found);
 }
 
-long ui_map_list_count(
+int32_t ui_map_list_count(
 	void)
 {
 	view_refresh();
@@ -2041,7 +2041,7 @@ long ui_map_list_count(
 }
 
 /* the rows with the campaign's levels after the maps */
-long ui_map_list_count_with_campaign(
+int32_t ui_map_list_count_with_campaign(
 	void)
 {
 	view_refresh();
@@ -2050,27 +2050,27 @@ long ui_map_list_count_with_campaign(
 
 /* whether a row is one of the campaign's levels */
 boolean ui_map_list_row_is_campaign(
-	long row)
+	int32_t row)
 {
 	return row >= ui_map_list_multiplayer_count && row < ui_map_list_campaign_end;
 }
 
 /* the campaign maps that aren't the Xbox's levels, in the order found */
-long ui_map_list_custom_campaign_count(
+int32_t ui_map_list_custom_campaign_count(
 	void)
 {
 	return ui_map_list_count_value - ui_map_list_found_custom_campaign;
 }
 
 char const *ui_map_list_custom_campaign_name(
-	long index)
+	int32_t index)
 {
 	if (index < 0 || index >= ui_map_list_custom_campaign_count())
 		return NULL;
 	return ui_map_list[ui_map_list_found_custom_campaign + index].map_name;
 }
 
-long ui_map_list_count_all(
+int32_t ui_map_list_count_all(
 	void)
 {
 	return ui_map_list_count_value;
@@ -2085,10 +2085,10 @@ char **ui_map_list_names(
 }
 
 /* the row of a map's name (as the list or a game has it), or NONE */
-long ui_map_list_find(
+int32_t ui_map_list_find(
 	char const *map_name)
 {
-	long row;
+	int32_t row;
 
 	if (!map_name)
 		return NONE;
@@ -2103,7 +2103,7 @@ long ui_map_list_find(
 /* a row's string list index for one of its strings (_ui_map_list_string_*):
 the Xbox's own, or this list's */
 short ui_map_list_string_index(
-	long row,
+	int32_t row,
 	short kind)
 {
 	if (row < 0 || row >= ui_map_list_count_value)
@@ -2115,7 +2115,7 @@ short ui_map_list_string_index(
 
 /* a row's bitmap frame: an Xbox map's, or Halo PC's picture of it */
 short ui_map_list_picture_index(
-	long row)
+	int32_t row)
 {
 	if (row < 0 || row >= ui_map_list_count_value)
 		return 0;
@@ -2131,7 +2131,7 @@ struct bitmap_data *ui_map_list_picture(
 	if (frame_index >= UI_MAP_LIST_CAMPAIGN_PICTURE_BASE &&
 		frame_index < UI_MAP_LIST_CAMPAIGN_PICTURE_BASE + (short)NUMBEROF(campaign_level_names))
 	{
-		long bitmap_index = tag_loaded('bitm', "ui\\shell\\bitmaps\\sp_levels");
+		int32_t bitmap_index = tag_loaded('bitm', "ui\\shell\\bitmaps\\sp_levels");
 
 		return bitmap_index == NONE ? NULL :
 			bitmap_group_get_bitmap_from_sequence(bitmap_index, 0, frame_index - UI_MAP_LIST_CAMPAIGN_PICTURE_BASE);
@@ -2171,7 +2171,7 @@ and up), or NULL for any other */
 wchar_t const *ui_map_list_text(
 	short string_list_index)
 {
-	long row;
+	int32_t row;
 
 	if (string_list_index < UI_MAP_LIST_STRING_BASE)
 		return NULL;
@@ -2201,7 +2201,7 @@ struct bitmap_data *ui_map_list_family_picture(
 	char const *file)
 {
 #ifdef HALO_CUSTOM_EDITION
-	long index = family == _map_family_custom_edition || family == _map_family_halo_pc ? ce_map_index(file) : NONE;
+	int32_t index = family == _map_family_custom_edition || family == _map_family_halo_pc ? ce_map_index(file) : NONE;
 
 	if (index == NONE)
 		return NULL;
@@ -2243,11 +2243,11 @@ void ui_map_list_family_name(
 	short family,
 	char const *file,
 	wchar_t *name,
-	long size)
+	int32_t size)
 {
-	long index = family == _map_family_custom_edition || family == _map_family_halo_pc ? ce_map_index(file) : NONE;
+	int32_t index = family == _map_family_custom_edition || family == _map_family_halo_pc ? ce_map_index(file) : NONE;
 	wchar_t const *known = family == _map_family_halomd ? halomd_map_name(file) : NULL;
-	long length;
+	int32_t length;
 
 #ifdef HALO_MAP_LIST
 #endif
@@ -2281,7 +2281,7 @@ other as ui_map_list_family_name names it */
 void ui_map_list_map_name(
 	char const *map,
 	wchar_t *name,
-	long size)
+	int32_t size)
 {
 	char file[MAP_NAME_LENGTH], pack[MAP_PACK_ID_LENGTH + 1];
 	short family = map_family_parse_listed(map, file, sizeof(file));
@@ -2316,9 +2316,9 @@ text */
 void ui_map_list_map_tag(
 	char const *map,
 	char *tag,
-	long tag_size,
+	int32_t tag_size,
 	char *title,
-	long title_size)
+	int32_t title_size)
 {
 	char pack[MAP_PACK_ID_LENGTH + 1];
 	short family = map_family_parse_listed(map, NULL, 0);

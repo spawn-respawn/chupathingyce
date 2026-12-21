@@ -526,7 +526,7 @@ byte *animation_get_frame_info(struct animation const *animation, short frame_in
 	/* port: no movement for a frame past the animation's frame info (a map's
 	frame count and size) */
 	if (frame_index<0 || frame_info_size<0 || frame_info_size>(short)sizeof(no_frame_info) ||
-		((long)frame_index+1)*frame_info_size>animation->frame_info.size)
+		((int32_t)frame_index+1)*frame_info_size>animation->frame_info.size)
 	{
 		if (model_data_report_once(animation))
 		{

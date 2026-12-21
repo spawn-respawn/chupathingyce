@@ -11,13 +11,13 @@
 #include "mcc_cache.h"
 #include "mcc_camera.h"
 
-boolean mcc_camera_weapon_following(long unit_index)
+boolean mcc_camera_weapon_following(int32_t unit_index)
 {
     struct unit_datum *unit;
     struct weapon_datum *weapon;
     struct weapon_definition *definition;
     short slot;
-    long weapon_index;
+    int32_t weapon_index;
 
     if (!mcc_cache_tags_loaded() || unit_index == NONE) return FALSE;
     unit = unit_try_and_get(unit_index);

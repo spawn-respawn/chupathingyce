@@ -217,14 +217,14 @@ typedef char verify_scenario_netgame_flag_size[
 struct ctf_globals
 {
 	struct scenario_netgame_flag *flags[NUMBER_OF_CTF_TEAMS];
-	long weapon_indices[NUMBER_OF_CTF_TEAMS];
-	long scores[NUMBER_OF_CTF_TEAMS];
-	long score_to_win;
+	int32_t weapon_indices[NUMBER_OF_CTF_TEAMS];
+	int32_t scores[NUMBER_OF_CTF_TEAMS];
+	int32_t score_to_win;
 	boolean flag_warnings[NUMBER_OF_CTF_TEAMS];
 	byte pad1E[2];
-	long flag_warning_ticks[NUMBER_OF_CTF_TEAMS];
-	long flag_swap_timer;
-	long next_flag_failure_time;
+	int32_t flag_warning_ticks[NUMBER_OF_CTF_TEAMS];
+	int32_t flag_swap_timer;
+	int32_t next_flag_failure_time;
 };
 #ifndef HALO_64BIT
 
@@ -237,55 +237,55 @@ typedef char verify_ctf_globals_size[
 /* ---------- prototypes */
 
 void ctf_state_message_update_warning(
-	long team_index);
-static long ctf_create_flag_object(
+	int32_t team_index);
+static int32_t ctf_create_flag_object(
 	struct scenario_netgame_flag *flag);
 
 static void create_the_flag(
-	long team_index);
+	int32_t team_index);
 
 static void ctf_single_flag_what_is_up_message(
-	long flag_team_index);
+	int32_t flag_team_index);
 
 static void ctf_award_capture(
-	long player_index,
-	long team_index);
+	int32_t player_index,
+	int32_t team_index);
 
 static void ctf_flag_failure_sound(
-	long player_index);
+	int32_t player_index);
 
-static long ctf_find_flag_carrier(
-	long weapon_index);
+static int32_t ctf_find_flag_carrier(
+	int32_t weapon_index);
 
 static void ctf_sound_update_warning(
-	long team_index);
+	int32_t team_index);
 
 static void ctf_set_flag_warning(
-	long team_index,
+	int32_t team_index,
 	boolean warning);
 
 static void ctf_reset_flag(
-	long weapon_index);
+	int32_t weapon_index);
 
 static void ctf_player_drop_flag(
-	long player_index,
-	long weapon_index);
+	int32_t player_index,
+	int32_t weapon_index);
 
 static boolean ctf_position_near_flag(
-	long team_index,
+	int32_t team_index,
 	real_point3d const *position,
 	real radius);
 
 /* ---------- globals */
 
 static struct ctf_globals ctf_globals = { 0 };
-extern long timeout_for_endgame_sound;
+extern int32_t timeout_for_endgame_sound;
 
 /* network_game_globals.c's */
 boolean network_game_distributed_client(void);
 /* port/linux/game/network_distributed.c's */
-byte distributed_player_to_byte(long player_index);
-long distributed_player_from_byte(byte player_index);
+byte distributed_player_to_byte(int32_t player_index);
+int32_t distributed_player_from_byte(byte player_index);
 
 /* port: the host's events a client of the distributed netcode shows (each
 counts them, a client as it last had them from the host), by the flag's
@@ -301,11 +301,11 @@ static struct
 	byte returners[NUMBER_OF_CTF_TEAMS];
 } ctf_events;
 
-static void ctf_show_capture(long player_index, long team_index);
-static void ctf_show_grab(long player_index);
-static void ctf_client_flag_failure_update(long player_index);
-static void ctf_show_touch_return(long player_index);
-static void ctf_show_untouched_return(long team_index);
+static void ctf_show_capture(int32_t player_index, int32_t team_index);
+static void ctf_show_grab(int32_t player_index);
+static void ctf_client_flag_failure_update(int32_t player_index);
+static void ctf_show_touch_return(int32_t player_index);
+static void ctf_show_untouched_return(int32_t team_index);
 
 /* ---------- code */
 
@@ -328,7 +328,7 @@ static void ctf_engine_game_ending(
 }
 
 static void ctf_engine_statistics_append(
-	long statistic)
+	int32_t statistic)
 {
 	return;
 }
@@ -358,36 +358,36 @@ static void ctf_engine_post_rasterize(
 }
 
 static void ctf_engine_player_damaged_player(
-	long damaging_player_index,
-	long dead_player_index,
+	int32_t damaging_player_index,
+	int32_t dead_player_index,
 	boolean damage_type)
 {
 	return;
 }
 
 static void ctf_engine_player_killed_player(
-	long killing_player_index,
-	long killing_object_index,
-	long dead_player_index,
+	int32_t killing_player_index,
+	int32_t killing_object_index,
+	int32_t dead_player_index,
 	boolean friendly_fire)
 {
 	return;
 }
 
 static void ctf_engine_prespawn_player_update(
-	long player_index)
+	int32_t player_index)
 {
 	return;
 }
 
 void ctf_state_message_update_warning(
-	long team_index)
+	int32_t team_index)
 {
 	return;
 }
 
 static void ctf_engine_player_added(
-	long player_index)
+	int32_t player_index)
 {
 	player_get(player_index);
 
@@ -404,11 +404,11 @@ static void ctf_engine_game_starting(
 }
 
 static boolean ctf_engine_allow_pick_up(
-	long unit_index,
-	long weapon_index)
+	int32_t unit_index,
+	int32_t weapon_index)
 {
 	boolean allow_pick_up = TRUE;
-	long player_index = player_index_from_unit_index(unit_index);
+	int32_t player_index = player_index_from_unit_index(unit_index);
 
 	if (player_index != NONE && weapon_index != NONE)
 	{
@@ -428,7 +428,7 @@ static boolean ctf_engine_allow_pick_up(
 }
 
 static wchar_t *ctf_get_score_string(
-	long player_index,
+	int32_t player_index,
 	wchar_t *buffer)
 {
 	struct player_datum *player = player_get(player_index);
@@ -442,7 +442,7 @@ static wchar_t *ctf_get_score_string(
 }
 
 static wchar_t *ctf_get_team_score_string(
-	long team_index,
+	int32_t team_index,
 	wchar_t *buffer)
 {
 	usprintf(
@@ -464,7 +464,7 @@ static boolean ctf_starting_location_near_enemy_flag(
 	struct player_starting_location const *starting_location)
 {
 	boolean assault = game_engine_get_variant()->game_engine_variant.ctf.assault > 0;
-	long own_team_index = starting_location->team_index % 2;
+	int32_t own_team_index = starting_location->team_index % 2;
 	real distance_to_own_flag = distance_squared3d(
 		&ctf_globals.flags[own_team_index]->position,
 		&starting_location->position);
@@ -488,7 +488,7 @@ static void ctf_custom_flags_teams_kept(
 	boolean valid[NUMBER_OF_CTF_TEAMS] = { FALSE, FALSE };
 	short starting_location_count = player_get_starting_location_count();
 	short starting_location_index;
-	long team_index;
+	int32_t team_index;
 
 	kept[0] = FALSE;
 	kept[1] = FALSE;
@@ -513,7 +513,7 @@ static void ctf_custom_flags_teams_kept(
 	{
 		kept[team_index] = any[team_index] && !valid[team_index];
 		if (kept[team_index])
-			platform_log("ctf: the layout's flags leave team %ld no spawn: its spawns kept", team_index);
+			platform_log("ctf: the layout's flags leave team %d no spawn: its spawns kept", team_index);
 	}
 }
 #endif
@@ -522,7 +522,7 @@ static boolean ctf_engine_initialize_for_new_map(
 	void)
 {
 	struct scenario *scenario;
-	long team_index;
+	int32_t team_index;
 	short starting_location_count;
 	short starting_location_index;
 #ifndef HALO_CONSOLE_NO_FORGE
@@ -543,13 +543,13 @@ static boolean ctf_engine_initialize_for_new_map(
 	scenario = global_scenario_get();
 	for (team_index = 0; team_index < NUMBER_OF_CTF_TEAMS; team_index++)
 	{
-		long flag_index = find_netgame_flag(
+		int32_t flag_index = find_netgame_flag(
 			NULL,
 			0.0f,
 			0.0f,
 			_netgame_flag_ctf_flag,
 			(short)team_index);
-		long flag_slot;
+		int32_t flag_slot;
 
 		ctf_globals.scores[team_index] = 0;
 		flag_slot = team_index;
@@ -573,7 +573,7 @@ static boolean ctf_engine_initialize_for_new_map(
 
 	if (game_engine_get_variant()->game_engine_variant.ctf.single_flag_time > 0)
 	{
-		long flag_to_create = random_range(0, NUMBER_OF_CTF_TEAMS);
+		int32_t flag_to_create = random_range(0, NUMBER_OF_CTF_TEAMS);
 
 		match_assert(
 			"c:\\halo\\SOURCE\\game\\game_engine_ctf.c",
@@ -617,8 +617,8 @@ static boolean ctf_engine_initialize_for_new_map(
 		else if (match_game_type(game_engine_ctf, 4, starting_location->game_types))
 		{
 			boolean assault = game_engine_get_variant()->game_engine_variant.ctf.assault > 0;
-			long location_team_index = starting_location->team_index;
-			long own_team_index = location_team_index % 2;
+			int32_t location_team_index = starting_location->team_index;
+			int32_t own_team_index = location_team_index % 2;
 			real distance_to_own_flag = distance_squared3d(
 				&ctf_globals.flags[own_team_index]->position,
 				&starting_location->position);
@@ -648,10 +648,10 @@ static boolean ctf_engine_initialize_for_new_map(
 }
 
 static void ctf_engine_player_update(
-	long player_index)
+	int32_t player_index)
 {
 	struct player_datum *player = player_get(player_index);
-	long unit_index;
+	int32_t unit_index;
 
 	if (game_engine_player_has_flag(player_index))
 		game_engine_player_depower_active_camo(player_index);
@@ -672,7 +672,7 @@ static void ctf_engine_player_update(
 
 		if (unit->unit.current_weapon_index != NONE)
 		{
-			long weapon_index = unit->unit.weapon_object_indices[unit->unit.current_weapon_index];
+			int32_t weapon_index = unit->unit.weapon_object_indices[unit->unit.current_weapon_index];
 
 			if (weapon_index != NONE)
 			{
@@ -722,13 +722,13 @@ static void ctf_engine_player_update(
 }
 
 static void ctf_engine_weapon_update(
-	long weapon_index,
+	int32_t weapon_index,
 	struct weapon_datum *weapon)
 {
-	long carrier_player_index;
-	long team_index;
-	long ticks;
-	long other_team_index;
+	int32_t carrier_player_index;
+	int32_t team_index;
+	int32_t ticks;
+	int32_t other_team_index;
 	real_point3d position;
 
 	match_assert(
@@ -768,7 +768,7 @@ static void ctf_engine_weapon_update(
 
 	ticks = game_time_get();
 	if (!network_game_distributed_client() &&
-		(unsigned long)(ticks - weapon->item.last_owned_time) > CTF_FLAG_RETURN_TIME &&
+		(uint32_t)(ticks - weapon->item.last_owned_time) > CTF_FLAG_RETURN_TIME &&
 		weapon_is_flag(weapon_index))
 	{
 		boolean connected_to_map = TEST_FLAG(
@@ -777,7 +777,7 @@ static void ctf_engine_weapon_update(
 
 		if (connected_to_map && weapon->object.parent_object_index == NONE)
 		{
-			long return_team_index = weapon->object.owner_team_index;
+			int32_t return_team_index = weapon->object.owner_team_index;
 
 			if (TEST_FLAG(weapon->weapon.flags, _ctf_weapon_handled_bit))
 			{
@@ -826,8 +826,8 @@ static void ctf_engine_weapon_update(
 }
 
 static boolean ctf_weapon_pickup(
-	long weapon_index,
-	long player_index)
+	int32_t weapon_index,
+	int32_t player_index)
 {
 	struct weapon_datum *weapon = weapon_get(weapon_index);
 	boolean result = TRUE;
@@ -889,7 +889,7 @@ static boolean ctf_weapon_pickup(
 }
 
 static void ctf_weapon_drop(
-	long weapon_index)
+	int32_t weapon_index)
 {
 	match_assert(
 		"c:\\halo\\SOURCE\\game\\game_engine_ctf.c",
@@ -903,7 +903,7 @@ static void ctf_engine_update(
 	void)
 {
 	boolean game_over = FALSE;
-	long team_index;
+	int32_t team_index;
 
 	for (team_index = 0; team_index < NUMBER_OF_CTF_TEAMS; team_index++)
 	{
@@ -921,8 +921,8 @@ static void ctf_engine_update(
 	return;
 }
 
-static long ctf_get_score(
-	long player_index,
+static int32_t ctf_get_score(
+	int32_t player_index,
 	enum get_score_type score_type)
 {
 	struct player_datum *player = player_get(player_index);
@@ -936,7 +936,7 @@ static long ctf_get_score(
 static wchar_t *ctf_get_score_header_string(
 	wchar_t *buffer)
 {
-	long string_list_index = tag_loaded(UNICODE_STRING_LIST_TAG, "ui\\multiplayer_game_text");
+	int32_t string_list_index = tag_loaded(UNICODE_STRING_LIST_TAG, "ui\\multiplayer_game_text");
 
 	wchar_t *string;
 
@@ -952,16 +952,16 @@ static wchar_t *ctf_get_score_header_string(
 }
 
 static boolean ctf_engine_display_score(
-	long player_index,
-	long message,
-	long parameter2,
+	int32_t player_index,
+	int32_t message,
+	int32_t parameter2,
 	wchar_t *buffer,
-	long buffer_size)
+	int32_t buffer_size)
 {
 	struct player_datum *player = player_get(player_index);
-	long team_index = player->team_index;
-	long other_team_index = (team_index + 1) % 2;
-	long string_list_index;
+	int32_t team_index = player->team_index;
+	int32_t other_team_index = (team_index + 1) % 2;
+	int32_t string_list_index;
 	wchar_t *string;
 	boolean result = TRUE;
 
@@ -1183,7 +1183,7 @@ static boolean ctf_engine_display_score(
 }
 
 static real ctf_engine_starting_location_rating(
-	long player_index,
+	int32_t player_index,
 	struct player_starting_location const *starting_location)
 {
 	real rating = 1.0f;
@@ -1216,7 +1216,7 @@ static real ctf_engine_starting_location_rating(
 }
 
 static boolean ctf_test_flag(
-	long flag)
+	int32_t flag)
 {
 	boolean result = FALSE;
 
@@ -1228,12 +1228,12 @@ static boolean ctf_test_flag(
 
 /* ---------- private code */
 
-static long ctf_create_flag_object(
+static int32_t ctf_create_flag_object(
 	struct scenario_netgame_flag *flag)
 {
 	struct object_placement_data placement_data;
-	long flag_definition_index = get_flag_definition_index();
-	long weapon_index;
+	int32_t flag_definition_index = get_flag_definition_index();
+	int32_t weapon_index;
 
 	object_placement_data_new(&placement_data, flag_definition_index, NONE);
 	placement_data.position = flag->position;
@@ -1245,13 +1245,13 @@ static long ctf_create_flag_object(
 }
 
 static void create_the_flag(
-	long team_index)
+	int32_t team_index)
 {
 	struct scenario_netgame_flag *flag = ctf_globals.flags[team_index];
 
 	if (flag)
 	{
-		long weapon_index = ctf_create_flag_object(flag);
+		int32_t weapon_index = ctf_create_flag_object(flag);
 
 		match_assert(
 			"c:\\halo\\SOURCE\\game\\game_engine_ctf.c",
@@ -1273,7 +1273,7 @@ static void create_the_flag(
 }
 
 static void ctf_single_flag_what_is_up_message(
-	long flag_team_index)
+	int32_t flag_team_index)
 {
 	game_show_score_team(flag_team_index % 2, _ctf_message_you_are_on_defense);
 	game_show_score_team((flag_team_index + 1) % 2, _ctf_message_you_are_on_attack);
@@ -1282,8 +1282,8 @@ static void ctf_single_flag_what_is_up_message(
 }
 
 static void ctf_award_capture(
-	long player_index,
-	long team_index)
+	int32_t player_index,
+	int32_t team_index)
 {
 	struct player_datum *player = player_get(player_index);
 
@@ -1315,8 +1315,8 @@ static void ctf_award_capture(
 /* port: what the host's events show every machine's players (the host's
 from the event, a client's from the host's state) */
 static void ctf_show_capture(
-	long player_index,
-	long team_index)
+	int32_t player_index,
+	int32_t team_index)
 {
 	game_engine_play_multiplayer_sound(
 		team_index == _team_red ?
@@ -1336,7 +1336,7 @@ static void ctf_show_capture(
 }
 
 static void ctf_show_grab(
-	long player_index)
+	int32_t player_index)
 {
 	struct player_datum *player = player_get(player_index);
 
@@ -1355,7 +1355,7 @@ static void ctf_show_grab(
 }
 
 static void ctf_show_touch_return(
-	long player_index)
+	int32_t player_index)
 {
 	struct player_datum *player = player_get(player_index);
 
@@ -1375,7 +1375,7 @@ static void ctf_show_touch_return(
 }
 
 static void ctf_show_untouched_return(
-	long team_index)
+	int32_t team_index)
 {
 	game_engine_play_multiplayer_sound(
 		team_index == _team_red ?
@@ -1389,7 +1389,7 @@ static void ctf_show_untouched_return(
 }
 
 static void ctf_flag_failure_sound(
-	long player_index)
+	int32_t player_index)
 {
 	if (game_time_get() > ctf_globals.next_flag_failure_time)
 	{
@@ -1412,12 +1412,12 @@ sends, its record of the flag taken). The failure
 of touching one's own flag away from home when it must be reset
 (ctf_weapon_pickup) is not sounded: the pickup is the host's */
 static void ctf_client_flag_failure_update(
-	long player_index)
+	int32_t player_index)
 {
 	struct player_datum *player = player_get(player_index);
 	struct unit_datum *unit;
-	long weapon_index;
-	long team_index = player->team_index;
+	int32_t weapon_index;
+	int32_t team_index = player->team_index;
 
 	if (player->local_player_index == NONE ||
 		player->unit_index == NONE ||
@@ -1448,12 +1448,12 @@ static void ctf_client_flag_failure_update(
 	return;
 }
 
-static long ctf_find_flag_carrier(
-	long weapon_index)
+static int32_t ctf_find_flag_carrier(
+	int32_t weapon_index)
 {
 	struct data_iterator iterator;
 	struct player_datum *player;
-	long carrier_player_index = NONE;
+	int32_t carrier_player_index = NONE;
 
 	data_iterator_new(&iterator, player_data);
 	player = (struct player_datum *)data_iterator_next(&iterator);
@@ -1473,7 +1473,7 @@ static long ctf_find_flag_carrier(
 }
 
 static void ctf_sound_update_warning(
-	long team_index)
+	int32_t team_index)
 {
 	if (ctf_globals.flag_warnings[team_index])
 	{
@@ -1493,7 +1493,7 @@ static void ctf_sound_update_warning(
 }
 
 static void ctf_set_flag_warning(
-	long team_index,
+	int32_t team_index,
 	boolean warning)
 {
 	ctf_globals.flag_warnings[team_index] = warning;
@@ -1503,7 +1503,7 @@ static void ctf_set_flag_warning(
 }
 
 static void ctf_reset_flag(
-	long weapon_index)
+	int32_t weapon_index)
 {
 	struct weapon_datum *weapon = weapon_get(weapon_index);
 	struct scenario_netgame_flag *flag;
@@ -1520,11 +1520,11 @@ static void ctf_reset_flag(
 }
 
 static void ctf_player_drop_flag(
-	long player_index,
-	long weapon_index)
+	int32_t player_index,
+	int32_t weapon_index)
 {
 	struct player_datum *player = player_get(player_index);
-	long unit_index = player->unit_index;
+	int32_t unit_index = player->unit_index;
 
 	match_assert(
 		"c:\\halo\\SOURCE\\game\\game_engine_ctf.c",
@@ -1538,7 +1538,7 @@ static void ctf_player_drop_flag(
 }
 
 static boolean ctf_position_near_flag(
-	long team_index,
+	int32_t team_index,
 	real_point3d const *position,
 	real radius)
 {
@@ -1610,14 +1610,14 @@ objects are the host's, at the same indices everywhere: the flags' scenario
 places are each machine's own pointers) */
 struct ctf_network_state
 {
-	long weapon_indices[NUMBER_OF_CTF_TEAMS];
-	long scores[NUMBER_OF_CTF_TEAMS];
+	int32_t weapon_indices[NUMBER_OF_CTF_TEAMS];
+	int32_t scores[NUMBER_OF_CTF_TEAMS];
 	boolean flag_warnings[NUMBER_OF_CTF_TEAMS];
-	long flag_warning_ticks[NUMBER_OF_CTF_TEAMS];
-	long flag_swap_timer;
+	int32_t flag_warning_ticks[NUMBER_OF_CTF_TEAMS];
+	int32_t flag_swap_timer;
 	/* the flags and their teams (single flag swaps the flag's team,
 	ctf_engine_weapon_update), NONE for none */
-	long flag_indices[NUMBER_OF_CTF_TEAMS];
+	int32_t flag_indices[NUMBER_OF_CTF_TEAMS];
 	short flag_team_indices[NUMBER_OF_CTF_TEAMS];
 	/* the host's events (ctf_events) */
 	byte captures[NUMBER_OF_CTF_TEAMS];
@@ -1635,8 +1635,8 @@ typedef char verify_ctf_network_state_size[
 /* port: Capture the Flag's scores and flag swap timer, as Custom Edition's
 clients are told them (server/src/server_ce.c) */
 void game_engine_ctf_get_state(
-	long scores[2],
-	long *flag_swap_timer)
+	int32_t scores[2],
+	int32_t *flag_swap_timer)
 {
 	scores[0] = ctf_globals.scores[0];
 	scores[1] = ctf_globals.scores[1];
@@ -1646,15 +1646,15 @@ void game_engine_ctf_get_state(
 
 /* the distributed netcode (port/linux/game/network_distributed.c): the game
 type's state the host sends its clients, which take it as it is */
-long game_engine_ctf_write_network_state(
+int32_t game_engine_ctf_write_network_state(
 	byte *buffer,
-	long size)
+	int32_t size)
 {
 	struct ctf_network_state state;
 	struct object_iterator iterator;
 	short flag_count = 0;
 
-	if (size < (long)sizeof(state))
+	if (size < (int32_t)sizeof(state))
 		return 0;
 	csmemset(&state, 0, sizeof(state));
 	csmemcpy(state.weapon_indices, ctf_globals.weapon_indices, sizeof(state.weapon_indices));
@@ -1771,13 +1771,13 @@ boolean game_engine_ctf_bot_snapshot(struct halo_bot_ctf_snapshot *snapshot)
 
 boolean game_engine_ctf_read_network_state(
 	byte const *buffer,
-	long size,
+	int32_t size,
 	boolean first)
 {
 	struct ctf_network_state state;
 	short flag_index;
 
-	if (size != (long)sizeof(state))
+	if (size != (int32_t)sizeof(state))
 		return FALSE;
 	csmemcpy(&state, buffer, sizeof(state));
 	/* the scores first: a capture's message shows them (ctf_show_capture) */
@@ -1788,7 +1788,7 @@ boolean game_engine_ctf_read_network_state(
 	swap did (ctf_engine_weapon_update) */
 	for (flag_index = 0; flag_index < NUMBER_OF_CTF_TEAMS; flag_index++)
 	{
-		long weapon_index = state.flag_indices[flag_index];
+		int32_t weapon_index = state.flag_indices[flag_index];
 		short team_index = state.flag_team_indices[flag_index];
 		struct weapon_datum *weapon;
 
@@ -1822,14 +1822,14 @@ boolean game_engine_ctf_read_network_state(
 	{
 		if (state.grabs[flag_index] != ctf_events.grabs[flag_index])
 		{
-			long player_index = distributed_player_from_byte(state.grabbers[flag_index]);
+			int32_t player_index = distributed_player_from_byte(state.grabbers[flag_index]);
 
 			if (player_index != NONE)
 				ctf_show_grab(player_index);
 		}
 		if (state.returns[flag_index] != ctf_events.returns[flag_index])
 		{
-			long player_index = distributed_player_from_byte(state.returners[flag_index]);
+			int32_t player_index = distributed_player_from_byte(state.returners[flag_index]);
 
 			if (player_index != NONE)
 				ctf_show_touch_return(player_index);
@@ -1861,15 +1861,15 @@ boolean game_engine_ctf_read_network_state(
 /* port: (game_engine.h) the state in the wire's byte order, either way */
 void game_engine_ctf_network_state_byte_swap(
 	byte *buffer,
-	long size)
+	int32_t size)
 {
 	struct ctf_network_state *state = (struct ctf_network_state *)buffer;
 
-	if (size != (long)sizeof(*state))
+	if (size != (int32_t)sizeof(*state))
 		return;
-	GAME_ENGINE_NETWORK_STATE_SWAP(state, weapon_indices, scores, sizeof(long));
+	GAME_ENGINE_NETWORK_STATE_SWAP(state, weapon_indices, scores, sizeof(int32_t));
 	/* (the flags' warnings are booleans: bytes) */
-	GAME_ENGINE_NETWORK_STATE_SWAP(state, flag_warning_ticks, flag_indices, sizeof(long));
+	GAME_ENGINE_NETWORK_STATE_SWAP(state, flag_warning_ticks, flag_indices, sizeof(int32_t));
 	GAME_ENGINE_NETWORK_STATE_SWAP(state, flag_team_indices, flag_team_indices, sizeof(short));
 }
 #endif

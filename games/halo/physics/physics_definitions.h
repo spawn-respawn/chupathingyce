@@ -6,6 +6,7 @@ header included in hcex build.
 
 #ifndef __PHYSICS_DEFINITIONS_H
 #define __PHYSICS_DEFINITIONS_H
+#include <stdint.h>
 #pragma once
 
 /* ---------- headers */
@@ -42,7 +43,7 @@ struct mass_point_definition
 	char name[32];
 	short powered_mass_point_index;
 	short model_node_index;
-	unsigned long flags;
+	uint32_t flags;
 	real relative_mass;
 	real mass;
 	real relative_density;

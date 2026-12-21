@@ -59,7 +59,7 @@ struct camera_action
 struct unit_camera_track
 {
 	struct tag_reference track;
-	long unused[3];
+	int32_t unused[3];
 };
 
 typedef char unit_camera_track_size_assert[
@@ -67,10 +67,10 @@ typedef char unit_camera_track_size_assert[
 
 /* ---------- prototypes */
 
-static long bored_camera_shot_threshold_milliseconds(
-	long boredom_count);
-static long bored_camera_shot_duration_milliseconds(
-	long boredom_count);
+static int32_t bored_camera_shot_threshold_milliseconds(
+	int32_t boredom_count);
+static int32_t bored_camera_shot_duration_milliseconds(
+	int32_t boredom_count);
 
 /* ---------- globals */
 
@@ -90,7 +90,7 @@ void bored_camera_update(
 	struct camera_action const *action,
 	struct camera_command *result)
 {
-	unsigned long now;
+	uint32_t now;
 
 	now = system_milliseconds();
 	match_assert("c:\\halo\\SOURCE\\camera\\bored_camera.c", 51, camera);
@@ -101,7 +101,7 @@ void bored_camera_update(
 	if (camera->timer_milliseconds < bored_camera_shot_threshold_milliseconds(camera->boredom_count))
 	{
 		struct player_control_unit_camera_info camera_info;
-		long aiming_unit_index;
+		int32_t aiming_unit_index;
 
 		aiming_unit_index = player_control_get_aiming_unit_index(
 			action->local_player_index);
@@ -112,7 +112,7 @@ void bored_camera_update(
 
 		if (aiming_unit_index != NONE)
 		{
-			long timer_milliseconds;
+			int32_t timer_milliseconds;
 			real_point3d camera_position;
 			real_euler_angles2d angles;
 			real field_of_view;
@@ -165,12 +165,12 @@ void bored_camera_update(
 					valid_real(result->field_of_view) && result->field_of_view>=0.001f && result->field_of_view<=_pi / 2.f &&
 					valid_real(result->timer) && result->timer>=0.f && result->timer<=3600.f)))
 			{
-				long flags = result->flags;
+				int32_t flags = result->flags;
 
 				display_assert(
 					csprintf(
 						temporary,
-						"Invalid camera command.\nF: (%f, %f, %f) U: (%f, %f, %f)\nP: (%f, %f, %f) O: (%f, %f, %f)\nD: %f V: (%f, %f, %f), FOV: %f, T: %f, FL: %ld",
+						"Invalid camera command.\nF: (%f, %f, %f) U: (%f, %f, %f)\nP: (%f, %f, %f) O: (%f, %f, %f)\nD: %f V: (%f, %f, %f), FOV: %f, T: %f, FL: %d",
 						result->forward.i,
 						result->forward.j,
 						result->forward.k,
@@ -202,14 +202,14 @@ void bored_camera_update(
 
 /* ---------- private code */
 
-static long bored_camera_shot_threshold_milliseconds(
-	long boredom_count)
+static int32_t bored_camera_shot_threshold_milliseconds(
+	int32_t boredom_count)
 {
 	return MIN(boredom_count, 3) * 1000;
 }
 
-static long bored_camera_shot_duration_milliseconds(
-	long boredom_count)
+static int32_t bored_camera_shot_duration_milliseconds(
+	int32_t boredom_count)
 {
 	return MIN(boredom_count + 1, 3) * 10000;
 }

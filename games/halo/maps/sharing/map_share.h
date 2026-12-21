@@ -28,6 +28,7 @@ distributed.c): nothing here changes the network version.
 
 #ifndef __MAP_SHARE_H
 #define __MAP_SHARE_H
+#include <stdint.h>
 #pragma once
 
 /* ---------- constants */
@@ -93,27 +94,27 @@ enum
 
 /* numbers in the wire's order (little-endian), whatever this machine's */
 void map_share_put16(unsigned char *at, unsigned int value);
-void map_share_put32(unsigned char *at, unsigned long value);
+void map_share_put32(unsigned char *at, uint32_t value);
 unsigned int map_share_get16(unsigned char const *at);
-unsigned long map_share_get32(unsigned char const *at);
+uint32_t map_share_get32(unsigned char const *at);
 
 /* a distributed message of body_size bytes (its 8-byte header, then the
 body) built in message (MAP_SHARE_DISTRIBUTED_HEADER_SIZE + body_size
 bytes): the message header word, its type, a count of 1 and game_time.
 Returns its size */
 short map_share_message_build(unsigned char *message, unsigned char type, unsigned char const *body, short body_size,
-	long game_time);
+	int32_t game_time);
 /* a received message's type and body (message of size bytes, its message
 header in this machine's order): FALSE when it is none of 83 to 86 */
-boolean map_share_message_parse(void const *message, long size, unsigned char *type, unsigned char const **body,
-	long *body_size);
+boolean map_share_message_parse(void const *message, int32_t size, unsigned char *type, unsigned char const **body,
+	int32_t *body_size);
 
 /* the level name field of a request or offer: TRUE with it in level (64
 bytes) when it holds 1 to 63 characters and its terminator */
 boolean map_share_level_parse(unsigned char const *field, char *level);
 /* a game record's map version of a file hash: its first 4 bytes, big-endian,
 1 for 0 */
-unsigned long map_share_hash_version(unsigned char const *hash);
+uint32_t map_share_hash_version(unsigned char const *hash);
 /* a level name a Custom Edition map's (custom_maps\<file>), with a safe file
 name (printable ASCII, no separators or characters file systems refuse, no
 dot or space at either end, not a Windows device name): TRUE with the file
@@ -147,10 +148,10 @@ void map_share_update(void);
 /* a client machine's distributed message (network_server_message_handler.c),
 from its stream, whether or not it has loaded the game: TRUE if it was one
 of map sharing's (taken or dropped) */
-boolean map_share_host_message(long machine_index, void const *message, long size);
+boolean map_share_host_message(int32_t machine_index, void const *message, int32_t size);
 /* whether a machine that joined counts as downloading the host's map: not
 refused or timed out for having no player (network_server_manager.c) */
-boolean map_share_host_downloading(long machine_index);
+boolean map_share_host_downloading(int32_t machine_index);
 
 /* ---------- map_share_client.c */
 
@@ -160,10 +161,10 @@ boolean map_share_fetching(void);
 void map_share_fetch_update(boolean main_menu_loaded, real seconds);
 /* the host's game record (network_client_manager.c), its map as the wire
 names it: TRUE when the fetch takes it, in place of loading the map */
-boolean map_share_fetch_game_record(char const *wire_level, unsigned long version, short player_count);
+boolean map_share_fetch_game_record(char const *wire_level, uint32_t version, short player_count);
 /* the host's distributed message (network_client_message_handler.c): TRUE
 if the fetch took it */
-boolean map_share_client_message(void const *message, long size, boolean reliable);
+boolean map_share_client_message(void const *message, int32_t size, boolean reliable);
 /* the fetch's machine's name (network_game_manager.c) */
 char const *map_share_fetch_machine_name(void);
 
@@ -174,7 +175,7 @@ identifier, as network_game_client_join_invite_host takes them), the
 network searching and the game not joined: TRUE if it began (its progress
 map_download_get's). The game is joined as a machine with no player, and
 left again once the file is whole or the download failed */
-boolean map_share_player_start(char const *host, char const *file, unsigned long version);
+boolean map_share_player_start(char const *host, char const *file, uint32_t version);
 /* whether one is under way (until the game is left) */
 boolean map_share_player_busy(void);
 /* each frame while one is (browser_screen_host_download_update's, from the

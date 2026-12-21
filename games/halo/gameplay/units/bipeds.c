@@ -285,7 +285,7 @@ symbols in this file:
 
 /* port: port/linux/game/network_objects.c's (a client deletes the host's
 objects on the host's word alone) */
-boolean network_objects_may_delete(long object_index);
+boolean network_objects_may_delete(int32_t object_index);
 /* port: port/linux/game/network_distributed.c's (riders leave a vehicle on
 the ground whose up is below it: 0 but in a network game whose version's
 layout says another) */
@@ -383,18 +383,18 @@ struct biped_contact_point
 
 struct game_globals_falling_damage
 {
-	long falling_unused[2];
+	int32_t falling_unused[2];
 	real falling_distance_lower_bound;
 	real falling_distance_upper_bound;
 	struct tag_reference falling_damage;
-	long terminal_velocity_unused[2];
+	int32_t terminal_velocity_unused[2];
 	real maximum_distance;
 	struct tag_reference maximum_distance_damage;
 	struct tag_reference vehicle_hit_environment_damage_effect;
 	struct tag_reference vehicle_killed_unit_damage_effect;
 	struct tag_reference vehicle_collision_damage;
 	struct tag_reference flaming_death_damage;
-	long unused7c[4];
+	int32_t unused7c[4];
 	real runtime_maximum_falling_velocity;
 	real runtime_minimum_damage_velocity;
 	real runtime_maximum_damage_velocity;
@@ -402,7 +402,7 @@ struct game_globals_falling_damage
 
 struct biped_physics
 {
-	long biped_index;
+	int32_t biped_index;
 	word in_flags;
 	word pad6;
 	real_point3d position;
@@ -426,14 +426,14 @@ struct biped_physics
 	real uphill_k1;
 	real uphill_velocity_scale;
 	real_plane3d ground_plane;
-	long existing_support_surface_index;
+	int32_t existing_support_surface_index;
 	real gravity;
-	long bumped_object_index;
-	long elevator_object_index;
+	int32_t bumped_object_index;
+	int32_t elevator_object_index;
 	word out_flags;
 	word padA2;
-	long support_surface_index;
-	long stick_surface_index;
+	int32_t support_surface_index;
+	int32_t stick_surface_index;
 	real_point3d new_position;
 	real_vector3d new_velocity;
 	real landing_velocity;
@@ -463,7 +463,7 @@ struct animation_frame_info_dx_dy_dz_dyaw
 
 struct vehicle_runtime_datum
 {
-	long definition_index;
+	int32_t definition_index;
 	struct _object_datum object;
 	struct _unit_datum unit;
 	struct
@@ -484,20 +484,20 @@ struct scenario_object_datum
 	real_euler_angles3d rotation;
 	word on_bsp_flags;
 	word misc_flags;
-	unsigned long unused;
+	uint32_t unused;
 };
 
 struct scenario_object_permutation
 {
-	unsigned long change_colors[4];
+	uint32_t change_colors[4];
 	byte region_permutations[8];
-	unsigned long unused[2];
+	uint32_t unused[2];
 };
 
 struct scenario_unit_datum
 {
 	real body_vitality;
-	unsigned long flags;
+	uint32_t flags;
 };
 
 struct scenario_biped_datum
@@ -510,26 +510,26 @@ struct scenario_biped_datum
 /* ---------- prototypes */
 
 static void biped_make_footstep(
-	long biped_index,
+	int32_t biped_index,
 	short event_index,
 	short contact_point_index);
 static void biped_bumped_object(
-	long biped_index,
-	long object_index,
+	int32_t biped_index,
+	int32_t object_index,
 	real_vector3d const *old_velocity);
 static void biped_falling_damage(
-	long biped_index,
+	int32_t biped_index,
 	real collision_velocity);
 static void biped_start_landing(
-	long biped_index,
+	int32_t biped_index,
 	real landing_velocity);
 static void biped_update_jumping(
-	long biped_index,
+	int32_t biped_index,
 	struct unit_animation_update_data *animation);
 static void biped_update_physics(
 	struct biped_physics *physics);
 static void biped_snap_facing(
-	long biped_index);
+	int32_t biped_index);
 
 /* ---------- globals */
 
@@ -624,7 +624,7 @@ void bipeds_dispose(
 }
 
 void biped_place(
-	long biped_index,
+	int32_t biped_index,
 	struct scenario_object_datum *scenario_object)
 {
 	struct scenario_biped_datum *scenario_biped = (struct scenario_biped_datum *)scenario_object;
@@ -636,13 +636,13 @@ void biped_place(
 }
 
 void biped_delete(
-	long biped_index)
+	int32_t biped_index)
 {
 	return;
 }
 
 void biped_reset(
-	long biped_index)
+	int32_t biped_index)
 {
 	struct biped_datum *biped = biped_get(biped_index);
 	csmemset(&biped->biped, 0, sizeof(biped->biped));
@@ -653,7 +653,7 @@ void biped_reset(
 }
 
 void biped_disconnect_from_structure_bsp(
-	long biped_index)
+	int32_t biped_index)
 {
 	struct biped_datum *biped;
 
@@ -666,7 +666,7 @@ void biped_disconnect_from_structure_bsp(
 }
 
 void biped_get_physics_pill(
-	long biped_index,
+	int32_t biped_index,
 	real_point3d *base,
 	real *height,
 	real *width)
@@ -697,7 +697,7 @@ void biped_get_physics_pill(
 }
 
 void biped_stop_melee_attack(
-	long biped_index)
+	int32_t biped_index)
 {
 	struct biped_datum *biped;
 
@@ -709,7 +709,7 @@ void biped_stop_melee_attack(
 }
 
 void biped_start_limp_body_physics(
-	long biped_index)
+	int32_t biped_index)
 {
 	struct biped_datum *biped = biped_get(biped_index);
 	boolean uses_limp_body_physics = TEST_FLAG(
@@ -733,7 +733,7 @@ void biped_start_limp_body_physics(
 }
 
 void biped_stop_limp_body_physics(
-	long biped_index)
+	int32_t biped_index)
 {
 	struct biped_datum *biped;
 	struct biped_definition *definition;
@@ -751,8 +751,8 @@ void biped_stop_limp_body_physics(
 }
 
 static void biped_bumped_object(
-	long biped_index,
-	long object_index,
+	int32_t biped_index,
+	int32_t object_index,
 	real_vector3d const *old_velocity)
 {
 	struct biped_datum *biped = biped_get(biped_index);
@@ -807,7 +807,7 @@ static void biped_bumped_object(
 }
 
 static void biped_falling_damage(
-	long biped_index,
+	int32_t biped_index,
 	real collision_velocity)
 {
 	struct biped_datum *biped = biped_get(biped_index);
@@ -867,7 +867,7 @@ static void biped_falling_damage(
 				player_index_from_unit_index(biped_index) == NONE &&
 				network_objects_may_delete(biped_index))
 			{
-				long actor_index = biped->unit.swarm_actor_index;
+				int32_t actor_index = biped->unit.swarm_actor_index;
 
 				if (actor_index == NONE)
 					actor_index = biped->unit.actor_index;
@@ -890,7 +890,7 @@ static void biped_falling_damage(
 }
 
 boolean biped_flying_through_air(
-	long biped_index)
+	int32_t biped_index)
 {
 	struct biped_datum *biped;
 	struct biped_definition *definition;
@@ -904,7 +904,7 @@ boolean biped_flying_through_air(
 }
 
 static void biped_start_landing(
-	long biped_index,
+	int32_t biped_index,
 	real landing_velocity)
 {
 	struct biped_datum *biped = biped_get(biped_index);
@@ -948,19 +948,19 @@ static void biped_start_landing(
 		biped->biped.landing = landing_type;
 		biped->biped.landing_recovery_counter = 0;
 		biped->biped.landing_recovery_time =
-			(char)(long)(recovery_time * velocity);
+			(char)(int32_t)(recovery_time * velocity);
 	}
 
 	return;
 }
 
 void biped_adjust_placement(
-	long object_index,
+	int32_t object_index,
 	struct object_placement_data *data)
 {
 	struct biped_datum *biped = biped_get(object_index);
 	struct biped_definition *definition = biped_definition_get(biped->definition_index);
-	unsigned long flags = definition->biped.flags;
+	uint32_t flags = definition->biped.flags;
 
 	if (TEST_FLAG(flags, _biped_pill_centered_at_origin_bit) &&
 		!TEST_FLAG(flags, _biped_flying_bit))
@@ -976,13 +976,13 @@ void biped_adjust_placement(
 }
 
 void biped_export_function_values(
-	long biped_index)
+	int32_t biped_index)
 {
 	struct biped_datum *biped = biped_get(biped_index);
 	struct biped_definition *biped_definition = biped_definition_get(biped->definition_index);
 	real *function_values = biped->object.incoming_function_values;
 	short *function_modes = biped_definition->biped.function_modes;
-	long function_index;
+	int32_t function_index;
 
 	for (function_index = NUMBER_OF_INCOMING_OBJECT_FUNCTIONS; function_index; --function_index, ++function_modes, ++function_values)
 	{
@@ -1006,7 +1006,7 @@ void biped_export_function_values(
 }
 
 void biped_get_sight_position(
-	long biped_index,
+	int32_t biped_index,
 	short estimate_mode,
 	real_point3d const *estimated_body_position,
 	real_vector3d *desired_facing,
@@ -1081,7 +1081,7 @@ void biped_get_sight_position(
 }
 
 void biped_get_autoaim_pill(
-	long biped_index,
+	int32_t biped_index,
 	real_point3d *base,
 	real_vector3d *height,
 	real *width)
@@ -1126,8 +1126,8 @@ void biped_get_autoaim_pill(
 }
 
 boolean biped_fix_position(
-	long biped_index,
-	long line_of_sight_object_index,
+	int32_t biped_index,
+	int32_t line_of_sight_object_index,
 	real_point3d const *new_position,
 	real_point3d *final_position,
 	real maximum_radius_fudge_factor,
@@ -1149,7 +1149,7 @@ boolean biped_fix_position(
 		boolean line_of_sight_only;
 		real_point3d line_of_sight_position;
 		struct biped_datum *biped;
-		unsigned long collision_flags;
+		uint32_t collision_flags;
 		real_point3d position;
 		real pill_height;
 		real pill_width;
@@ -1239,7 +1239,7 @@ boolean biped_fix_position(
 				++fudge_vector_index)
 			{
 				real_point3d fixed_position;
-				long cluster_index;
+				int32_t cluster_index;
 				struct collision_result pill_collision;
 				struct collision_result line_collision;
 				struct collision_model_test_pill_result model_pill_collision;
@@ -1358,8 +1358,8 @@ boolean biped_fix_position(
 }
 
 void biped_exit_seat_end(
-	long biped_index,
-	long seat_object_index)
+	int32_t biped_index,
+	int32_t seat_object_index)
 {
 	struct biped_datum *biped = biped_get(biped_index);
 
@@ -1385,7 +1385,7 @@ void biped_exit_seat_end(
 }
 
 static void biped_apply_rotation(
-	long biped_index)
+	int32_t biped_index)
 {
 	struct biped_datum *biped = biped_get(biped_index);
 	real_vector3d axis = biped->object.angular_velocity;
@@ -1413,7 +1413,7 @@ static void biped_apply_rotation(
 }
 
 void biped_render_debug(
-	long biped_index)
+	int32_t biped_index)
 {
 	real_point3d base;
 	real_vector3d height_vector;
@@ -1482,8 +1482,8 @@ void biped_build_flying_axes(
 
 /* ---------- private code */
 
-static long biped_find_ground_surface(
-	long object_index,
+static int32_t biped_find_ground_surface(
+	int32_t object_index,
 	real_vector3d const *direction,
 	real distance,
 	real_point3d *point,
@@ -1491,7 +1491,7 @@ static long biped_find_ground_surface(
 {
 	struct biped_datum *biped = biped_get(object_index);
 	struct collision_bsp *collision_bsp = global_collision_bsp_get();
-	long surface_index = NONE;
+	int32_t surface_index = NONE;
 	real_vector3d vector;
 	real_point3d origin;
 	struct collision_bsp_test_vector_result result;
@@ -1537,15 +1537,15 @@ static long biped_find_ground_surface(
 	return surface_index;
 }
 
-long biped_approximate_surface_index(
-	long biped_index,
+int32_t biped_approximate_surface_index(
+	int32_t biped_index,
 	real_point3d *point)
 {
 	return biped_find_ground_surface(biped_index, global_down3d, 2.f, point, NULL);
 }
 
-long biped_find_pathfinding_surface_index(
-	long biped_index,
+int32_t biped_find_pathfinding_surface_index(
+	int32_t biped_index,
 	real_point3d *pathfinding_point)
 {
 	struct biped_datum *biped = biped_get(biped_index);
@@ -1559,7 +1559,7 @@ long biped_find_pathfinding_surface_index(
 	}
 	else if (biped->biped.pathfinding_surface_index==NONE)
 	{
-		long time = game_time_get();
+		int32_t time = game_time_get();
 
 		if (time>biped->biped.last_pathfinding_attempt_time)
 		{
@@ -1624,7 +1624,7 @@ long biped_find_pathfinding_surface_index(
 }
 
 static void biped_verify_object_vectors(
-	long biped_index,
+	int32_t biped_index,
 	char const *state)
 {
 	struct biped_datum *biped;
@@ -1667,7 +1667,7 @@ static void biped_verify_object_vectors(
 }
 
 void biped_preprocess_node_orientations(
-	long biped_index,
+	int32_t biped_index,
 	struct real_orientation *node_orientations)
 {
 	biped_verify_object_vectors(biped_index, "preprocess-nodes");
@@ -1676,7 +1676,7 @@ void biped_preprocess_node_orientations(
 }
 
 void biped_accelerate(
-	long biped_index,
+	int32_t biped_index,
 	real_vector3d *acceleration)
 {
 	struct biped_datum *biped = biped_get(biped_index);
@@ -1736,7 +1736,7 @@ void biped_accelerate(
 }
 
 static void biped_falling_danger(
-	long biped_index)
+	int32_t biped_index)
 {
 	struct biped_datum *biped = biped_get(biped_index);
 	struct biped_definition *definition = biped_definition_get(biped->definition_index);
@@ -1748,7 +1748,7 @@ static void biped_falling_danger(
 		biped->unit.actor_index!=NONE &&
 		biped->unit.animation.state!=_unit_state_ai_impulse)
 	{
-		long game_time = game_time_get();
+		int32_t game_time = game_time_get();
 
 		if (biped->biped.airborne_ticks>30 &&
 			(biped->biped.last_falling_communication_time==NONE ||
@@ -1792,7 +1792,7 @@ static void biped_falling_danger(
 }
 
 static void biped_vehicle_speech(
-	long biped_index)
+	int32_t biped_index)
 {
 	struct biped_datum *biped = biped_get(biped_index);
 	struct vehicle_runtime_datum *vehicle = vehicle_runtime_get(
@@ -1805,7 +1805,7 @@ static void biped_vehicle_speech(
 		biped->unit.animation.state!=_unit_state_ai_impulse &&
 		biped->unit.gunner_inactive_ticks>120)
 	{
-		long game_time = game_time_get();
+		int32_t game_time = game_time_get();
 
 		if (vehicle->vehicle.airborne_ticks>30 &&
 			(biped->biped.last_falling_communication_time==NONE ||
@@ -1886,7 +1886,7 @@ static void biped_vehicle_speech(
 }
 
 static boolean biped_jump(
-	long biped_index)
+	int32_t biped_index)
 {
 	struct biped_datum *biped = biped_get(biped_index);
 	struct biped_definition *definition = biped_definition_get(biped->definition_index);
@@ -1895,7 +1895,7 @@ static boolean biped_jump(
 	if (!TEST_FLAG(biped->biped.flags, _biped_airborne_bit) &&
 		biped->biped.landing!=1)
 	{
-		long actor_index;
+		int32_t actor_index;
 		real_vector3d jump_velocity;
 		real jump_magnitude;
 
@@ -1969,7 +1969,7 @@ static boolean biped_jump(
 }
 
 static void biped_update_dead(
-	long biped_index,
+	int32_t biped_index,
 	struct unit_animation_update_data *animation)
 {
 	struct biped_datum *biped = biped_get(biped_index);
@@ -2012,7 +2012,7 @@ static void biped_update_dead(
 }
 
 static void biped_make_footstep(
-	long biped_index,
+	int32_t biped_index,
 	short event_index,
 	short contact_point_index)
 {
@@ -2049,7 +2049,7 @@ static void biped_make_footstep(
 }
 
 static void biped_try_to_make_footsteps(
-	long biped_index)
+	int32_t biped_index)
 {
 	struct biped_datum *biped = biped_get(biped_index);
 	boolean air_contact;
@@ -2141,7 +2141,7 @@ no_footstep:
 }
 
 static void biped_update_airborne(
-	long biped_index,
+	int32_t biped_index,
 	struct unit_animation_update_data *animation)
 {
 	struct biped_datum *biped = biped_get(biped_index);
@@ -2206,7 +2206,7 @@ static void biped_update_airborne(
 }
 
 static void biped_update_landing(
-	long biped_index,
+	int32_t biped_index,
 	struct unit_animation_update_data *animation)
 {
 	struct biped_datum *biped = biped_get(biped_index);
@@ -2235,7 +2235,7 @@ static void biped_update_landing(
 }
 
 static void biped_update_slipping(
-	long biped_index,
+	int32_t biped_index,
 	struct unit_animation_update_data *animation)
 {
 	struct biped_datum *biped = biped_get(biped_index);
@@ -2255,7 +2255,7 @@ static void biped_update_slipping(
 }
 
 static void biped_update_jumping(
-	long biped_index,
+	int32_t biped_index,
 	struct unit_animation_update_data *animation)
 {
 	struct biped_datum *biped = biped_get(biped_index);
@@ -2336,7 +2336,7 @@ static void biped_update_jumping(
 }
 
 static void biped_find_nearby_support_surface(
-	long biped_index)
+	int32_t biped_index)
 {
 	struct biped_datum *biped = biped_get(biped_index);
 	struct collision_bsp *collision_bsp = global_collision_bsp_get();
@@ -2358,7 +2358,7 @@ static void biped_find_nearby_support_surface(
 		width+0.05f,
 		&result))
 	{
-		long support_surface_index = NONE;
+		int32_t support_surface_index = NONE;
 		real closest_distance = REAL_MAX;
 		real_plane3d support_plane;
 		short surface_index;
@@ -2403,7 +2403,7 @@ static void biped_find_nearby_support_surface(
 /* port: a Bomb game type's gravity trait (game_engine_bomb.c) on a player's
 biped in the air */
 static real biped_trait_gravity(
-	long biped_index)
+	int32_t biped_index)
 {
 	struct biped_datum *biped = biped_get(biped_index);
 
@@ -2425,7 +2425,7 @@ static void biped_update_physics(
 	real_vector3d clipped_velocity;
 	struct collision_plane collisions[16];
 	short collision_count;
-	unsigned long collision_flags;
+	uint32_t collision_flags;
 
 	match_assert_valid_real_point3d("c:\\halo\\SOURCE\\units\\bipeds.c", 0xBCC, &physics->position);
 	match_assert_valid_real_vector3d("c:\\halo\\SOURCE\\units\\bipeds.c", 0xBCD, &physics->velocity);
@@ -2735,7 +2735,7 @@ static void biped_update_physics(
 	if (!collision_count && physics->existing_support_surface_index != NONE)
 	{
 		struct collision_bsp *bsp = global_collision_bsp_get();
-		long best_surface_index = NONE;
+		int32_t best_surface_index = NONE;
 		real best_distance_squared = REAL_MAX;
 
 		if (VALID_INDEX(physics->existing_support_surface_index, bsp->surfaces.count))
@@ -2744,7 +2744,7 @@ static void biped_update_physics(
 				&bsp->surfaces,
 				physics->existing_support_surface_index,
 				struct collision_surface);
-			long edge_index = surface->first_edge_index;
+			int32_t edge_index = surface->first_edge_index;
 			short edge_count = 0;
 			real_plane3d plane;
 			real_plane3d best_plane;
@@ -2765,7 +2765,7 @@ static void biped_update_physics(
 			{
 				struct collision_edge *edge;
 				boolean reverse;
-				long neighbor_surface_index;
+				int32_t neighbor_surface_index;
 
 				/* port: the surface's ring of edges ends as
 				collision_surface_edge_ring_continues says, or at an edge
@@ -2787,7 +2787,7 @@ static void biped_update_physics(
 					if (!reported)
 					{
 						reported = TRUE;
-						error(_error_silent, "collision edge #%ld's vertices are not the bsp's", edge_index);
+						error(_error_silent, "collision edge #%d's vertices are not the bsp's", edge_index);
 					}
 					break;
 				}
@@ -3063,14 +3063,14 @@ static void biped_update_physics(
 	}
 
 	{
-		long bumped_object_index = NONE;
+		int32_t bumped_object_index = NONE;
 		short bumped_object_type;
 		real bumped_speed_squared;
 		short collision_index;
 
 		for (collision_index = 0; collision_index < collision_count; collision_index++)
 		{
-			long object_index = collisions[collision_index].object_index;
+			int32_t object_index = collisions[collision_index].object_index;
 
 			if (object_index != NONE)
 			{
@@ -3107,7 +3107,7 @@ static void biped_update_physics(
 
 		for (collision_index = 0; collision_index < collision_count; collision_index++)
 		{
-			long object_index = collisions[collision_index].object_index;
+			int32_t object_index = collisions[collision_index].object_index;
 
 			if (object_index != NONE)
 			{
@@ -3198,7 +3198,7 @@ static void biped_update_physics(
 }
 
 static void biped_snap_facing(
-	long biped_index)
+	int32_t biped_index)
 {
 	struct biped_datum *biped = biped_get(biped_index);
 	struct biped_definition *definition = biped_definition_get(biped->definition_index);
@@ -3338,12 +3338,12 @@ static void biped_snap_facing(
 }
 
 static void biped_update_turning(
-	long biped_index,
+	int32_t biped_index,
 	struct unit_animation_update_data *animation)
 {
 	struct biped_datum *biped = biped_get(biped_index);
 	struct biped_definition *definition = biped_definition_get(biped->definition_index);
-	unsigned long flags = definition->biped.flags;
+	uint32_t flags = definition->biped.flags;
 
 	if (TEST_FLAG(flags, _biped_flying_bit) &&
 		!TEST_FLAG(biped->object.damage_flags, _object_dead_bit))
@@ -3624,7 +3624,7 @@ static void biped_update_turning(
 }
 
 static void biped_update_moving(
-	long biped_index,
+	int32_t biped_index,
 	struct unit_animation_update_data *animation)
 {
 	struct biped_physics physics;
@@ -3685,7 +3685,7 @@ static void biped_update_moving(
 		if (TEST_FLAG(definition->biped.flags, _biped_random_speed_increase_bit) &&
 			!biped->unit.aiming_speed)
 		{
-			unsigned long stagger_ordinal = (unsigned long)biped_index % 137;
+			uint32_t stagger_ordinal = (uint32_t)biped_index % 137;
 			real difficulty = game_difficulty_get_value(
 				_game_difficulty_value_infection_forms);
 
@@ -4269,7 +4269,7 @@ static void biped_update_moving(
 }
 
 boolean biped_new(
-	long biped_index)
+	int32_t biped_index)
 {
 	struct biped_datum *biped = biped_get(biped_index);
 	struct biped_definition *definition = biped_definition_get(biped->definition_index);
@@ -4292,7 +4292,7 @@ boolean biped_new(
 }
 
 static boolean biped_check_discard(
-	long biped_index)
+	int32_t biped_index)
 {
 	struct biped_datum *biped = biped_get(biped_index);
 
@@ -4304,7 +4304,7 @@ static boolean biped_check_discard(
 		biped->object.position.z<-2000.f &&
 		network_objects_may_delete(biped_index))
 	{
-		long actor_index = biped->unit.swarm_actor_index;
+		int32_t actor_index = biped->unit.swarm_actor_index;
 
 		if (actor_index==NONE)
 			actor_index = biped->unit.actor_index;
@@ -4329,7 +4329,7 @@ static boolean biped_check_discard(
 }
 
 boolean biped_update(
-	long biped_index)
+	int32_t biped_index)
 {
 	struct biped_datum *biped = biped_get(biped_index);
 	struct biped_definition *definition = biped_definition_get(biped->definition_index);
@@ -4475,7 +4475,7 @@ boolean biped_update(
 			if (biped->unit.player_index!=NONE &&
 				TEST_FLAG(biped->unit.control_flags, _unit_control_use_equipment_bit))
 			{
-				long weapon_index = unit_inventory_get_weapon(
+				int32_t weapon_index = unit_inventory_get_weapon(
 					biped_index,
 					unit_get(biped_index)->unit.current_weapon_index);
 

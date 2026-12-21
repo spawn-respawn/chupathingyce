@@ -64,7 +64,7 @@ struct metal_state_cache
 	unsigned char values[METAL_STATE_SLOTS][METAL_STATE_VALUE_BYTES];
 	/* since the last metal_state_take_counts: the draws, and their encoder
 	calls made and skipped */
-	unsigned long draws, issued, skipped;
+	uint32_t draws, issued, skipped;
 };
 
 _Static_assert(METAL_STATE_SLOTS <= 64, "a bit per slot");

@@ -7,6 +7,7 @@ controller emulation (see sdl_platform.c).
 
 #ifndef __HALO_LINUX_SDL_PLATFORM_H
 #define __HALO_LINUX_SDL_PLATFORM_H
+#include <stdint.h>
 
 #include <SDL3/SDL_scancode.h>
 #include <stddef.h>
@@ -102,7 +103,7 @@ BOOL platform_import_poll(char *file, int file_size, unsigned long long *done, u
 
 BOOL platform_sdl_initialize(void);
 /* creates the window and makes its OpenGL context current on this thread */
-BOOL platform_video_initialize(unsigned long width, unsigned long height);
+BOOL platform_video_initialize(uint32_t width, uint32_t height);
 #if defined(HALO_BGFX) || defined(HALO_VULKAN)
 /* the window again for OpenGL, when bgfx does not start (d3d8_bgfx.inl) */
 BOOL platform_video_reopen_for_gl(void);
@@ -117,20 +118,20 @@ Direct3D 11) */
 BOOL platform_bgfx_chosen(void);
 #endif
 #ifndef HALO_ANDROID
-BOOL platform_screen_mode(long *width, long *height);
+BOOL platform_screen_mode(int32_t *width, int32_t *height);
 #endif
 /* Video Setup's resolutions (port/linux/game/menu_tags.c), in pixels: the
 display's modes the game can draw at, largest first, each once, but the
 display's own (Native), and display.resolution's where it is none of them;
 how many. None on Android. */
-int platform_display_resolutions(long *widths, long *heights, int maximum);
+int platform_display_resolutions(int32_t *widths, int32_t *heights, int maximum);
 /* the size Native is: the window's display's own, in pixels; 0 if not
 known (Android) */
-int platform_display_native_size(long *width, long *height);
+int platform_display_native_size(int32_t *width, int32_t *height);
 /* Video Setup's window sizes: those of each shape (4:3, 16:10, 16:9, 21:9)
 that fit the desktop, and display.window_size's; how many. None on
 Android. */
-int platform_window_sizes(long *widths, long *heights, int maximum);
+int platform_window_sizes(int32_t *widths, int32_t *heights, int maximum);
 void platform_video_drawable_size(int *width, int *height);
 /* whether the window's display shows HDR, with the desktop's white (in
 scRGB's units, 1.0 being 80 nits; 1.0 for macOS's EDR) and how many times
@@ -241,6 +242,6 @@ int platform_movie_skip_pressed(void);
 /* the multiplayer scoreboard (game_engine.c) open or not: while it is, the
 mouse wheel and Page Up/Down scroll it instead of switching weapons; how
 far they moved it since the last call (notches and pages, down positive) */
-void platform_scoreboard_scroll(int open, long *notches, long *pages);
+void platform_scoreboard_scroll(int open, int32_t *notches, int32_t *pages);
 
 #endif

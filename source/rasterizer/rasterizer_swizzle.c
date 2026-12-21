@@ -66,9 +66,9 @@ static const short face_mapping_inverse_table[NUMBER_OF_FACES_PER_CUBE]=
 	0, 2, 1, 3, 4, 5
 };
 
-static unsigned long rasterizer_swizzle_z_mask;
-static unsigned long rasterizer_swizzle_y_mask;
-static unsigned long rasterizer_swizzle_x_mask;
+static uint32_t rasterizer_swizzle_z_mask;
+static uint32_t rasterizer_swizzle_y_mask;
+static uint32_t rasterizer_swizzle_x_mask;
 
 /* ---------- public code */
 
@@ -97,20 +97,20 @@ short rasterizer_xbox_bitmap_get_max_mipmap_count(
 	return mipmap_count;
 }
 
-long rasterizer_xbox_bitmap_get_pixel_data_size(
+int32_t rasterizer_xbox_bitmap_get_pixel_data_size(
 	struct bitmap_data *bitmap)
 {
-	long offset = 0;
+	int32_t offset = 0;
 	short maximum_mipmap_index = rasterizer_xbox_bitmap_get_max_mipmap_count(bitmap);
 	short mipmap_index;
 
 	for (mipmap_index = 0; mipmap_index <= maximum_mipmap_index; mipmap_index++)
 	{
-		long size = bitmap_mipmap_get_pixel_data_size(bitmap, mipmap_index);
+		int32_t size = bitmap_mipmap_get_pixel_data_size(bitmap, mipmap_index);
 
 		if (TEST_FLAG(bitmap->flags, _bitmap_linear_bit))
 		{
-			long padding;
+			int32_t padding;
 
 			match_assert("c:\\halo\\SOURCE\\rasterizer\\rasterizer_swizzle.c", 506, mipmap_index==0);
 			match_assert("c:\\halo\\SOURCE\\rasterizer\\rasterizer_swizzle.c", 507, !TEST_FLAG(bitmap->flags, _bitmap_compressed_bit));
@@ -142,13 +142,13 @@ void bitmap_swizzle_vector2d(
 	short dimension_y,
 	short x,
 	short y,
-	long *swizzled)
+	int32_t *swizzled)
 {
 	short log2_x = floor_log2(dimension_x);
 	short log2_y = floor_log2(dimension_y);
 	short minimum_log2 = log2_y;
 	short mask;
-	long swizzled_x, swizzled_y;
+	int32_t swizzled_x, swizzled_y;
 
 	if (log2_x <= log2_y)
 	{
@@ -164,7 +164,7 @@ void bitmap_swizzle_vector2d(
 	}
 	else
 	{
-		long upper_mask = mask >> 6;
+		int32_t upper_mask = mask >> 6;
 
 		match_assert("c:\\halo\\SOURCE\\rasterizer\\rasterizer_swizzle.c", 86, upper_mask<=63);
 
@@ -192,9 +192,9 @@ void rasterizer_xbox_bitmap_swizzle2d_byte(
 	short width,
 	short height)
 {
-	long source_index = 0;
-	unsigned long x_swizzle = 0;
-	unsigned long y_swizzle = 0;
+	int32_t source_index = 0;
+	uint32_t x_swizzle = 0;
+	uint32_t y_swizzle = 0;
 	short x, y;
 
 	match_assert("c:\\halo\\SOURCE\\rasterizer\\rasterizer_swizzle.c", 147, dst);
@@ -223,9 +223,9 @@ void rasterizer_xbox_bitmap_swizzle2d_word(
 	short width,
 	short height)
 {
-	long source_index = 0;
-	unsigned long x_swizzle = 0;
-	unsigned long y_swizzle = 0;
+	int32_t source_index = 0;
+	uint32_t x_swizzle = 0;
+	uint32_t y_swizzle = 0;
 	short x, y;
 
 	match_assert("c:\\halo\\SOURCE\\rasterizer\\rasterizer_swizzle.c", 176, dst);
@@ -254,9 +254,9 @@ void rasterizer_xbox_bitmap_swizzle2d_long(
 	short width,
 	short height)
 {
-	long source_index = 0;
-	unsigned long x_swizzle = 0;
-	unsigned long y_swizzle = 0;
+	int32_t source_index = 0;
+	uint32_t x_swizzle = 0;
+	uint32_t y_swizzle = 0;
 	short x, y;
 
 	match_assert("c:\\halo\\SOURCE\\rasterizer\\rasterizer_swizzle.c", 205, dst);
@@ -268,7 +268,7 @@ void rasterizer_xbox_bitmap_swizzle2d_long(
 	{
 		for (x = 0; x < width; x++)
 		{
-			((long *)dst)[y_swizzle | x_swizzle] = ((long const *)src)[source_index];
+			((int32_t *)dst)[y_swizzle | x_swizzle] = ((int32_t const *)src)[source_index];
 			source_index++;
 			x_swizzle = (x_swizzle - rasterizer_swizzle_x_mask) & rasterizer_swizzle_x_mask;
 		}
@@ -286,10 +286,10 @@ void rasterizer_xbox_bitmap_swizzle3d_byte(
 	short height,
 	short depth)
 {
-	long source_index = 0;
-	unsigned long x_swizzle = 0;
-	unsigned long y_swizzle = 0;
-	unsigned long z_swizzle = 0;
+	int32_t source_index = 0;
+	uint32_t x_swizzle = 0;
+	uint32_t y_swizzle = 0;
+	uint32_t z_swizzle = 0;
 	short x, y, z;
 
 	match_assert("c:\\halo\\SOURCE\\rasterizer\\rasterizer_swizzle.c", 235, dst);
@@ -324,10 +324,10 @@ void rasterizer_xbox_bitmap_swizzle3d_word(
 	short height,
 	short depth)
 {
-	long source_index = 0;
-	unsigned long x_swizzle = 0;
-	unsigned long y_swizzle = 0;
-	unsigned long z_swizzle = 0;
+	int32_t source_index = 0;
+	uint32_t x_swizzle = 0;
+	uint32_t y_swizzle = 0;
+	uint32_t z_swizzle = 0;
 	short x, y, z;
 
 	match_assert("c:\\halo\\SOURCE\\rasterizer\\rasterizer_swizzle.c", 270, dst);
@@ -362,10 +362,10 @@ void rasterizer_xbox_bitmap_swizzle3d_long(
 	short height,
 	short depth)
 {
-	long source_index = 0;
-	unsigned long x_swizzle = 0;
-	unsigned long y_swizzle = 0;
-	unsigned long z_swizzle = 0;
+	int32_t source_index = 0;
+	uint32_t x_swizzle = 0;
+	uint32_t y_swizzle = 0;
+	uint32_t z_swizzle = 0;
 	short x, y, z;
 
 	match_assert("c:\\halo\\SOURCE\\rasterizer\\rasterizer_swizzle.c", 305, dst);
@@ -379,7 +379,7 @@ void rasterizer_xbox_bitmap_swizzle3d_long(
 		{
 			for (x = 0; x < width; x++)
 			{
-				((long *)dst)[z_swizzle | y_swizzle | x_swizzle] = ((long const *)src)[source_index];
+				((int32_t *)dst)[z_swizzle | y_swizzle | x_swizzle] = ((int32_t const *)src)[source_index];
 				source_index++;
 				x_swizzle = (x_swizzle - rasterizer_swizzle_x_mask) & rasterizer_swizzle_x_mask;
 			}
@@ -411,7 +411,7 @@ void rasterizer_xbox_bitmap_swizzle(
 
 	for (mipmap_index = 0; mipmap_index <= (short)bitmap->mipmap_count; mipmap_index++)
 	{
-		long pixel_data_size = bitmap_mipmap_get_pixel_data_size(bitmap, mipmap_index);
+		int32_t pixel_data_size = bitmap_mipmap_get_pixel_data_size(bitmap, mipmap_index);
 		byte *pixels = bitmap_mipmap_address(bitmap, mipmap_index);
 		byte *buffer = match_malloc("c:\\halo\\SOURCE\\rasterizer\\rasterizer_swizzle.c", 351, pixel_data_size);
 		short width = bitmap_mipmap_get_width(bitmap, mipmap_index);
@@ -514,8 +514,8 @@ boolean rasterizer_xbox_bitmap_rebuild_hardware_format(
 	struct bitmap_data *bitmap)
 {
 	boolean success = TRUE;
-	unsigned long size = rasterizer_xbox_bitmap_get_pixel_data_size(bitmap);
-	unsigned long offset = 0;
+	uint32_t size = rasterizer_xbox_bitmap_get_pixel_data_size(bitmap);
+	uint32_t offset = 0;
 	short face_count = (bitmap->type == _bitmap_type_cube_map) ? NUMBER_OF_FACES_PER_CUBE : 1;
 	byte *buffer;
 	short face_index;
@@ -536,7 +536,7 @@ boolean rasterizer_xbox_bitmap_rebuild_hardware_format(
 			for (mipmap_index = 0; mipmap_index <= maximum_mipmap_index; mipmap_index++)
 			{
 				byte *source = bitmap_mipmap_address(bitmap, mipmap_index);
-				long mipmap_size = bitmap_mipmap_get_pixel_data_size(bitmap, mipmap_index);
+				int32_t mipmap_size = bitmap_mipmap_get_pixel_data_size(bitmap, mipmap_index);
 				short adjusted_face_index = face_mapping_inverse_table[face_index];
 
 				if (bitmap->type == _bitmap_type_cube_map)
@@ -546,8 +546,8 @@ boolean rasterizer_xbox_bitmap_rebuild_hardware_format(
 
 				if (TEST_FLAG(bitmap->flags, _bitmap_linear_bit))
 				{
-					long row_pitch;
-					long row_padding;
+					int32_t row_pitch;
+					int32_t row_padding;
 					short y;
 
 					match_assert("c:\\halo\\SOURCE\\rasterizer\\rasterizer_swizzle.c", 588, face_index==0 && adjusted_face_index==0);
@@ -598,11 +598,11 @@ void bitmap_swizzle_vector3d(
 	short x,
 	short y,
 	short z,
-	long *swizzled)
+	int32_t *swizzled)
 {
-	long swizzled_x = 0;
-	long swizzled_y = 0;
-	long swizzled_z = 0;
+	int32_t swizzled_x = 0;
+	int32_t swizzled_y = 0;
+	int32_t swizzled_z = 0;
 	short bit_position = 0;
 	short previous_bit_position;
 	short axis_bit;
@@ -652,9 +652,9 @@ static void compute_swizzle_masks(
 	short height,
 	short depth)
 {
-	unsigned long size = 1;
-	unsigned long bit = 1;
-	unsigned long advanced;
+	uint32_t size = 1;
+	uint32_t bit = 1;
+	uint32_t advanced;
 
 	rasterizer_swizzle_z_mask = 0;
 	rasterizer_swizzle_y_mask = 0;

@@ -1208,7 +1208,7 @@ static int parse_listen_address(const char *text, struct sockaddr_storage *addre
 	char host[64];
 	const char *port_text;
 	char *end;
-	long port;
+	int32_t port;
 
 	memset(address, 0, sizeof(*address));
 	if (text[0] == '[')
@@ -1547,11 +1547,11 @@ static void respond_bytes(struct connection *connection, int status, const char 
 	int head_length = snprintf(head, sizeof(head),
 		"HTTP/1.1 %d %s\r\n"
 		"Content-Type: %s\r\n"
-		"Content-Length: %lu\r\n"
+		"Content-Length: %u\r\n"
 		"%s"
 		"Connection: close\r\n"
 		"%s"
-		"\r\n", status, control_status_text(status), type, (unsigned long)body_length, control_web_security_headers(),
+		"\r\n", status, control_status_text(status), type, (uint32_t)body_length, control_web_security_headers(),
 		extra_headers ? extra_headers : "");
 	char *response = head_length > 0 && (size_t)head_length < sizeof(head) ?
 		malloc((size_t)head_length + body_length + 1) : NULL;
@@ -2417,9 +2417,9 @@ static void respond_audit(struct connection *connection)
 	char path[1024];
 	struct json_body body;
 	FILE *file;
-	long size;
+	int32_t size;
 	char *text = NULL;
-	long start;
+	int32_t start;
 	int count = 0;
 
 	snprintf(path, sizeof(path), "%s/%s", platform_data_root() && platform_data_root()[0] ? platform_data_root() : ".",
@@ -2835,7 +2835,7 @@ static void handle_account(struct connection *connection, struct control_request
 			return;
 		{
 			char *end;
-			long number = strtol(player, &end, 10);
+			int32_t number = strtol(player, &end, 10);
 			unsigned int id;
 
 			if (!player[0] || *end || number < 1 || number > 255)
@@ -3426,7 +3426,7 @@ static void read_request(struct connection *connection)
 
 	if (connection->tls)
 	{
-		long got = control_tls_read(connection->tls, connection->request + connection->length,
+		int32_t got = control_tls_read(connection->tls, connection->request + connection->length,
 			sizeof(connection->request) - 1 - connection->length);
 
 		if (got == CONTROL_TLS_WANT_READ || got == CONTROL_TLS_WANT_WRITE)
@@ -3504,7 +3504,7 @@ static void write_response(struct connection *connection)
 
 	if (connection->tls)
 	{
-		long sent = control_tls_write(connection->tls, connection->response + connection->sent,
+		int32_t sent = control_tls_write(connection->tls, connection->response + connection->sent,
 			connection->response_length - connection->sent);
 
 		if (sent == CONTROL_TLS_WANT_READ || sent == CONTROL_TLS_WANT_WRITE)

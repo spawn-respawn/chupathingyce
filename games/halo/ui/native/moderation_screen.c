@@ -157,7 +157,7 @@ struct moderation_player
 static struct
 {
 	boolean active;
-	unsigned long opened_time;
+	uint32_t opened_time;
 	/* the open key's and button's state last frame (a press opens it) */
 	boolean open_held;
 	short selected;
@@ -174,10 +174,10 @@ static struct
 	short allowed[NUMBEROF(moderation_choices)];
 	struct delta_peer_game_moderation moderation;
 	/* the last notice and result seen, and when they came */
-	unsigned long notice_seen;
-	unsigned long notice_time;
-	unsigned long result_seen;
-	unsigned long result_time;
+	uint32_t notice_seen;
+	uint32_t notice_time;
+	uint32_t result_seen;
+	uint32_t result_time;
 	char status[128];
 	boolean signing_in;
 	/* the server's last word to this player alone (an info notice): its
@@ -204,7 +204,7 @@ static void read_players(
 	struct network_game_client *client = global_network_game_client_get();
 	struct network_game *game = client ? network_game_client_get_game(client) : NULL;
 	short local_machine = network_game_client_get_local_machine_index();
-	long index;
+	int32_t index;
 
 	moderation_screen.player_count = 0;
 	moderation_screen.host_name[0] = 0;
@@ -214,7 +214,7 @@ static void read_players(
 	{
 		struct network_player *player = &game->players[index];
 		struct moderation_player *out;
-		long character;
+		int32_t character;
 
 		if (!network_player_is_valid(player))
 			continue;
@@ -223,8 +223,8 @@ static void read_players(
 		{
 			if (moderation_screen.host && !moderation_screen.host_name[0])
 			{
-				for (character = 0; character < (long)NUMBEROF(player->name) && player->name[character] &&
-					character < (long)sizeof(moderation_screen.host_name) - 1; character++)
+				for (character = 0; character < (int32_t)NUMBEROF(player->name) && player->name[character] &&
+					character < (int32_t)sizeof(moderation_screen.host_name) - 1; character++)
 				{
 					moderation_screen.host_name[character] = player_name_character_ascii(player->name[character]);
 				}
@@ -233,8 +233,8 @@ static void read_players(
 			continue;
 		}
 		out = &moderation_screen.players[moderation_screen.player_count++];
-		for (character = 0; character < (long)NUMBEROF(player->name) && player->name[character] &&
-			character < (long)sizeof(out->name) - 1; character++)
+		for (character = 0; character < (int32_t)NUMBEROF(player->name) && player->name[character] &&
+			character < (int32_t)sizeof(out->name) - 1; character++)
 		{
 			out->name[character] = player_name_character_ascii(player->name[character]);
 		}
@@ -371,10 +371,10 @@ The first press moves at once; held, it waits, then repeats at a steady pace */
 static void held_press(
 	short button)
 {
-	static unsigned long last_event_time, last_press_time;
+	static uint32_t last_event_time, last_press_time;
 	static short last_button;
 	static boolean repeating;
-	unsigned long now = system_milliseconds();
+	uint32_t now = system_milliseconds();
 
 	if (button != last_button || now - last_event_time > STEP_RELEASE_GAP)
 	{
@@ -505,7 +505,7 @@ boolean moderation_screen_others_in_game(
 	struct network_game_client *client = global_network_game_client_get();
 	struct network_game *game = client ? network_game_client_get_game(client) : NULL;
 	short local_machine = network_game_client_get_local_machine_index();
-	long index;
+	int32_t index;
 
 	if (!game)
 		return FALSE;
@@ -543,7 +543,7 @@ status the screen shows after, in status (empty if nothing was done) */
 boolean moderation_screen_test_act(
 	char const *action,
 	char *status,
-	long status_size)
+	int32_t status_size)
 {
 	short index;
 
@@ -743,7 +743,7 @@ static unsigned int banner_color(
 		"display.server_message_text_color", "display.server_message_border_color",
 		"display.server_message_background_color" };
 	char const *text = config_string(name);
-	unsigned long value = 0;
+	uint32_t value = 0;
 	size_t length, index;
 	int which = 0;
 
@@ -762,7 +762,7 @@ static unsigned int banner_color(
 
 			if (digit < 0)
 				break;
-			value = value << 4 | (unsigned long)digit;
+			value = value << 4 | (uint32_t)digit;
 		}
 		if (index == length)
 			return length == 7 ? (unsigned int)(value << 8 | 0xFF) : (unsigned int)value;
@@ -803,7 +803,7 @@ static void render_banner(
 	void)
 {
 	struct delta_peer_game_moderation const *moderation = &moderation_screen.moderation;
-	unsigned long now = system_milliseconds();
+	uint32_t now = system_milliseconds();
 	char text[192];
 
 	if (moderation->notice_count && now - moderation_screen.notice_time < NOTICE_DURATION && moderation->notice[0] &&

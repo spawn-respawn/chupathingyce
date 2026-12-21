@@ -6,6 +6,7 @@ header included in hcex build.
 
 #ifndef __AI_SCENARIO_DEFINITIONS_H
 #define __AI_SCENARIO_DEFINITIONS_H
+#include <stdint.h>
 #pragma once
 
 /* ---------- headers */
@@ -260,19 +261,19 @@ struct ai_animation_reference_definition
 {
 	char animation_name[TAG_STRING_LENGTH + 1];
 	struct tag_reference animation_graph;
-	unsigned long unused[3];
+	uint32_t unused[3];
 };
 
 struct ai_script_reference_definition
 {
 	char script_name[TAG_STRING_LENGTH + 1];
-	unsigned long unused[2];
+	uint32_t unused[2];
 };
 
 struct ai_recording_reference_definition
 {
 	char recording_name[TAG_STRING_LENGTH + 1];
-	unsigned long unused[2];
+	uint32_t unused[2];
 };
 
 struct scenario;
@@ -284,15 +285,15 @@ struct squad_definition
 	short platoon_index;
 	short initial_state;
 	short default_state;
-	unsigned long flags;
+	uint32_t flags;
 	short unique_leader_type;
 	word pad;
-	unsigned long unused1[7];
+	uint32_t unused1[7];
 	word pad5;
 	short maneuver_squad_index;
 	real squad_delay_timer;
-	unsigned long firing_position_groups[MAXIMUM_NUMBER_OF_FIRING_POSITION_GROUPS];
-	unsigned long pad2[2];
+	uint32_t firing_position_groups[MAXIMUM_NUMBER_OF_FIRING_POSITION_GROUPS];
+	uint32_t pad2[2];
 	short min_count;
 	short max_count;
 	short major_upgrade;
@@ -303,7 +304,7 @@ struct squad_definition
 	word pad4;
 	real respawn_time_lower_bound;
 	real respawn_time_upper_bound;
-	unsigned long unused3[12];
+	uint32_t unused3[12];
 	struct tag_block move_positions;
 	struct tag_block starting_locations;
 	struct tag_block unused_block;
@@ -317,20 +318,20 @@ struct firing_position_definition
 	short group_index;
 	short cluster_index;
 	byte unresolved[4];
-	long surface_index;
+	int32_t surface_index;
 };
 
 struct encounter_definition
 {
 	char name[TAG_STRING_LENGTH+1];
-	unsigned long flags;
+	uint32_t flags;
 	short team_index;
 	short version;
 	short searching;
 	short manual_structure_bsp_reference_index;
 	real respawn_time_lower_bound;
 	real respawn_time_upper_bound;
-	unsigned long unused[18];
+	uint32_t unused[18];
 	word pad2;
 	short runtime_structure_bsp_reference_index;
 	struct tag_block squads;
@@ -370,7 +371,7 @@ struct platoon_rule
 {
 	short rule_type;
 	short platoon_index;
-	long pad;
+	int32_t pad;
 };
 
 typedef char platoon_rule_size_assert[
@@ -381,10 +382,10 @@ typedef char platoon_rule_platoon_index_offset_assert[
 struct platoon_definition
 {
 	char name[TAG_STRING_LENGTH+1];
-	unsigned long flags;
-	unsigned long unused1[3];
+	uint32_t flags;
+	uint32_t unused1[3];
 	struct platoon_rule attacking_defending_rule;
-	unsigned long unused2;
+	uint32_t unused2;
 	struct platoon_rule maneuvering_rule;
 	unsigned char reserved[0x68];
 };
@@ -412,21 +413,21 @@ struct ai_command_definition
 	short command_index;
 	short object_name_index;
 	word pad;
-	unsigned long unused;
+	uint32_t unused;
 };
 
 struct ai_command_point_definition
 {
 	real_point3d position;
-	long surface_index;
-	unsigned long unused;
+	int32_t surface_index;
+	uint32_t unused;
 };
 
 struct ai_command_list_definition
 {
 	char name[TAG_STRING_LENGTH+1];
-	unsigned long flags;
-	unsigned long unused[2];
+	uint32_t flags;
+	uint32_t unused[2];
 	short manual_structure_bsp_reference_index;
 	short runtime_structure_bsp_reference_index;
 	struct tag_block commands;			// ai_command_definition
@@ -455,13 +456,13 @@ extern char const *global_ai_default_state_names[12];
 
 /* ---------- public code */
 
-long scenario_get_encounter_by_name(
+int32_t scenario_get_encounter_by_name(
 	struct scenario *scenario,
 	char const *name);
-long encounter_definition_get_squad_by_name(
+int32_t encounter_definition_get_squad_by_name(
 	struct encounter_definition *encounter,
 	char const *name);
-long encounter_definition_get_platoon_by_name(
+int32_t encounter_definition_get_platoon_by_name(
 	struct encounter_definition *encounter,
 	char const *name);
 short choose_random_array_element(
@@ -469,6 +470,6 @@ short choose_random_array_element(
 	short element_size,
 	short element_count,
 	short weight_offset,
-	unsigned long const *excluded_elements);
+	uint32_t const *excluded_elements);
 
 #endif // __AI_SCENARIO_DEFINITIONS_H

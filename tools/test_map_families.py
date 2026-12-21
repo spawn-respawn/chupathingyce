@@ -15,6 +15,7 @@ import pytest
 ROOT = Path(__file__).resolve().parent.parent
 
 STUB_CSERIES = """
+#include <stdint.h>
 #include <string.h>
 #include <strings.h>
 typedef unsigned char boolean;
@@ -49,7 +50,7 @@ HARNESS = r"""
 #include "halo_map_families.h"
 char const *config_string(char const *name) { (void)name; return ""; }
 char const *cache_files_map_directory(void) { return "d:\\maps\\"; }
-static char const *level_at(long index, void *context)
+static char const *level_at(int32_t index, void *context)
 {
 	return ((char const *const *)context)[index];
 }
@@ -108,7 +109,7 @@ int main(int argc, char **argv)
 		else if (!strcmp(argv[1], "mcc"))
 		{
 			/* (argv[index]: the header's version, in decimal) */
-			unsigned long header[2] = { 'head', strtoul(argv[index], NULL, 10) };
+			uint32_t header[2] = { 'head', strtoul(argv[index], NULL, 10) };
 			printf("%d\n", map_family_header_is_mcc(header));
 		}
 		else if (!strcmp(argv[1], "wire"))
@@ -141,7 +142,7 @@ def families(tmp_path_factory):
     shutil.copy(ROOT / "port/linux/include/halo_map_families.h", work / "halo_map_families.h")
     shutil.copy(ROOT / "port/linux/include/halo_join_reasons.h", work / "halo_join_reasons.h")
     binary = work / "families"
-    subprocess.run([cc, "-std=gnu99", "-Wall", "-Werror", "-I", str(work),
+    subprocess.run([cc, "-std=gnu99", "-Wall", "-Werror", "-I", str(work), "-I", str(ROOT / "port/linux/game"),
                     str(work / "harness.c"), str(ROOT / "games/halo/compatibility/map_families.c"), "-o", str(binary)],
                    check=True)
 

@@ -6,6 +6,7 @@ header included in hcex build.
 
 #ifndef __HS_H
 #define __HS_H
+#include <stdint.h>
 #pragma once
 
 /* ---------- constants */
@@ -123,11 +124,11 @@ struct hs_enum_definition
 
 typedef boolean (*hs_function_parse_proc)(
 	short function_index,
-	long expression_index);
+	int32_t expression_index);
 
 typedef void (*hs_evaluate_procedure)(
 	short function_index,
-	long thread_index,
+	int32_t thread_index,
 	boolean initialize);
 
 struct hs_function_definition
@@ -195,11 +196,11 @@ void hs_runtime_initialize_for_new_map(
 	void);
 /* port: network co-op (port/linux/game/network_coop.c) */
 void hs_runtime_port_shift_sleep_times(
-	long ticks);
+	int32_t ticks);
 void hs_runtime_update(
 	void);
-long hs_runtime_evaluate(
-	long expression_index);
+int32_t hs_runtime_evaluate(
+	int32_t expression_index);
 /* port: whether the running script waits on the call it evaluates, which
 is a sleep_until's condition (hs_runtime.c) */
 boolean hs_runtime_waiting_on_call(
@@ -210,7 +211,7 @@ char const *hs_runtime_get_executing_thread_name(
 get_global and set_global): its type, _hs_unparsed for none */
 short hs_runtime_scenario_global(
 	char const *name,
-	long **value);
+	int32_t **value);
 boolean hs_wake_by_name(
 	char const *name);
 void render_debug_scripting(
@@ -219,14 +220,14 @@ void render_debug_trigger_volumes(
 	void);
 void hs_evaluate_wake(
 	short function_index,
-	long thread_index,
+	int32_t thread_index,
 	boolean initialize);
 void hs_return(
-	long thread_index,
-	long value);
-long *hs_macro_function_evaluate(
+	int32_t thread_index,
+	int32_t value);
+int32_t *hs_macro_function_evaluate(
 	short function_index,
-	long thread_index,
+	int32_t thread_index,
 	boolean initialize);
 
 /* ---------- prototypes/HS.C */
@@ -241,8 +242,8 @@ boolean hs_compile_and_evaluate(
 /* port: for the drop-down console's plain wording (terminal.c): a
 function's usage, "game_speed <real>", and the name closest to a word
 typed that is none */
-boolean hs_function_usage(char const *name, char *usage, long size);
-boolean hs_closest_name(char const *word, char *name, long size);
+boolean hs_function_usage(char const *name, char *usage, int32_t size);
+boolean hs_closest_name(char const *word, char *name, int32_t size);
 int hs_function_text_tail(char const *name, void *context);
 boolean hs_function_help(char const *name, char const **help, char const **returns);
 char const *hs_function_name_at(short index);
@@ -251,7 +252,7 @@ char const *hs_global_type_name(char const *name);
 
 short hs_tokens_enumerate(
 	char const *substring,
-	long type_flags,
+	int32_t type_flags,
 	char const **results,
 	short maximum_count);
 
@@ -281,7 +282,7 @@ boolean hs_scenario_global_initializer_disabled(
 /* port: the map's call or set a map's scripts may not make, skipped where it
 is (hs_scenario_functions_check) */
 boolean hs_scenario_node_skipped(
-	long expression_index);
+	int32_t expression_index);
 
 /* ---------- prototypes/HS_GLOBALS_EXTERNAL.C */
 
@@ -294,16 +295,16 @@ void hs_compile_initialize(
 	boolean compiling_scenario);
 void hs_compile_dispose(
 	void);
-long hs_compile_expression(
-	long source_size,
+int32_t hs_compile_expression(
+	int32_t source_size,
 	char const *source,
 	char const **error_message,
 	char const **error_source);
 boolean hs_parse(
-	long expression_index,
+	int32_t expression_index,
 	short expected_type);
 void hs_compile(
-	long source_size,
+	int32_t source_size,
 	char const *source,
 	char const **error_message,
 	char const **error_source);

@@ -22,7 +22,7 @@ NEGATIVE_CONTROLS = {
     "any-checksum": (("header_checksum == checksum &&", ""), "another-map-or-checksum"),
     "into-the-header": (("offset >= UI_MAP_HEADER_SIZE &&", "offset >= 0 &&"), "range-outside-the-map"),
     "past-the-length": (("offset <= length - size &&", ""), "range-outside-the-map"),
-    "short-read-taken": (("bytes_read == (unsigned long)size)", "bytes_read >= 0)"), "header-longer-than-file"),
+    "short-read-taken": (("bytes_read == (uint32_t)size)", "bytes_read >= 0)"), "header-longer-than-file"),
 }
 
 

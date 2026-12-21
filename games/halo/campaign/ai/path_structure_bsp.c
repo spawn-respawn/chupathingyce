@@ -68,10 +68,10 @@ enum
 
 static byte path_pathfinding_surface(
 	struct structure_bsp const *structure,
-	long surface_index);
+	int32_t surface_index);
 static boolean path_collision_edge_vertices_valid(
 	struct collision_bsp const *bsp,
-	long edge_index);
+	int32_t edge_index);
 
 /* ---------- globals */
 
@@ -96,7 +96,7 @@ boolean structure_test_ray2d(
 	struct structure_bsp const *structure,
 	boolean ignore_broken_surfaces,
 	real_point2d const *point,
-	long surface_index,
+	int32_t surface_index,
 	real_vector2d const *direction,
 	real distance,
 	struct structure_test_ray2d_result *result)
@@ -104,7 +104,7 @@ boolean structure_test_ray2d(
 	struct collision_surface_test_line2d_result surface_result;
 	struct collision_bsp const *bsp;
 	byte *breakable_surface_flags;
-	long surface_step_count = 0;
+	int32_t surface_step_count = 0;
 
 	bsp = TAG_BLOCK_GET_ELEMENT(&structure->collision_bsp, 0, struct collision_bsp);
 	breakable_surface_flags = breakable_surface_flags_get();
@@ -134,7 +134,7 @@ boolean structure_test_ray2d(
 	 */
 	while (TRUE)
 	{
-		long next_surface_index = NONE;
+		int32_t next_surface_index = NONE;
 
 		if (distance < surface_result.enter_t &&
 			path_pathfinding_surface(structure, surface_result.enter_surface_index))
@@ -157,7 +157,7 @@ boolean structure_test_ray2d(
 					105,
 					TEST_FLAG(collision_surface->flags, _collision_surface_breakable_bit));
 				surface_passable = BIT_VECTOR_TEST_FLAG(
-					(long *)breakable_surface_flags,
+					(int32_t *)breakable_surface_flags,
 					collision_surface->breakable_surface_index);
 			}
 
@@ -189,7 +189,7 @@ boolean structure_test_ray2d(
 					126,
 					TEST_FLAG(collision_surface->flags, _collision_surface_breakable_bit));
 				surface_passable = BIT_VECTOR_TEST_FLAG(
-					(long *)breakable_surface_flags,
+					(int32_t *)breakable_surface_flags,
 					collision_surface->breakable_surface_index);
 			}
 
@@ -251,8 +251,8 @@ boolean structure_test_ray2d(
 boolean structure_surfaces_are_equivalent(
 	struct structure_bsp const *structure,
 	real_point2d const *destination_point,
-	long destination_surface_index,
-	long test_surface_index)
+	int32_t destination_surface_index,
+	int32_t test_surface_index)
 {
 	struct collision_bsp const *bsp;
 	real_point3d destination_point3d;
@@ -288,17 +288,17 @@ boolean structure_test_line2d(
 	struct structure_bsp const *structure,
 	boolean ignore_broken_surfaces,
 	real_point2d const *p0,
-	long p0_surface_index,
+	int32_t p0_surface_index,
 	real_point2d const *p1,
-	long p1_surface_index,
+	int32_t p1_surface_index,
 	struct path_collision_result *result)
 {
 	struct collision_bsp const *bsp = TAG_BLOCK_GET_ELEMENT(&structure->collision_bsp, 0, struct collision_bsp);
-	long const *breakable_surface_flags = (long const *)breakable_surface_flags_get();
-	long surface_index = p0_surface_index;
+	int32_t const *breakable_surface_flags = (int32_t const *)breakable_surface_flags_get();
+	int32_t surface_index = p0_surface_index;
 	boolean recursed = FALSE;
 	real_vector2d p0p1;
-	long surface_step_count = 0;
+	int32_t surface_step_count = 0;
 
 	match_assert("c:\\halo\\SOURCE\\ai\\path_structure_bsp.c", 217, result);
 
@@ -307,7 +307,7 @@ boolean structure_test_line2d(
 	while (TRUE)
 	{
 		struct collision_surface const *surface;
-		long edge_index;
+		int32_t edge_index;
 		real_point3d point_in_surface = *global_origin3d;
 		short edge_count = 0;
 		boolean crossed_any = FALSE;
@@ -412,7 +412,7 @@ boolean structure_test_line2d(
 					 * top of the surface loop), whose index assertion halts. No structure BSP in the
 					 * shipped 01.10.12.2276 maps has an open edge (0 of 2,066,607 edges in 82 BSPs).
 					 */
-					long next_surface_index = edge->surface_indices[!on_right_side];
+					int32_t next_surface_index = edge->surface_indices[!on_right_side];
 					/* port: (path_pathfinding_surface: a map's index past
 					the pathfinding surfaces is no walkable one) */
 					byte next_pathfinding_surface = path_pathfinding_surface(
@@ -578,11 +578,11 @@ boolean clip_empty_interval_by_solid_interval(
 	return *empty_t0 > *empty_t1;
 }
 
-long structure_surface_index_from_point(
+int32_t structure_surface_index_from_point(
 	struct structure_bsp const *structure,
 	boolean ignore_broken_surfaces,
 	real_point2d const *known_point,
-	long known_surface_index,
+	int32_t known_surface_index,
 	real_point2d *point)
 {
 	struct path_collision_result result;
@@ -614,11 +614,11 @@ boolean structure_test_pill2d(
 	struct structure_bsp const *structure,
 	boolean ignore_broken_surfaces,
 	real_point2d const *p0,
-	long p0_surface_index,
+	int32_t p0_surface_index,
 	real_point2d const *p1,
-	long p1_surface_index,
+	int32_t p1_surface_index,
 	real radius,
-	unsigned long flags,
+	uint32_t flags,
 	struct path_collision_result *result)
 {
 	boolean collision = FALSE;
@@ -633,10 +633,10 @@ boolean structure_test_pill2d(
 		real_point2d left_p1;
 		real_point2d right_p0;
 		real_point2d right_p1;
-		long left_p0_surface_index;
-		long left_p1_surface_index;
-		long right_p0_surface_index;
-		long right_p1_surface_index;
+		int32_t left_p0_surface_index;
+		int32_t left_p1_surface_index;
+		int32_t right_p0_surface_index;
+		int32_t right_p1_surface_index;
 		struct path_collision_result left_result;
 		struct path_collision_result right_result;
 		struct path_collision_result endpoint_result;
@@ -778,7 +778,7 @@ walkable). The retail bsps have as many pathfinding surfaces as surfaces,
 and every edge's surfaces are theirs */
 static byte path_pathfinding_surface(
 	struct structure_bsp const *structure,
-	long surface_index)
+	int32_t surface_index)
 {
 	byte const *pathfinding_surfaces = xbox_pointer(structure->pathfinding_surfaces.address);
 
@@ -794,7 +794,7 @@ static byte path_pathfinding_surface(
 
 	if (!warned_about_pathfinding_surface_index)
 	{
-		error(_error_silent, "pathfinding surface #%ld is not one of the bsp's %ld",
+		error(_error_silent, "pathfinding surface #%d is not one of the bsp's %d",
 			surface_index,
 			structure->pathfinding_surfaces.count);
 		warned_about_pathfinding_surface_index = TRUE;
@@ -807,7 +807,7 @@ static byte path_pathfinding_surface(
 retail ones all are) */
 static boolean path_collision_edge_vertices_valid(
 	struct collision_bsp const *bsp,
-	long edge_index)
+	int32_t edge_index)
 {
 	struct collision_edge const *edge = TAG_BLOCK_GET_ELEMENT(
 		&bsp->edges,
@@ -822,7 +822,7 @@ static boolean path_collision_edge_vertices_valid(
 
 	if (!warned_about_collision_edge_vertices)
 	{
-		error(_error_silent, "collision edge #%ld's vertices are not the bsp's", edge_index);
+		error(_error_silent, "collision edge #%d's vertices are not the bsp's", edge_index);
 		warned_about_collision_edge_vertices = TRUE;
 	}
 

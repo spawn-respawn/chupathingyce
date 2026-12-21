@@ -317,8 +317,8 @@ enum
 
 #define ACTOR_GRENADE_THROW_MINIMUM_COSINE 0.86602539f
 #define ACTOR_GRENADE_TICKS_PER_SECOND 30.0f
-#define AI_INDEX_SCOPE(index) ((unsigned long)(index) >> 30)
-#define AI_INDEX_SUB_INDEX(index) (((unsigned long)(index) >> 16) & 0xFF)
+#define AI_INDEX_SCOPE(index) ((uint32_t)(index) >> 30)
+#define AI_INDEX_SUB_INDEX(index) (((uint32_t)(index) >> 16) & 0xFF)
 
 /* ---------- macros */
 
@@ -331,9 +331,9 @@ typedef char scenario_conversation_action_definition_size_assert[
  * current actor index after encounter_actor_iterator_next advances it. */
 struct encounter_actor_iterator
 {
-	long encounter_index;
-	long actor_index;
-	long next_actor_index;
+	int32_t encounter_index;
+	int32_t actor_index;
+	int32_t next_actor_index;
 };
 
 struct actor_dive_animation
@@ -390,35 +390,35 @@ typedef char firing_position_evaluation_context_size_assert[
 /* ---------- prototypes */
 
 boolean actor_action_handle_combat_selection(
-	long actor_index);
+	int32_t actor_index);
 
 boolean actor_action_handle_lost_contact(
-	long actor_index);
+	int32_t actor_index);
 
 boolean actor_action_allow_cover_seeking(
-	long actor_index,
+	int32_t actor_index,
 	boolean unopposable);
 
 boolean actor_action_test_grenade(
-	long actor_index);
+	int32_t actor_index);
 
 boolean actor_action_try_to_panic(
-	long actor_index,
+	int32_t actor_index,
 	short panic_type,
-	long panic_prop_index,
+	int32_t panic_prop_index,
 	boolean force_flee_transition);
 
 boolean actor_action_try_to_seek_cover(
-	long actor_index,
+	int32_t actor_index,
 	boolean cover_from_last_visible_location,
 	boolean allow_occluded_points);
 
 boolean actor_action_try_to_throw_grenade(
-	long actor_index,
+	int32_t actor_index,
 	boolean known_trajectory);
 
 boolean actor_move_try_evasion_direction(
-	long actor_index,
+	int32_t actor_index,
 	real_vector2d *alignment_vector,
 	real evade_distance,
 	short *evade_direction,
@@ -427,7 +427,7 @@ boolean actor_move_try_evasion_direction(
 	void *collision_result);
 
 boolean actor_move_try_evasion_vector(
-	long actor_index,
+	int32_t actor_index,
 	real_vector2d const *evasion_vector,
 	real evade_distance,
 	real ledge_avoidance_distance,
@@ -436,8 +436,8 @@ boolean actor_move_try_evasion_vector(
 
 
 static boolean actor_action_allowed_to_enter_vehicle(
-	long actor_index,
-	long vehicle_index);
+	int32_t actor_index,
+	int32_t vehicle_index);
 
 /* ---------- globals */
 
@@ -704,7 +704,7 @@ char const *global_actor_mode_names[NUMBER_OF_ACTOR_MODES] =
 /* ---------- public code */
 
 boolean actor_action_perform(
-	long actor_index)
+	int32_t actor_index)
 {
 	struct actor_datum *actor = actor_get(actor_index);
 	boolean result = FALSE;
@@ -721,7 +721,7 @@ boolean actor_action_perform(
 }
 
 void actor_action_update(
-	long actor_index)
+	int32_t actor_index)
 {
 	struct actor_datum *actor = actor_get(actor_index);
 
@@ -737,7 +737,7 @@ void actor_action_update(
 }
 
 void actor_action_control(
-	long actor_index)
+	int32_t actor_index)
 {
 	struct actor_datum *actor = actor_get(actor_index);
 
@@ -753,9 +753,9 @@ void actor_action_control(
 }
 
 void actor_action_replace_prop(
-	long actor_index,
-	long invalid_prop_index,
-	long replacement_prop_index)
+	int32_t actor_index,
+	int32_t invalid_prop_index,
+	int32_t replacement_prop_index)
 {
 	struct actor_datum *actor = actor_get(actor_index);
 
@@ -776,7 +776,7 @@ void actor_action_replace_prop(
 }
 
 void actor_action_flush_position_indices(
-	long actor_index)
+	int32_t actor_index)
 {
 	struct actor_datum *actor = actor_get(actor_index);
 
@@ -795,7 +795,7 @@ void actor_action_flush_position_indices(
 }
 
 void actor_action_flush_structure_indices(
-	long actor_index)
+	int32_t actor_index)
 {
 	struct actor_datum *actor = actor_get(actor_index);
 
@@ -836,7 +836,7 @@ char const *actor_mode_name(
 }
 
 real_argb_color *actor_action_debug_color(
-	long actor_index)
+	int32_t actor_index)
 {
 	struct actor_datum *actor = actor_get(actor_index);
 
@@ -856,7 +856,7 @@ real_argb_color *actor_action_debug_color(
 }
 
 short actor_action_class(
-	long actor_index)
+	int32_t actor_index)
 {
 	struct actor_datum *actor = actor_get(actor_index);
 
@@ -880,7 +880,7 @@ short actor_action_get_default_state(
 }
 
 struct pursuit_location *actor_get_pursuit_location(
-	long actor_index)
+	int32_t actor_index)
 {
 	struct actor_datum *actor = actor_get(actor_index);
 	struct pursuit_location *result = NULL;
@@ -898,11 +898,11 @@ struct pursuit_location *actor_get_pursuit_location(
 }
 
 boolean actor_action_set_default_state(
-	long actor_index,
+	int32_t actor_index,
 	short override_state)
 {
 	struct actor_datum *actor = actor_get(actor_index);
-	long current_time = game_time_get();
+	int32_t current_time = game_time_get();
 	boolean changed = FALSE;
 	struct action_state_data action_data;
 
@@ -1038,7 +1038,7 @@ boolean actor_action_set_default_state(
 }
 
 boolean actor_action_handle_initial_action(
-	long actor_index)
+	int32_t actor_index)
 {
 	struct actor_datum *actor = actor_get(actor_index);
 	boolean result = FALSE;
@@ -1050,7 +1050,7 @@ boolean actor_action_handle_initial_action(
 }
 
 boolean actor_action_handle_pending_command_list(
-	long actor_index)
+	int32_t actor_index)
 {
 	struct action_state_data state;
 	struct actor_datum *actor = actor_get(actor_index);
@@ -1086,7 +1086,7 @@ boolean actor_action_handle_pending_command_list(
 }
 
 boolean actor_action_handle_panic_from_attached_melee_attackers(
-	long actor_index)
+	int32_t actor_index)
 {
 	struct actor_datum *actor = actor_get(actor_index);
 	boolean result = FALSE;
@@ -1104,7 +1104,7 @@ boolean actor_action_handle_panic_from_attached_melee_attackers(
 }
 
 boolean actor_action_handle_panic_from_surprise(
-	long actor_index)
+	int32_t actor_index)
 {
 	struct actor_datum *actor = actor_get(actor_index);
 	struct actor_definition *definition =
@@ -1138,7 +1138,7 @@ boolean actor_action_handle_panic_from_surprise(
 }
 
 boolean actor_action_handle_panic_from_damage(
-	long actor_index)
+	int32_t actor_index)
 {
 	struct actor_datum *actor = actor_get(actor_index);
 	struct actor_definition *definition =
@@ -1177,7 +1177,7 @@ boolean actor_action_handle_panic_from_damage(
 }
 
 boolean actor_action_handle_panic_from_attached_projectiles(
-	long actor_index)
+	int32_t actor_index)
 {
 	struct actor_datum *actor = actor_get(actor_index);
 	boolean result = FALSE;
@@ -1186,11 +1186,11 @@ boolean actor_action_handle_panic_from_attached_projectiles(
 	{
 		struct object_datum *attached_projectile =
 			object_try_and_get(actor->input.delayed_attached_projectile_index);
-		long panic_prop_index = NONE;
+		int32_t panic_prop_index = NONE;
 
 		if (attached_projectile)
 		{
-			long responsible_unit_index = ai_get_responsible_unit(
+			int32_t responsible_unit_index = ai_get_responsible_unit(
 				attached_projectile->object.owner_object_index,
 				TRUE);
 
@@ -1218,19 +1218,19 @@ boolean actor_action_handle_panic_from_attached_projectiles(
 }
 
 boolean actor_action_handle_panic_from_burning_to_death(
-	long actor_index)
+	int32_t actor_index)
 {
 	struct actor_datum *actor = actor_get(actor_index);
 	boolean result = FALSE;
 
 	if (actor->input.burning_to_death)
 	{
-		long panic_prop_index = NONE;
+		int32_t panic_prop_index = NONE;
 
 		if (actor->meta.unit_index != NONE)
 		{
 			struct unit_datum *unit = unit_get(actor->meta.unit_index);
-			long responsible_unit_index = ai_get_responsible_unit(
+			int32_t responsible_unit_index = ai_get_responsible_unit(
 				unit->unit.flaming_death_attacker_object_index,
 				TRUE);
 
@@ -1258,7 +1258,7 @@ boolean actor_action_handle_panic_from_burning_to_death(
 }
 
 boolean actor_action_handle_berserking_from_attacking_mode(
-	long actor_index)
+	int32_t actor_index)
 {
 	struct actor_datum *actor = actor_get(actor_index);
 	struct actor_definition *definition =
@@ -1281,7 +1281,7 @@ boolean actor_action_handle_berserking_from_attacking_mode(
 }
 
 boolean actor_action_handle_berserking_from_damage(
-	long actor_index)
+	int32_t actor_index)
 {
 	struct actor_datum *actor = actor_get(actor_index);
 	struct actor_definition *definition =
@@ -1305,7 +1305,7 @@ boolean actor_action_handle_berserking_from_damage(
 }
 
 boolean actor_action_handle_berserking_from_proximity(
-	long actor_index)
+	int32_t actor_index)
 {
 	struct actor_datum *actor = actor_get(actor_index);
 	struct actor_definition *definition =
@@ -1334,7 +1334,7 @@ boolean actor_action_handle_berserking_from_proximity(
 }
 
 boolean actor_action_deny_transition(
-	long actor_index)
+	int32_t actor_index)
 {
 	struct actor_datum *actor = actor_get(actor_index);
 	boolean deny_transition = FALSE;
@@ -1379,7 +1379,7 @@ boolean actor_action_deny_transition(
 }
 
 static void actor_action_determine_pursuit_options(
-	long actor_index,
+	int32_t actor_index,
 	short desire_target_search,
 	short desire_pursuit,
 	short desire_pursuit_search,
@@ -1472,7 +1472,7 @@ static void actor_action_determine_pursuit_options(
 }
 
 boolean actor_action_can_stop_guarding(
-	long actor_index,
+	int32_t actor_index,
 	short guard_investigate_threshold,
 	short cower_investigate_threshold)
 {
@@ -1498,10 +1498,10 @@ boolean actor_action_can_stop_guarding(
 }
 
 boolean actor_action_can_stop_conversing(
-	long actor_index)
+	int32_t actor_index)
 {
 	struct actor_datum *actor = actor_get(actor_index);
-	long conversation_index = actor->external_orders.conversation_index;
+	int32_t conversation_index = actor->external_orders.conversation_index;
 	boolean result = TRUE;
 
 	if (conversation_index != NONE)
@@ -1542,9 +1542,9 @@ boolean actor_action_can_stop_conversing(
 }
 
 static boolean actor_pursuit_consider_nearby_actor(
-	long actor_index,
+	int32_t actor_index,
 	boolean pursuit_controller,
-	long friend_actor_index)
+	int32_t friend_actor_index)
 {
 	struct actor_datum *friend_actor;
 	boolean result;
@@ -1575,7 +1575,7 @@ static boolean actor_pursuit_consider_nearby_actor(
 }
 
 boolean actor_action_handle_surprise(
-	long actor_index,
+	int32_t actor_index,
 	short surprise_level)
 {
 	struct actor_datum *actor = actor_get(actor_index);
@@ -1618,8 +1618,8 @@ boolean actor_action_handle_surprise(
 		actor_move_animation_impulse(actor_index, animation, &direction);
 
 		{
-			long unit_index = NONE;
-			long weapon_state = 0;
+			int32_t unit_index = NONE;
+			int32_t weapon_state = 0;
 
 			if (actor->stimuli.surprise_prop_index != NONE)
 			{
@@ -1643,7 +1643,7 @@ boolean actor_action_handle_surprise(
 		{
 			actor_combat_fire_wildly(
 				actor_index,
-				(long)(variant_definition->ranged_combat.surprise_wildfire_time *
+				(int32_t)(variant_definition->ranged_combat.surprise_wildfire_time *
 					TICKS_PER_SECOND));
 		}
 
@@ -1651,7 +1651,7 @@ boolean actor_action_handle_surprise(
 		{
 			actor_combat_disable_bursts(
 				actor_index,
-				(long)(variant_definition->ranged_combat.surprise_delay_time *
+				(int32_t)(variant_definition->ranged_combat.surprise_delay_time *
 					TICKS_PER_SECOND));
 		}
 
@@ -1672,7 +1672,7 @@ boolean actor_action_handle_surprise(
 }
 
 boolean actor_action_handle_berserking_from_attached_projectiles(
-	long actor_index)
+	int32_t actor_index)
 {
 	struct actor_datum *actor = actor_get(actor_index);
 	struct actor_definition *definition =
@@ -1707,7 +1707,7 @@ boolean actor_action_handle_berserking_from_attached_projectiles(
 }
 
 boolean actor_action_handle_panic_transition(
-	long actor_index,
+	int32_t actor_index,
 	short minimum_panic_type,
 	boolean communicate_failure,
 	short force_panic_type)
@@ -1715,7 +1715,7 @@ boolean actor_action_handle_panic_transition(
 	struct actor_datum *actor;
 	short panic_type;
 	short flee_panic_type;
-	long current_time;
+	int32_t current_time;
 	boolean force;
 	boolean result = FALSE;
 
@@ -1777,7 +1777,7 @@ done:
 }
 
 boolean actor_action_handle_active_cover_seeking(
-	long actor_index,
+	int32_t actor_index,
 	boolean allow_defensive_cover,
 	boolean force_flee_transition)
 {
@@ -1790,7 +1790,7 @@ boolean actor_action_handle_active_cover_seeking(
 
 	if (actor->meta.timeslice)
 	{
-		long target_hidden_ticks;
+		int32_t target_hidden_ticks;
 
 		debug_info->field_B8 = TRUE;
 		debug_info->field_BA = 4;
@@ -1816,7 +1816,7 @@ boolean actor_action_handle_active_cover_seeking(
 				debug_info->field_BA = 1;
 				if (actor->state.combat_status >= 2)
 				{
-					long current_time = game_time_get();
+					int32_t current_time = game_time_get();
 
 					debug_info->field_BA = 2;
 					if (actor->emotions.last_active_cover_seeking_time == NONE ||
@@ -1861,8 +1861,8 @@ done:
 }
 
 boolean actors_searching_same_position(
-	long actor_index,
-	long other_actor_index)
+	int32_t actor_index,
+	int32_t other_actor_index)
 {
 	struct actor_datum *actor = actor_get(actor_index);
 	struct actor_datum *other_actor = actor_get(other_actor_index);
@@ -1903,13 +1903,13 @@ boolean actors_searching_same_position(
 	return result;
 }
 
-long actor_pursuit_find_nearby_actors(
-	long actor_index,
+int32_t actor_pursuit_find_nearby_actors(
+	int32_t actor_index,
 	boolean pursuit_controller)
 {
 	struct actor_datum *actor = actor_get(actor_index);
-	long actor_count = 0;
-	long best_prop_index = NONE;
+	int32_t actor_count = 0;
+	int32_t best_prop_index = NONE;
 	short desired_actor_count = (pursuit_controller != FALSE) + 1;
 	real best_distance = REAL_MAX;
 
@@ -1960,7 +1960,7 @@ long actor_pursuit_find_nearby_actors(
 					pursuit_controller,
 					actor_iterator.actor_index))
 			{
-				long prop_index = prop_get_active_by_unit_index(
+				int32_t prop_index = prop_get_active_by_unit_index(
 					actor_index,
 					friend_actor->meta.unit_index);
 
@@ -2005,13 +2005,13 @@ long actor_pursuit_find_nearby_actors(
 }
 
 void actor_action_change(
-	long actor_index,
-	long new_action_type,
+	int32_t actor_index,
+	int32_t new_action_type,
 	struct action_state_data *new_action_data)
 {
 	struct actor_datum *actor = actor_get(actor_index);
 	void (*handler)(
-		long actor_index);
+		int32_t actor_index);
 
 	ai_profile.meters[_ai_meter_action_change].accumulator++;
 
@@ -2066,12 +2066,12 @@ void actor_action_change(
 }
 
 boolean actor_action_test_grenade(
-	long actor_index)
+	int32_t actor_index)
 {
 	struct actor_datum *actor = actor_get(actor_index);
 	struct actor_variant_definition *variant_definition =
 		actor_variant_definition_get(actor->meta.variant_definition_index);
-	long current_time = game_time_get();
+	int32_t current_time = game_time_get();
 	struct actor_debug_info *debug_info =
 		ACTOR_DEBUG_INFO_GET(actor_index);
 
@@ -2092,12 +2092,12 @@ boolean actor_action_test_grenade(
 		real throw_delay = game_difficulty_get_team_value(
 			_game_difficulty_value_grenade_timer_scale,
 			encounter->team_index) * grenade_timeout;
-		long throw_delay_ticks;
+		int32_t throw_delay_ticks;
 
 		if (actor->external_orders.playfighting)
 			throw_delay *= 2.0f;
 
-		throw_delay_ticks = (long)(throw_delay * TICKS_PER_SECOND);
+		throw_delay_ticks = (int32_t)(throw_delay * TICKS_PER_SECOND);
 		if (encounter->last_grenade_throw_time != NONE &&
 			(short)throw_delay_ticks + encounter->last_grenade_throw_time >
 				current_time)
@@ -2113,8 +2113,8 @@ boolean actor_action_test_grenade(
 	{
 	{
 		real_point3d grenade_target;
-		long grenade_target_prop_index;
-		long grenade_ignore_object_index;
+		int32_t grenade_target_prop_index;
+		int32_t grenade_ignore_object_index;
 		short enemy_count;
 
 		if (actor_combat_find_grenade_target(
@@ -2170,7 +2170,7 @@ boolean actor_action_test_grenade(
 }
 
 boolean actor_action_allow_cover_seeking(
-	long actor_index,
+	int32_t actor_index,
 	boolean unopposable)
 {
 	struct actor_datum *actor = actor_get(actor_index);
@@ -2220,7 +2220,7 @@ boolean actor_action_allow_cover_seeking(
 }
 
 boolean actor_action_handle_combat_selection(
-	long actor_index)
+	int32_t actor_index)
 {
 	struct actor_datum *actor = actor_get(actor_index);
 	struct actor_definition *definition =
@@ -2281,7 +2281,7 @@ boolean actor_action_handle_combat_selection(
 					/* The original validates the controlled unit here even though
 					 * this policy decision does not otherwise consume it. */
 					struct unit_datum *unit = unit_get(actor->meta.unit_index);
-					long current_time = game_time_get();
+					int32_t current_time = game_time_get();
 					boolean use_berserk_range = actor->emotions.berserk;
 					real charge_range;
 					boolean begin_charge = FALSE;
@@ -2326,7 +2326,7 @@ boolean actor_action_handle_combat_selection(
 
 							if (in_range)
 							{
-								long last_charge_time =
+								int32_t last_charge_time =
 									actor->emotions.last_melee_attack_time;
 
 								if (last_charge_time == NONE ||
@@ -2370,7 +2370,7 @@ boolean actor_action_handle_combat_selection(
 				vehicle_get(actor->input.vehicle_index);
 			struct vehicle_definition *vehicle_definition =
 				vehicle_specific_definition_get(vehicle->definition_index);
-			long last_charge_time = actor->emotions.last_vehicle_charge_time;
+			int32_t last_charge_time = actor->emotions.last_vehicle_charge_time;
 			boolean repeat_elapsed = FALSE;
 
 			if (last_charge_time == NONE)
@@ -2581,7 +2581,7 @@ boolean actor_action_handle_combat_selection(
 }
 
 boolean actor_action_handle_lost_contact(
-	long actor_index)
+	int32_t actor_index)
 {
 	struct path_state search_workspace;
 	struct action_state_data action_data;
@@ -2826,7 +2826,7 @@ boolean actor_action_handle_lost_contact(
 							{
 								struct firing_position_evaluation_context search;
 								struct firing_position candidate;
-								long previous_owner_actor_index;
+								int32_t previous_owner_actor_index;
 								boolean position_flags;
 
 								csmemset(&search, 0, sizeof(search));
@@ -2886,7 +2886,7 @@ boolean actor_action_handle_lost_contact(
 
 					if (handled)
 					{
-						long last_perceived_time = orphan == NULL ?
+						int32_t last_perceived_time = orphan == NULL ?
 							NONE : orphan->last_perceived_time;
 
 						if (actor->meta.encounter_index != NONE &&
@@ -2975,7 +2975,7 @@ boolean actor_action_handle_lost_contact(
 
 	if (!handled && actor_action_class(actor_index) != _action_class_passive)
 	{
-		long find_position_delay = 0;
+		int32_t find_position_delay = 0;
 
 		if ((actor->state.action != _actor_action_search ||
 			actor->state.action_data.search.search_failed) &&
@@ -3013,7 +3013,7 @@ boolean actor_action_handle_lost_contact(
 }
 
 boolean actor_action_handle_done_fleeing(
-	long actor_index)
+	int32_t actor_index)
 {
 	struct action_state_data state;
 	struct actor_datum *actor = actor_get(actor_index);
@@ -3040,7 +3040,7 @@ boolean actor_action_handle_done_fleeing(
 }
 
 boolean actor_action_handle_combat_status(
-	long actor_index,
+	int32_t actor_index,
 	boolean allow_initiative,
 	boolean force_decision)
 {
@@ -3127,7 +3127,7 @@ boolean actor_action_handle_combat_status(
 }
 
 boolean actor_action_handle_combat_failure(
-	long actor_index)
+	int32_t actor_index)
 {
 	struct actor_datum *actor = actor_get(actor_index);
 	boolean result = FALSE;
@@ -3158,7 +3158,7 @@ boolean actor_action_handle_combat_failure(
 }
 
 boolean actor_action_handle_berserk_transition(
-	long actor_index,
+	int32_t actor_index,
 	short berserk_level)
 {
 	struct actor_datum *actor = actor_get(actor_index);
@@ -3178,7 +3178,7 @@ boolean actor_action_handle_berserk_transition(
 }
 
 boolean actor_action_handle_combat_transition(
-	long actor_index)
+	int32_t actor_index)
 {
 	struct action_state_data state;
 	struct actor_datum *actor = actor_get(actor_index);
@@ -3207,7 +3207,7 @@ boolean actor_action_handle_combat_transition(
 }
 
 boolean actor_action_handle_exit_pursuit(
-	long actor_index)
+	int32_t actor_index)
 {
 	struct actor_datum *actor = actor_get(actor_index);
 	boolean reported = FALSE;
@@ -3258,7 +3258,7 @@ boolean actor_action_handle_exit_pursuit(
 }
 
 boolean actor_action_handle_grenade_throwing(
-	long actor_index)
+	int32_t actor_index)
 {
 	struct actor_datum *actor = actor_get(actor_index);
 	struct actor_variant_definition *variant_definition =
@@ -3270,7 +3270,7 @@ boolean actor_action_handle_grenade_throwing(
 			actor->state.action_data.flee.panic_type > 0))
 	{
 		struct prop_datum *prop = prop_get(actor->target.target_prop_index);
-		long grenade_stimulus =
+		int32_t grenade_stimulus =
 			variant_definition->grenade_combat.stimulus_type;
 
 		switch (grenade_stimulus)
@@ -3302,7 +3302,7 @@ boolean actor_action_handle_grenade_throwing(
 }
 
 boolean actor_action_try_to_throw_grenade(
-	long actor_index,
+	int32_t actor_index,
 	boolean known_trajectory)
 {
 	struct actor_datum *actor = actor_get(actor_index);
@@ -3331,7 +3331,7 @@ boolean actor_action_try_to_throw_grenade(
 					to_target.i * actor->input.facing_vector.i <
 					ACTOR_GRENADE_THROW_MINIMUM_COSINE))
 			{
-				long encounter_index;
+				int32_t encounter_index;
 
 				actor->orders.combat.throw_grenade = TRUE;
 				actor->control.grenade_trying_to_throw = FALSE;
@@ -3352,7 +3352,7 @@ boolean actor_action_try_to_throw_grenade(
 }
 
 boolean actor_action_consider_grenade(
-	long actor_index)
+	int32_t actor_index)
 {
 	struct actor_datum *actor = actor_get(actor_index);
 	struct actor_variant_definition const *variant_definition =
@@ -3368,7 +3368,7 @@ boolean actor_action_consider_grenade(
 		variant_definition->grenade_combat.trajectory_type != NONE)
 	{
 		real chance;
-		long current_time = game_time_get();
+		int32_t current_time = game_time_get();
 		{
 			if (actor->control.grenade_last_check_time == NONE ||
 				(real)current_time >=
@@ -3399,7 +3399,7 @@ boolean actor_action_consider_grenade(
 }
 
 boolean actor_action_try_to_evade(
-	long actor_index)
+	int32_t actor_index)
 {
 	struct actor_datum *actor = actor_get(actor_index);
 	boolean result = FALSE;
@@ -3463,7 +3463,7 @@ boolean actor_action_try_to_evade(
 					&is_ledge,
 					collision_result))
 				{
-					long animation;
+					int32_t animation;
 
 					if (evade_direction == _actor_evade_right)
 						animation = _actor_animation_evade_right;
@@ -3495,7 +3495,7 @@ boolean actor_action_try_to_evade(
 }
 
 boolean actor_action_try_to_dive(
-	long actor_index,
+	int32_t actor_index,
 	short escape_direction,
 	real dive_distance,
 	real_vector2d *alignment_vector,
@@ -3688,9 +3688,9 @@ boolean actor_action_try_to_dive(
 }
 
 boolean actor_action_try_to_panic(
-	long actor_index,
+	int32_t actor_index,
 	short panic_type,
-	long panic_prop_index,
+	int32_t panic_prop_index,
 	boolean force_flee_transition)
 {
 	struct action_state_data state;
@@ -3713,8 +3713,8 @@ boolean actor_action_try_to_panic(
 }
 
 boolean actor_action_try_to_enter_vehicle(
-	long actor_index,
-	long vehicle_index,
+	int32_t actor_index,
+	int32_t vehicle_index,
 	char const *seat_substring_name,
 	short seat_desire_type,
 	short precomputed_seat_count,
@@ -3771,8 +3771,8 @@ boolean actor_action_try_to_enter_vehicle(
 }
 
 static boolean actor_action_allowed_to_enter_vehicle(
-	long actor_index,
-	long vehicle_index)
+	int32_t actor_index,
+	int32_t vehicle_index)
 {
 	struct actor_datum *actor = actor_get(actor_index);
 	boolean result = TRUE;
@@ -3787,15 +3787,15 @@ static boolean actor_action_allowed_to_enter_vehicle(
 }
 
 boolean actor_action_handle_vehicle_entry(
-	long actor_index)
+	int32_t actor_index)
 {
 	struct actor_datum *actor = actor_get(actor_index);
 	struct actor_definition *definition =
 		actor_definition_get(actor->meta.definition_index);
-	long current_time = game_time_get();
+	int32_t current_time = game_time_get();
 	boolean result = FALSE;
 	real best_distance_squared;
-	long best_vehicle_index;
+	int32_t best_vehicle_index;
 	real attempt_distance;
 	real continue_distance;
 	struct action_state_data new_state_data;
@@ -3878,7 +3878,7 @@ boolean actor_action_handle_vehicle_entry(
 		return FALSE;
 
 	{
-		long slot = 0;
+		int32_t slot = 0;
 
 		if (0 >= ai_globals->enterable_vehicle_count)
 			return FALSE;
@@ -3930,13 +3930,13 @@ boolean actor_action_handle_vehicle_entry(
 			if (enterable->ai_indices_count > 0)
 			{
 				boolean matched = FALSE;
-				long index;
+				int32_t index;
 
 				for (index = 0;
 					(short)index < enterable->ai_indices_count;
 					index++)
 				{
-					long ai_index = enterable->ai_indices[(short)index];
+					int32_t ai_index = enterable->ai_indices[(short)index];
 
 					if (ai_index == NONE)
 						continue;
@@ -3999,7 +3999,7 @@ result_exit:
 }
 
 static boolean actor_action_find_escape_from_danger(
-	long actor_index,
+	int32_t actor_index,
 	short *escape_direction_reference,
 	real *escape_distance_reference,
 	real_vector2d *alignment_vector_reference,
@@ -4185,7 +4185,7 @@ static boolean actor_action_find_escape_from_danger(
 }
 
 boolean actor_action_handle_vehicle_exit(
-	long actor_index)
+	int32_t actor_index)
 {
 	struct actor_datum *actor = actor_get(actor_index);
 	boolean exited = FALSE;
@@ -4246,14 +4246,14 @@ boolean actor_action_handle_vehicle_exit(
 }
 
 boolean actor_action_handle_evasion(
-	long actor_index)
+	int32_t actor_index)
 {
 	struct actor_datum *actor = actor_get(actor_index);
 	struct actor_variant_definition const *variant_definition =
 		actor_variant_definition_get(actor->meta.variant_definition_index);
 	struct actor_definition const *definition =
 		actor_definition_get(actor->meta.definition_index);
-	long current_time = game_time_get();
+	int32_t current_time = game_time_get();
 	boolean result;
 	boolean prop_dangerous;
 	boolean not_fleeing;
@@ -4408,7 +4408,7 @@ boolean actor_action_handle_evasion(
 }
 
 boolean actor_action_try_to_seek_cover(
-	long actor_index,
+	int32_t actor_index,
 	boolean cover_from_last_visible_location,
 	boolean allow_occluded_points)
 {
@@ -4433,7 +4433,7 @@ boolean actor_action_try_to_seek_cover(
 }
 
 boolean actor_action_handle_danger_avoidance(
-	long actor_index)
+	int32_t actor_index)
 {
 	struct actor_datum *actor = actor_get(actor_index);
 	struct actor_debug_info *debug_info =
@@ -4633,7 +4633,7 @@ boolean actor_action_handle_danger_avoidance(
 			if ((!actor->danger_zone.hostility || reaction_is_urgent) &&
 				!actor->danger_zone.communicated)
 			{
-				long hostility = NONE;
+				int32_t hostility = NONE;
 
 				switch (actor->danger_zone.hostility)
 				{

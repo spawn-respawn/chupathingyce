@@ -27,6 +27,7 @@ alone, with map_archive.c.
 
 #ifndef MAP_QUICK_CHECK_H
 #define MAP_QUICK_CHECK_H
+#include <stdint.h>
 
 #include "map_archive.h"
 
@@ -52,7 +53,7 @@ int map_quick_check_name(const char *name);
 
 /* the cap, in bytes, for a setting of megabytes (out of range: the
 nearest bound; 0 or less: the default) */
-unsigned int map_quick_check_limit(long megabytes);
+unsigned int map_quick_check_limit(int32_t megabytes);
 
 /* the map of file_size bytes that read reads (context its own) checked as
 above, for the map named name (its file's name, without .map; the name

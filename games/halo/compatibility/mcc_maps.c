@@ -119,7 +119,7 @@ static char const *mcc_map_register(char const *name, char const **detail)
 	struct mcc_menu_map *map;
 	struct mcc_workshop_item item;
 	FILE *file;
-	long file_size;
+	int32_t file_size;
 	size_t name_length = strlen(name), index;
 	boolean start_word = TRUE;
 
@@ -560,7 +560,7 @@ char const *mcc_maps_folder(void)
     return mcc_maps_directory()==MCC_MAPS_FALLBACK_FOLDER ? "mcc_maps" : "maps_mcc";
 }
 
-static unsigned long mcc_maps_rescans;
+static uint32_t mcc_maps_rescans;
 
 void mcc_maps_rescan(void)
 {
@@ -571,7 +571,7 @@ void mcc_maps_rescan(void)
 	mcc_menu_catalog.scanned = FALSE;
 }
 
-unsigned long mcc_maps_rescan_count(void)
+uint32_t mcc_maps_rescan_count(void)
 {
 	return mcc_maps_rescans;
 }

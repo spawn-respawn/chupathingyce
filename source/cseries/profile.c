@@ -371,7 +371,7 @@ struct profile_timer
 struct profile_frame
 {
 	boolean dumped;
-	long frame_index;
+	int32_t frame_index;
 	__int64 vertical_blank_index;
 	short game_tick_count;
 	short window_count;
@@ -386,12 +386,12 @@ struct profile_frame
 	real seconds_elapsed;
 	short lapsed_frames;
 	byte __unknown0F06[2];
-	long lapsed_msec;
+	int32_t lapsed_msec;
 	boolean lapsed_msec_valid;
 	char lapsed_reason[0x203];
 	real rasterizer_gpu_time;
-	unsigned long rasterizer_pushbuffer_size;
-	long stall_count;
+	uint32_t rasterizer_pushbuffer_size;
+	int32_t stall_count;
 	short stall_index;
 	byte __unknown111E[2];
 	real stall_msec;
@@ -403,12 +403,12 @@ struct profile_globals
 	__int64 timebase_frequency;
 	short stack_depth;
 	boolean initialization_pending;
-	long history_index;
+	int32_t history_index;
 	short section_count;
 	struct profile_section* sections[MAXIMUM_PROFILE_SECTIONS];
 	FILE* framedump_file;
 	short compare_type;
-	long lost_frame_count;
+	int32_t lost_frame_count;
 	boolean framedump_flush_pending;
 	short current_frame_history_count;
 	short current_frame_history_index;
@@ -463,8 +463,8 @@ const char *header_strings[NUMBER_OF_PROFILE_DUMP_FORMAT_MODES] =
 
 const char *format_strings[NUMBER_OF_PROFILE_DUMP_FORMAT_MODES] =
 {
-	"%-50s%6ld / %7.3f            %5.2f / %7.3f            %ld / %7.3f\r\n",
-	"|l%s|t|r% 3.2f/% 4ld|t% 3.2f/% 4ld|t% 3.2f/% 4ld|n"
+	"%-50s%6d / %7.3f            %5.2f / %7.3f            %d / %7.3f\r\n",
+	"|l%s|t|r% 3.2f/% 4d|t% 3.2f/% 4d|t% 3.2f/% 4d|n"
 };
 
 static struct profile_globals profile_globals = {0};
@@ -479,7 +479,7 @@ void profile_dump_to_file(
 	const char *name)
 {
 	char buffer[0x2000];
-	long use_name;
+	int32_t use_name;
 	FILE *file;
 
 	use_name = name && csstrlen(name);
@@ -534,13 +534,13 @@ void profile_dump(
 		for (section_index = 0; section_index<profile_globals.section_count; section_index++)
 		{
 			struct profile_section *section;
-			long total_calls;
+			int32_t total_calls;
 			real total_time;
 			real average_calls;
 			real average_msec;
-			long peak_calls;
+			int32_t peak_calls;
 			real peak_msec;
-			long frame_calls;
+			int32_t frame_calls;
 			real frame_msec;
 
 			if (displayed_count>=maximum_section_count)
@@ -605,7 +605,7 @@ void profile_dump(
 							frame_msec,
 							frame_calls,
 							average_msec,
-							(long)(average_calls+0.5f),
+							(int32_t)(average_calls+0.5f),
 							peak_msec,
 							peak_calls,
 							total_time,
@@ -623,10 +623,10 @@ void profile_dump(
 }
 
 void profile_rasterizer_stalls(
-	long stall_count,
+	int32_t stall_count,
 	short stall_index,
-	unsigned long stall_ticks,
-	long unused,
+	uint32_t stall_ticks,
+	int32_t unused,
 	__int64 stall_timebase)
 {
 	profile_timesection_begin(&profile_globals.current_frame.stall, 0);
@@ -653,7 +653,7 @@ void profile_frame_get_messages(
 	return;
 }
 
-long profile_frame_get_stalls(
+int32_t profile_frame_get_stalls(
 	struct profile_frame_iterator *iterator,
 	short *stall_index,
 	real *stall_msec)
@@ -1055,7 +1055,7 @@ void profile_seconds_elapsed(
 }
 
 void profile_lapsed_msec(
-	long msec)
+	int32_t msec)
 {
 	profile_globals.current_frame.lapsed_msec = msec;
 	profile_globals.current_frame.lapsed_msec_valid = msec>0;
@@ -1068,7 +1068,7 @@ void profile_rasterizer_stats(
 	__int64 pushbuffer_size)
 {
 	profile_globals.current_frame.rasterizer_gpu_time = gpu_time;
-	profile_globals.current_frame.rasterizer_pushbuffer_size = (unsigned long)pushbuffer_size;
+	profile_globals.current_frame.rasterizer_pushbuffer_size = (uint32_t)pushbuffer_size;
 
 	return;
 }
@@ -1343,7 +1343,7 @@ static void profile_append(
 	char const *format,
 	...)
 {
-	long length = csstrlen(string);
+	int32_t length = csstrlen(string);
 	va_list arguments;
 
 	if (length >= maximum_length - 1)
@@ -1944,7 +1944,7 @@ void profile_lapsed_frames(
 }
 
 void profile_lapsed_msec(
-	long msec)
+	int32_t msec)
 {
 	return;
 }
@@ -2029,7 +2029,7 @@ void profile_frame_get_messages(
 	return;
 }
 
-long profile_frame_get_stalls(
+int32_t profile_frame_get_stalls(
 	struct profile_frame_iterator *iterator,
 	short *stall_index,
 	real *stall_msec)

@@ -31,44 +31,44 @@ enum { ENGINE_AI_BEHAVIOR_FAILURE,ENGINE_AI_BEHAVIOR_RUNNING,ENGINE_AI_BEHAVIOR_
 enum bot_navigation_result { nav_dummy };
 struct engine_ai_behavior_intent_emitter { int unused; };
 struct bot_navigation_command { boolean has_move,jump; real yaw,speed; };
-struct player_datum { long team_index; };
-struct unit_datum { struct { long parent_object_index; } object;
-    struct { long weapon_object_indices[2]; } unit; };
+struct player_datum { int32_t team_index; };
+struct unit_datum { struct { int32_t parent_object_index; } object;
+    struct { int32_t weapon_object_indices[2]; } unit; };
 struct weapon_datum { int flag; };
 struct bot {
-    short slot; long player_index,unit_index;
+    short slot; int32_t player_index,unit_index;
     boolean objective_valid,objective_waiting,abs_suppressed,decide_now,target_visible;
     uint32_t chosen_leaf;
     float scores[BOT_BEHAVIOR_COUNT];
-    long danger_until;
+    int32_t danger_until;
     struct bot_danger danger;
     struct bot_ambition objective;
     struct bot_ambition_identity running_objective_identity;
     boolean running_objective_claim;
-    long objective_deadline,objective_retry_time,objective_unreachable_index;
+    int32_t objective_deadline,objective_retry_time,objective_unreachable_index;
     short objective_retry_kind;
     struct { int searching,following; } navigation_agent;
-    long movement_check_time,movement_escape_until;
+    int32_t movement_check_time,movement_escape_until;
     real_point3d movement_position;
     real movement_escape_yaw;
-    struct { boolean has_move; real move_speed; real move_yaw; unsigned long control_flags; } pending;
+    struct { boolean has_move; real move_speed; real move_yaw; uint32_t control_flags; } pending;
 };
 static struct { int navigation_only,desired_count; struct bot_utility_tuning const *tuning; } bots_globals;
-static long now=100;
+static int32_t now=100;
 static int supported=1,choice_valid=1,nav_result=BOT_NAVIGATION_ARRIVED;
 static int resets,releases,moves,jumps,crouches,attacks,claim_available=1;
-static long excluded;
+static int32_t excluded;
 static struct bot_ambition choice,guard_choice;
 static int two_goals,peeks,claim_attempts;
 static struct unit_datum unit;
 static struct weapon_datum weapon={1};
 static struct player_datum player={0};
-static long game_time_get(void) { return now; }
+static int32_t game_time_get(void) { return now; }
 static void *game_engine_get_variant(void) { return &supported; }
 static int game_engine_ctf_bot_variant_supported(void *v) { assert(v==&supported); return supported; }
-static struct unit_datum *bot_living_unit(long i) { return i==100 ? &unit : NULL; }
-static struct weapon_datum *weapon_try_and_get(long i) { return i==5 ? &weapon : NULL; }
-static int weapon_is_flag(long i) { assert(i==5); return weapon.flag; }
+static struct unit_datum *bot_living_unit(int32_t i) { return i==100 ? &unit : NULL; }
+static struct weapon_datum *weapon_try_and_get(int32_t i) { return i==5 ? &weapon : NULL; }
+static int weapon_is_flag(int32_t i) { assert(i==5); return weapon.flag; }
 static struct bot_skill const *bot_active_profile(struct bot const *b) { assert(b);return bot_profile_get(BOT_PROFILE_SPARTAN); }
 static boolean bot_movement_heading_clear(struct bot const *b,real yaw,real c,real d) {
     assert(b && isfinite(yaw) && c==0 && d==0.5f);return TRUE;
@@ -80,8 +80,8 @@ static struct player_datum *bot_player(struct bot *b) { assert(b); return &playe
 static boolean bot_leaf_viable(struct bot *b,uint32_t leaf) { assert(b && leaf);return TRUE; }
 short bot_manager_ambition_count(void) { return choice_valid && supported ? 1 : 0; }
 struct bot_ambition const *bot_manager_ambition_get(short index) { assert(index==0);return &choice; }
-boolean bot_manager_find_ambition(long team,long p,short n,enum bot_ambition_kind kind,
-    long unavailable,real_point3d const *from,boolean claim,struct bot_ambition *goal) {
+boolean bot_manager_find_ambition(int32_t team,int32_t p,short n,enum bot_ambition_kind kind,
+    int32_t unavailable,real_point3d const *from,boolean claim,struct bot_ambition *goal) {
     assert(team==0 && p==200 && n==1 && from);
     if(claim) claim_attempts++; else peeks++;
     if(two_goals && kind==_bot_ambition_guard) { *goal=guard_choice;return TRUE; }
@@ -91,14 +91,14 @@ boolean bot_manager_find_ambition(long team,long p,short n,enum bot_ambition_kin
 void bot_manager_release_goal(short number,struct bot_ambition_identity const *expected) {
     assert(number==1 && expected && expected->kind>0);releases++;
 }
-boolean bot_manager_ambition_allowed(struct bot_ambition const *goal,long team) {
+boolean bot_manager_ambition_allowed(struct bot_ambition const *goal,int32_t team) {
     assert(goal && team==0);return TRUE;
 }
 boolean bot_manager_goal_claimed(short number,struct bot_ambition const *goal) {
     assert(number==1 && goal && goal->kind>0);return claim_available;
 }
 static void bot_navigation_reset(struct bot *b) { assert(b); resets++; }
-static enum bot_navigation_result bot_navigation_agent_move_to(void *agent,long u,struct sn_point point,
+static enum bot_navigation_result bot_navigation_agent_move_to(void *agent,int32_t u,struct sn_point point,
     real speed,real radius,struct bot_navigation_command *command) {
     assert(agent && u==100 && point.x==10 && speed==1 && radius>0);
     memset(command,0,sizeof(*command));
@@ -113,12 +113,12 @@ static void bot_emit_look(struct engine_ai_behavior_intent_emitter *e,real_euler
 static void bot_emit_move(struct engine_ai_behavior_intent_emitter *e,real yaw,real speed) {
     assert(e && fabsf(yaw-0.5f)<0.0001f && speed==1); moves++;
 }
-static void object_get_origin(long u,real_point3d *p) { assert(u==100); memset(p,0,sizeof(*p)); }
+static void object_get_origin(int32_t u,real_point3d *p) { assert(u==100); memset(p,0,sizeof(*p)); }
 static real bot_horizontal_distance(real_point3d const *a,real_point3d const *b) {
     return fabsf(a->x-b->x)+fabsf(a->y-b->y);
 }
 static real bot_angle_normalize(real a) { return a; }
-static void unit_get_camera_position(long u,real_point3d *p) { object_get_origin(u,p); }
+static void unit_get_camera_position(int32_t u,real_point3d *p) { object_get_origin(u,p); }
 static void bot_engage(struct bot *b,real_point3d const *p,struct engine_ai_behavior_intent_emitter *e) {
     assert(b && p && e);attacks++;
 }

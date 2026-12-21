@@ -1,3 +1,4 @@
+#include <stdint.h>
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
@@ -13,7 +14,7 @@ typedef union { struct { real i,j,k; }; real n[3]; } real_vector3d;
 #define FLAG(b) (1u << (b))
 #define UNSIGNED_LONG_MAX 0xffffffffu
 #include "definition.inc"
-static struct unit_datum { struct { int type; } object; struct { unsigned long flags; } unit; } entity, *object=&entity;
+static struct unit_datum { struct { int type; } object; struct { uint32_t flags; } unit; } entity, *object=&entity;
 static struct { struct { real acceleration_scale; } object; } definition, *object_definition=&definition;
 static struct { struct damage_definition damage; } effect, *damage_effect=&effect;
 static struct { real_vector3d direction; real scale; } hit, *damage=&hit;
@@ -65,7 +66,7 @@ int main(int argc, char **argv) {
     if (!strcmp(mode,"negative")) values[2]=-2.45f;
     if (!strcmp(mode,"scalar")) { effect.damage.flags=0x20000u; values[0]=-2.f; }
     if (!strcmp(mode,"zero")) values[1]=values[2]=0;
-    if (!strcmp(mode,"nan")) { unsigned long bits=0x7fc00000u; memcpy(values+2,&bits,4); }
+    if (!strcmp(mode,"nan")) { uint32_t bits=0x7fc00000u; memcpy(values+2,&bits,4); }
     if (!strcmp(mode,"overflow")) { values[2]=FLT_MAX; definition.object.acceleration_scale=FLT_MAX; }
     if (!strcmp(mode,"vehicle")) entity.object.type=_object_type_vehicle;
     if (!strcmp(mode,"projectile")) entity.object.type=_object_type_projectile;

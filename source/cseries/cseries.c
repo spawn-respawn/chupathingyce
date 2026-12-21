@@ -257,17 +257,17 @@ char *tag_to_string(
 	tag t,
 	char *s)
 {
-	*(unsigned long *)s = SWAP4(t);
+	*(uint32_t *)s = SWAP4(t);
 	s[4] = '\0';
 
 	return s;
 }
 
-long strnlen(
+int32_t strnlen(
 	const char *string,
-	long n)
+	int32_t n)
 {
-	long length;
+	int32_t length;
 	const char *p;
 
 	length = 0;
@@ -288,7 +288,7 @@ long strnlen(
 
 char *strnupr(
 	char *string,
-	long n)
+	int32_t n)
 {
 	unsigned char *p;
 	
@@ -302,7 +302,7 @@ char *strnupr(
 
 char *strnlwr(
 	char *string,
-	long n)
+	int32_t n)
 {
 	unsigned char *p;
 	
@@ -372,19 +372,19 @@ count, so that one failing every frame does not flood the file */
 void release_assert_failed(
 	char const *information,
 	char const *file,
-	long line,
+	int32_t line,
 	boolean fatal)
 {
 	static struct
 	{
 		char const *file;
-		long line;
-		unsigned long count;
+		int32_t line;
+		uint32_t count;
 	} places[512];
-	static volatile long places_lock;
-	unsigned long index = ((unsigned long)(size_t)file + (unsigned long)line * 2654435761UL) % NUMBEROF(places);
-	unsigned long count = 0;
-	unsigned long probe;
+	static volatile int32_t places_lock;
+	uint32_t index = ((uint32_t)(size_t)file + (uint32_t)line * 2654435761UL) % NUMBEROF(places);
+	uint32_t count = 0;
+	uint32_t probe;
 
 	while (__sync_lock_test_and_set(&places_lock, 1))
 		;
@@ -407,7 +407,7 @@ void release_assert_failed(
 	/* (a place the full table has no room for: every time) */
 	if (count > 1)
 	{
-		unsigned long power = 10;
+		uint32_t power = 10;
 
 		while (power < count && power < 1000000000UL)
 			power *= 10;
@@ -416,12 +416,12 @@ void release_assert_failed(
 	}
 	if (count > 1)
 	{
-		error(_error_log, "EXCEPTION %s in %s,#%ld: %s (release build, failed %lu times)", fatal ? "assert" : "warn",
+		error(_error_log, "EXCEPTION %s in %s,#%d: %s (release build, failed %u times)", fatal ? "assert" : "warn",
 			file, line, information ? information : "<no reason given>", count);
 	}
 	else
 	{
-		error(_error_log, "EXCEPTION %s in %s,#%ld: %s (release build)", fatal ? "assert" : "warn",
+		error(_error_log, "EXCEPTION %s in %s,#%d: %s (release build)", fatal ? "assert" : "warn",
 			file, line, information ? information : "<no reason given>");
 	}
 }
@@ -430,7 +430,7 @@ void release_assert_failed(
 void display_assert(
 	char *information,
 	char *file,
-	long line,
+	int32_t line,
 	boolean fatal)
 {
 	/* port: the place the halt screen shows (main.c), when this one stops
@@ -456,10 +456,10 @@ void display_assert(
 #endif
 }
 
-long csmemcmp(
+int32_t csmemcmp(
 	const void *p1,
 	const void *p2,
-	unsigned long size)
+	uint32_t size)
 {
 	cseries_match_assert("c:\\halo\\SOURCE\\cseries\\cseries.c", 255, p1 && p2);
 	cseries_match_assert("c:\\halo\\SOURCE\\cseries\\cseries.c", 256, size>=0 && size<=MAXIMUM_MEMCMP_SIZE);
@@ -470,7 +470,7 @@ long csmemcmp(
 void *csmemmove(
 	void *destination,
 	const void *source,
-	unsigned long size)
+	uint32_t size)
 {
 	cseries_match_assert("c:\\halo\\SOURCE\\cseries\\cseries.c", 267, destination && source);
 	cseries_match_assert("c:\\halo\\SOURCE\\cseries\\cseries.c", 268, size>=0 && size<=MAXIMUM_MEMCPY_MEMMOVE_SIZE);
@@ -480,8 +480,8 @@ void *csmemmove(
 
 void *csmemset(
 	void *buffer,
-	long c,
-	unsigned long size)
+	int32_t c,
+	uint32_t size)
 {
 	cseries_match_assert("c:\\halo\\SOURCE\\cseries\\cseries.c", 279, buffer);
 	cseries_match_assert("c:\\halo\\SOURCE\\cseries\\cseries.c", 280, size>=0 && size<=MAXIMUM_MEMSET_SIZE);
@@ -493,8 +493,8 @@ char *csstrcat(
 	char *s1,
 	const char *s2)
 {
-	unsigned long length;
-	unsigned long append_length;
+	uint32_t length;
+	uint32_t append_length;
 
 	cseries_match_assert("c:\\halo\\SOURCE\\cseries\\cseries.c", 290, s1 && s2);
 
@@ -513,7 +513,7 @@ char *csstrcat(
 	return s1;
 }
 
-long csstrcmp(
+int32_t csstrcmp(
 	const char *s1,
 	const char *s2)
 {
@@ -525,7 +525,7 @@ long csstrcmp(
 char *csstrncat(
 	char *s1,
 	const char *s2,
-	unsigned long size)
+	uint32_t size)
 {
 	cseries_match_assert("c:\\halo\\SOURCE\\cseries\\cseries.c", 311, s1 && s2);
 	cseries_match_assert("c:\\halo\\SOURCE\\cseries\\cseries.c", 312, size>=0 && size<MAXIMUM_STRING_SIZE);
@@ -533,10 +533,10 @@ char *csstrncat(
 	return strncat(s1, s2, size);
 }
 
-long csstrncmp(
+int32_t csstrncmp(
 	const char *s1,
 	const char *s2,
-	unsigned long size)
+	uint32_t size)
 {
 	cseries_match_assert("c:\\halo\\SOURCE\\cseries\\cseries.c", 323, s1 && s2);
 	cseries_match_assert("c:\\halo\\SOURCE\\cseries\\cseries.c", 324, size>=0 && size<MAXIMUM_STRING_SIZE);
@@ -547,7 +547,7 @@ long csstrncmp(
 char *csstrncpy(
 	char *s1,
 	const char *s2,
-	unsigned long size)
+	uint32_t size)
 {
 	cseries_match_assert("c:\\halo\\SOURCE\\cseries\\cseries.c", 335, s1 && s2);
 	cseries_match_assert("c:\\halo\\SOURCE\\cseries\\cseries.c", 336, size>=0 && size<MAXIMUM_STRING_SIZE);
@@ -564,10 +564,10 @@ char *csstrtok(
 	return strtok(s1, s2);
 }
 
-unsigned long csstrlen(
+uint32_t csstrlen(
 	const char *s1)
 {
-	long size;
+	int32_t size;
 	
 	cseries_match_assert("c:\\halo\\SOURCE\\cseries\\cseries.c", 357, s1);
 	size = strlen(s1);
@@ -580,7 +580,7 @@ char *csstrcpy(
 	char *destination,
 	const char *source)
 {
-	long source_size = strlen(source);
+	int32_t source_size = strlen(source);
 	
 	cseries_match_assert("c:\\halo\\SOURCE\\cseries\\cseries.c", 371, source_size>=0 && source_size<MAXIMUM_STRING_SIZE);
 	cseries_match_assert("c:\\halo\\SOURCE\\cseries\\cseries.c", 372, source+source_size<destination || destination+source_size<source);
@@ -600,7 +600,7 @@ char *csstrcpy(
 void *csmemcpy(
 	void *destination,
 	const void *source,
-	unsigned long size)
+	uint32_t size)
 {
 	cseries_match_assert("c:\\halo\\SOURCE\\cseries\\cseries.c", 383, destination && source);
 	cseries_match_assert("c:\\halo\\SOURCE\\cseries\\cseries.c", 384, size>=0 && size<MAXIMUM_MEMCPY_MEMMOVE_SIZE);
@@ -609,7 +609,7 @@ void *csmemcpy(
 	return memcpy(destination, source, size);
 }
 
-long csstrcasecmp(
+int32_t csstrcasecmp(
 	const char *s1,
 	const char *s2)
 {
@@ -658,7 +658,7 @@ char *stristr(
 	/* as the assembly below: the first character matches exactly, the
 	rest without regard to case */
 	char first = *needle++;
-	unsigned long length;
+	uint32_t length;
 
 	if (!first)
 		return (char *)haystack;
@@ -671,10 +671,10 @@ char *stristr(
 	return NULL;
 }
 
-unsigned long string_hash(
+uint32_t string_hash(
 	const char *string)
 {
-	unsigned long hash;
+	uint32_t hash;
 	
 	crc_new(&hash);
 	crc_checksum_buffer(&hash, string, csstrlen(string));

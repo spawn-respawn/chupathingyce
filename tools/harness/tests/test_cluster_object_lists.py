@@ -99,4 +99,4 @@ def test_vector_loop_walks_the_list():
     assert "++cached_next < cached_count ? cached[cached_next] : NONE" in loop
     assert "cluster_get_first_collideable_object(&reference_index, cluster_index)" in loop
     assert "object_mark_function(object_index)" in loop
-    assert "#define object_bounds_cache_cluster_objects(cluster_index, flags, count) ((long const *)NULL)" in collisions
+    assert "#define object_bounds_cache_cluster_objects(cluster_index, flags, count) ((int32_t const *)NULL)" in collisions

@@ -54,7 +54,7 @@ struct structure_decals_globals
 /* ---------- prototypes */
 
 static void structure_decals_report_malformed(
-	long decal_index);
+	int32_t decal_index);
 
 /* ---------- globals */
 
@@ -104,7 +104,7 @@ void structure_decals_disconnect_from_structure_bsp(
 
 		if (cluster_index < cluster_count)
 		{
-			long element_index = 0;
+			int32_t element_index = 0;
 			do
 			{
 				struct structure_cluster_runtime_decals *cluster = TAG_BLOCK_GET_ELEMENT(
@@ -139,8 +139,8 @@ void structure_decals_dispose(
 }
 
 void structure_decals_update(
-	unsigned long *old_combined_pvs,
-	unsigned long *new_combined_pvs,
+	uint32_t *old_combined_pvs,
+	uint32_t *new_combined_pvs,
 	short cluster_count)
 {
 	struct structure_bsp *structure_bsp = global_structure_bsp_get();
@@ -153,7 +153,7 @@ void structure_decals_update(
 	if (runtime_decals->count && cluster_count > (cluster_index = 0))
 	{
 		struct tag_block *clusters = &structure_bsp->clusters;
-		long element_index = 0;
+		int32_t element_index = 0;
 
 		do
 		{
@@ -177,14 +177,14 @@ void structure_decals_update(
 			}
 			else if (create_decals)
 			{
-				long decal_index = 0;
+				int32_t decal_index = 0;
 				if (decal_index < cluster->decal_count)
 				{
 					do
 					{
 						struct structure_runtime_decal *runtime_decal;
 						struct scenario_decal_palette_entry *palette_entry;
-						long definition_index;
+						int32_t definition_index;
 
 						/* port: a decal (from the map) that is none of the bsp's,
 						or whose palette entry is none of the scenario's or names
@@ -248,11 +248,11 @@ void structure_decals_update(
 
 /* port: (warned_about_runtime_decals) */
 static void structure_decals_report_malformed(
-	long decal_index)
+	int32_t decal_index)
 {
 	if (!warned_about_runtime_decals)
 	{
-		error(_error_silent, "runtime decal #%ld is not the bsp's, or its palette entry names no decal", decal_index);
+		error(_error_silent, "runtime decal #%d is not the bsp's, or its palette entry names no decal", decal_index);
 		warned_about_runtime_decals = TRUE;
 	}
 

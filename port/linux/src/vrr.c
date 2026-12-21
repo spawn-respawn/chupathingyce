@@ -64,7 +64,7 @@ int vrr_decide(int mode, int system, char *why, size_t size)
 	return on;
 }
 
-float vrr_frame_rate(float refresh, long max_fps)
+float vrr_frame_rate(float refresh, int32_t max_fps)
 {
 	float rate = refresh > VRR_HEADROOM ? refresh - VRR_HEADROOM : 0.0f;
 
@@ -79,10 +79,10 @@ asked for), 0 (not), -1 (no gamescope there, or no libX11) */
 static int vrr_gamescope(void)
 {
 	typedef void *(*open_display_t)(const char *);
-	typedef unsigned long (*intern_atom_t)(void *, const char *, int);
-	typedef unsigned long (*root_window_t)(void *);
-	typedef int (*get_property_t)(void *, unsigned long, unsigned long, long, long, int, unsigned long,
-		unsigned long *, int *, unsigned long *, unsigned long *, unsigned char **);
+	typedef uint32_t (*intern_atom_t)(void *, const char *, int);
+	typedef uint32_t (*root_window_t)(void *);
+	typedef int (*get_property_t)(void *, uint32_t, uint32_t, int32_t, int32_t, int, uint32_t,
+		uint32_t *, int *, uint32_t *, uint32_t *, unsigned char **);
 	typedef int (*free_t)(void *);
 	static int tried;
 	static void *display;
@@ -91,7 +91,7 @@ static int vrr_gamescope(void)
 	static get_property_t get_property;
 	static free_t free_data;
 	static const char *const names[] = { "GAMESCOPE_VRR_FEEDBACK", "GAMESCOPE_VRR_CAPABLE", "GAMESCOPE_VRR_ENABLED" };
-	long values[3];
+	int32_t values[3];
 	int index, found = 0;
 
 	if (!tried)
@@ -116,7 +116,7 @@ static int vrr_gamescope(void)
 	{
 		/* (only_if_exists: an X server that never had the atom is not
 		gamescope's) */
-		unsigned long atom = intern_atom(display, names[index], 1), type = 0, count = 0, after = 0;
+		uint32_t atom = intern_atom(display, names[index], 1), type = 0, count = 0, after = 0;
 		unsigned char *data = NULL;
 		int format = 0;
 
@@ -127,7 +127,7 @@ static int vrr_gamescope(void)
 			/* (a format 32 property comes as C longs, whatever their size) */
 			if (format == 32 && count >= 1)
 			{
-				values[index] = *(long *)(void *)data;
+				values[index] = *(int32_t *)(void *)data;
 				found = 1;
 			}
 			free_data(data);

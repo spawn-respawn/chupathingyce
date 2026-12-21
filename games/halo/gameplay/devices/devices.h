@@ -6,6 +6,7 @@ header included in hcex build.
 
 #ifndef __DEVICES_H
 #define __DEVICES_H
+#include <stdint.h>
 #pragma once
 
 /* ---------- headers */
@@ -41,7 +42,7 @@ enum
 
 struct _device_datum
 {
-	unsigned long flags;
+	uint32_t flags;
 	short power_group_index;
 	real power;
 	real power_velocity;
@@ -55,26 +56,26 @@ struct scenario_device_datum
 {
 	short power_group_index;
 	short position_group_index;
-	unsigned long flags;
+	uint32_t flags;
 };
 
 struct device_datum
 {
-	long definition_index;
+	int32_t definition_index;
 	struct _object_datum object;
 	struct _device_datum device;
 };
 
 struct _machine_datum
 {
-	unsigned long flags;
-	long door_open_ticks;
+	uint32_t flags;
+	int32_t door_open_ticks;
 	real_point3d elevator_position;
 };
 
 struct machine_datum
 {
-	long definition_index;
+	int32_t definition_index;
 	struct _object_datum object;
 	struct _device_datum device;
 	struct _machine_datum machine;
@@ -87,44 +88,44 @@ void devices_initialize(
 void devices_initialize_for_new_map(
 	void);
 void device_delete(
-	long object_index);
+	int32_t object_index);
 void devices_dispose(
 	void);
 void devices_dispose_from_old_map(
 	void);
 boolean device_new(
-	long object_index);
+	int32_t object_index);
 void device_add_scenario_information(
-	long object_index,
+	int32_t object_index,
 	struct scenario_device_datum *scenario_device);
 void device_export_function_values(
-	long device_index);
+	int32_t device_index);
 void device_render_debug(
-	long device_index);
+	int32_t device_index);
 real device_get_position(
-	long device_index);
+	int32_t device_index);
 real device_get_power(
-	long device_index);
+	int32_t device_index);
 void device_set_never_appears_locked(
-	long device_index,
+	int32_t device_index,
 	boolean never_locked);
 void device_group_set_actual_value(
 	short group_index,
 	real actual_value);
 void device_one_sided_set(
-	long device_index,
+	int32_t device_index,
 	boolean one_sided);
 void device_operates_automatically_set(
-	long device_index,
+	int32_t device_index,
 	boolean automatic);
 void device_set_actual_position(
-	long device_index,
+	int32_t device_index,
 	real position);
 boolean device_set_desired_position(
-	long device_index,
+	int32_t device_index,
 	real position);
 void device_set_power(
-	long device_index,
+	int32_t device_index,
 	real power);
 boolean device_group_set_desired_value(
 	short group_index,
@@ -143,32 +144,32 @@ void device_group_network_set(
 /* port: a co-op client puts a device at the host's power, and at its
 position when move_to_position */
 void device_port_set_state(
-	long device_index,
+	int32_t device_index,
 	real power,
 	boolean move_to_position,
 	real position);
 boolean device_can_change_position(
-	long device_index);
+	int32_t device_index);
 boolean device_frontfacing(
-	long device_index,
+	int32_t device_index,
 	real_point3d const *position,
 	real_vector3d const *facing);
 void device_group_change_only_once_more_set(
-	long device_group_index,
+	int32_t device_group_index,
 	boolean change_only_once_more);
 real device_group_get_value(
 	short device_group_index);
 void device_touched(
-	long device_index,
-	long unit_index);
+	int32_t device_index,
+	int32_t unit_index);
 void device_effect_new(
-	long device_index,
-	long effect_index);
+	int32_t device_index,
+	int32_t effect_index);
 void device_preprocess_node_orientations(
-	long device_index,
+	int32_t device_index,
 	struct real_orientation *node_orientations);
 boolean device_update(
-	long device_index);
+	int32_t device_index);
 
 /* port: an elevator's riders are carried by the node's movement of the
 tick (device_machines.c; objects.c's object_update samples before the
@@ -176,10 +177,10 @@ machine updates and carries after its node matrices are made) */
 boolean machine_elevator_networked(
 	void);
 boolean machine_elevator_sample(
-	long machine_index,
+	int32_t machine_index,
 	real_point3d *sample);
 void machine_elevator_carry_riders(
-	long machine_index,
+	int32_t machine_index,
 	real_point3d const *sample);
 
 extern struct data_array *device_groups_data;

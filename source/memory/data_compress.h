@@ -14,25 +14,25 @@ DATA_COMPRESS.H
 
 struct compressed_data_header
 {
-	unsigned long decompressed_size;
+	uint32_t decompressed_size;
 };
 
 /* ---------- prototypes/DATA_COMPRESS.C */
 
 boolean data_compress(
 	void const *source,
-	unsigned long source_size,
+	uint32_t source_size,
 	void *compressed_data,
-	unsigned long *compressed_size,
-	unsigned long compressed_capacity);
+	uint32_t *compressed_size,
+	uint32_t compressed_capacity);
 
-unsigned long data_decompressed_size(void const *compressed_data, unsigned long compressed_size);
+uint32_t data_decompressed_size(void const *compressed_data, uint32_t compressed_size);
 
 boolean data_decompress(
 	void const *compressed_data,
-	unsigned long compressed_size,
+	uint32_t compressed_size,
 	void *destination,
-	unsigned long *destination_size,
-	unsigned long destination_capacity);
+	uint32_t *destination_size,
+	uint32_t destination_capacity);
 
 #endif // __DATA_COMPRESS_H

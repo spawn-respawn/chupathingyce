@@ -32,6 +32,7 @@ def ray_tool(tmp_path_factory):
         if not line.startswith("#include"))
     source = work / "test.c"
     source.write_text(r'''
+#include <stdint.h>
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
@@ -50,14 +51,14 @@ typedef struct {real x,y,z;} real_point3d;
 typedef struct {real i,j,k;} real_vector3d;
 enum {_weapon_trigger_uses_weapon_origin_bit=5,_weapon_trigger_projectiles_cannot_be_aimed_bit=11,
       _object_dead_bit=0,_unit_fires_from_camera_bit=1,_collision_test_for_projectiles_flags=123};
-struct weapon_datum {long definition_index;};
-struct weapon_trigger_definition {unsigned long flags; real_point3d first_person_weapon_offset;};
+struct weapon_datum {int32_t definition_index;};
+struct weapon_trigger_definition {uint32_t flags; real_point3d first_person_weapon_offset;};
 struct block {int count; void *address;};
 struct weapon_definition {struct {struct block triggers;} weapon;};
-struct unit_datum {long definition_index; struct {long parent_object_index;unsigned long damage_flags;} object;
-    struct {long player_index,gunner_object_index;real_vector3d desired_aiming_vector;} unit;};
-struct unit_definition {struct {unsigned long flags;} unit;};
-struct player_datum {long aim_assist_unit_index,aim_assist_timestamp;};
+struct unit_datum {int32_t definition_index; struct {int32_t parent_object_index;uint32_t damage_flags;} object;
+    struct {int32_t player_index,gunner_object_index;real_vector3d desired_aiming_vector;} unit;};
+struct unit_definition {struct {uint32_t flags;} unit;};
+struct player_datum {int32_t aim_assist_unit_index,aim_assist_timestamp;};
 struct collision_result {real t; real_point3d point;};
 static struct weapon_datum weapon;
 static struct weapon_definition definition;
@@ -73,15 +74,15 @@ static real_vector3d z_axis={0,0,1}, y_axis={0,1,0};
 #define global_up3d (&z_axis)
 #define global_left3d (&y_axis)
 static int mcc_cache_tags_loaded(void) {return loaded;}
-static int mcc_camera_weapon_following(long u) {CHECK(u==1);return following;}
-static struct weapon_datum *weapon_try_and_get(long w) {CHECK(w==2);return valid_weapon?&weapon:NULL;}
-static struct weapon_definition *weapon_definition_get(long d) {(void)d;return &definition;}
-static struct unit_datum *unit_try_and_get(long u) {CHECK(u==1);return valid_unit?&unit:NULL;}
-static struct unit_definition *unit_definition_get(long d) {(void)d;return &unit_definition;}
-static struct player_datum *player_get(long p) {CHECK(p==3);return &player;}
-static long game_time_get(void) {return 42;}
-static void unit_get_camera_position(long u,real_point3d *p) {CHECK(u==1);*p=eye;}
-static void object_get_velocities(long u,real_vector3d *v,void *a) {CHECK(u==1 && !a);*v=motion;}
+static int mcc_camera_weapon_following(int32_t u) {CHECK(u==1);return following;}
+static struct weapon_datum *weapon_try_and_get(int32_t w) {CHECK(w==2);return valid_weapon?&weapon:NULL;}
+static struct weapon_definition *weapon_definition_get(int32_t d) {(void)d;return &definition;}
+static struct unit_datum *unit_try_and_get(int32_t u) {CHECK(u==1);return valid_unit?&unit:NULL;}
+static struct unit_definition *unit_definition_get(int32_t d) {(void)d;return &unit_definition;}
+static struct player_datum *player_get(int32_t p) {CHECK(p==3);return &player;}
+static int32_t game_time_get(void) {return 42;}
+static void unit_get_camera_position(int32_t u,real_point3d *p) {CHECK(u==1);*p=eye;}
+static void object_get_velocities(int32_t u,real_vector3d *v,void *a) {CHECK(u==1 && !a);*v=motion;}
 static real dot_product3d(real_vector3d const *a,real_vector3d const *b) {return a->i*b->i+a->j*b->j+a->k*b->k;}
 static real magnitude3d(real_vector3d const *v) {return (real)sqrt(dot_product3d(v,v));}
 static real normalize3d(real_vector3d *v) {real l=magnitude3d(v);if(l){v->i/=l;v->j/=l;v->k/=l;}return l;}
@@ -94,14 +95,14 @@ static void vector_from_points3d(real_point3d const *a,real_point3d const *b,rea
 static void scale_vector3d(real_vector3d const *a,real s,real_vector3d *v) {v->i=a->i*s;v->j=a->j*s;v->k=a->k*s;}
 static void fast_normals_interpolate(real_vector3d const *a,real_vector3d const *b,real t,real_vector3d *v) {
  v->i=a->i*(1-t)+b->i*t;v->j=a->j*(1-t)+b->j*t;v->k=a->k*(1-t)+b->k*t;normalize3d(v);}
-static int collision_test_vector(int flags,real_point3d const *p,real_vector3d const *v,long ignore,struct collision_result *c) {
+static int collision_test_vector(int flags,real_point3d const *p,real_vector3d const *v,int32_t ignore,struct collision_result *c) {
  real denom=dot_product3d(&plane_normal,v),t=2.0f,d;
  CHECK(flags==123 && ignore==1);calls++;
  if(denom!=0) {d=(plane_distance-plane_normal.i*p->x-plane_normal.j*p->y-plane_normal.k*p->z)/denom;if(d>=0 && d<=1)t=d;}
  if(wall && v->j!=0) {d=(-0.05f-p->y)/v->j;if(d>=0 && d<t)t=d;}
  c->t=t;point_from_line3d(p,v,t,&c->point);return t<=1;
 }
-static long player_get_aim_assist_target(long p,real_point3d const *pos,real_vector3d const *dir,real_point3d *target,real *level) {
+static int32_t player_get_aim_assist_target(int32_t p,real_point3d const *pos,real_vector3d const *dir,real_point3d *target,real *level) {
  CHECK(p==3);point_from_line3d(pos,dir,2,target);target->y+=0.05f;*level=assisted?1.0f:0.0f;return assisted?7:NONE;
 }
 ''' + implementation + r'''
@@ -115,13 +116,13 @@ static void reset(void) {
  trigger.first_person_weapon_offset.y=trigger.first_person_weapon_offset.z=-0.15f;
  plane_normal=unit.unit.desired_aiming_vector;plane_distance=5;player.aim_assist_unit_index=99;player.aim_assist_timestamp=98;
 }
-static void rejected(short index,long owner) {
- real_point3d p={11,12,13};real_vector3d d={14,15,16};real v=17;long t=18;
+static void rejected(short index,int32_t owner) {
+ real_point3d p={11,12,13};real_vector3d d={14,15,16};real v=17;int32_t t=18;
  CHECK(!mcc_projectile_ray(2,owner,index,TRUE,&p,&d,&v,&t));
  CHECK(p.x==11 && p.y==12 && p.z==13 && d.i==14 && d.j==15 && d.k==16 && v==17 && t==18 && calls==0);
 }
 int main(int argc,char **argv) {
- real_point3d p, hit;real_vector3d d,delta;real v;long target;int i,j;real angles[]={0,-45,-85.5f,85.5f,90};
+ real_point3d p, hit;real_vector3d d,delta;real v;int32_t target;int i,j;real angles[]={0,-45,-85.5f,85.5f,90};
  CHECK(argc==2);reset();
  if(!strcmp(argv[1],"guards")) {
   loaded=0;rejected(0,1);reset();trigger.flags=0x4000;rejected(0,1);
@@ -186,24 +187,24 @@ typedef int boolean;typedef float real;
 typedef struct {real x,y,z;} real_point3d;
 typedef struct {real i,j,k;} real_vector3d;
 struct aim_assist_parameters {real autoaim_angle,autoaim_distance,magnetism_angle,magnetism_distance,deviation_angle,unused;};
-struct aim_assist_target {long object_index;real_point3d position;real autoaim_level;};
-struct player_datum {long unit_index;short team_index;};
+struct aim_assist_target {int32_t object_index;real_point3d position;real autoaim_level;};
+struct player_datum {int32_t unit_index;short team_index;};
 struct unit_datum {struct {short current_weapon_index;short player_index;} unit;};
 #define MCC_SKULL_EYE_PATCH 0
 #define mcc_skull_active(s) ((void)(s),0)
-struct weapon_datum {long definition_index;};
+struct weapon_datum {int32_t definition_index;};
 struct weapon_definition {struct {unsigned flags;struct aim_assist_parameters aim_assist_parameters;} weapon;};
 static struct player_datum p={1,2};static struct unit_datum u;static struct weapon_datum w;static struct weapon_definition wd;
 static short zoom=NONE;static int calls;static real magnification=1;
-static struct player_datum *player_get(long index) {CHECK(index==3);return &p;}
-static long unit_get_aiming_unit_index(long index) {return index;}
-static short unit_get_zoom_level(long index) {CHECK(index==1);return zoom;}
-static struct unit_datum *unit_get(long index) {CHECK(index==1);return &u;}
-static long unit_inventory_get_weapon(long index,short slot) {CHECK(index==1 && slot==0);return 4;}
-static struct weapon_datum *weapon_get(long index) {CHECK(index==4);return &w;}
-static struct weapon_definition *weapon_definition_get(long index) {(void)index;return &wd;}
-static real weapon_get_zoom_magnification(long index,short z) {CHECK(index==4 && z==zoom);return magnification;}
-static int aim_assist(struct aim_assist_parameters const *a,real_point3d const *pos,real_vector3d const *dir,long ignore,short team,struct aim_assist_target *t) {
+static struct player_datum *player_get(int32_t index) {CHECK(index==3);return &p;}
+static int32_t unit_get_aiming_unit_index(int32_t index) {return index;}
+static short unit_get_zoom_level(int32_t index) {CHECK(index==1);return zoom;}
+static struct unit_datum *unit_get(int32_t index) {CHECK(index==1);return &u;}
+static int32_t unit_inventory_get_weapon(int32_t index,short slot) {CHECK(index==1 && slot==0);return 4;}
+static struct weapon_datum *weapon_get(int32_t index) {CHECK(index==4);return &w;}
+static struct weapon_definition *weapon_definition_get(int32_t index) {(void)index;return &wd;}
+static real weapon_get_zoom_magnification(int32_t index,short z) {CHECK(index==4 && z==zoom);return magnification;}
+static int aim_assist(struct aim_assist_parameters const *a,real_point3d const *pos,real_vector3d const *dir,int32_t ignore,short team,struct aim_assist_target *t) {
  CHECK(ignore==1 && team==2 && pos->x==11 && dir->k==1);calls++;
  CHECK(a->autoaim_angle==0.25f && a->autoaim_distance==40 && a->deviation_angle==0.25f);
  t->object_index=9;t->position=*pos;t->autoaim_level=0.75f;return TRUE;

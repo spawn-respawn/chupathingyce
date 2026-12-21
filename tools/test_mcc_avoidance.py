@@ -16,6 +16,7 @@ def test_passenger_avoidance_and_legacy_path(tmp_path):
     adapter = (ROOT / "games/halo/compatibility/mcc_seats.c").read_text()
     native = (ROOT / "games/halo/campaign/ai/action_avoid.c").read_text()
     source = r'''
+#include <stdint.h>
 #include <string.h>
 typedef int boolean;
 #define TRUE 1
@@ -31,10 +32,10 @@ struct path_state {int unused;};
 static struct actor_datum actor;
 static int active,selections;
 static boolean mcc_cache_tags_loaded(void) {return active;}
-static struct actor_datum *actor_get(long i) {(void)i;return &actor;}
-static short actor_active_select_firing_position(long i,void *s,void *c,long *o,void *w,boolean *f)
+static struct actor_datum *actor_get(int32_t i) {(void)i;return &actor;}
+static short actor_active_select_firing_position(int32_t i,void *s,void *c,int32_t *o,void *w,boolean *f)
 {(void)i;(void)s;(void)c;(void)w;*o=0;*f=0;++selections;return -1;}
-static void actor_change_firing_position(long i,short p,void *c,long o,void *w,boolean f)
+static void actor_change_firing_position(int32_t i,short p,void *c,int32_t o,void *w,boolean f)
 {(void)i;(void)p;(void)c;(void)o;(void)w;(void)f;}
 ''' + function(adapter, "mcc_seat_blocks_avoidance") + "\n" + "\n".join(
         function(native, name) for name in ("action_avoid_setup", "action_avoid_perform")) + r'''

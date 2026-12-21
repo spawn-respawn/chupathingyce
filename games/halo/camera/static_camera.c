@@ -29,12 +29,12 @@ symbols in this file:
 void static_camera_new(
 	struct static_camera *camera,
 	real_point3d const *position,
-	long location,
+	int32_t location,
 	real_vector3d const *forward,
 	real_vector3d const *up,
 	real field_of_view,
-	long timer,
-	long flags)
+	int32_t timer,
+	int32_t flags)
 {
 	camera->position = *position;
 	camera->location = location;
@@ -85,7 +85,7 @@ void static_camera_update(
 				valid_real(result->timer) && result->timer>=0.f && result->timer<=3600.f),
 			csprintf(
 				temporary,
-				"Invalid camera command.\nF: (%f, %f, %f) U: (%f, %f, %f)\nP: (%f, %f, %f) O: (%f, %f, %f)\nD: %f V: (%f, %f, %f), FOV: %f, T: %f, FL: %ld",
+				"Invalid camera command.\nF: (%f, %f, %f) U: (%f, %f, %f)\nP: (%f, %f, %f) O: (%f, %f, %f)\nD: %f V: (%f, %f, %f), FOV: %f, T: %f, FL: %d",
 				result->forward.i,
 				result->forward.j,
 				result->forward.k,

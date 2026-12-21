@@ -44,6 +44,7 @@ identity between ChupathingyCE machines (docs/delta/peer.md, Map identity).
 
 #ifndef HALO_MAP_FAMILIES_H
 #define HALO_MAP_FAMILIES_H
+#include <stdint.h>
 
 enum
 {
@@ -59,13 +60,13 @@ enum
 /* a map's family, by its name (a scenario's name or path, or <file>@ce,
 <file>@md), and its file's name (the path's last part, without the suffix),
 in file (size bytes) if file is not NULL */
-short map_family_parse(char const *map, char *file, long size);
+short map_family_parse(char const *map, char *file, int32_t size);
 
 /* map_family_parse for a map as the game list names it: a name with no folder
 or suffix that is not an Xbox map (deathisland, hugeass: how OpenCE's hosts
 announce every Halo PC map) is a Custom Edition map's, as in the game's
 protocol (custom_maps\<name>) */
-short map_family_parse_listed(char const *map, char *file, long size);
+short map_family_parse_listed(char const *map, char *file, int32_t size);
 
 /* the first OpenCE network version whose hosts play MCC maps */
 #define MAP_FAMILY_OPENCE_MCC_VERSION 42
@@ -81,8 +82,8 @@ level_at(index, context) is the index'th of count MCC levels
 (mcc_maps\<package>\<map>); the first with the name is taken (the join
 checks the host's content fingerprint whichever package it is). TRUE when
 found */
-boolean map_family_listed_mcc(char const *map, long version, boolean ce_present,
-	char const *(*level_at)(long index, void *context), long count, void *context, char *level, long size);
+boolean map_family_listed_mcc(char const *map, int32_t version, boolean ce_present,
+	char const *(*level_at)(int32_t index, void *context), int32_t count, void *context, char *level, int32_t size);
 
 /* whether a listed game's map is OpenCE's bare name of a map this machine
 has neither as an MCC map (mcc_found: map_family_listed_mcc) nor as a
@@ -90,7 +91,7 @@ Custom Edition map (ce_present): from network version
 MAP_FAMILY_OPENCE_MCC_VERSION, by a host that says no platform (our own
 hosts do, and name an MCC map in full), a bare file name that is not an
 Xbox map. Only the host's own name for it, on joining, says which it is */
-boolean map_family_opence_unknown(char const *map, long version, boolean has_platform, boolean ce_present,
+boolean map_family_opence_unknown(char const *map, int32_t version, boolean has_platform, boolean ce_present,
 	boolean mcc_found);
 
 /* what a list says, and does, of a game's missing map, in this order: one
@@ -125,18 +126,18 @@ boolean map_family_is_xbox_format(short family);
 
 /* whether a name can be a map pack's (1 to 8 letters and digits, any case,
 none of the reserved names) */
-boolean map_pack_id_valid(char const *id, long length);
+boolean map_pack_id_valid(char const *id, int32_t length);
 
 /* a map pack's map's pack (<file>@<pack>: its name, in lowercase), into
 pack (MAP_PACK_ID_LENGTH + 1 bytes or more): FALSE for another family's */
-boolean map_family_pack_id(char const *map, char *pack, long size);
+boolean map_family_pack_id(char const *map, char *pack, int32_t size);
 
 /* the file an Xbox-format map's name (as the loader has it: <file>, or
 <file>@<pack>) is read from: maps_<pack>\<file>.map for a pack's, else
 the maps folder's <name>.map, as the game always read it (with a pack's own
 menus, game.pack_menus, ui is the pack's ui.map). FALSE (path empty) if it
 does not fit */
-boolean map_family_xbox_path(char const *map_name, char *path, long size);
+boolean map_family_xbox_path(char const *map_name, char *path, int32_t size);
 
 /* a family's suffix ("@ce", "@md"; "" for the Xbox's, and for a pack's,
 whose suffix is its pack's: @cex) */
@@ -154,7 +155,7 @@ pack's own tag where it is known, map_pack_tag); what it stands for
 ("Custom Edition map"), and its color (0xRRGGBB) */
 char const *map_family_tag(short family);
 char const *map_family_title(short family);
-unsigned long map_family_color(short family);
+uint32_t map_family_color(short family);
 
 /* (reserved for MCC's editing kit's maps, not played yet: no family) */
 #define MAP_FAMILY_TAG_MCC "MCC"
@@ -174,12 +175,12 @@ char const *map_family_kind(short family);
 game's protocol has it (the game's settings, its advertisement): an Xbox
 map's as it is, custom_maps\<file>, maps_md\<file>.md, maps_pc\<file>.pc,
 maps_<pack>\<file>.<pack> */
-void map_family_wire_name(char const *map, char *wire, long size);
+void map_family_wire_name(char const *map, char *wire, int32_t size);
 
 /* the map a name in the game's protocol names, as this port names it
 (<file>@ce for custom_maps\<file>, and so on; any other name as it is,
 <file>@ce of an older ChupathingyCE host among them), into map; its family */
-short map_family_from_wire_name(char const *wire, char *map, long size);
+short map_family_from_wire_name(char const *wire, char *map, int32_t size);
 
 /* whether a map (as scenario_tags_load names it: <file>, <file>@ce, ...)
 came from a download, whose scripts are held to tighter rules (hs.c):
@@ -192,23 +193,23 @@ void map_downloaded_remember(char const *map_name);
 
 /* whether the first two dwords of a file are an MCC Halo CE map's header
 (cache version 13; every build) */
-boolean map_family_header_is_mcc(unsigned long const *header);
+boolean map_family_header_is_mcc(uint32_t const *header);
 
 #ifdef HALO_CUSTOM_EDITION
 /* a family's cache version: 609 for Custom Edition's, 7 for HaloMD's and
 Halo PC retail's, 5 for the Xbox's and a pack's */
-long map_family_cache_version(short family);
+int32_t map_family_cache_version(short family);
 
 /* the path of a Custom Edition resource map (bitmaps, sounds, loc; or
 Halo PC's ui), in maps_ce or its older places: FALSE if there is none (path
 then the place it goes) */
-boolean map_family_resource(char const *name, char *path, long size);
+boolean map_family_resource(char const *name, char *path, int32_t size);
 
 /* the path of Halo PC retail's own resource map (bitmaps or sounds), in
 maps_pc, which HaloMD's and Halo PC's maps read their stock bitmaps' pixels
 and sounds' samples from when it is there (ce_resources.c): FALSE if there is
 none (path then the place it goes). The player's own copy: never shipped */
-boolean map_family_halo_pc_resource(char const *name, char *path, long size);
+boolean map_family_halo_pc_resource(char const *name, char *path, int32_t size);
 
 /* whether Custom Edition's resource maps (bitmaps.map, sounds.map, loc.map),
 which every family past the Xbox's reads, are in maps_ce or its older places
@@ -219,14 +220,14 @@ pixels' and permutations' numbers, not Custom Edition's <path>__pixels and
 player is told (MAP_REASON_CE_RESOURCES, halo_join_reasons.h). Each place
 looked at is logged when the answer changes; the files are read again only
 when one of them changes */
-boolean map_family_resources_ready(char *message, long size);
+boolean map_family_resources_ready(char *message, int32_t size);
 
 /* the file of a map of a family past the Xbox's (its file's name without
 the suffix), as cache_files_windows.c opens it: the path (for CreateFileA)
 of the first of the family's places that is a cache file of the family's
 version (the network game's version of its map first:
 map_family_set_game_version); FALSE if there is none */
-boolean map_family_find(short family, char const *file, char *path, long size);
+boolean map_family_find(short family, char const *file, char *path, int32_t size);
 
 /* ... the file of a map of the host's version (a game record's map version:
 since network version 29 a Custom Edition map's whole-file hash's first 32
@@ -234,7 +235,7 @@ bits, before then its header's checksum; 0 for any): one of its name in its
 places, then for a Custom Edition map <file>_<8 hex digits>.map of that
 version (a download beside another version: map_download.c), and a hashed
 name's base whose hash is the name's (an older host's level name) */
-boolean map_family_find_version(short family, char const *file, unsigned long version, char *path, long size);
+boolean map_family_find_version(short family, char const *file, uint32_t version, char *path, int32_t size);
 
 /* what a player lacking one of Halo PC's own maps (deathisland, ...; file) is
 told for a game whose host plays the map of version (0 if not known): the
@@ -245,18 +246,18 @@ instruction (two lines, split by a newline), blocker the one line the game
 list shows. A Halo PC retail file and a Custom Edition file both play a game
 of either, when map_stock_pairs (map_stock_pairs.h) has checked them the
 same */
-long map_family_stock_need(char const *file, unsigned long version, char *first, long first_size, char *second,
-	long second_size, char *blocker, long blocker_size);
+int32_t map_family_stock_need(char const *file, uint32_t version, char *first, int32_t first_size, char *second,
+	int32_t second_size, char *blocker, int32_t blocker_size);
 
 /* the map a network game is on and the version of it the host plays (0 for
 any, which forgets it): map_family_find gives the file of that version, if
 there is one, so that the map loaded is the host's */
-void map_family_set_game_version(char const *map, unsigned long version);
+void map_family_set_game_version(char const *map, uint32_t version);
 
 /* an MCC map of a name in a family's folders (Custom Edition's, Halo PC's):
 its path. The loaders find none (map_family_find): the game says it is not
 supported yet (MAP_REASON_MCC_UNSUPPORTED, halo_join_reasons.h) */
-boolean map_family_find_mcc(short family, char const *file, char *path, long size);
+boolean map_family_find_mcc(short family, char const *file, char *path, int32_t size);
 
 /* every multiplayer map of a family past the Xbox's, in its folders: each
 one's file's name (without the suffix, each once), passed to found */

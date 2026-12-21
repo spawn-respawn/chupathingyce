@@ -35,6 +35,7 @@ network.hit_line_of_sight on, it refuses it.
 
 #ifndef __LINE_OF_SIGHT_H
 #define __LINE_OF_SIGHT_H
+#include <stdint.h>
 
 /* ---------- constants */
 
@@ -106,10 +107,10 @@ struct line_of_sight_bend
 struct line_of_sight_log_limit
 {
 	/* the window (tick / window ticks; -1 for none yet) and its lines */
-	long window;
+	int32_t window;
 	int lines;
 	/* lines held back past the limit, since the summary last took them */
-	long held;
+	int32_t held;
 };
 
 struct line_of_sight_query
@@ -157,10 +158,10 @@ enum line_of_sight_verdict line_of_sight_verdict(int clear, int enforce);
 LINE_OF_SIGHT_LOG_LINES_PER_WINDOW in each window of window_ticks, which
 ends at the tick the summary is due (a tick from another window, a new
 game's too, starts one); one held back is counted in held */
-int line_of_sight_log_allowed(struct line_of_sight_log_limit *limit, long tick, long window_ticks);
+int line_of_sight_log_allowed(struct line_of_sight_log_limit *limit, int32_t tick, int32_t window_ticks);
 
 /* whether the summary is due at the tick: a window's last tick, with hits
 refused or logged since the last summary */
-int line_of_sight_summary_due(long tick, long window_ticks, long refused_since, long logged_since);
+int line_of_sight_summary_due(int32_t tick, int32_t window_ticks, int32_t refused_since, int32_t logged_since);
 
 #endif /* __LINE_OF_SIGHT_H */

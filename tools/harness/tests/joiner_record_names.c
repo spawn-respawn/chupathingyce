@@ -17,13 +17,13 @@ struct network_game
 	struct network_machine machines[MACHINES];
 	struct network_player players[PLAYERS];
 };
-#define NUMBEROF(array) ((long)(sizeof(array) / sizeof((array)[0])))
+#define NUMBEROF(array) ((int32_t)(sizeof(array) / sizeof((array)[0])))
 
 #include "under_test.inc"
 
-static void set(wchar_t *name, long count, wchar_t const *text)
+static void set(wchar_t *name, int32_t count, wchar_t const *text)
 {
-	long index;
+	int32_t index;
 	for (index = 0; index < count; index++) name[index] = 0;
 	for (index = 0; index < count && text[index]; index++) name[index] = text[index];
 }
@@ -32,9 +32,9 @@ static int same(wchar_t const *name, wchar_t const *text)
 	return wcscmp(name, text) == 0;
 }
 /* (no control character, '|' or space at either end left in a name, and it ends in its field) */
-static int draws(wchar_t const *name, long count)
+static int draws(wchar_t const *name, int32_t count)
 {
-	long index, length = 0;
+	int32_t index, length = 0;
 	while (length < count && name[length]) length++;
 	if (length == count) return 0;
 	for (index = 0; index < length; index++)
@@ -46,7 +46,7 @@ int main(int argc, char **argv)
 {
 	char const *case_name = argc > 1 ? argv[1] : "";
 	static struct network_game game;
-	long index;
+	int32_t index;
 
 	memset(&game, 0, sizeof(game));
 	CASE("dirty")
@@ -81,9 +81,9 @@ int main(int argc, char **argv)
 			set(game.players[index].name, NUMBEROF(game.players[index].name), L" |pl\x02" L"ayer");
 		network_game_client_clean_record_names(&game);
 		for (index = 0; index < MACHINES; index++)
-			CHECK(same(game.machines[index].name, L"machine"), "machine %ld: %ls", index, game.machines[index].name);
+			CHECK(same(game.machines[index].name, L"machine"), "machine %d: %ls", index, game.machines[index].name);
 		for (index = 0; index < PLAYERS; index++)
-			CHECK(same(game.players[index].name, L"player"), "player %ld: %ls", index, game.players[index].name);
+			CHECK(same(game.players[index].name, L"player"), "player %d: %ls", index, game.players[index].name);
 		return 0;
 	}
 	CASE("clean-stays")

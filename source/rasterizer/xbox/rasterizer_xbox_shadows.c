@@ -215,7 +215,7 @@ void _rasterizer_environment_shadows_begin(
 }
 
 boolean _rasterizer_environment_shadow_begin(
-	long object_index,
+	int32_t object_index,
 	real_matrix4x3 const *shadow_matrix,
 	real_rgb_color const *shadow_color,
 	real object_bounding_radius,
@@ -644,9 +644,9 @@ static bool shadow_draw_native_receiver(void)
 void _rasterizer_environment_shadow_draw(
 	struct shader const *shader,
 	short bitmap_index,
-	long dynamic_triangle_buffer_index,
-	long first_triangle_index,
-	long triangle_count,
+	int32_t dynamic_triangle_buffer_index,
+	int32_t first_triangle_index,
+	int32_t triangle_count,
 	struct vertex_buffer const *vertex_buffer)
 {
 	real vertex_constants[5][4];
@@ -902,8 +902,8 @@ static void rasterizer_shadow_convolve(
 	short stage;
 	real vertex_constants[8][4];
 	/* port: the shadow maps' texels for each of the Xbox's 128 */
-	long scale = halo_shadow_map_scale();
-	long distance;
+	int32_t scale = halo_shadow_map_scale();
+	int32_t distance;
 
 	match_assert(
 		"c:\\halo\\SOURCE\\rasterizer\\xbox\\rasterizer_xbox_shadows.c",

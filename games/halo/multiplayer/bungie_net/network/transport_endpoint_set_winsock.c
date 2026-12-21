@@ -131,10 +131,10 @@ struct transport_endpoint_set
 {
 	fd_set sockets;
 	struct transport_endpoint **ep_array;
-	long max_endpoints;
-	long last_endpoint_index;
-	long current_endpoint_index;
-	long needs_compaction;
+	int32_t max_endpoints;
+	int32_t last_endpoint_index;
+	int32_t current_endpoint_index;
+	int32_t needs_compaction;
 };
 
 #ifndef HALO_XBOX_CONSOLE
@@ -161,7 +161,7 @@ typedef char transport_endpoint_set_size_assert[
 
 /* ---------- prototypes */
 
-static long get_next_available_set_array_index(
+static int32_t get_next_available_set_array_index(
 	struct transport_endpoint_set *set);
 static int __cdecl poll_ep_array_compare_proc(
 	void const *a,
@@ -171,7 +171,7 @@ static int __cdecl poll_ep_array_compare_proc(
 
 boolean transport_initialized = FALSE;
 boolean global_client_active = FALSE;
-long global_key_depth = 0;
+int32_t global_key_depth = 0;
 struct server_transport_globals server_transport_globals;
 extern XNADDR global_address;
 extern XNKID global_key_id;
@@ -186,7 +186,7 @@ void net_startup_debug(
 	return;
 }
 
-static long get_next_available_set_array_index(
+static int32_t get_next_available_set_array_index(
 	struct transport_endpoint_set *set)
 {
 	match_assert(
@@ -283,12 +283,12 @@ typedef struct
 	char achPppServer[4][64];
 	char reserved[512];
 } XNetConfigStatus;
-long __stdcall XNetGetConfigStatus(XNetConfigStatus *status);
+int32_t __stdcall XNetGetConfigStatus(XNetConfigStatus *status);
 /* (D:\config.toml's, port/linux/src/port_config.h) */
 int config_boolean(char const *name);
 #ifdef HALO_XBOX_CONSOLE
-long config_integer(char const *name);
-unsigned long xbox_memory_free(void);
+int32_t config_integer(char const *name);
+uint32_t xbox_memory_free(void);
 
 /* port: XNet's own pool with its security bypassed, in 4 KB pages
 (console.xnet_pages): the retail game's secure System Link used 24, a
@@ -309,7 +309,7 @@ short transport_initialize(
 		XNetStartupParams startup_params = { 0 };
 		DWORD link_status;
 		DWORD address_status;
-		unsigned long deadline;
+		uint32_t deadline;
 		FILE *bypass_file;
 		short wsa_error;
 
@@ -353,7 +353,7 @@ short transport_initialize(
 			queues a dashboard uses, and XNet's own security tables left at
 			their defaults */
 			{
-				long pages = config_integer("console.xnet_pages");
+				int32_t pages = config_integer("console.xnet_pages");
 
 				if (pages < XNET_BYPASS_PAGES_MINIMUM || pages > XNET_BYPASS_PAGES_MAXIMUM)
 					pages = XNET_BYPASS_PAGES_DEFAULT;
@@ -374,7 +374,7 @@ short transport_initialize(
 		/* port: what XNet took, for sizing console.xnet_pages on a 64 MB
 		console (debug.txt's later "memory: ... (a new low)" lines show a
 		join's) */
-		error(_error_log, "network: XNet started with a %d KB pool (%d pages), %lu KB free",
+		error(_error_log, "network: XNet started with a %d KB pool (%d pages), %u KB free",
 			startup_params.cfgPrivatePoolSizeInPages * 4, startup_params.cfgPrivatePoolSizeInPages,
 			xbox_memory_free() >> 10);
 #endif
@@ -426,13 +426,13 @@ short transport_initialize(
 				XNetGetConfigStatus(&config);
 				g = (unsigned char const *)&config.inaGateway;
 				d = (unsigned char const *)&config.inaDnsPrimary;
-				error(_error_log, "xbox title address %s, config flags 0x%08lx, gateway %s, dns %s",
+				error(_error_log, "xbox title address %s, config flags 0x%08x, gateway %s, dns %s",
 					log_address((unsigned char const *)&global_address.ina, 4, -1, address_text, sizeof(address_text)),
-					(unsigned long)config.dwFlags, (g[0] | g[1] | g[2] | g[3]) ? "set" : "none",
+					(uint32_t)config.dwFlags, (g[0] | g[1] | g[2] | g[3]) ? "set" : "none",
 					(d[0] | d[1] | d[2] | d[3]) ? "set" : "none");
 			}
-			error(_error_log, "xbox title address: status 0x%08lx%s%s%s%s",
-				(unsigned long)address_status,
+			error(_error_log, "xbox title address: status 0x%08x%s%s%s%s",
+				(uint32_t)address_status,
 				(address_status & XNET_GET_XNADDR_DHCP) ? " dhcp" : "",
 				(address_status & XNET_GET_XNADDR_STATIC) ? " static" : "",
 				(address_status & XNET_GET_XNADDR_GATEWAY) ? " gateway" : " (no gateway)",
@@ -445,14 +445,14 @@ short transport_initialize(
 			what to set: yes or
 			no, and Kai's address (from the MAC's last two bytes) only with
 			console.trace; never the MAC itself */
-			extern int xbox_xlink_report(unsigned char const *mac, unsigned long address, int detailed, char *text,
+			extern int xbox_xlink_report(unsigned char const *mac, uint32_t address, int detailed, char *text,
 				int size);
 			extern int xbox_trace_enabled(void);
 			char xlink_text[192];
-			unsigned long address = ((unsigned long)((unsigned char const *)&global_address.ina)[0] << 24) |
-				((unsigned long)((unsigned char const *)&global_address.ina)[1] << 16) |
-				((unsigned long)((unsigned char const *)&global_address.ina)[2] << 8) |
-				(unsigned long)((unsigned char const *)&global_address.ina)[3];
+			uint32_t address = ((uint32_t)((unsigned char const *)&global_address.ina)[0] << 24) |
+				((uint32_t)((unsigned char const *)&global_address.ina)[1] << 16) |
+				((uint32_t)((unsigned char const *)&global_address.ina)[2] << 8) |
+				(uint32_t)((unsigned char const *)&global_address.ina)[3];
 
 			if (xbox_xlink_report(global_address.abEnet, address, xbox_trace_enabled(), xlink_text,
 				sizeof(xlink_text)))
@@ -639,8 +639,8 @@ short poll_endpoint_set(
 	short result = _transport_error_none;
 	struct timeval timeout_value;
 	fd_set readable_sockets;
-	long endpoint_index = 0;
-	long select_result;
+	int32_t endpoint_index = 0;
+	int32_t select_result;
 
 	match_assert(
 		"c:\\halo\\SOURCE\\bungie_net\\network\\transport_endpoint_set_winsock.c",
@@ -726,7 +726,7 @@ short add_endpoint_to_set(
 	struct transport_endpoint_set *set)
 {
 	short result = _transport_error_none;
-	long endpoint_index;
+	int32_t endpoint_index;
 
 	match_assert(
 		"c:\\halo\\SOURCE\\bungie_net\\network\\transport_endpoint_set_winsock.c",
@@ -765,7 +765,7 @@ short remove_endpoint_from_set(
 	struct transport_endpoint_set *set)
 {
 	short result = _transport_error_endpoint_not_in_set;
-	long endpoint_index = 0;
+	int32_t endpoint_index = 0;
 
 	match_assert(
 		"c:\\halo\\SOURCE\\bungie_net\\network\\transport_endpoint_set_winsock.c",
@@ -827,7 +827,7 @@ struct transport_endpoint *get_next_endpoint_from_set(
 	return endpoint;
 }
 
-long count_endpoints_in_set(
+int32_t count_endpoints_in_set(
 	struct transport_endpoint_set *set)
 {
 	match_assert(
@@ -844,7 +844,7 @@ long count_endpoints_in_set(
 
 void transport_get_nonce(
 	void *dst,
-	long bytes)
+	int32_t bytes)
 {
 	match_assert(
 		"c:\\halo\\SOURCE\\bungie_net\\network\\transport_endpoint_set_winsock.c",
@@ -876,7 +876,7 @@ boolean transport_nonce_is_equal(
 
 boolean transport_is_nonce(
 	void const *src,
-	long bytes)
+	int32_t bytes)
 {
 	match_assert(
 		"c:\\halo\\SOURCE\\bungie_net\\network\\transport_endpoint_set_winsock.c",

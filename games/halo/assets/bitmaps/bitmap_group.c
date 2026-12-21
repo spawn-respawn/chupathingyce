@@ -348,25 +348,25 @@ enum
 };
 
 typedef boolean (*postprocess_tag_proc)(
-	long tag_index,
+	int32_t tag_index,
 	boolean editing);
 
 struct tag_flags_definition
 {
-	long count;
+	int32_t count;
 	char **names;
 };
 
 struct tag_group
 {
 	char *name;
-	unsigned long flags;
-	unsigned long group_tag;
-	unsigned long parent_group_tag;
+	uint32_t flags;
+	uint32_t group_tag;
+	uint32_t parent_group_tag;
 	short version;
 	postprocess_tag_proc postprocess_tag;
 	struct tag_block_definition *header_block_definition;
-	unsigned long child_group_tags[16];
+	uint32_t child_group_tags[16];
 	short child_count;
 };
 #ifndef HALO_64BIT
@@ -383,9 +383,9 @@ static boolean postprocess_bitmap(
 	boolean editing);
 static void delete_bitmap(
 	struct tag_block *block,
-	long element_index);
+	int32_t element_index);
 static boolean postprocess_bitmap_group(
-	long bitmap_group_index,
+	int32_t bitmap_group_index,
 	boolean editing);
 
 /* ---------- globals */
@@ -728,7 +728,7 @@ struct tag_group bitmap_group =
 /* ---------- public code */
 
 struct bitmap_data *bitmap_group_try_and_get_bitmap(
-	long bitmap_group_index,
+	int32_t bitmap_group_index,
 	short bitmap_index)
 {
 	struct bitmap_group *group = bitmap_group_get(bitmap_group_index);
@@ -746,7 +746,7 @@ struct bitmap_data *bitmap_group_try_and_get_bitmap(
 }
 
 struct bitmap_data *bitmap_group_get_bitmap_from_sequence(
-	long bitmap_group_index,
+	int32_t bitmap_group_index,
 	short sequence_index,
 	short frame_index)
 {
@@ -776,8 +776,8 @@ struct bitmap_data *bitmap_group_get_bitmap_from_sequence(
 				if (!reported)
 				{
 					reported = TRUE;
-					error(_error_silent, "bitmap 0x%08lX asked for sequence #%d (none used)",
-						(unsigned long)bitmap_group_index, sequence_index);
+					error(_error_silent, "bitmap 0x%08X asked for sequence #%d (none used)",
+						(uint32_t)bitmap_group_index, sequence_index);
 				}
 			}
 			else if (group->sequences.count > 0)
@@ -827,9 +827,9 @@ short bitmap_group_add_bitmap(
 	short mipmap_count)
 {
 	struct bitmap_data fake_bitmap;
-	long pixels_end = 0;
-	long previous_count;
-	long pixel_data_size;
+	int32_t pixels_end = 0;
+	int32_t previous_count;
+	int32_t pixel_data_size;
 
 	match_assert("c:\\halo\\SOURCE\\bitmaps\\bitmap_group.c", 0x2DB, group);
 
@@ -935,7 +935,7 @@ short bitmap_group_add_bitmap(
 
 			if (bitmap->base_address)
 			{
-				long space_between;
+				int32_t space_between;
 
 				match_assert(
 					"c:\\halo\\SOURCE\\bitmaps\\bitmap_group.c",
@@ -1035,14 +1035,14 @@ static boolean postprocess_bitmap(
 
 static void delete_bitmap(
 	struct tag_block *block,
-	long element_index)
+	int32_t element_index)
 {
 	bitmap_delete(TAG_BLOCK_GET_ELEMENT(block, element_index, struct bitmap_data));
 	return;
 }
 
 static boolean postprocess_bitmap_group(
-	long bitmap_group_index,
+	int32_t bitmap_group_index,
 	boolean editing)
 {
 	struct bitmap_group *group = bitmap_group_get(bitmap_group_index);

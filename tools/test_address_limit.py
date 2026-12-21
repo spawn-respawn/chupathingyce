@@ -59,7 +59,7 @@ def test_host_checks_before_adding_the_machine():
                        "boolean network_game_server_accept_client_machine_into_game(")
     check = accept.index("network_distributed_address_full(address.address.long_words[0], others, count)")
     assert check < accept.index("network_game_add_machine(&server->game, &new_machine)")
-    loop = accept[accept.index("unsigned long others[MAXIMUM_NETWORK_MACHINE_COUNT];"):check]
+    loop = accept[accept.index("uint32_t others[MAXIMUM_NETWORK_MACHINE_COUNT];"):check]
     # (the joined machines, not the host's own, nor one of the same stand-in,
     # which the join drops)
     assert "network_game_server_client_machine_is_joined_to_game(server, other)" in loop
@@ -81,7 +81,7 @@ def test_refusal_is_opence_code_13():
 
 def test_stand_ins_counted_by_real_address():
     source = DISTRIBUTED_C.read_text(encoding="utf-8")
-    real = _function(source, "static unsigned long distributed_real_address(")
+    real = _function(source, "static uint32_t distributed_real_address(")
     assert "(address & 0xFFC00000) == 0x64400000" in real
     assert "p2p_peer_endpoint_address(network)" in real
     full = _function(source, "boolean network_distributed_address_full(")

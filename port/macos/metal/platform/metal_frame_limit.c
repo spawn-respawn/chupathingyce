@@ -10,8 +10,8 @@
 static Uint64 frame_interval_ns(void)
 {
 	static int vsync;
-	static long maximum;
-	static unsigned long read_at = (unsigned long)-1;
+	static int32_t maximum;
+	static uint32_t read_at = (uint32_t)-1;
 	float refresh = 0.0f;
 
 	if (read_at != config_changes())

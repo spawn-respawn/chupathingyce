@@ -26,7 +26,7 @@ symbols in this file:
 /* ---------- prototypes */
 
 void grunt_decide_action(
-	long actor_index);
+	int32_t actor_index);
 
 /* ---------- globals */
 
@@ -52,7 +52,7 @@ __declspec(align(4)) struct actor_type_definition actor_type_grunt=
 /* ---------- private code */
 
 void grunt_decide_action(
-	long actor_index)
+	int32_t actor_index)
 {
 	struct actor_datum *actor= actor_get(actor_index);
 	boolean nearby_elite= actor->situation.area_friends_by_type[_actor_elite]>0;

@@ -6,6 +6,7 @@ header included in hcex build.
 
 #ifndef __MULTIPLAYER_SCENARIO_DESCRIPTION_H
 #define __MULTIPLAYER_SCENARIO_DESCRIPTION_H
+#include <stdint.h>
 #pragma once
 
 /* ---------- headers */
@@ -47,7 +48,7 @@ struct multiplayer_scenario_description_item *multiplayer_scenario_description_g
 boolean map_name_from_multiplayer_scenario_description_item(
 	struct multiplayer_scenario_description_item const *item,
 	char *map_name,
-	unsigned long map_name_size);
+	uint32_t map_name_size);
 
 /* ---------- globals */
 

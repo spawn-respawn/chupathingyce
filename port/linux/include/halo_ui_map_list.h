@@ -11,6 +11,7 @@ place of the game's fixed thirteen.
 
 #ifndef HALO_UI_MAP_LIST_H
 #define HALO_UI_MAP_LIST_H
+#include <stdint.h>
 
 struct bitmap_data;
 
@@ -62,7 +63,7 @@ void ui_map_list_view_set(short source, short sort, char const *search);
 /* whether the lists offer MCC maps now: not while hosting a network game */
 boolean ui_map_list_mcc_offered(void);
 /* changes with each new view or list, for a list widget to take its rows again */
-unsigned long ui_map_list_view_serial(void);
+uint32_t ui_map_list_view_serial(void);
 /* whether the list has maps of a source (all: any) */
 boolean ui_map_list_source_present(short source);
 /* their words, the same in every menu set: "All", "Xbox", "CE", "MD",
@@ -75,32 +76,32 @@ char const *ui_map_list_sort_key(short sort);
 short ui_map_list_source_from_key(char const *key);
 short ui_map_list_sort_from_key(char const *key);
 /* the rows that are multiplayer maps */
-long ui_map_list_count(void);
+int32_t ui_map_list_count(void);
 /* those and then the campaign's levels, for hosting network co-op from the
 Xbox's map list (builds with HALO_GAME_BROWSER; the maps alone on others) */
-long ui_map_list_count_with_campaign(void);
-boolean ui_map_list_row_is_campaign(long row);
+int32_t ui_map_list_count_with_campaign(void);
+boolean ui_map_list_row_is_campaign(int32_t row);
 /* the campaign maps that aren't the Xbox's levels (the maps folder's own,
 the map packs', then Custom Edition's, HaloMD's and Halo PC's), found with
 the list, and the map name of each, in that order (NULL past them); their
 rows come after all the others */
-long ui_map_list_custom_campaign_count(void);
-char const *ui_map_list_custom_campaign_name(long index);
+int32_t ui_map_list_custom_campaign_count(void);
+char const *ui_map_list_custom_campaign_name(int32_t index);
 /* every row, those the view leaves out too (ui_map_list_names has them all) */
-long ui_map_list_count_all(void);
+int32_t ui_map_list_count_all(void);
 /* the rows' map names, for the list widget's items */
 char **ui_map_list_names(void);
 /* the row of a map's name, or NONE */
-long ui_map_list_find(char const *map_name);
+int32_t ui_map_list_find(char const *map_name);
 /* as ui_map_list_find, the list filled anew for a name it lacks
 (ui_widget_event_handler_functions.c, which has the Xbox's names) */
-long ui_map_list_lookup(char const *map_name);
+int32_t ui_map_list_lookup(char const *map_name);
 /* a row's string list index for one of its strings: an Xbox map's own in
 ui.map, or one of this list's (ui_map_list_text) */
-short ui_map_list_string_index(long row, short kind);
+short ui_map_list_string_index(int32_t row, short kind);
 /* a row's bitmap frame: an Xbox map's in ui.map, or one of this list's
 (ui_map_list_picture) */
-short ui_map_list_picture_index(long row);
+short ui_map_list_picture_index(int32_t row);
 /* the bitmap of a frame of this list's, or NULL for ui.map's */
 struct bitmap_data *ui_map_list_picture(short frame_index);
 /* an MCC catalog map's frame (MCC_MAPS_FIRST_DISPLAY_INDEX and up): its
@@ -117,15 +118,15 @@ file's name (the server browser's): its name (Halo PC's own, HaloMD's mod
 list's, or the file's made readable; every build), Halo PC's picture of it
 (one of Halo PC's own maps; else NULL), and whether its family's folders have it (builds with
 HALO_CUSTOM_EDITION) */
-void ui_map_list_family_name(short family, char const *file, wchar_t *name, long size);
+void ui_map_list_family_name(short family, char const *file, wchar_t *name, int32_t size);
 struct bitmap_data *ui_map_list_family_picture(short family, char const *file);
 boolean ui_map_list_family_present(short family, char const *file);
 
 /* the same by a game's map's name (<file>, <file>@ce, <file>@<pack>: a map
 pack's needs its pack's name), and its tag and what the tag stands for (a
 pack's map's its pack's: CE+, Halo CE+); builds with HALO_MAP_LIST */
-void ui_map_list_map_name(char const *map, wchar_t *name, long size);
+void ui_map_list_map_name(char const *map, wchar_t *name, int32_t size);
 boolean ui_map_list_map_present(char const *map);
-void ui_map_list_map_tag(char const *map, char *tag, long tag_size, char *title, long title_size);
+void ui_map_list_map_tag(char const *map, char *tag, int32_t tag_size, char *title, int32_t title_size);
 
 #endif

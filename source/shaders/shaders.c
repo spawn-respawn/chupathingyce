@@ -212,7 +212,7 @@ struct shader_environment_definition
 struct numeric_countdown_timer_state
 {
 	boolean on;
-	long previous_game_time;
+	int32_t previous_game_time;
 };
 
 typedef char shader_transparent_flags_offset[
@@ -244,7 +244,7 @@ typedef char render_animation_size[
 
 /* ---------- globals */
 
-long numeric_countdown_timer_milliseconds = 0;
+int32_t numeric_countdown_timer_milliseconds = 0;
 struct numeric_countdown_timer_state numeric_countdown_timer_on = { 0 };
 
 /* ---------- public code */
@@ -481,7 +481,7 @@ boolean shader_is_double_sided(
 boolean shader_type_is_transparent(
 	short shader_type)
 {
-	long type = shader_type;
+	int32_t type = shader_type;
 	boolean result = FALSE;
 
 	if (type==1 || (type>4 && type<=10))
@@ -495,7 +495,7 @@ boolean shader_type_is_transparent(
 boolean shader_type_is_lightmapped(
 	short shader_type)
 {
-	long type = shader_type;
+	int32_t type = shader_type;
 	boolean result = FALSE;
 
 	if (type>=3 && (type<=4 || type==8))
@@ -509,7 +509,7 @@ boolean shader_type_is_lightmapped(
 boolean shader_type_is_vertex_lit(
 	short shader_type)
 {
-	long type = shader_type;
+	int32_t type = shader_type;
 	boolean result = FALSE;
 
 	if (type==4 || type==8)
@@ -523,7 +523,7 @@ boolean shader_type_is_vertex_lit(
 boolean shader_type_is_valid_for_environment(
 	short shader_type)
 {
-	long type = shader_type;
+	int32_t type = shader_type;
 	boolean result = FALSE;
 
 	if (type==3 || (type>4 && type<=9))
@@ -537,7 +537,7 @@ boolean shader_type_is_valid_for_environment(
 boolean shader_type_is_valid_for_model(
 	short shader_type)
 {
-	long type = shader_type;
+	int32_t type = shader_type;
 	boolean result = FALSE;
 
 	if (type>=3 && type<=10)
@@ -551,7 +551,7 @@ boolean shader_type_is_valid_for_model(
 boolean shader_type_is_valid_for_modifier(
 	short shader_type)
 {
-	long type = shader_type;
+	int32_t type = shader_type;
 	boolean result = FALSE;
 
 	if (type==1 || (type>4 && type<=10))
@@ -735,7 +735,7 @@ void shader_environment_texture_animation_evaluate(
 }
 
 void numeric_countdown_timer_set(
-	long milliseconds,
+	int32_t milliseconds,
 	boolean auto_start)
 {
 	numeric_countdown_timer_milliseconds = milliseconds;
@@ -747,7 +747,7 @@ void numeric_countdown_timer_set(
 short numeric_countdown_timer_get(
 	short digit_index)
 {
-	long digit = 0;
+	int32_t digit = 0;
 
 	switch (digit_index)
 	{
@@ -807,7 +807,7 @@ void numeric_countdown_timer_update(
 {
 	if (numeric_countdown_timer_on.on)
 	{
-		long game_time = MILLISECONDS_PER_SECOND * game_time_get() / TICKS_PER_SECOND;
+		int32_t game_time = MILLISECONDS_PER_SECOND * game_time_get() / TICKS_PER_SECOND;
 
 		if (game_time >= numeric_countdown_timer_on.previous_game_time)
 		{

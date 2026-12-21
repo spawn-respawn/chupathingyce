@@ -42,17 +42,17 @@ struct menu_file
 {
 	char *path;
 	const unsigned char *data;
-	unsigned long size;
+	uint32_t size;
 	int loaded;
 };
 
 static struct menu_file *files;
-static long file_count;
+static int32_t file_count;
 static char folder[1024];
 
-static long file_find(const char *path)
+static int32_t file_find(const char *path)
 {
-	long index;
+	int32_t index;
 
 	for (index = 0; index < file_count; index++)
 	{
@@ -64,9 +64,9 @@ static long file_find(const char *path)
 
 /* the file's index, or -1 when out of memory (and a loaded file's data is
 freed) */
-static long file_add(const char *path, const unsigned char *data, unsigned long size, int loaded)
+static int32_t file_add(const char *path, const unsigned char *data, uint32_t size, int loaded)
 {
-	long index = file_find(path);
+	int32_t index = file_find(path);
 
 	if (index < 0)
 	{
@@ -97,12 +97,12 @@ static long file_add(const char *path, const unsigned char *data, unsigned long 
 	return index;
 }
 
-static unsigned char *file_read(const char *path, unsigned long *size)
+static unsigned char *file_read(const char *path, uint32_t *size)
 {
 #ifdef HALO_ANDROID
 	FILE *file = fopen(path, "rb");
 	unsigned char *data = NULL;
-	long length;
+	int32_t length;
 
 	if (!file)
 		return NULL;
@@ -111,7 +111,7 @@ static unsigned char *file_read(const char *path, unsigned long *size)
 		data = malloc((size_t)length + 1);
 		if (data && fread(data, 1, (size_t)length, file) == (size_t)length)
 		{
-			*size = (unsigned long)length;
+			*size = (uint32_t)length;
 		}
 		else
 		{
@@ -132,7 +132,7 @@ static unsigned char *file_read(const char *path, unsigned long *size)
 	if (data)
 		memcpy(data, loaded, length);
 	SDL_free(loaded);
-	*size = (unsigned long)length;
+	*size = (uint32_t)length;
 	return data;
 #endif
 }
@@ -150,7 +150,7 @@ static void files_gather(void)
 	for (index = 0; index < menu_files_embedded_count; index++)
 	{
 		const struct menu_file_embedded *embedded = &menu_files_embedded[index];
-		unsigned long size = 0;
+		uint32_t size = 0;
 		unsigned char *data;
 
 		snprintf(path, sizeof(path), "%s/%s", folder, embedded->path);
@@ -179,7 +179,7 @@ static void files_gather(void)
 
 		for (name = 0; names && name < count; name++)
 		{
-			unsigned long size = 0;
+			uint32_t size = 0;
 			unsigned char *data;
 
 			if (file_find(names[name]) >= 0)
@@ -221,9 +221,9 @@ static int path_inside_folder(const char *path)
 
 /* a file's data (a bitmap's PNG, by the path its <bitmap> gives): the
 menus folder's, else the embedded one */
-static const unsigned char *file_data(const char *path, unsigned long *size)
+static const unsigned char *file_data(const char *path, uint32_t *size)
 {
-	long index;
+	int32_t index;
 
 	if (!path_inside_folder(path))
 	{
@@ -272,8 +272,8 @@ struct attribute
 {
 	const char *name;
 	const char **text;
-	long *number;
-	long *given;
+	int32_t *number;
+	int32_t *given;
 };
 
 struct reader
@@ -284,7 +284,7 @@ struct reader
 	int failed;
 	/* the open elements, and the widget, bitmap or strings each is in */
 	enum element elements[MAXIMUM_DEPTH];
-	long owners[MAXIMUM_DEPTH];
+	int32_t owners[MAXIMUM_DEPTH];
 	int depth;
 	/* how deep inside an element for the other platform we are (0: not) */
 	int skipping;
@@ -292,7 +292,7 @@ struct reader
 	int bitmap_frames_attribute;
 	/* each widget's last child, handler, input, conditional and replace,
 	for adding the next */
-	long *last_child, *last_handler, *last_input, *last_conditional, *last_replace;
+	int32_t *last_child, *last_handler, *last_input, *last_conditional, *last_replace;
 };
 
 static void reader_error(struct reader *reader, const char *format, ...)
@@ -305,8 +305,8 @@ static void reader_error(struct reader *reader, const char *format, ...)
 	va_end(arguments);
 	if (!reader->failed)
 	{
-		platform_log("menus: %s:%lu: %s", reader->file,
-			(unsigned long)XML_GetCurrentLineNumber(reader->parser), message);
+		platform_log("menus: %s:%u: %s", reader->file,
+			(uint32_t)XML_GetCurrentLineNumber(reader->parser), message);
 	}
 	reader->failed = 1;
 	XML_StopParser(reader->parser, XML_FALSE);
@@ -329,7 +329,7 @@ static char *copy(const char *text)
 	return text ? copy_length(text, strlen(text)) : NULL;
 }
 
-static int parse_long(struct reader *reader, const char *name, const char *text, long *value)
+static int parse_long(struct reader *reader, const char *name, const char *text, int32_t *value)
 {
 	char *end;
 
@@ -382,9 +382,9 @@ static void read_attributes(struct reader *reader, const char *element, const XM
 	}
 }
 
-static long current_line(struct reader *reader)
+static int32_t current_line(struct reader *reader)
 {
-	return (long)XML_GetCurrentLineNumber(reader->parser);
+	return (int32_t)XML_GetCurrentLineNumber(reader->parser);
 }
 
 /* the platform names a platform attribute may have, and whether this build
@@ -470,7 +470,7 @@ static int for_this_platform(struct reader *reader, const XML_Char **attributes)
 
 /* room for one more element in an array of count; NULL when out of memory,
 which fails the reading (the array is then as it was) */
-static void *grow(struct reader *reader, void *array, long count, size_t size)
+static void *grow(struct reader *reader, void *array, int32_t count, size_t size)
 {
 	void *grown = realloc(array, (size_t)(count + 1) * size);
 
@@ -479,9 +479,9 @@ static void *grow(struct reader *reader, void *array, long count, size_t size)
 	return grown;
 }
 
-static int grow_last(struct reader *reader, long **array, long count)
+static int grow_last(struct reader *reader, int32_t **array, int32_t count)
 {
-	long *grown = grow(reader, *array, count, sizeof(**array));
+	int32_t *grown = grow(reader, *array, count, sizeof(**array));
 
 	if (!grown)
 		return 0;
@@ -517,7 +517,7 @@ static void read_bitmap(struct reader *reader, const XML_Char **attributes)
 	struct halo_menus *menus = &reader->menus;
 	struct halo_menu_bitmap bitmap;
 	const char *frames = NULL;
-	long width = 0, height = 0;
+	int32_t width = 0, height = 0;
 	struct attribute table[] =
 	{
 		{ "name", &bitmap.name }, { "frames", &frames }, { "width", NULL, &width }, { "height", NULL, &height },
@@ -568,7 +568,7 @@ static void read_bitmap(struct reader *reader, const XML_Char **attributes)
 	menus->bitmaps[menus->bitmap_count++] = bitmap;
 }
 
-static void read_frame(struct reader *reader, const XML_Char **attributes, long owner)
+static void read_frame(struct reader *reader, const XML_Char **attributes, int32_t owner)
 {
 	struct halo_menus *menus = &reader->menus;
 	struct halo_menu_frame frame;
@@ -623,7 +623,7 @@ static void read_strings(struct reader *reader, const XML_Char **attributes)
 	menus->string_lists[menus->string_list_count++] = strings;
 }
 
-static void read_string(struct reader *reader, const XML_Char **attributes, long owner)
+static void read_string(struct reader *reader, const XML_Char **attributes, int32_t owner)
 {
 	struct halo_menus *menus = &reader->menus;
 	const char *text = NULL;
@@ -637,12 +637,12 @@ static void read_string(struct reader *reader, const XML_Char **attributes, long
 	menus->string_lists[owner].count++;
 }
 
-static void child_add(struct reader *reader, long parent, long nested, const char *widget, long x, long y,
+static void child_add(struct reader *reader, int32_t parent, int32_t nested, const char *widget, int32_t x, int32_t y,
 	const char *controller)
 {
 	struct halo_menus *menus = &reader->menus;
 	struct halo_menu_child child;
-	long index = menus->child_count;
+	int32_t index = menus->child_count;
 
 	memset(&child, 0, sizeof(child));
 	child.nested = nested;
@@ -658,11 +658,11 @@ static void child_add(struct reader *reader, long parent, long nested, const cha
 	LIST_ADD(reader, parent, first_child, last_child, children, index);
 }
 
-static void read_widget(struct reader *reader, const XML_Char **attributes, long parent)
+static void read_widget(struct reader *reader, const XML_Char **attributes, int32_t parent)
 {
 	struct halo_menus *menus = &reader->menus;
 	struct halo_menu_widget widget;
-	long index = menus->widget_count;
+	int32_t index = menus->widget_count;
 	const char *child_controller = NULL;
 	struct attribute table[] =
 	{
@@ -708,10 +708,10 @@ static void read_widget(struct reader *reader, const XML_Char **attributes, long
 		child_add(reader, parent, index, NULL, widget.x, widget.y, child_controller);
 }
 
-static void read_child(struct reader *reader, const XML_Char **attributes, long owner)
+static void read_child(struct reader *reader, const XML_Char **attributes, int32_t owner)
 {
 	const char *widget = NULL, *controller = NULL;
-	long x = 0, y = 0;
+	int32_t x = 0, y = 0;
 	struct attribute table[] =
 	{
 		{ "widget", &widget }, { "controller", &controller }, { "x", NULL, &x }, { "y", NULL, &y },
@@ -723,11 +723,11 @@ static void read_child(struct reader *reader, const XML_Char **attributes, long 
 	child_add(reader, owner, HALO_MENU_NONE, widget, x, y, controller);
 }
 
-static void read_handler(struct reader *reader, const XML_Char **attributes, long owner)
+static void read_handler(struct reader *reader, const XML_Char **attributes, int32_t owner)
 {
 	struct halo_menus *menus = &reader->menus;
 	struct halo_menu_handler handler;
-	long index = menus->handler_count;
+	int32_t index = menus->handler_count;
 	const char *back = NULL, *branch = NULL;
 	struct attribute table[] =
 	{
@@ -756,11 +756,11 @@ static void read_handler(struct reader *reader, const XML_Char **attributes, lon
 	LIST_ADD(reader, owner, first_handler, last_handler, handlers, index);
 }
 
-static void read_input(struct reader *reader, const XML_Char **attributes, long owner)
+static void read_input(struct reader *reader, const XML_Char **attributes, int32_t owner)
 {
 	struct halo_menus *menus = &reader->menus;
 	struct halo_menu_input input;
-	long index = menus->input_count;
+	int32_t index = menus->input_count;
 	struct attribute table[] = { { "input", &input.input } };
 
 	memset(&input, 0, sizeof(input));
@@ -776,11 +776,11 @@ static void read_input(struct reader *reader, const XML_Char **attributes, long 
 	LIST_ADD(reader, owner, first_input, last_input, inputs, index);
 }
 
-static void read_conditional(struct reader *reader, const XML_Char **attributes, long owner)
+static void read_conditional(struct reader *reader, const XML_Char **attributes, int32_t owner)
 {
 	struct halo_menus *menus = &reader->menus;
 	struct halo_menu_conditional conditional;
-	long index = menus->conditional_count;
+	int32_t index = menus->conditional_count;
 	const char *if_failed = NULL;
 	struct attribute table[] = { { "widget", &conditional.widget }, { "if_failed", &if_failed } };
 
@@ -800,11 +800,11 @@ static void read_conditional(struct reader *reader, const XML_Char **attributes,
 	LIST_ADD(reader, owner, first_conditional, last_conditional, conditionals, index);
 }
 
-static void read_replace(struct reader *reader, const XML_Char **attributes, long owner)
+static void read_replace(struct reader *reader, const XML_Char **attributes, int32_t owner)
 {
 	struct halo_menus *menus = &reader->menus;
 	struct halo_menu_replace replace;
-	long index = menus->replace_count;
+	int32_t index = menus->replace_count;
 	struct attribute table[] = { { "search", &replace.search }, { "function", &replace.function } };
 
 	memset(&replace, 0, sizeof(replace));
@@ -834,7 +834,7 @@ static void XMLCALL element_start(void *data, const XML_Char *name, const XML_Ch
 {
 	struct reader *reader = data;
 	enum element parent = reader->depth ? reader->elements[reader->depth - 1] : _element_none;
-	long owner = reader->depth ? reader->owners[reader->depth - 1] : HALO_MENU_NONE;
+	int32_t owner = reader->depth ? reader->owners[reader->depth - 1] : HALO_MENU_NONE;
 	enum element element = _element_none;
 
 	if (reader->failed)
@@ -966,8 +966,8 @@ static int read_file(struct reader *reader, const struct menu_file *file)
 	if (XML_Parse(reader->parser, (const char *)file->data, (int)file->size, XML_TRUE) == XML_STATUS_ERROR &&
 		!reader->failed)
 	{
-		platform_log("menus: %s:%lu:%lu: %s", file->path, (unsigned long)XML_GetCurrentLineNumber(reader->parser),
-			(unsigned long)XML_GetCurrentColumnNumber(reader->parser),
+		platform_log("menus: %s:%u:%u: %s", file->path, (uint32_t)XML_GetCurrentLineNumber(reader->parser),
+			(uint32_t)XML_GetCurrentColumnNumber(reader->parser),
 			XML_ErrorString(XML_GetErrorCode(reader->parser)));
 		reader->failed = 1;
 	}
@@ -983,7 +983,7 @@ struct halo_menus const *halo_menus_load(void)
 	static struct halo_menus menus;
 	static int succeeded;
 	struct reader reader;
-	long index;
+	int32_t index;
 
 	if (read)
 		return succeeded ? &menus : NULL;
@@ -1015,14 +1015,14 @@ struct halo_menus const *halo_menus_load(void)
 	return &menus;
 }
 
-long halo_menus_utf16(char const *utf8, unsigned short *out, long capacity)
+int32_t halo_menus_utf16(char const *utf8, unsigned short *out, int32_t capacity)
 {
 	const unsigned char *in = (const unsigned char *)utf8;
-	long count = 0;
+	int32_t count = 0;
 
 	while (*in && count < capacity - 1)
 	{
-		unsigned long code = *in++;
+		uint32_t code = *in++;
 
 		if (code == '\\' && *in == 'n')
 		{
@@ -1048,9 +1048,9 @@ long halo_menus_utf16(char const *utf8, unsigned short *out, long capacity)
 	return count;
 }
 
-void halo_menus_log(char const *file, long line, char const *message, char const *detail)
+void halo_menus_log(char const *file, int32_t line, char const *message, char const *detail)
 {
-	platform_log("menus: %s:%ld: %s%s%s", file ? file : "?", line, message, detail ? " " : "", detail ? detail : "");
+	platform_log("menus: %s:%d: %s%s%s", file ? file : "?", line, message, detail ? " " : "", detail ? detail : "");
 }
 #if defined(HALO_BGFX) || defined(HALO_VULKAN)
 /* (a menu's texture, the renderer's: OpenGL's, the bgfx backend's or the
@@ -1084,24 +1084,24 @@ static void menu_art_delete(unsigned int texture)
 
 static struct
 {
-	unsigned long data;
+	uint32_t data;
 	char *png;
 	unsigned int texture;
-	unsigned long levels;
+	uint32_t levels;
 	int failed;
 	/* (whether texture is the cyborg set's title: cyborg_title) */
 	int cyborg;
 } art[MAXIMUM_ART];
-static long art_count;
+static int32_t art_count;
 #ifdef HALO_CONSOLE_HOST_ART
 /* changed whenever the art registered changes (menu_art_serial) */
-static unsigned long art_serial = 1;
+static uint32_t art_serial = 1;
 #endif
 
 void halo_menus_art_register(void const *texture, char const *png)
 {
-	unsigned long data = ((const unsigned long *)texture)[1];
-	long index;
+	uint32_t data = ((const uint32_t *)texture)[1];
+	int32_t index;
 
 	for (index = 0; index < art_count; index++)
 	{
@@ -1141,7 +1141,7 @@ void halo_menus_art_register(void const *texture, char const *png)
 
 void halo_menus_art_forget(void)
 {
-	long index;
+	int32_t index;
 
 	for (index = 0; index < art_count; index++)
 	{
@@ -1184,9 +1184,9 @@ static const char *cyborg_title(const char *png, char *path, size_t size)
 	return path;
 }
 
-unsigned int menu_art_texture(unsigned long data, unsigned long *levels)
+unsigned int menu_art_texture(uint32_t data, uint32_t *levels)
 {
-	long index;
+	int32_t index;
 	int cyborg = hud_hires_title_font_cyborg();
 
 	for (index = 0; index < art_count; index++)
@@ -1209,7 +1209,7 @@ unsigned int menu_art_texture(unsigned long data, unsigned long *levels)
 	}
 	if (!art[index].texture)
 	{
-		unsigned long size = 0;
+		uint32_t size = 0;
 		char variant[1200];
 		const char *path = cyborg ? cyborg_title(art[index].png, variant, sizeof(variant)) : art[index].png;
 		const unsigned char *png = file_data(path, &size);
@@ -1228,14 +1228,14 @@ unsigned int menu_art_texture(unsigned long data, unsigned long *levels)
 }
 
 #ifdef HALO_CONSOLE_HOST_ART
-unsigned long menu_art_serial(void)
+uint32_t menu_art_serial(void)
 {
 	return art_serial;
 }
 
-const char *menu_art_name(unsigned long data)
+const char *menu_art_name(uint32_t data)
 {
-	long index;
+	int32_t index;
 
 	for (index = 0; index < art_count; index++)
 	{
@@ -1245,7 +1245,7 @@ const char *menu_art_name(unsigned long data)
 	return NULL;
 }
 
-const unsigned char *menu_art_png(const char *name, unsigned long *size)
+const unsigned char *menu_art_png(const char *name, uint32_t *size)
 {
 	*size = 0;
 	return file_data(name, size);

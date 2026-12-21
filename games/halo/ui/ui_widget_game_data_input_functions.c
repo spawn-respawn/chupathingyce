@@ -372,7 +372,7 @@ short main_get_solo_level_from_name(char const *name);
 pregame screen (port/linux/game/profile_names.c): their own line, and a
 machine of one player (its panel names the machine); others as before */
 #if defined(HALO_GAME_BROWSER) && !defined(HALO_CONSOLE_NO_DELTA_PROFILE)
-boolean profile_names_player(long player_index, wchar_t *name, long size);
+boolean profile_names_player(int32_t player_index, wchar_t *name, int32_t size);
 #endif
 /* (as long as the panels show: a player's line 16 characters, another
 machine's name 12; longer is cut with "...") */
@@ -381,10 +381,10 @@ machine's name 12; longer is cut with "...") */
 #define PREGAME_MACHINE_NAME_SHOWN 13
 
 static wchar_t const *pregame_player_name(
-	long player_index,
+	int32_t player_index,
 	wchar_t const *name,
 	wchar_t *buffer,
-	long shown)
+	int32_t shown)
 {
 #if defined(HALO_GAME_BROWSER) && !defined(HALO_CONSOLE_NO_DELTA_PROFILE)
 	if (player_index != NONE && profile_names_player(player_index, buffer, shown))
@@ -403,9 +403,9 @@ static wchar_t const *pregame_machine_name(
 	wchar_t const *name,
 	wchar_t *buffer)
 {
-	long index, found = NONE, count = 0;
+	int32_t index, found = NONE, count = 0;
 
-	for (index = 0; index < (long)NUMBEROF(game->players); index++)
+	for (index = 0; index < (int32_t)NUMBEROF(game->players); index++)
 	{
 		if (network_player_is_valid(&game->players[index]) && game->players[index].machine_index == machine_index)
 		{
@@ -508,7 +508,7 @@ static wchar_t const *bomb_variant_description(
 machines, and clang warns about the always-true char comparison */
 #define network_machine_is_valid(machine) \
 	((machine) && (machine)->machine_index >= 0 && \
-	(long)(machine)->machine_index < MAXIMUM_NETWORK_MACHINE_COUNT)
+	(int32_t)(machine)->machine_index < MAXIMUM_NETWORK_MACHINE_COUNT)
 
 /* ---------- structures */
 #ifndef HALO_64BIT
@@ -547,7 +547,7 @@ struct ui_widget_animation_data
 
 struct widget_instance
 {
-	long definition_tag_index;
+	int32_t definition_tag_index;
 	char const *name;
 	short local_player_index;
 	short horizontal_offset;
@@ -561,9 +561,9 @@ struct widget_instance
 	boolean error_dialog;
 	boolean close_if_local_player_controller_present;
 	byte padding17;
-	unsigned long creation_time;
-	unsigned long milliseconds_to_auto_close;
-	unsigned long auto_close_fade_time;
+	uint32_t creation_time;
+	uint32_t milliseconds_to_auto_close;
+	uint32_t auto_close_fade_time;
 	real alpha_modifier;
 	struct widget_instance *previous;
 	struct widget_instance *next;
@@ -579,7 +579,7 @@ struct network_advertised_game
 {
 	byte padding00[0x30];
 	wchar_t game_name[16];
-	long padding50;
+	int32_t padding50;
 	char map_name[0x80];
 	short engine_type;
 	short machine_count;
@@ -644,13 +644,13 @@ struct single_player_level_entry
 
 struct cached_player_profile_entry
 {
-	long profile_index;
+	int32_t profile_index;
 	struct player_profile profile;
 };
 
 struct cached_variant_profile_entry
 {
-	long profile_index;
+	int32_t profile_index;
 	struct playlist_profile profile;
 };
 
@@ -661,10 +661,10 @@ static int list_indices_sort_proc(
 	void const *index2);
 static void spinner_list_3wide_determine_displayed_item_indices(
 	struct widget_instance *list_widget,
-	long *displayed_item_indices);
-static long filter_invalid_list_indices(
-	long *indices,
-	long number_of_items);
+	int32_t *displayed_item_indices);
+static int32_t filter_invalid_list_indices(
+	int32_t *indices,
+	int32_t number_of_items);
 static void widget_function_null(
 	struct widget_instance *widget);
 static void settings_menu_update_extended_description(
@@ -746,7 +746,7 @@ static void dim_if_no_system_link_cable(
 short ui_widget_port_list_index(
 	struct widget_instance *list_widget);
 boolean pc_menu_tag(
-	long tag_index);
+	int32_t tag_index);
 
 /* ---------- globals */
 
@@ -780,7 +780,7 @@ void ui_widget_game_data_function_invoke(
 	/* port: the menus' own functions (port/linux/game/menu_functions.c) */
 	if (function >= PC_MENU_FUNCTION_BASE && function < 0x8000)
 	{
-		extern void pc_menu_game_data_function_invoke(struct widget_instance *widget, long function);
+		extern void pc_menu_game_data_function_invoke(struct widget_instance *widget, int32_t function);
 
 		pc_menu_game_data_function_invoke(widget, function - PC_MENU_FUNCTION_BASE);
 		return;
@@ -1068,12 +1068,12 @@ static void server_list_menu_update(
 	   corroborates: .bss +0, referenced only by this function. */
 	static struct network_advertised_game *displayed_servers[MAXIMUM_NETWORK_ADVERTISED_GAMES];
 	struct network_game_client *client = global_network_game_client_get();
-	long displayed_server_count = 0;
+	int32_t displayed_server_count = 0;
 	/* port: the Chupathingy menus' DIRECT IP, the list's last row
 	(menu_tags.c, pc_menus_direct_ip_list): no game behind it (NULL), so
 	one game fewer at most. Chosen, it stays chosen as games come and go;
 	with no games it is the one row, and chosen */
-	long displayed_server_limit = MAXIMUM_NETWORK_ADVERTISED_GAMES;
+	int32_t displayed_server_limit = MAXIMUM_NETWORK_ADVERTISED_GAMES;
 	boolean direct_ip_row = FALSE;
 	boolean direct_ip_chosen = FALSE;
 
@@ -1099,9 +1099,9 @@ static void server_list_menu_update(
 		struct network_advertised_game *available_games =
 			network_game_client_get_available_games(client);
 		struct widget_instance *item;
-		unsigned long milliseconds_since_creation;
-		long game_index;
-		long item_index;
+		uint32_t milliseconds_since_creation;
+		int32_t game_index;
+		int32_t item_index;
 
 		match_vassert(
 			"c:\\halo\\SOURCE\\interface\\ui_widget_game_data_input_functions.c",
@@ -1171,7 +1171,7 @@ static void server_list_menu_update(
 				}
 				else
 				{
-					long text_tag_index = tag_loaded(
+					int32_t text_tag_index = tag_loaded(
 						UNICODE_STRING_LIST_TAG,
 						"ui\\multiplayer_game_text");
 					wchar_t const *closed_game_prefix =
@@ -1359,7 +1359,7 @@ static void server_list_menu_update(
 					says "levels\test\a10\a10" where the list has
 					"levels\a10\a10") */
 					short level = main_get_solo_level_from_name(map_name);
-					long row = ui_map_list_lookup(level != NONE && main_get_solo_level_name(level) ?
+					int32_t row = ui_map_list_lookup(level != NONE && main_get_solo_level_name(level) ?
 						main_get_solo_level_name(level) : map_name);
 
 					if (row != NONE)
@@ -1404,7 +1404,7 @@ static void server_list_menu_update(
 				if (main_get_solo_level_from_name(map_name) != NONE &&
 					main_get_solo_level_name(main_get_solo_level_from_name(map_name)))
 				{
-					long row = ui_map_list_lookup(main_get_solo_level_name(main_get_solo_level_from_name(map_name)));
+					int32_t row = ui_map_list_lookup(main_get_solo_level_name(main_get_solo_level_from_name(map_name)));
 
 					if (row != NONE && ui_map_list_row_is_campaign(row))
 					{
@@ -1556,13 +1556,13 @@ static void network_pregame_status_screen_update(
 		struct widget_instance *machine_name_text;
 		struct widget_instance *machine_icon;
 		wchar_t const *machine_name;
-		long local_player_indices[MAXIMUM_LOCAL_PLAYERS];
+		int32_t local_player_indices[MAXIMUM_LOCAL_PLAYERS];
 		struct widget_instance *player_widgets[MAXIMUM_LOCAL_PLAYERS];
-		long local_player_count;
-		long machine_index;
-		long player_index;
-		long local_player_index;
-		long length;
+		int32_t local_player_count;
+		int32_t machine_index;
+		int32_t player_index;
+		int32_t local_player_index;
+		int32_t length;
 		boolean local_machine_found;
 
 		second_machine_widget = local_machine_widget->next;
@@ -1604,7 +1604,7 @@ static void network_pregame_status_screen_update(
 				}
 				else if (seconds_to_game_start < 3600)
 				{
-					long minutes = seconds_to_game_start / 60;
+					int32_t minutes = seconds_to_game_start / 60;
 
 					usnprintf(
 						countdown_text->parameters.text_box.text,
@@ -1615,8 +1615,8 @@ static void network_pregame_status_screen_update(
 				}
 				else
 				{
-					long hours = seconds_to_game_start / 3600;
-					long minutes = (seconds_to_game_start - hours * 3600) / 60;
+					int32_t hours = seconds_to_game_start / 3600;
+					int32_t minutes = (seconds_to_game_start - hours * 3600) / 60;
 
 					usnprintf(
 						countdown_text->parameters.text_box.text,
@@ -1671,7 +1671,7 @@ static void network_pregame_status_screen_update(
 		csmemset(local_player_indices, NONE, sizeof(local_player_indices));
 		local_player_count = 0;
 		for (player_index = 0;
-			player_index < (long)NUMBEROF(game->players);
+			player_index < (int32_t)NUMBEROF(game->players);
 			player_index++)
 		{
 			if (network_player_is_valid(&game->players[player_index]) &&
@@ -1753,7 +1753,7 @@ static void network_pregame_status_screen_update(
 				wchar_t profile_name[PREGAME_PROFILE_NAME_LENGTH];
 				wchar_t const *shown_name = pregame_player_name(local_player_indices[local_player_index],
 					game->players[local_player_indices[local_player_index]].name, profile_name, PREGAME_PLAYER_NAME_SHOWN);
-				long name_length = ustrlen(shown_name);
+				int32_t name_length = ustrlen(shown_name);
 
 				name_text->parameters.text_box.text = ui_widget_realloc(
 					name_text->parameters.text_box.text,
@@ -1799,10 +1799,10 @@ static void network_pregame_status_screen_update(
 
 		{
 			/* one entry per remote machine panel, not per remote machine */
-			long machine_indices[NUMBER_OF_REMOTE_MACHINE_PANELS];
+			int32_t machine_indices[NUMBER_OF_REMOTE_MACHINE_PANELS];
 			struct widget_instance *machine_widgets[NUMBER_OF_REMOTE_MACHINE_PANELS];
-			long machine_widget_index;
-			long j;
+			int32_t machine_widget_index;
+			int32_t j;
 
 			machine_widgets[0] = second_machine_widget;
 			machine_widgets[1] = third_machine_widget;
@@ -1890,7 +1890,7 @@ static void network_pregame_status_screen_update(
 
 					csmemset(local_player_indices, NONE, sizeof(local_player_indices));
 					for (player_index = 0;
-						player_index < (long)NUMBEROF(game->players);
+						player_index < (int32_t)NUMBEROF(game->players);
 						player_index++)
 					{
 						if (network_player_is_valid(&game->players[player_index]) &&
@@ -1969,12 +1969,12 @@ static void splitscreen_pregame_status_screen_update(
 		struct widget_instance *machine_icon;
 		struct widget_instance *player_widgets[MAXIMUM_LOCAL_PLAYERS];
 		wchar_t const *machine_name;
-		long local_player_indices[MAXIMUM_LOCAL_PLAYERS];
-		long local_player_count;
-		long machine_index;
-		long player_index;
-		long local_player_index;
-		long length;
+		int32_t local_player_indices[MAXIMUM_LOCAL_PLAYERS];
+		int32_t local_player_count;
+		int32_t machine_index;
+		int32_t player_index;
+		int32_t local_player_index;
+		int32_t length;
 		boolean local_machine_found;
 
 		countdown_text->parameters.text_box.text = ui_widget_realloc(
@@ -2008,7 +2008,7 @@ static void splitscreen_pregame_status_screen_update(
 				}
 				else if (seconds_to_game_start < 3600)
 				{
-					long minutes = seconds_to_game_start / 60;
+					int32_t minutes = seconds_to_game_start / 60;
 
 					usnprintf(
 						countdown_text->parameters.text_box.text,
@@ -2019,8 +2019,8 @@ static void splitscreen_pregame_status_screen_update(
 				}
 				else
 				{
-					long hours = seconds_to_game_start / 3600;
-					long minutes = (seconds_to_game_start - hours * 3600) / 60;
+					int32_t hours = seconds_to_game_start / 3600;
+					int32_t minutes = (seconds_to_game_start - hours * 3600) / 60;
 
 					usnprintf(
 						countdown_text->parameters.text_box.text,
@@ -2076,7 +2076,7 @@ static void splitscreen_pregame_status_screen_update(
 		csmemset(local_player_indices, NONE, sizeof(local_player_indices));
 		local_player_count = 0;
 		for (player_index = 0;
-			player_index < (long)NUMBEROF(game->players);
+			player_index < (int32_t)NUMBEROF(game->players);
 			player_index++)
 		{
 			if (network_player_is_valid(&game->players[player_index]) &&
@@ -2138,7 +2138,7 @@ static void splitscreen_pregame_status_screen_update(
 			}
 			else
 			{
-				long name_length = ustrlen(
+				int32_t name_length = ustrlen(
 					game->players[local_player_indices[local_player_index]].name);
 
 				name_text->parameters.text_box.text = ui_widget_realloc(
@@ -2192,7 +2192,7 @@ static void netgame_prejoin_players(
 	struct network_game_client *client = global_network_game_client_get();
 	union
 	{
-		long index;
+		int32_t index;
 		short client_state_data;
 	} state_or_index;
 	boolean local_player_wants_to_join[4];
@@ -2251,7 +2251,7 @@ static void set_textbox_to_build_number(
 	instead (main.c's main_version_watermark_render), while this box is (the
 	main menu's alone), and the box stays empty */
 	{
-		extern unsigned long main_version_box_shown;
+		extern uint32_t main_version_box_shown;
 
 		main_version_box_shown = system_milliseconds();
 	}
@@ -2287,7 +2287,7 @@ static void solo_game_objective_text(
 	struct widget_instance *widget)
 {
 	wchar_t const *objective = hud_messaging_get_objective();
-	long length = objective && *objective ? ustrlen(objective) : 0;
+	int32_t length = objective && *objective ? ustrlen(objective) : 0;
 
 	match_vassert(
 		"c:\\halo\\SOURCE\\interface\\ui_widget_game_data_input_functions.c",
@@ -2521,7 +2521,7 @@ static void game_options_menu_update_text_desc(
 	struct widget_instance *extended_description;
 	struct widget_instance *spinner_list;
 	struct ui_widget_definition *definition;
-	long description_index;
+	int32_t description_index;
 
 	match_vassert(
 		"c:\\halo\\SOURCE\\interface\\ui_widget_game_data_input_functions.c",
@@ -2597,7 +2597,7 @@ static void game_options_menu_update_pic_desc(
 	struct widget_instance *extended_description;
 	struct widget_instance *spinner_list;
 	struct ui_widget_definition *definition;
-	long description_index;
+	int32_t description_index;
 	boolean pictured = TRUE;
 	boolean plain_gamepad = FALSE;
 
@@ -2693,7 +2693,7 @@ static void multiplayer_game_set_text_box_for_map_name(
 		/* (an MCC map, mcc_maps\<package>\<map>: its own picture) */
 		!strncmp(map_name, "mcc_maps\\", 9))
 	{
-		long row = ui_map_list_lookup(map_name);
+		int32_t row = ui_map_list_lookup(map_name);
 
 		if (row != NONE)
 		{
@@ -2850,7 +2850,7 @@ static void multiplayer_game_set_text_box_for_game_ruleset(
 			co-op, as the menus' map list names its game */
 			if (!game->variant.game_engine_index && main_get_solo_level_from_name(game->map.name) != NONE)
 			{
-				long row = ui_map_list_lookup(game->map.name);
+				int32_t row = ui_map_list_lookup(game->map.name);
 
 				if (row != NONE && ui_map_list_row_is_campaign(row))
 				{
@@ -2992,7 +2992,7 @@ static void multiplayer_game_set_bitmap_for_map(
 		/* (an MCC map, mcc_maps\<package>\<map>: its own picture) */
 		!strncmp(map_name, "mcc_maps\\", 9))
 	{
-		long row = ui_map_list_lookup(map_name);
+		int32_t row = ui_map_list_lookup(map_name);
 
 		if (row != NONE)
 		{
@@ -3260,10 +3260,10 @@ static void multiplayer_game_directions(
 		game->variant.universal_variant.teams == TRUE &&
 		network_game_client_get_seconds_to_game_start(global_network_game_client_get()) < 0)
 	{
-		long team_one_player_count = 0;
-		long team_zero_player_count = 0;
-		long valid_player_count = 0;
-		long player_index;
+		int32_t team_one_player_count = 0;
+		int32_t team_zero_player_count = 0;
+		int32_t valid_player_count = 0;
+		int32_t player_index;
 
 		for (player_index = 0;
 			player_index < NUMBEROF(game->players);
@@ -3372,7 +3372,7 @@ static void dim_if_no_system_link_cable(
 
 static void spinner_list_3wide_determine_displayed_item_indices(
 	struct widget_instance *list_widget,
-	long *displayed_item_indices)
+	int32_t *displayed_item_indices)
 {
 	struct widget_instance *focused_child = list_widget->focused_child;
 	struct widget_instance *first_child = list_widget->child;
@@ -3427,8 +3427,8 @@ static void spinner_list_3wide_determine_displayed_item_indices(
 	search that keeps one or two maps): the slots that would repeat one are
 	empty, and hidden; the focused slot always keeps its own */
 	{
-		long focused = focused_child == first_child ? 0 : focused_child == first_child->next ? 1 : 2;
-		long slot, other;
+		int32_t focused = focused_child == first_child ? 0 : focused_child == first_child->next ? 1 : 2;
+		int32_t slot, other;
 		struct widget_instance *child;
 
 		for (slot = 0; slot < 3; slot++)
@@ -3450,14 +3450,14 @@ static void spinner_list_3wide_determine_displayed_item_indices(
 }
 
 static void player_profile_update_cache_for_nwide_list(
-	long *profile_indices,
-	long profile_index_count)
+	int32_t *profile_indices,
+	int32_t profile_index_count)
 {
 	boolean still_wanted[3] = { FALSE };
-	long cache_index;
-	long requested_index;
+	int32_t cache_index;
+	int32_t requested_index;
 
-	for (cache_index = 0; cache_index < (long)NUMBEROF(cached_player_profile); cache_index++)
+	for (cache_index = 0; cache_index < (int32_t)NUMBEROF(cached_player_profile); cache_index++)
 	{
 		if (cached_player_profile[cache_index].profile_index == NONE)
 			continue;
@@ -3477,15 +3477,15 @@ static void player_profile_update_cache_for_nwide_list(
 		if (profile_indices[requested_index] == NONE)
 			continue;
 
-		for (cache_index = 0; cache_index < (long)NUMBEROF(cached_player_profile); cache_index++)
+		for (cache_index = 0; cache_index < (int32_t)NUMBEROF(cached_player_profile); cache_index++)
 		{
 			if (profile_indices[requested_index] == cached_player_profile[cache_index].profile_index)
 				break;
 		}
 
-		if (cache_index == (long)NUMBEROF(cached_player_profile))
+		if (cache_index == (int32_t)NUMBEROF(cached_player_profile))
 		{
-			for (cache_index = 0; cache_index < (long)NUMBEROF(still_wanted); cache_index++)
+			for (cache_index = 0; cache_index < (int32_t)NUMBEROF(still_wanted); cache_index++)
 			{
 				if (still_wanted[cache_index] != TRUE)
 					break;
@@ -3493,7 +3493,7 @@ static void player_profile_update_cache_for_nwide_list(
 				match_vassert(
 					"c:\\halo\\SOURCE\\interface\\ui_widget_game_data_input_functions.c",
 					0xCA2,
-					cache_index < (long)NUMBEROF(cached_player_profile),
+					cache_index < (int32_t)NUMBEROF(cached_player_profile),
 					"not enough cache profiles");
 			}
 
@@ -3512,14 +3512,14 @@ static void player_profile_update_cache_for_nwide_list(
 }
 
 static void variant_profile_update_cache_for_nwide_list(
-	long *profile_indices,
-	long profile_index_count)
+	int32_t *profile_indices,
+	int32_t profile_index_count)
 {
 	boolean still_wanted[3] = { FALSE };
-	long cache_index;
-	long requested_index;
+	int32_t cache_index;
+	int32_t requested_index;
 
-	for (cache_index = 0; cache_index < (long)NUMBEROF(cached_variant_profile); cache_index++)
+	for (cache_index = 0; cache_index < (int32_t)NUMBEROF(cached_variant_profile); cache_index++)
 	{
 		if (cached_variant_profile[cache_index].profile_index == NONE)
 			continue;
@@ -3539,15 +3539,15 @@ static void variant_profile_update_cache_for_nwide_list(
 		if (profile_indices[requested_index] == NONE)
 			continue;
 
-		for (cache_index = 0; cache_index < (long)NUMBEROF(cached_variant_profile); cache_index++)
+		for (cache_index = 0; cache_index < (int32_t)NUMBEROF(cached_variant_profile); cache_index++)
 		{
 			if (profile_indices[requested_index] == cached_variant_profile[cache_index].profile_index)
 				break;
 		}
 
-		if (cache_index == (long)NUMBEROF(cached_variant_profile))
+		if (cache_index == (int32_t)NUMBEROF(cached_variant_profile))
 		{
-			for (cache_index = 0; cache_index < (long)NUMBEROF(still_wanted); cache_index++)
+			for (cache_index = 0; cache_index < (int32_t)NUMBEROF(still_wanted); cache_index++)
 			{
 				if (still_wanted[cache_index] != TRUE)
 					break;
@@ -3555,7 +3555,7 @@ static void variant_profile_update_cache_for_nwide_list(
 				match_vassert(
 					"c:\\halo\\SOURCE\\interface\\ui_widget_game_data_input_functions.c",
 					0xCD5,
-					cache_index < (long)NUMBEROF(cached_variant_profile),
+					cache_index < (int32_t)NUMBEROF(cached_variant_profile),
 					"not enough cache profiles");
 			}
 
@@ -3576,14 +3576,14 @@ static void variant_profile_update_cache_for_nwide_list(
 static void mutliplayer_settings_select_list_update_displayed_items(
 	struct widget_instance *list_widget)
 {
-	long descriptions_tag_index = tag_loaded(
+	int32_t descriptions_tag_index = tag_loaded(
 		UNICODE_STRING_LIST_TAG,
 		"ui\\shell\\strings\\game_variant_descriptions");
 	struct ui_widget_definition *definition = ui_widget_definition_get(
 		list_widget->definition_tag_index);
-	long displayed_item_indices[3];
-	long profile_indices[3];
-	long item_index;
+	int32_t displayed_item_indices[3];
+	int32_t profile_indices[3];
+	int32_t item_index;
 
 	match_vassert(
 		"c:\\halo\\SOURCE\\interface\\ui_widget_game_data_input_functions.c",
@@ -3603,7 +3603,7 @@ static void mutliplayer_settings_select_list_update_displayed_items(
 	{
 		if (displayed_item_indices[item_index] != NONE)
 		{
-			profile_indices[item_index] = ((long *)list_widget->parameters.list.list_items)
+			profile_indices[item_index] = ((int32_t *)list_widget->parameters.list.list_items)
 				[displayed_item_indices[item_index]];
 		}
 		else
@@ -3626,8 +3626,8 @@ static void mutliplayer_settings_select_list_update_displayed_items(
 		struct widget_instance *label_box = icon->next;
 		struct widget_instance *description_container = label_box->next;
 		struct playlist_profile *profile = NULL;
-		long profile_index;
-		long cache_index;
+		int32_t profile_index;
+		int32_t cache_index;
 
 		definition = ui_widget_definition_get(item->definition_tag_index);
 		match_vassert(
@@ -3654,12 +3654,12 @@ static void mutliplayer_settings_select_list_update_displayed_items(
 				_ui_widget_type_text_box,
 			"expected a text box widget for the list item's third child (map description)");
 
-		profile_index = ((long *)list_widget->parameters.list.list_items)
+		profile_index = ((int32_t *)list_widget->parameters.list.list_items)
 			[displayed_item_indices[item_index]];
 		if (profile_index != NONE)
 		{
 			for (cache_index = 0;
-				cache_index < (long)NUMBEROF(cached_variant_profile);
+				cache_index < (int32_t)NUMBEROF(cached_variant_profile);
 				cache_index++)
 			{
 				if (cached_variant_profile[cache_index].profile_index == profile_index)
@@ -3695,7 +3695,7 @@ static void mutliplayer_settings_select_list_update_displayed_items(
 
 			if (TEST_FLAG(profile->flags, 0))
 			{
-				long string_index = (profile->flags >> 8) + 10;
+				int32_t string_index = (profile->flags >> 8) + 10;
 
 #ifdef HALO_GAME_BROWSER
 				/* port: Bomb's built-in game types, past the map's
@@ -3885,7 +3885,7 @@ static void mutliplayer_settings_select_list_update_displayed_items(
 			0x756);
 		if (label_box->parameters.text_box.text)
 		{
-			long labels_tag_index = tag_loaded(
+			int32_t labels_tag_index = tag_loaded(
 				UNICODE_STRING_LIST_TAG,
 				"ui\\shell\\main_menu\\player_profiles_select\\profile_description_labels");
 
@@ -3911,11 +3911,11 @@ static void mutliplayer_settings_select_list_update_displayed_items(
 		/* port: a slot with no item of its own (a list shorter than its three) is skipped, not the end */
 		if (displayed_item_indices[item_index] == NONE)
 			continue;
-		extern void menu_style_gametype_rules(long profile_index, wchar_t *text, long size);
+		extern void menu_style_gametype_rules(int32_t profile_index, wchar_t *text, int32_t size);
 		struct widget_instance *label_box = widget_instance_get_nth_child(list_widget, item_index)->child->next->next;
 
 		menu_style_gametype_rules(
-			((long *)list_widget->parameters.list.list_items)[displayed_item_indices[item_index]],
+			((int32_t *)list_widget->parameters.list.list_items)[displayed_item_indices[item_index]],
 			label_box->parameters.text_box.text,
 			0x100);
 	}
@@ -3925,11 +3925,11 @@ static void mutliplayer_settings_select_list_update_displayed_items(
 static void player_profile_3wide_list_update(
 	struct widget_instance *list_widget)
 {
-	long displayed_item_indices[3] = { NONE, NONE, NONE };
-	long profile_indices[3];
+	int32_t displayed_item_indices[3] = { NONE, NONE, NONE };
+	int32_t profile_indices[3];
 	struct ui_widget_definition *definition = ui_widget_definition_get(
 		list_widget->definition_tag_index);
-	long item_index;
+	int32_t item_index;
 
 	match_vassert(
 		"c:\\halo\\SOURCE\\interface\\ui_widget_game_data_input_functions.c",
@@ -3949,7 +3949,7 @@ static void player_profile_3wide_list_update(
 	{
 		if (displayed_item_indices[item_index] != NONE)
 		{
-			profile_indices[item_index] = ((long *)list_widget->parameters.list.list_items)
+			profile_indices[item_index] = ((int32_t *)list_widget->parameters.list.list_items)
 				[displayed_item_indices[item_index]];
 		}
 		else
@@ -3976,8 +3976,8 @@ static void player_profile_3wide_list_update(
 		struct widget_instance *controls_label;
 		struct widget_instance *controls_text;
 		struct player_profile *profile = NULL;
-		long profile_index;
-		long cache_index;
+		int32_t profile_index;
+		int32_t cache_index;
 
 		match_vassert(
 			"c:\\halo\\SOURCE\\interface\\ui_widget_game_data_input_functions.c",
@@ -4047,12 +4047,12 @@ static void player_profile_3wide_list_update(
 			controls_text && controls_text->type == _ui_widget_type_text_box,
 			"expected a text box widget for the controls text field");
 
-		profile_index = ((long *)list_widget->parameters.list.list_items)
+		profile_index = ((int32_t *)list_widget->parameters.list.list_items)
 			[displayed_item_indices[item_index]];
 		if (profile_index != NONE)
 		{
 			for (cache_index = 0;
-				cache_index < (long)NUMBEROF(cached_player_profile);
+				cache_index < (int32_t)NUMBEROF(cached_player_profile);
 				cache_index++)
 			{
 				if (cached_player_profile[cache_index].profile_index == profile_index)
@@ -4084,8 +4084,8 @@ static void player_profile_3wide_list_update(
 				if (TEST_FLAG(profile->flags, _player_profile_default_profile_bit))
 				{
 					wchar_t const *name;
-					long default_name_index = profile->flags >> 8;
-					long names_tag_index = tag_loaded(
+					int32_t default_name_index = profile->flags >> 8;
+					int32_t names_tag_index = tag_loaded(
 						UNICODE_STRING_LIST_TAG,
 						"ui\\shell\\strings\\default_player_profile_names");
 					if (names_tag_index != NONE)
@@ -4159,7 +4159,7 @@ static void player_profile_1wide_list_update(
 	struct widget_instance *profile_description;
 	struct player_profile *profile;
 	struct ui_widget_definition *definition;
-	long profile_index;
+	int32_t profile_index;
 
 	match_vassert(
 		"c:\\halo\\SOURCE\\interface\\ui_widget_game_data_input_functions.c",
@@ -4209,17 +4209,17 @@ static void player_profile_1wide_list_update(
 				list_widget->parameters.list.number_of_items,
 		"invalid list item index");
 
-	profile_index = ((long *)list_widget->parameters.list.list_items)
+	profile_index = ((int32_t *)list_widget->parameters.list.list_items)
 		[list_widget->parameters.list.selected_list_item_index];
 	player_profile_update_cache_for_nwide_list(&profile_index, 1);
 	profile = NULL;
 
 	if (profile_index != NONE)
 	{
-		long cache_index;
+		int32_t cache_index;
 
 		for (cache_index = 0;
-			cache_index < (long)NUMBEROF(cached_player_profile);
+			cache_index < (int32_t)NUMBEROF(cached_player_profile);
 			cache_index++)
 		{
 			if (cached_player_profile[cache_index].profile_index == profile_index)
@@ -4241,8 +4241,8 @@ static void player_profile_1wide_list_update(
 		{
 			if (TEST_FLAG(profile->flags, _player_profile_default_profile_bit))
 			{
-				long default_name_index = profile->flags >> 8;
-				long names_tag_index = tag_loaded(
+				int32_t default_name_index = profile->flags >> 8;
+				int32_t names_tag_index = tag_loaded(
 					UNICODE_STRING_LIST_TAG,
 					"ui\\shell\\strings\\default_player_profile_names");
 				wchar_t const *profile_name = L"";
@@ -4277,10 +4277,10 @@ static void player_profile_1wide_list_update(
 			{
 				if (TEST_FLAG(profile->flags, _player_profile_default_profile_bit))
 				{
-					long joystick_descriptions_tag_index = tag_loaded(
+					int32_t joystick_descriptions_tag_index = tag_loaded(
 						UNICODE_STRING_LIST_TAG,
 						"ui\\shell\\main_menu\\player_profiles_select\\joystick_set_defaults_descriptions");
-					long button_descriptions_tag_index = tag_loaded(
+					int32_t button_descriptions_tag_index = tag_loaded(
 						UNICODE_STRING_LIST_TAG,
 						"ui\\shell\\main_menu\\player_profiles_select\\button_set_long_descriptions");
 
@@ -4308,10 +4308,10 @@ static void player_profile_1wide_list_update(
 				}
 				else
 				{
-					long joystick_descriptions_tag_index = tag_loaded(
+					int32_t joystick_descriptions_tag_index = tag_loaded(
 						UNICODE_STRING_LIST_TAG,
 						"ui\\shell\\main_menu\\player_profiles_select\\joystick_set_short_descriptions");
-					long button_descriptions_tag_index = tag_loaded(
+					int32_t button_descriptions_tag_index = tag_loaded(
 						UNICODE_STRING_LIST_TAG,
 						"ui\\shell\\main_menu\\player_profiles_select\\button_set_short_descriptions");
 
@@ -4342,7 +4342,7 @@ static void player_profile_1wide_list_update(
 	else if (list_widget->parameters.list.number_of_items > 0)
 	{
 		list_widget->parameters.list.number_of_items = (word)filter_invalid_list_indices(
-			(long *)list_widget->parameters.list.list_items,
+			(int32_t *)list_widget->parameters.list.list_items,
 			list_widget->parameters.list.number_of_items);
 		list_widget->parameters.list.selected_list_item_index = (short)PIN(
 			list_widget->parameters.list.selected_list_item_index,
@@ -4379,8 +4379,8 @@ static void solo_level_select_list_update_displayed_items(
 	short highest_level;
 	short highest_difficulty;
 	struct ui_widget_definition *definition;
-	long item_index;
-	long displayed_item_indices[3];
+	int32_t item_index;
+	int32_t displayed_item_indices[3];
 
 	player_ui_get_active_player_profile(0, &profile);
 	player_profile_get_highest_completed_solo_level(
@@ -4461,7 +4461,7 @@ static void solo_level_select_list_update_displayed_items(
 		(port/linux/game/stubbs_campaign.c) */
 		if (stubbs_mode_active())
 		{
-			long level = displayed_item_indices[item_index];
+			int32_t level = displayed_item_indices[item_index];
 			struct single_player_level_entry *entry = &single_player_level_data[level];
 
 			if (level < 0 || level >= STUBBS_CAMPAIGN_LEVEL_COUNT || !entry->available)
@@ -4493,7 +4493,7 @@ static void solo_level_select_list_update_displayed_items(
 		{
 			extern char const *ui_widget_port_campaign_maps_level(short row);
 			char const *level = ui_widget_port_campaign_maps_level((short)(displayed_item_indices[item_index] - 10));
-			long row = level ? ui_map_list_lookup(level) : NONE;
+			int32_t row = level ? ui_map_list_lookup(level) : NONE;
 
 			map_name->parameters.text_box.string_list_index = ui_map_list_string_index(row, _ui_map_list_string_name);
 			map_bitmap->animation.current_frame_index = ui_map_list_picture_index(row);
@@ -4555,8 +4555,8 @@ static void player_profile_color_picker_update(
 	struct widget_instance *list_widget)
 {
 	struct ui_widget_definition *definition;
-	long displayed_item_indices[3];
-	long item_index;
+	int32_t displayed_item_indices[3];
+	int32_t item_index;
 
 	match_vassert(
 		"c:\\halo\\SOURCE\\interface\\ui_widget_game_data_input_functions.c",
@@ -4624,8 +4624,8 @@ static void mp_level_select_list_update_displayed_items(
 {
 	struct ui_widget_definition *definition = ui_widget_definition_get(
 		list_widget->definition_tag_index);
-	long displayed_item_indices[3];
-	long item_index;
+	int32_t displayed_item_indices[3];
+	int32_t item_index;
 
 	match_vassert(
 		"c:\\halo\\SOURCE\\interface\\ui_widget_game_data_input_functions.c",
@@ -4714,8 +4714,8 @@ static int list_indices_sort_proc(
 	void const *index1,
 	void const *index2)
 {
-	long first = *(long const *)index1;
-	long second = *(long const *)index2;
+	int32_t first = *(int32_t const *)index1;
+	int32_t second = *(int32_t const *)index2;
 
 	if (first == NONE)
 	{
@@ -4727,13 +4727,13 @@ static int list_indices_sort_proc(
 	return 0;
 }
 
-static long filter_invalid_list_indices(
-	long *indices,
-	long number_of_items)
+static int32_t filter_invalid_list_indices(
+	int32_t *indices,
+	int32_t number_of_items)
 {
-	long count;
+	int32_t count;
 
-	qsort(indices, number_of_items, sizeof(long), list_indices_sort_proc);
+	qsort(indices, number_of_items, sizeof(int32_t), list_indices_sort_proc);
 	for (count = 0; count < number_of_items; count++)
 	{
 		if (indices[count] == NONE)

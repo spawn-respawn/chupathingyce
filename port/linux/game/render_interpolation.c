@@ -62,7 +62,7 @@ frame a tick) nothing is behind.
 
 /* port/linux/src/port_config.c */
 int config_boolean(const char *name);
-unsigned long config_changes(void);
+uint32_t config_changes(void);
 
 #include <math.h>
 #include <stdlib.h>
@@ -138,13 +138,13 @@ struct interpolation_rotation
 
 struct interpolated_object
 {
-	long object_index; /* NONE when unused */
-	long tick; /* the tick of the latest snapshot */
+	int32_t object_index; /* NONE when unused */
+	int32_t tick; /* the tick of the latest snapshot */
 	short node_count;
 	short node_capacity;
 	boolean has_previous;
 	byte latest; /* which snapshot is the latest */
-	long blended_frame;
+	int32_t blended_frame;
 	/* where it is drawn from where it is: a correction fading, and those
 	since the last tick, drawn whole until the next begins to fade them */
 	real_vector3d correction;
@@ -165,7 +165,7 @@ struct interpolated_object
 	real_rgb_color blended_change_colors[NUMBER_OF_OBJECT_CHANGE_COLORS];
 	real camouflage[2][2];
 	real blended_camouflage[2];
-	long functions_blended_frame;
+	int32_t functions_blended_frame;
 #endif
 	/* how far each node moved in the root's frame between the snapshots
 	drawn, by the parity of the tick drawn ([tick & 1] node_capacity each),
@@ -173,12 +173,12 @@ struct interpolated_object
 	the next tick and still be moving, not posed anew
 	(render_interpolation_object_node_matrices) */
 	real *node_moves;
-	long node_moves_tick[2];
+	int32_t node_moves_tick[2];
 };
 
 struct interpolated_camera
 {
-	long tick;
+	int32_t tick;
 	boolean valid;
 	boolean has_previous;
 	struct observer_result previous;
@@ -231,18 +231,18 @@ struct interpolated_camera
 	real_euler_angles2d turned_by_player;
 	real_euler_angles2d turning_by_player;
 	real_euler_angles2d facing;
-	long facing_frame;
-	long snapshot_frame;
+	int32_t facing_frame;
+	int32_t snapshot_frame;
 };
 
 struct interpolated_first_person
 {
-	long tick;
+	int32_t tick;
 	short node_count;
 	boolean has_previous;
 	/* the weapon and animation graph the latest pose belongs to */
-	long weapon_index;
-	long graph_index;
+	int32_t weapon_index;
+	int32_t graph_index;
 	real_matrix4x3 previous[MAXIMUM_INTERPOLATED_NODES];
 	real_matrix4x3 latest[MAXIMUM_INTERPOLATED_NODES];
 };
@@ -252,7 +252,7 @@ struct interpolated_first_person
 static struct interpolated_object *interpolated_objects;
 static struct interpolated_camera interpolated_cameras[MAXIMUM_LOCAL_PLAYERS];
 static struct interpolated_first_person interpolated_first_person[MAXIMUM_LOCAL_PLAYERS];
-static long interpolation_tick;
+static int32_t interpolation_tick;
 
 #ifndef HALO_CONSOLE_NO_PARTICLE_STREAMS
 /* An effect's particles are made in the tick, all of the tick's at once, at
@@ -270,12 +270,12 @@ back changes nothing of the game. */
 struct later_particle
 {
 	struct new_particle_data data;
-	long object_index;
+	int32_t object_index;
 	short node_index;
 	/* where it was made in its node's frame */
 	real_point3d node_position;
 	/* made in the frames after this tick, this far into it */
-	long tick;
+	int32_t tick;
 	real fraction;
 };
 
@@ -287,8 +287,8 @@ static short later_particle_count;
 /* other players' flashlights' beams as drawn (render_interpolation_flashlight) */
 struct smoothed_flashlight
 {
-	long light_index; /* NONE when unused */
-	long tick;
+	int32_t light_index; /* NONE when unused */
+	int32_t tick;
 	real fraction;
 	real_vector3d forward;
 	real_vector3d up;
@@ -298,7 +298,7 @@ static struct smoothed_flashlight smoothed_flashlights[SMOOTHED_FLASHLIGHT_COUNT
 static boolean smoothed_flashlights_ready;
 #endif
 
-static long interpolation_frame;
+static int32_t interpolation_frame;
 static boolean interpolation_rendering;
 #ifdef HALO_PORT_RAGDOLLS
 /* between render_interpolation_frame_begin and _end, whether between ticks or
@@ -309,7 +309,7 @@ static real interpolation_fraction = 1.0f;
 #ifdef HALO_CONSOLE_VIEW_INTERPOLATION
 /* the last tick a frame was drawn between ticks in (the console is drawing
 at 60, not one frame a tick) */
-static long view_between_tick = -2;
+static int32_t view_between_tick = -2;
 #endif
 
 /* ---------- blending */
@@ -550,7 +550,7 @@ void render_interpolation_tick(void)
 {
 	struct object_iterator iterator;
 	struct object_datum *object;
-	long previous_tick = interpolation_tick++;
+	int32_t previous_tick = interpolation_tick++;
 
 	if (!halo_interpolation_enabled())
 		return;
@@ -575,7 +575,7 @@ void render_interpolation_tick(void)
 #else
 	if (!interpolated_objects)
 	{
-		long index;
+		int32_t index;
 
 		interpolated_objects = calloc(MAXIMUM_INTERPOLATED_OBJECTS, sizeof(*interpolated_objects));
 		if (!interpolated_objects)
@@ -587,7 +587,7 @@ void render_interpolation_tick(void)
 	object_iterator_new(&iterator, _object_mask_all, 0);
 	while ((object = (struct object_datum *)object_iterator_next(&iterator)) != NULL)
 	{
-		long absolute_index = DATUM_INDEX_TO_ABSOLUTE_INDEX(iterator.index);
+		int32_t absolute_index = DATUM_INDEX_TO_ABSOLUTE_INDEX(iterator.index);
 		struct interpolated_object *record;
 		short node_count = (short)(object->object.node_matrices.size / (short)sizeof(real_matrix4x3));
 		boolean continuing;
@@ -691,7 +691,7 @@ void render_interpolation_tick(void)
 nothing of theirs is drawn from */
 void render_interpolation_reset(void)
 {
-	long index;
+	int32_t index;
 
 	if (interpolated_objects)
 	{
@@ -760,10 +760,10 @@ real render_interpolation_fraction(void)
 	return interpolation_rendering ? interpolation_fraction : 1.0f;
 }
 
-real_matrix4x3 *render_interpolation_object_node_matrices(long object_index)
+real_matrix4x3 *render_interpolation_object_node_matrices(int32_t object_index)
 {
 	struct interpolated_object *record;
-	long absolute_index;
+	int32_t absolute_index;
 
 #ifdef HALO_PORT_RAGDOLLS
 	/* (a dead body's ragdoll, drawn as it lies: while a frame is drawn,
@@ -899,10 +899,10 @@ static real interpolation_value(real previous, real latest)
 /* the object's record with its function values, change colors and
 camouflage blended for this frame; NULL when it is drawn as the tick left
 it (interpolation off, no earlier tick) */
-static struct interpolated_object *interpolation_object_values(long object_index)
+static struct interpolated_object *interpolation_object_values(int32_t object_index)
 {
 	struct interpolated_object *record;
-	long absolute_index;
+	int32_t absolute_index;
 
 	if (!interpolation_rendering || !interpolated_objects || object_index == NONE)
 		return NULL;
@@ -950,7 +950,7 @@ static struct interpolated_object *interpolation_object_values(long object_index
 as its pose. Functions are sampled once a tick, so a glow or light pulsing
 with one stepped at 30 Hz however fast the frames came. (NULL, the values
 of the tick, on a console: HALO_CONSOLE_NO_SMOOTH_FUNCTIONS) */
-real *render_interpolation_object_function_values(long object_index)
+real *render_interpolation_object_function_values(int32_t object_index)
 {
 #ifdef HALO_CONSOLE_NO_SMOOTH_FUNCTIONS
 	(void)object_index;
@@ -963,7 +963,7 @@ real *render_interpolation_object_function_values(long object_index)
 }
 
 /* ... its change colors, the same way (NULL: the tick's) */
-real_rgb_color *render_interpolation_object_change_colors(long object_index)
+real_rgb_color *render_interpolation_object_change_colors(int32_t object_index)
 {
 #ifdef HALO_CONSOLE_NO_SMOOTH_FUNCTIONS
 	(void)object_index;
@@ -977,7 +977,7 @@ real_rgb_color *render_interpolation_object_change_colors(long object_index)
 
 /* ... and a unit's active camouflage and its super amount; FALSE: the
 tick's */
-boolean render_interpolation_unit_camouflage(long unit_index, real *amount, real *super_amount)
+boolean render_interpolation_unit_camouflage(int32_t unit_index, real *amount, real *super_amount)
 {
 #ifdef HALO_CONSOLE_NO_SMOOTH_FUNCTIONS
 	(void)unit_index;
@@ -999,7 +999,7 @@ boolean render_interpolation_unit_camouflage(long unit_index, real *amount, real
 where a nav point sits over it), moved from where the last tick left the
 object to where it is drawn this frame. Left as it is when the object is
 drawn as the tick left it (interpolation off, a snap, no earlier pose). */
-void render_interpolation_object_point(long object_index, real_point3d *point)
+void render_interpolation_object_point(int32_t object_index, real_point3d *point)
 {
 	real_matrix4x3 const *drawn = render_interpolation_object_node_matrices(object_index);
 	real_matrix4x3 const *nodes;
@@ -1030,8 +1030,8 @@ what the netcode sends are as they were. This machine's own players' lights,
 and every light in a game on this machine alone or a saved film, are left
 as they are. */
 void render_interpolation_flashlight(
-	long light_index,
-	long unit_index,
+	int32_t light_index,
+	int32_t unit_index,
 	real_vector3d *forward,
 	real_vector3d *up)
 {
@@ -1122,11 +1122,11 @@ void render_interpolation_flashlight(
 
 /* the object (and what it carries) moved by the netcode from where it was,
 offset from where it is now: drawn from there, gliding */
-void render_interpolation_correct_object(long object_index, real_vector3d const *offset)
+void render_interpolation_correct_object(int32_t object_index, real_vector3d const *offset)
 {
 	struct object_datum *object;
-	long child_index;
-	long absolute_index;
+	int32_t child_index;
+	int32_t absolute_index;
 
 	/* (so written that an offset not a number is none) */
 	if (!interpolated_objects || object_index == NONE ||
@@ -1193,7 +1193,7 @@ void render_interpolation_correct_object(long object_index, real_vector3d const 
 static struct observer_result direct_cameras[MAXIMUM_LOCAL_PLAYERS];
 /* the frame each local player's view was last turned to where they aim
 (render_interpolation_direct_camera), and the view it was turned from */
-static long direct_camera_frames[MAXIMUM_LOCAL_PLAYERS];
+static int32_t direct_camera_frames[MAXIMUM_LOCAL_PLAYERS];
 static struct observer_result direct_camera_from[MAXIMUM_LOCAL_PLAYERS];
 
 static struct observer_result const *render_interpolation_blended_camera(
@@ -1211,9 +1211,9 @@ static struct observer_result const *render_interpolation_direct_camera(
 	struct observer_result const *observer)
 {
 	static int enabled;
-	static unsigned long read_at = (unsigned long)-1;
+	static uint32_t read_at = (uint32_t)-1;
 	struct observer_result *direct;
-	long unit_index;
+	int32_t unit_index;
 
 	if (read_at != config_changes())
 	{
@@ -1281,7 +1281,7 @@ is drawn with, it is against the view drawn (lights_preprocess_scene). Left
 as it is when the view isn't turned so (a vehicle, a cinematic, third
 person, interpolation off) and on a console that only smooths the view. */
 void render_interpolation_view_turn(
-	long unit_index,
+	int32_t unit_index,
 	real_point3d *position,
 	real_vector3d *forward,
 	real_vector3d *up)
@@ -1434,7 +1434,7 @@ before the previous snapshot (taken late in its tick) is drawn between it
 and the one before, not run back past it */
 static boolean render_interpolation_camera_timed(short local_player_index)
 {
-	long relative_object_index;
+	int32_t relative_object_index;
 
 	if (director_get_perspective(local_player_index) != _director_perspective_scripted)
 		return FALSE;
@@ -1568,7 +1568,7 @@ static real turn_part(
 
 static void render_interpolation_seat_view(
 	struct interpolated_camera const *camera,
-	long unit_index,
+	int32_t unit_index,
 	real t,
 	real timed,
 	struct observer_result *blended)
@@ -1647,7 +1647,7 @@ static struct observer_result const *render_interpolation_blended_camera(
 	with one stays with it: only a first-person view on foot, whose unit
 	isn't drawn, eases between ticks) */
 	{
-		long unit_index = player_control_get_unit_index(local_player_index);
+		int32_t unit_index = player_control_get_unit_index(local_player_index);
 
 		if (director_get_perspective(local_player_index) != _director_perspective_first_person ||
 			cinematic_in_progress() ||
@@ -1701,7 +1701,7 @@ static struct observer_result const *render_interpolation_blended_camera(
 	drawn. (An animated camera has no such object.) */
 	if (director_get_perspective(local_player_index) == _director_perspective_scripted)
 	{
-		long relative_object_index = scripted_camera_object_relative_to();
+		int32_t relative_object_index = scripted_camera_object_relative_to();
 		real_matrix4x3 const *drawn;
 
 		if (relative_object_index != NONE &&
@@ -1867,7 +1867,7 @@ static struct observer_result const *render_interpolation_blended_camera(
 		if (perspective != _director_perspective_scripted)
 		{
 			real_point3d focus_at_fraction, focus_at_time;
-			long unit_index = player_control_get_unit_index(local_player_index);
+			int32_t unit_index = player_control_get_unit_index(local_player_index);
 
 			camera->blended.field_of_view = lerp(camera->previous.field_of_view, camera->latest.field_of_view, t);
 			if (perspective == _director_perspective_third_person)
@@ -1934,8 +1934,8 @@ void render_interpolation_first_person(
 	real_matrix4x3 *node_matrices,
 	short node_count,
 	struct render_camera const *camera,
-	long weapon_index,
-	long graph_index)
+	int32_t weapon_index,
+	int32_t graph_index)
 {
 	struct interpolated_first_person *first_person;
 	real_matrix4x3 camera_matrix;
@@ -2025,7 +2025,7 @@ held back to be made then (render_interpolation_particles_due), FALSE to be
 made now (interpolation off, no earlier pose, too many held) */
 boolean render_interpolation_particle_later(
 	struct new_particle_data const *data,
-	long object_index,
+	int32_t object_index,
 	short node_index,
 	real fraction)
 {
@@ -2038,7 +2038,7 @@ boolean render_interpolation_particle_later(
 #else
 	struct interpolated_object *record;
 	struct later_particle *later;
-	long absolute_index;
+	int32_t absolute_index;
 
 	/* (so written that a fraction not a number is made now) */
 	if (!halo_interpolation_enabled() || !interpolated_objects || object_index == NONE ||
@@ -2128,7 +2128,7 @@ void render_interpolation_particles_due(void)
 /* the ticks from a game time to the frame drawn, continuous between ticks
 (a tick behind the simulation, like the objects, and never before then),
 for fades and flashes timed in ticks; whole ticks when not interpolating */
-real render_interpolation_ticks_since(long now, long then)
+real render_interpolation_ticks_since(int32_t now, int32_t then)
 {
 	real ticks = (real)(now - then);
 
@@ -2140,7 +2140,7 @@ real render_interpolation_ticks_since(long now, long then)
 
 /* game time for animated shaders, continuous between ticks: the time of
 the frame drawn (a tick behind the simulation, like the objects) */
-real render_interpolation_game_time_sec(long ticks)
+real render_interpolation_game_time_sec(int32_t ticks)
 {
 	real time;
 

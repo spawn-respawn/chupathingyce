@@ -24,21 +24,21 @@ static int failures;
 		} \
 	} while (0)
 
-#define VALID ((long)(1UL << PLAYER_PROFILE_LIST_VALID_BIT))
-#define READ_ONLY ((long)(1UL << PLAYER_PROFILE_LIST_READ_ONLY_BIT))
+#define VALID ((int32_t)(1UL << PLAYER_PROFILE_LIST_VALID_BIT))
+#define READ_ONLY ((int32_t)(1UL << PLAYER_PROFILE_LIST_READ_ONLY_BIT))
 
 int main(void)
 {
 	/* (as saved_game_files.c lists them: Default and Inverted first, read
 	only, then the player's) */
-	long const built_in_default = VALID | READ_ONLY | 0x1F0000;
-	long const built_in_inverted = VALID | READ_ONLY | 0x1F0001;
-	long const new001 = VALID | 0x1F0002;
-	long const tester = VALID | 0x1F0003;
-	long const fresh[] = { built_in_default, built_in_inverted };
-	long const one[] = { built_in_default, built_in_inverted, new001 };
-	long const two[] = { built_in_default, built_in_inverted, new001, tester };
-	long const padded[] = { new001, -1, -1 };
+	int32_t const built_in_default = VALID | READ_ONLY | 0x1F0000;
+	int32_t const built_in_inverted = VALID | READ_ONLY | 0x1F0001;
+	int32_t const new001 = VALID | 0x1F0002;
+	int32_t const tester = VALID | 0x1F0003;
+	int32_t const fresh[] = { built_in_default, built_in_inverted };
+	int32_t const one[] = { built_in_default, built_in_inverted, new001 };
+	int32_t const two[] = { built_in_default, built_in_inverted, new001, tester };
+	int32_t const padded[] = { new001, -1, -1 };
 
 	CHECK(player_profile_list_built_in(built_in_default));
 	CHECK(player_profile_list_built_in(built_in_inverted));

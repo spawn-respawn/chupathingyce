@@ -6,6 +6,7 @@ header included in hcex build.
 
 #ifndef __RASTERIZER_H
 #define __RASTERIZER_H
+#include <stdint.h>
 #pragma once
 
 /* ---------- headers */
@@ -147,8 +148,8 @@ struct rasterizer_dynamic_screen_geometry_parameters;
 
 #ifndef RASTERIZER_WIDGET_SIGNATURES_OWNED
 typedef void (*rasterizer_widget_render_proc)(
-	long object_index,
-	long widget_index);
+	int32_t object_index,
+	int32_t widget_index);
 #endif
 
 struct rasterizer_frame_begin_parameters
@@ -210,7 +211,7 @@ struct rasterizer_globals_definition
 	short current_lock_operation;
 	struct rasterizer_globals_reserved04 reserved04;
 	unsigned __int64 fps_accumulation_frame_index;
-	volatile unsigned long d3d_flip_count;
+	volatile uint32_t d3d_flip_count;
 	byte reserved24[4];
 	/* Updated asynchronously as one 64-bit counter by the vblank callback. */
 	union
@@ -219,8 +220,8 @@ struct rasterizer_globals_definition
 		volatile unsigned __int64 frame_and_vertical_blank_index;
 		struct
 		{
-			volatile unsigned long frame_index;
-			volatile unsigned long vertical_blank_count;
+			volatile uint32_t frame_index;
+			volatile uint32_t vertical_blank_count;
 		};
 	};
 	union
@@ -228,8 +229,8 @@ struct rasterizer_globals_definition
 		volatile unsigned __int64 previous_frame_and_vertical_blank_index;
 		struct
 		{
-			volatile unsigned long previous_frame_index;
-			volatile unsigned long previous_vertical_blank_index;
+			volatile uint32_t previous_frame_index;
+			volatile uint32_t previous_vertical_blank_index;
 		};
 	};
 	short push_buffer_size;
@@ -302,83 +303,83 @@ struct rasterizer_frame_statistics_globals
 	real average_frames_per_second;
 	real minimum_frames_per_second;
 	real maximum_frames_per_second;
-	long vertices_by_permutation[4]; /* per model vertex-shader permutation */
-	unsigned long lightmap_dynamic_vertex_count;
-	unsigned long lightmap_dynamic_triangle_count;
-	unsigned long lightmap_dynamic_draw_count;
-	unsigned long shadow_count;
-	unsigned long shadow_vertex_count;
-	unsigned long shadow_triangle_count;
-	unsigned long shadow_draw_count;
-	unsigned long environment_dynamic_vertex_count;
-	unsigned long environment_dynamic_triangle_count;
-	unsigned long environment_dynamic_draw_count;
-	unsigned long decal_vertex_count;
-	unsigned long decal_triangle_count;
-	unsigned long decal_draw_count;
-	unsigned long decal_shader_change_count;
-	unsigned long decal_texture_change_count;
-	unsigned long diffuse_texture_dynamic_vertex_count;
-	unsigned long diffuse_texture_dynamic_triangle_count;
-	unsigned long diffuse_texture_dynamic_draw_count;
-	unsigned long specular_light_dynamic_vertex_count;
-	unsigned long specular_light_dynamic_triangle_count;
-	unsigned long specular_light_dynamic_draw_count;
-	unsigned long specular_lightmap_dynamic_vertex_count;
-	unsigned long specular_lightmap_dynamic_triangle_count;
-	unsigned long specular_lightmap_dynamic_draw_count;
-	unsigned long reflection_mask_dynamic_vertex_count;
-	unsigned long reflection_mask_dynamic_triangle_count;
-	unsigned long reflection_mask_dynamic_draw_count;
-	unsigned long reflection_dynamic_vertex_count;
-	unsigned long reflection_dynamic_triangle_count;
-	unsigned long reflection_dynamic_draw_count;
-	unsigned long transparent_geometry_dynamic_vertex_count;
-	unsigned long transparent_geometry_dynamic_triangle_count;
-	long transparent_geometry_largest_dynamic_triangle_count;
-	unsigned long transparent_geometry_dynamic_draw_count;
-	unsigned long environment_fog_dynamic_vertex_count;
-	unsigned long environment_fog_dynamic_triangle_count;
-	unsigned long environment_fog_dynamic_draw_count;
-	unsigned long environment_fog_screen_dynamic_vertex_count;
-	unsigned long environment_fog_screen_dynamic_triangle_count;
-	unsigned long environment_fog_screen_dynamic_draw_count;
-	unsigned long environment_fog_screen_model_count;
-	unsigned long environment_fog_screen_static_vertex_count;
-	unsigned long environment_fog_screen_static_triangle_count;
-	unsigned long environment_fog_screen_static_draw_count;
-	unsigned long model_count;
-	unsigned long model_vertex_count;
-	unsigned long model_triangle_count;
-	unsigned long model_draw_count;
-	long transparent_model_vertex_count;
-	long transparent_model_triangle_count;
-	long transparent_model_maximum_triangle_count;
-	long transparent_model_submit_count;
-	unsigned long model_shadow_count;
-	unsigned long model_shadow_vertex_count;
-	unsigned long model_shadow_triangle_count;
-	unsigned long model_shadow_draw_count;
-	unsigned long dynamic_unlit_draw_count;
-	unsigned long dynamic_unlit_triangle_count;
-	long largest_dynamic_unlit_triangle_count;
-	unsigned long dynamic_unlit_vertex_count;
+	int32_t vertices_by_permutation[4]; /* per model vertex-shader permutation */
+	uint32_t lightmap_dynamic_vertex_count;
+	uint32_t lightmap_dynamic_triangle_count;
+	uint32_t lightmap_dynamic_draw_count;
+	uint32_t shadow_count;
+	uint32_t shadow_vertex_count;
+	uint32_t shadow_triangle_count;
+	uint32_t shadow_draw_count;
+	uint32_t environment_dynamic_vertex_count;
+	uint32_t environment_dynamic_triangle_count;
+	uint32_t environment_dynamic_draw_count;
+	uint32_t decal_vertex_count;
+	uint32_t decal_triangle_count;
+	uint32_t decal_draw_count;
+	uint32_t decal_shader_change_count;
+	uint32_t decal_texture_change_count;
+	uint32_t diffuse_texture_dynamic_vertex_count;
+	uint32_t diffuse_texture_dynamic_triangle_count;
+	uint32_t diffuse_texture_dynamic_draw_count;
+	uint32_t specular_light_dynamic_vertex_count;
+	uint32_t specular_light_dynamic_triangle_count;
+	uint32_t specular_light_dynamic_draw_count;
+	uint32_t specular_lightmap_dynamic_vertex_count;
+	uint32_t specular_lightmap_dynamic_triangle_count;
+	uint32_t specular_lightmap_dynamic_draw_count;
+	uint32_t reflection_mask_dynamic_vertex_count;
+	uint32_t reflection_mask_dynamic_triangle_count;
+	uint32_t reflection_mask_dynamic_draw_count;
+	uint32_t reflection_dynamic_vertex_count;
+	uint32_t reflection_dynamic_triangle_count;
+	uint32_t reflection_dynamic_draw_count;
+	uint32_t transparent_geometry_dynamic_vertex_count;
+	uint32_t transparent_geometry_dynamic_triangle_count;
+	int32_t transparent_geometry_largest_dynamic_triangle_count;
+	uint32_t transparent_geometry_dynamic_draw_count;
+	uint32_t environment_fog_dynamic_vertex_count;
+	uint32_t environment_fog_dynamic_triangle_count;
+	uint32_t environment_fog_dynamic_draw_count;
+	uint32_t environment_fog_screen_dynamic_vertex_count;
+	uint32_t environment_fog_screen_dynamic_triangle_count;
+	uint32_t environment_fog_screen_dynamic_draw_count;
+	uint32_t environment_fog_screen_model_count;
+	uint32_t environment_fog_screen_static_vertex_count;
+	uint32_t environment_fog_screen_static_triangle_count;
+	uint32_t environment_fog_screen_static_draw_count;
+	uint32_t model_count;
+	uint32_t model_vertex_count;
+	uint32_t model_triangle_count;
+	uint32_t model_draw_count;
+	int32_t transparent_model_vertex_count;
+	int32_t transparent_model_triangle_count;
+	int32_t transparent_model_maximum_triangle_count;
+	int32_t transparent_model_submit_count;
+	uint32_t model_shadow_count;
+	uint32_t model_shadow_vertex_count;
+	uint32_t model_shadow_triangle_count;
+	uint32_t model_shadow_draw_count;
+	uint32_t dynamic_unlit_draw_count;
+	uint32_t dynamic_unlit_triangle_count;
+	int32_t largest_dynamic_unlit_triangle_count;
+	uint32_t dynamic_unlit_vertex_count;
 	byte reserved114[0x1C];
-	long dynamic_vertex_count;
-	long dynamic_vertex_buffer_count;
-	long dynamic_triangle_count;
-	long dynamic_triangle_buffer_count;
-	long debug_primitive_count;
+	int32_t dynamic_vertex_count;
+	int32_t dynamic_vertex_buffer_count;
+	int32_t dynamic_triangle_count;
+	int32_t dynamic_triangle_buffer_count;
+	int32_t debug_primitive_count;
 	byte reserved144[4];
-	long dynamic_light_count;
-	long lens_flare_count;
-	long vertex_shader_skinning_constant_bytes;
-	long vertex_shader_lighting_constant_bytes;
-	long vertex_shader_instruction_count;
-	long pixel_shader_pushbuffer_bytes;
-	unsigned long model_skinning_constant_bytes;
-	unsigned long model_lighting_constant_bytes;
-	unsigned long model_vertex_shader_work_accumulated;
+	int32_t dynamic_light_count;
+	int32_t lens_flare_count;
+	int32_t vertex_shader_skinning_constant_bytes;
+	int32_t vertex_shader_lighting_constant_bytes;
+	int32_t vertex_shader_instruction_count;
+	int32_t pixel_shader_pushbuffer_bytes;
+	uint32_t model_skinning_constant_bytes;
+	uint32_t model_lighting_constant_bytes;
+	uint32_t model_vertex_shader_work_accumulated;
 	byte reserved16C[4];
 };
 
@@ -441,26 +442,26 @@ void rasterizer_window_get_fog(
 void rasterizer_window_set_fog(
 	struct render_fog const *fog);
 void rasterizer_set_vblank_callback(
-	void (*callback)(unsigned long));
-long rasterizer_dynamic_triangles_new(
-	long triangle_count);
+	void (*callback)(uint32_t));
+int32_t rasterizer_dynamic_triangles_new(
+	int32_t triangle_count);
 short *rasterizer_dynamic_triangles_lock(
-	long triangle_buffer_index);
+	int32_t triangle_buffer_index);
 void rasterizer_dynamic_triangles_unlock(
-	long triangle_buffer_index);
+	int32_t triangle_buffer_index);
 void rasterizer_dynamic_triangles_delete(
-	long triangle_buffer_index);
-long rasterizer_dynamic_vertices_new(
+	int32_t triangle_buffer_index);
+int32_t rasterizer_dynamic_vertices_new(
 	short type,
-	long vertex_count);
+	int32_t vertex_count);
 short rasterizer_dynamic_vertices_get_type(
-	long dynamic_vertex_buffer_index);
+	int32_t dynamic_vertex_buffer_index);
 void *rasterizer_dynamic_vertices_lock(
-	long dynamic_vertex_buffer_index);
+	int32_t dynamic_vertex_buffer_index);
 void rasterizer_dynamic_vertices_unlock(
-	long dynamic_vertex_buffer_index);
+	int32_t dynamic_vertex_buffer_index);
 void rasterizer_dynamic_vertices_delete(
-	long dynamic_vertex_buffer_index);
+	int32_t dynamic_vertex_buffer_index);
 void rasterizer_debug_immediate_line(
 	real_point3d const *p0,
 	real_point3d const *p1,
@@ -497,13 +498,13 @@ void rasterizer_debug_immediate_linestrip_screenspace(
 	real_rgb_color const *color);
 void *rasterizer_decal_vertices_lock(
 	short cache_index,
-	unsigned long cache_size);
+	uint32_t cache_size);
 void rasterizer_decal_vertices_unlock(
 	void);
-long rasterizer_decal_vertices_new(
-	long size);
+int32_t rasterizer_decal_vertices_new(
+	int32_t size);
 void rasterizer_decal_vertices_delete(
-	long decal_vertex_buffer_index);
+	int32_t decal_vertex_buffer_index);
 
 void rasterizer_decals_initialize(
 	void);
@@ -566,9 +567,9 @@ void rasterizer_environment_lightmap_begin(
 void rasterizer_environment_lightmap_draw(
 	struct shader const *shader,
 	short bitmap_index,
-	long dynamic_triangle_buffer_index,
-	long first_triangle_index,
-	long triangle_count,
+	int32_t dynamic_triangle_buffer_index,
+	int32_t first_triangle_index,
+	int32_t triangle_count,
 	struct vertex_buffer const *vertex_buffer);
 void rasterizer_environment_lightmap_end(
 	void);
@@ -579,18 +580,18 @@ void rasterizer_environment_diffuse_light_end(
 void rasterizer_environment_diffuse_lights_end(
 	void);
 void rasterizer_environment_diffuse_light_begin(
-	long light_index);
+	int32_t light_index);
 void rasterizer_environment_diffuse_light_draw(
 	struct shader const *shader,
 	short bitmap_index,
-	long dynamic_triangle_buffer_index,
-	long first_triangle_index,
-	long triangle_count,
+	int32_t dynamic_triangle_buffer_index,
+	int32_t first_triangle_index,
+	int32_t triangle_count,
 	struct vertex_buffer const *vertex_buffer);
 void rasterizer_environment_shadows_begin(
 	void);
 boolean rasterizer_environment_shadow_begin(
-	long object_index,
+	int32_t object_index,
 	real_matrix4x3 const *shadow_matrix,
 	real_rgb_color const *shadow_color,
 	real object_bounding_radius,
@@ -609,9 +610,9 @@ void rasterizer_environment_shadow_end(
 void rasterizer_environment_shadow_draw(
 	struct shader const *shader,
 	short bitmap_index,
-	long dynamic_triangle_buffer_index,
-	long first_triangle_index,
-	long triangle_count,
+	int32_t dynamic_triangle_buffer_index,
+	int32_t first_triangle_index,
+	int32_t triangle_count,
 	struct vertex_buffer const *vertex_buffer);
 void rasterizer_environment_shadows_end(
 	void);
@@ -620,18 +621,18 @@ void rasterizer_environment_diffuse_textures_end(
 void rasterizer_environment_diffuse_texture_draw(
 	struct shader const *shader,
 	short bitmap_index,
-	long dynamic_triangle_buffer_index,
-	long first_triangle_index,
-	long triangle_count,
+	int32_t dynamic_triangle_buffer_index,
+	int32_t first_triangle_index,
+	int32_t triangle_count,
 	struct vertex_buffer const *vertex_buffer);
 void rasterizer_environment_specular_light_begin(
-	long light_index);
+	int32_t light_index);
 void rasterizer_environment_specular_light_draw(
 	struct shader const *shader,
 	short bitmap_index,
-	long dynamic_triangle_buffer_index,
-	long first_triangle_index,
-	long triangle_count,
+	int32_t dynamic_triangle_buffer_index,
+	int32_t first_triangle_index,
+	int32_t triangle_count,
 	struct vertex_buffer const *vertex_buffer);
 void rasterizer_environment_specular_light_end(
 	void);
@@ -646,9 +647,9 @@ void rasterizer_environment_specular_lightmap_begin(
 void rasterizer_environment_specular_lightmap_draw(
 	struct shader const *shader,
 	short bitmap_index,
-	long dynamic_triangle_buffer_index,
-	long first_triangle_index,
-	long triangle_count,
+	int32_t dynamic_triangle_buffer_index,
+	int32_t first_triangle_index,
+	int32_t triangle_count,
 	struct vertex_buffer const *vertex_buffer);
 void rasterizer_environment_reflection_lightmap_mask_end(
 	void);
@@ -657,9 +658,9 @@ void rasterizer_environment_reflection_lightmap_mask_begin(
 void rasterizer_environment_reflection_lightmap_mask_draw(
 	struct shader const *shader,
 	short bitmap_index,
-	long dynamic_triangle_buffer_index,
-	long first_triangle_index,
-	long triangle_count,
+	int32_t dynamic_triangle_buffer_index,
+	int32_t first_triangle_index,
+	int32_t triangle_count,
 	struct vertex_buffer const *vertex_buffer);
 void rasterizer_environment_reflection_lightmap_masks_end(
 	void);
@@ -668,9 +669,9 @@ void rasterizer_environment_reflection_mirrors_begin(
 void rasterizer_environment_reflection_mirror_draw(
 	struct shader const *shader,
 	short bitmap_index,
-	long dynamic_triangle_buffer_index,
-	long first_triangle_index,
-	long triangle_count,
+	int32_t dynamic_triangle_buffer_index,
+	int32_t first_triangle_index,
+	int32_t triangle_count,
 	struct vertex_buffer const *vertex_buffer);
 void rasterizer_environment_reflection_mirrors_end(
 	void);
@@ -679,9 +680,9 @@ void rasterizer_environment_reflections_begin(
 void rasterizer_environment_reflection_draw(
 	struct shader const *shader,
 	short bitmap_index,
-	long dynamic_triangle_buffer_index,
-	long first_triangle_index,
-	long triangle_count,
+	int32_t dynamic_triangle_buffer_index,
+	int32_t first_triangle_index,
+	int32_t triangle_count,
 	struct vertex_buffer const *vertex_buffer);
 void rasterizer_environment_reflections_end(
 	void);
@@ -691,22 +692,22 @@ void rasterizer_environment_transparent_geometry_submit(
 	struct shader const *shader,
 	short shader_permutation_index,
 	struct bitmap_data const *lightmap,
-	long dynamic_triangle_buffer_index,
-	long first_triangle_index,
-	long triangle_count,
+	int32_t dynamic_triangle_buffer_index,
+	int32_t first_triangle_index,
+	int32_t triangle_count,
 	struct vertex_buffer const *vertex_buffers,
 	real_point3d const *centroid,
 	real_plane3d const *plane,
 	real_vector3d const *offset,
 	void const *lighting,
-	unsigned long geometry_flags);
+	uint32_t geometry_flags);
 void rasterizer_environment_transparent_geometry_end(
 	void);
 void rasterizer_dynamic_screen_geometry_draw(
-	long primitive_type,
-	long vertex_type,
-	long dynamic_vertex_buffer_index,
-	long vertex_count);
+	int32_t primitive_type,
+	int32_t vertex_type,
+	int32_t dynamic_vertex_buffer_index,
+	int32_t vertex_count);
 void rasterizer_dynamic_screen_geometry_add_multitexture_params_to_base(
 	struct rasterizer_dynamic_screen_geometry_parameters *base,
 	struct rasterizer_dynamic_screen_geometry_parameters const *multitex_params);
@@ -714,11 +715,11 @@ void rasterizer_dynamic_unlit_geometry_draw(
 	struct shader const *shader,
 	struct bitmap_data const *bitmap,
 	struct render_animation const *animation,
-	long dynamic_triangle_buffer_index,
-	long dynamic_vertex_buffer_index,
-	long vertex_count,
+	int32_t dynamic_triangle_buffer_index,
+	int32_t dynamic_vertex_buffer_index,
+	int32_t vertex_count,
 	real_point3d const *centroid,
-	unsigned long geometry_flags);
+	uint32_t geometry_flags);
 void rasterizer_dynamic_lit_geometry_draw(
 	void const *vertices,
 	void const *parameters);
@@ -727,12 +728,12 @@ render_particles cuts a run of particles at the queue's depths) */
 real rasterizer_dynamic_unlit_geometry_z_sort(
 	struct shader const *shader,
 	real_point3d const *centroid);
-long rasterizer_transparent_geometry_sort_depths(
+int32_t rasterizer_transparent_geometry_sort_depths(
 	real *depths,
-	long maximum_depth_count);
-long rasterizer_transparent_geometry_free_group_count(
+	int32_t maximum_depth_count);
+int32_t rasterizer_transparent_geometry_free_group_count(
 	void);
-long rasterizer_dynamic_vertex_buffer_free_count(
+int32_t rasterizer_dynamic_vertex_buffer_free_count(
 	void);
 void rasterizer_transparent_geometry_group_set_secondary_map_radius(
 	struct transparent_geometry_group const *group,
@@ -758,16 +759,16 @@ void rasterizer_environment_fog_screen_wind_get_vector(
 void rasterizer_environment_fog_draw(
 	struct shader const *shader,
 	short bitmap_index,
-	long dynamic_triangle_buffer_index,
-	long first_triangle_index,
-	long triangle_count,
+	int32_t dynamic_triangle_buffer_index,
+	int32_t first_triangle_index,
+	int32_t triangle_count,
 	struct vertex_buffer const *vertex_buffer);
 void rasterizer_environment_fog_screen_draw(
 	struct shader const *shader,
 	short bitmap_index,
-	long dynamic_triangle_buffer_index,
-	long first_triangle_index,
-	long triangle_count,
+	int32_t dynamic_triangle_buffer_index,
+	int32_t first_triangle_index,
+	int32_t triangle_count,
 	struct vertex_buffer const *vertex_buffer);
 #ifndef RASTERIZER_WIDGET_SIGNATURES_OWNED
 #endif
@@ -790,8 +791,8 @@ void rasterizer_draw_string(
 
 boolean rasterizer_memory_pool_initialize(void);
 void rasterizer_memory_pool_begin(void);
-void *rasterizer_memory_alloc(const void *src, unsigned long size);
-const void *rasterizer_memory_alloc_const(const void *src, unsigned long size);
+void *rasterizer_memory_alloc(const void *src, uint32_t size);
+const void *rasterizer_memory_alloc_const(const void *src, uint32_t size);
 void rasterizer_memory_pool_end(void);
 void rasterizer_memory_pool_dispose(void);
 
@@ -817,13 +818,13 @@ void rasterizer_frame_statistics_get_fps(
 	struct rasterizer_frame_statistics_globals *frame_statistics);
 void rasterizer_fps_accumulate(
 	void);
-long rasterizer_frame_statistics_count_static_vertices(
+int32_t rasterizer_frame_statistics_count_static_vertices(
 	struct triangle_buffer const *triangle_buffer,
 	struct vertex_buffer const *vertex_buffer);
-long rasterizer_frame_statistics_count_dynamic_vertices(
-	long dynamic_triangle_buffer_index,
-	long first_triangle_index,
-	long triangle_count);
+int32_t rasterizer_frame_statistics_count_dynamic_vertices(
+	int32_t dynamic_triangle_buffer_index,
+	int32_t first_triangle_index,
+	int32_t triangle_count);
 void rasterizer_frame_statistics_draw(
 	void);
 void rasterizer_frame_statistics_end(

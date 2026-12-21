@@ -42,7 +42,7 @@ struct explosion_system_physics_state
 union particle_system_physics_state
 {
 	struct explosion_system_physics_state explosion;
-	long unused;
+	int32_t unused;
 };
 
 struct particle_type
@@ -56,16 +56,16 @@ struct particle_type
 	boolean states_moving_forward;
 	byte reserved39;
 	short particle_count;
-	long first_particle_index;
+	int32_t first_particle_index;
 };
 
 struct particle_system_datum
 {
 	struct datum_header header;
 	short pad;
-	unsigned long flags;
-	long definition_index;
-	long object_index;
+	uint32_t flags;
+	int32_t definition_index;
+	int32_t object_index;
 	short attachment_index;
 	short function_index;
 	real scale;
@@ -83,7 +83,7 @@ struct ps_particle_datum
 	struct datum_header header;
 	boolean states_moving_forward;
 	boolean valid;
-	long next_particle_index;
+	int32_t next_particle_index;
 	short state_index;
 	short transition_state_index;
 	real time_left_in_state;
@@ -185,19 +185,19 @@ void particle_systems_update(
 	real delta_time);
 void particle_systems_render(
 	void);
-long particle_system_new_attached(
-	long definition_index,
-	long object_index,
+int32_t particle_system_new_attached(
+	int32_t definition_index,
+	int32_t object_index,
 	short attachment_index);
-long particle_system_new_unattached(
-	long definition_index,
+int32_t particle_system_new_unattached(
+	int32_t definition_index,
 	real_point3d const *position,
 	real_vector3d const *velocity,
 	real_argb_color const *color,
 	real scale);
 
 void particle_system_orphan(
-	long system_index);
+	int32_t system_index);
 
 /* ---------- globals */
 

@@ -28,7 +28,7 @@ symbols in this file:
 
 /* ---------- prototypes */
 
-static void predicted_resources_sound_precache(long sound_definition_index);
+static void predicted_resources_sound_precache(int32_t sound_definition_index);
 static boolean predicted_resource_valid(struct predicted_resource const *predicted_resource);
 
 /* ---------- globals */
@@ -40,7 +40,7 @@ void predicted_resources_precache(
 {
 	/* port: long, as the count is (a short wrapped on a longer block and
 	never ended) */
-	long predicted_resource_index;
+	int32_t predicted_resource_index;
 
 	for (predicted_resource_index = 0;
 		predicted_resource_index < predicted_resources->count;
@@ -119,12 +119,12 @@ static boolean predicted_resource_valid(
 }
 
 static void predicted_resources_sound_precache(
-	long sound_definition_index)
+	int32_t sound_definition_index)
 {
 	struct sound_definition *sound_definition;
 	struct tag_block *pitch_ranges;
 	/* port: long, as the count is (see above) */
-	long pitch_range_index;
+	int32_t pitch_range_index;
 
 	sound_definition = sound_definition_get(sound_definition_index);
 	pitch_range_index = 0;

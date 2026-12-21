@@ -38,7 +38,7 @@ static char rcsid[] = "$Header: /usr/people/sam/tiff/libtiff/RCS/tif_compat.c,v 
 #define	fstat	_fstat
 #endif
 
-long
+int32_t
 TIFFGetFileSize(fd)
 	int fd;
 {
@@ -55,9 +55,9 @@ int
 TIFFMapFileContents(fd, pbase, psize)
 	int fd;
 	char **pbase;
-	long *psize;
+	int32_t *psize;
 {
-	long size = TIFFGetFileSize(fd);
+	int32_t size = TIFFGetFileSize(fd);
 	if (size != -1) {
 		*pbase = (char *) mmap(0, size, PROT_READ, MAP_SHARED, fd, 0);
 		if (*pbase != (char *)-1) {
@@ -71,7 +71,7 @@ TIFFMapFileContents(fd, pbase, psize)
 void
 TIFFUnmapFileContents(base, size)
 	char *base;
-	long size;
+	int32_t size;
 {
 	(void) munmap(base, size);
 }
@@ -110,14 +110,14 @@ int
 TIFFMapFileContents(fd, pbase, psize)
 	int fd;
 	char **pbase;
-	long *psize;
+	int32_t *psize;
 {
 	char name[256];
 	struct FAB fab;
 	unsigned short channel;
 	void *inadr[2], *retadr[2];
-	unsigned long status;
-	long size;
+	uint32_t status;
+	int32_t size;
 	
 	if (no_mapped >= MAX_MAPPED)
 		return(0);
@@ -171,7 +171,7 @@ TIFFMapFileContents(fd, pbase, psize)
 void
 TIFFUnmapFileContents(base, size)
 	char *base;
-	long size;
+	int32_t size;
 {
 	void *inadr[2];
 	int i, j;
@@ -195,10 +195,10 @@ TIFFUnmapFileContents(base, size)
 #endif /* defined(VMS) && defined(MMAP_SUPPORT) */
 
 #if defined(THINK_C) || defined(applec)
-long
+int32_t
 TIFFGetFileSize(int fd)
 {
-	long pos, eof;
+	int32_t pos, eof;
 	
 	pos = lseek(fd, 0, SEEK_CUR);
 	eof = lseek(fd, 0, SEEK_END);
@@ -212,10 +212,10 @@ TIFFGetFileSize(int fd)
 #include <Files.h>
 #undef lseek
 
-long
-mpw_lseek(int fd, long offset, int whence)
+int32_t
+mpw_lseek(int fd, int32_t offset, int whence)
 {
-	long filepos, filesize, newpos;
+	int32_t filepos, filesize, newpos;
 	short macfd;
 	
 	if ((filepos = lseek(fd, 0, SEEK_CUR)) < 0 ||

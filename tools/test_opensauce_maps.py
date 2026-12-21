@@ -10,8 +10,7 @@ never on a 32-bit build). A map that asks for a mod data set is read with
 the stock resource maps only when its set's name can be one
 (opensauce_mod_sets.c), and which map's set the resource checks hold to them
 is the map being checked's, else the one opened's. opensauce_maps.c and
-opensauce_mod_sets.c are compiled alone through the 64-bit builds' rewrite of
-long, with stand-ins for the OpenSauce module and SPV3 mode."""
+opensauce_mod_sets.c are compiled alone directly, with stand-ins for the OpenSauce module and SPV3 mode."""
 import shutil
 import subprocess
 import sys
@@ -19,7 +18,7 @@ from pathlib import Path
 
 import pytest
 
-from test_ce_resource_maps import STUB_CSERIES, STUB_WINDOWS, rewrite
+from test_ce_resource_maps import STUB_CSERIES, STUB_WINDOWS, copy_source
 
 ROOT = Path(__file__).resolve().parent.parent
 STOCK = 0x01700000
@@ -46,8 +45,8 @@ HARNESS = r"""#include <stdarg.h>
 #include "spv3_mode.h"
 
 /* the files there: OS_FILES, separated by ';' (d:\\maps_os\\a.yelo;...) */
-HANDLE CreateFileA(char const *path, unsigned long access, unsigned long share, void *security, unsigned long how,
-	unsigned long flags, void *template_file)
+HANDLE CreateFileA(char const *path, uint32_t access, uint32_t share, void *security, uint32_t how,
+	uint32_t flags, void *template_file)
 {
 	char const *files = getenv("OS_FILES");
 	size_t length = strlen(path);
@@ -156,9 +155,9 @@ int main(int argc, char **argv)
 			comma cuts the header there) */
 			static unsigned char yelo[OPENSAUCE_MOD_SET_HEADER_SIZE];
 			char name[OPENSAUCE_MOD_SET_NAME_SIZE];
-			unsigned long size = sizeof(yelo);
+			uint32_t size = sizeof(yelo);
 			char const *hex = value;
-			long at = 0;
+			int32_t at = 0;
 
 			memset(yelo, 0, sizeof(yelo));
 			memcpy(yelo, "oley", 4);
@@ -191,7 +190,7 @@ int main(int argc, char **argv)
 		else if (!strncmp(step, "accept", 6))
 			printf("accept %d\n", opensauce_maps_accepts_header("test", flags) ? 1 : 0);
 		else if (!strcmp(step, "size"))
-			printf("size 0x%08lX\n", opensauce_maps_tag_cache_size(0x01700000UL));
+			printf("size 0x%08X\n", opensauce_maps_tag_cache_size(0x01700000UL));
 		else if (!strncmp(step, "folder", 6) || !strncmp(step, "pack", 4) || !strncmp(step, "resource", 8))
 		{
 			char path[256];
@@ -242,7 +241,7 @@ int main(int argc, char **argv)
 				memcpy(header + OPENSAUCE_HEADER_OFFSET, "oley", 4);
 				header[OPENSAUCE_HEADER_OFFSET + 6] = (unsigned char)flags;
 			}
-			printf("header size 0x%08lX\n", opensauce_maps_header_tag_cache_size(header, 0x01700000UL));
+			printf("header size 0x%08X\n", opensauce_maps_header_tag_cache_size(header, 0x01700000UL));
 		}
 	}
 	return 0;
@@ -263,11 +262,11 @@ def build(tmp_path_factory, name, defines):
     (stubs / "halo_map_packs.h").write_text(STUB_PACKS)
     (stubs / "harness.c").write_text(HARNESS)
     for stub in ("cseries.h", "cseries/cseries_windows.h", "errors.h", "halo_map_packs.h", "harness.c"):
-        rewrite(stubs / stub, work / stub)
+        copy_source(stubs / stub, work / stub)
     for header in ("opensauce.h", "opensauce_maps.h", "opensauce_mod_sets.h", "opensauce_survey.h", "spv3_mode.h"):
-        rewrite(ROOT / "port/linux/include" / header, work / header)
-    rewrite(ROOT / "games/halo/compatibility/opensauce_maps.c", work / "opensauce_maps.c")
-    rewrite(ROOT / "games/halo/compatibility/opensauce_mod_sets.c", work / "opensauce_mod_sets.c")
+        copy_source(ROOT / "port/linux/include" / header, work / header)
+    copy_source(ROOT / "games/halo/compatibility/opensauce_maps.c", work / "opensauce_maps.c")
+    copy_source(ROOT / "games/halo/compatibility/opensauce_mod_sets.c", work / "opensauce_mod_sets.c")
     binary = work / "maps"
     command = [cc, "-std=gnu99", "-Wall", "-Werror", "-Wno-unused-function", "-Wno-format", "-DHALO_CUSTOM_EDITION",
                *defines, "-g", "-I", str(work), str(work / "harness.c"), str(work / "opensauce_maps.c"),

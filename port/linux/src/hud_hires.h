@@ -14,6 +14,7 @@ and places the bitmap by its tag, so nothing else changes.
 
 #ifndef HUD_HIRES_H
 #define HUD_HIRES_H
+#include <stdint.h>
 
 /* (HALO_MCC: whether the MCC maps' sheets below are embedded) */
 #include "../include/halo_port_features.h"
@@ -60,21 +61,21 @@ or -1: none, its setting (display.high_res_hud, or display.high_res_text for
 a title) off, or pixels other than those the
 texture was drawn for (another language's maps, which have their own text,
 or modified ones) */
-long hud_hires_override_find(unsigned long address, unsigned long width, unsigned long height,
-	unsigned long level0_size);
+int32_t hud_hires_override_find(uint32_t address, uint32_t width, uint32_t height,
+	uint32_t level0_size);
 /* whether the asset is an MCC map's stock sheet's, and whether it can
 stand for an MCC bitmap of this size (a whole multiple of it, the same
 both ways, as large or larger) */
-long hud_hires_asset_mcc(long asset);
+int32_t hud_hires_asset_mcc(int32_t asset);
 /* the game's (port/linux/game/hud_hires_tags.c): the texture standing for
 an MCC map's bitmap, or -1 (mcc_texture_bridge.c asks as it registers
 one); and an MCC sheet's texture's kept cells filled in from the map's own
 texels (rgba: the decoded PNG, width by height) */
-long hud_hires_mcc_asset(void const *bitmap);
-void hud_hires_mcc_keep(long asset, unsigned char *rgba, unsigned long width, unsigned long height);
+int32_t hud_hires_mcc_asset(void const *bitmap);
+void hud_hires_mcc_keep(int32_t asset, unsigned char *rgba, uint32_t width, uint32_t height);
 /* how many times those settings have changed while the game runs: a
 texture whose stand-in was found before the last change is found again */
-unsigned long hud_hires_settings(void);
+uint32_t hud_hires_settings(void);
 /* whether display.title_font draws the titles in Cyborg Interface Gothic
 ("cyborg"), not the classic Chupathingy Titles (any other value): the
 menus' title pictures here and in menu_files.c, the overlay's titles in
@@ -82,31 +83,31 @@ ui_overlay.c */
 int hud_hires_title_font_cyborg(void);
 /* its GL texture (decoded and uploaded, mipmapped, on first use; 0 if it
 could not be), and the number of its mip levels */
-unsigned int hud_hires_override_texture(long asset, unsigned long *levels);
+unsigned int hud_hires_override_texture(int32_t asset, uint32_t *levels);
 /* a GL texture drawn from an 8-bit RGBA PNG (as the tools write them), with
 all its mip levels, and their number; 0 if it could not be */
-unsigned int hud_hires_png_texture(const void *png, unsigned long size, unsigned long *levels);
+unsigned int hud_hires_png_texture(const void *png, uint32_t size, uint32_t *levels);
 /* the HUD's textures for a map's bitmaps (port/linux/game/hud_hires_tags.c),
 decoded from their PNGs as it loads, on a thread of their own, so that they
 are only uploaded when first drawn; and, as it is unloaded, that stopped and
 what was decoded and not drawn let go */
-void hud_hires_map_loaded(const long *assets, long count);
+void hud_hires_map_loaded(const int32_t *assets, int32_t count);
 void hud_hires_map_unloaded(void);
 /* whether its green is its coverage (d3d8_gl.c, nv2a_psh.c: coverage_alpha) */
-int hud_hires_override_coverage(long asset);
+int hud_hires_override_coverage(int32_t asset);
 /* whether its red holds exact segment thresholds, read unfiltered (d3d8_gl.c,
 nv2a_psh.c: point_threshold) */
-int hud_hires_override_point_threshold(long asset);
+int hud_hires_override_point_threshold(int32_t asset);
 
 #ifdef HALO_CONSOLE_HOST_ART
 /* for a console's own renderer (the Switch's deko3d renderer): an 8-bit
 RGBA PNG's pixels (malloc'd, red first, rows top down) and size; NULL if it
 could not be decoded */
-unsigned char *hud_hires_png_pixels(const void *png, unsigned long size, unsigned long *width, unsigned long *height);
+unsigned char *hud_hires_png_pixels(const void *png, uint32_t size, uint32_t *width, uint32_t *height);
 /* the console's renderer's (the Switch's:
 port/switch/guest/xbox_textures_dk.c): a map's sheets, for the host to
 decode now; and those decoded and not drawn let go */
-void dk_hud_prepare(const long *assets, long count);
+void dk_hud_prepare(const int32_t *assets, int32_t count);
 void dk_hud_forget(void);
 #endif
 

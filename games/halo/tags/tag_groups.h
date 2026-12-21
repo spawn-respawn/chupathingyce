@@ -6,6 +6,7 @@ header included in hcex build.
 
 #ifndef __TAG_GROUPS_H
 #define __TAG_GROUPS_H
+#include <stdint.h>
 #pragma once
 
 /* ---------- headers */
@@ -48,24 +49,24 @@ enum tag_field_type
 below) */
 struct cache_file_tag_instance
 {
-	long group_tag;
-	long parent_group_tags[2];
-	long tag_index;
+	int32_t group_tag;
+	int32_t parent_group_tags[2];
+	int32_t tag_index;
 	/* read from the cache file: Xbox addresses */
 	XPTR(char) name;
 	XPTR(void) base_address;
-	unsigned long unused[2];
+	uint32_t unused[2];
 };
 
 typedef void (*byte_swap_block_proc)(void *);
 typedef boolean (*postprocess_block_proc)(void *, boolean);
-typedef byte *(*format_block_proc)(long, struct tag_block *, long, byte *);
-typedef void (*delete_block_proc)(struct tag_block *, long);
-typedef void (*byte_swap_data_proc)(void *, void *, long);
+typedef byte *(*format_block_proc)(int32_t, struct tag_block *, int32_t, byte *);
+typedef void (*delete_block_proc)(struct tag_block *, int32_t);
+typedef void (*byte_swap_data_proc)(void *, void *, int32_t);
 
 struct tag_enum_definition
 {
-	long count;
+	int32_t count;
 	char **names;
 	void *unused;
 };
@@ -81,17 +82,17 @@ struct tag_field
 struct tag_data_definition
 {
 	char *name;
-	unsigned long flags;
-	long maximum_size;
+	uint32_t flags;
+	int32_t maximum_size;
 	byte_swap_data_proc byte_swap_data;
 };
 
 struct tag_block_definition
 {
 	char *name;
-	unsigned long flags;
-	long maximum_element_count;
-	long element_size;
+	uint32_t flags;
+	int32_t maximum_element_count;
+	int32_t element_size;
 	void *default_element;
 	struct tag_field *fields;
 	byte_swap_block_proc byte_swap_block;
@@ -103,7 +104,7 @@ struct tag_block_definition
 
 struct tag_block
 {
-	long count;
+	int32_t count;
 	XPTR(void) address;
 	XPTR(struct tag_block_definition) definition;
 };
@@ -115,10 +116,10 @@ typedef char tag_block_size_assert[
 
 struct tag_reference
 {
-	unsigned long group_tag;
+	uint32_t group_tag;
 	XPTR(char) name;
-	long name_length;
-	long index;
+	int32_t name_length;
+	int32_t index;
 };
 #ifdef HALO_64BIT
 
@@ -128,9 +129,9 @@ typedef char tag_reference_size_assert[
 
 struct tag_reference_definition
 {
-	unsigned long flags;
-	unsigned long group_tag;
-	unsigned long *group_tags;
+	uint32_t flags;
+	uint32_t group_tag;
+	uint32_t *group_tags;
 };
 
 #ifndef HALO_64BIT
@@ -140,9 +141,9 @@ typedef char tag_reference_definition_size_assert[
 #endif
 struct tag_data
 {
-	long size;
-	unsigned long pad;
-	long file_offset;
+	int32_t size;
+	uint32_t pad;
+	int32_t file_offset;
 	XPTR(void) address;
 	XPTR(struct tag_data_definition) definition;
 };
@@ -158,11 +159,11 @@ typedef char tag_data_size_assert[
 
 /* ---------- prototypes/TAG_GROUPS.C */
 
-long verify_tag_reference(struct tag_reference const *reference);
+int32_t verify_tag_reference(struct tag_reference const *reference);
 /* port: zeros in place of an element, data or tag that is not there */
 void *tag_empty_data(void);
-void *tag_data_get_pointer(struct tag_data const *data, long offset, long size);
-void *tag_block_get_element_with_size(struct tag_block const *block, long index, long element_size);
+void *tag_data_get_pointer(struct tag_data const *data, int32_t offset, int32_t size);
+void *tag_block_get_element_with_size(struct tag_block const *block, int32_t index, int32_t element_size);
 
 #ifdef HALO_CUSTOM_EDITION
 /* port: where a Custom Edition map's tags are (ce_map_checks.h's
@@ -185,19 +186,19 @@ extern boolean cache_file_is_ce;
 
 static __inline__ void *tag_block_get_element_fast(
 	struct tag_block const *block,
-	long index,
-	long element_size)
+	int32_t index,
+	int32_t element_size)
 {
 	if (index >= 0 && index < block->count && block->address)
 	{
 #ifdef HALO_CUSTOM_EDITION
 		if (cache_file_is_ce)
 		{
-			unsigned long address = (unsigned long)block->address + index * element_size;
+			uint32_t address = (uint32_t)block->address + index * element_size;
 
 			if (!element_size || (address >= TAG_GROUPS_CE_TAG_CACHE_BASE && element_size > 0 &&
 				address - TAG_GROUPS_CE_TAG_CACHE_BASE <= TAG_GROUPS_CE_TAG_CACHE_SIZE &&
-				(unsigned long)element_size <= TAG_GROUPS_CE_TAG_CACHE_SIZE - (address - TAG_GROUPS_CE_TAG_CACHE_BASE)))
+				(uint32_t)element_size <= TAG_GROUPS_CE_TAG_CACHE_SIZE - (address - TAG_GROUPS_CE_TAG_CACHE_BASE)))
 			{
 				return xbox_pointer(address);
 			}
@@ -217,9 +218,9 @@ static __inline__ void *tag_block_get_element_fast(
 
 /* ---------- prototypes/CACHE_FILES.C */
 
-long tag_loaded(long group_tag, const char *name);
+int32_t tag_loaded(int32_t group_tag, const char *name);
 
-void *tag_get(long group_tag, long tag_index);
+void *tag_get(int32_t group_tag, int32_t tag_index);
 
 #ifdef HALO_CONSOLE_INLINE_ACCESSORS
 /* port: a console's busiest units' tag_get (halo_port_features.h): the
@@ -230,14 +231,14 @@ else is the function's, which asserts on it or gives the empty tag, as
 always */
 extern struct cache_file_tag_instance *global_tag_instances;
 /* (the loaded tags' count, 0 while none are: cache_files.c) */
-extern long const *cache_file_loaded_tag_count;
+extern int32_t const *cache_file_loaded_tag_count;
 #ifdef HALO_CUSTOM_EDITION
 extern boolean cache_file_is_ce;
 #endif
 
 static __inline__ void *tag_get_fast(
-	long group_tag,
-	long tag_index)
+	int32_t group_tag,
+	int32_t tag_index)
 {
 	short absolute_index = (short)tag_index;
 

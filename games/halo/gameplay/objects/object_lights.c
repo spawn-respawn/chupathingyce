@@ -207,7 +207,7 @@ symbols in this file:
 void platform_log(const char *format, ...);
 
 /* port: the light definition the Light effects' glows borrow (below) */
-static long light_port_glow_definition;
+static int32_t light_port_glow_definition;
 
 /* ---------- constants */
 
@@ -292,15 +292,15 @@ enum
 struct environment_vertex_compressed
 {
 	real_point3d position;
-	unsigned long normal;
-	unsigned long binormal;
-	unsigned long tangent;
+	uint32_t normal;
+	uint32_t binormal;
+	uint32_t tangent;
 	real_point2d texcoord;
 };
 
 struct environment_lightmap_vertex_compressed
 {
-	unsigned long incident_radiosity;
+	uint32_t incident_radiosity;
 	short lightmap_u;
 	short lightmap_v;
 };
@@ -320,7 +320,7 @@ struct lights_game_globals
 
 struct point_light_definition
 {
-	long flags;
+	int32_t flags;
 	real radius;
 	real radius_modifier_lower_bound;
 	real radius_modifier_upper_bound;
@@ -332,7 +332,7 @@ struct point_light_definition
 	real specular_radius_multiplier;
 	real runtime_sine_cutoff_angle;
 	byte reserved2C[0x8];
-	unsigned long color_interpolation_flags;
+	uint32_t color_interpolation_flags;
 	real_argb_color color_lower_bound;
 	real_argb_color color_upper_bound;
 	byte reserved58[0x54];
@@ -348,18 +348,18 @@ struct light_datum
 {
 	struct datum_header header;
 	word flags;
-	long definition_index;
-	long rasterizer_light_index;
-	long marker;
-	long cluster_reference;
+	int32_t definition_index;
+	int32_t rasterizer_light_index;
+	int32_t marker;
+	int32_t cluster_reference;
 	real_rgb_color color;
 	byte reserved20[0xC];
-	long object_index;
+	int32_t object_index;
 	real_point3d position;
 	real_vector3d forward;
 	real_vector3d up;
 	real radius;
-	long parent_light_index;
+	int32_t parent_light_index;
 	short attachment_marker_index;
 	short function_index;
 	union
@@ -378,25 +378,25 @@ struct rasterizer_lens_flare_submit_parameters
 {
 	struct lens_flare_definition *definition;
 	real_point3d position;
-	unsigned long compressed_direction;
-	unsigned long compressed_up;
-	unsigned long compressed_light_color;
+	uint32_t compressed_direction;
+	uint32_t compressed_up;
+	uint32_t compressed_light_color;
 	short light_identifier;
 	short light_index;
 	short lens_flare_index;
 	byte compressed_window_index;
 	byte compressed_light_scale;
-	long internal_occlusion_pixels;
+	int32_t internal_occlusion_pixels;
 };
 
 struct lights_globals
 {
 	boolean marker_initialized;
 	byte pad1[3];
-	long marker;
+	int32_t marker;
 	short scene_point_light_count;
 	short padA;
-	long scene_point_lights[MAXIMUM_RENDERED_LIGHTS];
+	int32_t scene_point_lights[MAXIMUM_RENDERED_LIGHTS];
 	struct rasterizer_lens_flare_submit_parameters queued_lens_flares[8];
 	short queued_lens_flare_count;
 	short pad34E;
@@ -438,20 +438,20 @@ static void light_marker_begin(
 static void light_marker_end(
 	void);
 static boolean light_unmarked(
-	long light_index);
+	int32_t light_index);
 static boolean light_mark(
-	long light_index);
-static long cluster_get_first_light(
-	long *reference_index,
+	int32_t light_index);
+static int32_t cluster_get_first_light(
+	int32_t *reference_index,
 	short cluster_index);
-static long cluster_get_next_light(
-	long *reference_index);
+static int32_t cluster_get_next_light(
+	int32_t *reference_index);
 static void find_point_lights_for_object_in_cluster(
-	long object_index,
+	int32_t object_index,
 	short cluster_index,
 	real_point3d const *center,
 	real radius,
-	long *light_indices,
+	int32_t *light_indices,
 	real *light_intensities,
 	real *light_attenuations,
 	short *light_count,
@@ -467,7 +467,7 @@ static void brighten_real_rgb_color(
 	real_rgb_color *color,
 	real fraction);
 static void build_distant_lights(
-	long flags,
+	int32_t flags,
 	real_vector3d const *surface_normal,
 	real_rgb_color const *diffuse_color,
 	real_vector3d const *radiosity_normal,
@@ -475,20 +475,20 @@ static void build_distant_lights(
 	real_rgb_color const *lightmap_color,
 	struct render_lighting *lighting);
 static short light_build_cluster_array(
-	long light_index,
+	int32_t light_index,
 	short maximum_count,
 	short *cluster_indices);
 static void light_compute_bounding_sphere(
-	long light_index,
+	int32_t light_index,
 	boolean maximum,
 	boolean specular,
 	boolean lens_flare_only,
 	real_point3d *position,
 	real *radius);
 static void render_debug_light(
-	long light_index);
+	int32_t light_index);
 static void light_get_bounding_sphere(
-	long light_index,
+	int32_t light_index,
 	real_point3d *position,
 	real *radius);
 static void light_port_drawn_center(
@@ -543,18 +543,18 @@ enum
 };
 struct lights_port_entry
 {
-	long light_index;
+	int32_t light_index;
 	real_point3d position;
 	real radius;
 };
 static struct
 {
 	/* each light's radius or rasterizer light written (lights_preprocess_scene) */
-	unsigned long radius_writes;
+	uint32_t radius_writes;
 	/* what the entries were kept for; each cluster's, and where they are */
-	unsigned long generation;
+	uint32_t generation;
 	short entry_count;
-	unsigned long cluster_generations[MAXIMUM_CLUSTERS_PER_STRUCTURE];
+	uint32_t cluster_generations[MAXIMUM_CLUSTERS_PER_STRUCTURE];
 	short cluster_first_entries[MAXIMUM_CLUSTERS_PER_STRUCTURE];
 	short cluster_entry_counts[MAXIMUM_CLUSTERS_PER_STRUCTURE];
 	struct lights_port_entry entries[LIGHTS_PORT_MAXIMUM_ENTRIES];
@@ -912,15 +912,15 @@ boolean lights_enable(
 	return enable;
 }
 
-long light_new(
-	long definition_index,
-	long object_index,
+int32_t light_new(
+	int32_t definition_index,
+	int32_t object_index,
 	short object_attachment_index,
 	short object_function_index,
 	short object_change_color_index)
 {
 	struct point_light_definition *definition = light_definition_get(definition_index);
-	long light_index = NONE;
+	int32_t light_index = NONE;
 
 	if (TEST_FLAG(definition->flags, _light_definition_dynamic_bit)
 		|| definition->lens_flare.index != NONE)
@@ -981,15 +981,15 @@ long light_new(
 	return light_index;
 }
 
-long light_new_unattached(
-	long definition_index,
-	long object_index,
+int32_t light_new_unattached(
+	int32_t definition_index,
+	int32_t object_index,
 	short object_node_index,
 	real_point3d const *position,
 	real_vector3d const *direction,
 	real scale)
 {
-	long light_index = datum_new(light_data);
+	int32_t light_index = datum_new(light_data);
 
 	if (light_index != NONE)
 	{
@@ -1072,16 +1072,16 @@ chester's dynamic lighting in GulchCE. */
 flare, not a flashlight and lighting all around (no cone), a plasma one where
 there is one; NONE if the map has none. The glow's color and radius are its
 own (light_port_glow_set). */
-static long light_port_glow_definition = NONE - 1;
+static int32_t light_port_glow_definition = NONE - 1;
 
-long light_port_glow_definition_get(
+int32_t light_port_glow_definition_get(
 	void)
 {
 	if (light_port_glow_definition == NONE - 1)
 	{
 		struct tag_iterator iterator;
-		long tag_index;
-		long found = NONE;
+		int32_t tag_index;
+		int32_t found = NONE;
 
 		tag_iterator_new(&iterator, LIGHT_DEFINITION_TAG);
 		for (tag_index = tag_iterator_next(&iterator); tag_index != NONE; tag_index = tag_iterator_next(&iterator))
@@ -1107,12 +1107,12 @@ long light_port_glow_definition_get(
 
 /* a new glow, on an object's node (object_index) or at a point (NONE). Not
 made when the lights array is nearly full: the game's own lights come first */
-long light_port_glow_new(
-	long object_index,
+int32_t light_port_glow_new(
+	int32_t object_index,
 	real_point3d const *position)
 {
-	long definition = light_port_glow_definition_get();
-	long light_index;
+	int32_t definition = light_port_glow_definition_get();
+	int32_t light_index;
 
 	if (definition == NONE || !light_data->valid || light_data->actual_count > MAXIMUM_LIGHTS_PER_MAP - 128)
 		return NONE;
@@ -1123,7 +1123,7 @@ long light_port_glow_new(
 }
 
 static struct light_datum *light_port_glow_get(
-	long light_index)
+	int32_t light_index)
 {
 	struct light_datum *light;
 
@@ -1141,8 +1141,8 @@ static struct light_datum *light_port_glow_get(
 /* a glow's color and radius for this frame, kept alive another moment;
 FALSE if it is gone (or is not that object's) */
 boolean light_port_glow_set(
-	long light_index,
-	long object_index,
+	int32_t light_index,
+	int32_t object_index,
 	real_rgb_color const *color,
 	real radius)
 {
@@ -1160,7 +1160,7 @@ boolean light_port_glow_set(
 
 /* moves a glow at a point (no object) to where it is drawn this frame */
 boolean light_port_glow_move(
-	long light_index,
+	int32_t light_index,
 	real_point3d const *position)
 {
 	struct light_datum *light = light_port_glow_get(light_index);
@@ -1176,7 +1176,7 @@ boolean light_port_glow_move(
 
 /* a light's specular radius multiplier, for its occlusion field */
 float plasma_occlusion_specular_scale(
-	long rasterizer_index)
+	int32_t rasterizer_index)
 {
 	real scale;
 
@@ -1188,8 +1188,8 @@ float plasma_occlusion_specular_scale(
 
 /* an object's attached light (not a glow) */
 static struct light_datum *light_port_attachment_get(
-	long light_index,
-	long object_index)
+	int32_t light_index,
+	int32_t object_index)
 {
 	struct light_datum *light;
 
@@ -1207,8 +1207,8 @@ static struct light_datum *light_port_attachment_get(
 /* an attached light joins the clusters again where it is now. Not one the
 game keeps out of the map while its object is (chester's GulchCE 9ddd5e05) */
 int light_port_refresh_attachment(
-	long light_index,
-	long object_index)
+	int32_t light_index,
+	int32_t object_index)
 {
 	struct light_datum *light = light_port_attachment_get(light_index, object_index);
 
@@ -1226,8 +1226,8 @@ int light_port_refresh_attachment(
 
 /* an attached light's radius, saved (restore FALSE) or put back */
 int light_port_attachment_radius(
-	long light_index,
-	long object_index,
+	int32_t light_index,
+	int32_t object_index,
 	float *radius,
 	int restore)
 {
@@ -1244,8 +1244,8 @@ int light_port_attachment_radius(
 
 /* an attached light made dynamic (or not) for the frame: whether it was */
 int light_port_dynamic_set(
-	long light_index,
-	long object_index,
+	int32_t light_index,
+	int32_t object_index,
 	int enabled)
 {
 	struct light_datum *light;
@@ -1274,8 +1274,8 @@ static real light_port_transition_fraction(
 void lights_preprocess_scene(
 	void)
 {
-	long current_time = game_time_get();
-	long light_index;
+	int32_t current_time = game_time_get();
+	int32_t light_index;
 	short rendered_cluster_index;
 	short scene_light_index;
 	short queued_lens_flare_index;
@@ -1351,7 +1351,7 @@ void lights_preprocess_scene(
 		scene_light_index < lights_globals.scene_point_light_count;
 		scene_light_index++)
 	{
-		long scene_light_handle = lights_globals.scene_point_lights[scene_light_index];
+		int32_t scene_light_handle = lights_globals.scene_point_lights[scene_light_index];
 		struct light_datum *light = light_get(scene_light_handle);
 		struct point_light_definition *definition = light_definition_get(
 			light->definition_index);
@@ -1426,7 +1426,7 @@ void lights_preprocess_scene(
 
 		if (object)
 		{
-			long ultimate_parent_index = object_get_ultimate_parent(
+			int32_t ultimate_parent_index = object_get_ultimate_parent(
 				light->object_index);
 			struct object_datum *ultimate_parent = object_get(
 				ultimate_parent_index);
@@ -1739,7 +1739,7 @@ void lights_preprocess_scene(
 }
 
 void light_delete(
-	long light_index)
+	int32_t light_index)
 {
 	struct light_datum *light = datum_try_and_get(light_data, light_index);
 
@@ -1756,7 +1756,7 @@ void light_delete(
 }
 
 real object_get_self_illumination(
-	long object_index)
+	int32_t object_index)
 {
 	struct object_datum *object = object_get(object_index);
 	struct object_definition *definition = object_definition_get(object->definition_index);
@@ -1798,7 +1798,7 @@ real object_get_self_illumination(
 }
 
 void lights_queue_lens_flare(
-	long lens_flare_definition_index,
+	int32_t lens_flare_definition_index,
 	real_point3d const *position,
 	real_vector3d const *direction,
 	real_vector3d const *up,
@@ -1835,7 +1835,7 @@ void light_particle(
 {
 	short lightmap_index;
 	short material_index;
-	long surface_index;
+	int32_t surface_index;
 	real s;
 	real t;
 	real_point3d collision_point;
@@ -1916,7 +1916,7 @@ void light_particle(
 }
 
 void light_disconnect_from_map(
-	long light_index)
+	int32_t light_index)
 {
 	struct light_datum *light = light_get(light_index);
 
@@ -1939,7 +1939,7 @@ void light_disconnect_from_map(
 void lights_disconnect_from_structure_bsp(
 	void)
 {
-	long light_index;
+	int32_t light_index;
 
 	for (light_index = data_next_index(light_data, NONE);
 		light_index != NONE;
@@ -1960,7 +1960,7 @@ void lights_disconnect_from_structure_bsp(
 void lights_reconnect_to_structure_bsp(
 	void)
 {
-	long light_index;
+	int32_t light_index;
 
 	for (light_index = data_next_index(light_data, NONE);
 		light_index != NONE;
@@ -1992,7 +1992,7 @@ static void light_marker_begin(
 }
 
 static boolean light_mark(
-	long light_index)
+	int32_t light_index)
 {
 	struct light_datum *light = light_get(light_index);
 
@@ -2010,7 +2010,7 @@ static boolean light_mark(
 }
 
 static boolean light_unmarked(
-	long light_index)
+	int32_t light_index)
 {
 	struct light_datum *light = light_get(light_index);
 
@@ -2039,7 +2039,7 @@ static void light_marker_end(
 }
 
 static void render_debug_light(
-	long light_index)
+	int32_t light_index)
 {
 	if (debug_lights)
 	{
@@ -2143,8 +2143,8 @@ static void brighten_real_rgb_color(
 	return;
 }
 
-static long cluster_get_first_light(
-	long *reference_index,
+static int32_t cluster_get_first_light(
+	int32_t *reference_index,
 	short cluster_index)
 {
 	return cluster_partition_get_first_datum(
@@ -2153,8 +2153,8 @@ static long cluster_get_first_light(
 		cluster_index);
 }
 
-static long cluster_get_next_light(
-	long *reference_index)
+static int32_t cluster_get_next_light(
+	int32_t *reference_index)
 {
 	return cluster_partition_get_next_datum(
 		&light_cluster_partition,
@@ -2162,7 +2162,7 @@ static long cluster_get_next_light(
 }
 
 static void light_compute_bounding_sphere(
-	long light_index,
+	int32_t light_index,
 	boolean maximum,
 	boolean specular,
 	boolean lens_flare_only,
@@ -2232,14 +2232,14 @@ static void light_compute_bounding_sphere(
 }
 
 static short light_build_cluster_array(
-	long light_index,
+	int32_t light_index,
 	short maximum_count,
 	short *cluster_indices)
 {
 	struct light_datum *light = light_get(light_index);
 	short cluster_count = 0;
 	short cluster_index;
-	long reference_index;
+	int32_t reference_index;
 
 	for (cluster_index = (short)cluster_partition_get_first_cluster(
 			&light_cluster_partition,
@@ -2261,7 +2261,7 @@ static short light_build_cluster_array(
 }
 
 static void light_get_bounding_sphere(
-	long light_index,
+	int32_t light_index,
 	real_point3d *position,
 	real *radius)
 {
@@ -2323,15 +2323,15 @@ static boolean port_dynamic_light_specular[MAXIMUM_RENDERED_LIGHTS];
 static void port_dynamic_lights_choose(
 	void)
 {
-	extern long config_integer(const char *name);
+	extern int32_t config_integer(const char *name);
 	extern void platform_log(const char *format, ...);
-	static long chosen_frame = NONE;
-	static long counted_frames, counted_dynamic, counted_dropped, counted_unshone, counted_first_person, counted_most;
+	static int32_t chosen_frame = NONE;
+	static int32_t counted_frames, counted_dynamic, counted_dropped, counted_unshone, counted_first_person, counted_most;
 	real sizes[MAXIMUM_RENDERED_LIGHTS];
 	short order[MAXIMUM_RENDERED_LIGHTS];
-	long limit, specular_limit;
+	int32_t limit, specular_limit;
 	short light_index, count = 0, rank;
-	long frame_first_person = 0;
+	int32_t frame_first_person = 0;
 
 	if (chosen_frame == render.frame_index)
 		return;
@@ -2339,9 +2339,9 @@ static void port_dynamic_lights_choose(
 #ifdef HALO_CONSOLE_SETTINGS_ON_CHANGE
 	{
 		/* (read again only when the settings change: halo_port_features.h) */
-		extern unsigned long config_changes(void);
-		static unsigned long limits_read_at = (unsigned long)-1;
-		static long limit_read, specular_limit_read;
+		extern uint32_t config_changes(void);
+		static uint32_t limits_read_at = (uint32_t)-1;
+		static int32_t limit_read, specular_limit_read;
 
 		if (limits_read_at != config_changes())
 		{
@@ -2362,16 +2362,16 @@ static void port_dynamic_lights_choose(
 		((limit > 0 && limit < PORT_NETWORK_LIGHT_FLOOR) ||
 		(specular_limit > 0 && specular_limit < PORT_NETWORK_SPECULAR_LIGHT_FLOOR)))
 	{
-		static long said_for = NONE;
-		long pair = limit << 16 | specular_limit;
+		static int32_t said_for = NONE;
+		int32_t pair = limit << 16 | specular_limit;
 
 		if (said_for != pair)
 		{
 			said_for = pair;
-			platform_log("tuning: display.dynamic_light_limit %ld and display.specular_light_limit %ld held at %ld and %ld "
+			platform_log("tuning: display.dynamic_light_limit %d and display.specular_light_limit %d held at %d and %d "
 				"in a network game (the consoles' defaults)", limit, specular_limit,
-				limit > 0 ? (long)MAX(limit, PORT_NETWORK_LIGHT_FLOOR) : 0L,
-				specular_limit > 0 ? (long)MAX(specular_limit, PORT_NETWORK_SPECULAR_LIGHT_FLOOR) : 0L);
+				limit > 0 ? (int32_t)MAX(limit, PORT_NETWORK_LIGHT_FLOOR) : 0L,
+				specular_limit > 0 ? (int32_t)MAX(specular_limit, PORT_NETWORK_SPECULAR_LIGHT_FLOOR) : 0L);
 		}
 		if (limit > 0)
 			limit = MAX(limit, PORT_NETWORK_LIGHT_FLOOR);
@@ -2433,9 +2433,9 @@ static void port_dynamic_lights_choose(
 	counted_most = MAX(counted_most, count);
 	if (counted_frames >= 300)
 	{
-		platform_log("lights: %.1f dynamic lights a frame (%ld the most), %.1f of them the first-person weapon's; %.1f let "
-			"go by display.dynamic_light_limit (%ld), %.1f more lit without their specular by "
-			"display.specular_light_limit (%ld)", (double)counted_dynamic / counted_frames, counted_most,
+		platform_log("lights: %.1f dynamic lights a frame (%d the most), %.1f of them the first-person weapon's; %.1f let "
+			"go by display.dynamic_light_limit (%d), %.1f more lit without their specular by "
+			"display.specular_light_limit (%d)", (double)counted_dynamic / counted_frames, counted_most,
 			(double)counted_first_person / counted_frames, (double)counted_dropped / counted_frames, limit,
 			(double)counted_unshone / counted_frames, specular_limit);
 		counted_frames = counted_dynamic = counted_dropped = counted_unshone = counted_first_person = counted_most = 0;
@@ -2588,7 +2588,7 @@ void lights_render_specular(
 }
 
 void light_reconnect_to_map(
-	long light_index)
+	int32_t light_index)
 {
 	struct light_datum *light = light_get(light_index);
 	struct point_light_definition *definition = light_definition_get(light->definition_index);
@@ -2725,7 +2725,7 @@ It is still disconnected only if it is connected, as a dark light may be out
 already. Its color is made black, as a frame would make it:
 object_get_self_illumination reads it */
 void light_port_connect_lit(
-	long light_index,
+	int32_t light_index,
 	boolean disconnect,
 	boolean reconnect)
 {
@@ -2780,11 +2780,11 @@ static short lights_port_door_cluster = NONE;
 /* a light of a cluster, for find_point_lights_for_object_in_cluster: as
 the Xbox's loop does each, marking it (so its other clusters pass it over) */
 static void find_point_light_for_object(
-	long object_index,
-	long light_index,
+	int32_t object_index,
+	int32_t light_index,
 	real_point3d const *center,
 	real radius,
-	long *light_indices,
+	int32_t *light_indices,
 	real *light_intensities,
 	real *light_attenuations,
 	short *light_count,
@@ -2865,9 +2865,9 @@ static boolean lights_port_cluster(
 	short *first_entry,
 	short *entry_count)
 {
-	unsigned long generation = 1 + light_cluster_partition.port_modification_count + lights_port.radius_writes;
-	long reference_index;
-	long light_index;
+	uint32_t generation = 1 + light_cluster_partition.port_modification_count + lights_port.radius_writes;
+	int32_t reference_index;
+	int32_t light_index;
 	short first;
 
 	if (cluster_index < 0 || cluster_index >= MAXIMUM_CLUSTERS_PER_STRUCTURE)
@@ -2916,18 +2916,18 @@ static boolean lights_port_cluster(
 }
 
 static void find_point_lights_for_object_in_cluster(
-	long object_index,
+	int32_t object_index,
 	short cluster_index,
 	real_point3d const *center,
 	real radius,
-	long *light_indices,
+	int32_t *light_indices,
 	real *light_intensities,
 	real *light_attenuations,
 	short *light_count,
 	short maximum_light_count)
 {
-	long light_index;
-	long reference_index;
+	int32_t light_index;
+	int32_t reference_index;
 	short first_entry, entry_count;
 
 	match_assert(
@@ -2988,7 +2988,7 @@ void lights_illumination_at_point(
 	{
 		short lightmap_index;
 		short material_index;
-		long surface_index;
+		int32_t surface_index;
 		real s;
 		real t;
 		real_point3d collision_point;
@@ -3047,7 +3047,7 @@ void lights_illumination_at_point(
 
 	if (location->cluster_index != NONE)
 	{
-		long light_indices[MAXIMUM_RENDERED_POINT_LIGHTS];
+		int32_t light_indices[MAXIMUM_RENDERED_POINT_LIGHTS];
 		real light_intensities[MAXIMUM_RENDERED_POINT_LIGHTS];
 		real light_attenuations[MAXIMUM_RENDERED_POINT_LIGHTS];
 		short light_count = 0;
@@ -3089,10 +3089,10 @@ void lights_illumination_at_point(
 /* port: whether a biped rides the object, or rides what rides it: drawn
 with the object's lighting (render_objects.c) */
 static boolean light_port_carries_biped(
-	long object_index)
+	int32_t object_index)
 {
 	struct object_datum *object = object_try_and_get(object_index);
-	long child_index;
+	int32_t child_index;
 	short count = 0;
 
 	if (!object)
@@ -3116,7 +3116,7 @@ static boolean light_port_carries_biped(
 #endif
 
 void lights_prepare_for_object_dynamic(
-	long object_index,
+	int32_t object_index,
 	struct render_lighting *lighting)
 {
 	struct object_cluster_iterator iterator;
@@ -3178,7 +3178,7 @@ void lights_prepare_for_object_dynamic(
 
 		for (light_index = 0; light_index < lighting->point_light_count; light_index++)
 		{
-			long rasterizer_index = plasma_lighting_unit_light(
+			int32_t rasterizer_index = plasma_lighting_unit_light(
 				lighting->point_light_indices[light_index], &center);
 
 			if (rasterizer_index != NONE)
@@ -3192,7 +3192,7 @@ void lights_prepare_for_object_dynamic(
 }
 
 static void build_distant_lights(
-	long flags,
+	int32_t flags,
 	real_vector3d const *surface_normal,
 	real_rgb_color const *diffuse_color,
 	real_vector3d const *radiosity_normal,
@@ -3257,7 +3257,7 @@ static void build_distant_lights(
 }
 
 boolean lights_distant_lighting_at_point(
-	long flags,
+	int32_t flags,
 	real_point3d const *position,
 	struct render_lighting *lighting)
 {
@@ -3267,7 +3267,7 @@ boolean lights_distant_lighting_at_point(
 	short lightmap_index;
 	short material_index;
 	real lengths[3];
-	long surface_index;
+	int32_t surface_index;
 	real_rgb_color lightmap_color;
 	real_vector3d normals[3];
 	real_vector3d radiosity_normal;
@@ -3443,11 +3443,11 @@ boolean lights_distant_lighting_at_point(
 }
 
 void lights_prepare_for_object_static(
-	long object_index,
+	int32_t object_index,
 	struct render_lighting *lighting)
 {
 	struct object_datum *object = object_get(object_index);
-	long flags = 0;
+	int32_t flags = 0;
 	struct render_lighting sample;
 	short sample_count;
 	short corner_index;

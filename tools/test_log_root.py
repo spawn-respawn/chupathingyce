@@ -38,7 +38,7 @@ def function_body(text, start):
 def test_every_logs_writer_follows_the_save_root():
     files = (SOURCE / "xbox_files.c").read_text()
     for name in ("const char *platform_folder(enum port_folder folder)\n{",
-                 "int platform_logs_folder_early(char *path, unsigned long size)\n{"):
+                 "int platform_logs_folder_early(char *path, uint32_t size)\n{"):
         body = function_body(files, name)
         assert 'port_folder_logs_override(config_string("paths.logs"),' in body, name
         assert 'PLATFORM_LOGS_FOLLOW_SAVES ? config_string("paths.saves") : ""' in body, name

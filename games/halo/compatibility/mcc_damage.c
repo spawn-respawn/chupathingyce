@@ -24,7 +24,7 @@ boolean mcc_damage_acceleration(struct damage_definition const *definition,
     real object_scale, real_vector3d const *direction, real_vector3d *acceleration)
 {
     real values[3], scale;
-    unsigned long flags;
+    uint32_t flags;
     int i, count;
     boolean allowed = FALSE;
     if (!mcc_cache_tags_loaded()) return definition->instantaneous_acceleration > _real_epsilon;

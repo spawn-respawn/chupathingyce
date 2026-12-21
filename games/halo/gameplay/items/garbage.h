@@ -6,6 +6,7 @@ header included in hcex build.
 
 #ifndef __GARBAGE_H
 #define __GARBAGE_H
+#include <stdint.h>
 #pragma once
 
 #include "items/items.h"
@@ -22,7 +23,7 @@ header included in hcex build.
 
 struct garbage_datum
 {
-	long definition_index;
+	int32_t definition_index;
 	struct _object_datum object;
 	struct _item_datum item;
 	short lifetime_ticks;
@@ -30,8 +31,8 @@ struct garbage_datum
 
 /* ---------- prototypes/GARBAGE.C */
 
-boolean garbage_update(long garbage_index);
-boolean garbage_new(long garbage_index);
+boolean garbage_update(int32_t garbage_index);
+boolean garbage_new(int32_t garbage_index);
 
 /* ---------- globals */
 

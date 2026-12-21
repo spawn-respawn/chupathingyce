@@ -1,10 +1,11 @@
 /* MCC particle-system view selection; no persistent state. */
 #ifndef MCC_PARTICLES_H
 #define MCC_PARTICLES_H
+#include <stdint.h>
 struct object_marker;
-short mcc_particle_system_markers(long object_index, short attachment_index,
-    unsigned long flags, struct object_marker *markers, short maximum, short world_count);
-boolean mcc_particle_system_visible(long object_index, unsigned long flags, short viewer);
+short mcc_particle_system_markers(int32_t object_index, short attachment_index,
+    uint32_t flags, struct object_marker *markers, short maximum, short world_count);
+boolean mcc_particle_system_visible(int32_t object_index, uint32_t flags, short viewer);
 #if defined(HALO_MCC) && !HALO_MCC
 /* no MCC maps in this build (HALO_MCC, halo_port_features.h): the hooks
 the shared code calls do nothing, their arguments unevaluated */

@@ -1,5 +1,6 @@
 #ifndef __GAME_ALLEGIANCE_H
 #define __GAME_ALLEGIANCE_H
+#include <stdint.h>
 #pragma once
 
 /* ---------- constants */
@@ -27,11 +28,11 @@ void game_allegiance_dispose_from_old_map(
 void game_allegiance_update(
 	void);
 void game_allegiance_get_teams(
-	unsigned long ally_bitvector[GAME_ALLEGIANCE_BITVECTOR_LONGS],
-	unsigned long friendly_bitvector[GAME_ALLEGIANCE_BITVECTOR_LONGS]);
+	uint32_t ally_bitvector[GAME_ALLEGIANCE_BITVECTOR_LONGS],
+	uint32_t friendly_bitvector[GAME_ALLEGIANCE_BITVECTOR_LONGS]);
 void game_allegiance_set_teams(
-	unsigned long const ally_bitvector[GAME_ALLEGIANCE_BITVECTOR_LONGS],
-	unsigned long const friendly_bitvector[GAME_ALLEGIANCE_BITVECTOR_LONGS]);
+	uint32_t const ally_bitvector[GAME_ALLEGIANCE_BITVECTOR_LONGS],
+	uint32_t const friendly_bitvector[GAME_ALLEGIANCE_BITVECTOR_LONGS]);
 void game_allegiance_create(
 	short team1_index,
 	boolean team1_suspicious,

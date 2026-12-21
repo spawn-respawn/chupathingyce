@@ -90,15 +90,15 @@ enum
 
 struct scenario_cutscene_title
 {
-	long flags;
+	int32_t flags;
 	char name[TAG_STRING_LENGTH+1];
-	long pad24;
+	int32_t pad24;
 	rectangle2d bounds;
 	short text_index;
 	word style;
 	word justification;
 	word pad36;
-	unsigned long text_flags;
+	uint32_t text_flags;
 	pixel32 foreground_color;
 	pixel32 shadow_color;
 	real fade_in_time;
@@ -311,8 +311,8 @@ void cinematic_render(
 		cinematic_globals->letterbox_amount > 0.0f) &&
 		!ui_widgets_active())
 	{
-		long game_time;
-		long elapsed_ticks;
+		int32_t game_time;
+		int32_t elapsed_ticks;
 		real letterbox_amount;
 
 		game_time = game_time_get();
@@ -376,8 +376,8 @@ void cinematic_render(
 			struct scenario_cutscene_title *title;
 			struct string_list *string_list;
 			rectangle2d const *title_bounds;
-			long font_index;
-			long help_text_tag_index;
+			int32_t font_index;
+			int32_t help_text_tag_index;
 			real fade_amount;
 
 			active_title =
@@ -442,7 +442,7 @@ void cinematic_render(
 			if (!ui_widgets_active())
 			{
 				real_argb_color text_color;
-				long shadow_alpha;
+				int32_t shadow_alpha;
 
 				pixel32_to_real_argb_color(
 					title->foreground_color,
@@ -467,7 +467,7 @@ void cinematic_render(
 
 				shadow_alpha = PIN(
 					fast_ftol(
-						(real)(long)(byte)(title->shadow_color >> 24) *
+						(real)(int32_t)(byte)(title->shadow_color >> 24) *
 						fade_amount),
 					0,
 					255);

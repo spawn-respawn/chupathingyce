@@ -359,7 +359,7 @@ or in a vehicle's first-person seat, with display.first_person_body_seats,
 not while climbing in or out). render_objects.c draws it after the
 first-person weapon, under that weapon's stencil, then again for its inside
 faces (halo_first_person_body_fill) */
-int halo_first_person_body(long object_index);
+int halo_first_person_body(int32_t object_index);
 /* the render-only node matrices for that body, set back along the facing
 (facing: the unit's world forward; only its horizontal part counts) by
 display.first_person_body_offset, or seated by
@@ -373,13 +373,13 @@ own static array, valid until the next call of the same kind; node_count
 is the smaller of the model's nodes and the object's node matrices; returns
 matrices unchanged if the model's nodes aren't recognized */
 struct real_matrix4x3;
-const struct real_matrix4x3 *halo_first_person_body_matrices(long model_index,
+const struct real_matrix4x3 *halo_first_person_body_matrices(int32_t model_index,
 	const struct real_matrix4x3 *matrices, short node_count, const float facing[3], const float camera[3],
 	int collapse_arms, int seated, int shadow);
 /* debug.gpu_stats, once a second of game time: the camera, the drawn
 pelvis and feet in the camera's frame, and the kept chest's nearest
 distance to the camera with the bend clamp's angle */
-void halo_first_person_body_log(long object_index, const struct real_matrix4x3 *drawn, short node_count);
+void halo_first_person_body_log(int32_t object_index, const struct real_matrix4x3 *drawn, short node_count);
 /* 1 while render_objects.c draws the body's inside faces: the second pass,
 with the cull reversed, which the model rasterizer
 (rasterizer_xbox_models.c) draws in a flat dark color */

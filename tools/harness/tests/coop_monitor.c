@@ -12,7 +12,7 @@
 enum {_game_difficulty_level_easy,_game_difficulty_level_normal,_game_difficulty_level_hard,_game_difficulty_level_impossible};
 enum {_unique_leader_type_normal,_unique_leader_type_random,_unique_leader_type_sergeant_johnson,_unique_leader_type_sergeant_lehto,_unique_leader_type_none};
 struct block {short count;void *address;};
-struct tag_reference {long index;};
+struct tag_reference {int32_t index;};
 struct actor_starting_location {real_point3d position;short actor_variant_index;};
 struct squad_definition {char *name;short actor_palette_index,min_count,max_count,platoon_index,unique_leader_type,major_upgrade;struct block starting_locations;};
 struct platoon_definition {char *name;};
@@ -34,26 +34,26 @@ static struct {int print_placement;} ai_debug;
 static int extra=3,extra_queries,placed[4],upgrade_choice;
 static real_point3d last_position;
 static struct scenario *global_scenario_get(void){return &scenario;}
-static struct encounter_datum *encounter_get(long i){(void)i;return &encounter;}
-static struct encounter_definition *encounter_get_definition(long i){(void)i;return encounters;}
-static struct actor_variant_definition *actor_variant_definition_get(long i){CHECK(VALID_INDEX(i,4),"variant index");return &variants[i];}
-static struct actor_definition *actor_definition_get(long i){CHECK(VALID_INDEX(i,4),"actor index");return &definitions[i];}
-static short encounter_get_actor_starting_location(long e,short s,int spawning){(void)e;(void)s;(void)spawning;return 0;}
+static struct encounter_datum *encounter_get(int32_t i){(void)i;return &encounter;}
+static struct encounter_definition *encounter_get_definition(int32_t i){(void)i;return encounters;}
+static struct actor_variant_definition *actor_variant_definition_get(int32_t i){CHECK(VALID_INDEX(i,4),"variant index");return &variants[i];}
+static struct actor_definition *actor_definition_get(int32_t i){CHECK(VALID_INDEX(i,4),"actor index");return &definitions[i];}
+static short encounter_get_actor_starting_location(int32_t e,short s,int spawning){(void)e;(void)s;(void)spawning;return 0;}
 static int game_time_get(void){return 1;}
-static int coop_enemies_spread_position(real_point3d const *p,short n,long *taken,real_point3d *out){(void)n;(void)taken;*out=*p;out->x+=1;return 1;}
+static int coop_enemies_spread_position(real_point3d const *p,short n,int32_t *taken,real_point3d *out){(void)n;(void)taken;*out=*p;out->x+=1;return 1;}
 static int coop_enemies_fallback_position(real_point3d const *p,short n,real_point3d *out){(void)n;*out=*p;return 1;}
 static void ai_get_major_upgrade_chance(short choice,int *upgrade,int *random,float *chance){(void)choice;*upgrade=upgrade_choice;*random=0;*chance=0;}
-static int ai_consider_major_upgrade(long e,short s,float c){(void)e;(void)s;(void)c;return 0;}
-static long actor_place(long v,long e,long s,struct actor_starting_location *p,int upgrade,short initial){(void)e;(void)s;(void)initial;if(upgrade)v=variants[v].major_upgrade_reference.index;placed[v]++;last_position=p->position;return 1;}
+static int ai_consider_major_upgrade(int32_t e,short s,float c){(void)e;(void)s;(void)c;return 0;}
+static int32_t actor_place(int32_t v,int32_t e,int32_t s,struct actor_starting_location *p,int upgrade,short initial){(void)e;(void)s;(void)initial;if(upgrade)v=variants[v].major_upgrade_reference.index;placed[v]++;last_position=p->position;return 1;}
 static int game_difficulty_level_get(void){return _game_difficulty_level_normal;}
 static void console_printf(int b,char const *fmt,...){(void)b;(void)fmt;}
 static void error(int kind,char const *fmt,...){(void)kind;(void)fmt;}
 #define _error_silent 0
 static void match_vassert(char const *f,int line,int condition,void *p){(void)f;(void)line;(void)p;CHECK(condition,"assertion");}
 static int random_range(int a,int b){(void)b;return a;}
-static void encounter_update_status(long i){(void)i;}
+static void encounter_update_status(int32_t i){(void)i;}
 static void encounters_test_activation(void){}
-static short coop_enemies_extra_count(long e,short n){(void)e;extra_queries++;return extra*n;}
+static short coop_enemies_extra_count(int32_t e,short n){(void)e;extra_queries++;return extra*n;}
 static short squad_get_actor_type(struct squad_definition *s);
 #include "under_test.inc"
 static short squad_get_actor_type(struct squad_definition *s){return definitions[variants[palette[s->actor_palette_index].index].actor_reference.index].type;}

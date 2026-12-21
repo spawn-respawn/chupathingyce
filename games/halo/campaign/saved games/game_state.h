@@ -23,14 +23,14 @@ header included in hcex build.
 
 struct game_state_header
 {
-	unsigned long allocation_size_checksum; // 0x0
+	uint32_t allocation_size_checksum; // 0x0
 	char map_name[256]; // 0x4
 	char build_number[32]; // 0x104 TAG_STRING_LENGTH+1
 	short player_count; // 0x124
 	short difficulty; // 0x126
-	unsigned long cache_file_checksum; // 0x128
-	long unused[7]; // 0x12C
-	unsigned long checksum; // 0x148
+	uint32_t cache_file_checksum; // 0x128
+	int32_t unused[7]; // 0x12C
+	uint32_t checksum; // 0x148
 };
 
 /* ---------- prototypes/GAME_STATE.C */
@@ -46,7 +46,7 @@ void game_state_save(
 void game_state_revert(
 	void);
 /* port: checkpoints saved since the game started (game_state.c) */
-unsigned long game_state_port_checkpoints_saved(
+uint32_t game_state_port_checkpoints_saved(
 	void);
 /* port: network co-op's (game_state.c) */
 boolean game_state_port_saved_game_valid(
@@ -54,7 +54,7 @@ boolean game_state_port_saved_game_valid(
 void game_state_port_restamp_revert_time(
 	void);
 /* port: how many reverts there have been (player_control.c) */
-unsigned long game_state_port_revert_count(
+uint32_t game_state_port_revert_count(
 	void);
 void game_state_save_to_persistent_storage(
 	void);
@@ -66,36 +66,36 @@ boolean game_state_test_persistent_storage(
 this build's (game_state.c) */
 boolean game_state_image_accept(
 	void *image,
-	long size);
+	int32_t size);
 void game_state_save_core(
 	const char *name);
 boolean game_state_reverted(
 	void);
 /* port: checked MCC sidecar storage uses the otherwise-unused CPU tail. */
-void *game_state_port_cpu_region(unsigned long *used, unsigned long *capacity);
+void *game_state_port_cpu_region(uint32_t *used, uint32_t *capacity);
 void *game_state_malloc(
 	const char *name,
 	const char *type,
-	long size);
+	int32_t size);
 void *game_state_gpu_malloc(
 	const char *name,
 	const char *type,
-	long size);
+	int32_t size);
 struct data_array *game_state_data_new(
 	const char *name,
 	short maximum_count,
 	short size);
 struct memory_pool *game_state_memory_pool_new(
 	const char *name,
-	long size);
+	int32_t size);
 /* needs lruv_cache types? */
 struct lruv_cache *game_state_lruv_cache_new(
 	const char *name,
-	long page_count,
-	long page_size_bits,
-	long maximum_block_count,
-	void (*delete_block_proc)(long),
-	boolean (*locked_block_proc)(long));
+	int32_t page_count,
+	int32_t page_size_bits,
+	int32_t maximum_block_count,
+	void (*delete_block_proc)(int32_t),
+	boolean (*locked_block_proc)(int32_t));
 /* port: reports a data array gone wrong since its last tick in order
 (game_state.c), each game tick */
 void game_state_check_data_arrays(
@@ -110,9 +110,9 @@ void game_state_initialize(
 /* ---------- prototypes/GAME_STATE_XBOX.C */
 
 void *game_state_allocate_buffer(
-	unsigned long address,
-	unsigned long cpu_size,
-	unsigned long gpu_size);
+	uint32_t address,
+	uint32_t cpu_size,
+	uint32_t gpu_size);
 void game_state_free_buffer(
 	void);
 void game_state_create_or_open_file(
@@ -126,49 +126,49 @@ boolean game_state_read_from_file(
 boolean game_state_write_core(
 	const char *name,
 	void *buffer,
-	long buffer_size);
+	int32_t buffer_size);
 boolean game_state_read_core_header(
 	const char *name,
 	void *header,
-	long header_size);
+	int32_t header_size);
 void game_state_read_core(
 	const char *name,
 	void *buffer,
-	long buffer_size);
+	int32_t buffer_size);
 const char *game_state_get_persistent_storage_filename(
 	void);
 boolean game_state_read_header_from_persistent_storage(
 	void *header,
-	unsigned long *header_checksum,
-	long header_size,
-	long buffer_size,
+	uint32_t *header_checksum,
+	int32_t header_size,
+	int32_t buffer_size,
 	boolean *corrupted);
 void game_state_write_to_persistent_storage(
 	void *buffer,
-	unsigned long *header_checksum,
-	long header_size,
-	long buffer_size);
+	uint32_t *header_checksum,
+	int32_t header_size,
+	int32_t buffer_size);
 /* port: the saved game's header alone (every build), then on the native
 builds the whole file read once and checked, then taken
 (game_state_try_and_load_from_persistent_storage) */
 boolean game_state_read_persistent_storage_header(
 	void *header,
-	long header_size);
+	int32_t header_size);
 #ifndef HALO_XBOX_CONSOLE
 /* the block a saved game, a revert or a core is read into, let go (a map
 that is not a campaign's, and the end) */
 void game_state_image_buffer_release(
 	void);
 void *game_state_read_persistent_storage_image(
-	long checksum_offset,
-	long buffer_size);
+	int32_t checksum_offset,
+	int32_t buffer_size);
 void game_state_take_persistent_storage_image(
 	void *image,
-	long buffer_size);
+	int32_t buffer_size);
 #endif
 void game_state_read_from_persistent_storage(
 	void *buffer,
-	long buffer_size);
+	int32_t buffer_size);
 void game_state_create_persistent_storage(
 	const char *path);
 

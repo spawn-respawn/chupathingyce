@@ -25,22 +25,22 @@ scoreboard names it.
 
 /* port_config.c's */
 int config_boolean(const char *name);
-unsigned long config_changes(void);
+uint32_t config_changes(void);
 /* the port's log, logcat on Android (platform.h) */
 void platform_log(const char *format, ...);
 /* the engine's clock (source/cseries/cseries_windows.c) */
-unsigned long system_milliseconds(void);
+uint32_t system_milliseconds(void);
 
 /* the window a line covers: a second of frames */
 #define STATS_LOG_MILLISECONDS 1000
 
 static char stats_log_renderer[160] = "?";
 /* the frames shown since the line before (stats_log_frame_shown) */
-static unsigned long stats_log_shown;
+static uint32_t stats_log_shown;
 
 static int stats_log_enabled(void)
 {
-	static unsigned long changes = (unsigned long)-1;
+	static uint32_t changes = (uint32_t)-1;
 	static int enabled;
 
 	if (changes != config_changes())
@@ -81,8 +81,8 @@ static char const *stats_log_map(void)
 
 /* the frames in a window of milliseconds, a second's by the log's */
 static float stats_log_fps(
-	unsigned long elapsed_milliseconds,
-	unsigned long frames)
+	uint32_t elapsed_milliseconds,
+	uint32_t frames)
 {
 	return elapsed_milliseconds ? (float)frames * 1000.0f / (float)elapsed_milliseconds : 0.0f;
 }
@@ -106,11 +106,11 @@ void stats_log_frame_shown(void)
 
 void stats_log_tick(void)
 {
-	static unsigned long window_start;
-	static unsigned long frames;
-	static long counted_frame = -1;
-	unsigned long now;
-	unsigned long elapsed;
+	static uint32_t window_start;
+	static uint32_t frames;
+	static int32_t counted_frame = -1;
+	uint32_t now;
+	uint32_t elapsed;
 	rectangle2d bounds;
 
 	if (!stats_log_enabled())

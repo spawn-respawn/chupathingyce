@@ -171,13 +171,13 @@ typedef char verify_scenario_netgame_flags_offset[
 static void point3d_to_point2d(
 	real_point3d const *points,
 	real_point2d *points2d,
-	long point_count);
+	int32_t point_count);
 static void find_hill(
 	void);
-static long find_next_hill(
-	long hill_id);
+static int32_t find_next_hill(
+	int32_t hill_id);
 static boolean player_inside_hill(
-	long player_index);
+	int32_t player_index);
 static void king_calculate_hill_state(
 	void);
 
@@ -193,8 +193,8 @@ static struct king_globals king_globals = { 0 };
 /* port: King of the Hill's scores (by team, a free-for-all's player its
 own) and its hill, as Custom Edition's clients are told them
 (server/src/server_ce.c) */
-long const *game_engine_king_get_state(
-	long *hill_id)
+int32_t const *game_engine_king_get_state(
+	int32_t *hill_id)
 {
 	*hill_id = king_globals.hill_id;
 	return king_globals.score;
@@ -229,7 +229,7 @@ static void king_engine_game_ending(
 }
 
 static void king_engine_statistics_append(
-	long statistic)
+	int32_t statistic)
 {
 	return;
 }
@@ -257,9 +257,9 @@ static void king_engine_post_rasterize(
 {
 	struct game_globals *game_globals;
 	struct game_globals_multiplayer_information *multiplayer_information;
-	long hill_point_count;
-	long shader_index;
-	long point_index;
+	int32_t hill_point_count;
+	int32_t shader_index;
+	int32_t point_index;
 	real hill_perimeter;
 	real accumulated_distance;
 	real inverse_segment_count;
@@ -338,32 +338,32 @@ static void king_engine_post_rasterize(
 }
 
 static void king_engine_player_damaged_player(
-	long damaging_player_index,
-	long dead_player_index,
+	int32_t damaging_player_index,
+	int32_t dead_player_index,
 	boolean damage_type)
 {
 	return;
 }
 
 static void king_engine_player_killed_player(
-	long killing_player_index,
-	long killing_object_index,
-	long dead_player_index,
+	int32_t killing_player_index,
+	int32_t killing_object_index,
+	int32_t dead_player_index,
 	boolean friendly_fire)
 {
 	return;
 }
 
 static void king_engine_prespawn_player_update(
-	long player_index)
+	int32_t player_index)
 {
 	return;
 }
 
 static void king_engine_player_added(
-	long player_index)
+	int32_t player_index)
 {
-	long slot = DATUM_INDEX_TO_ABSOLUTE_INDEX(player_index);
+	int32_t slot = DATUM_INDEX_TO_ABSOLUTE_INDEX(player_index);
 
 	/* port: not the time of a player who quit from the slot (as slayer's) */
 	king_globals.on_the_hill[slot] = FALSE;
@@ -388,7 +388,7 @@ static void king_engine_game_starting(
 }
 
 static wchar_t *king_get_score_string(
-	long player_index,
+	int32_t player_index,
 	wchar_t *buffer)
 {
 	struct player_datum *player = player_get(player_index);
@@ -402,7 +402,7 @@ static wchar_t *king_get_score_string(
 }
 
 static wchar_t *king_get_team_score_string(
-	long team_index,
+	int32_t team_index,
 	wchar_t *buffer)
 {
 	ticks_to_unicode_time_string(
@@ -418,7 +418,7 @@ static boolean king_engine_initialize_for_new_map(
 {
 	struct scenario *scenario = global_scenario_get();
 	/* port: a long counter, for a map's long count */
-	long flag_index;
+	int32_t flag_index;
 
 	csmemset(&king_globals, 0, sizeof(king_globals));
 	king_engine_num_hills = 0;
@@ -470,7 +470,7 @@ static boolean king_engine_initialize_for_new_map(
 }
 
 static void king_engine_player_update(
-	long player_index)
+	int32_t player_index)
 {
 	struct player_datum *player = player_get(player_index);
 
@@ -491,8 +491,8 @@ static void king_engine_player_update(
 			if (!network_game_distributed_client() &&
 				king_globals.score_tick[player->team_index] < game_time_get())
 			{
-				long score_to_win;
-				long score;
+				int32_t score_to_win;
+				int32_t score;
 
 				king_globals.score[player->team_index]++;
 				king_globals.score_tick[player->team_index] = game_time_get();
@@ -543,15 +543,15 @@ static void king_engine_player_update(
 }
 
 static boolean king_engine_display_score(
-	long player_index,
-	long message,
-	long message_player_index,
+	int32_t player_index,
+	int32_t message,
+	int32_t message_player_index,
 	wchar_t *buffer,
-	long buffer_size)
+	int32_t buffer_size)
 {
 	struct player_datum *player = player_get(player_index);
 	boolean result = TRUE;
-	long string_list_index;
+	int32_t string_list_index;
 	wchar_t *string;
 	/* port: (the name the scoreboard shows: game_engine_player_shown_name) */
 	wchar_t shown_name[GAME_ENGINE_SHOWN_NAME_LENGTH];
@@ -563,7 +563,7 @@ static boolean king_engine_display_score(
 	case king_message_you_are_on_the_hill:
 		{
 			struct player_datum *other_player = player_get(message_player_index);
-			long score = king_globals.score[other_player->team_index]/TICKS_PER_SECOND;
+			int32_t score = king_globals.score[other_player->team_index]/TICKS_PER_SECOND;
 
 			if (message == king_message_you_are_on_the_hill)
 			{
@@ -627,8 +627,8 @@ static boolean king_engine_display_score(
 	return result;
 }
 
-static long king_get_score(
-	long player_index,
+static int32_t king_get_score(
+	int32_t player_index,
 	enum get_score_type score_type)
 {
 	struct player_datum *player = player_get(player_index);
@@ -656,14 +656,14 @@ void render_dynamic_quad_initialize(
 
 void render_dynamic_quad(
 	struct model_vertex_uncompressed *verts,
-	long shader_index,
+	int32_t shader_index,
 	struct render_lighting const *lighting,
 	struct render_animation const *animation,
 	real u_scale,
 	real v_scale)
 {
-	long triangle_buffer_index;
-	long vertex_buffer_index;
+	int32_t triangle_buffer_index;
+	int32_t vertex_buffer_index;
 
 	rasterizer_globals.current_lock_operation = _rasterizer_lock_koth;
 	triangle_buffer_index = rasterizer_dynamic_triangles_new(2);
@@ -770,7 +770,7 @@ void render_dynamic_quad(
 static wchar_t *king_get_score_header_string(
 	wchar_t *buffer)
 {
-	long string_list_index = tag_loaded('ustr', "ui\\multiplayer_game_text");
+	int32_t string_list_index = tag_loaded('ustr', "ui\\multiplayer_game_text");
 	wchar_t const *string;
 
 	if (string_list_index != NONE)
@@ -790,8 +790,8 @@ static wchar_t *king_get_score_header_string(
 }
 
 static boolean king_engine_goal_matches_player(
-	long player_index,
-	long goal_index)
+	int32_t player_index,
+	int32_t goal_index)
 {
 	boolean matches = !king_globals.on_the_hill[DATUM_INDEX_TO_ABSOLUTE_INDEX(player_index)];
 
@@ -850,9 +850,9 @@ static void king_engine_update(
 static void point3d_to_point2d(
 	real_point3d const *points,
 	real_point2d *points2d,
-	long point_count)
+	int32_t point_count)
 {
-	long i;
+	int32_t i;
 
 	for (i = 0; i < point_count; i++)
 	{
@@ -867,14 +867,14 @@ static void find_hill(
 	void)
 {
 	struct scenario *scenario = global_scenario_get();
-	long flag_indices[MAXIMUM_HILL_POINTS];
+	int32_t flag_indices[MAXIMUM_HILL_POINTS];
 	real_point3d points[MAXIMUM_HILL_POINTS];
 	real_point2d points2d[MAXIMUM_HILL_POINTS];
 	short hull_indices[MAXIMUM_HILL_POINTS];
 	real_point3d minimum, maximum;
-	long point_count;
+	int32_t point_count;
 	short hull_point_count;
-	long i;
+	int32_t i;
 
 	point_count = find_netgame_flags(
 		NULL,
@@ -946,7 +946,7 @@ static void find_hill(
 }
 
 static boolean player_inside_hill(
-	long player_index)
+	int32_t player_index)
 {
 	boolean inside = FALSE;
 
@@ -985,8 +985,8 @@ static void king_calculate_hill_state(
 	if (game_engine_has_teams())
 	{
 		struct data_iterator player_iterator;
-		long red_count = 0;
-		long blue_count = 0;
+		int32_t red_count = 0;
+		int32_t blue_count = 0;
 
 		data_iterator_new(&player_iterator, player_data);
 		player = (struct player_datum *)data_iterator_next(&player_iterator);
@@ -1037,8 +1037,8 @@ static void king_calculate_hill_state(
 	else
 	{
 		struct data_iterator player_iterator;
-		long player_count = 0;
-		long controller;
+		int32_t player_count = 0;
+		int32_t controller;
 
 		data_iterator_new(&player_iterator, player_data);
 		player = (struct player_datum *)data_iterator_next(&player_iterator);
@@ -1088,12 +1088,12 @@ static void king_calculate_hill_state(
 	return;
 }
 
-static long find_next_hill(
-	long hill_id)
+static int32_t find_next_hill(
+	int32_t hill_id)
 {
 	/* port: with no other hill (a map with one), the same hill. January left
 	it unset, and king_engine_update could loop looking for a hill */
-	long next_hill_id = hill_id;
+	int32_t next_hill_id = hill_id;
 	short start_index = random_range(0, king_engine_num_hills);
 	short i;
 
@@ -1158,24 +1158,24 @@ typedef char verify_king_network_state_size[
 (game_engine_network_state_fold) */
 static struct game_engine_network_state_field const king_network_state_fields[] =
 {
-	{ sizeof(long), TRUE, 0, sizeof(long) }, /* score (by team: a player's in free for all) */
-	{ sizeof(long), TRUE, 0, sizeof(long) }, /* score_tick */
+	{ sizeof(int32_t), TRUE, 0, sizeof(int32_t) }, /* score (by team: a player's in free for all) */
+	{ sizeof(int32_t), TRUE, 0, sizeof(int32_t) }, /* score_tick */
 	{ sizeof(boolean), TRUE, 0, 0 }, /* on_the_hill */
 	/* the hill, from hill_point_count to hill_timer: every part a long or a
 	real */
-	{ sizeof(struct king_globals) - offsetof(struct king_globals, hill_point_count), FALSE, 0, sizeof(long) },
+	{ sizeof(struct king_globals) - offsetof(struct king_globals, hill_point_count), FALSE, 0, sizeof(int32_t) },
 };
 
-#define KING_NETWORK_STATE_FIELDS ((long)(sizeof(king_network_state_fields) / sizeof(king_network_state_fields[0])))
+#define KING_NETWORK_STATE_FIELDS ((int32_t)(sizeof(king_network_state_fields) / sizeof(king_network_state_fields[0])))
 #endif
 
 /* the distributed netcode (port/linux/game/network_distributed.c): the game
 type's state the host sends its clients */
-long game_engine_king_write_network_state(
+int32_t game_engine_king_write_network_state(
 	byte *buffer,
-	long size)
+	int32_t size)
 {
-	if (size < (long)sizeof(king_globals))
+	if (size < (int32_t)sizeof(king_globals))
 		return 0;
 	csmemcpy(buffer, &king_globals, sizeof(king_globals));
 	return sizeof(king_globals);
@@ -1184,11 +1184,11 @@ long game_engine_king_write_network_state(
 /* a client: the sounds of a team's score passing from previous_score to
 score (the host's as king_engine_player_update plays them each tick) */
 static void king_client_score_sounds(
-	long team_index,
-	long previous_score,
-	long score)
+	int32_t team_index,
+	int32_t previous_score,
+	int32_t score)
 {
-	long score_to_win = game_engine_get_variant()->universal_variant.score_to_win*TICKS_PER_MINUTE;
+	int32_t score_to_win = game_engine_get_variant()->universal_variant.score_to_win*TICKS_PER_MINUTE;
 
 	if (score <= previous_score || previous_score < 0)
 		return;
@@ -1237,25 +1237,25 @@ drawing indexes by), and who is on the hill and the hill's state (which
 king_calculate_hill_state keeps from what it sees, sounding as it changes) */
 boolean game_engine_king_read_network_state(
 	byte const *buffer,
-	long size,
+	int32_t size,
 	boolean first)
 {
 	struct king_globals state;
-	long team_index;
+	int32_t team_index;
 
 #ifdef HALO_PORT_CONSOLE_LIMITS
-	long folded = game_engine_network_state_fold(buffer, size, &state, sizeof(state), king_network_state_fields,
+	int32_t folded = game_engine_network_state_fold(buffer, size, &state, sizeof(state), king_network_state_fields,
 		KING_NETWORK_STATE_FIELDS, "king");
 
 	if (folded == FALSE)
 		return FALSE;
 	if (folded == NONE)
 #endif
-	if (size != (long)sizeof(state))
+	if (size != (int32_t)sizeof(state))
 		return FALSE;
 	else
 		csmemcpy(&state, buffer, sizeof(state));
-	for (team_index = 0; team_index < (long)NUMBEROF(state.score); team_index++)
+	for (team_index = 0; team_index < (int32_t)NUMBEROF(state.score); team_index++)
 	{
 		if (!first)
 			king_client_score_sounds(team_index, king_globals.score[team_index], state.score[team_index]);
@@ -1277,7 +1277,7 @@ boolean game_engine_king_read_network_state(
 /* port: (game_engine.h) the state in the wire's byte order, either way */
 void game_engine_king_network_state_byte_swap(
 	byte *buffer,
-	long size)
+	int32_t size)
 {
 	struct king_globals *state = (struct king_globals *)buffer;
 
@@ -1289,11 +1289,11 @@ void game_engine_king_network_state_byte_swap(
 		return;
 	}
 #endif
-	if (size != (long)sizeof(*state))
+	if (size != (int32_t)sizeof(*state))
 		return;
-	GAME_ENGINE_NETWORK_STATE_SWAP(state, score, score_tick, sizeof(long));
+	GAME_ENGINE_NETWORK_STATE_SWAP(state, score, score_tick, sizeof(int32_t));
 	/* (who is on the hill: booleans, bytes; then the hill, every part of it
 	a long or a real) */
-	GAME_ENGINE_NETWORK_STATE_SWAP(state, hill_point_count, hill_timer, sizeof(long));
+	GAME_ENGINE_NETWORK_STATE_SWAP(state, hill_point_count, hill_timer, sizeof(int32_t));
 }
 #endif

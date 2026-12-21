@@ -8,6 +8,7 @@ and hearing on their channel.
 
 #ifndef __VOICE_GAME_H
 #define __VOICE_GAME_H
+#include <stdint.h>
 
 #include <stddef.h>
 
@@ -22,8 +23,8 @@ struct voice_host_rules
 	boolean party;
 	boolean lobby;
 	/* near, in world units (5 to 100), and the quality (8 to 64 kbps) */
-	long range;
-	long kbps;
+	int32_t range;
+	int32_t kbps;
 };
 
 /* why a channel can't be talked on now (voice_game_channel_state) */
