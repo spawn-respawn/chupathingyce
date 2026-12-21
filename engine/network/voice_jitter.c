@@ -37,7 +37,7 @@ static struct voice_jitter_slot *slot_of(struct voice_jitter *jitter, unsigned s
 	return slot->used && slot->sequence == sequence ? slot : NULL;
 }
 
-int voice_jitter_put(struct voice_jitter *jitter, unsigned long now, unsigned short sequence,
+int voice_jitter_put(struct voice_jitter *jitter, uint32_t now, unsigned short sequence,
 	const unsigned char *data, int length)
 {
 	struct voice_jitter_slot *slot;
@@ -57,7 +57,7 @@ int voice_jitter_put(struct voice_jitter *jitter, unsigned long now, unsigned sh
 		/* (too far ahead: the speaker started over, or a long gap) */
 		if (ahead >= VOICE_JITTER_SLOTS)
 		{
-			unsigned long late = jitter->late, lost = jitter->lost, skipped = jitter->skipped;
+			uint32_t late = jitter->late, lost = jitter->lost, skipped = jitter->skipped;
 
 			voice_jitter_reset(jitter);
 			jitter->late = late;
@@ -110,7 +110,7 @@ static int oldest(const struct voice_jitter *jitter, unsigned short *sequence)
 	return found;
 }
 
-int voice_jitter_take(struct voice_jitter *jitter, unsigned long now, unsigned char *data, int *length)
+int voice_jitter_take(struct voice_jitter *jitter, uint32_t now, unsigned char *data, int *length)
 {
 	struct voice_jitter_slot *slot;
 	int count = voice_jitter_count(jitter);
@@ -119,7 +119,7 @@ int voice_jitter_take(struct voice_jitter *jitter, unsigned long now, unsigned c
 	if (!jitter->playing)
 	{
 		if (!count || (count < VOICE_JITTER_START_FRAMES &&
-			(!jitter->has_first || now - jitter->first_time < (unsigned long)VOICE_JITTER_START_TIME)))
+			(!jitter->has_first || now - jitter->first_time < (uint32_t)VOICE_JITTER_START_TIME)))
 		{
 			return _voice_jitter_wait;
 		}

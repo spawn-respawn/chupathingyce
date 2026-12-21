@@ -54,7 +54,7 @@ symbols in this file:
 
 #include "cseries.h"
 #include "byte_swapping.h"
-#include "../../engine/serialization/byte_swap.h"
+#include "serialization/byte_swap.h"
 
 /* ---------- structures */
 

@@ -82,13 +82,13 @@ def halo_sources(legacy_root=LEGACY_ROOT, *, checkout=Path("."), excluded=()):
     return sorted((path for path in paths if path.as_posix() not in excluded), key=_halo_link_order)
 
 
-def halo_semantics_inputs(checkout=Path(".")):
-    return sorted(path.relative_to(checkout) for root in halo_source_roots()
+def halo_semantics_inputs(checkout=Path("."), *, roots=halo_source_roots()):
+    return sorted(path.relative_to(checkout) for root in roots
                   for path in (checkout / root).rglob("*")
                   if path.suffix in (".c", ".h", ".inl") and path.is_file()
                   and not path.relative_to(checkout).is_relative_to(HALO_ARK_ROOT))
 
 
-def halo_semantics_scan(*flags):
-    roots = " ".join(f"{flag} {root}" for flag in flags for root in halo_source_roots())
-    return f"{roots} --exclude-root {HALO_ARK_ROOT}"
+def halo_semantics_scan(*flags, roots=halo_source_roots()):
+    scan = " ".join(f"{flag} {root}" for flag in flags for root in roots)
+    return f"{scan} --exclude-root {HALO_ARK_ROOT}"

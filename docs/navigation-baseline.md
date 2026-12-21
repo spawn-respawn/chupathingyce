@@ -21,7 +21,7 @@ remote operation is part of this task.
   placements, transforms, undo/redo, a render overlay and checksum-bound JSON
   overlays. See `FORGE_IMPLEMENTATION_NOTES.md`. No nav-authoring tools exist.
 - Build instructions: `README.md`, `port/macos/README.md`, `port/linux/README.md`.
-  macOS builds rewrite long/layouts under `build/macos/lp64`; original source LSP
+  macOS builds rewrite legacy Halo sources under `build/macos/legacy-lp64`; source LSP
   probes can report false layout mismatches against transformed headers.
 - Baseline: `ninja macos` and sanitized navigation, behavior-definition and
   traversal runners pass. Legally supplied Xbox maps, including Blood Gulch,

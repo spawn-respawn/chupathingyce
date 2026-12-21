@@ -68,21 +68,21 @@ struct voice_jitter
 	/* when the first frame of a start came (milliseconds), and whether one
 	has */
 	int has_first;
-	unsigned long first_time;
+	uint32_t first_time;
 	struct voice_jitter_slot slots[VOICE_JITTER_SLOTS];
 	/* counted for the log and the tests */
-	unsigned long late;
-	unsigned long lost;
-	unsigned long skipped;
+	uint32_t late;
+	uint32_t lost;
+	uint32_t skipped;
 };
 
 void voice_jitter_reset(struct voice_jitter *jitter);
 /* a frame heard (length 1 to VOICE_JITTER_PACKET_SIZE): 1 if kept */
-int voice_jitter_put(struct voice_jitter *jitter, unsigned long now, unsigned short sequence,
+int voice_jitter_put(struct voice_jitter *jitter, uint32_t now, unsigned short sequence,
 	const unsigned char *data, int length);
 /* the next frame to play (enum voice_jitter_result); with a frame or FEC,
 its bytes into data (VOICE_JITTER_PACKET_SIZE) and length */
-int voice_jitter_take(struct voice_jitter *jitter, unsigned long now, unsigned char *data, int *length);
+int voice_jitter_take(struct voice_jitter *jitter, uint32_t now, unsigned char *data, int *length);
 /* the frames kept now */
 int voice_jitter_count(const struct voice_jitter *jitter);
 

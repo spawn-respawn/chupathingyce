@@ -804,9 +804,9 @@ static void test_log(unsigned long now)
 
 		if (!speaker->used || now - speaker->heard_time > TEST_LOG_INTERVAL)
 			continue;
-		platform_log("voice test: speaker %d level %.3f route %d channel %d bytes %lu lost %lu late %lu",
+		platform_log("voice test: speaker %d level %.3f route %d channel %d bytes %lu lost %u late %u",
 			speaker->machine, speaker->level, speaker->route, speaker->channel, speaker->bytes,
-			speaker->jitter.lost, speaker->jitter.late);
+			(unsigned)speaker->jitter.lost, (unsigned)speaker->jitter.late);
 		speaker->bytes = 0;
 	}
 	if (voice.encodes || voice.decodes)

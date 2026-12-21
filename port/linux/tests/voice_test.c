@@ -38,7 +38,7 @@ static unsigned char frame_byte(unsigned short sequence)
 	return (unsigned char)(sequence * 7 + 1);
 }
 
-static void put(struct voice_jitter *jitter, unsigned long now, unsigned short sequence)
+static void put(struct voice_jitter *jitter, uint32_t now, unsigned short sequence)
 {
 	unsigned char data[4];
 
@@ -51,6 +51,12 @@ static void test_jitter(void)
 	struct voice_jitter jitter;
 	unsigned char data[VOICE_JITTER_PACKET_SIZE];
 	int length;
+
+	voice_jitter_reset(&jitter);
+	/* Playback starts after 60 ms, even across the 32-bit clock wrap. */
+	put(&jitter, UINT32_MAX - 29, 1);
+	CHECK(voice_jitter_take(&jitter, 29, data, &length) == _voice_jitter_wait);
+	CHECK(voice_jitter_take(&jitter, 30, data, &length) == _voice_jitter_frame && data[0] == frame_byte(1));
 
 	voice_jitter_reset(&jitter);
 	/* nothing yet; one frame waits for the start's time or two more */

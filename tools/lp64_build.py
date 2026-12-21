@@ -10,9 +10,12 @@ without changing what the other builds compile:
   - HALO_64BIT selects the game's 64-bit code paths: pointers inside Xbox
     data are 32-bit Xbox addresses (source/cseries/xbox_address.h) into a
     4 GB region the platform layer reserves (port/linux/src/xbox_memory.c).
-  - the sources compiled with the Xbox's ABI are compiled from a copy in
+  - legacy sources compiled with the Xbox's ABI are compiled from a copy in
     which `long` is spelled `int` (tools/lp64_rewrite.py): MSVC's `long` is
     32 bits, an LP64 host's is 64.
+
+The reusable engine compiles directly with the host ABI. Its public types
+must have the same widths for native callers and the legacy adapters.
 
 What differs between the hosts (the target, the C library's feature macros,
 the libraries and the host's own units) is an Lp64Host; the rest is here.
@@ -70,11 +73,14 @@ from .linux_build import (
     updater_defines,
 )
 from .ninja_syntax import Writer
-from .source_layout import HALO_ARK_ROOT, halo_port_game_sources, halo_semantics_inputs, halo_semantics_scan, halo_source_roots
+from .source_layout import (
+    ENGINE_ROOT, HALO_ARK_ROOT, halo_port_game_sources, halo_semantics_inputs, halo_semantics_scan, halo_source_roots,
+)
 from .version import VERSION_SOURCES
 
 LINUX_PORT_DIR = Path("port/linux")
 LINUX_PORT_CONFIG = LINUX_PORT_DIR / "port.json"
+LEGACY_ROOTS = tuple(root for root in halo_source_roots() if root != ENGINE_ROOT)
 
 # The Xbox ABI the sources were written against, as far as a 64-bit host can
 # reproduce it (compare linux_build.LINUX_ABI_FLAGS): 16-bit wchar_t, MSVC's
@@ -209,11 +215,13 @@ def rewritten_inputs(extra_roots: Sequence[Path] = ()) -> List[Path]:
     """Every file compiled or included with the Xbox's ABI: the rewrite's
     inputs. Headers come along whole, so that includes relative to the
     including file find the rewritten copies."""
-    roots = [*halo_source_roots(), LINUX_PORT_DIR / "game", LINUX_PORT_DIR / "src", LINUX_PORT_DIR / "include",
+    roots = [*LEGACY_ROOTS, LINUX_PORT_DIR / "game", LINUX_PORT_DIR / "src", LINUX_PORT_DIR / "include",
              Path("port/include"), KCP_DIR, TOML_DIR, Path("server/src"), *extra_roots]
     # Project Ark's sources and headers are only used by the opt-in 32-bit build.
     files = []
     for root in roots:
+        if root.is_relative_to(ENGINE_ROOT):
+            continue
         for path in sorted(root.rglob("*")):
             if path.is_file() and path.suffix.lower() in (".c", ".h", ".inl", ".inc") and not path.name.startswith("posix_") \
                     and not path.is_relative_to(HALO_ARK_ROOT):
@@ -230,7 +238,9 @@ class Lp64Build:
         self.sln = sln
         self.name = name
         self.build_dir: Path = sln.build_dir / name
-        self.lp64_dir = self.build_dir / "lp64"
+        # A fresh mirror prevents old lp64/engine headers from shadowing the
+        # originals via relative includes on incremental builds.
+        self.lp64_dir = self.build_dir / "legacy-lp64"
         self.semantics_header = self.build_dir / "halo_msvc_semantics.h"
         self.platform_semantics_header = self.build_dir / "platform_msvc_semantics.h"
         label = name.upper()
@@ -255,11 +265,12 @@ class Lp64Build:
             description=f"{label} MSVC SEMANTICS $out",
             restat=True,
         )
-        game_headers = halo_semantics_inputs()
+        game_headers = halo_semantics_inputs(roots=LEGACY_ROOTS)
+        scan = halo_semantics_scan("--tags", "--inlines", roots=LEGACY_ROOTS)
         # (the scan reads the original sources: tags and inline names, not types)
         n.build(outputs=self.semantics_header, rule=f"{name}_msvc_semantics",
                 implicit=[Path("tools/linux_msvc_semantics.py"), *game_headers, *sorted(XDK_INCLUDE.glob("*.h"))],
-                variables={"scan": f"--all-inlines {halo_semantics_scan('--tags', '--inlines')} --inlines {XDK_INCLUDE}"})
+                variables={"scan": f"--all-inlines {scan} --inlines {XDK_INCLUDE}"})
         n.build(outputs=self.platform_semantics_header, rule=f"{name}_msvc_semantics",
                 implicit=[Path("tools/linux_msvc_semantics.py"), *sorted(XDK_INCLUDE.glob("*.h"))],
                 variables={"scan": f"--inlines {XDK_INCLUDE}"})
@@ -273,8 +284,8 @@ class Lp64Build:
         )
 
     def lp64(self, path: Path) -> Path:
-        """the rewritten copy of path"""
-        return self.lp64_dir / path
+        """The legacy mirror path, or the source path for native engine headers."""
+        return path if path.is_relative_to(ENGINE_ROOT) else self.lp64_dir / path
 
     def units(self, host: Lp64Host, generated_sources: List[Path]) -> List[Lp64Unit]:
         """every unit of the game for host, in link order"""
@@ -301,8 +312,11 @@ class Lp64Build:
         defines = " ".join(f"-D{d}" for d in game.get("defines", []))
         # (the rewritten copies first; then the originals, for what is not
         # rewritten, such as port/third_party/stb's)
-        includes = " ".join([f"-I{_quote(lp64(Path(d)))}" for d in game.get("include_dirs", [])] +
-                            [f"-idirafter {_quote(Path(d))}" for d in game.get("include_dirs", [])])
+        # Don't also pass engine as -idirafter: Clang would treat it as
+        # a system directory and silently drop its headers from depfiles.
+        directories = [Path(d) for d in game.get("include_dirs", [])]
+        includes = " ".join([f"-I{_quote(lp64(d))}" for d in directories] +
+                            [f"-idirafter {_quote(d)}" for d in directories if lp64(d) != d])
         game_cflags = " ".join([
             abi, " ".join(host.game_flags),
             f"-include {_quote(prefix_header)}", f"-include {_quote(self.semantics_header)}",
@@ -310,10 +324,20 @@ class Lp64Build:
             # the headers of the port's own game units (port/linux/game), for
             # the game sources that call them
             f"-iquote {_quote(lp64(Path(linux_config['game_sources'])))}",
-            includes, f"-idirafter {xdk}",
+            # Relative engine includes in the port adapters need a non-system
+            # fallback: -idirafter would omit those headers from -MMD depfiles.
+            includes, f"-I{LINUX_PORT_DIR / 'game'}", f"-idirafter {xdk}",
         ])
+        # Preserve Halo's object/link order without injecting Xbox headers,
+        # short wchar_t, MSVC inline aliases or the game's file I/O macros.
+        engine_cflags = " ".join([*host.target_flags, "-std=c11", OPTIMISATION, "-g",
+                                  "-ffp-contract=off", "-fwrapv", "-fno-strict-aliasing", f"-I{ENGINE_ROOT}"])
         for source in game_sources(linux_config, sln):
-            if source.as_posix() not in excluded:
+            if source.as_posix() in excluded:
+                continue
+            if source.is_relative_to(ENGINE_ROOT):
+                add(source, engine_cflags, native=True)
+            else:
                 add(lp64(source), game_cflags)
         # the port's own units that see the game as its sources do (port/linux/game)
         for source in halo_port_game_sources(linux_config["game_sources"]):
@@ -345,7 +369,8 @@ class Lp64Build:
             # (and Opus's: voice.c's codec)
             f"-I{OPUS_DIR / 'include'}",
             f"-I{_quote(lp64(Path('source')))} -I{_quote(lp64(Path('source/cseries')))}",
-            host.host_include, f"-idirafter {xdk}",
+            # The original directory also anchors relative engine and stb includes.
+            host.host_include, f"-idirafter {xdk}", f"-I{platform_dir}",
         ])
         posix_cflags = " ".join([*host.target_flags, *host.posix_flags, f"-I{platform_dir}", host.host_include,
                                  *game_browser_defines(sln)])
@@ -365,10 +390,6 @@ class Lp64Build:
                 add(lp64(source), f"{platform_cflags} {updater_defines(getattr(sln, 'port_release', False))}")
             elif source.name in ("bink_ffmpeg.c", "bink_null.c", "capture_clips.c"):
                 add(lp64(source), " ".join([platform_cflags, *host.ffmpeg_cflags]))
-            elif source.name in ("text_hires.c", "capture.c"):
-                # (they include stb by a path from their own folder: the
-                # copy's folder has no third_party beside it, the original's has)
-                add(lp64(source), f"{platform_cflags} -idirafter {LINUX_PORT_DIR / 'src'}")
             else:
                 add(lp64(source), platform_cflags)
         # (the dedicated server's own platform units, with the version's
@@ -466,9 +487,11 @@ class Lp64Build:
             relative = unit.source.relative_to(self.lp64_dir) if self.lp64_dir in unit.source.parents else unit.source
             obj = obj_dir / relative.with_suffix(".o")
             objects.append(obj)
+            native_engine = unit.source.is_relative_to(ENGINE_ROOT)
+            semantics = [] if native_engine else [self.semantics_header, self.platform_semantics_header]
             self.n.build(outputs=obj, rule=f"{self.name}_cc", inputs=unit.source,
-                         implicit=[self.semantics_header, self.platform_semantics_header, *implicit_inputs],
-                         order_only=[self.build_dir / "lp64.stamp"],
+                         implicit=[*semantics, *implicit_inputs],
+                         order_only=[] if native_engine else [self.build_dir / "lp64.stamp"],
                          variables={"cflags": unit.cflags if unit.native or not extra
                                     else f"{unit.cflags} {extra}"})
         return objects

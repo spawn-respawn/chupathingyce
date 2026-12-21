@@ -86,7 +86,7 @@ struct data_array *object_list_data;
 
 #ifdef CHUPA_SHELL
 #include "simulation_pools.h"
-#include "../../engine/serialization/schema.h"
+#include "serialization/schema.h"
 
 /* The generation is in the DPM1 handle. Skip the unused word in both
  * payloads, but preserve the list count even after an allocation failure. */
