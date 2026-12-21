@@ -48,7 +48,7 @@ class ResourceCatalogs(unittest.TestCase):
                      'set CHUPA_TEST_MAPS or CHUPA_TEST_BANKS')
 class ConvertedShell(unittest.TestCase):
     @classmethod
-    def setUpClass(cls):
+    def setUpClass(cls, levels=('ui', 'bloodgulch')):
         banks = os.getenv('CHUPA_TEST_BANKS')
         if banks and os.getenv('CHUPA_TEST_MAPS'):
             raise ValueError('set only one of CHUPA_TEST_BANKS and CHUPA_TEST_MAPS')
@@ -59,13 +59,13 @@ class ConvertedShell(unittest.TestCase):
         cls.saves.mkdir()
         if banks:
             # Never link the originals: the corruption test writes to ui/tags.
-            for level in ('ui', 'bloodgulch'):
+            for level in levels:
                 (cls.root/level).mkdir()
                 for name in ('index', *BANKS):
                     shutil.copyfile(Path(banks)/level/name, cls.root/level/name)
         else:
             maps = Path(os.environ['CHUPA_TEST_MAPS']).resolve()
-            subprocess.run([IMPORT, cls.root, maps/'ui.map', maps/'bloodgulch.map'], cwd=cls.root,
+            subprocess.run([IMPORT, cls.root, *(maps/f'{level}.map' for level in levels)], cwd=cls.root,
                            check=True, timeout=30)
         cls.env = {k: v for k, v in os.environ.items() if not k.startswith(('HALO_', 'CHUPA_'))}
         cls.env.update(HALO_SAVE_ROOT=str(cls.saves), HALO_RENDERER='gl', HALO_NET_ONLINE='false',

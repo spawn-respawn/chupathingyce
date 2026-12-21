@@ -251,6 +251,42 @@ static void stale_handle(unsigned char *data, size_t size, const struct chupa_da
     exit(159);
 }
 
+/* Move the three AI arrays within the owned arena. Only map descriptors
+ * survive; the checkpoint must supply counters, generations and live rows. */
+static void relocate_ai(enum halo_map_id id, struct data_array **provider)
+{
+    struct halo_map_array *binding = &halo_map_arrays[id];
+    size_t size = HALO_DATUM_HEADER + (size_t)binding->stride * binding->count;
+    unsigned char *fresh = chupa_arena_allocate(&halo_map_arena, size, 8);
+    if (!fresh || *provider != binding->live) exit(184);
+    memcpy(fresh, binding->live, HALO_DATUM_HEADER);
+    memset(fresh+HALO_DATUM_COUNTS, 0, 8);
+    memset(fresh+HALO_DATUM_HEADER, 0, size-HALO_DATUM_HEADER);
+    /* Leave an observable poison pattern for stale readers. */
+    volatile unsigned char *old = (void *)binding->live;
+    for (size_t i = 0; i < size; ++i) old[i] = 0xa5;
+    *provider = binding->live = (void *)fresh;
+}
+
+void campaign_checkpoint(int tick)
+{
+    size_t capacity = 2 * chupa_objects.store.blocks.capacity;
+    unsigned char *wire = malloc(capacity), *check = malloc(capacity);
+    if (!wire || !check) exit(180);
+    size_t bytes = halo_simulation_save(wire, capacity);
+    if (!bytes) exit(181);
+    extern struct data_array *actor_data, *swarm_data, *swarm_component_data;
+    relocate_ai(HALO_ACTORS, &actor_data);
+    relocate_ai(HALO_SWARMS, &swarm_data);
+    relocate_ai(HALO_COMPONENTS, &swarm_component_data);
+    relocate_objects();
+    if (!halo_simulation_restore(wire, bytes)) exit(182);
+    if (halo_simulation_save(check, capacity) != bytes || memcmp(wire, check, bytes)) exit(183);
+    fprintf(stderr, "campaign CST1 restored %d %zu\n", tick, bytes);
+    free(check);
+    free(wire);
+}
+
 static void logical_checkpoint(void)
 {
     const size_t capacity = chupa_objects.store.blocks.capacity + 65536;
