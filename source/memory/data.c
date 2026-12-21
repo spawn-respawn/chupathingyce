@@ -105,7 +105,7 @@ static void datum_commit(struct data_array *data, struct chupa_datum_pool const 
 }
 
 /* Only the legacy API permits an unqualified slot. */
-static void *datum_lookup(struct data_array *data, long index, short limit)
+static void *datum_lookup(struct data_array *data, int32_t index, short limit)
 {
 	/* Shared gameplay units still call datum_get on the registered object
 	 * descriptor. Its image counters and rows are deliberately stale. */
@@ -136,7 +136,7 @@ void platform_log(const char *format, ...);
 
 /* ---------- public code */
 
-long data_allocation_size(
+int32_t data_allocation_size(
 	short maximum_count,
 	short size)
 {
@@ -167,7 +167,7 @@ void data_initialize(
 
 void *datum_try_and_get(
 	struct data_array *data,
-	long index)
+	int32_t index)
 {
 	struct datum_header *header = NULL;
 	short identifier;
@@ -205,7 +205,7 @@ void *datum_try_and_get(
 macro, data.h) */
 void *(datum_get)(
 	struct data_array *data,
-	long index)
+	int32_t index)
 {
 	struct datum_header *header;
 	short identifier;
@@ -325,14 +325,14 @@ void data_make_invalid(
 	return;
 }
 
-long datum_new_at_index(
+int32_t datum_new_at_index(
 	struct data_array *data,
-	long index)
+	int32_t index)
 {
 	struct datum_header *header;
 	short absolute_index = index;
 	short identifier = index>>16;
-	long result = NONE;
+	int32_t result = NONE;
 
 	data_verify(data);
 	match_assert("c:\\halo\\SOURCE\\memory\\data.c", 123, data->valid);
@@ -365,13 +365,13 @@ long datum_new_at_index(
 	return result;
 }
 
-long datum_new(
+int32_t datum_new(
 	struct data_array *data)
 {
 	struct datum_header *header;
 	short absolute_index;
-	long size;
-	long result = NONE;
+	int32_t size;
+	int32_t result = NONE;
 
 	data_verify(data);
 	match_assert("c:\\halo\\SOURCE\\memory\\data.c", 163, data->valid);
@@ -428,7 +428,7 @@ void data_make_valid(
 
 void datum_delete(
 	struct data_array *data,
-	long index)
+	int32_t index)
 {
 	struct datum_header *header = (struct datum_header *)datum_get(data, index);
 #ifdef CHUPA_SHELL
@@ -496,7 +496,7 @@ void data_iterator_new(
 	match_assert("c:\\halo\\SOURCE\\memory\\data.c", 249, data->valid);
 
 	iterator->data = data;
-	iterator->signature = (unsigned long)POINTER_BITS(data)^'iter';
+	iterator->signature = (uint32_t)POINTER_BITS(data)^'iter';
 	iterator->absolute_index = 0;
 	iterator->datum_index = NONE;
 
@@ -508,14 +508,14 @@ void *data_iterator_next(
 {
 	struct datum_header *header;
 	short absolute_index;
-	long datum_index;
-	long size;
+	int32_t datum_index;
+	int32_t size;
 	void *result = NULL;
 
 	match_vassert(
 		"c:\\halo\\SOURCE\\memory\\data.c",
 		268,
-		iterator->signature==((unsigned long)POINTER_BITS(iterator->data)^'iter'),
+		iterator->signature==((uint32_t)POINTER_BITS(iterator->data)^'iter'),
 		"uninitialized iterator passed to iterator_next()");
 	data_verify(iterator->data);
 	match_assert("c:\\halo\\SOURCE\\memory\\data.c", 271, iterator->data->valid);
@@ -555,7 +555,7 @@ void *data_iterator_next(
 }
 
 #ifdef CHUPA_SHELL
-static long datum_scan(struct data_array *data, long index, int direction)
+static int32_t datum_scan(struct data_array *data, int32_t index, int direction)
 {
 	data_verify(data);
 	struct chupa_datum_pool pool = datum_pool(data);
@@ -563,15 +563,15 @@ static long datum_scan(struct data_array *data, long index, int direction)
 	return (int32_t)chupa_datum_scan(&pool,start,direction);
 }
 
-long data_next_index(struct data_array *data, long index) { return datum_scan(data,index,1); }
-long data_prev_index(struct data_array *data, long index) { return datum_scan(data,index,-1); }
+int32_t data_next_index(struct data_array *data, int32_t index) { return datum_scan(data,index,1); }
+int32_t data_prev_index(struct data_array *data, int32_t index) { return datum_scan(data,index,-1); }
 #else
-long data_next_index(
+int32_t data_next_index(
 	struct data_array *data,
-	long index)
+	int32_t index)
 {
 	struct datum_header *header;
-	long result = NONE;
+	int32_t result = NONE;
 	short absolute_index = index+1;
 
 	data_verify(data);
@@ -596,12 +596,12 @@ long data_next_index(
 	return result;
 }
 
-long data_prev_index(
+int32_t data_prev_index(
 	struct data_array *data,
-	long index)
+	int32_t index)
 {
 	struct datum_header *header;
-	long result = NONE;
+	int32_t result = NONE;
 	short absolute_index;
 
 	data_verify(data);
@@ -675,8 +675,8 @@ void data_compact(
 		compacted_count = 0;
 #else
 		datum = data->data;
-		absolute_index = (long)empty;
-		compacted_count = (short)(long)empty;
+		absolute_index = (int32_t)empty;
+		compacted_count = (short)(int32_t)empty;
 #endif
 		while (absolute_index<data->count)
 		{
@@ -722,8 +722,8 @@ static boolean data_usable(
 	void const *caller)
 {
 	static struct data_array const *reported[32];
-	static long reported_count;
-	long index;
+	static int32_t reported_count;
+	int32_t index;
 
 	if (data->signature == 'd@t@' && DATA_HAS_ROWS(data) && data->valid && data->next_identifier)
 		return TRUE;
@@ -732,11 +732,11 @@ static boolean data_usable(
 		if (reported[index] == data)
 			return FALSE;
 	}
-	if (reported_count < (long)NUMBEROF(reported))
+	if (reported_count < (int32_t)NUMBEROF(reported))
 		reported[reported_count++] = data;
-	platform_log("data: %.32s gives out no datum: signature %08lx, %s, next identifier %04x, count %d of %d "
+	platform_log("data: %.32s gives out no datum: signature %08x, %s, next identifier %04x, count %d of %d "
 		"(asked from %p)",
-		data->signature == 'd@t@' ? data->name : "(not an array)", (unsigned long)data->signature,
+		data->signature == 'd@t@' ? data->name : "(not an array)", (unsigned int)data->signature,
 		data->valid ? "valid" : "not valid", (unsigned short)data->next_identifier, data->count,
 		data->maximum_count, caller);
 

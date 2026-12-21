@@ -90,6 +90,8 @@ from .version import VERSION_SOURCES
 LINUX_PORT_DIR = Path("port/linux")
 LINUX_PORT_CONFIG = LINUX_PORT_DIR / "port.json"
 LEGACY_ROOTS = tuple(root for root in halo_source_roots() if root != ENGINE_ROOT)
+# Fixed-width game modules still need the game flags and other legacy headers.
+DIRECT_GAME_FILES = frozenset({Path("source/memory/data.c"), Path("source/memory/data.h")})
 
 # The Xbox ABI the sources were written against, as far as a 64-bit host can
 # reproduce it (compare linux_build.LINUX_ABI_FLAGS): 16-bit wchar_t, MSVC's
@@ -242,7 +244,7 @@ def rewritten_inputs(extra_roots: Sequence[Path] = ()) -> List[Path]:
         if root.is_relative_to(ENGINE_ROOT):
             continue
         for path in sorted(root.rglob("*")):
-            if not path.is_file() or path.suffix.lower() not in (".c", ".h", ".inl", ".inc") or ark in path.parents:
+            if not path.is_file() or path.suffix.lower() not in (".c", ".h", ".inl", ".inc") or ark in path.parents or path in DIRECT_GAME_FILES:
                 continue
             entry = modules.entry(path)
             if entry is not None and ("host-abi" in entry.tags or entry.set == "ark"):
@@ -263,6 +265,15 @@ class Lp64Build:
         # A fresh mirror prevents old lp64/engine headers from shadowing the
         # originals via relative includes on incremental builds.
         self.lp64_dir = self.build_dir / "legacy-lp64"
+        # A previous configure may have left a generated header ahead of
+        # the original in both quoted and -I searches. Only retire our copies.
+        for source in DIRECT_GAME_FILES:
+            stale = self.lp64_dir / source
+            if not stale.is_file():
+                continue
+            if not stale.read_bytes().startswith(f'#line 1 "{source.as_posix()}"\n'.encode()):
+                raise ValueError(f"unexpected file shadows direct game source: {stale}")
+            stale.unlink()
         self.semantics_header = self.build_dir / "halo_msvc_semantics.h"
         self.platform_semantics_header = self.build_dir / "platform_msvc_semantics.h"
         label = name.upper()
@@ -306,12 +317,12 @@ class Lp64Build:
         )
 
     def lp64(self, path: Path) -> Path:
-        """The legacy mirror path, or the source path for native engine headers."""
+        """The source path for direct inputs, otherwise the legacy mirror."""
         path = Path(path)
         if path.is_absolute() or (path.parts and path.parts[0] == ".."):
             parts = [part for part in path.parts if part != path.anchor]
             return self.lp64_dir / "_outside" / Path(*["_up" if part == ".." else part for part in parts])
-        return path if path.is_relative_to(ENGINE_ROOT) else self.lp64_dir / path
+        return path if path.is_relative_to(ENGINE_ROOT) or path in DIRECT_GAME_FILES else self.lp64_dir / path
 
     def units(self, host: Lp64Host, generated_sources: List[Path]) -> List[Lp64Unit]:
         """every unit of the game for host, in link order"""
@@ -342,8 +353,12 @@ class Lp64Build:
         # Don't also pass engine as -idirafter: Clang would treat it as
         # a system directory and silently drop its headers from depfiles.
         directories = [Path(d) for d in game.get("include_dirs", [])]
+        # Both "memory/data.h" and "data.h" must be tracked by -MMD.
+        # Search the whole mirror first so other headers keep their ABI.
+        tracked = {Path("source"), Path("source/memory")}
         includes = " ".join([f"-I{_quote(lp64(d))}" for d in directories] +
-                            [f"-idirafter {_quote(d)}" for d in directories if lp64(d) != d])
+                            [f"-I{_quote(d)}" for d in directories if d in tracked] +
+                            [f"-idirafter {_quote(d)}" for d in directories if lp64(d) != d and d not in tracked])
         game_cflags = " ".join([
             abi, " ".join(host.game_flags),
             f"-include {_quote(prefix_header)}", f"-include {_quote(self.semantics_header)}",
