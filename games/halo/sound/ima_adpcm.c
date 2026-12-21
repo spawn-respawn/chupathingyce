@@ -22,7 +22,7 @@ symbols in this file:
 #include "cseries.h"
 
 #include "memory/byte_swapping.h"
-#include "../../../engine/audio/ima_adpcm.h"
+#include "audio/ima_adpcm.h"
 #include "ima_adpcm.h"
 
 

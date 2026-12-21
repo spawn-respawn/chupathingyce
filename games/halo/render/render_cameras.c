@@ -137,7 +137,7 @@ symbols in this file:
 #include "render/render_cameras_internal.h"
 #include "render/render_debug.h"
 #include "structures/structure_visibility.h"
-#include "../../../engine/render/frustum.h"
+#include "render/frustum.h"
 
 /* ---------- constants */
 

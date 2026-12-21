@@ -70,8 +70,31 @@ segment sizes separately.
   translated addresses; a successful live Metal frame does not remove them.
 - **Build and allocation.** `source/cseries/xbox_address.h` defines a 4 GiB
   virtual address window, reserved in `port/linux/src/xbox_memory.c`. The
-  macOS build still rewrites legacy source layouts in `tools/macos_build.py`.
+  shared LP64 build still rewrites legacy sources in `tools/lp64_build.py`.
   Do not remove the reservation while callers still use translated addresses.
+
+## Generated LP64 source boundary
+
+The LP64 desktop and server build graph compiles the 41 reusable engine C
+units directly with the target's native ABI. None of `engine/` enters the
+rewrite or MSVC semantics scan. The objects retain their link order and
+paths. The voice jitter buffer uses 32-bit milliseconds and counters so
+both sides of that boundary agree, including across clock wrap.
+
+The legacy mirror is now `build/<target>/legacy-lp64/`. A distinct path
+keeps stale generated engine headers in the old `lp64/` directory from
+shadowing source headers. The base input inventory dropped from 2,218 to
+2,105 files. Of those, 1,164 actually change under the token/format rewrite
+(708 under `games/`, 264 under `port/`, 175 under `source/`, 17 under
+`server/`). These are source inventory counts, not a count of linked units
+or a percentage of ABI removal. Optional platform roots add more files.
+
+Run `python3 -m pytest -q tools/test_lp64_build.py tools/test_voice.py` to
+check the build boundary and jitter timing. For the next group, audit
+`long` fields, call signatures and matching format specifiers together.
+Use `python3 tools/lp64_rewrite.py --check FILE...` as a first check; even
+an unchanged implementation can still depend on rewritten headers. Verify
+the actual include graph before taking it out of the mirror.
 
 Run `CHUPA_TEST_BANKS=build/chupa-content python3 -m unittest tools.test_chupa_datum`
 after building the macOS shell. It relinks a control with the original datum

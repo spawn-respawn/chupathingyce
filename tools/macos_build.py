@@ -45,7 +45,7 @@ from .metal_manifest import (
 )
 from .modules import manifest
 from .ninja_syntax import NinjaPathOrPaths, Writer
-from .source_layout import HALO_NATIVE_BSP_MESH
+from .source_layout import ENGINE_ROOT, HALO_NATIVE_BSP_MESH
 from .version import version
 
 PORT_DIR = Path("port/macos")
@@ -193,6 +193,7 @@ class MetalLp64Build(Lp64Build):
         metal_spec = metal_manifest()
         units = super().units(host, generated_sources)
         includes = " ".join(f"-I{self.lp64(METAL_DIR / folder)}" for folder in MAC_DIRS)
+        includes += f" -I{METAL_DIR / 'xbox_compat'}"
         metal_define = "-DHALO_MACOS_METAL_EXPERIMENTAL=1"
         # the upstream units the Metal build replaces or drops, as upstream
         # compiles them: the symbol contract's (tools/metal_manifest.py symbols)
@@ -222,7 +223,8 @@ class MetalLp64Build(Lp64Build):
         if platform_flags is None:
             raise SystemExit("the Metal build replaces port/linux/src/d3d8_gl.c, which the build no longer compiles")
         result.append(Lp64Unit(self.lp64(HALO_NATIVE_BSP_MESH),
-                               f"-I{self.lp64(Path('engine'))} {includes} {platform_flags} {metal_define}"))
+        result.append(Lp64Unit(self.lp64(HALO_NATIVE_BSP_MESH),
+                               f"-I{ENGINE_ROOT} {includes} {platform_flags} {metal_define}"))
         for source in metal_spec.mac_sources:
             result.append(Lp64Unit(self.lp64(METAL_DIR / source), f"{includes} {platform_flags} {metal_define}"))
         return result

@@ -12,7 +12,7 @@
 #include "mcc_resources.h"
 #include "mcc_vorbis.h"
 #include "mcc_loading.h"
-#include "../../../engine/audio/ima_adpcm.h"
+#include "audio/ima_adpcm.h"
 #include "../../../port/linux/game/content_audio.h"
 #include <stdlib.h>
 #include <string.h>

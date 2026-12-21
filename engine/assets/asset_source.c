@@ -48,7 +48,7 @@ int chupa_asset_file_open(const char *path, FILE **file, struct chupa_asset_sour
 
 int chupa_asset_file_source(FILE *file, struct chupa_asset_source *source)
 {
-	/* The legacy build rewrites long, so capture ftell's full return value first. */
+	/* Check the full host file offset before narrowing to the supported range. */
 	int64_t bytes;
 
 	if (!file || !source || fseek(file, 0, SEEK_END) != 0)
