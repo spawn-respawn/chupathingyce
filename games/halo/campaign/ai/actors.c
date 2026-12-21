@@ -281,6 +281,8 @@ symbols in this file:
 /* ---------- headers */
 
 #include "cseries.h"
+/* Keep gameplay declarations used by the converted LP64 translation unit. */
+// IWYU pragma: begin_keep
 #include "mcc_grenades.h"
 #include "actors.h"
 #include "actor_definitions.h"
@@ -324,6 +326,7 @@ symbols in this file:
 #ifndef HALO_CONSOLE_NO_FORGE
 #include "forge.h" /* port: port/linux/game/forge_ai_move.inc */
 #endif
+// IWYU pragma: end_keep
 
 /* ---------- constants */
 
@@ -570,6 +573,8 @@ short const global_movement_animation_states[NUMBER_OF_ACTOR_MOVEMENT_TYPES] =
 /* ---------- public code */
 
 #ifdef CHUPA_SHELL
+#include "actor_fields.inl"
+
 /* A swarm cache belongs to one actor. Only the first unit_count slots
  * participate; the remainder may be stale after swap-delete. */
 int halo_actor_links_valid(const struct chupa_datum_pool *pools)
@@ -582,13 +587,23 @@ int halo_actor_links_valid(const struct chupa_datum_pool *pools)
 	for (int i = 0; i < actors->end; ++i)
 	{
 		struct actor_datum const *actor = (void const *)(actors->records + i * actors->stride);
-		if (!actor->identifier || !actor->meta.swarm || actor->meta.swarm_cache_index == NONE) continue;
+		if (!actor->identifier) continue;
+		struct path_result const *path = &actor->control.path.path;
+		if ((unsigned)actor->state.action >= NUMBER_OF_ACTOR_ACTIONS ||
+			(unsigned)actor->firing_positions.next_discarded_firing_positions_entry >=
+				NUMBER_OF_DISCARDED_FIRING_POSITIONS_PER_ACTOR) return 0;
+		if (path->valid && ((unsigned)path->step_count > NUMBEROF(path->steps) ||
+			(unsigned)path->step_index >= (unsigned)path->step_count)) return 0;
+		if (!actor->meta.swarm || actor->meta.swarm_cache_index == NONE) continue;
 		struct swarm_datum const *swarm = chupa_datum_get(swarms, actor->meta.swarm_cache_index);
 		if (!swarm || (uint32_t)swarm->actor_index != chupa_entity_handle(i, actor->identifier) ||
-			(unsigned)swarm->unit_count > MAXIMUM_COMPONENT_INDICES_PER_SWARM) return 0;
+			(unsigned)swarm->unit_count > MAXIMUM_COMPONENT_INDICES_PER_SWARM ||
+			swarm->unit_count != actor->meta.swarm_unit_count) return 0;
 		++caches;
 		for (int j = 0; j < swarm->unit_count; ++j)
 		{
+			for (int k = 0; k < j; ++k)
+				if (swarm->unit_indices[k] == swarm->unit_indices[j]) return 0;
 			uint32_t handle = swarm->component_indices[j];
 			unsigned slot = chupa_entity_slot(handle);
 			if (!chupa_datum_get(components, handle) || seen[slot]) return 0;

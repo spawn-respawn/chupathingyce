@@ -296,6 +296,41 @@ static void logical_checkpoint(void)
     memcpy(leaf+HS_PREVIOUS, &frame, sizeof(frame));
     leaf[HS_SIZE] = 4;
     memcpy(leaf+HS_DATA, &list, 4);
+    /* Blood Gulch has no campaign AI. Give a synthetic one-node biped
+     * a swarm owner and cache; the baseline has none of these handles. */
+    struct data_array *actors = halo_map_arrays[HALO_ACTORS].live;
+    struct data_array *swarms = halo_map_arrays[HALO_SWARMS].live;
+    struct data_array *components = halo_map_arrays[HALO_COMPONENTS].live;
+    int32_t owner = datum_new(actors), cache = datum_new(swarms), component = datum_new(components);
+    uint32_t unit = halo_live_new(&chupa_objects, UINT32_MAX, 1152+52+64);
+    if (owner == -1 || cache == -1 || component == -1 || unit == UINT32_MAX) exit(168);
+    struct object_header_datum *header = chupa_datum_get(&chupa_objects.store.headers, unit);
+    unsigned char *body = (void *)header->datum;
+    header->type = body[100] = 0;
+    memset(body+196, 255, 12);
+    memset(body+284, 255, 4);
+    uint16_t nodes[] = {32,1236,32,1204,52,1152};
+    memcpy(body+408, nodes, sizeof(nodes));
+    memset(body+420, 255, 16);
+    memcpy(body+424, &owner, 4);
+    unsigned char *actor = datum_get(actors, owner), *swarm = datum_get(swarms, cache);
+    unsigned char *part = datum_get(components, component);
+    actor[6] = actor[30] = swarm[2] = 1;
+    memset(actor+24, 255, 4);
+    memcpy(actor+36, &unit, 4);
+    memcpy(actor+40, &cache, 4);
+    memcpy(swarm+4, &owner, 4);
+    memcpy(swarm+24, &unit, 4);
+    memcpy(swarm+88, &component, 4);
+    actor[108] = 255; /* invalid action dispatch index */
+    if (halo_simulation_save(snapshot, capacity)) exit(174);
+    actor[108] = 11; /* obey */
+    actor[156] = 0x34;
+    actor[1827] = 0x3f;
+    part[63] = 0x42;
+    swarm[26] ^= 1;
+    if (halo_simulation_save(snapshot, capacity)) exit(169);
+    swarm[26] ^= 1;
     size_t bytes = halo_simulation_save(snapshot, capacity);
     if (!bytes || !halo_simulation_restore(base, baseline) || game_time_get() != 120 ||
         global[4] != initial || chupa_datum_get(chupa_widgets(), head)) exit(154);
@@ -312,6 +347,14 @@ static void logical_checkpoint(void)
         memcmp(check, base, baseline)) exit(166);
     memcpy(region+36, &destination, 4);
     stamp(snapshot, bytes);
+    const struct chupa_datum_codec *ai[] = {&halo_actor_codec, &halo_swarm_codec, &halo_component_codec};
+    uint32_t handles[] = {owner, cache, component};
+    for (unsigned i = 0; i < 3; ++i) {
+        stale_handle(snapshot, bytes, ai[i], handles[i]);
+        if (halo_simulation_restore(snapshot, bytes) || halo_simulation_save(check, capacity) != baseline ||
+            memcmp(check, base, baseline)) exit(170+i);
+        stale_handle(snapshot, bytes, ai[i], handles[i] ^ 0x10000u);
+    }
     stale_handle(snapshot, bytes, &halo_reference_codec, ref);
     if (halo_simulation_restore(snapshot, bytes) || halo_simulation_save(check, capacity) != baseline ||
         memcmp(check, base, baseline)) exit(162);
@@ -324,6 +367,7 @@ static void logical_checkpoint(void)
     if (!halo_simulation_restore(snapshot, bytes) || game_time_get() != 17 || global[4] == initial ||
         !chupa_datum_get(chupa_widgets(), head) || !chupa_datum_get(chupa_light_volumes(), volume) ||
         halo_simulation_save(check, capacity) != bytes || memcmp(snapshot, check, bytes)) exit(156);
+    if (actor[1827] != 0x3f || part[63] != 0x42 || memcmp(swarm+24, &unit, 4)) exit(173);
     if (datum_get(threads, thread_id) != thread || memcmp(thread+HS_TOP, &leaf, sizeof(leaf)) ||
         memcmp(frame+HS_DEST, &result, sizeof(result)) || memcmp(leaf+HS_PREVIOUS, &frame, sizeof(frame)) ||
         memcmp(leaf+HS_DATA, &list, 4)) exit(167);

@@ -473,6 +473,7 @@ static int logical_clock_stage(void *context, const unsigned char *in, size_t by
 }
 
 #include "script_frames.h"
+#include "ai/actors.h"
 static byte staged_threads[256][HS_ROW];
 
 /* A native map array has a game-side descriptor, not just a datum pool.
@@ -529,13 +530,15 @@ static int map_bind(struct chupa_region *region, struct map_region *r, enum halo
 	return 1;
 }
 
-enum { REGION_CLOCK = HALO_POOL_COUNT, REGION_GLOBALS, REGION_LISTS, REGION_REFS, REGION_THREADS, REGION_OBJECTS, REGION_COUNT };
+enum { REGION_CLOCK = HALO_POOL_COUNT, REGION_GLOBALS, REGION_LISTS, REGION_REFS, REGION_THREADS,
+	REGION_ACTORS, REGION_SWARMS, REGION_COMPONENTS, REGION_OBJECTS, REGION_COUNT };
 
 struct simulation_checkpoint
 {
 	struct chupa_state state;
 	struct chupa_region regions[REGION_COUNT];
 	struct map_region lists, refs, threads;
+	struct map_region actors, swarms, components;
 	struct chupa_datum_pool globals;
 	struct halo_pool_region global_region;
 	struct chupa_sim_clock clock;
@@ -562,10 +565,19 @@ static void threads_publish(void *context)
 	map_publish(&c->threads);
 }
 
+static int checkpoint_ai_valid(const struct simulation_checkpoint *c, int staged)
+{
+	struct chupa_datum_pool view[HALO_MAP_COUNT] = {0};
+	view[HALO_ACTORS] = staged ? c->actors.candidate : c->actors.live;
+	view[HALO_SWARMS] = staged ? c->swarms.candidate : c->swarms.live;
+	view[HALO_COMPONENTS] = staged ? c->components.candidate : c->components.live;
+	return halo_actor_links_valid(view);
+}
+
 static int checkpoint_links_valid(const void *context)
 {
 	const struct simulation_checkpoint *checkpoint = context;
-	return simulation_links_valid(pools) &&
+	return simulation_links_valid(pools) && checkpoint_ai_valid(checkpoint, 1) &&
 		halo_list_links_valid(&checkpoint->lists.candidate, &checkpoint->refs.candidate);
 }
 
@@ -574,6 +586,9 @@ static int simulation_bind(struct simulation_checkpoint *checkpoint)
 	static byte staged_lists[HALO_PORT_MAXIMUM_OBJECT_LISTS_PER_MAP * 12];
 	static byte staged_refs[HALO_PORT_MAXIMUM_LISTED_OBJECTS_PER_MAP * 12];
 	static byte staged_globals[1024 * 8];
+	static struct actor_datum staged_actors[MAXIMUM_ACTORS];
+	static struct swarm_datum staged_swarms[MAXIMUM_SWARMS];
+	static struct swarm_component_datum staged_components[MAXIMUM_SWARM_COMPONENTS];
 	struct chupa_region *regions = checkpoint->regions;
 	struct data_array *a = halo_map_arrays[HALO_GLOBALS].live;
 	if (!a || a != hs_global_data || !a->valid || a->maximum_count != 1024 || a->size != 8) return 0;
@@ -593,6 +608,14 @@ static int simulation_bind(struct simulation_checkpoint *checkpoint)
 		!halo_threads_idle(checkpoint->threads.array)) return 0;
 	regions[REGION_THREADS] = (struct chupa_region){HALO_THREADS_REGION, 1, checkpoint,
 		threads_save, threads_stage, threads_publish};
+	if (!map_bind(&regions[REGION_ACTORS], &checkpoint->actors, HALO_ACTORS,
+			&halo_actor_codec, (byte *)staged_actors, sizeof(staged_actors)) ||
+		!map_bind(&regions[REGION_SWARMS], &checkpoint->swarms, HALO_SWARMS,
+			&halo_swarm_codec, (byte *)staged_swarms, sizeof(staged_swarms)) ||
+		!map_bind(&regions[REGION_COMPONENTS], &checkpoint->components, HALO_COMPONENTS,
+			&halo_component_codec, (byte *)staged_components, sizeof(staged_components))) return 0;
+	checkpoint->objects.actors = &checkpoint->actors.candidate;
+	checkpoint->objects.swarms = &checkpoint->swarms.candidate;
 	/* Registry stages in registration order even for reordered wire records.
 	 * Object roots must resolve against the incoming widgets, never live ones. */
 	checkpoint->objects.widgets = &pools[HALO_WIDGETS].candidate;
@@ -606,7 +629,8 @@ static int simulation_bind(struct simulation_checkpoint *checkpoint)
 size_t halo_simulation_save(unsigned char *out, size_t capacity)
 {
 	struct simulation_checkpoint checkpoint;
-	if (!simulation_bind(&checkpoint) || !halo_list_links_valid(&checkpoint.lists.live, &checkpoint.refs.live)) return 0;
+	if (!simulation_bind(&checkpoint) || !checkpoint_ai_valid(&checkpoint, 0) ||
+		!halo_list_links_valid(&checkpoint.lists.live, &checkpoint.refs.live)) return 0;
 	return chupa_state_save(&checkpoint.state, out, capacity);
 }
 
